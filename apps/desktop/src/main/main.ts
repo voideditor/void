@@ -4,12 +4,15 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { WIDGET_SCHEME } from "../shared/widget";
 import { firstRun, registerAccount, registerSetup } from "./account";
-import { branchTurnEnded, branchWorkStopped } from "./agent/branches";
+import { afterRestart, agentTurnEnded, backgroundLog, stopBackground } from "./agent/agents";
 import { terminalRan } from "./agent/reports";
 import { liveReply, onReplyEnded, registerAiIpc, replyingThreads } from "./ai";
 import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytics";
 import { appearance, windowBackground } from "./appearance";
+import { forgetBackgroundWorktrees } from "./backgroundWorktrees";
 import { browserHandlers } from "./browser";
+import { caffeinateHandlers, keepAwake } from "./caffeinate";
+import { forget } from "./checkpoints";
 import { exec, startReaper, stopChildren } from "./children";
 import { registerCloud } from "./cloud";
 import { openStore, store } from "./data";
@@ -22,17 +25,20 @@ import { previewHandlers } from "./previews";
 import { onVerdict, prReviewEnded, prReviewHandlers, startPrReviews } from "./prReviews";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import * as recurring from "./recurring";
+import { dropOldDefaults } from "./repoReviewers";
 import { reviewEnded, replyEnded as shipReplyEnded, shipHandlers, watchRounds } from "./ship";
 import { reviewRunHandlers } from "./reviewRuns";
 import { reviewHandlers } from "./reviews";
 import { stopLeftovers } from "./runaway";
 import { handleShortcuts } from "./shortcuts";
 import { skillHandlers } from "./skills";
-import { stateChanged } from "./state";
+import { liveProject, stateChanged } from "./state";
 import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
 import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
 import { finished } from "./taskLife";
 import { makeRecurring, threadHandlers } from "./threads";
+import { editHandlers } from "./edits";
+import { sendLeftOver } from "./steering";
 import { keepUpdated, updateHandlers } from "./updates";
 import { registerWidgetScheme, serveWidgets } from "./widget";
 
@@ -41,8 +47,30 @@ startReaper();
 // --smoke-test: load hidden, check the UI rendered and things run, save a screenshot, quit. --hidden: for the checks.
 const smokeTest = process.argv.includes("--smoke-test");
 const hidden = smokeTest || process.argv.includes("--hidden");
+if (hidden) quitWithParent();
 registerWidgetScheme();
 openStore();
+
+/**
+ * Hidden (the checks), the app goes once what started it has, however it went: a check killed outright (a timeout's SIGKILL)
+ * can't close it, and Playwright starts it in a process group of its own, so nothing else would, and it'd stay on unseen.
+ * Quit as ever, or at once if that hangs.
+ */
+function quitWithParent(): void {
+  const parent = process.ppid;
+  if (parent <= 1) return;
+  const watching = setInterval(() => {
+    try {
+      process.kill(parent, 0);
+    } catch (err) {
+      // There, but not ours to signal: still on.
+      if (err instanceof Error && "code" in err && err.code === "EPERM") return;
+      clearInterval(watching);
+      app.quit();
+      setTimeout(() => app.exit(0), 3000);
+    }
+  }, 500);
+}
 
 /**
  * The name the app's shown by (electron-builder.yml's productName). Electron's own, app.name, is still Dispatch (see there):
@@ -53,20 +81,34 @@ const NAME = "Void";
 /** Every call the page makes, by name (shared/types.ts Api). */
 async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>): Promise<Handlers> {
   recurring.start(makeRecurring);
-  const ai = await registerAiIpc(store, stateChanged);
+  // As a reply starts or ends, the user's asked something or answers, or a background agent starts or ends: the page told,
+  // and the computer kept awake for it or let sleep (caffeinate.ts).
+  const changed = () => {
+    stateChanged();
+    keepAwake();
+  };
+  const ai = await registerAiIpc(store, changed);
+  // Its background agents' chats known, and turns a quit cut off told of (agent/agents.ts), before any reply starts.
+  await afterRestart(store).catch((err: unknown) => console.error("Agents cut off by the last quit couldn't be told of:", err));
   onReplyEnded((threadId, outcome) => {
     void finished(threadId).then(stateChanged);
     void prReviewEnded(threadId).catch((err: unknown) => console.error("A PR review failed:", err));
-    // What ships its task (ship.ts): its turn over, its step asked done and its next taken, as its mode says.
-    void shipReplyEnded(threadId).then(stateChanged, (err: unknown) => console.error("Shipping a task failed:", err));
-    // The agents' reports held for it as it replied, and a branch's agent's own (agent/reports.ts, agent/branches.ts).
-    void branchTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
+    // What ships its task (ship.ts): its turn over, its step asked done and its next taken, as its mode says (its Review's
+    // round over once every reviewer's verdict is in, what failed sent back to its swarm: reviewLoop.ts).
+    void shipReplyEnded(threadId).then(changed, (err: unknown) => console.error("Shipping a task failed:", err));
+    // The agents' reports held for it as it replied, and its own to its parent, if it has one (agent/reports.ts, agent/agents.ts).
+    void agentTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
   });
   startPrReviews();
   // A project reviewer's verdict: its task's round may be over.
   onVerdict((task) => void reviewEnded(task).catch((err: unknown) => console.error("A review round failed:", err)));
   watchRounds();
-  onTasksChange(stateChanged);
+  void sendLeftOver().catch((err: unknown) => console.error("Couldn't send what waited to be steered in:", err));
+  onTasksChange(changed);
+  // A chat deleted: its checkpoints' refs too (checkpoints.ts), from its worktree's repository, or its project's once that's gone.
+  store.onDelete((thread) => void liveProject(thread.projectId).catch(() => null).then((project) => forget(thread.id, [thread.worktreePath, project?.path])));
+  // A chat deleted: a background agent's own worktree too (backgroundWorktrees.ts).
+  store.onDelete((thread) => void liveProject(thread.projectId).catch(() => null).then((project) => forgetBackgroundWorktrees(thread, project?.path)));
   // What a command run from a chat's reply printed, for that chat's agent (agent/reports.ts).
   onCommandRan(terminalRan);
   return {
@@ -84,17 +126,18 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...(await registerSetup(store.dir)),
     ...projectHandlers,
     ...threadHandlers,
+    ...editHandlers,
     ...gitHubHandlers,
     ...shipHandlers,
     ...reviewHandlers,
     ...reviewRunHandlers,
     ...prReviewHandlers,
+    ...(await caffeinateHandlers()),
     ...skillHandlers,
     // A chat's background agents and commands, for their tabs (docs/design.md, A run): what they've done, and the user's Stop.
-    taskLog: workLog,
+    taskLog: async (threadId, id) => workLog(threadId, id) ?? (await backgroundLog(store, threadId, id)),
     stopTask: async (threadId, id) => {
-      await stopWork(threadId, id);
-      await branchWorkStopped(threadId);
+      if (!(await stopBackground(store, threadId, id))) await stopWork(threadId, id);
     },
     openExternal: async (url) => {
       if (/^https?:\/\//i.test(url)) await shell.openExternal(url);
@@ -237,6 +280,8 @@ void app.whenReady().then(async () => {
   serveWidgets();
   // No project, a project as any other, there before the window asks for any.
   await ensureNoProject().catch((err: unknown) => console.error("couldn't make No project:", err));
+  // Earlier versions' default PR reviewers, still as they made them: gone (a new project starts with none).
+  await dropOldDefaults().catch((err: unknown) => console.error("couldn't drop the old default reviewers:", err));
   serve(await handlers(analytics), (thread) => store.versionOf(thread));
   setMenu();
   createWindow();

@@ -1,8 +1,8 @@
-import type { FileUIPart } from "ai";
 import { atWork } from "../shared/kanban";
 import { gated, nextStep, roundsOf, settingValue, SHIP, SHIP_ASKS, STEP_NAMES, STEPS, takerOf, workOf, yours, type ShipMarks, type ShipSeen, type ShipWork, type TakenStep } from "../shared/ship";
-import { isHiddenChat, isSideChat, type SkillId, type Thread } from "../shared/types";
+import { isHiddenChat, isSideChat, SKILL_FROM, type Attachment, type SkillId, type Thread } from "../shared/types";
 import { replyingThreads, specSent } from "./ai";
+import { runningSubagents } from "./backgroundChats";
 import { store } from "./data";
 import { git } from "./git";
 import { forgetPullRequests } from "./github";
@@ -17,7 +17,6 @@ import { loadState, shownWorktrees, stateChanged } from "./state";
 import { defaultBranchOf, projectStatus, workSign, worktreeChanged } from "./status";
 import type { StoredProject } from "./store";
 import { goOnPastMerge } from "./taskLife";
-import { runningSubagents } from "./tasks";
 
 /**
  * The green button's steps taken by themselves (docs/design.md, Ship button): once a task's turn's over (its agents all
@@ -77,14 +76,14 @@ function askOf(step: Exclude<TakenStep, "review">, work: ShipWork & { agents: bo
 
 /** Says `text` in the chat as the user, its skill attached as a file (as its button attaches it), and has it replied to. */
 async function ask(threadId: string, text: string, skill: SkillId): Promise<void> {
-  const file: FileUIPart = { type: "file", mediaType: "text/markdown", filename: `${skill}.md`, url: `data:text/markdown;base64,${Buffer.from(await skillText(skill)).toString("base64")}` };
+  const file: Attachment = { type: "file", mediaType: "text/markdown", filename: `${skill}.md`, url: `data:text/markdown;base64,${Buffer.from(await skillText(skill)).toString("base64")}`, from: SKILL_FROM };
   const sent = await store.update(threadId, (thread) => {
     const message = userMessage(text, [file], Date.now(), thread.messages);
     thread.messages.push(message);
     thread.updatedAt = message.createdAt;
     return message;
   });
-  specSent(threadId, sent);
+  await specSent(threadId, sent);
 }
 
 /** A task's marks changed: the page's told, and reads its task's status again (its button follows it, in a window not shown too). */

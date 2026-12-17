@@ -2,12 +2,13 @@ import { ArrowUp, History, Play } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 import type { Priority, PullRequestSummary, Recurring, RemoteTask, Thread } from "../shared/types";
 import type { Drag } from "./boardOrder";
+import { readChangesOf } from "./changesFirst";
 import type { GroupId, Status } from "./boardStatus";
 import { NameInput } from "./NameInput";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu } from "./priorityMenu";
 import { PullRequestIcon } from "./PullRequestIcon";
-import { startTask } from "./queries";
+import { readPr, startTask } from "./queries";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { RowPeople } from "./RowPeople";
 import { ActivityDot, type Activity } from "./stateIcons";
@@ -79,6 +80,9 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
       data-selected={selected || undefined}
       // Anywhere on it but its buttons opens it (React passes its menus' clicks up to it, though they're not in it).
       onClick={(e) => !renaming && e.target instanceof Element && e.currentTarget.contains(e.target) && !e.target.closest("button") && onOpen(e)}
+      // Its changes read as it's reached: opened, its page shows with them beside it at once.
+      onPointerEnter={() => row.kind === "local" && readChangesOf(row.chat.projectId, row.worktreePath)}
+      onFocus={() => row.kind === "local" && readChangesOf(row.chat.projectId, row.worktreePath)}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
         e.preventDefault();
@@ -94,7 +98,7 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
         {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
-      <RowHistory history={row.history} onOpen={onOpenPr} onChanges={onOpenChanges} />
+      <RowHistory history={row.history} projectId={row.kind === "local" ? row.chat.projectId : null} onOpen={onOpenPr} onChanges={onOpenChanges} />
       <span className="task-lines">{lines}</span>
       <RowPriority row={row} />
       <RowPeople shared={row.shared} person={row.person} />
@@ -144,13 +148,13 @@ const EventIcon = ({ event }: { event: RowEvent }) => (event.kind === "push" ? <
  * tooltip; a menu of its pushes ("Pushed", opening its Changes) and its pull requests (`#N` and its title, each opening it),
  * newest first, how long ago at their right.
  */
-function RowHistory({ history, onOpen, onChanges }: { history: RowEvent[]; onOpen: (url: string) => void; onChanges: () => void }) {
+function RowHistory({ history, projectId, onOpen, onChanges }: { history: RowEvent[]; projectId: string | null; onOpen: (url: string) => void; onChanges: () => void }) {
   const [newest] = history;
   if (!newest) return <span className="task-prs" />;
   const entries: MenuEntry[] = history.map((event) =>
     event.kind === "push"
       ? { id: `push ${event.at}`, label: "Pushed", icon: <EventIcon event={event} />, detail: since(event.at), run: onChanges }
-      : { id: event.pr.url, label: `#${event.pr.number} ${event.pr.title}`, icon: <EventIcon event={event} />, detail: since(event.at), run: () => onOpen(event.pr.url) },
+      : { id: event.pr.url, label: `#${event.pr.number} ${event.pr.title}`, icon: <EventIcon event={event} />, detail: since(event.at), read: () => readPr(event.pr.url, projectId), run: () => onOpen(event.pr.url) },
   );
   const button = (
     <button type="button" className="row-button row-pr" aria-label="See history">

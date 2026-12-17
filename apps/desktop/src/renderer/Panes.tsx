@@ -2,29 +2,35 @@ import { Layers, MessageSquare, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { flushSync } from "react-dom";
-import type { Pane, ReviewRun } from "../shared/types";
+import type { Pane } from "../shared/types";
 import { api } from "./api";
 import { isAttachment } from "./attachmentFiles";
 import { BrowserView } from "./BrowserView";
 import { CiView, ciQuery } from "./CiView";
-import { commitsQuery, diffQuery, DiffView } from "./DiffView";
-import { FilesView, filesQuery } from "./FilesView";
-import { PullRequestView } from "./PullRequestView";
-import { openWhenRead, queryClient, useProjectStatus } from "./queries";
+import { readChanges } from "./changesFirst";
+import { DiffView } from "./DiffView";
+import { FilesView } from "./FilesView";
+import { KeptViews } from "./kept";
+import { prsQuery, PullRequestView } from "./PullRequestView";
+import { filesQuery, openWhenRead, queryClient, useProjectStatus, whenPrRead } from "./queries";
 import { RunningTab } from "./RunningTab";
 import type { SideActions } from "./shellActions";
+import type { Column, KeptTabs } from "./SideChats";
 import { DropZone, NAMES, SideDrag, SideTabs, useDragging, type Kind } from "./SideTabBar";
-import { chooseRunning, chooseSide, choosePullRequest, closeFile, openFile, openRunning, openSide, showFile, type Panes, type Place, type SideTab } from "./sideTabs";
+import { chooseRunning, chooseSide, choosePullRequest, closeFile, isKept, openFile, openRunning, openSide, pickPrPart, showFile, type KeptTab, type Panes, type Place, type SideTab } from "./sideTabs";
 import { TerminalView } from "./TerminalView";
 import { LineCounts } from "./LineCounts";
 
-/** Each kind of tab's name and icon (SideTabBar's), its name in usage data, and what it reads before it's drawn, so it's drawn whole. */
-const KINDS: Record<Kind, { label: string; icon: LucideIcon; pane: Pane; read?: (cwd: string) => Promise<unknown> }> = {
-  changes: { ...NAMES.changes, pane: "changes", read: (cwd) => Promise.all([queryClient.ensureQueryData(diffQuery(cwd, "all")), queryClient.ensureQueryData(commitsQuery(cwd))]) },
-  files: { ...NAMES.files, pane: "files", read: (cwd) => queryClient.ensureQueryData(filesQuery(cwd)) },
+/**
+ * Each kind of tab's name and icon (SideTabBar's), its name in usage data, and what it reads before it's drawn (the
+ * worktree's, `cwd`, null without one; or the project's), so it's drawn whole.
+ */
+const KINDS: Record<Kind, { label: string; icon: LucideIcon; pane: Pane; read?: (cwd: string | null, projectId: string | null) => Promise<unknown> | undefined }> = {
+  changes: { ...NAMES.changes, pane: "changes", read: (cwd) => (cwd === null ? undefined : readChanges(cwd)) },
+  files: { ...NAMES.files, pane: "files", read: (cwd) => (cwd === null ? undefined : queryClient.ensureQueryData(filesQuery(cwd))) },
   browser: { ...NAMES.browser, pane: "browser" },
-  pr: { ...NAMES.pr, pane: "pull_request" },
-  ci: { ...NAMES.ci, pane: "ci", read: (cwd) => queryClient.ensureQueryData(ciQuery(cwd)) },
+  pr: { ...NAMES.pr, pane: "pull_request", read: (_cwd, projectId) => queryClient.ensureQueryData(prsQuery(projectId)) },
+  ci: { ...NAMES.ci, pane: "ci", read: (cwd) => (cwd === null ? undefined : queryClient.ensureQueryData(ciQuery(cwd))) },
   terminal: { ...NAMES.terminal, pane: "terminal" },
 };
 
@@ -33,17 +39,12 @@ const NEW_TAB_GROUPS: Kind[][] = [["changes", "files"], ["terminal", "browser"],
 
 interface SidePanelProps {
   panes: Panes;
-  /** The shown chat's folder: the changes, CI and terminal are its. */
-  cwd: string | null;
-  projectId: string | null;
+  /** The column's folder (the shown chat's: its changes, CI and terminal are its), project, chat and actions (columnOf). */
+  at: Column;
   /** False while a dialog covers the app: the browser's page is drawn over it. */
   browserVisible: boolean;
-  actions: SideActions;
   /** The header's buttons, at the right of the column's tabs. */
   toggles: ReactNode;
-  /** Its chat, whose Running tab it has (its background agents and commands, and its side chats'); and its task's reviews, if it's the task's own chat. */
-  owner: string | null;
-  runs: readonly ReviewRun[];
   /** Its side chats, oldest first (Side Chat 1, Side Chat 2…); and whether there can be another (beside a chat with a worktree). */
   chats: readonly string[];
   canChat: boolean;
@@ -51,17 +52,18 @@ interface SidePanelProps {
   coming: boolean;
   /** Where a side chat goes, in front: it's drawn and kept elsewhere (SideChats.tsx). */
   chat: (id: string) => ReactNode;
+  /** Where a tab kept as it was left goes, in front (isKept): it's drawn and kept elsewhere too (KeptTabViews). */
+  kept: (key: string) => ReactNode;
 }
 
 /**
- * Beside the chat: tabs of its changes, the terminal, the browser, pull requests, CI, files, side chats and
- * Running; split (a tab dragged to its bottom: SideTabBar), two halves one over the other, each its own tabs, the line between
+ * Beside the chat: tabs of its changes, the terminal, the browser, pull requests, CI, files, side chats and Running; split (a tab dragged to its bottom: SideTabBar), two halves one over the other, each its own tabs, the line between
  * them dragged to size them; one half's last tab dragged to the other, it's one again.
  */
 export function SidePanel({ panes, toggles, chats, ...props }: SidePanelProps) {
   return (
     <section className="pane side" aria-label="Side panel" data-pane="side">
-      <SideDrag panes={panes} chats={chats} actions={props.actions}>
+      <SideDrag panes={panes} chats={chats} actions={props.at.actions}>
         <Group orientation="vertical" className="side-split">
           <Panel id="side-top" minSize="120px" className="side-half">
             <SideHalf place="top" panes={panes} chats={chats} toggles={toggles} {...props} />
@@ -84,7 +86,7 @@ function SideHalf({ place, panes, chats, toggles, ...props }: Omit<SidePanelProp
   const tab = half.side.find((t) => t.key === half.shown);
   return (
     <>
-      <SideTabs panes={panes} place={place} chats={chats} actions={props.actions} toggles={toggles} />
+      <SideTabs panes={panes} place={place} chats={chats} actions={props.at.actions} toggles={toggles} />
       <div className="side-body" data-place={place}>
         {tab && <SideBody tab={tab} {...props} />}
         {panes.low ? <DropZone place={place} /> : <DropZone place="low" below />}
@@ -93,21 +95,36 @@ function SideHalf({ place, panes, chats, toggles, ...props }: Omit<SidePanelProp
   );
 }
 
-function SideBody({ tab, cwd, projectId, browserVisible, actions, owner, runs, canChat, coming, chat }: Omit<SidePanelProps, "panes" | "toggles" | "chats"> & { tab: SideTab }): ReactNode {
-  const open = (file: string, change: (panes: Panes) => Panes) => openWhenRead(queryClient, file, () => actions.update(change));
+function SideBody({ tab, at: { cwd, projectId, actions, owner }, browserVisible, canChat, coming, chat, kept }: Omit<SidePanelProps, "panes" | "toggles" | "chats"> & { tab: SideTab }): ReactNode {
+  if (isKept(tab)) return kept(tab.key);
   switch (tab.kind) {
-    case "changes":
-      return (
-        cwd !== null && (
-          <DiffView key={cwd} cwd={cwd} projectId={projectId} onEdit={(file, line) => open(file, (p) => openFile(p, file, line))} onOpenPr={(url) => actions.update((p) => openSide(p, "pr", url))} />
-        )
-      );
-    case "ci":
-      return cwd !== null && <CiView key={cwd} cwd={cwd} />;
     case "terminal":
       return cwd !== null && <TerminalView key={cwd} cwd={cwd} />;
     case "browser":
       return <SideBrowser key={tab.id} id={tab.id} visible={browserVisible} />;
+    case "chat":
+      return chat(tab.id);
+    case "new":
+      return <NewTab tabKey={tab.key} cwd={cwd} projectId={projectId} canRun={owner !== null} canChat={canChat} coming={coming} actions={actions} />;
+  }
+}
+
+/**
+ * What a tab kept as it was left shows (isKept), for its column (`at`): its changes, files, pull request, CI or Running.
+ * What it opens or picks goes to its own column, wherever the user is by then.
+ */
+function keptView(tab: KeptTab, { column, cwd, projectId, actions, owner, runs }: Column): ReactNode {
+  const update = (change: (panes: Panes) => Panes) => actions.update(change, column);
+  const open = (file: string, change: (panes: Panes) => Panes) => openWhenRead(queryClient, file, () => update(change), cwd);
+  switch (tab.kind) {
+    case "changes":
+      return (
+        cwd !== null && (
+          <DiffView key={cwd} cwd={cwd} projectId={projectId} onEdit={(file, line) => open(file, (p) => openFile(p, file, line))} onOpenPr={(url) => whenPrRead(url, projectId, () => update((p) => openSide(p, "pr", url)))} />
+        )
+      );
+    case "ci":
+      return cwd !== null && <CiView key={cwd} cwd={cwd} />;
     case "files":
       return (
         <FilesView
@@ -115,19 +132,28 @@ function SideBody({ tab, cwd, projectId, browserVisible, actions, owner, runs, c
           cwd={cwd}
           tab={tab}
           onOpen={(file) => open(file, (p) => openFile(p, file, null))}
-          onShow={(file) => (isAttachment(file) ? actions.update((p) => showFile(p, file)) : open(file, (p) => showFile(p, file)))}
-          onClose={(file) => actions.update((p) => closeFile(p, file))}
+          onShow={(file) => (isAttachment(file) ? update((p) => showFile(p, file)) : open(file, (p) => showFile(p, file)))}
+          onClose={(file) => update((p) => closeFile(p, file))}
         />
       );
     case "pr":
-      return <PullRequestView key={tab.key} url={tab.url} projectId={projectId} onChoose={(url) => actions.update((p) => choosePullRequest(p, tab.key, url))} />;
-    case "chat":
-      return chat(tab.id);
+      return <PullRequestView key={tab.key} url={tab.url} part={tab.part} projectId={projectId} onChoose={(url) => update((p) => choosePullRequest(p, tab.key, url))} onPart={(part) => update((p) => pickPrPart(p, tab.key, part))} />;
     case "running":
-      return <RunningTab owner={owner} runs={runs} pick={tab.pick} cwd={cwd} onPick={(pick) => actions.update((p) => openRunning(p, pick))} onOpenFile={(file, line) => open(file, (p) => openFile(p, file, line))} />;
-    case "new":
-      return <NewTab tabKey={tab.key} cwd={cwd} projectId={projectId} canRun={owner !== null} canChat={canChat} coming={coming} actions={actions} />;
+      return <RunningTab owner={owner} runs={runs} pick={tab.pick} cwd={cwd} onPick={(pick) => update((p) => openRunning(p, pick))} onOpenFile={(file, line) => open(file, (p) => openFile(p, file, line))} />;
   }
+}
+
+/**
+ * The tabs kept as they were left (useKeptTabs), each drawn into its box: those in front of the column shown (one in each
+ * half, split) as its column has them now, the others as they were last drawn there (nothing in them can be picked till
+ * they're in front again, when they're drawn anew), so they aren't drawn again for each change to what's shown.
+ */
+export function KeptTabViews({ kept: { kept, boxes, shown, tabOf }, at }: { kept: KeptTabs; at: Column }) {
+  const view = (id: string) => {
+    const tab = shown.includes(id) ? tabOf(id) : undefined;
+    return tab && isKept(tab) ? keptView(tab, at) : undefined;
+  };
+  return <KeptViews kept={kept} boxes={boxes} shown={shown} view={view} />;
 }
 
 /** A browser tab's page: hidden while a tab's dragged, or it'd take the pointer from the drag (it's drawn over the app). */
@@ -150,15 +176,15 @@ function Choice({ icon: Icon, label, lines, read, onChoose }: { icon: LucideIcon
 
 /**
  * What a new tab can become, all in the middle of the column, in groups 12 apart: Side Chat (beside a chat with a worktree)
- * and Background (beside a chat; one open already goes to its tab); then in pairs Changes and Files, Terminal and Browser, PR
- * and CI (with no folder, Browser and PR alone). Its chat's worktree being made (`coming`), the same as once it's there, from
- * the first frame: one chosen then shows once the folder's there; a side chat, made once it can be.
+ * and Background (beside a chat; one open already goes to its tab); then in pairs Changes and Files, Terminal and Browser,
+ * PR and CI (with no folder, Browser and PR alone). Its chat's worktree being made (`coming`), the same as once it's there,
+ * from the first frame: one chosen then shows once the folder's there; a side chat, made once it can be.
  */
 function NewTab({ tabKey, cwd, projectId, canRun, canChat, coming, actions }: { tabKey: string; cwd: string | null; projectId: string | null; canRun: boolean; canChat: boolean; coming: boolean; actions: SideActions }) {
-  // Changes says how many lines its worktree's branch has changed, as its task's tabs count them.
+  // Changes says how many lines its worktree's branch has changed since it left its base, as its All changes counts them.
   const statuses = useProjectStatus(projectId);
   const total = cwd ? statuses?.[cwd]?.total : undefined;
-  const read = (kind: Kind) => (cwd === null ? undefined : KINDS[kind].read?.(cwd));
+  const read = (kind: Kind) => KINDS[kind].read?.(cwd, projectId);
   const choose = (kind: Kind) => {
     void api.trackPane(KINDS[kind].pane);
     if (kind === "browser") return actions.openBrowser(tabKey);

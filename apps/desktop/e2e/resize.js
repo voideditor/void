@@ -1,6 +1,6 @@
 // A box that's as tall as its text is so however wide it's made: typed in, then the window made
-// narrower and wider, the side panel hidden and shown and its edge dragged, the sidebar's edge
-// dragged. The chat's input box, the Kanban's, a spec item's reply bar, and Settings' skill
+// narrower and wider, the side and board panels hidden and shown and their edges dragged, the sidebar's edge
+// dragged. The chat's input box, the Kanban's, the field to reply on under what a spec's agent asked, and Settings' skill
 // editor: each as tall as its text needs (between its least and most), measured against its text
 // laid out at its width; at its most, it scrolls; emptied, it's one line again. And the chat's, in
 // every frame while the window's resized and the panels' edges dragged a step a frame: never a
@@ -10,12 +10,11 @@ const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "resize");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -46,7 +45,9 @@ const chat = (title, extra) =>
     JSON.stringify({ id: randomUUID(), projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title, createdAt: at, updatedAt: at, readAt: at, messages: [], ...extra }),
   );
 chat("Talk", {});
-chat("Plan", { mode: "spec", createdAt: at + 1, messages: [{ id: randomUUID(), role: "user", text: "[1] Write the page", createdAt: at + 1 }] });
+// Its agent asked for a review of item 1: a field to reply on, under it.
+const review = { type: "tool-ask_user_text", toolCallId: "call-review", state: "output-available", input: { id: 1, awaiting: "Review the page", message: "Does it read right?" }, output: { shown: true } };
+chat("Plan", { mode: "spec", createdAt: at + 1, messages: [{ id: randomUUID(), role: "user", text: "[1] Write the page", createdAt: at + 1 }, { id: randomUUID(), role: "assistant", text: "", parts: [review], createdAt: at + 2, finished: true }] });
 
 const LONG = "Make each row in the sidebar say what its chat is waiting on, and how long it has waited, ".repeat(5).trim();
 const TALL = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join("\n");
@@ -131,10 +132,8 @@ const fits = (m) => Math.abs(m.has - m.wants) <= 1 && (m.capped || m.hidden <= 1
   await openTask("Talk");
   const box = ".thread-composer .composer textarea";
   await page.locator(box).waitFor();
-  // A task's side panel starts shown (a new tab): hidden, so the box is first measured at the chat's full width, as before.
-  await page.locator(".side .side-tab").first().waitFor();
-  await page.click('.panel-toggles button[aria-label="Side panel"]');
-  await page.locator(".side").waitFor({ state: "detached" });
+  // A task's column starts hidden, nothing beside the chat: the box is first measured at the chat's full width, as before.
+  await page.locator(".side").waitFor({ state: "detached" }).catch(() => {});
   const empty = await measured(box);
   await page.fill(box, LONG);
   await sleep(100);
@@ -143,8 +142,9 @@ const fits = (m) => Math.abs(m.has - m.wants) <= 1 && (m.capped || m.hidden <= 1
   const sizes = await through("the chat's input box, the window made narrower and wider", box, windows);
   const [narrow, wide] = [sizes.find((m) => m.label === "900 wide"), sizes.find((m) => m.label === "1700 wide")];
   check(narrow.width < wide.width && narrow.has > wide.has, "narrower, it's taller; wider, shorter", { narrow, wide });
-  // The side panel, hidden: shown, hidden, and shown again, its edge to drag.
-  await through("the chat's input box, the side panel shown and hidden, its edge and the sidebar's dragged", box, [
+  // The side panel, hidden: shown, hidden, and shown again, its edge to drag; then the board panel, shown, its edge
+  // dragged, and hidden again.
+  await through("the chat's input box, the side and board panels shown and hidden, their edges and the sidebar's dragged", box, [
     ["side panel shown", () => page.click('.panel-toggles button[aria-label="Side panel"]').then(() => sleep(250))],
     ["side panel hidden", () => page.click('.panel-toggles button[aria-label="Side panel"]').then(() => sleep(250))],
     ["side panel shown again", () => page.click('.panel-toggles button[aria-label="Side panel"]').then(() => sleep(250))],
@@ -204,18 +204,14 @@ const fits = (m) => Math.abs(m.has - m.wants) <= 1 && (m.capped || m.hidden <= 1
   await through("the Kanban's input box, the window made narrower and wider", fresh, windows);
   await page.fill(fresh, "");
 
-  // ---- a spec item's reply bar: in Plan, Talk's task's agent, on its tab
+  // ---- the field to reply on under what a spec's agent asked: in Plan, Talk's task's agent, on its tab
   await openTask("Talk");
   await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
-  const item = page.locator(".messages:not([hidden]) .spec .spec-item").first();
-  await item.locator(".spec-line").hover();
-  await item.getByRole("button", { name: "Reply" }).click();
-  const add = ".messages:not([hidden]) .spec-reply-input";
+  const add = ".messages:not([hidden]) .spec-item .reply-field";
   await page.locator(add).waitFor();
   await page.fill(add, LONG);
-  await through("a spec item's reply bar, the window made narrower and wider", add, windows);
+  await through("a spec's field to reply on, the window made narrower and wider", add, windows);
   await page.fill(add, "");
-  await page.keyboard.press("Escape");
 
   // ---- Settings' skill editor, its skill opened
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();

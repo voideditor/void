@@ -8,11 +8,12 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "board-steps");
+const { TMP } = require("./lib/scratch");
+const { savedChats } = require("./lib/saved");
+const WORK = path.join(TMP, "board-steps");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const REPO = path.join(WORK, "demo");
@@ -137,7 +138,7 @@ const reviewers = () => {
     while (Date.now() < end) {
       got = await fn();
       if (got) return got;
-      await sleep(100);
+      await sleep(25);
     }
     return got;
   };
@@ -152,7 +153,7 @@ const reviewers = () => {
   const theme = await page.evaluate(async () => ({ saved: await window.api.getTheme(), dark: matchMedia("(prefers-color-scheme: dark)").matches }));
   check(theme.saved === "dark" && theme.dark, "no theme picked yet: the app's dark", theme);
 
-  // ---- the groups, top to bottom as a task goes up them: In progress (every started task), Backlog, then Bots
+  // ---- the groups, top to bottom as a task goes up them: In progress (every started task), Backlog; no Bots (none yet)
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor({ timeout: 15000 });
   const statusOf = (title) =>
@@ -161,7 +162,7 @@ const reviewers = () => {
   const prsOf = (title) =>
     row(title).evaluate((r) => ({ label: r.querySelector(".row-pr")?.getAttribute("aria-label") ?? null, words: r.querySelector(".row-pr")?.textContent ?? null, icon: r.querySelector(".row-pr .pr-icon")?.getAttribute("class") ?? null }));
   await until(async () => (await prsOf("Fix the totals")).label === "See history", 15000);
-  check(same(await headings(), ["In progress", "Backlog", "Bots"]), "its groups top to bottom, the latest in a task's life first (those with tasks): In progress, Backlog, then Bots", await headings());
+  check(same(await headings(), ["In progress", "Backlog"]), "its groups top to bottom, the latest in a task's life first (those with tasks): In progress, Backlog; no Bots, with none yet", await headings());
   // Each row keeps its place as its task changes: newest first by when it was made or started, not by when it last changed.
   const order = { titles: await page.locator('.kanban-group[data-group="in_progress"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title)), time: await row("Add the receipt").locator(".task-time").innerText() };
   check(
@@ -250,15 +251,15 @@ const reviewers = () => {
     return { text: counts?.textContent ?? null, label: counts?.getAttribute("aria-label") ?? null, atEnd: counts ? Math.round(cell.getBoundingClientRect().right - counts.getBoundingClientRect().right) : null };
   });
   check(
-    inPrWork.text === "+4−0" && inPrWork.label === "Changes: 4 lines added, 0 removed" && inPrWork.atEnd === 0,
-    "a task's lines: the Swarm Manager's branch (+4: its commit and its 3 not committed) or its agent's (+2), whichever's more, in its column, at its right end",
+    inPrWork.text === "+3−0" && inPrWork.label === "Changes: 3 lines added, 0 removed" && inPrWork.atEnd === 0,
+    "a task's lines, what's not committed yet: the Swarm Manager's (+3, its commit not counted) or its agent's (+2), whichever's more, in its column, at its right end",
     inPrWork,
   );
   await row("Fix the totals").locator(".task-lines > .line-counts").hover();
   await sleep(900);
   const countsTip = await page.getByRole("tooltip").count();
   await page.mouse.move(0, 0);
-  check(countsTip === 0, "pointed at, +4 −0 has no tooltip (it says what it is)", countsTip);
+  check(countsTip === 0, "pointed at, +3 −0 has no tooltip (it says what it is)", countsTip);
   check((await page.locator('.kanban button[aria-label="Start"]:not(.task-run), .kanban .task-step, .kanban .pr-step').count()) === 0, "no next step's Start (a backlog row's ▶ alone), no next step's column anywhere");
 
   // ---- a pull request picked in See history: its page opened, its pull request in a tab beside its chat
@@ -404,8 +405,9 @@ const reviewers = () => {
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
 
-  // ---- each of a task's tabs says its branch's lines at its end (the Swarm Manager's: its commit and its 3 lines not committed;
-  // Agent 1's: its 2), where its × is: pointed at, the × takes their place, the tab neither growing nor shrinking
+  // ---- each of a task's tabs says what its worktree hasn't committed yet at its end (the Swarm Manager's: its 3 lines, its
+  // commit not counted; Agent 1's: its 2), where its × is: pointed at, the × takes their place, the tab neither growing nor
+  // shrinking
   await row("Fix the totals").click();
   const agentTab = page.locator(".main-tab-item", { hasText: "Agent 1" });
   await agentTab.waitFor({ timeout: 5000 });
@@ -430,8 +432,8 @@ const reviewers = () => {
   const hoverWidth = (await agentTab.boundingBox()).width;
   await page.mouse.move(0, 0);
   check(
-    same(tabLines, [["Swarm Manager", "+4", null, 18], ["Agent 1", "+2", null, 18]]) && sideBySide && same(hovered, { lines: "0", close: "1" }) && Math.abs(hoverWidth - restWidth) < 0.5,
-    "each tab's branch's lines at its end, on one line, no zero said (+4, +2, no −0), in the ×'s slot (18: the tab as wide as with its × alone), clear of its words; pointed at, its × in their place, the tab as wide",
+    same(tabLines, [["Swarm Manager", "+3", null, 24], ["Agent 1", "+2", null, 24]]) && sideBySide && same(hovered, { lines: "0", close: "1" }) && Math.abs(hoverWidth - restWidth) < 0.5,
+    "each tab's lines not committed at its end, on one line, no zero said (+3, +2, no −0), in the ×'s slot (24: the tab as wide as with its × alone), 4 clear of its words; pointed at, its × in their place, the tab as wide",
     { tabLines, sideBySide, hovered, restWidth, hoverWidth },
   );
   // Agent 1 shown, then the Swarm Manager again by its words (its counts' room is its ×'s: pointed at, the × is there).
@@ -482,8 +484,7 @@ const reviewers = () => {
 
   // ---- Todo and Done, by a row's Status (a submenu, as Linear's): a task not started to Todo and back; a started one to
   // Done (folded at first) and back to In progress. Each kept on the task.
-  const thread = (title) =>
-    fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8"))).find((t) => t.title === title);
+  const thread = (title) => savedChats(DATA).find((t) => t.title === title);
   const moveBy = async (title, status) => {
     await row(title).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Status" }).hover();
@@ -592,18 +593,20 @@ const reviewers = () => {
     { offBoard: !!offBoard, reading, back, restoredTo },
   );
 
-  // ---- Bots: its heading a group's (Bot), nothing else on it; none yet
+  // ---- Bots: none yet, no group, as a group with no tasks has none (a new project has no bots of its own)
   await page.mouse.move(0, 0);
-  const bots = await page.evaluate(() => {
-    const group = document.querySelector('.kanban-group[data-group="bots"]');
-    return {
-      icon: group?.querySelector(".kanban-heading .state-icon svg")?.getAttribute("class") ?? null,
-      count: group?.querySelector(".kanban-count")?.textContent ?? null,
-      buttons: group?.querySelectorAll("button:not(.kanban-heading)").length ?? null,
-      last: document.querySelector(".kanban-tasks")?.lastElementChild === group,
-    };
-  });
-  check(/lucide-bot/.test(bots.icon ?? "") && bots.count === "0" && bots.buttons === 0 && bots.last, "Bots: our robot's head and its count, no +, last of all", bots);
+  const botsGroup = () =>
+    page.evaluate(() => {
+      const group = document.querySelector('.kanban-group[data-group="bots"]');
+      return group && {
+        icon: group.querySelector(".kanban-heading .state-icon svg")?.getAttribute("class") ?? null,
+        count: group.querySelector(".kanban-count")?.textContent ?? null,
+        // Its own, not its rows' (a bot's ⋯): no +.
+        buttons: [...group.querySelectorAll("button:not(.kanban-heading)")].filter((b) => !b.closest(".list-item")).length,
+        last: document.querySelector(".kanban-tasks")?.lastElementChild === group,
+      };
+    });
+  check((await botsGroup()) === null, "Bots: with none, no group (as a group with no tasks)", await botsGroup());
 
   // ---- one made in the box, its Makes a PR reviewer: nothing beside it to pick where it runs (the cloud's out of the app)
   const desc = page.locator(".kanban .composer textarea");
@@ -652,6 +655,8 @@ const reviewers = () => {
     "sent: a local review bot of the project's, its page opened (its first line its name); back on its board, in Bots, in a task's columns (Runs locally, shared, and who made it), GitHub not asked for",
     { made, itsPage, bot },
   );
+  const withOne = await botsGroup();
+  check(/lucide-bot/.test(withOne?.icon ?? "") && withOne?.count === "1" && withOne.buttons === 0 && withOne.last, "Bots, once there's one: our robot's head and its count, no +, last of all", withOne);
   // Clicked, its page, not its project's settings.
   await page.locator(".bot-row").click();
   const botOpened = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Check every change has a test", 5000);

@@ -5,13 +5,12 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "links");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
 const HOME = path.join(WORK, "home");
@@ -128,7 +127,7 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
     while (Date.now() < end) {
       got = await fn();
       if (got) return got;
-      await sleep(100);
+      await sleep(25);
     }
     return got;
   };
@@ -186,18 +185,16 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   check((await tooltip(links.first())) === `${FEATURE}/src/app.ts`, "hovering shows its whole path", await tooltip(links.first()));
   await shot("links");
 
-  // ---- clicking one opens it in the Files tab beside the chat, at its line: the column, shown from the start (a new tab),
-  // with that tab in the new tab's place
+  // ---- clicking one opens it in the Files tab beside the chat, at its line: the column, hidden till then, with just that
+  // tab
   const fileTabs = () => page.locator(".file-tab").evaluateAll((els) => els.map((el) => `${el.querySelector(".label").textContent}${el.classList.contains("selected") ? " *" : ""}`));
-  await page.locator(".side").waitFor({ timeout: 5000 }).catch(() => {});
-  const startsWith = { top: await sideTabs(), low: await lowTabs() };
-  check(JSON.stringify(startsWith) === JSON.stringify({ top: ["New tab"], low: [] }), "the column beside the chat starts shown: a new tab", startsWith);
+  check((await page.locator(".side").count()) === 0 && (await page.locator(".board-pane").count()) === 0, "the column beside the chat starts hidden, nothing beside the chat", await sideTabs());
   await links.first().click();
   const target = page.locator(".code-editor .cm-marked-line");
   await target.waitFor({ timeout: 10000 });
   check(
     JSON.stringify(await sideTabs()) === '["Files"]' && (await shownSideTab()) === "Files" && JSON.stringify(await lowTabs()) === "[]" && JSON.stringify(await fileTabs()) === '["app.ts *"]',
-    "clicking opens the file in the Files tab beside the chat, in front, in the column's new tab's place",
+    "clicking opens the file in the Files tab beside the chat, the column's only tab",
     { side: await sideTabs(), low: await lowTabs(), files: await fileTabs() },
   );
   // Its path in a tooltip of the app's (no native title).

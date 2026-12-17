@@ -5,12 +5,12 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "archive");
+const { TMP } = require("./lib/scratch");
+const WORK = path.join(TMP, "archive");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
 const HOME = path.join(WORK, "home");
 const DATA = path.join(WORK, "data");

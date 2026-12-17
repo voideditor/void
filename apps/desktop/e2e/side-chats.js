@@ -8,12 +8,13 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "side-chats");
+const { TMP } = require("./lib/scratch");
+const { savedChats } = require("./lib/saved");
+const WORK = path.join(TMP, "side-chats");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const REPO = path.join(WORK, "demo");
@@ -61,7 +62,7 @@ const MANAGER = {
   messages: [{ id: "m-1", role: "user", text: "Build the checkout page", createdAt: at }, { id: "r-1", role: "assistant", text: "Built.", createdAt: at }],
 };
 fs.writeFileSync(path.join(DATA, "threads", `${MANAGER.id}.json`), JSON.stringify(MANAGER));
-const saved = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
+const saved = () => savedChats(DATA);
 const byId = (id) => saved().find((t) => t.id === id);
 const sideChatsOf = (id) => saved().filter((t) => t.sideOf === id);
 const logs = [];
@@ -127,7 +128,7 @@ function installRecorder() {
     while (Date.now() < end) {
       got = await fn();
       if (got) return got;
-      await sleep(50);
+      await sleep(25);
     }
     return got;
   };
@@ -146,18 +147,6 @@ function installRecorder() {
     await page.locator(".tree .row-main", { hasText: "demo" }).click();
     await row(MANAGER.title).click();
     await page.locator('.main-header button[aria-label="New agent"]').waitFor({ timeout: 10000 });
-  };
-  /** The column's halves, top then bottom: each one's tabs (the one in front starred). */
-  const halves = () =>
-    page.evaluate(() => [...document.querySelectorAll('[data-pane="side"] .side-tabs')].map((bar) => [...bar.querySelectorAll(".side-tab")].map((t) => `${t.querySelector(".label")?.textContent}${t.classList.contains("selected") ? "*" : ""}`)));
-  /** Its tabs closed by their ×, one at a time, till it hides (a lone new tab's × hides it). */
-  const closeAll = async () => {
-    const sideTab = page.locator('[data-pane="side"] .side-tab');
-    for (let left = await sideTab.count(); left > 0; left = await sideTab.count()) {
-      await sideTab.first().hover();
-      await sideTab.first().locator(".side-tab-close").click();
-      await until(async () => (await sideTab.count()) < left, 3000);
-    }
   };
   const toggle = () => page.locator('button[aria-label="Side panel"]').click();
   const newTab = () => page.locator('.side-tabs button[aria-label="New tab"]').click();
@@ -198,35 +187,27 @@ function installRecorder() {
   };
   const toolOutput = (id) => JSON.stringify(byId(id)?.messages.flatMap((m) => m.parts ?? []).filter((p) => p.type === "tool-bash").map((p) => p.output) ?? []);
 
-  // ---- the Swarm Manager's column: shown, a new tab; opened on a new tab, a Terminal in it (the task's worktree's)
+  // ---- the Swarm Manager's column: hidden, as every chat's starts, nothing beside the chat; opened on a new tab, a Terminal
+  // in it (the task's worktree's)
   await openTask();
-  await until(async () => (await side()).tabs.length === 1, 5000);
+  await page.locator(".thread-composer textarea").waitFor({ timeout: 5000 }).catch(() => {});
   check(
-    same(await tabs(), ["Swarm Manager"]) && same(await halves(), [["New tab*"]]) && (await side()).pressed === "true",
-    "the task: its Swarm Manager, its column shown: a new tab",
-    { tabs: await tabs(), halves: await halves(), side: await side() },
+    same(await tabs(), ["Swarm Manager"]) && !(await side()).shown && (await side()).pressed === "false" && (await page.locator(".board-pane").count()) === 0,
+    "the task: its Swarm Manager, its column hidden, nothing beside the chat",
+    { tabs: await tabs(), side: await side() },
   );
-  // Its tabs closed till it hides, as it started before: these checks open it on a lone new tab.
-  await closeAll();
   await toggle();
   await choose("Terminal");
   await until(async () => same((await side()).tabs, ["Terminal*"]));
   check(same((await side()).tabs, ["Terminal*"]), "its column, opened, a Terminal chosen in its new tab", await side());
 
-  // ---- +: an agent on a branch of its own, its column its own: a new tab, not the Swarm Manager's Terminal
+  // ---- +: an agent on a branch of its own, its column its own: hidden, no tabs
   await page.locator('.main-header button[aria-label="New agent"]').click();
   await until(async () => (await shownTab()) === "Agent 1");
   const agent = await until(() => saved().find((t) => t.role === "agent" && t.worktreePath && t.worktreePath !== TASK), 15000);
   await page.waitForTimeout(300);
   const agentSide = await side();
-  const agentHalves = await halves();
-  check(
-    !!agent && agentSide.shown && agentSide.pressed === "true" && same(agentHalves, [["New tab*"]]),
-    "+ makes Agent 1 on a branch of its own; its column is its own, a new tab, no Terminal (the Swarm Manager's)",
-    { agent: agent?.worktreePath, agentSide, agentHalves },
-  );
-  // Its tabs closed till it hides, as it started before: these checks open it on a lone new tab.
-  await closeAll();
+  check(!!agent && !agentSide.shown && agentSide.pressed === "false", "+ makes Agent 1 on a branch of its own; its column is its own, hidden though the Swarm Manager's is shown", { agent: agent?.worktreePath, agentSide });
   await toggle();
   await choose("Files");
   await until(async () => same((await side()).tabs, ["Files*"]));
@@ -343,7 +324,8 @@ function installRecorder() {
   check(!!byId(chat2.id)?.archivedAt && same((await side()).tabs, ["Terminal", "Changes", "Side Chat 1*"]), "its ×: it's closed, as a chat is, its tab gone", { archived: byId(chat2.id)?.archivedAt, side: await side() });
   await showTab("Agent 1");
   await page.evaluate((id) => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: id })), chat2.id);
-  await until(async () => (await sideChat()).id === chat2.id);
+  // Shown, and saved as open again (a moment after, on a busy computer).
+  await until(async () => (await sideChat()).id === chat2.id && !byId(chat2.id)?.archivedAt);
   check((await shownTab()) === "Swarm Manager" && (await sideChat()).id === chat2.id && !byId(chat2.id)?.archivedAt, "a link to it: open again, its chat shown, its column on it", { tab: await shownTab(), side: await sideChat() });
 
   // ---- archived with its chat, and back with it; one closed before stays closed
@@ -365,13 +347,9 @@ function installRecorder() {
   await app.close();
   ({ app, page } = await launch());
   await openTask();
+  if (!(await side()).shown) await toggle();
   await until(async () => (await side()).tabs.length === 2);
-  const restarted = (await halves()).map((half) => half.map((t) => t.replace("*", "")));
-  check(
-    same(restarted, [["Side Chat 1", "Side Chat 2"]]),
-    "after a restart, the Swarm Manager's column, shown as a task's starts: its side chats, in its new tab's place",
-    { restarted, side: await side() },
-  );
+  check(same((await side()).tabs.map((t) => t.replace("*", "")), ["Side Chat 1", "Side Chat 2"]), "after a restart, the Swarm Manager's column, opened: its side chats", await side());
 
   // ---- gone with its chat: Agent 1's ×, its branch and its side chat; the task deleted, all of them
   await showTab("Agent 1");

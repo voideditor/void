@@ -40,6 +40,16 @@ export type { DiffSide, MergeState, PendingComment, PullRequestComment, PullRequ
 /** One of the app's skills: what it has an agent do for one of its buttons, or before it starts on a task (check-overlap). */
 export type SkillId = "push" | "create-pr" | "merge-pr" | "merge-worktrees" | "check-overlap";
 
+/**
+ * A file sent with a message, or to be (the AI SDK's), and where it came from, under its name on its card (docs/design.md,
+ * Attachments): a file dropped, its folder (the home folder as ~); a skill, SKILL_FROM; another agent's chat, "Claude Code chat".
+ * None for a file that wasn't on disk (dragged from a page, say), or one sent before this was kept: its card says Local file.
+ */
+export type Attachment = FileUIPart & { from?: string };
+
+/** Where a skill sent as a file comes from: where it's changed. */
+export const SKILL_FROM = "Settings › Skills";
+
 /** A skill as the app uses it: as built in, or as the user changed it in Settings. */
 export interface Skill {
   id: SkillId;
@@ -91,6 +101,12 @@ export interface Project {
   /** The branch picked in its settings for its pull requests to go into (Merge into); none, its repository's default. */
   mergeInto?: string;
   /**
+   * The branch its own checkout's on, which a new worktree's comes off (git.ts createWorktree): the box's Worktree picker names
+   * a new one by it. Its folder's name in a plain folder or on a detached HEAD, as a worktree's label is; null without a folder
+   * (or with its folder gone).
+   */
+  branch: string | null;
+  /**
    * Its repository on GitHub (github.com/owner/name, as its folder's origin says): only a project with one has its tasks
    * sent to its team (cloud.ts). null: none, so its tasks are never shared.
    */
@@ -127,7 +143,30 @@ export interface Message {
   finished?: true;
   /** A reply's (its last piece's): it ran out of steps before its agent ended it, and Resume goes on with it (docs/design.md, Working). */
   ranOut?: true;
+  /** The user's: its worktree's files as they were when it was sent, a checkpoint's commit (main/checkpoints.ts), which an edit of it can put back. */
+  checkpoint?: string;
+  /**
+   * The user's, made by editing one (main/edits.ts): the chat it replaced, that message on, which Undo edit brings back; and, if
+   * the edit put its files back, the checkpoint of the files as they were before it.
+   */
+  edit?: { previous: Message[]; files?: string };
+  /** The user's, sent while its chat's reply went: a steer, taken in, or sent as the reply ended (Steer). */
+  steered?: true;
   /** Sent by the app (what a review round found, a recurring task's words again), not typed by the user. */
+  app?: true;
+  createdAt: number;
+}
+
+/**
+ * What the user sent a chat while its reply went, not taken in yet (docs/design.md, Steering a reply): as typed, with its
+ * files. The reply takes them all in, in their order, as its next tool call ends; what's left as it ends is sent then, all at
+ * once. Till then each can be taken back (to the input box) or moved.
+ */
+export interface Steer {
+  id: string;
+  text: string;
+  files?: FileUIPart[];
+  /** The app's words (Message.app), steered in as the user's are: its message is the app's too. */
   app?: true;
   createdAt: number;
 }
@@ -204,7 +243,10 @@ export type Theme = "system" | "light" | "dark";
 /** What the browser's address bar searches with. */
 export type SearchEngine = "google" | "duckduckgo" | "bing";
 
-/** A pane opened, as usage data names it: a side tab chosen from the New tab, or (once) the reviewers' tab ("tests", kept so its old data reads). */
+/**
+ * A pane opened, as usage data names it: a side tab chosen from the New tab, or (once) the reviewers' tab ("tests") or the
+ * board ("board"), kept so their old data reads.
+ */
 export type Pane = "changes" | "files" | "terminal" | "browser" | "pull_request" | "ci" | "tests" | "side_chat" | "running" | "board";
 
 /** A folder Void makes things in: the one chosen in Settings, or its default one. */
@@ -307,6 +349,23 @@ export interface Thread {
   teamId?: string;
   /** An agent of a task with no worktree: that task's own chat's ID (one with a worktree, its worktree says whose it is). */
   taskId?: string;
+  /**
+   * The chat that started it (docs/design.md, Agents): the Swarm Manager, for an agent it started (start_agent) or one + made;
+   * any chat, for a background agent (start_background_agent). Its reports and messages go there.
+   */
+  parentId?: string;
+  /** A turn its parent began goes on: its report's owed (kept, so a restart can say it was cut off). */
+  owed?: true;
+  /** What it said of its turn as it ended it (wrap_up): its report's first part. Cleared as a turn its parent began starts. */
+  recap?: string;
+  /** Its last turn was stopped, and none has started since: when, and by whom (you, its parent, or the app quitting). */
+  stopped?: { at: number; by: StopBy };
+  /** A background agent's: it only reads and searches (start_background_agent's read_only). */
+  readOnly?: true;
+  /** A background agent's: the call that started it, whose line in its parent's reply opens its page. */
+  startCall?: string;
+  /** A background agent its parent's turn waited on (wait): a call in its parent's reply, no card on its Background tab's list. */
+  waited?: true;
   /** Its conversation in the coding agent its replies last came from (Claude Code, Codex, an ACP agent), which the next goes on with. */
   agentSession?: { agent: string; id: string };
   /** What it is in its task (unset: the task's own chat, its swarm manager, or a chat of its own). */
@@ -318,6 +377,8 @@ export interface Thread {
   /** A PR reviewer's review chat (main/prReviews.ts): its run (ReviewRun's id). Never in the state's threads: its task's Past Reviews shows it. */
   reviewRun?: string;
   messages: Message[];
+  /** What the user sent while its reply went, in order, not taken in yet (Steer). */
+  steers?: Steer[];
 }
 
 /** How soon a task's wanted, most first, as Linear has it; a task without one has none. */
@@ -359,14 +420,21 @@ export interface Recurring extends Schedule {
 
 /**
  * A chat's part in its task (Thread.role): an agent (a plain chat, on a branch of the task's); a side chat (a plain chat in
- * the column beside another, `sideOf`, in its worktree: no agent, no tab or row of its own); a reviewer, a task's reviewer
- * agent from while tasks had those (its project's PR reviewers are its reviewers now), kept as it was but never shown
- * (isHiddenChat).
+ * the column beside another, `sideOf`, in its worktree: no agent, no tab or row of its own); a background agent (a chat with
+ * no tab, its parent's helper: its card in its parent's Background tab, never among the state's chats); a reviewer, a task's
+ * reviewer agent from while tasks had those (its project's PR reviewers are its reviewers now), kept as it was but never
+ * shown (isHiddenChat).
  */
-export type Role = "agent" | "reviewer" | "side";
+export type Role = "agent" | "reviewer" | "side" | "background";
+
+/** Who stopped an agent's turn: you (its Stop, its card's), its parent (stop_agent, kill_agent), or the app quitting. */
+export type StopBy = "you" | "parent" | "quit";
 
 /** Kept out of the state's chats: a PR review's (its task's Past Reviews shows it), or a reviewer agent's from before (Role). */
 export const isHiddenChat = (thread: Pick<Thread, "reviewRun" | "role">): boolean => !!thread.reviewRun || thread.role === "reviewer";
+
+/** Kept aside from its task's chats: a side chat (a tab of another's column), or a background agent's (its parent's helper). */
+export const isAside = (thread: Pick<Thread, "role">): boolean => thread.role === "side" || thread.role === "background";
 
 /** A side chat (docs/design.md, A side chat): a tab of its chat's column, not of its task's. */
 export const isSideChat = (thread: Pick<Thread, "role">): boolean => thread.role === "side";
@@ -387,6 +455,8 @@ export interface RepoReviewer {
    * but never run (main/repoReviewers.ts localOf) nor shown (state.ts). None: a PR reviewer, reviewing every commit.
    */
   when?: "done" | "pr";
+  /** Its priority, as a task's (its row's ⋯, on the board); none, none. */
+  priority?: Priority;
   /** The model its reviews reply with; none, its task's. */
   model?: string;
 }
@@ -455,8 +525,13 @@ export interface AppState {
   replying: string[];
   /** When each of those replies began (ms since the epoch), by chat. */
   replyingSince: Record<string, number>;
-  /** Subagents working in the background (the agent tool's run_in_background), by chat. */
+  /** Subagents working in the background (start_background_agent's run_in_background), by chat. */
   subagents: Record<string, number>;
+  /**
+   * Chats owing their parent a report (main/agent/agents.ts): on a turn it began, or done with it, their report not in its chat
+   * yet. At work, as their parent sees them: what it handed them (a spec's items, start_agent's) shows in progress till then.
+   */
+  owing: string[];
   /** Each chat's background agents and background commands since the app started, oldest first (main/tasks.ts). */
   work: Record<string, WorkItem[]>;
   /** Tool calls waiting for the user, oldest first. */
@@ -467,7 +542,7 @@ export interface AppState {
   remoteTasks: RemoteTask[];
   /** The projects' recurring tasks. */
   recurring: Recurring[];
-  /** The projects' reviewers saved to their repos. */
+  /** The projects' PR reviewers that run here. */
   repoReviewers: RepoReviewer[];
   /** The projects' PR reviewers' reviews of their tasks' commits, oldest first. */
   reviewRuns: ReviewRun[];
@@ -505,6 +580,8 @@ export interface Suggestion { path: string; label: string }
 export interface CreateThreadInput {
   /** The page's ID for it, which shows it at once, as it's made (renderer/making.ts); else a new one. */
   id?: string;
+  /** The page's ID for its message, as it shows it: saved by it, it can be edited from the first (UserBubble); else a new one. */
+  messageId?: string;
   /** null: not in a project, and no folder. */
   projectId: string | null;
   /** In a project with a folder, `null` creates a new worktree for the thread; otherwise always `null`. */
@@ -560,9 +637,10 @@ export interface ConnectOption {
   method: ConnectMethod;
   label: string;
   fields: ConnectField[];
-  /** What to do first, outside the app (an agent's: sign in to it in a terminal). */
-  note?: string;
 }
+
+/** How a coding agent's own sign-in goes on, run by the app: in the browser (its page opened), or in a terminal Settings shows. */
+export type SignInWay = "browser" | "terminal";
 
 /** A provider that can be connected: models.dev's catalog (as OpenCode uses it), and any OpenAI-compatible API. */
 export interface ProviderChoice {
@@ -572,6 +650,8 @@ export interface ProviderChoice {
   popular?: boolean;
   /** A coding agent run as its own program, on the user's own plan (Claude Code, Codex, an ACP agent): listed with those. */
   agent?: true;
+  /** Recommended (Claude Code, Codex): its tag after its name in the list. */
+  recommended?: true;
   methods: [ConnectOption, ...ConnectOption[]];
 }
 
@@ -611,7 +691,7 @@ export interface AiSettings {
   fast: Partial<Record<string, boolean>>;
   /** How chats work: a chat with no mode of its own (from before chats had theirs) goes by it. */
   mode: ChatMode;
-  /** Whether a new chat starts in Spec mode, by who it is (Settings › Configurations): at first, Swarm Managers do. */
+  /** Whether a new chat starts in Spec mode, by who it is (Settings › Toggles): at first, Swarm Managers do. */
   startInSpec: Record<ChatRole, boolean>;
 }
 

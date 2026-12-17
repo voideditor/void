@@ -129,8 +129,10 @@ export function SideTabs({ panes, place, chats, actions, toggles }: { panes: Pan
   const scrollbar = useTabScrollbar(list);
   useShownTabInView(list, half.shown);
   const { setNodeRef } = useDroppable({ id: `bar:${place}`, data: { place } });
+  // While a tab's dragged, none under the pointer looks pointed at (panels.css).
+  const dragging = useDragging();
   return (
-    <Tabs.Root ref={setNodeRef} className="bar side-tabs" data-place={place} value={half.shown ?? ""} activationMode="manual" onValueChange={actions.show}>
+    <Tabs.Root ref={setNodeRef} className="bar side-tabs" data-place={place} data-dragging={dragging || undefined} value={half.shown ?? ""} activationMode="manual" onValueChange={actions.show}>
       <Tabs.List ref={list} className="side-tab-list" aria-label={place === "low" ? "Side panel tabs below" : "Side panel tabs"} {...scrollbar.events}>
         <SortableContext items={half.side.map((tab) => tab.key)} strategy={horizontalListSortingStrategy}>
           {half.side.map((tab) => (

@@ -192,7 +192,7 @@
   margin-left: 2px;
 }
 
-/* What fills the rest of a column: the split under the chat's header, a pane's body, Files' split, Plugins' list. */
+/* What fills the rest of a column: the split under the chat's title bar, a pane's body, Files' split, Plugins' list. */
 .main-split,
 .side-body,
 .files-split,
@@ -219,6 +219,7 @@
   height: 100%;
 }
 
+/* The lines between panes, dragged to size them. */
 .split-handle {
   position: relative;
   width: 1px;
@@ -321,11 +322,19 @@
   opacity: 0;
 }
 
+/*
+ * While a tab's dragged, nothing under the pointer's pointed at, as with a task dragged on the board: its look follows the
+ * pointer a frame behind, and a tab it passes over would light for that frame.
+ */
+.side-tabs[data-dragging] .side-tab:not(.selected):hover {
+  background: none;
+}
+
 /* A side chat (docs/design.md, A side chat): a chat as any, its messages and input box inset as a pane's content is. */
 .side-body .messages,
 .side-body .thread-composer,
-.side-body .queued,
-.side-body .pinned-plan {
+.side-body .pinned-plan,
+.side-body .asks-dock {
   padding-inline: var(--inset);
 }
 
@@ -453,8 +462,8 @@
 }
 
 /*
- * A PR review's verdict (docs/design.md, Past Reviews): a magnifier, a check (--added) once it passed the work, a cross
- * (--removed) once it failed it. An icon on a tab, 6 before its words (a bot's page's).
+ * A PR review's verdict (docs/design.md, Running): a magnifier, a check (--added) once it passed the commit, a cross
+ * (--removed) once it failed it. An icon on a tab (a bot's Runs'), 6 before its words.
  */
 .reviewer-icon,
 .tab-icon {
@@ -478,19 +487,6 @@
 .bot-icon {
   flex: none;
   color: var(--muted);
-}
-
-/*
- * A task's Past Reviews (docs/design.md, Past Reviews), in its chat's place, its column: its runs, list items 2 apart, each's
- * bot whole and its commit cut short, the one open in front in the side column picked out. A bot's Runs, the same rows, each's
- * task's title cut short as its commit is.
- */
-.messages-inner:is(.past-reviews-list, .bot-runs) {
-  gap: 2px;
-}
-
-.past-review > .label {
-  flex: none;
 }
 
 /*
@@ -523,7 +519,7 @@
 
 /*
  * What a chat has running (docs/design.md, Running), over its input box as its plan is, in its column: a line saying how many
- * of each, which opens the column's Running tab.
+ * of each, which opens the column's Background tab.
  */
 .running {
   flex: none;
@@ -541,7 +537,7 @@
 }
 
 /*
- * The column's Running tab (docs/design.md, Running): Running now, then Past, 16 apart, each folding under its heading (its
+ * The column's Background tab (docs/design.md, Running): Running now, then Past, 16 apart, each folding under its heading (its
  * name, a section label's, how many, and its caret), its cards 4 under it, 6 apart: its state's icon, its kind's (named by a
  * tooltip), its words (a command's preview in --font-mono), how long or how long ago, and Stop while it goes. One clicked: its
  * page, under a bar of its own (Back, Running › its name).
@@ -674,5 +670,11 @@
   height: 100%;
   min-width: 0;
   background: var(--bg);
+}
+
+/* Under its title bar, beside a run's Transcript as a chat is beside its column: its tab bar, then its tab. */
+.bot-main {
+  display: flex;
+  flex-direction: column;
 }
 

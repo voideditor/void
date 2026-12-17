@@ -1,18 +1,17 @@
 // The panes: beside the chat (a task's, started from its project's Kanban, which has none), a column of tabs (the terminal, the
-// changes, browser tabs), shown to start, its project's board above a new tab, which the side panel button hides and shows;
-// over both, the title bar.
+// changes, browser tabs), hidden with no tabs to start, which the side panel button shows and hides; at the chat's right, the
+// board panel (its project's board), shown to start, which its own button hides; over them all, the title bar.
 // Usage: node e2e/panes.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const http = require("node:http");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "panes");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
 const HOME = path.join(WORK, "home");
@@ -97,7 +96,8 @@ const server = http.createServer((req, res) => {
     }
     return layout();
   };
-  const toggle = (label) => page.click(`.panel-toggles button[aria-label="${label}"]`);
+  const toggle = (label) => page.click(`button[aria-label="${label}"]`);
+  // The panels' buttons: the side panel's, and the board panel's (the sidebar's).
   const pressed = () =>
     page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".panel-toggles button")].map((b) => [b.getAttribute("aria-label"), b.getAttribute("aria-pressed")])));
   /** Marks the terminal's view; drawn again from scratch, it loses its mark. */
@@ -136,7 +136,7 @@ const server = http.createServer((req, res) => {
   };
   const near = (a, b) => Math.abs(a - b) <= 1;
   const until = async (fn, ms = 3000) => {
-    for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (await fn()) return true;
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(25)) if (await fn()) return true;
     return false;
   };
   /** Types a command in the terminal and waits for `expect` in what it shows. */
@@ -161,35 +161,19 @@ const server = http.createServer((req, res) => {
     return layout();
   };
 
-  // ---- the project's Kanban, shown first, has no column; a task started there has one beside its chat, shown to start, split:
-  // its project's board above, a new tab below; its tabs closed, it hides, the chat the whole width; its button opens it again,
-  // the whole height under the title bar, on a new tab
+  // ---- the project's Kanban, shown first, has no column; a task started there has one beside its chat, hidden with no tabs to
+  // start, and the board panel at the chat's right, shown; that hidden by its button, the chat has the whole width; the
+  // column's button opens it, the whole height under the title bar, on a new tab
   await page.locator(".kanban").waitFor();
   check((await page.locator("[data-pane], .panel-toggles").count()) === 0, "the project's Kanban, shown first, has no column beside it, nor its button");
   await page.fill(".kanban .composer textarea", "Tidy the README");
   await page.press(".kanban .composer textarea", "Enter");
   // Its chat, once it's made (its page shows at once, quiet until then).
   await page.locator(".thread-composer textarea").waitFor({ timeout: 15000 });
-  let l = await settle(["side"]);
-  /** The column's halves, top then bottom: each one's tabs (the one in front starred). */
-  const halves = () =>
-    page.evaluate(() => [...document.querySelectorAll(".side-tabs")].map((bar) => [...bar.querySelectorAll(".side-tab")].map((t) => `${t.querySelector(".label")?.textContent}${t.classList.contains("selected") ? "*" : ""}`)));
+  let l = await settle([]);
   check(
-    !!l.panes.side && same(await halves(), [["New tab*"]]) && same(await pressed(), { "Side panel": "true" }) && near(l.chat.right, l.panes.side.x) && near(l.panes.side.right, l.split.right),
-    "the task's column starts shown beside its chat: a new tab",
-    { l, halves: await halves(), pressed: await pressed() },
-  );
-  // Its tabs closed till it hides, as it started before: these checks open it again on a lone new tab, the whole height.
-  const sideTab = page.locator(".side .side-tab");
-  for (let left = await sideTab.count(); left > 0; left = await sideTab.count()) {
-    await sideTab.first().hover();
-    await sideTab.first().locator(".side-tab-close").click();
-    await until(async () => (await sideTab.count()) < left);
-  }
-  l = await settle([]);
-  check(
-    !l.panes.side && l.tabs.length === 0 && same(await pressed(), { "Side panel": "false" }) && near(l.chat.right, l.split.right),
-    "its tabs closed, it hides: the chat has the whole width",
+    !l.panes.side && l.tabs.length === 0 && same(await pressed(), { "Side panel": "false" }) && near(l.chat.x, l.title.x) && near(l.chat.right, l.split.right),
+    "the task's column starts hidden, with no tabs, nothing beside the chat (no board panel: a board is its own page): the chat has the whole width",
     { l, pressed: await pressed() },
   );
   await toggle("Side panel");
@@ -236,7 +220,7 @@ const server = http.createServer((req, res) => {
       };
     })(),
     drag: getComputedStyle(document.querySelector(".side-tabs")).webkitAppRegion,
-    noDrag: [".side-tab-list", '.side-tabs > [aria-label="New tab"]', ".panel-toggles"].map((s) => getComputedStyle(document.querySelector(s)).webkitAppRegion),
+    noDrag: [".side-tab-list", '.side-tabs > [aria-label="New tab"]', ".side-tabs .panel-toggles"].map((s) => getComputedStyle(document.querySelector(s)).webkitAppRegion),
   }));
   check(near(bars.headerRight, l.chat.right) && bars.headerTop === bars.barTop && bars.headerBottom === bars.barBottom, "the chat's tabs are only over the chat, level with the column's", bars);
   check(
@@ -295,7 +279,7 @@ const server = http.createServer((req, res) => {
     "the + after the column's tabs: the task tabs' own (24, its icon 14); pointed at, a background behind it, as behind an ×",
     { plusLooks, closeLook },
   );
-  check(same(await pressed(), { "Side panel": "true" }), "the header has one button, the side panel's, on", await pressed());
+  check(same(await pressed(), { "Side panel": "true" }), "the side panel's button alone, on (no board panel's)", await pressed());
   await page.fill(".browser-address", site);
   await page.press(".browser-address", "Enter");
   let fit = await pageFits();
@@ -380,7 +364,7 @@ const server = http.createServer((req, res) => {
   await showTab("Panes");
 
   // ---- the side panel button hides the column, and shows it again as it was
-  const togglesBox = () => page.locator(".panel-toggles").evaluate((el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; });
+  const togglesBox = () => page.locator('.panel-toggles:has(button[aria-label="Side panel"])').evaluate((el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; });
   const shownBox = await togglesBox();
   await toggle("Side panel");
   l = await settle([]);

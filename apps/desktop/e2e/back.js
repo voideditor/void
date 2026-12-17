@@ -1,5 +1,5 @@
 // Going back (docs/design.md, Project › title: no Back button; ⌘← with nothing focused) goes to where its page was opened from.
-// A page a link on another page opened (a bot's Runs' run: its task's page, on Past Reviews) goes back to that page, on the
+// A page a link on another page opened (a file a bot's run names, from its Runs: its task's page) goes back to that page, on the
 // tab it had, and from it on back as that page goes, to its board; the task's tabs picked meanwhile change nothing;
 // ⌘W, and ⌘← with its input box empty, go back too; its crumbs start with All projects only when it was opened from there; a board shown starts the way back again; opened from All
 // projects, back there in the end; a page gone since is passed over. Bots and runs are seeded (review-runs.json); its tasks
@@ -8,11 +8,11 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "back");
+const { TMP } = require("./lib/scratch");
+const WORK = path.join(TMP, "back");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const REPO = path.join(WORK, "demo");
@@ -64,7 +64,7 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   reviewRun: "run-totals",
   messages: [
     { id: "m-review", role: "user", text: "[text 1] Review commit f0e1d2c (“Round totals to cents”) against your instructions.", createdAt: at },
-    { id: "r-review", role: "assistant", text: "It fails: nothing tests the rounding.", createdAt: at + 1 },
+    { id: "r-review", role: "assistant", text: "It fails: nothing tests the rounding (`README.md` says nothing of it).", createdAt: at + 1 },
   ],
 });
 
@@ -82,7 +82,7 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
     while (Date.now() < end) {
       got = await fn();
       if (got) return got;
-      await sleep(100);
+      await sleep(25);
     }
     return got;
   };
@@ -94,9 +94,7 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
       const back = [...document.querySelectorAll(".page-title .crumb")].filter((el) => el.checkVisibility()).map((el) => el.textContent).join(" › ");
       if (seen(".bot-page")) return { at: `bot ${text(".bot-page .page-title .bar-title")} / ${text(".bot-page .main-tab-item.selected .label")}`, back };
       if (seen(".kanban .board-title")) return { at: `board ${text(".kanban .board-title")}`, back };
-      // The run open in front in the side column (A run), its row picked out in Past Reviews.
-      const run = seen(".past-reviews .past-review.selected")?.dataset.run;
-      return { at: `task ${text(".page-title .bar-title")} / ${text(".main-header .main-tab-item.selected .label")}${run ? ` / ${run}` : ""}`, back };
+      return { at: `task ${text(".page-title .bar-title")} / ${text(".main-header .main-tab-item.selected .label")}`, back };
     });
   /** Waits till `at` shows (where()'s), giving what showed last. */
   const shows = async (wanted, ms = 5000) => {
@@ -118,7 +116,7 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
     return shows("board demo");
   };
   const BOT_RUNS = "bot Tests / Runs";
-  const RUN = "task Fix the totals / Past Reviews / run-totals";
+  const RUN = "task Fix the totals / Swarm Manager";
   /** The bot's page from the board shown, on Runs. */
   const openRuns = async () => {
     await page.locator('.kanban .bot-row[data-bot="Tests"]').click();
@@ -126,13 +124,14 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
     await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
     return shows(BOT_RUNS);
   };
-  /** The totals' run, from the bot's Runs. */
+  /** The totals' run, from the bot's Runs (its Transcript beside them), then the file it names: its task's page, the file beside its chat. */
   const openRun = async () => {
-    await page.locator('.bot-page .bot-run[data-run="run-totals"]').click();
+    await page.locator('.bot-page .running-card[data-running="run:run-totals"]').click();
+    await page.locator(".bot-page .bot-transcript .file-link").first().click();
     return shows(RUN);
   };
 
-  // ---- a run, from its bot's Runs: its task's page, on Past Reviews (demo › its title); back goes to the bot's page, on Runs;
+  // ---- a file a run names, from its bot's Runs: its task's page (demo › its title); back goes to the bot's page, on Runs;
   // back from there, as a page its board opened, to its board
   await openBoard();
   await openRuns();
@@ -143,31 +142,33 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   const atBoard = await shows("board demo");
   check(
     atRun.ok && atRun.back === "demo" && atBot.ok && atBot.back === "demo" && atBoard.ok,
-    "a run from its bot's Runs: its task's page (Past Reviews, that run; demo › its title), ⌘← to the bot's page, on Runs; then ⌘← to its board",
+    "a file a run names, from its bot's Runs: its task's page (demo › its title), ⌘← to the bot's page, on Runs; then ⌘← to its board",
     { atRun, atBot, atBoard },
   );
 
-  // ---- the task's tabs picked meanwhile change nothing: Past Reviews' list, Swarm Manager, then back: still the bot's page
+  // ---- the task's page changed meanwhile changes nothing: the file beside it closed, Swarm Manager picked, then back: still the bot's page
   await openRuns();
   await openRun();
-  // Its Running tab in the column closed: Past Reviews' list, no run open.
-  await page.locator('.side-tab[data-side-tab="running"] .side-tab-close').click();
-  const list = await shows("task Fix the totals / Past Reviews");
+  await page.locator('button[aria-label="Side panel"]').first().click();
+  await page.locator(".side-body").waitFor({ state: "detached", timeout: 3000 });
+  const list = await shows(RUN);
   await page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).locator("visible=true").click();
-  const manager = await shows("task Fix the totals / Swarm Manager");
+  const manager = await shows(RUN);
   await back();
   const afterTabs = await shows(BOT_RUNS);
   check(
     list.ok && manager.ok && afterTabs.ok,
-    "its tabs picked meanwhile (Past Reviews' list, Swarm Manager): ⌘← still goes back to the bot's page, on Runs",
+    "its page changed meanwhile (the file beside it closed, Swarm Manager picked): ⌘← still goes back to the bot's page, on Runs",
     { list, manager, afterTabs },
   );
 
   // ---- ⌘W, and ⌘← in its input box with nothing in it: back as ⌘← goes with nothing focused
   await openRun();
   await command("close-tab");
-  const viaClose = await shows(BOT_RUNS);
-  await openRun();
+  const asked = await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null);
+  await page.keyboard.press("Escape");
+  await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  const stayed = await shows(RUN);
   await page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).locator("visible=true").click();
   await shows("task Fix the totals / Swarm Manager");
   const box = page.locator(".conversation .composer textarea").locator("visible=true");

@@ -11,12 +11,12 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "ship");
+const { TMP } = require("./lib/scratch");
+const WORK = path.join(TMP, "ship");
 const DATA = path.join(WORK, "data");
 const FRESH = path.join(WORK, "fresh-data");
 const BIN = path.join(WORK, "bin");
@@ -511,6 +511,8 @@ const until = async (fn, ms = 30000) => {
   await nudge();
   const mergeAsked = await until(() => asks().length >= beforeMerge + 1 && asks()[beforeMerge], 40000);
   check(same(mergeAsked, { text: "Merge PR #7", files: ["merge-pr.md"] }), "Auto-merge: its reviews passed: Merge asked by itself, the Merge PR skill attached", mergeAsked);
+  const skillFrom = (chat()?.messages ?? []).findLast((m) => m.role === "user")?.parts?.filter((p) => p.type === "file").map((p) => p.from);
+  check(same(skillFrom, ["Settings › Skills"]), "the skill's file says where it came from, as its button's does: Settings › Skills", skillFrom);
   fs.writeFileSync(GH.prs, JSON.stringify(pr("MERGED")));
   const mergedSeen = await until(() => page.evaluate((worktree) => window.api.getStatus("p-demo").then((all) => all[worktree]?.merge === "merged"), TASK), 30000);
   const kept = await until(async () => (await button.count()) === 1 && (await attached()) && (await main.textContent()) === "Auto-merge", 10000);

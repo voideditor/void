@@ -1,20 +1,19 @@
 // Alignment in the chat and the column beside it, to the pixel, light and dark: each icon (chevron,
-// dot, chip, radio) beside words with its middle on their lowercase letters' middle; what's under a
-// spec item lined up with its words, and the items' words lined up down the spec; a run of tool
-// calls' lines under its title; a background around what it holds, with as much room each side;
+// dot, chip, radio) beside words with its middle on their lowercase letters' middle; a spec's messages
+// at the column's right as a chat's, what's under them at its left; a run of tool
+// calls' lines under its title, a spec's message's followups under theirs; a background around what it holds, with as much room each side;
 // buttons in a bar the same size, on one line. Where words sit is read from layout (a zero-size box
 // on their baseline) and the font's x-height, on the device's pixels as they're drawn; within 0.5px.
 // Usage: node e2e/align-chat.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "align-chat");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
 const HOME = path.join(WORK, "home");
@@ -221,8 +220,9 @@ const HELPERS = () => {
         runLines: [...group.querySelectorAll(".tool-group-body .tool-call-head > svg:first-child")].map((svg) => a.round(a.box(svg).left - a.words(q(".tool-group-title", group)).left)),
         rule: a.round(q(".tool-group-body", group).getBoundingClientRect().left + 0.5 - a.box(q(".tool-group-head > svg", group)).center),
         steps: [...document.querySelectorAll(".pinned-plan .todo-step")].map((s) => a.off(q(":scope > svg", s), q(":scope > span", s))),
-        sentFile: a.off(q(".messages .file-chip svg"), q(".messages .file-chip-name")),
-        sentFileInChip: a.centered(q(".messages .file-chip"), q(".messages .file-chip svg")),
+        // A file sent, as its card: its icon, and its words (its name over what it is), each on the card's middle.
+        sentFile: a.centered(q(".messages .file-card-open"), q(".messages .file-card-open > svg")),
+        sentFileInChip: a.centered(q(".messages .file-card-open"), q(".messages .file-card-words")),
         runButton: a.off(q(".messages .run-button svg"), q(".messages .code-block code")),
       };
     });
@@ -247,81 +247,85 @@ const HELPERS = () => {
     check(near(got.icons) && near(got.chevrons), `${theme}: tool calls' and runs' icons and chevrons on their words' lowercase letters' middle`, { icons: got.icons, chevrons: got.chevrons });
     check(near(got.runLines) && near([got.rule]), `${theme}: a run's lines' icons under its title's words, along a rule under its icon`, { runLines: got.runLines, rule: got.rule });
     check(near(got.steps), `${theme}: a checklist's icons on their steps' lowercase letters' middle`, got.steps);
-    check(near([got.sentFile, got.sentFileInChip]), `${theme}: a file sent: its icon on its name's lowercase letters' middle, in the chip's middle`, { icon: got.sentFile, inChip: got.sentFileInChip });
+    check(near([got.sentFile, got.sentFileInChip]), `${theme}: a file sent, as its card: its icon and its words (name over what it is) on the card's middle`, { icon: got.sentFile, words: got.sentFileInChip });
     check(near([got.runButton]), `${theme}: a shell block's run button on its command's lowercase letters' middle`, got.runButton);
     check(near([send.off]) && new Set(send.inset).size === 1, `${theme}: the composer's ↵ on its line's lowercase letters' middle, as far in from the box's right as from its top and bottom`, send);
   });
 
-  // ---- questions waiting: the label chip and each radio on the words beside them, each option's background around them
+  // ---- questions waiting, in the sequence over the input box: each step's icon and each radio on the words beside them, in
+  // the middle of their backgrounds; the radios over the words typed under them
   await open("Asks");
-  await page.fill(".thread-composer textarea", `/tool ask_user_options ${JSON.stringify({ questions: [{ question: "Which store?", header: "Store", options: [{ label: "Zustand", description: "Small" }, { label: "Redux" }] }] })}`);
+  const asked = { questions: [{ question: "Which store?", header: "Store", options: [{ label: "Zustand", description: "Small" }, { label: "Redux" }] }, { question: "Which router?", header: "Router", options: [{ label: "TanStack" }, { label: "React Router" }] }] };
+  await page.fill(".thread-composer textarea", `/tool ask_user_options ${JSON.stringify(asked)}`);
   await page.press(".thread-composer textarea", "Enter");
-  await page.locator(".tool-call.asking .questions").waitFor({ timeout: 15000 });
+  await page.locator(".asks .question-option").first().waitFor({ timeout: 15000 });
   await themes("questions", async (theme) => {
     const got = await page.evaluate(() => {
       const a = window.__align;
       const q = (s, root = document) => root.querySelector(s);
-      const question = q(".tool-call.asking .question");
-      const options = [...question.querySelectorAll(".question-option")];
-      const head = q(".tool-call.asking > .tool-call-head");
+      const asks = q(".asks");
+      const options = [...asks.querySelectorAll(".question-option:not(.question-option-other)")];
+      const steps = [...asks.querySelectorAll(".asks-step")];
+      // Something else, the last option: its radio against what's typed in it as an option's is against its label, in the
+      // same columns (an input has no words to measure, so their boxes).
+      const own = q(".question-option-other", asks);
+      const [radio, label, ownRadio, typed] = [q(".radio", options[0]), q(".question-option-label", options[0]), q(".radio", own), q(".question-other", own)].map(a.box);
       return {
-        head: a.off(q(":scope > svg", head), q(".tool-call-title", head)),
-        // The label chip over its question, at its left.
-        chip: a.round(a.box(q(".question-header", question)).left - a.box(q(".question-text > span:last-child", question)).left),
-        over: a.box(q(".question-header", question)).bottom <= a.box(q(".question-text > span:last-child", question)).top,
-        radios: options.map((o) => a.off(q(".radio", o), q(".question-option-label", o))),
-        // A one-line option's background with its radio in the middle.
-        inOption: a.centered(options[1], q(".radio", options[1])),
-        // The radios over the words typed in the box under them.
-        column: a.round(a.box(q(".radio", options[0])).left - (q(".question-other", question).getBoundingClientRect().left + 1 + parseFloat(getComputedStyle(q(".question-other", question)).paddingLeft))),
+        icons: [...steps.map((s) => a.off(q("svg", s), s)), ...options.map((o) => a.off(q(".radio", o), q(".question-option-label", o)))],
+        backgrounds: [...steps.map((s) => a.centered(s, q("svg", s))), a.centered(options[1], q(".radio", options[1])), a.centered(own, q(".radio", own))],
+        own: [a.round(ownRadio.mid - typed.mid - (radio.mid - label.mid)), a.round(ownRadio.left - radio.left), a.round(typed.left - label.left)],
+        last: asks.querySelector(".question-options > :last-child") === own,
       };
     });
-    check(near([got.head, ...got.radios]), `${theme}: a question card's icon and radios on their words' lowercase letters' middle`, got);
-    check(near([got.chip]) && got.over, `${theme}: a question's label chip over it, at its left`, got);
-    check(near([got.inOption, got.column]), `${theme}: an option's radio in the middle of its background, over the words typed under it`, got);
+    check(got.icons.length === 4 && near(got.icons), `${theme}: the sequence's steps' icons and a question's radios on their words' lowercase letters' middle`, got.icons);
+    check(near(got.backgrounds), `${theme}: a step's and an option's background around what's in it`, got.backgrounds);
+    check(got.last && near(got.own), `${theme}: Something else the last option, its radio and its words as an option's are, in their columns`, got);
   });
-  await page.locator(".tool-call.asking .request-buttons button", { hasText: "Skip" }).click();
+  await page.locator('.asks button:text-is("Skip")').click();
 
-  // ---- a spec: each item's icon, number, buttons and background; what's under it lined up with its words
+  // ---- a spec, as a chat: each message a bubble as wide as the column (an answer's no bubble: it's a followup), its state,
+  // pencil and Copy under it; what's under it (its followups' line, a card of what it asks) at its left; its followups
+  // opened, each line's icon on its words, under the line's words, along a rule under its icon
   await open("Spec");
-  await page.locator(".spec .spec-item").nth(10).waitFor({ timeout: 10000 });
+  await page.locator(".messages:not([hidden]) .spec-view > .spec-item").nth(10).waitFor({ timeout: 10000 });
+  for (const head of await page.locator(".messages:not([hidden]) .spec-followups > .tool-call-head").all()) await head.click();
   await themes("spec", async (theme) => {
     const got = await page.evaluate(() => {
       const a = window.__align;
       const q = (s, root = document) => root.querySelector(s);
-      const items = [...document.querySelectorAll(".spec > .spec-item")];
-      const out = { icons: [], numbers: [], buttons: [], lines: [], sides: [], texts: [], under: [] };
-      for (const item of items) {
-        const text = q(".spec-text", item);
-        const line = q(".spec-line", item);
-        out.icons.push(a.off(q(".spec-state", item), text));
-        // A note's ⓘ, on its own words'.
-        if (q(".spec-told-icon", item)) out.icons.push(a.off(q(".spec-told-icon", item), q(".spec-told .markdown", item)));
-        if (q(".spec-id", item)?.textContent) out.numbers.push(a.round(a.words(q(".spec-id", item)).baseline - a.words(text).baseline));
-        const buttons = q(".spec-buttons", item);
-        buttons.style.visibility = "visible";
-        for (const b of buttons.querySelectorAll(".row-button")) out.buttons.push(a.off(q("svg", b), text));
-        // Its arrow, at its very right, on its words' lowercase letters' middle too.
-        const arrow = q(".spec-chevron", item);
-        out.icons.push(a.off(arrow, text));
-        // Its background: its icon and words' lowercase letters in the middle, its arrow as far in from the right as its number from the left.
-        out.lines.push(a.centered(line, q(".spec-state", item)), a.round(a.words(text).xMid - a.box(line).mid));
-        out.sides.push(a.round(a.box(q(".spec-id", item)).left - a.box(line).left - (a.box(line).right - a.box(arrow).right)));
-        buttons.style.visibility = "";
-        const left = a.words(text).left;
-        out.texts.push(left);
-        for (const el of item.querySelectorAll(":scope > :is(.spec-followups, .spec-told, .spec-waiting, .spec-ask, .spec-reply)")) {
-          out.under.push(a.round(el.getBoundingClientRect().left - left));
+      const column = a.box(q(".messages:not([hidden]) .messages-inner"));
+      const out = { right: [], full: [], left: [], heads: [], lines: [], under: [], rules: [], marks: [], pencils: [] };
+      for (const item of document.querySelectorAll(".messages:not([hidden]) .spec-view > .spec-item")) {
+        for (const bubble of item.querySelectorAll(".message")) out.right.push(a.round(a.box(bubble).right - column.right));
+        // As wide as the column: its bubble from the column's left. Under it, 4 down, at the column's left, its state; at its
+        // right, Copy, then its pencil 4 from it (the last at the very right), their middles on one line.
+        const [mark, own, pencil, copy] = [".spec-mark", ".message", ".message-edit", ".message-copy"].map((s) => q(`.spec-message > ${s}`, item));
+        out.full.push(a.round(a.box(own).left - column.left));
+        out.marks.push(a.round(a.box(mark).left - column.left), a.round(Math.min(a.box(mark).top, a.box(copy).top) - a.box(own).bottom - 4));
+        if (pencil) out.pencils.push(a.round(a.box(pencil).left - a.box(copy).right - 4), a.round(a.box(pencil).mid - a.box(mark).mid));
+        out.pencils.push(a.round(a.box(pencil ?? copy).right - a.box(own).right), a.round(a.box(copy).mid - a.box(mark).mid));
+        for (const el of item.querySelectorAll(":scope > :is(.spec-followups, .asks)")) out.left.push(a.round(a.box(el).left - column.left));
+        const followups = q(":scope > .spec-followups", item);
+        if (!followups) continue;
+        const head = q(":scope > .tool-call-head", followups);
+        const title = q(".tool-call-title", head);
+        out.heads.push(a.off(q(":scope > svg", head), title), a.off(q(".tool-call-chevron", head), title));
+        for (const line of followups.querySelectorAll(".spec-followup")) {
+          out.lines.push(a.off(q(":scope > svg", line), q(".spec-followup-body", line)));
+          out.under.push(a.round(a.box(q(":scope > svg", line)).left - a.words(title).left));
         }
+        out.rules.push(a.round(q(".spec-followups-list", followups).getBoundingClientRect().left + 0.5 - a.box(q(":scope > svg", head)).center));
       }
-      out.texts = out.texts.map((t) => a.round(t - out.texts[2]));
       return out;
     });
-    check(near(got.icons) && near(got.buttons), `${theme}: each item's state icon, arrow and buttons on its words' lowercase letters' middle, and a note's ⓘ on its own words'`, { icons: got.icons, buttons: got.buttons });
-    check(near(got.numbers), `${theme}: each item's number on its words' baseline`, got.numbers);
-    check(near(got.lines) && near(got.sides) && got.sides.length === got.texts.length, `${theme}: an item's background with its icon and words in its middle, its arrow as far in from the right as its number from the left`, { lines: got.lines, sides: got.sides });
-    check(near(got.texts), `${theme}: the items' words line up down the spec, one with no number, with one digit and with two`, got.texts);
-    check(got.under.length >= 5 && near(got.under), `${theme}: what's under an item (its followups, a note, a card of what it needs, questions, the reply bar), lined up with its words`, got.under);
+    check(got.right.length === 11 && near(got.right), `${theme}: each message a bubble out to the column's right, and nothing else (an answer's a followup)`, got.right);
+    check(got.full.length === 11 && near(got.full), `${theme}: each message as wide as the column, from its left to its right`, got.full);
+    check(got.left.length === 4 && near(got.left), `${theme}: what's under a message (its followups' line, a card of what it asks) at the column's left`, got.left);
+    check(got.heads.length === 4 && near(got.heads), `${theme}: a followups line's icon and chevron on its words' lowercase letters' middle`, got.heads);
+    check(got.lines.length === 3 && near(got.lines), `${theme}: each followup's icon on its words' lowercase letters' middle (a note, a question, an answer)`, got.lines);
+    check(near(got.under) && near(got.rules), `${theme}: the followups under their line's words, along a rule under its icon`, { under: got.under, rules: got.rules });
+    check(got.marks.length === 22 && near(got.marks), `${theme}: each message's state under it, 4 down, at the column's left`, got.marks);
+    check(got.pencils.length >= 22 && near(got.pencils), `${theme}: each message's pencil and Copy at its right, 4 apart, their middles on its state's line`, got.pencils);
   });
 
   // ---- the column beside the chat: its tabs; Files' tree and open files; Changes' list and each file's row

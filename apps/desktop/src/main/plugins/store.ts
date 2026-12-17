@@ -60,9 +60,15 @@ export class PluginStore {
     return parseAs((await this.secrets.get(`${id}:${what}`)) ?? "", schema);
   }
 
-  /** null forgets it. */
+  /**
+   * null forgets it. Kept only while it's added: one removed as its sign-in, a token's refresh or its client's registration
+   * was still going keeps nothing from it once it's done (remove cleared what it had).
+   */
   setJson(id: string, what: string, value: unknown): Promise<void> {
-    return serialized(() => (value === null ? this.secrets.clear(`${id}:${what}`) : this.secrets.save(`${id}:${what}`, JSON.stringify(value))));
+    return serialized(async () => {
+      if (value === null) return this.secrets.clear(`${id}:${what}`);
+      if ((await this.list()).some((p) => p.id === id)) await this.secrets.save(`${id}:${what}`, JSON.stringify(value));
+    });
   }
 
   async connection(id: string): Promise<Built> {

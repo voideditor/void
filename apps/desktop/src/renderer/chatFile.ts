@@ -1,15 +1,21 @@
-import { isToolUIPart, type FileUIPart } from "ai";
-import type { AgentKind, AgentThread, Message } from "../shared/types";
+import { isToolUIPart } from "ai";
+import type { AgentKind, AgentThread, Attachment, Message } from "../shared/types";
 import { textDataUrl } from "./attachments";
-import { describeCall } from "./ToolCall";
+import { describeCall, failedCall } from "./ToolCall";
 
 const AGENTS: Record<AgentKind, string> = { claude: "Claude Code", codex: "Codex", opencode: "OpenCode", cursor: "Cursor", copilot: "Copilot" };
 
+/** After a call's line, how it ended where it didn't go through: failed, or what the user's no told the agent. */
+function ending(part: Parameters<typeof failedCall>[0]): string {
+  if (failedCall(part)) return " (failed)";
+  return part.state === "output-error" ? ` (${part.errorText})` : "";
+}
+
 /**
  * Another agent's chat as a Markdown file, to go on with in a chat here: its messages under who sent them, with a line for each
- * tool call (not their results); paths in the worktree, relative to it.
+ * tool call (not their results); paths in the worktree, relative to it. It came from that agent's chat ("Claude Code chat").
  */
-export function chatFile(thread: AgentThread, messages: Message[]): FileUIPart {
+export function chatFile(thread: AgentThread, messages: Message[]): Attachment {
   const agent = AGENTS[thread.agent];
   const blocks = [`# ${thread.title}`, `A chat with ${agent} in \`${thread.worktreePath}\`.`];
   for (const m of messages) {
@@ -26,7 +32,7 @@ export function chatFile(thread: AgentThread, messages: Message[]): FileUIPart {
     for (const part of m.parts ?? [{ type: "text", text: m.text }]) {
       if (isToolUIPart(part)) {
         const line = describeCall(part, true)[1].replaceAll(`${thread.worktreePath}/`, "").replace(/\s+/g, " ").trim();
-        calls.push(`- ${line.length > 300 ? `${line.slice(0, 300)}…` : line}${part.state === "output-error" ? " (failed)" : ""}`);
+        calls.push(`- ${line.length > 300 ? `${line.slice(0, 300)}…` : line}${ending(part)}`);
       } else if (part.type === "text" && part.text.trim()) {
         end();
         blocks.push(part.text.trim());
@@ -35,5 +41,5 @@ export function chatFile(thread: AgentThread, messages: Message[]): FileUIPart {
     end();
   }
   const filename = `${thread.title.replace(/[\\/:*?"<>|]+/g, "-").trim().slice(0, 80) || "Chat"}.md`;
-  return { type: "file", mediaType: "text/markdown", filename, url: textDataUrl(`${blocks.join("\n\n")}\n`, "text/markdown") };
+  return { type: "file", mediaType: "text/markdown", filename, url: textDataUrl(`${blocks.join("\n\n")}\n`, "text/markdown"), from: `${agent} chat` };
 }

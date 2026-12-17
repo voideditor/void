@@ -26,8 +26,8 @@ export async function reviewed(runs: ReviewRun[]): Promise<Set<string>> {
   return new Set([...(await forgotten.read()), ...runs.map((r) => keyOf(r.reviewerId, r.commit.sha))]);
 }
 
-export async function add(run: ReviewRun): Promise<void> {
-  await file.change((all) => [...all, run]);
+export async function add(...runs: ReviewRun[]): Promise<void> {
+  await file.change((all) => [...all, ...runs]);
 }
 
 /** Its verdict, as `change` has it of the one before. */
@@ -75,7 +75,6 @@ export async function access(chat: Thread): Promise<ReviewAccess> {
   return {
     cwd: chat.worktreePath ?? store.dir,
     instructions: reviewer?.instructions ?? "",
-    spec: "",
     commit: run?.commit ?? { sha: "", subject: "" },
     record: (review) => store.update(chat.id, (t) => void (t.review = review)),
   };

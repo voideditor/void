@@ -5,12 +5,12 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "manager-close");
+const { TMP } = require("./lib/scratch");
+const WORK = path.join(TMP, "manager-close");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const HOME = path.join(WORK, "home");
@@ -29,7 +29,7 @@ async function until(fn, timeout = 8000) {
     const got = await fn();
     if (got) return got;
     if (Date.now() - start > timeout) return null;
-    await sleep(100);
+    await sleep(25);
   }
 }
 
@@ -62,6 +62,11 @@ const thread = (n, title, worktreePath, said, extra) => ({
 });
 const [MANAGER, AGENT1, AGENT2] = [thread(1, "Fix totals", TASK, "The manager's word"), thread(2, "Round the totals", A1, "Agent one's word", { role: "agent" }), thread(3, "Check the tax", A2, "Agent two's word", { role: "agent" })];
 for (const t of [MANAGER, AGENT1, AGENT2]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
+// Each chat's checkpoints (docs/design.md, Editing a message): a commit each, on a ref under its chat.
+const CHECKPOINT = Object.fromEntries([MANAGER, AGENT1, AGENT2].map((t, i) => [t.id, git(REPO, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", `Void checkpoint ${i}`)]));
+for (const [chat, commit] of Object.entries(CHECKPOINT)) git(REPO, "update-ref", `refs/void/checkpoints/${chat}/${commit}`, commit);
+/** The commits a chat's checkpoints' refs keep. */
+const checkpoints = (id) => git(REPO, "for-each-ref", "--format=%(refname)", `refs/void/checkpoints/${id}/`).split("\n").filter(Boolean).map((ref) => ref.split("/").at(-1));
 fs.writeFileSync(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: ["p-shop"], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches: { [A1]: TASK, [A2]: TASK }, pastBranches: {} }));
 const saved = (id) => (fs.existsSync(path.join(DATA, "threads", `${id}.json`)) ? JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${id}.json`), "utf8")) : null);
 const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
@@ -107,6 +112,8 @@ const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
     "Agent 1 picked: its conversation the Swarm Manager's (the task's own chat, its title as it was), its own chat and tab gone",
     after,
   );
+  const handed = { manager: checkpoints(MANAGER.id), agent: checkpoints(AGENT1.id) };
+  check(same(handed, { manager: [CHECKPOINT[AGENT1.id]], agent: [] }), "its checkpoints the Swarm Manager's, its own gone with its conversation", handed);
   const shown = await until(() => page.locator(".thread:not([hidden]) .messages").innerText().then((t) => t.includes("Agent one's word")), 5000);
   check(!!shown, "and the Swarm Manager's chat shows it at once");
 
@@ -116,6 +123,7 @@ const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
   await page.locator(".menu.alert-menu .menu-item", { hasText: "Agent 1" }).click();
   const alone = await until(async () => same(await tabs(), ["Swarm Manager"]) && words(MANAGER.id).includes("Agent two's word"));
   check(!!alone && saved(AGENT2.id) === null, "the last agent picked: the Swarm Manager alone, its conversation that agent's", { tabs: await tabs(), manager: words(MANAGER.id) });
+  check(same(checkpoints(MANAGER.id), [CHECKPOINT[AGENT2.id]]) && checkpoints(AGENT2.id).length === 0, "and its checkpoints too", { manager: checkpoints(MANAGER.id), agent: checkpoints(AGENT2.id) });
 
   // ---- with none: Start new, no menu; a new Swarm Manager, its chat empty
   ask = await close();
@@ -127,6 +135,7 @@ const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
     "no agents: Start new (no menu) empties the Swarm Manager's chat, the task as it was",
     { ...none, manager: words(MANAGER.id) },
   );
+  check(checkpoints(MANAGER.id).length === 0, "its checkpoints gone with its conversation", checkpoints(MANAGER.id));
 
   check(logs.length === 0, "no errors in the console", logs);
   await app.close();

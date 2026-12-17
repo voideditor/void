@@ -25,8 +25,9 @@ directories:
 files:
   - dist/**/*
   - package.json
-  # The Agent SDK's Claude Code for every chip: each app gets its own chip's in its resources instead (below).
+  # The Agent SDK's Claude Code and npm's Codex CLI for every chip: each app gets its own chip's in its resources instead (below).
   - "!**/node_modules/@anthropic-ai/claude-agent-sdk-*/**"
+  - "!**/node_modules/@openai/codex-*/**"
 asarUnpack:
   - "**/node_modules/node-pty/**/*"
 extraResources:
@@ -37,10 +38,15 @@ extraResources:
   # puts each chip's in claude-code/), a file of its own it runs from; the universal Mac app's is both chips' in one.
   - from: claude-code/${arch}
     to: claude-code
+  # The Codex CLI the app comes with (src/main/cli-agents/codex.ts), likewise (scripts/codex.mjs puts each chip's in codex/),
+  # with its license and notice.
+  - from: codex/${arch}
+    to: codex
 mac:
   category: public.app-category.developer-tools
   # Signed as Void was: its entitlements (VS Code's, build/azure-pipelines/darwin), the app's, and its plugin helper's for every
-  # helper (they're the others' and more), with the hardened runtime notarizing needs.
+  # helper (they're the others' and more) and every other program in it (Claude Code and Codex, in its resources), with the
+  # hardened runtime notarizing needs.
   hardenedRuntime: true
   # The universal app merges the Intel and Apple silicon ones; node-pty's own builds for each chip are in both, alike.
   x64ArchFiles: "**/node_modules/node-pty/prebuilds/**"

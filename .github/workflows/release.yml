@@ -145,8 +145,8 @@ jobs:
         shell: bash
         run: ls -la apps/desktop/release
 
-      # Every program Windows' app ships, and its installer, signed by Glass Devtools; and Claude Code, which is signed too,
-      # still runs.
+      # Every program Windows' app ships, and its installer, signed by Glass Devtools; and Claude Code and Codex, which are
+      # signed too, still run.
       - name: Signed
         if: matrix.name == 'windows'
         working-directory: apps/desktop/release
@@ -158,7 +158,10 @@ jobs:
             if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notlike 'CN="Glass Devtools, Inc.",*') { $unsigned++ }
           }
           if ($unsigned) { throw "$unsigned of them aren't signed by Glass Devtools." }
-          & ./win-unpacked/resources/claude-code/claude.exe --version
+          foreach ($agent in "claude-code/claude.exe", "codex/codex.exe") {
+            & "./win-unpacked/resources/$agent" --version
+            if ($LASTEXITCODE) { throw "$agent doesn't run." }
+          }
 
       # The app as built, run as it's packaged, on this system: its window renders, its terminal's shell starts, a command
       # runs, and a worktree's made (main.ts's smoke test), on data of its own

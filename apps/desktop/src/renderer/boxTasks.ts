@@ -7,8 +7,8 @@ import { startMaking, startReply, taskBeingMade } from "./making";
 import { firstLine, type NewTask } from "./NewChat";
 import { draftKey, draftOf, setDraft } from "./newChatDrafts";
 import { chatOriginQuery, queryClient, stateKey, updateState } from "./queries";
-import { botPage, closedSide, taskRootOf, type Box, type Shell } from "./shell";
-import { tabsOf } from "./sideTabs";
+import { botPage, taskRootOf, type Box, type Shell } from "./shell";
+import { closedSide, tabsOf } from "./sideTabs";
 import type { Target } from "./target";
 import { report } from "./ui/ErrorPopups";
 
@@ -22,8 +22,14 @@ function some<K extends string, V>(key: K, value: V | null | undefined): Partial
   return prop;
 }
 
-/** A new task, as it'll be saved (making.ts), given an ID of its own: thrown for what it can't be, before anything's shown. */
-const newTask = (s: Shell, input: CreateThreadInput) => taskBeingMade(s.state, { ...input, id: crypto.randomUUID() }, queryClient.getQueryData(chatOriginQuery.queryKey));
+/**
+ * A new task, as it'll be saved (making.ts): IDs for it and its message, the ones it's made with (`made`), so the message
+ * shown is the one saved. Thrown for what it can't be, before anything's shown.
+ */
+function newTask(s: Shell, input: CreateThreadInput) {
+  const made = { ...input, id: crypto.randomUUID(), messageId: crypto.randomUUID() };
+  return { chat: taskBeingMade(s.state, made, queryClient.getQueryData(chatOriginQuery.queryKey)), made };
+}
 
 /**
  * A chat started from a box: its page at once, whole, as it'll be saved, its reply asked for at once and given once it's
@@ -32,10 +38,10 @@ const newTask = (s: Shell, input: CreateThreadInput) => taskBeingMade(s.state, {
  */
 function startChat(s: Shell, target: Target, input: CreateThreadInput) {
   const from = s.view;
-  const chat = newTask(s, input);
+  const { chat, made } = newTask(s, input);
   const done = startMaking(chat);
   // Its task keeps the column its board had, if it had tabs (shown if it was), and the boards' is closed and empty again;
-  // with none, the task's is its own first one (shown, its board above a new tab: firstSideOf).
+  // with none, the task's is its own first one (hidden, till its changes come: changesFirst.ts).
   const owner = taskRootOf({ ...s.state, threads: [...s.state.threads, chat] }, chat).id;
   s.setSides((all) => {
     const boards = all[NEW_TAB];
@@ -45,7 +51,7 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput) {
   if (from.kind === "new") s.markBox(from.target, false);
   s.openThread(chat.id);
   // Asked to make it first, so its reply, asked for with its page, waits in the main process till it's saved.
-  const making = api.createThread({ ...input, id: chat.id });
+  const making = api.createThread(made);
   startReply(chat);
   making.then(
     ({ state: next }) => {
@@ -66,12 +72,12 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput) {
 
 /** A backlog task: its row on the board at once, as it'll be saved, the box's files gone with what was typed (back if it fails). */
 async function addBacklog(s: Shell, box: Box, input: CreateThreadInput) {
-  const chat = newTask(s, input);
+  const { chat, made } = newTask(s, input);
   const done = startMaking(chat);
   const files = (to: FileUIPart[]) => s.setView((current) => (current?.kind === "new" ? { ...current, files: to } : current));
   if (box.files.length) files([]);
   try {
-    queryClient.setQueryData(stateKey, (await api.createThread({ ...input, id: chat.id })).state);
+    queryClient.setQueryData(stateKey, (await api.createThread(made)).state);
     done(true);
   } catch (err) {
     done(false);

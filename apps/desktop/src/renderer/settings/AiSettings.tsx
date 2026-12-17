@@ -1,28 +1,38 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Command } from "cmdk";
-import { ChevronLeft } from "lucide-react";
-import { RadioGroup, Switch } from "radix-ui";
-import { useEffect, useState } from "react";
-import type { ChatRole, ConnectField, ConnectMethod, ProviderChoice, AiSettings as Settings } from "../../shared/types";
-import { api, errorMessage } from "../api";
+import { ChevronLeft, LoaderCircle, Trash2 } from "lucide-react";
+import { RadioGroup } from "radix-ui";
+import { useEffect, useRef, useState } from "react";
+import type { ChatMode, ChatRole, ConnectField, ConnectMethod, ProviderChoice, AiSettings as Settings, SignInWay } from "../../shared/types";
+import { api, errorMessage, on } from "../api";
+import { useConfirm } from "../ConfirmDialog";
+import { Tip } from "../Tip";
 import { useErrorPopup } from "../ui/ErrorPopups";
+import { PERMISSIONS } from "../PermissionPicker";
 import { Picker } from "../Picker";
-import { aiSettingsKey as settingsKey } from "../queries";
+import { aiSettingsKey as settingsKey, setAutoApprove, setDefaultModel, setStartInSpec, useAiSettings } from "../queries";
 import { SearchField } from "../ui/SearchField";
 import { ModeChoice } from "../ModeSwitch";
+import { SignInTerminal } from "./SignInTerminal";
 import "./Settings.css";
 
-/** The AI settings, and the one way to change them: every change answers with the new settings (why one failed shows in a popup). */
+/**
+ * The AI settings, and how a provider's connected or disconnected: each answers with the new settings, shown then (why one
+ * failed shows in a popup: a connect's, its form's own, "Couldn’t connect …", not this one's too). Toggles' rows change theirs
+ * at once instead (ChatSettings).
+ */
 function useAiSettingsChange() {
   const client = useQueryClient();
   const query = useQuery({ queryKey: settingsKey, queryFn: api.getAiSettings });
-  const change = useMutation({
-    mutationFn: (request: () => Promise<Settings>) => request(),
-    onSuccess: (next) => client.setQueryData(settingsKey, next),
-  });
+  const shown = (next: Settings) => client.setQueryData(settingsKey, next);
+  const change = useMutation({ mutationFn: (request: () => Promise<Settings>) => request(), onSuccess: shown });
   useErrorPopup(query.error, "Couldn’t load the AI settings", undefined, "ai-settings");
   useErrorPopup(change.error, "Couldn’t save the change");
-  return { settings: query.data, change: (request: () => Promise<Settings>) => change.mutateAsync(request) };
+  return {
+    settings: query.data,
+    change: (request: () => Promise<Settings>) => change.mutateAsync(request),
+    connect: (request: () => Promise<Settings>) => request().then(shown),
+  };
 }
 
 /** While a provider's being connected, what Escape does in Settings instead of closing it (stepping back out); null once there's none. */
@@ -34,14 +44,27 @@ interface Steps {
 /**
  * Settings › Providers: those replies can come from (connected here, found in the environment, or running on this
  * computer), and connecting another, as OpenCode does: any of models.dev's providers, each in its ways of signing in, or
- * any OpenAI-compatible API.
+ * any OpenAI-compatible API. `signIn`, a link to a coding agent's Sign in (signed out, a reply's popup said so): its form,
+ * opened as it comes, each such link afresh.
  */
-export function ProviderSettings({ onUnsavedChange, onEscapeChange }: Steps) {
-  const { settings, change } = useAiSettingsChange();
+export function ProviderSettings({ onUnsavedChange, onEscapeChange, signIn }: Steps & { signIn: { agent: string } | null }) {
+  const { settings, change, connect } = useAiSettingsChange();
+  const confirm = useConfirm();
   const [connecting, setConnecting] = useState(false);
+  const [linked, setLinked] = useState<{ link: { agent: string }; n: number } | null>(null);
+  if (signIn && signIn !== linked?.link) {
+    setLinked({ link: signIn, n: (linked?.n ?? 0) + 1 });
+    setConnecting(true);
+  }
   if (!settings) return null;
+  // Its trash, asked first: signed out of, its models aren't offered (one found in the environment or running here too).
+  const remove = ({ id, name }: { id: string; name: string }) =>
+    void confirm({ title: `Remove ${name}?`, description: "Its models won’t be offered till it’s connected again.", action: "Remove", danger: true }).then((yes) => {
+      if (yes) void change(() => api.disconnectProvider(id)).catch(() => {});
+    });
   const done = () => {
     setConnecting(false);
+    setLinked(null);
     onUnsavedChange(false);
   };
   return (
@@ -50,35 +73,54 @@ export function ProviderSettings({ onUnsavedChange, onEscapeChange }: Steps) {
         <div key={p.id} className="setting">
           <span className="setting-label">{p.name}</span>
           <span className="provider-how">{p.how}</span>
-          <button type="button" className="button" aria-label={`Disconnect ${p.name}`} onClick={() => void change(() => api.disconnectProvider(p.id)).catch(() => {})}>Disconnect</button>
+          <Tip label="Remove">
+            <button type="button" className="icon-button" aria-label={`Remove ${p.name}`} onClick={() => remove(p)}>
+              <Trash2 size={14} />
+            </button>
+          </Tip>
         </div>
       ))}
       {/* With none yet, straight to the list. */}
       {connecting || settings.providers.length === 0 ? (
         <ConnectProvider
-          onConnect={(id, method, values) => change(() => api.connectProvider(id, method, values)).then(done)}
+          key={linked?.n ?? 0}
+          agent={linked?.link.agent ?? null}
+          onConnect={(id, method, values) => connect(() => api.connectProvider(id, method, values)).then(done)}
+          onSignIn={(id) => connect(() => api.signInProvider(id)).then(done)}
           onCancel={settings.providers.length > 0 ? done : undefined}
           onUnsavedChange={onUnsavedChange}
           onEscapeChange={onEscapeChange}
         />
       ) : (
-        <button type="button" className="button connect-another" onClick={() => setConnecting(true)}>Add provider</button>
+        // Its words, at the left, as the page's other buttons are; while one's being added, the list or its form in its place.
+        <div className="connect-buttons">
+          <button type="button" className="button connect-another" onClick={() => setConnecting(true)}>
+            Add a provider
+          </button>
+        </div>
       )}
     </>
   );
 }
 
 interface ConnectProviderProps extends Steps {
+  /** A coding agent's name, whose form it opens on (a link to its Sign in); null, the list. */
+  agent: string | null;
   onConnect: (id: string, method: ConnectMethod, values: Record<string, string>) => Promise<void>;
+  /** A coding agent's Sign in (AgentSignIn). */
+  onSignIn: (id: string) => Promise<void>;
   /** Back to the providers connected; none with none connected. */
   onCancel?: (() => void) | undefined;
 }
 
-/** The providers to connect, searched, popular ones first, × at the search's right (as Escape) going back to those connected; then the one picked's ways of signing in. */
-function ConnectProvider({ onConnect, onCancel, onUnsavedChange, onEscapeChange }: ConnectProviderProps) {
+/**
+ * The providers to connect, searched, popular ones first (Claude Code and Codex, Recommended: its tag after their names), ×
+ * at the search's right (as Escape) going back to those connected; then the one picked's ways of signing in.
+ */
+function ConnectProvider({ agent, onConnect, onSignIn, onCancel, onUnsavedChange, onEscapeChange }: ConnectProviderProps) {
   const choices = useQuery({ queryKey: ["provider-choices"], queryFn: api.providerChoices });
   useErrorPopup(choices.error, "Couldn’t load the providers");
-  const [chosen, setChosen] = useState<ProviderChoice | null>(null);
+  const [chosen, setChosen] = useState<ProviderChoice | null>(() => (agent && choices.data?.find((c) => c.agent && c.name === agent)) || null);
   // With none connected, there's nowhere to go back to, and Escape closes Settings; one picked, its form has its own.
   useEffect(() => {
     if (chosen || !onCancel) return;
@@ -90,13 +132,24 @@ function ConnectProvider({ onConnect, onCancel, onUnsavedChange, onEscapeChange 
       setChosen(null);
       onUnsavedChange(false);
     };
-    return <ConnectForm key={chosen.id} choice={chosen} onConnect={(method, values) => onConnect(chosen.id, method, values)} onBack={back} onUnsavedChange={onUnsavedChange} onEscapeChange={onEscapeChange} />;
+    return (
+      <ConnectForm
+        key={chosen.id}
+        choice={chosen}
+        onConnect={(method, values) => onConnect(chosen.id, method, values)}
+        onSignIn={() => onSignIn(chosen.id)}
+        onBack={back}
+        onUnsavedChange={onUnsavedChange}
+        onEscapeChange={onEscapeChange}
+      />
+    );
   }
   const group = (heading: string | undefined, shown: (c: ProviderChoice) => boolean) => (
     <Command.Group heading={heading}>
       {choices.data?.filter(shown).map((c) => (
         <Command.Item key={c.id} value={c.id} keywords={[c.name]} className="menu-item" onSelect={() => setChosen(c)}>
           <span className="label">{c.name}</span>
+          {c.recommended && <span className="count">Recommended</span>}
         </Command.Item>
       ))}
     </Command.Group>
@@ -126,11 +179,15 @@ function ConnectProvider({ onConnect, onCancel, onUnsavedChange, onEscapeChange 
 interface ConnectFormProps extends Steps {
   choice: ProviderChoice;
   onConnect: (method: ConnectMethod, values: Record<string, string>) => Promise<void>;
+  onSignIn: () => Promise<void>;
   onBack: () => void;
 }
 
-/** A provider's ways of signing in (when it has more than one), and what the one picked takes; its back button (as Escape) goes back to the list, what was typed dropped. */
-function ConnectForm({ choice, onConnect, onBack, onUnsavedChange, onEscapeChange }: ConnectFormProps) {
+/**
+ * A provider's ways of signing in (when it has more than one), and what the one picked takes (a coding agent's, its Sign in);
+ * its back button (as Escape) goes back to the list, what was typed dropped.
+ */
+function ConnectForm({ choice, onConnect, onSignIn, onBack, onUnsavedChange, onEscapeChange }: ConnectFormProps) {
   useEffect(() => {
     onEscapeChange(onBack);
     return () => onEscapeChange(null);
@@ -181,7 +238,7 @@ function ConnectForm({ choice, onConnect, onBack, onUnsavedChange, onEscapeChang
           ))}
         </RadioGroup.Root>
       )}
-      {option.note && <p className="connect-note">{option.note}</p>}
+      {option.method === "cli" && <AgentSignIn choice={choice} onSignIn={onSignIn} />}
       {option.fields.map((f) => (
         <div key={f.name} className="setting">
           <span className="setting-label">
@@ -191,22 +248,102 @@ function ConnectForm({ choice, onConnect, onBack, onUnsavedChange, onEscapeChang
           <FieldInput label={`${choice.name} ${f.label}`} field={f} value={valueOf(f)} onChange={(v) => setTyped((all) => ({ ...all, [f.name]: v }))} />
         </div>
       ))}
-      <div className="connect-buttons">
-        <button type="submit" className="button primary" aria-label={`Connect ${choice.name}`} disabled={missing || busy}>Connect</button>
-      </div>
+      {/* Its words, as a plugin's Connect: a + here read as Add provider while one's being added. */}
+      {option.method !== "cli" && (
+        <div className="connect-buttons">
+          <button type="submit" className="button" aria-label={`Connect ${choice.name}`} disabled={missing || busy}>
+            Connect
+          </button>
+        </div>
+      )}
     </form>
+  );
+}
+
+/** What's said beside the spinner while a coding agent's sign-in goes on: first, whether it's signed in here already. */
+const SIGNING_IN: Record<"checking" | SignInWay, string> = { checking: "Connecting", browser: "Waiting for your browser", terminal: "Waiting for you to sign in" };
+
+/**
+ * A coding agent's Sign in: connected at once if it's signed in on this computer already, else once its own sign-in's done,
+ * run by the app (its page opened in the browser, or in a terminal shown here, typed in). Cancel, Back, or Settings closed
+ * stop it; why it didn't sign in, in a popup.
+ */
+function AgentSignIn({ choice, onSignIn }: { choice: ProviderChoice; onSignIn: () => Promise<void> }) {
+  const [going, setGoing] = useState<"checking" | SignInWay | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useErrorPopup(error, `Couldn’t connect ${choice.name}`);
+  // A sign-in this form started, not cancelled: what the main process says of it is this one's.
+  const live = useRef(false);
+  useEffect(
+    () =>
+      on("provider:sign-in", (id, way) => {
+        if (id === choice.id && live.current) setGoing(way);
+      }),
+    [choice.id],
+  );
+  useEffect(
+    () => () => {
+      if (live.current) void api.cancelProviderSignIn();
+    },
+    [],
+  );
+  const start = () => {
+    live.current = true;
+    setError(null);
+    setGoing("checking");
+    onSignIn().then(
+      () => {
+        live.current = false;
+      },
+      (err: unknown) => {
+        const cancelled = !live.current;
+        live.current = false;
+        setGoing(null);
+        if (!cancelled) setError(errorMessage(err));
+      },
+    );
+  };
+  const cancel = () => {
+    live.current = false;
+    setGoing(null);
+    void api.cancelProviderSignIn();
+  };
+  return (
+    <>
+      {going === "terminal" && <SignInTerminal />}
+      <div className="connect-buttons">
+        {going ? (
+          <>
+            <p className="waiting">
+              <LoaderCircle size={14} className="spin" />
+              {SIGNING_IN[going]}
+            </p>
+            <button type="button" className="button ghost" onClick={cancel}>
+              Cancel
+            </button>
+          </>
+        ) : (
+          <button type="button" className="button" onClick={start}>
+            Sign in
+          </button>
+        )}
+      </div>
+    </>
   );
 }
 
 /** A field to type in, or (with options found, like AWS profiles) to pick in. */
 function FieldInput({ label, field, value, onChange }: { label: string; field: ConnectField; value: string; onChange: (value: string) => void }) {
-  if (field.options?.length) return <Picker label={label} value={value} options={field.options.map((o) => ({ value: o, label: o }))} onChange={onChange} />;
+  if (field.options?.length) return <Picker label={label} value={value} options={field.options.map((o) => ({ value: o, label: o }))} onChange={onChange} align="end" />;
   return <input type={field.secret ? "password" : "text"} aria-label={label} placeholder={field.placeholder ?? ""} value={value} autoComplete="off" spellCheck={false} onChange={(e) => onChange(e.target.value)} />;
 }
 
-/** In Settings › Configurations: the default model, whether to ask before commands and edits, and the view each kind of new chat starts in. */
+/**
+ * In Settings › Toggles: the default model, whether to ask before commands and edits, and the view each kind of new chat
+ * starts in. Each changed shown at once, with the click, then saved (queries.ts's aiSetting), as the chat's own pickers are.
+ */
 export function ChatSettings() {
-  const { settings, change } = useAiSettingsChange();
+  const settings = useAiSettings();
   if (!settings) return null;
   return (
     <>
@@ -219,21 +356,21 @@ export function ChatSettings() {
             label="Default model"
             value={settings.model ?? ""}
             groups={settings.providers.map((p) => ({ label: p.name, options: settings.models.filter((m) => m.provider === p.id).map((m) => ({ value: m.id, label: m.label })) }))}
-            onChange={(model) => void change(() => api.setModel(model)).catch(() => {})}
+            onChange={setDefaultModel}
+            align="end"
           />
         </div>
       )}
-      <label className="setting setting-switch">
-        <span>Ask before running commands or changing files</span>
-        <Switch.Root className="switch" checked={!settings.autoApprove} onCheckedChange={(ask) => void change(() => api.setAutoApprove(!ask)).catch(() => {})}>
-          <Switch.Thumb className="switch-thumb" />
-        </Switch.Root>
-      </label>
-      {/* Each kind of new chat's view, picked as a chat's is (ModeChoice), at the row's right as a switch is. */}
-      {DEFAULTS.map(({ role, label }) => (
-        <div key={role} className="setting setting-switch">
+      {/* Picked as the input box's Permissions is, from the same two. */}
+      <div className="setting setting-choice">
+        <span>Permissions</span>
+        <Picker label="Permissions" value={settings.autoApprove ? "full" : "ask"} options={PERMISSIONS} onChange={(value) => setAutoApprove(value === "full")} align="end" byDefault="ask" />
+      </div>
+      {/* Each kind of new chat's view, picked as a chat's is (ModeChoice), by its name alone. */}
+      {DEFAULTS.map(({ role, label, byDefault }) => (
+        <div key={role} className="setting setting-choice">
           <span>{label}</span>
-          <ModeChoice label={label} spec={settings.startInSpec[role]} onChange={(mode) => void change(() => api.setStartInSpec(role, mode === "spec")).catch(() => {})} align="end" />
+          <ModeChoice label={label} spec={settings.startInSpec[role]} onChange={(mode) => setStartInSpec(role, mode === "spec")} align="end" words byDefault={byDefault} />
         </div>
       ))}
     </>
@@ -241,7 +378,7 @@ export function ChatSettings() {
 }
 
 /** The view each new chat starts in, by who it is: at first, Swarm Managers' Spec view, agents' Chat view. */
-const DEFAULTS: { role: ChatRole; label: string }[] = [
-  { role: "manager", label: "Swarm Manager default" },
-  { role: "agent", label: "Agent default" },
+const DEFAULTS: { role: ChatRole; label: string; byDefault: ChatMode }[] = [
+  { role: "manager", label: "Swarm Manager default", byDefault: "spec" },
+  { role: "agent", label: "Agent default", byDefault: "legacy" },
 ];

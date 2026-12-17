@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { titled } from "../shared/instructions";
-import type { RepoReviewer } from "../shared/types";
+import { PRIORITIES, type Priority, type RepoReviewer } from "../shared/types";
 import { deleteBot, setBotInstructions } from "./cloud";
 import { dataFile } from "./data";
 
@@ -12,8 +11,8 @@ import { dataFile } from "./data";
  */
 const file = dataFile<RepoReviewer[]>("repo-reviewers.json", () => []);
 
-/** What every new project starts with: three reviewers of each commit, each sure its tests cover what it's for. */
-const DEFAULTS: Pick<RepoReviewer, "name" | "instructions">[] = [
+/** What earlier versions gave every new project (a new one now starts with none): dropped where they're still as made (dropOldDefaults). */
+const OLD_DEFAULTS: Pick<RepoReviewer, "name" | "instructions">[] = [
   {
     name: "Code quality",
     instructions: "Ensure tests exist (and relevant ones were run) to cover each change, and that the code is simple: no duplicated logic, dead code or needless complexity.",
@@ -31,11 +30,11 @@ const DEFAULTS: Pick<RepoReviewer, "name" | "instructions">[] = [
 export const list = (): Promise<RepoReviewer[]> => file.read();
 
 /**
- * Saved, named (else by its instructions' first line), as one that runs here: the cloud's off for now. Its instructions a
- * document, titled Instructions (A bot).
+ * Saved, named (else by its instructions' first line), as one that runs here: the cloud's off for now. Its instructions as
+ * typed, its page's message (A bot).
  */
 export async function add(...given: Pick<RepoReviewer, "projectId" | "name" | "instructions">[]): Promise<void> {
-  const added = given.map((r): RepoReviewer => ({ ...r, id: randomUUID(), name: r.name.trim() || (r.instructions.split("\n")[0] ?? "").slice(0, 60), instructions: titled(r.instructions), runs: { kind: "local" } }));
+  const added = given.map((r): RepoReviewer => ({ ...r, id: randomUUID(), name: r.name.trim() || (r.instructions.split("\n")[0] ?? "").slice(0, 60), runs: { kind: "local" } }));
   await file.change((all) => [...all, ...added]);
 }
 
@@ -47,8 +46,32 @@ export async function setInstructions(id: string, instructions: string): Promise
   await file.change((all) => all.map((r) => (r.id === id ? { ...r, instructions } : r)));
 }
 
-/** A new project's own: Code quality, UI quality and Flash. */
-export const addDefaults = (projectId: string): Promise<void> => add(...DEFAULTS.map((r) => ({ ...r, projectId })));
+/** Its name, as its row's Rename on the board leaves it: trimmed; empty, as it was. */
+export async function rename(id: string, name: string): Promise<void> {
+  const named = name.replace(/\s+/g, " ").trim();
+  if (named) await file.change((all) => all.map((r) => (r.id === id ? { ...r, name: named } : r)));
+}
+
+/** Its priority, as a task's (its row's ⋯ on the board): one of a task's, or none. */
+export async function setPriority(id: string, priority: Priority | null): Promise<void> {
+  if (priority !== null && !PRIORITIES.includes(priority)) throw new Error("That's no priority.");
+  await file.change((all) =>
+    all.map((r) => {
+      if (r.id !== id) return r;
+      const { priority: _, ...rest } = r;
+      return priority ? { ...rest, priority } : rest;
+    }),
+  );
+}
+
+/**
+ * Earlier versions' defaults, gone from every project they're still on as they were made (here, their name and instructions
+ * untouched); one changed is the user's, and stays. Their runs stay their tasks' (their Background tab).
+ */
+export async function dropOldDefaults(): Promise<void> {
+  const old = (r: RepoReviewer) => r.runs.kind === "local" && OLD_DEFAULTS.some((d) => d.name === r.name && d.instructions === r.instructions);
+  if ((await list()).some(old)) await file.change((all) => all.filter((r) => !old(r)));
+}
 
 /** A project's PR reviewers that run here: each reviews every commit (not one saved from a task's reviewer agent, `when`). */
 export const localOf = async (projectId: string): Promise<RepoReviewer[]> => (await list()).filter((r) => r.projectId === projectId && r.runs.kind === "local" && !r.when);

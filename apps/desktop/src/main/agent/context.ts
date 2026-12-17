@@ -1,6 +1,7 @@
 import type { anthropic } from "@ai-sdk/anthropic";
 import type { Tool, ToolSet } from "ai";
 import path from "node:path";
+import { SAID_NO } from "../../shared/saidNo";
 import type { Item } from "../../shared/specState";
 import type { Question, RequestAnswer, Review } from "../../shared/types";
 import type { ProviderModel } from "../providers";
@@ -14,8 +15,12 @@ export interface PromptContext {
   /** Spec mode: the user reads only what the tools show under each item. */
   spec: boolean;
   lead: TaskLead | null;
-  /** One of a task's agents, on a branch of its own: its Swarm Manager reads its last reply. */
+  /** One of a task's agents, on a branch of its own: its Swarm Manager reads its report. */
   branch: boolean;
+  /** A background agent's (a chat with no tab, its parent's helper): whether it only reads, and its own worktree's branch (null: its parent's worktree). */
+  background: { readOnly: boolean; branch: string | null } | null;
+  /** The chat that started it (an agent's, a background agent's): its reports and messages go there. */
+  parent: string | null;
   review: ReviewAccess | null;
   /** Signed in to a team: its shared tasks are the agent's to read. */
   team: TeamPrompt | null;
@@ -41,7 +46,12 @@ export interface ToolContext extends PromptContext {
   /** Tells the user (in a notification, while they're in another app) that the chat waits on them for `what`. */
   notify: (what: string) => void;
   specItems: () => Promise<Item[]>;
+  /** The models a chat can be on, every one the user has (start_agent's and start_background_agent's model). */
+  chatModels: ModelChoice[];
 }
+
+/** A model a chat can be put on: its id and its name. */
+export type ModelChoice = { id: string; label: string };
 
 /** The task a swarm manager leads: its worktree, in its project's repository, and the model its branches' chats get. */
 export interface TaskLead {
@@ -55,15 +65,11 @@ export interface TaskLead {
   teamId?: string;
 }
 
-/**
- * A task's reviewer's reply: it reads the task's worktree (`cwd`), and records its verdict. A PR reviewer's review of a
- * `commit` (prReviews.ts) reads a worktree of its own, off that commit, and has no spec.
- */
+/** A PR reviewer's review of a `commit` (prReviews.ts): it reads a worktree of its own, checked out at it (`cwd`), and records its verdict. */
 export interface ReviewAccess {
   cwd: string;
   instructions: string;
-  spec: string;
-  commit?: { sha: string; subject: string };
+  commit: { sha: string; subject: string };
   record: (verdict: Review) => Promise<void>;
 }
 
@@ -89,7 +95,7 @@ export type WorktreeContext = ToolContext & { cwd: string };
 
 /** Throws (so the model sees why) unless the user allows it. */
 export async function approve(ctx: ToolContext, toolCallId: string, tool: string, summary: string): Promise<void> {
-  if (!(await ctx.approve(toolCallId, tool, summary))) throw new Error("The user declined this.");
+  if (!(await ctx.approve(toolCallId, tool, summary))) throw new Error(SAID_NO.declined);
 }
 
 /** The absolute path of `file`, which must be inside the worktree. */

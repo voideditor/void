@@ -8,11 +8,13 @@ import { agentKey, NEW_TAB } from "./ChatTabs";
 import { useChoose, useConfirm } from "./ConfirmDialog";
 import { useConnectGitHub } from "./ConnectGitHub";
 import type { Scope } from "./Kanban";
+import { madeWith, whenChangesRead } from "./changesFirst";
 import { agentBeingMade, startMaking } from "./making";
 import { draftKey } from "./newChatDrafts";
-import { aiSettingsKey, chatOriginQuery, editThread, queryClient, stateKey, useAgentThreads, useAiSettings } from "./queries";
-import type { SettingsSection } from "./SettingsModal";
-import { closeSide, isLoneNewTab, noPanes, openChat, openRunning, tabsOf, taskPanes, withChats, withFirstTab, withoutBoard, withoutFolder, type Panes } from "./sideTabs";
+import { aiSettingsKey, chatOriginQuery, copiedStatus, editThread, queryClient, stateKey, statusQuery, useAgentThreads, useAiSettings } from "./queries";
+import { readSettings, whenSettingsRead, type SettingsSection } from "./SettingsModal";
+import { followLinksWith, type SettingsLink } from "./settingsLinks";
+import { closedSide, closeSide, isLoneNewTab, noPanes, openChat, tabsOf, withChats, withFirstTab, withoutBoard, withoutFolder, type Panes, type Side } from "./sideTabs";
 import { chatsIn, isPlace, projectTarget, type Target } from "./target";
 import { report } from "./ui/ErrorPopups";
 
@@ -29,8 +31,7 @@ export interface Box {
  */
 export type View =
   | ({ kind: "new" } & Box)
-  // `reviews`, its task's Past Reviews in the chat's place: their runs' list (a run opens in the side column: A run).
-  | { kind: "thread"; threadId: string; reviews?: true }
+  | { kind: "thread"; threadId: string }
   | { kind: "agent"; projectId: string; thread: AgentThread }
   | { kind: "remote"; taskId: string }
   // A bot's page (docs/design.md, A bot), on one of its tabs.
@@ -44,29 +45,13 @@ export const boxAt = (target: Target, send: Box["send"] = null, files: FileUIPar
 /** A bot's page's tabs: what it checks, as typed; the tasks it reviewed. */
 export type BotTab = "instructions" | "runs";
 
-/** A bot's page (docs/design.md, A bot), on `tab`: at first, its Instructions. */
-export const botPage = (bot: RepoReviewer, tab: BotTab = "instructions"): View => ({ kind: "bot", projectId: bot.projectId, botId: bot.id, tab });
+/** Each bot's page's tab as it was last on: opened again (its row on its board), it's on that one (docs/design.md, As it was left). */
+const botTabs = new Map<string, BotTab>();
 
-/** A column beside a chat (docs/design.md, The side column): shown or not, its tabs, and its width once it's dragged (a percent). */
-interface Side {
-  open: boolean;
-  panes: Panes;
-  size?: number;
-  /** Changed only while its chat wasn't shown (an agent's terminal or page opened in it): as it's first shown, it's fresh still (changesFirst). */
-  offScreen?: boolean;
-}
-export const closedSide: Side = { open: false, panes: noPanes };
-/** A task's column till it's opened or closed: shown, a new tab (docs/design.md, The side column). */
-const taskSide: Side = { open: true, panes: taskPanes };
-
-/**
- * A column as it is till it's first changed, by its key: a task's chat's in a project (its own, an agent's, one a box just
- * started), shown, a new tab, whether it's changed on screen or not (an agent's page opened in it, say); any
- * other's, hidden with none.
- */
-export function firstSideOf(projects: readonly { id: string }[], threads: readonly Thread[], key: string): Side {
-  const chat = threads.find((t) => t.id === key);
-  return chat && !chat.sideOf && projects.some((p) => p.id === chat.projectId) ? taskSide : closedSide;
+/** A bot's page (docs/design.md, A bot), on `tab`: at first, its Instructions; after, the tab it was last on. */
+export function botPage(bot: RepoReviewer, tab: BotTab = botTabs.get(bot.id) ?? "instructions"): View {
+  botTabs.set(bot.id, tab);
+  return { kind: "bot", projectId: bot.projectId, botId: bot.id, tab };
 }
 
 /** A task (docs/design.md, A task): its worktree, and the branches its agents work on. */
@@ -130,9 +115,9 @@ export interface AgentChat {
 }
 
 /**
- * A task's agents, as its header's tabs have them: its agents, then its reviewers, each oldest first; every task's (so any can
- * have more): in its worktree, its chats but its own, and on each of its branches, the first; those linked to its own chat
- * (a task with no worktree's, `task` none).
+ * A task's agents, as its header's tabs have them, oldest first; every task's (so any can have more): in its worktree, its
+ * chats but its own, and on each of its branches, the first; those linked to its own chat (a task with no worktree's, `task`
+ * none).
  */
 function agentsOf(threads: Thread[], task: Task | null, root: Thread): AgentChat[] {
   const linked = threads.filter((t) => t.taskId === root.id && !t.archivedAt).map((chat) => ({ key: chat.id, branch: null, chat }));
@@ -148,7 +133,7 @@ function agentsOf(threads: Thread[], task: Task | null, root: Thread): AgentChat
 /** A task's agents' tabs' names (docs/design.md, A task), by their chats: Agent 1, 2… by age. */
 export const tabNames = (agents: AgentChat[]): Map<string, string> => new Map(agents.map((a, i) => [a.chat.id, `Agent ${i + 1}`]));
 
-/** A chat's tab's name on its task's page, as its tab has it (Agent 1, Agent 2…): none for a task's own chat, or one in no task. */
+/** A chat's tab's name on its task's page, as its tab has it (Agent 1, 2…): none for a task's own chat, or one in no task. */
 export function tabNameOf(state: AppState, chatId: string): string | null {
   const chat = state.threads.find((t) => t.id === chatId);
   const root = chat && taskRootOf(state, chat);
@@ -194,9 +179,9 @@ function backOf(view: View, project: Project | undefined) {
   return view.kind === "new" || !project ? null : { name: project.name, target: projectTarget(project.id) };
 }
 
-/** A task's PR reviewers' reviews of its commits, newest first; and its Past Reviews, if they're shown (View's `reviews`). */
-function reviewsOf(state: AppState, view: View, task: Task | null) {
-  return { reviewRuns: task ? state.reviewRuns.filter((r) => r.task === task.worktreePath).reverse() : [], reviewsShown: view.kind === "thread" && view.reviews === true };
+/** A task's PR reviewers' reviews of its commits, newest first (its column's Background tab lists them). */
+function reviewsOf(state: AppState, task: Task | null) {
+  return { reviewRuns: task ? state.reviewRuns.filter((r) => r.task === task.worktreePath).reverse() : [] };
 }
 
 /**
@@ -217,7 +202,7 @@ function locate(state: AppState, view: View) {
   return {
     thread, at, task, taskRoot, board, here, box, justMeFor: justMeOf(board), back: backOf(view, project),
     agentChats: taskRoot ? agentsOf(state.threads, task, taskRoot) : null,
-    ...reviewsOf(state, view, task),
+    ...reviewsOf(state, task),
     // A bot's page is in its project, at no place with chats: ⌃Tab goes from it to its board's box, not into a chat there.
     atPlace: view.kind === "new" ? isPlace(view.target, state.projects) : view.kind !== "bot",
     cwd: folderOf(at, thread, project),
@@ -332,13 +317,15 @@ function shownView(chosen: View | null, gone: { bot: boolean; project: boolean }
 function useShellState(state: AppState) {
   const { chosenView, allBoard, trail, ahead, setView, openFrom, backTo, setAhead } = useNav();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsSection, setSettingsSection] = useState<SettingsSection>("account");
+  // The section Settings shows; or a link followed, till it's shown (then its section).
+  const [settingsSection, setSettingsSection] = useState<SettingsSection | SettingsLink>("account");
   // Invite people…'s dialog, open.
   const [inviting, setInviting] = useState(false);
   const [projectSettingsFor, setProjectSettingsFor] = useState<string | null>(null);
   const [makingProjects, setMakingProjects] = useState<{ key: string; name: string }[]>([]);
-  // A new project's kind, while its name's asked for in the sidebar's list.
-  const [naming, setNaming] = useState<NewProjectKind | null>(null);
+  // A new project's kind, while its name's asked for in the sidebar's list; and the box it was asked from (its project picker's), whose
+  // words go with it.
+  const [naming, setNaming] = useState<{ kind: NewProjectKind; from?: Box | undefined } | null>(null);
   /** Each tab's column beside its chat, by sideKey; NEW_TAB's, the boards' (it goes with the chat a box starts). */
   const [sides, setSides] = useState<Readonly<Record<string, Side>>>({});
   /** The places a box was on (by draftKey), till its chat's sent or it's moved: a board shown again shows its box as it was. */
@@ -359,9 +346,8 @@ function useShellState(state: AppState) {
   // The page Back goes back to, if a link on one opened this one.
   const behind = useMemo(() => behindOf(state, view, trail), [state, view, trail]);
   const { agentThread, shownKey, shownTab, sideKey } = shownOf(view, located, useAgentThreads(located.at?.projectId ?? null));
-  // A task's chat in a project starts with its column shown (a new tab); any other, with none.
-  const firstSide = firstSideOf(state.projects, state.threads, sideKey);
-  const side = sides[sideKey] ?? firstSide;
+  // Each chat's column starts hidden, with no tabs (its changes open it: changesFirst).
+  const side = sides[sideKey] ?? closedSide;
   // Its side chats are always among its tabs (docs/design.md, The side column).
   const sideChats = useMemo(() => sideChatsOf(state.threads, sideKey), [state.threads, sideKey]);
   const panes = useMemo(() => {
@@ -381,7 +367,7 @@ function useShellState(state: AppState) {
   }, [shownTab]);
   const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, projectSettingsFor, setProjectSettingsFor };
   const shown = { view, setView, openFrom, behind, backTo, allBoard, ahead, setAhead, viewNow, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
-  return { state, ...dialogs, ...shown, sides, setSides, sideKey, firstSide, sideChats, sideSize: side.size, threadsNow, panes, sideShown: side.open && panes.side.length > 0 };
+  return { state, ...dialogs, ...shown, sides, setSides, sideKey, sideChats, sideSize: side.size, threadsNow, panes, sideShown: side.open && panes.side.length > 0 };
 }
 
 type ShellState = ReturnType<typeof useShellState>;
@@ -394,7 +380,7 @@ function sideColumn(s: ShellState) {
   const updatePanes = (change: (panes: Panes) => Panes, key = s.sideKey, open?: boolean) =>
     s.setSides((all) => {
       const shown = key === s.sideKey;
-      const first = all[key] ?? { ...(shown ? s.firstSide : firstSideOf(s.state.projects, s.threadsNow.current, key)), offScreen: !shown };
+      const first = all[key] ?? { ...closedSide, offScreen: !shown };
       // Changed where it's shown, it's no longer changed off screen alone.
       const { offScreen: _, ...onScreen } = first;
       const was = shown ? onScreen : first;
@@ -415,7 +401,7 @@ function sideColumn(s: ShellState) {
   /** The shown column's width, dragged: its tab's own from then on (a percent of the chat's row). */
   const sizeSide = (size: number) =>
     s.setSides((all) => {
-      const was = all[s.sideKey] ?? s.firstSide;
+      const was = all[s.sideKey] ?? closedSide;
       return was.size === size ? all : { ...all, [s.sideKey]: { ...was, size } };
     });
   return { updatePanes, openBeside, hideSide, toggleSide, closeSideTab, sizeSide };
@@ -438,6 +424,12 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     const beside = s.state.threads.find((t) => t.id === threadId)?.sideOf;
     if (beside) openBeside((p) => openChat(p, threadId), beside);
     s.setView({ kind: "thread", threadId: beside ?? threadId });
+  };
+  /** A chat picked (its tab, ⌃Tab, a task's row): shown once what its column opens with the first time is read (whenChangesRead). */
+  const pickThread = (threadId: string) => {
+    const chat = s.state.threads.find((t) => t.id === threadId);
+    if (!chat) return openThread(threadId);
+    whenChangesRead(chat, () => openThread(threadId), !((chat.sideOf ?? threadId) in s.sides));
   };
   const showBoard = (target: Target) => (s.boxPlaces.has(draftKey(target)) ? s.setView(boxAt(target)) : startNew(target));
   /** A project's board (none: every project's), its box's input focused once it's drawn: New task's, a project's New swarm. */
@@ -471,7 +463,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     return [...chats.map((chat) => ({ key: chat.id, chat, at: chat.createdAt })), ...agent].sort((a, b) => a.at - b.at);
   };
   return {
-    markBox, startNew, openThread, showBoard, goBack, goForward,
+    markBox, startNew, openThread, pickThread, showBoard, goBack, goForward,
     /** The board of the chat shown, its box's input focused: its project's; else the first project's; with none, every project's. */
     newTask: () => newTaskIn(s.at?.projectId ?? s.state.projects.at(0)?.id ?? null),
     newTaskIn,
@@ -494,18 +486,11 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
       if (!s.taskRoot || !s.agentChats) return;
       const chats = [s.taskRoot, ...s.agentChats.map((a) => a.chat)];
       const next = chats.at((Math.max(0, chats.findIndex((c) => c.id === s.shownKey)) + step) % chats.length);
-      if (next && next.id !== s.shownKey) openThread(next.id);
+      if (next && next.id !== s.shownKey) pickThread(next.id);
     },
     addAgent: () => addAgent(s, openThread),
   };
 }
-
-/** The task shown's Past Reviews, in its own chat's place: their list; with `run`, that run open in its column's Running tab (A run). */
-const reviewsAt = (s: ShellState, { openBeside }: ReturnType<typeof sideColumn>) => (run: string | null) => {
-  if (!s.taskRoot) return;
-  s.setView({ kind: "thread", threadId: s.taskRoot.id, reviews: true });
-  if (run) openBeside((p) => openRunning(p, { kind: "run", id: run }), s.taskRoot.id);
-};
 
 /**
  * Any task's +: by its worktree (a task with none, by its own chat), its tab and chat at once, as they'll be saved
@@ -518,11 +503,18 @@ function addAgent(s: ShellState, openThread: (threadId: string) => void) {
   const spec = queryClient.getQueryData<AiSettings>(aiSettingsKey)?.startInSpec.agent ?? false;
   const agent = agentBeingMade(s.state, manager, crypto.randomUUID(), { origin: queryClient.getQueryData(chatOriginQuery.queryKey), spec });
   const done = startMaking(agent);
+  // What it's made with (its task's changes, copied) doesn't open its column once its branch is made, the chat moved over
+  // then; what it changes after does (useChangesFirst).
+  const born = copiedStatus(agent.projectId ? queryClient.getQueryData(statusQuery(agent.projectId).queryKey)?.[of] : undefined);
+  if (born) madeWith(agent.id, born.total);
   openThread(agent.id);
   api.createAgent(of, agent.id).then(
     ({ state: next }) => {
       queryClient.setQueryData(stateKey, next);
       done(true);
+      // Its branch's lines read now, not at the next poll (one going since before it was made, without them, cancelled): till
+      // then its tab has none (taskTabs.ts).
+      if (agent.projectId) void queryClient.refetchQueries({ queryKey: statusQuery(agent.projectId).queryKey, exact: true });
     },
     (err: unknown) => {
       const shown = s.viewNow.current;
@@ -533,18 +525,25 @@ function addAgent(s: ShellState, openThread: (threadId: string) => void) {
   );
 }
 
-/** Settings, open on `section`, Invite people… shut (its Create a new team leads there). */
-const settingsAt = (s: ShellState) => (section: SettingsSection) => {
-  s.setInviting(false);
-  s.setSettingsSection(section);
-  s.setSettingsOpen(true);
-};
+/**
+ * Settings, open at what `link` points at (docs/design.md, Lit), Invite people… shut (its New team leads there): once it's
+ * read, as its row in the sidebar opens it (read as the link's reached: reachLink).
+ */
+const settingsAt = (s: ShellState) => (link: SettingsLink) =>
+  whenSettingsRead(() => {
+    s.setInviting(false);
+    s.setSettingsSection(link);
+    s.setSettingsOpen(true);
+  });
 
 export function useShell(state: AppState) {
   const s = useShellState(state);
   const side = sideColumn(s);
   const skills = useQuery({ queryKey: ["skills"], queryFn: api.skills, staleTime: Infinity }).data;
-  return { ...s, ...side, ...pages(s, side), openReviews: reviewsAt(s, side), settingsAt: settingsAt(s), confirm: useConfirm(), choose: useChoose(), connectGitHub: useConnectGitHub(), aiSettings: useAiSettings(), skills };
+  const toSettings = settingsAt(s);
+  // An error popup's words that send the user to Settings (settingsWordsIn) go there as the page's links do.
+  useEffect(() => followLinksWith(toSettings, () => void readSettings()));
+  return { ...s, ...side, ...pages(s, side), settingsAt: toSettings, confirm: useConfirm(), choose: useChoose(), connectGitHub: useConnectGitHub(), aiSettings: useAiSettings(), skills };
 }
 
 export type Shell = ReturnType<typeof useShell>;

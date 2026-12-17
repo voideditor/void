@@ -1,27 +1,28 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { LuCheck, LuCrosshair, LuSearch, LuX } from "react-icons/lu";
-import { Avatar, ME, MORGAN, Replay } from "./app-window";
+import { LuCheck, LuCrosshair, LuX } from "react-icons/lu";
+import { Avatar, BotRobot, ME, MORGAN, Replay, type BotColor } from "./app-window";
 import { usePlayback } from "./walkthrough";
 
 /*
  * Self-steering's stars: suns (drawn in CSS, stars.css), and spaceships flying out from one to take the rest, a tree of them. A
- * ship that's steered heads a little off course; what steers agents in Void (a spec's items, reviewer agents, tasks
+ * ship that's steered heads a little off course; what steers agents in Void (a spec's items, PR reviewers, tasks
  * from the board, tests that fail) shows over its way, then drops straight into it as it passes under; and it turns back,
  * straight at its sun's middle. Every ship flies at the same speed the whole way; nothing grows or shrinks. A scene is laid out in
  * its own units (`width` by `height`), scaled to fit, and drawn for a moment of it (draw), each frame as it plays.
  */
 
 type Point = { x: number; y: number };
-type Kind = "spec" | "review" | "task" | "test";
+type Kind = "spec" | "bot" | "task" | "test";
 
-/** What a ship picks up: a spec's item (its number), a reviewer, a task (who made it), or its tests' failing (how many). */
+/** What a ship picks up: a spec's item (its number), a PR reviewer (its color), a task (who made it), or its tests' failing (how many). */
 interface Item {
   kind: Kind;
   text: string;
   n?: number;
   person?: string;
+  color?: BotColor;
 }
 
 interface SunDef {
@@ -165,11 +166,13 @@ function plan(scene: Scene) {
   return { flights, taken, end: Math.max(...flights.map((f) => f.land)) + 1500 };
 }
 
-/** An item where it's shown (x, y), its way down (or up) to its ship's (top to bottom), and while it's shown. */
+/** An item where it's shown (x, y), the box it crosses on its way into its ship (left to right, top to bottom), and while it's shown. */
 interface Placed {
   x: number;
   y: number;
   w: number;
+  left: number;
+  right: number;
   top: number;
   bottom: number;
   from: number;
@@ -185,27 +188,40 @@ const seen = (scene: Scene, x: number, y: number) => Math.hypot((x / scene.width
 function passes(g: Flight, p: Placed) {
   return g.points.some((pt, i) => {
     const t = g.start + (g.along[i] ?? 0) / SPEED;
-    return t > p.from - 150 && t < p.to + 150 && Math.abs(pt.x - p.x) < p.w / 2 + 10 && pt.y > p.top - 14 && pt.y < p.bottom + 14;
+    return t > p.from - 150 && t < p.to + 150 && pt.x > p.left - 10 && pt.x < p.right + 10 && pt.y > p.top - 14 && pt.y < p.bottom + 14;
   });
 }
 
+const SIDE = 40; // between a way going up or down and the near end of an item shown beside it
+
 /**
- * Where a flight's items show: stacked over its way, the nearest RISE over it, the rest GAP apart past it (or under it,
- * where there's no room over); at the first of over, under, then each a GAP further off, out of the sky's faded edges
- * (where any are), that's clear: no other ship's item shown at the same time overlaps one, nor its way down (or up) to
- * its ship; no other ship flies through one while it's shown, nor does this one through theirs; and none covers a sun. False if there's none, to leave a moment later;
- * but at last (`force`), where it would be with nothing else there.
+ * Where a flight's items show. Over a way going across: stacked over it, the nearest RISE over it, the rest GAP apart past
+ * it (or under it, where there's no room over), each dropping straight into its ship. Beside a way going up or down (the
+ * tree down a phone): SIDE off it on the side with more room where it turns (or the other), GAP apart along it, each sliding
+ * straight across into its ship, kept off the sky's faded sides. At the first of those two sides, the other, then each a GAP further off,
+ * out of the sky's faded edges (where any are), that's clear: no other ship's item shown at the same time overlaps one,
+ * nor its way into its ship; no other ship flies through one while it's shown, nor does this one through theirs; and none
+ * covers a sun. False if there's none, to leave a moment later; but at last (`force`), where it would be with nothing else there.
  */
 function place(f: Flight, from: Point, scene: Scene, flights: Flight[], placed: Placed[], force: boolean) {
   if (!force && placed.some((p) => passes(f, p))) return false;
   if (!f.items.length) return true;
   const width = (item: Item) => item.text.length * 8 + (item.kind === "task" ? 80 : 64);
-  const over = from.y - RISE - GAP * f.items.length > 16;
-  const tries = [0, 1, 2, 3].flatMap((k) => [{ up: over, k }, { up: !over, k }]);
+  const upright = Math.abs(f.to.y - from.y) > Math.abs(f.to.x - from.x);
+  const down = Math.sign(f.to.y - from.y);
+  const faded = scene.width * 0.06; // the sky's faded sides (stars.css)
+  // Tried first (`up`; beside a way going up or down, left): over a way across, if there's room over it; left of one going
+  // up or down, if there's more room left of where it turns.
+  const turn = f.items.at(-1)?.at.x ?? from.x;
+  const first = upright ? turn > scene.width / 2 : from.y - RISE - GAP * f.items.length > 16;
+  const tries = [0, 1, 2, 3].flatMap((k) => [{ up: first, k }, { up: !first, k }]);
   const layout = ({ up, k }: { up: boolean; k: number }): Placed[] =>
     f.items.map((it, i) => {
-      const y = it.at.y + (up ? -1 : 1) * (RISE + GAP * (i + k));
-      return { x: it.at.x, y, w: width(it.item), top: Math.min(y, it.at.y) - HALF, bottom: Math.max(y, it.at.y) + HALF, from: it.appear, to: it.pickup };
+      const w = width(it.item);
+      const side = up ? -1 : 1;
+      const x = upright ? Math.min(Math.max(it.at.x + side * (SIDE + w / 2 + GAP * k), faded + w / 2), scene.width - faded - w / 2) : it.at.x;
+      const y = upright ? it.at.y + down * GAP * (i - (f.items.length - 1) / 2) : it.at.y + side * (RISE + GAP * (i + k));
+      return { x, y, w, left: Math.min(x, it.at.x) - w / 2, right: Math.max(x, it.at.x) + w / 2, top: Math.min(y, it.at.y) - HALF, bottom: Math.max(y, it.at.y) + HALF, from: it.appear, to: it.pickup };
     });
   const clear = (spots: Placed[]) =>
     spots.every(
@@ -213,13 +229,13 @@ function place(f: Flight, from: Point, scene: Scene, flights: Flight[], placed: 
         p.y - HALF > 8 &&
         p.y + HALF < scene.height - 8 &&
         !scene.suns.some((m) => Math.abs(m.x - p.x) < p.w / 2 + m.r && Math.abs(m.y - p.y) < HALF + m.r + 4) &&
-        !placed.some((q) => q.from < p.to && p.from < q.to && Math.abs(q.x - p.x) < (q.w + p.w) / 2 + 12 && q.top < p.bottom + 8 && p.top < q.bottom + 8) &&
+        !placed.some((q) => q.from < p.to && p.from < q.to && q.left < p.right + 12 && p.left < q.right + 12 && q.top < p.bottom + 8 && p.top < q.bottom + 8) &&
         !flights.some((g) => passes(g, p)),
     );
   // Of the places clear of the sky's faded edges (if any are), the first that's clear of everything else.
   const layouts = tries.map(layout);
   const unfaded = layouts.filter((spots) => spots.every((p) => seen(scene, p.x, p.y)));
-  const spots = (unfaded.length ? unfaded : layouts).find(clear) ?? (force ? layout({ up: over, k: 0 }) : undefined);
+  const spots = (unfaded.length ? unfaded : layouts).find(clear) ?? (force ? layout({ up: first, k: 0 }) : undefined);
   if (!spots) return false;
   spots.forEach((p, i) => {
     const it = f.items[i];
@@ -270,7 +286,7 @@ function ShipArt() {
   );
 }
 
-/** What a ship picks up, as the app draws it: a spec's item (its number, a check), a reviewer (its magnifier), a task (who made it). */
+/** What a ship picks up, as the app draws it: a spec's item (its number, a check), a PR reviewer (its robot), a task (who made it). */
 function ItemArt({ item }: { item: Item }) {
   if (item.kind === "spec")
     return (
@@ -280,10 +296,10 @@ function ItemArt({ item }: { item: Item }) {
         <span>{item.text}</span>
       </>
     );
-  if (item.kind === "review")
+  if (item.kind === "bot")
     return (
       <>
-        <LuSearch />
+        <BotRobot className="aw-bot" data-color={item.color} />
         <span>{item.text}</span>
       </>
     );
@@ -302,11 +318,22 @@ function ItemArt({ item }: { item: Item }) {
   );
 }
 
-/** The designs, to pick from: A, a cluster; B, a tree, growing to the right; C, a ring round a home sun. */
+/** The designs, to pick from: A, a cluster; B, a tree, growing to the right (down, on a phone); C, a ring round a home sun. */
 export type Design = "cluster" | "steps" | "ring";
 
 export default function Stars({ design }: { design: Design }) {
-  return <Sky scene={{ cluster: CLUSTER, steps: TREE, ring: RING }[design]} />;
+  if (design !== "steps") return <Sky scene={design === "cluster" ? CLUSTER : RING} />;
+  // Across a screen, and down a phone's (stars.css): both drawn, the one that fits shown.
+  return (
+    <>
+      <div className="stars-wide">
+        <Sky scene={TREE} />
+      </div>
+      <div className="stars-tall">
+        <Sky scene={TREE_TALL} />
+      </div>
+    </>
+  );
 }
 
 function Sky({ scene }: { scene: Scene }) {
@@ -383,7 +410,7 @@ function Sky({ scene }: { scene: Scene }) {
       if (!el) return;
       const k = Math.min(1, Math.max(0, (t - (pickup - DROP)) / DROP));
       el.style.opacity = t < appear || t >= pickup ? "0" : Math.min(1, (t - appear) / 300).toFixed(3);
-      place(el, { x: shown.x, y: shown.y + (at.y - shown.y) * k * k }, " translate(-50%, -50%)");
+      place(el, { x: shown.x + (at.x - shown.x) * k * k, y: shown.y + (at.y - shown.y) * k * k }, " translate(-50%, -50%)");
     });
   };
   const { ended, replay } = usePlayback(frameRef, end, draw);
@@ -391,7 +418,7 @@ function Sky({ scene }: { scene: Scene }) {
   // As it's drawn before it plays (and without scripts, and with reduced motion): every sun ours, a ship parked on each.
   return (
     <>
-      <div ref={frameRef} className="stars" style={{ aspectRatio: `${scene.width} / ${scene.height}` }} role="img" aria-label="Spaceships flying out from one sun to take the rest, a tree of them; one that heads a little off course picks up a spec's items, reviewers, tasks or failing tests, and turns back straight at its sun">
+      <div ref={frameRef} className="stars" style={{ aspectRatio: `${scene.width} / ${scene.height}` }} role="img" aria-label="Spaceships flying out from one sun to take the rest, a tree of them; one that heads a little off course picks up a spec's items, PR reviewers, tasks or failing tests, and turns back straight at its sun">
         <div ref={worldRef} className="stars-world" style={{ width: scene.width, height: scene.height }}>
           {scene.suns.map((m, i) => (
             <div key={m.id} data-sun={m.id} className="sun ours" style={{ left: m.x, top: m.y, width: m.r * 2, height: m.r * 2, ["--r" as string]: m.r, ["--h" as string]: HUES[i % HUES.length], ["--d" as string]: (i * 0.618) % 1 }}>
@@ -435,7 +462,7 @@ function Sky({ scene }: { scene: Scene }) {
 }
 
 /**
- * B: a tree, growing to the right. A spec's items steer the first ship, reviewers the second, a task from the board each
+ * B: a tree, growing to the right. A spec's items steer the first ship, PR reviewers the second, a task from the board each
  * of the three after, and failing tests each of the last five.
  */
 const TREE: Scene = {
@@ -459,7 +486,7 @@ const TREE: Scene = {
       id: "1",
       from: "home",
       to: "n1",
-      at: 1800,
+      at: 0,
       items: [
         { kind: "spec", n: 1, text: "Sign in with a magic link" },
         { kind: "spec", n: 2, text: "Clear cookies when it expires" },
@@ -472,8 +499,8 @@ const TREE: Scene = {
       after: "1",
       delay: 1500,
       items: [
-        { kind: "review", text: "Reviewer 1" },
-        { kind: "review", text: "Reviewer 2" },
+        { kind: "bot", text: "Code quality", color: "blue" },
+        { kind: "bot", text: "UI quality", color: "purple" },
       ],
     },
     { id: "a", from: "n2", to: "a", after: "2", delay: 1500, items: [{ kind: "task", text: "Retry webhooks with backoff", person: MORGAN }] },
@@ -487,6 +514,14 @@ const TREE: Scene = {
     { id: "b1", from: "b", to: "b1", after: "b", delay: 500, items: [{ kind: "test", text: "1 failed" }] },
   ],
 };
+
+/**
+ * B down a phone: the same tree, growing down, each sun where it is in B with across and down swapped (and HEAD lower, so
+ * the ship on the first is clear of the sky's faded top), so it's as big as a phone's width lets it be; what steers a ship
+ * shows beside its way and slides across into it.
+ */
+const HEAD = 40;
+const TREE_TALL: Scene = { ...TREE, width: TREE.height, height: TREE.width + HEAD, suns: TREE.suns.map((m) => ({ ...m, x: m.y, y: m.x + HEAD })) };
 
 /** A: a cluster, taken from one sun outward; those that head off steered back by each of the three. */
 const CLUSTER: Scene = {
@@ -502,9 +537,9 @@ const CLUSTER: Scene = {
     { id: "f", x: 920, y: 300, r: 19 },
   ],
   flights: [
-    { id: "a", from: "home", to: "a", at: 900 },
-    { id: "b", from: "home", to: "b", at: 1500, items: [{ kind: "spec", n: 3, text: "Keep tokens in the keychain" }] },
-    { id: "c", from: "a", to: "c", after: "a", delay: 900, items: [{ kind: "review", text: "Reviewer 1" }] },
+    { id: "a", from: "home", to: "a", at: 0 },
+    { id: "b", from: "home", to: "b", at: 600, items: [{ kind: "spec", n: 3, text: "Keep tokens in the keychain" }] },
+    { id: "c", from: "a", to: "c", after: "a", delay: 900, items: [{ kind: "bot", text: "Code quality", color: "blue" }] },
     { id: "d", from: "c", to: "d", after: "c", delay: 500 },
     { id: "e", from: "c", to: "e", after: "c", delay: 1200, items: [{ kind: "task", text: "Dark mode for settings", person: ME }] },
     { id: "f", from: "d", to: "f", after: "d", delay: 500 },
@@ -524,10 +559,10 @@ const RING: Scene = {
     { id: "w", x: 200, y: 210, r: 25 },
   ],
   flights: [
-    { id: "e", from: "home", to: "e", at: 900, items: [{ kind: "spec", n: 4, text: "Retry webhooks with backoff" }] },
-    { id: "se", from: "home", to: "se", at: 2400 },
-    { id: "sw", from: "home", to: "sw", at: 3600, items: [{ kind: "review", text: "Reviewer 1" }] },
-    { id: "w", from: "home", to: "w", at: 5600 },
-    { id: "n", from: "home", to: "n", at: 6800, items: [{ kind: "task", text: "Export invoices as CSV", person: MORGAN }] },
+    { id: "e", from: "home", to: "e", at: 0, items: [{ kind: "spec", n: 4, text: "Retry webhooks with backoff" }] },
+    { id: "se", from: "home", to: "se", at: 1500 },
+    { id: "sw", from: "home", to: "sw", at: 2700, items: [{ kind: "bot", text: "Code quality", color: "blue" }] },
+    { id: "w", from: "home", to: "w", at: 4700 },
+    { id: "n", from: "home", to: "n", at: 5900, items: [{ kind: "task", text: "Export invoices as CSV", person: MORGAN }] },
   ],
 };

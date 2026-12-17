@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Thread } from "../shared/types";
-import { scrollQuietly } from "./scroll";
+import { useKept } from "./kept";
+import { keepHeights, scrollQuietly } from "./scroll";
 
 /** How many chats stay drawn once shown: shown again, one is put back as it was, not drawn again. */
 const KEPT_CHATS = 4;
@@ -10,16 +11,7 @@ const KEPT_CHATS = 4;
  * The chats shown last (`kept`), the shown ones first (the side column's two halves can each show one), each kept while it's
  * there; and their boxes, by chat: one made as a chat's first kept, gone once it isn't.
  */
-export function useKeptChats(shown: string | readonly string[] | undefined, threads: Thread[]) {
-  const [ids, setIds] = useState<string[]>([]);
-  const front = typeof shown === "string" ? [shown] : (shown ?? []);
-  if (front.some((id, i) => ids[i] !== id)) setIds([...front, ...ids.filter((id) => !front.includes(id))].slice(0, KEPT_CHATS));
-  const kept = ids.filter((id) => threads.some((t) => t.id === id));
-  const [boxes] = useState(() => new Map<string, HTMLDivElement>());
-  for (const id of kept) if (!boxes.has(id)) boxes.set(id, Object.assign(document.createElement("div"), { className: "kept-chat" }));
-  for (const id of boxes.keys()) if (!kept.includes(id)) boxes.delete(id);
-  return { kept, boxes };
-}
+export const useKeptChats = (shown: string | readonly string[] | undefined, threads: Thread[]) => useKept(shown, (id) => threads.some((t) => t.id === id), KEPT_CHATS, "kept-chat");
 
 /**
  * The chats shown last (`kept`), each drawn into its box, kept as it was: where it was scrolled, what was opened and typed in
@@ -56,10 +48,12 @@ export function ChatPlace({ box, focus = true }: { box: HTMLDivElement | null; f
     const scroll = scrollerOf(box);
     if (was && scroll) scrollQuietly(scroll, was.bottom ? scroll.scrollHeight - scroll.clientHeight : was.top);
     if (focus) box.querySelector<HTMLTextAreaElement>(".thread-composer textarea")?.focus({ preventScroll: true });
-    // Before the next chat shows (as it's being committed, before the chat going is hidden): where this one is scrolled.
+    // Before the next chat shows (as it's being committed, before the chat going is hidden): where this one is scrolled, and
+    // how tall its messages are, to be laid out as they were when it's back.
     return () => {
       const scroll = scrollerOf(box);
       if (scroll) scrolled.set(box, { top: scroll.scrollTop, bottom: scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop <= 1 });
+      keepHeights(box);
     };
   }, [box, focus]);
   return <div className="chat-place" ref={place} />;

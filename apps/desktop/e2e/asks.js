@@ -1,19 +1,18 @@
-// The agent's tools for the user: ask_user_options (questions with options, and an answer of one's own),
-// ask_user_env_var (a secret typed into a hidden field, set for commands and hidden from the agent),
-// and ask_user_text; and while a chat waits on the user, why, in orange, at its task's title's end on the project's Kanban
+// The agent's tools for the user, each a step of the sequence over the input box (Asks), never in the chat: ask_user_options
+// (questions with options, a step each, and an answer of one's own), ask_user_env_var (a secret typed into a hidden field,
+// set for commands and hidden from the agent), a command to allow, and ask_user_text (what the reply ended waiting for); and while a chat waits on the user, why, in orange, at its task's title's end on the project's Kanban
 // (the task under Needs you), and a notification saying the same.
 // The mock model calls a tool for "/tool <name> <json>".
 // Usage: node e2e/asks.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "asks");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
 const HOME = path.join(WORK, "home");
@@ -103,7 +102,7 @@ const saved = (t) => JSON.parse(threadFile(t));
     while (Date.now() < end) {
       got = await fn();
       if (got) return got;
-      await sleep(100);
+      await sleep(25);
     }
     return got;
   };
@@ -167,37 +166,67 @@ const saved = (t) => JSON.parse(threadFile(t));
     ],
   };
   await send(`/tool ask_user_options ${JSON.stringify(questions)}`);
-  await page.locator(".questions").waitFor({ timeout: 8000 });
-  const shown = await page.locator(".question").evaluateAll((els) =>
-    els.map((el) => ({
-      header: el.querySelector(".question-header").innerText,
-      text: el.querySelector(".question-text").innerText,
+  const asks = page.locator(".asks-dock:not([hidden]) .asks");
+  await asks.locator(".question-option").first().waitFor({ timeout: 8000 });
+  /** The step shown: its question, its options (radios or checkboxes), Something else the last of them; the steps along the top; how far along. */
+  const step = () =>
+    asks.evaluate((el) => ({
+      steps: [...el.querySelectorAll(".asks-step")].map((s) => `${s.textContent}${s.getAttribute("aria-selected") === "true" ? "*" : ""}`),
+      title: el.querySelector(".asks-title")?.textContent,
       radios: el.querySelectorAll('[role="radio"]').length,
       checkboxes: el.querySelectorAll('[role="checkbox"]').length,
-      options: [...el.querySelectorAll(".question-option")].map((o) => o.innerText.replace(/\s+/g, " ").trim()),
-      other: el.querySelector(".question-other").placeholder,
-    })),
-  );
-  // Each label over its question, at its left: where the question starts doesn't hang on how long the label is.
-  const labels = await page.locator(".question").evaluateAll((els) =>
-    els.map((el) => {
-      const chip = el.querySelector(".question-header").getBoundingClientRect();
-      const words = el.querySelector(".question-text > span:last-child").getBoundingClientRect();
-      return chip.bottom <= words.top && Math.round(chip.left) === Math.round(words.left);
-    }),
-  );
-  check(labels.length === 2 && labels.every(Boolean), "each question's label is over it, at its left", labels);
+      options: [...el.querySelectorAll(".question-option:not(.question-option-other)")].map((o) => o.innerText.replace(/\s+/g, " ").trim()),
+      other: el.querySelector(".question-options > :last-child .question-other")?.placeholder,
+      count: el.querySelector(".asks-count")?.textContent ?? null,
+      buttons: [...el.querySelectorAll(".asks-foot button")].map((b) => b.textContent),
+    }));
+  const first = await step();
   check(
-    JSON.stringify(shown) ===
-      JSON.stringify([
-        { header: "Database", text: "Database\nWhich database should we use?", radios: 2, checkboxes: 0, options: ["Postgres What production runs", "SQLite No server to run"], other: "Something else…" },
-        { header: "Scope", text: "Scope\nWhich parts should change?", radios: 0, checkboxes: 3, options: ["API", "Web", "CLI"], other: "Something else…" },
-      ]),
-    "the questions show in the chat: a radio button per option, checkboxes for several, and a box for an answer of one's own",
-    shown,
+    JSON.stringify(first) ===
+      JSON.stringify({ steps: ["Database*", "Scope"], title: "Which database should we use?", radios: 3, checkboxes: 0, options: ["Postgres What production runs", "SQLite No server to run"], other: "Something else…", count: "1 of 2", buttons: ["Next", "Skip"] }),
+    "the questions are steps of the sequence over the input box, by their labels: the first shown, a radio button per option, and Something else one more, the last",
+    first,
   );
-  const submit = page.locator('.questions button:has-text("Submit")');
-  check(await submit.isDisabled(), "Submit waits until every question has an answer");
+  // Something else, a bullet as the options are: its radio in their column, what's typed in it where their words are, no
+  // field of its own (no outline, no fill).
+  const own = await asks.evaluate((el) => {
+    const rows = [...el.querySelectorAll(".question-options > .question-option")];
+    const [option, last] = [rows[0], rows.at(-1)];
+    const typed = last?.querySelector(".question-other");
+    const left = (row, selector) => Math.round(row.querySelector(selector).getBoundingClientRect().left);
+    return {
+      outline: typed && getComputedStyle(typed).borderTopWidth,
+      fill: typed && getComputedStyle(typed).backgroundColor,
+      radio: !!typed && left(last, ".radio") === left(option, ".radio"),
+      words: !!typed && left(last, ".question-other") === left(option, ".question-option-label"),
+    };
+  });
+  check(own.outline === "0px" && own.fill === "rgba(0, 0, 0, 0)" && own.radio && own.words, "Something else a bullet as the options are: its radio in their column, its words where theirs are, no field of its own", own);
+  // One surface: its buttons on the card's own background (no strip of a gray of their own), at its left under its words, its
+  // main one first, as far in from its bottom as its words are from its left; how far along at its right, as far in.
+  const foot = await asks.evaluate((el) => {
+    const card = el.getBoundingClientRect();
+    const strip = el.querySelector(".asks-foot");
+    const first = strip?.querySelector("button")?.getBoundingClientRect();
+    const count = strip?.querySelector(".asks-count")?.getBoundingClientRect();
+    const title = el.querySelector(".asks-title")?.getBoundingClientRect();
+    return {
+      fill: strip && getComputedStyle(strip).backgroundColor,
+      main: strip?.querySelector("button")?.classList.contains("primary"),
+      words: title && Math.round(title.left - card.left),
+      left: first && Math.round(first.left - card.left),
+      bottom: first && Math.round(card.bottom - first.bottom),
+      count: count && Math.round(card.right - count.right),
+    };
+  });
+  check(
+    foot.fill === "rgba(0, 0, 0, 0)" && foot.main && foot.left === foot.words && foot.bottom === foot.words && foot.count === foot.words,
+    "its buttons on the card's own background, no gray strip, at its left under its words, its main one first; how far along at its right",
+    foot,
+  );
+  check((await page.locator(".messages .asks, .messages .question-option").count()) === 0, "nothing of them in the chat: its call is a line");
+  const next = asks.getByRole("button", { name: "Next" });
+  check(await next.isDisabled(), "Next waits until the question has an answer");
   const asking = await notified();
   check(asking === "Answer questions · Plan the API", "a notification says it waits on the user: for what, and which chat", asking);
   await shot("light-questions");
@@ -208,21 +237,32 @@ const saved = (t) => JSON.parse(threadFile(t));
     "the project's row in the sidebar is its name alone: no letter, no dot, no words under it",
     await projectRow.locator(".row-main").innerText(),
   );
-  await page.locator(".questions").waitFor({ timeout: 5000 });
+  await asks.locator(".question-option").first().waitFor({ timeout: 5000 });
 
-  const db = page.locator(".question", { hasText: "Which database" });
-  await db.locator(".question-option", { hasText: "Postgres" }).click();
-  await db.locator(".question-other").fill("MySQL");
-  check((await db.locator('[role="radio"][aria-checked="true"]').count()) === 0, "typing an answer of one's own unpicks the option");
-  await db.locator(".question-option", { hasText: "SQLite" }).click();
-  check((await db.locator(".question-other").inputValue()) === "", "and picking an option clears what was typed");
-  check(await submit.isDisabled(), "one question answered isn't enough");
-  const scope = page.locator(".question", { hasText: "Which parts" });
-  await scope.locator(".question-option", { hasText: "API" }).click();
-  await scope.locator(".question-option", { hasText: "CLI" }).click();
-  await scope.locator(".question-other").fill("docs");
+  await asks.locator(".question-option", { hasText: "Postgres" }).click();
+  await asks.locator(".question-other").fill("MySQL");
+  const picked = await asks.evaluate((el) => [...el.querySelectorAll('[role="radio"][aria-checked="true"]')].map((r) => !!r.closest(".question-option-other")));
+  check(JSON.stringify(picked) === "[true]", "typing an answer of one's own picks Something else, in place of the option", picked);
+  await asks.locator(".question-option", { hasText: "SQLite" }).click();
+  check((await asks.locator(".question-other").inputValue()) === "", "and picking an option clears what was typed");
+  check(!(await next.isDisabled()), "answered, Next is on");
+  await next.click();
+  const second = await step();
+  check(
+    JSON.stringify(second) ===
+      JSON.stringify({ steps: ["Database", "Scope*"], title: "Which parts should change?", radios: 0, checkboxes: 4, options: ["API", "Web", "CLI"], other: "Something else…", count: "2 of 2", buttons: ["Submit", "Skip"] }),
+    "Next shows the next: checkboxes for several, Submit on the last",
+    second,
+  );
+  const submit = asks.getByRole("button", { name: "Submit" });
+  check(await submit.isDisabled(), "Submit waits until every question has an answer");
+  await asks.locator(".question-option", { hasText: "API" }).click();
+  await asks.locator(".question-option", { hasText: "CLI" }).click();
+  await asks.locator(".question-other").fill("docs");
+  check((await asks.locator('.question-option-other [role="checkbox"][aria-checked="true"]').count()) === 1, "typed in, Something else is checked with the options picked");
   check(!(await submit.isDisabled()), "with both answered, Submit is on");
   await submit.click();
+  check(await until(async () => (await asks.count()) === 0, 2000), "sent, the sequence goes at once");
   await replyDone(A);
   const answered = saved(A).messages.at(-1).text;
   check(
@@ -240,35 +280,33 @@ const saved = (t) => JSON.parse(threadFile(t));
 
   // Skipping tells the agent.
   await send(`/tool ask_user_options ${JSON.stringify({ questions: [questions.questions[0]] })}`);
-  await page.locator(".questions").waitFor();
+  await asks.locator(".question-option").first().waitFor();
   const one = await notified();
   check(one === "Answer a question · Plan the API", "one question: Answer a question", one);
-  await page.click('.questions button:has-text("Skip")');
+  check((await asks.locator(".asks-steps, .asks-count").count()) === 0 && (await asks.locator(".asks-foot button").allTextContents()).join() === "Submit,Skip", "one step: no steps along the top, no count; Submit and Skip");
+  await asks.getByRole("button", { name: "Skip" }).click();
   await replyDone(A);
   check(saved(A).messages.at(-1).text.includes("The user skipped these questions."), "Skip tells the agent they were skipped", saved(A).messages.at(-1).text);
 
   // ---- ask_user_env_var: a hidden field; the agent's commands get it, the agent never sees it
   await send(`/tool ask_user_env_var ${JSON.stringify({ name: "DEMO_TOKEN", reason: "The tests call the demo API with it." })}`);
-  await page.locator(".secret").waitFor({ timeout: 8000 });
-  check((await page.locator(".secret-reason").innerText()) === "The tests call the demo API with it.", "the agent's reason shows");
-  check((await page.locator(".secret-input").getAttribute("type")) === "password" && (await page.locator(".secret-input").getAttribute("placeholder")) === "DEMO_TOKEN", "in a hidden field named for the variable");
-  check((await page.locator(".tool-call.asking .tool-call-title").innerText()) === "Asked for DEMO_TOKEN", "the call says what it asked for");
+  await asks.locator(".secret-input").waitFor({ timeout: 8000 });
+  check((await asks.locator(".asks-title").innerText()) === "The tests call the demo API with it.", "the agent's reason shows");
+  check((await asks.locator(".secret-input").getAttribute("type")) === "password" && (await asks.locator(".secret-input").getAttribute("placeholder")) === "DEMO_TOKEN", "in a hidden field named for the variable");
+  check((await page.locator(".messages .tool-call-title", { hasText: "Asked for DEMO_TOKEN" }).count()) === 1, "the call's line in the chat says what it asked for");
   const token = await notified();
   check(token === "Enter DEMO_TOKEN · Plan the API", "a notification says it waits for DEMO_TOKEN", token);
-  check(await page.locator('.secret button:has-text("Save")').isDisabled(), "Save waits for a value");
-  const card = await page.locator(".secret").evaluate((el) => ({
-    buttons: [...el.querySelectorAll("button")].map((b) => b.textContent),
+  const save = asks.getByRole("button", { name: "Save" });
+  check(await save.isDisabled(), "Save waits for a value");
+  const card = await asks.evaluate((el) => ({
+    buttons: [...el.querySelectorAll(".asks-foot button")].map((b) => b.textContent),
     note: el.querySelector(".secret-note")?.textContent,
-    reply: el.querySelector(".spec-reply-input")?.getAttribute("placeholder"),
+    reply: el.querySelector(".reply-field") !== null,
   }));
-  check(
-    JSON.stringify(card) === JSON.stringify({ buttons: ["Save"], note: "Encrypted on your computer. The AI never sees this key.", reply: "Reply" }),
-    "Save, and no Skip: a line to reply on in its place, as a spec's has",
-    card,
-  );
+  check(JSON.stringify(card) === JSON.stringify({ buttons: ["Save", "Skip"], note: "Encrypted on your computer. The AI never sees this key.", reply: false }), "Save and Skip, its main one first", card);
   await shot("light-secret");
-  await page.fill(".secret-input", SECRET);
-  await page.click('.secret button:has-text("Save")');
+  await asks.locator(".secret-input").fill(SECRET);
+  await save.click();
   await replyDone(A);
   check(saved(A).messages.at(-1).text.includes('"value":{"name":"DEMO_TOKEN","set":true}'), "the agent hears it's set", saved(A).messages.at(-1).text);
   const vars = JSON.parse(fs.readFileSync(path.join(DATA, "env-vars.json"), "utf8"));
@@ -276,10 +314,11 @@ const saved = (t) => JSON.parse(threadFile(t));
   check(!threadFile(A).includes(SECRET), "and isn't in the chat");
 
   await send('/tool bash {"command":"echo token=$DEMO_TOKEN"}');
-  await page.locator(".approval").waitFor({ timeout: 8000 });
+  await asks.getByRole("button", { name: "Allow", exact: true }).waitFor({ timeout: 8000 });
   const command = await notified();
   check(command === "Allow a command: echo token=$DEMO_TOKEN · Plan the API", "so does a command waiting to be allowed", command);
-  await page.click('.approval button:has-text("Allow")');
+  check((await asks.locator(".asks-title").innerText()) === "Run echo token=$DEMO_TOKEN" && (await asks.locator(".asks-foot button").allTextContents()).join() === "Allow,Deny", "all of what it runs, then Allow and Deny");
+  await asks.getByRole("button", { name: "Allow", exact: true }).click();
   await replyDone(A);
   const ran = saved(A).messages.at(-1).text;
   check(ran.includes("token=[DEMO_TOKEN]") && !ran.includes(SECRET), "commands have it, and its value is hidden from their output", ran);
@@ -289,22 +328,48 @@ const saved = (t) => JSON.parse(threadFile(t));
   await replyDone(A);
   check(saved(A).messages.at(-1).text.includes("It was already set."), "asking again for one that's set doesn't ask the user", saved(A).messages.at(-1).text);
 
-  // Replied to instead of given: the reply goes to the agent, then the call ends with no key, and the agent goes on with the reply.
+  // Skipped: the call ends with no key, the agent's told, and nothing's kept.
   await send(`/tool ask_user_env_var ${JSON.stringify({ name: "OTHER_TOKEN", reason: "The other API needs it." })}`);
-  await page.locator(".secret").waitFor({ timeout: 8000 });
-  await page.locator(".secret .spec-reply-input").fill("I don't have one, go on without it");
-  await page.locator(".secret .spec-reply-input").press("Enter");
+  await asks.locator(".secret-input").waitFor({ timeout: 8000 });
+  await asks.getByRole("button", { name: "Skip" }).click();
   await replyDone(A);
-  await until(async () => saved(A).messages.at(-1)?.text?.includes("go on without it"), 8000);
-  const replied = saved(A).messages;
-  const asked = replied.flatMap((m) => m.parts ?? []).find((p) => p.type === "tool-ask_user_env_var" && p.input?.name === "OTHER_TOKEN");
+  const skipped = saved(A).messages.flatMap((m) => m.parts ?? []).find((p) => p.type === "tool-ask_user_env_var" && p.input?.name === "OTHER_TOKEN");
+  check(skipped?.state === "output-error" && skipped.errorText === "The user didn't give OTHER_TOKEN.", "Skip ends the call: the user didn't give it", skipped);
+  check((await asks.count()) === 0 && !JSON.parse(fs.readFileSync(path.join(DATA, "env-vars.json"), "utf8"))["p-demo"]?.OTHER_TOKEN, "the sequence is gone, and nothing's kept");
+
+  // Said no to (the secret skipped, a command denied), a call's line is a call's as any, not red, opening to what the agent
+  // was told; one that failed (a file that isn't there, read) is red.
+  await send('/tool bash {"command":"rm -rf dist"}');
+  await asks.getByRole("button", { name: "Deny" }).waitFor({ timeout: 8000 });
+  await asks.getByRole("button", { name: "Deny" }).click();
+  await replyDone(A);
+  await send('/tool read_file {"path":"missing.txt"}');
+  await replyDone(A);
+  const lines = await page.evaluate(() => {
+    const look = (words) => {
+      const call = [...document.querySelectorAll(".messages .tool-call")].find((c) => c.querySelector(".tool-call-title")?.textContent === words);
+      return call && { failed: call.classList.contains("failed"), color: getComputedStyle(call.querySelector(".tool-call-title")).color };
+    };
+    return { set: look("Asked for DEMO_TOKEN"), skipped: look("Asked for OTHER_TOKEN"), denied: look("Run rm"), failed: look("Read missing.txt") };
+  });
+  const { set, skipped: notGiven, denied, failed } = lines;
   check(
-    replied.some((m) => m.role === "user" && /^\[text \d+\] I don't have one, go on without it$/.test(m.text)) && asked?.state === "output-error" && asked.errorText === "The user didn't give OTHER_TOKEN.",
-    "a reply on the card goes to the agent, and the call ends: the user didn't give it",
-    { asked, messages: replied.slice(-4).map((m) => `${m.role}: ${m.text.slice(0, 80)}`) },
+    !!set && !!notGiven && !!denied && !!failed && !notGiven.failed && !denied.failed && notGiven.color === set.color && denied.color === set.color && failed.failed && failed.color !== set.color,
+    "said no to (a secret skipped, a command denied), a call's line as any, not red; one that failed, red",
+    lines,
   );
-  check(replied.at(-1).role === "assistant" && replied.at(-1).text.includes("go on without it"), "the agent goes on with the reply", replied.at(-1).text);
-  check((await page.locator(".secret").count()) === 0 && !JSON.parse(fs.readFileSync(path.join(DATA, "env-vars.json"), "utf8"))["p-demo"]?.OTHER_TOKEN, "the card's gone, and nothing's kept");
+  /** A call's line, by its words, opened: what it says, and as what. */
+  const opened = async (words) => {
+    const call = page.locator(".messages .tool-call", { has: page.locator(`.tool-call-title:text-is("${words}")`) });
+    await call.locator(".tool-call-head").click();
+    return call.locator(".tool-call-body > p").evaluate((p) => ({ className: p.className, text: p.textContent }));
+  };
+  const told = { denied: await opened("Run rm"), skipped: await opened("Asked for OTHER_TOKEN") };
+  check(
+    JSON.stringify(told) === JSON.stringify({ denied: { className: "tool-call-note", text: "Denied" }, skipped: { className: "tool-call-note", text: "Skipped" } }),
+    "opened, Denied or Skipped, as a note, not an error (the agent's told it in full)",
+    told,
+  );
 
   await projectRow.hover();
   await projectRow.getByRole("button", { name: "More" }).click();
@@ -324,7 +389,9 @@ const saved = (t) => JSON.parse(threadFile(t));
   await replyDone(A);
   const last = saved(A).messages.at(-1);
   check(last.parts.some((p) => p.type === "tool-ask_user_text") && !last.parts.some((p) => p.type === "text"), "the reply ends with it: nothing comes after", last.parts.map((p) => p.type));
-  check((await page.locator(".tool-call-title", { hasText: "Waiting for you: Review the plan" }).count()) === 1, "the chat shows what it waits for");
+  check((await page.locator(".messages .tool-call-title", { hasText: "Waiting for you: Review the plan" }).count()) === 1, "its call's line says what it waits for");
+  const waiting = await asks.evaluate((el) => ({ about: el.querySelector(".asks-about")?.textContent, title: el.querySelector(".asks-title")?.textContent, field: el.querySelector(".reply-field, input") !== null }));
+  check(JSON.stringify(waiting) === JSON.stringify({ about: "Waiting for you", title: "Review the plan", field: false }), "and so does the sequence: Waiting for you, its words, no field (the input box answers it)", waiting);
   const review = await notified();
   check(review === "Review the plan · Plan the API", "and so does a notification", review);
 
@@ -346,6 +413,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   );
 
   await send("Looks good");
+  check(await until(async () => (await asks.count()) === 0, 5000), "a message sent, it's not waiting any more: the sequence is gone");
   await replyDone(A);
   const left = await onKanban("Plan the API");
   check(left.group === "needs_you", "replying to one of them, the task still waits on the other: Needs you", left);

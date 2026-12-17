@@ -1,19 +1,20 @@
 // Rows' ⋯ menus match their right-click menus, with every action and its key: a project's in the sidebar, a task's on its
 // Kanban; keys choose entries; renaming in place a project and a task's chat (as its row's named); a project's View in
 // Settings; Continue in Void from a Claude Code tab; icons in the Kanban box's worktree picker; every menu from a button
-// lined up with the button's edge on the side of what it's in the button is at. Replies come from the mock model.
+// lined up with the button's edge on the side of what it's in the button is at; the board's own right-click menu, at the
+// pointer, New › (what its box makes), one picked opening the box out making it (a narrow board's, its board shown). Replies
+// come from the mock model.
 // Usage: node e2e/menus.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "menus");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -211,9 +212,9 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   check(passed.includes("Copy worktree name") && passed.at(-1) === "Rename", "down from Open in, its submenu open, to Rename: the entry passed lights as it's passed", passed);
   await page.mouse.move(priority.x, priority.y, { steps: 4 });
   await page.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 2 && document.querySelectorAll('[role="menu"]')[1].textContent.includes("No priority"));
-  const sub = await page.getByRole("menu").nth(1).boundingBox();
-  const right = sub.x > priority.x;
-  const into = { x: right ? sub.x + 24 : sub.x + sub.width - 24, y: priority.y + 40 };
+  const priorityMenu = await page.getByRole("menu").nth(1).boundingBox();
+  const right = priorityMenu.x > priority.x;
+  const into = { x: right ? priorityMenu.x + 24 : priorityMenu.x + priorityMenu.width - 24, y: priority.y + 40 };
   t0 = await watchLit();
   await page.mouse.move(into.x, into.y, { steps: 10 });
   await sleep(150);
@@ -234,6 +235,41 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   check(kept.buttons === "visible" && kept.background === kept.hover, "while it's open, the row keeps its ⋯ and hover look", kept);
   await shot("worktree-menu");
   await closeMenu();
+  // Its submenus, as Effort's (model-menu.js): Status reached off the entry over it from either side, down across to it as a
+  // hand goes (Priority's submenu opening as the pointer crosses it), opens (at once, or, come to rest on it while the way to
+  // Priority's was still being made, once that's over: never a wiggle or a click); then, on to its submenu's first entry,
+  // it stays open all the way there, the entry reached lit, whichever side it opens at (right-clicked near the board's right
+  // edge, the menu's there, and its submenus open at its left).
+  const reachStatus = async (at, from) => {
+    await task("Plan the store").click({ button: "right", position: at });
+    await menu.first().waitFor();
+    const trigger = page.getByRole("menuitem", { name: "Status" });
+    const [root, status] = [await menu.first().boundingBox(), await trigger.boundingBox()];
+    await page.mouse.move(from === "left" ? root.x + 14 : root.x + root.width - 14, status.y - 20, { steps: 4 });
+    await page.mouse.move(from === "left" ? status.x + status.width * 0.7 : status.x + status.width * 0.3, status.y + status.height / 2, { steps: 10 });
+    // Its own submenu, once it's open: the one its entry controls.
+    for (let i = 0; i < 40 && (await trigger.getAttribute("aria-expanded")) !== "true"; i++) await sleep(25);
+    const sub = page.locator(`[id="${await trigger.getAttribute("aria-controls")}"]`);
+    const first = sub.getByRole("menuitem").first();
+    const box = await first.boundingBox({ timeout: 2000 }).catch(() => null);
+    const name = box && (await first.textContent());
+    const side = box && (box.x > status.x ? "right" : "left");
+    if (box) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 14 });
+    const lit = () => sub.getByRole("menuitem").evaluateAll((els) => els.filter((el) => el.hasAttribute("data-highlighted")).map((el) => el.textContent));
+    // Lit once the pointer's there (a moment, under load), or never, its submenu shut.
+    for (let i = 0; i < 40 && !(await lit()).length && (await sub.count()) === 1; i++) await sleep(50);
+    const got = { side, first: name, open: await sub.count(), lit: await lit() };
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await menu.first().waitFor({ state: "detached" });
+    return got;
+  };
+  const rowBox = await task("Plan the store").boundingBox();
+  for (const [where, at] of [["left", { x: 20, y: rowBox.height / 2 }], ["right", { x: rowBox.width - 20, y: rowBox.height / 2 }]])
+    for (const from of ["left", "right"]) {
+      const got = await reachStatus(at, from);
+      check(got.open === 1 && !!got.first && same(got.lit, [got.first]), `a row's Status, its menu opened at the row's ${where}, reached off Priority from its ${from}: its own submenu opens (at its ${got.side}) and stays open all the way to its first entry, which lights`, got);
+    }
   check(
     same(await rightClickMenu(task("Jot it down")), ["Priority", "Status", "Repeats", "Rename R", "Archive A", "Delete… D"]),
     "a chat with no worktree has no folder to open, nor worktree to copy: Priority, Status, Repeats, Rename, Archive (its chat closed), Delete…",
@@ -333,9 +369,9 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await page.click('.kanban .new-chat button[aria-label="Worktree"]');
   await page.getByRole("option", { name: "storefront", exact: true }).click();
   await page.locator(".new-chat-agent", { hasText: "Style the cart" }).click({ timeout: 10000 });
-  await page.locator(".composer .file-chip").waitFor({ timeout: 10000 });
+  await page.locator(".composer .file-card").waitFor({ timeout: 10000 });
   check(
-    (await page.locator(".composer .file-chip-name").textContent()) === "Style the cart.md" && ((await page.textContent('.new-chat button[aria-label="Worktree"]')) ?? "").includes("storefront"),
+    (await page.locator(".composer .file-card-name").textContent()) === "Style the cart.md" && ((await page.textContent('.new-chat button[aria-label="Worktree"]')) ?? "").includes("storefront"),
     "picking it there starts the new chat in its worktree with it attached",
   );
 
@@ -343,14 +379,21 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await page.click('.new-chat button[aria-label="Worktree"]');
   const branches = await page.getByRole("option").evaluateAll((els) => els.map((e) => [e.textContent, e.querySelector("svg:not(.lucide-check)")?.getAttribute("class")]));
   check(
-    same(branches.map((b) => b[0]), ["shop-loose", "spare", "storefront", "New worktree"]) &&
+    same(branches.map((b) => b[0]), ["shop-loose", "spare", "storefront", "main"]) &&
       branches.slice(0, 3).every((b) => b[1].includes("lucide-git-branch")) &&
       branches[3][1].includes("lucide-plus"),
-    "each branch has the branch icon; New worktree, +",
+    "each branch has the branch icon; a new worktree, +, named by the branch it comes off (main)",
     branches,
   );
   await shot("worktree-picker");
   await page.keyboard.press("Escape");
+  // What names it is the branch the project's own checkout's on (a new worktree comes off its last commit), not the default
+  // branch as such: the checkout on another, the app says that one.
+  git(MAIN, "checkout", "-qb", "develop");
+  const offOf = () => page.evaluate(() => window.api.getState().then((s) => s.projects.find((p) => p.id === "p-shop")?.branch));
+  const onDevelop = await offOf();
+  git(MAIN, "checkout", "-q", "main");
+  check(onDevelop === "develop" && (await offOf()) === "main", "the branch a new worktree comes off: the project's own checkout's (develop, while it's on it)", { onDevelop, back: await offOf() });
   // No project picker: the box is its Kanban's, and the project the Kanban's.
   check((await page.locator(".kanban .new-chat").count()) === 1 && (await page.locator('.new-chat button[aria-label="Project"]').count()) === 0, "the box, its Kanban's, has no project picker: the project's the Kanban's");
 
@@ -398,8 +441,12 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   };
   // A priority, so its row has one to click; the window told, as nothing in it changed it.
   await page.evaluate((id) => window.api.setPriority(id, "high"), noteId);
+  // A bot on the board too (a PR reviewer, as the box makes one): its row's ⋯ is in its robot's place, as a task's is in its dot's.
+  await page.evaluate(() => window.api.addRepoReviewer({ projectId: "p-shop", name: "Code quality", instructions: "Check the code quality.", runs: "local" }));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
   const box = page.locator(".kanban .new-chat");
+  const bot = page.locator('.kanban .bot-row[data-bot="Code quality"]');
+  await bot.waitFor();
   const edges = {
     "Projects' +": await edgeOf(page.locator('.sidebar-head button[aria-label="New project"]')),
     "a project's ⋯": await edgeOf(project("Shop").getByRole("button", { name: "More" }), project("Shop")),
@@ -407,6 +454,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     "the board's filter": await edgeOf(page.locator('.board-tools button[aria-label="Filter by creator"]')),
     "a task's ⋯": await edgeOf(task("Jot it down").getByRole("button", { name: "More" }), task("Jot it down")),
     "a task's priority on its row": await edgeOf(task("Jot it down").getByRole("button", { name: "Priority: High" }), task("Jot it down")),
+    "a bot's ⋯": await edgeOf(bot.getByRole("button", { name: "More" }), bot),
     "the box's worktree": await edgeOf(box.locator('button[aria-label="Worktree"]')),
   };
   await box.locator('button[aria-label="Expand"]').click();
@@ -430,6 +478,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       // At the row's right end, over its time.
       "a task's ⋯": "end",
       "a task's priority on its row": "end",
+      "a bot's ⋯": "start",
       "the box's worktree": "start",
       "the box's Priority, opened out": "start",
       "what the box makes, by Send": "end",
@@ -438,6 +487,98 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     "every menu lines up with its button: its right edge for one at the right of what it's in, its left for one at the left",
     edges,
   );
+
+  // ---- the board's own right-click menu, anywhere on it with none of its own (not a row, nor its box), at the pointer: New ›,
+  // what its box makes (Task, Backlog item, PR reviewer, Recurring, each with Makes' icon, in Makes' order); one picked, the
+  // box opened out as ⇧↩ opens it, making that, its words focused, what's typed in it kept. A narrow board's (beside a task's
+  // chat, with no box): its board shown, its box so at once. No project's board's too.
+  const boxOf = ".kanban .new-chat";
+  /** A point on the board `root` (its selector) with nothing on it: under its groups, else in its margin; `on`, nothing there but the board. */
+  const emptyOn = (root) =>
+    page.evaluate((sel) => {
+      const scroll = document.querySelector(`${sel} .kanban-scroll`);
+      const tasks = scroll.querySelector(".kanban-tasks");
+      const [s, t] = [scroll.getBoundingClientRect(), tasks.getBoundingClientRect()];
+      const at = s.bottom - t.bottom > 80 ? { x: Math.round(t.left + t.width / 2), y: Math.round(t.bottom + 30) } : { x: Math.round(s.left + 6), y: Math.round(s.top + s.height / 2) };
+      const top = document.elementFromPoint(at.x, at.y);
+      return { ...at, on: top === scroll || top === tasks };
+    }, root);
+  /** Right-clicked at `at`, New pointed at: its submenu. */
+  const openNew = async (at) => {
+    await page.mouse.click(at.x, at.y, { button: "right" });
+    const entry = page.getByRole("menuitem", { name: "New", exact: true });
+    await entry.hover();
+    const sub = page.locator(`[id="${await entry.getAttribute("aria-controls")}"]`);
+    await sub.getByRole("menuitem").first().waitFor();
+    return sub;
+  };
+  /** New ›'s `name` picked from the board, at `at`: reached in its submenu as a hand goes, clicked; the menus gone. Nothing focused before. */
+  const pickNew = async (at, name) => {
+    await page.evaluate(() => document.activeElement?.blur?.());
+    const item = (await openNew(at)).getByRole("menuitem", { name, exact: true });
+    const to = await item.boundingBox();
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+    await item.click();
+    await menu.first().waitFor({ state: "detached" });
+  };
+  /** The board's box as it is: opened out, what it makes, its words, and whether they're focused (once the menu's let the focus go). */
+  const boxNow = async () => ({
+    out: (await page.locator(`${boxOf} .composer-props`).count()) === 1 && (await page.locator(`${boxOf} .composer-title`).count()) === 1,
+    makes: await page.locator(`${boxOf} .composer-props button[aria-label="Makes"] .pill-label`).innerText().catch(() => null),
+    text: await page.locator(`${boxOf} textarea`).inputValue(),
+    focused: await page.waitForFunction((sel) => document.activeElement === document.querySelector(`${sel} textarea`), boxOf, { timeout: 3000 }).then(() => true, () => false),
+  });
+  /** Folded again (its arrows), as it was. */
+  const fold = async () => {
+    await page.locator(`${boxOf} button[aria-label="Collapse"]`).click();
+    await page.locator(`${boxOf} .composer-props`).waitFor({ state: "detached" });
+  };
+  // At the pointer: right-clicked under its groups, its one entry, New, with a submenu; it opens at the pointer's right.
+  const at = await emptyOn(".kanban");
+  await page.mouse.click(at.x, at.y, { button: "right" });
+  await menu.first().waitFor();
+  const shown = await menu.first().boundingBox();
+  const root = { on: at.on, entries: await entries(), sub: await page.getByRole("menuitem", { name: "New", exact: true }).getAttribute("aria-haspopup"), dx: Math.round(shown.x - at.x), dy: Math.round(shown.y - at.y) };
+  check(same(root, { on: true, entries: ["New"], sub: "menu", dx: 2, dy: 0 }), "the board right-clicked where it has nothing: its own menu, at the pointer (2 right of it, its top level with it), its one entry New, a submenu", root);
+  await closeMenu();
+  // New ›: what the box makes, in Makes' order, each with Makes' icon (Start's ▶ for a task).
+  const sub = await openNew(at);
+  const kinds = await sub.getByRole("menuitem").evaluateAll((items) => items.map((item) => [item.textContent, [...(item.querySelector("svg")?.classList ?? [])].find((c) => c.startsWith("lucide-")) ?? null]));
+  check(
+    same(kinds, [["Swarm", "lucide-play"], ["Backlog item", "lucide-circle-dashed"], ["Review bot", "lucide-bot"], ["Recurring", "lucide-rotate-cw"]]),
+    "New ›: Task (▶), Backlog item (dashed circle), PR reviewer (the bots' robot), Recurring (↻): what the box makes, as Makes has them",
+    kinds,
+  );
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await menu.first().waitFor({ state: "detached" });
+  // A group's heading has no menu of its own: the board's. A row's is its own (above).
+  await page.locator('.kanban .kanban-heading').first().click({ button: "right" });
+  await menu.first().waitFor();
+  check(same(await entries(), ["New"]), "a group's heading right-clicked: the board's menu, New (it has none of its own)", await entries());
+  await closeMenu();
+  // Each picked on the box folded: it opens out, making that, its words focused.
+  const picked = {};
+  for (const [name, makes] of [["Swarm", "Swarm"], ["Backlog item", "Backlog"], ["Review bot", "Review bot"], ["Recurring", "Recurring"]]) {
+    await pickNew(at, name);
+    picked[name] = await boxNow();
+    check(same(picked[name], { out: true, makes, text: "", focused: true }), `New › ${name}: the box opened out, making ${makes}, its words focused`, picked[name]);
+    await fold();
+  }
+  // Out already, with words typed: they're kept, it stays out, what it makes changed.
+  await page.locator(`${boxOf} textarea`).fill("Add a receipt page");
+  await pickNew(at, "Recurring");
+  await pickNew(at, "Backlog item");
+  const typed = await boxNow();
+  check(same(typed, { out: true, makes: "Backlog", text: "Add a receipt page", focused: true }), "New › on the box out already, with words typed: they're kept, focused, what it makes changed (Backlog)", typed);
+  await page.locator(`${boxOf} textarea`).fill("");
+  await fold();
+  // No project's board: the same.
+  await project("No project").locator(".row-main").click();
+  await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "No project");
+  await pickNew(await emptyOn(".kanban"), "Swarm");
+  const noProject = await boxNow();
+  check(same(noProject, { out: true, makes: "Swarm", text: "", focused: true }), "New › Swarm on No project's board: its box opened out, making a task (Swarm), its words focused", noProject);
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

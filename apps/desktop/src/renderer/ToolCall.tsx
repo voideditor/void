@@ -5,9 +5,9 @@ import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, S
 import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { createContext, useContext, useState, type ReactElement, type ReactNode } from "react";
-import type { RequestAnswer, UserRequest, WorkItem } from "../shared/types";
+import { saidNo } from "../shared/saidNo";
+import type { Approval, RequestAnswer, WorkItem } from "../shared/types";
 import { Markdown } from "./Markdown";
-import { Questions, Secret, type Reply } from "./Requests";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import "./ToolCall.css";
 
@@ -138,15 +138,18 @@ const TOOLS: [string, Describe][] = [
   ["WebSearch", (i) => webSearch(str(i.query))],
   // The provider's search: OpenAI's names no query.
   ["web_search", (i) => webSearch(pick(i, "searchTerm search_term") || pattern(i))],
-  ["agent Task Agent spawn_agent task task_v2", (i) => named(Sparkles, `Background agent: ${pick(i, "description task_name")}`)],
+  ["start_background_agent agent Task Agent spawn_agent task task_v2", (i) => named(Sparkles, `Background agent: ${pick(i, "title description task_name")}`)],
+  // An earlier version's follow-up to a background agent (message_agent's now).
+  ["message_background_agent", (i) => step(Sparkles, "Message", "a background agent", `a background agent: ${str(i.message)}`)],
   ["todo_write TodoWrite todowrite", plan],
   ["ask_user_options ask_user", questions],
   ["ask_user_text wait_for_user", (i) => named(Hourglass, `Waiting for you: ${str(i.awaiting)}`)],
   ["ask_user_env_var request_env_var", (i) => named(KeyRound, `Asked for ${str(i.name)}`)],
   ["item_status", itemStatus],
   ["show_widget", () => named(Shapes, "Visual")],
-  ["task_output", on(Timer, "Check", field("id"), short)],
-  ["task_stop", on(Timer, "Stop", field("id"), short)],
+  // Its background commands and agents (an earlier version's names too: task_output, task_stop).
+  ["check_background task_output", on(Timer, "Check", field("id"), short)],
+  ["stop_background task_stop", on(Timer, "Stop", field("id"), short)],
   ["run_in_terminal", (i) => step(SquareTerminal, "Run", `${programOf(command(i))} in the terminal`, `${command(i)} in the terminal`)],
   ["read_terminal", () => step(SquareTerminal, "Read", "the terminal")],
   ["exec", () => step(SquareTerminal, "Run", "code")],
@@ -175,13 +178,19 @@ const TOOLS: [string, Describe][] = [
   ["search_chats", (i) => step(MessagesSquare, "Search for", `"${clip(str(i.query))}" in ${whose(i)}chats`, `"${str(i.query)}" in ${whose(i)}chats`)],
   // An earlier version's team tools: list_chats, search_chats and read_chat read the team's chats now.
   ["list_team_tasks", () => step(Users, "List", "the team's tasks")], ["read_team_chat", () => step(Users, "Read", "a team chat")], ["search_team_chats", (i) => step(Users, "Look for", `team chats about ${clip(str(i.query))}`, `team chats about ${str(i.query)}`)],
-  ["start_branch", (i) => named(GitBranch, `Branch: ${str(i.title)}`)],
-  // A reviewer's verdict, with its magnifier (as its tab and its runs have it).
+  // A task's agents (an earlier version's names too: start_branch, list_branches, wait_for_branches, message_branch).
+  ["start_agent start_branch", (i) => named(GitBranch, `Agent: ${str(i.title)}`)],
+  // A PR reviewer's verdict, with its magnifier (as its runs have it).
   ["finish_review", (i) => (str(i.verdict) === "pass" ? named(SearchCheck, `Passed: ${str(i.summary)}`) : named(SearchX, `Failed: ${str(i.summary)}`))],
   ["start_preview", preview],
-  ["list_branches", () => step(GitBranch, "Check", "on the branches")],
-  ["wait_for_branches", () => step(Hourglass, "Wait for", "the branches")],
-  ["message_branch", on(MessagesSquare, "Message", field("branch"), clip)],
+  ["list_agents list_branches", () => step(GitBranch, "Check", "on the agents")],
+  ["wait_for_agents wait_for_branches", () => step(Hourglass, "Wait for", "the agents")],
+  ["message_agent message_branch", on(MessagesSquare, "Message", (i) => pick(i, "agent branch"), clip)],
+  ["stop_agent", on(X, "Stop", field("agent"), clip)],
+  ["kill_agent", on(X, "Close", field("agent"), clip)],
+  // A child's to its parent (an earlier version's message_manager too), and the recap its report opens with.
+  ["message_parent message_manager", (i) => step(MessagesSquare, "Message", "its parent", `its parent: ${str(i.message)}`)],
+  ["wrap_up", (i) => named(ListChecks, `Recap: ${str(i.recap)}`)],
   ["update_plan", () => step(ListTodo, "Update", "the plan")],
 ];
 const tools = new Map(TOOLS.flatMap(([names, describe]) => names.split(" ").map((name) => [name, describe] as const)));
@@ -200,40 +209,41 @@ export function describeCall(part: Part, whole = false): [LucideIcon, string] {
   return [icon, `${running(part) ? doing : said} ${what}`.trim()];
 }
 
+/**
+ * A call that failed, its line in --danger: an error, but not the user's no (questions skipped, a secret not given, a call not
+ * allowed), which is theirs: its line a call's as any, opening to Skipped or Denied (the agent's told it in full).
+ */
+export const failedCall = (part: Part) => part.state === "output-error" && !saidNo(part.errorText);
+
 /** A checklist an agent keeps; one it got wrong shows as a failed call instead. */
 export const isTodo = (part: Part) => tools.get(getToolName(part)) === plan && part.state !== "output-error";
 
 const chevron = <ChevronRight size={12} className="tool-call-chevron" />;
 
-/** Tool calls in a row, as one quiet line, "Ran tools" (a single call, its own); opened, a line each. One waiting for the user shows on its own. */
-export function ToolGroup({ calls, waiting, onAnswer, onReply, opened = false }: { calls: Part[]; waiting: ReadonlyMap<string, UserRequest>; onAnswer: OnAnswer; onReply?: Reply | undefined; opened?: boolean | undefined }) {
+/**
+ * Tool calls in a row, as one quiet line, "Ran tools" (a single call, its own); opened, a line each. One waiting for the user
+ * is a line as any: what it asks is over the input box (Asks).
+ */
+export function ToolGroup({ calls, opened = false }: { calls: Part[]; opened?: boolean | undefined }) {
   const [open, setOpen] = useState(opened);
-  // Until it has what it asked for: once it has, it's a line, even before the request's gone.
-  const asks = (call: Part) => running(call) && waiting.has(call.toolCallId);
-  const quiet = calls.filter((call) => !asks(call));
-  const first = quiet.at(0);
-  const busy = quiet.some(running);
+  const first = calls.at(0);
+  const busy = calls.some(running);
+  if (calls.length <= 1) return first && <ToolCall part={first} />;
   return (
-    <>
-      {quiet.length > 1 ? (
-        <Collapsible.Root className="tool-group" open={open} onOpenChange={setOpen}>
-          <Collapsible.Trigger className="tool-group-head">
-            {busy ? <LoaderCircle size={13} className="spin" /> : <Wrench size={13} />}
-            <span className="tool-group-title">{busy ? "Running tools" : "Ran tools"}</span>
-            {chevron}
-          </Collapsible.Trigger>
-          {/* Closed, no body, rather than Radix's hidden one: a long chat has hundreds of groups. */}
-          {open && <Collapsible.Content className="tool-group-body">{quiet.map((call) => <ToolCall key={call.toolCallId} part={call} onAnswer={onAnswer} />)}</Collapsible.Content>}
-        </Collapsible.Root>
-      ) : (
-        first && <ToolCall part={first} onAnswer={onAnswer} />
-      )}
-      {calls.filter(asks).map((call) => <ToolCall key={call.toolCallId} part={call} request={waiting.get(call.toolCallId)} onAnswer={onAnswer} onReply={onReply} />)}
-    </>
+    <Collapsible.Root className="tool-group" open={open} onOpenChange={setOpen}>
+      <Collapsible.Trigger className="tool-group-head">
+        {busy ? <LoaderCircle size={13} className="spin" /> : <Wrench size={13} />}
+        <span className="tool-group-title">{busy ? "Running tools" : "Ran tools"}</span>
+        {chevron}
+      </Collapsible.Trigger>
+      {/* Closed, no body, rather than Radix's hidden one: a long chat has hundreds of groups. */}
+      {open && <Collapsible.Content className="tool-group-body">{calls.map((call) => <ToolCall key={call.toolCallId} part={call} />)}</Collapsible.Content>}
+    </Collapsible.Root>
   );
 }
 
-const inputText = (part: Part) => JSON.stringify(part.input ?? {}, null, 2);
+/** A call's input, as it's to be given: a plugin's tool shows it to be allowed (Asks). */
+export const inputText = (part: Part) => JSON.stringify(part.input ?? {}, null, 2);
 
 /** Its right-click menu: its input to copy, and what came back, or its error. */
 function menuOf(part: Part): MenuEntry[] {
@@ -251,35 +261,31 @@ export const WorkLinks = createContext<{ itemOf: (toolCallId: string) => WorkIte
 
 /**
  * A quiet line saying what the call does, which opens only to what came back that reads as itself, or its error; its input
- * and output are copied from its right-click menu. A card while it waits for the user. A background agent's or command's
- * opens its tab in the side column (an arrow where a chevron is), turning while it works.
+ * and output are copied from its right-click menu. A background agent's or command's opens its tab in the side column (an
+ * arrow where a chevron is), turning while it works.
  */
-export function ToolCall(props: CallProps) {
+export function ToolCall({ part }: { part: Part }) {
   const links = useContext(WorkLinks);
-  const work = props.request ? undefined : links?.itemOf(props.part.toolCallId);
-  return work && links ? <WorkLine part={props.part} work={work} onOpen={() => links.open(work.id)} /> : <CallLine {...props} />;
+  const work = links?.itemOf(part.toolCallId);
+  return work && links ? <WorkLine part={part} work={work} onOpen={() => links.open(work.id)} /> : <CallLine part={part} />;
 }
 
-type CallProps = { part: Part; request?: UserRequest | undefined; onAnswer: OnAnswer; onReply?: Reply | undefined };
-
 /** A call's line, as ToolCall says. */
-function CallLine({ part, request, onAnswer, onReply }: CallProps) {
-  const [Icon, title] = describeCall(part, !!request);
-  const body = part.state === "output-error" ? <p className="tool-call-error">{part.errorText}</p> : part.state === "output-available" && shownOutput(part.output);
+function CallLine({ part }: { part: Part }) {
+  const [Icon, title] = describeCall(part);
+  const no = part.state === "output-error" && saidNo(part.errorText);
+  const body = part.state === "output-error" ? <p className={no ? "tool-call-note" : "tool-call-error"}>{no || part.errorText}</p> : part.state === "output-available" && shownOutput(part.output);
   const head = (
     <>
-      {running(part) && !request ? <LoaderCircle size={13} className="spin" /> : <Icon size={13} />}
+      {running(part) ? <LoaderCircle size={13} className="spin" /> : <Icon size={13} />}
       <span className="tool-call-title">{title}</span>
       {body && chevron}
     </>
   );
   return (
     <MenuOn entries={() => menuOf(part)}>
-      <Collapsible.Root className={clsx("tool-call", request && "asking", part.state === "output-error" && "failed")}>
+      <Collapsible.Root className={clsx("tool-call", failedCall(part) && "failed")}>
         {body ? <Collapsible.Trigger className="tool-call-head">{head}</Collapsible.Trigger> : <div className="tool-call-head">{head}</div>}
-        {/* A plugin's tool, asking: what it's to be given, to judge it by. */}
-        {request?.kind === "approval" && request.always && <pre className="code tool-call-input">{inputText(part)}</pre>}
-        {request && <Answer request={request} onAnswer={onAnswer} onReply={onReply} />}
         {body && <Collapsible.Content className="tool-call-body">{body}</Collapsible.Content>}
       </Collapsible.Root>
     </MenuOn>
@@ -299,7 +305,7 @@ function WorkLine({ part, work, onOpen }: { part: Part; work: WorkItem; onOpen: 
   const command = work.kind === "command";
   return (
     <MenuOn entries={() => menuOf(part)}>
-      <div className={clsx("tool-call", part.state === "output-error" && "failed")} data-work={work.id}>
+      <div className={clsx("tool-call", failedCall(part) && "failed")} data-work={work.id}>
         <button type="button" className="tool-call-head tool-call-opens" onClick={onOpen}>
           {going ? <LoaderCircle size={13} className="spin" /> : <Icon size={13} />}
           <span className="tool-call-title">{command ? `${going ? "Running" : "Ran"} command` : title}</span>
@@ -311,32 +317,10 @@ function WorkLine({ part, work, onOpen }: { part: Part; work: WorkItem; onOpen: 
   );
 }
 
-/** For a tool call that isn't in the reply shown: a background agent's approval. */
-export function RequestCard({ request, onAnswer }: { request: UserRequest; onAnswer: OnAnswer }) {
-  if (request.kind !== "approval") return null;
-  const { icon: Icon, verb } = tools.get(request.tool)?.({}) ?? named(Blocks, "");
-  const label = request.always ? "A background agent wants to use this:" : `A background agent wants to ${verb?.toLowerCase() ?? request.tool}:`;
-  return (
-    <div className="tool-call asking">
-      <div className="tool-call-head"><Icon size={13} /><span className="tool-call-title">{request.summary}</span></div>
-      <Answer request={request} onAnswer={onAnswer} label={label} />
-    </div>
-  );
-}
-
-/** Allow (a plugin's tool, Always allow too) or Deny, the questions' answers, or the secret. */
-export function Answer({ request, onAnswer, label = "Allow this?", onReply }: { request: UserRequest; onAnswer: OnAnswer; label?: string; onReply?: Reply | undefined }) {
-  const answer = (value: RequestAnswer) => onAnswer(request.id, value);
-  if (request.kind === "questions") return <Questions questions={request.questions} onAnswer={answer} />;
-  if (request.kind === "env") return <Secret name={request.name} reason={request.reason} onAnswer={answer} onReply={onReply} />;
-  return (
-    <div className="approval">
-      <span className="approval-label">{label}</span>
-      <button type="button" className="button primary" onClick={() => answer(true)}>Allow</button>
-      {request.always && <button type="button" className="button" onClick={() => answer("always")}>Always allow</button>}
-      <button type="button" className="button" onClick={() => answer(false)}>Deny</button>
-    </div>
-  );
+/** A background agent's tool call to allow, which is in no reply shown: its tool's icon, and what it wants, in words (Asks). */
+export function backgroundCall(request: Approval): { icon: LucideIcon; about: string } {
+  const { icon, verb } = tools.get(request.tool)?.({}) ?? named(Blocks, "");
+  return { icon, about: request.always ? "A background agent wants to use this:" : `A background agent wants to ${verb?.toLowerCase() ?? request.tool}:` };
 }
 
 /** A line that opens to what's under it: a checklist's steps (the one pinned under the chat open at first), what a compacted chat was, what's running (`spin`: its icon turning). */
@@ -398,7 +382,7 @@ function commandOutput(printed: string, exitCode: unknown, timedOut: unknown): R
 }
 
 /**
- * What reads as itself in a call's output, opened: a command's output (and a background one's, task_output's), a background
+ * What reads as itself in a call's output, opened: a command's output (and a background one's, check_background's), a background
  * agent's report, a file it read (an image; else by its name), a search's links, answers, a screenshot.
  */
 function shownOutput(output: unknown): ReactElement | null {

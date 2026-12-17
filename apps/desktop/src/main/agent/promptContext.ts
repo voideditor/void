@@ -1,0 +1,23 @@
+import type { ChatMode, Thread } from "../../shared/types";
+import { isBackgroundWorktree } from "../backgroundWorktrees";
+import { leadOf } from "../lead";
+import * as reviewRuns from "../reviewRuns";
+import type { Store } from "../store";
+import { instructionsIn } from ".";
+import type { PromptContext } from "./context";
+import { taskRepo, teamPrompt } from "./team";
+
+/**
+ * What the system prompt says that's the chat's, read for each reply (ai.ts): where it works, its instructions, its mode, the
+ * task it leads, whether it's a task's agent or a background agent (and whose), and its team. A PR review's chat reads its
+ * worktree off the commit.
+ */
+export async function promptContext(store: Store, thread: Thread, { mode, model }: { mode: ChatMode; model: string }): Promise<PromptContext> {
+  const review = thread.reviewRun ? await reviewRuns.access(thread) : null;
+  if (review) return { cwd: review.cwd, worktreeLabel: thread.worktreeLabel, instructions: await instructionsIn(review.cwd), spec: false, lead: null, branch: false, background: null, parent: null, review, team: null };
+  const cwd = thread.worktreePath;
+  const team = await teamPrompt(await taskRepo(thread, store));
+  // A background agent's: whether it only reads, and its own worktree's branch, if it has one (backgroundWorktrees.ts).
+  const background = thread.role === "background" ? { readOnly: !!thread.readOnly, branch: cwd && isBackgroundWorktree(cwd) ? thread.worktreeLabel : null } : null;
+  return { cwd, worktreeLabel: thread.worktreeLabel, instructions: cwd ? await instructionsIn(cwd) : null, spec: mode === "spec", lead: await leadOf(store, thread, model), branch: thread.role === "agent", background, parent: thread.parentId ?? null, review: null, team };
+}

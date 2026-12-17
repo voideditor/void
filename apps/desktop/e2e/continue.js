@@ -7,14 +7,14 @@ const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
+const { savedChats } = require("./lib/saved");
 const WORK = path.join(TMP, "continue");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -36,7 +36,7 @@ async function until(fn, timeout = 15000) {
   for (;;) {
     const value = await fn();
     if (value || Date.now() - start > timeout) return value;
-    await sleep(200);
+    await sleep(25);
   }
 }
 
@@ -108,10 +108,7 @@ fs.utimesSync(rollout, minutesAgo(5) / 1000, minutesAgo(5) / 1000);
   db.close();
 }
 
-const threads = () =>
-  fs.existsSync(path.join(DATA, "threads"))
-    ? fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8"))).sort((a, b) => a.createdAt - b.createdAt)
-    : [];
+const threads = () => savedChats(DATA).sort((a, b) => a.createdAt - b.createdAt);
 const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64").toString("utf8");
 
 (async () => {
@@ -148,7 +145,7 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
       [task, tab],
       { timeout: 15000 },
     );
-  const chips = () => page.locator(".composer .file-chip-name").allTextContents();
+  const chips = () => page.locator(".composer .file-card-name").allTextContents();
   const send = page.locator('.composer button[aria-label="Send"]');
   const shot = async (name) => {
     if (!PREFIX) return;
@@ -175,19 +172,21 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
 
   // ---- going on with one from there: picked, it's attached to the box as Markdown, the Kanban still shown
   await page.locator(".new-chat-agent", { hasText: "Refactor the API" }).click();
-  await page.locator(".composer .file-chip").waitFor();
+  await page.locator(".composer .file-card").waitFor();
   check(
     (await page.locator(".kanban .board-title").textContent()) === "demo" && (await page.locator(".tree .row.selected .label").textContent()) === "demo",
     "picked, the Claude Code chat goes into the Kanban's box, still on the worktree; its project's row the one selected",
   );
   check(((await page.textContent('.new-chat button[aria-label="Worktree"]')) ?? "").includes("work"), "in the chat's worktree");
   check(JSON.stringify(await chips()) === JSON.stringify(["Refactor the API.md"]), "the chat attached as a Markdown file, named after it", await chips());
+  const from = await page.locator(".composer .file-card-from").allTextContents();
+  check(JSON.stringify(from) === JSON.stringify(["Claude Code chat"]), "its card says where it came from: Claude Code chat", from);
   check(await send.isEnabled(), "it can go with no text: the file is the message");
   await shot("continue-composer");
-  await page.locator('.composer .file-chip button[aria-label="Remove"]').click();
-  check((await page.locator(".composer .file-chip").count()) === 0 && (await send.isDisabled()), "× takes the file off; with no text, there's nothing to send");
+  await page.locator('.composer .file-card button[aria-label="Remove"]').click();
+  check((await page.locator(".composer .file-card").count()) === 0 && (await send.isDisabled()), "× takes the file off; with no text, there's nothing to send");
   await page.locator(".new-chat-agent", { hasText: "Refactor the API" }).click();
-  await page.locator(".composer .file-chip").waitFor();
+  await page.locator(".composer .file-card").waitFor();
   check(JSON.stringify(await chips()) === JSON.stringify(["Refactor the API.md"]), "picked again, it's attached again", await chips());
 
   // ---- sent: the file with the message, and its text to the model; the worktree's first chat of the app's, its task
@@ -197,14 +196,17 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
   await page.waitForSelector('button[aria-label="Send"]', { timeout: 20000 });
   await page.waitForFunction(() => document.querySelector(".messages-inner > .reply")?.textContent.includes("Provider"), null, { timeout: 20000 });
   const sent = await page.evaluate(() => ({
-    chips: [...document.querySelectorAll(".message-files .file-chip-name")].map((c) => c.textContent),
-    bubbles: [...document.querySelectorAll(".message")].map((m) => m.textContent),
+    chips: [...document.querySelectorAll(".message-attachments .file-card-name")].map((c) => c.textContent),
+    bubbles: [...document.querySelectorAll(".message .message-text")].map((m) => m.textContent),
     reply: document.querySelector(".messages-inner > .reply")?.textContent ?? "",
-    order: [...document.querySelector(".messages-inner").children].map((el) => el.className),
+    // Atop its words, inside its bubble (MessageText).
+    filesAtop: !!document.querySelector(".messages-inner > .user-message .message-row > .message > .message-attachments:first-child"),
+    pencils: document.querySelectorAll(".messages-inner .message-edit").length,
   }));
+  // With words, it's one to edit (docs/design.md, Editing a message): its pencil from the first, as it's shown by the ID it's saved by.
   check(
-    JSON.stringify(sent.chips) === JSON.stringify(["Refactor the API.md"]) && JSON.stringify(sent.bubbles) === JSON.stringify(["finish the refactor"]) && sent.order.indexOf("message-files") >= 0 && sent.order.indexOf("message") === sent.order.indexOf("message-files") + 1,
-    "the sent message shows the file over its text",
+    JSON.stringify(sent.chips) === JSON.stringify(["Refactor the API.md"]) && JSON.stringify(sent.bubbles) === JSON.stringify(["finish the refactor"]) && sent.filesAtop && sent.pencils === 1,
+    "the sent message shows the file atop its text, inside its bubble, which can be edited from the first (its pencil)",
     sent,
   );
   check(
@@ -223,9 +225,10 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
       file.mediaType === "text/markdown" &&
       file.filename === "Refactor the API.md" &&
       file.url.startsWith("data:text/markdown;base64,") &&
+      file.from === "Claude Code chat" &&
       message.parts[1].type === "text" &&
       message.parts[1].text === "[text 1] finish the refactor",
-    "saved with the chat: the file as a data URL, then the text, as the AI SDK sends them",
+    "saved with the chat: the file as a data URL (and where it came from), then the text, as the AI SDK sends them",
     message && { ...message, parts: message.parts?.map((p) => ({ ...p, url: p.url?.slice(0, 40) })) },
   );
   const markdown = file?.url ? dataText(file.url) : "";
@@ -265,7 +268,7 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
   await page.click('.kanban .new-chat button[aria-label="Worktree"]');
   await page.getByRole("option", { name: "work", exact: true }).click();
   await page.locator(".new-chat-agent", { hasText: "Refactor the API" }).click();
-  await page.locator(".composer .file-chip").waitFor();
+  await page.locator(".composer .file-card").waitFor();
   check(JSON.stringify(await chips()) === JSON.stringify(["Refactor the API.md"]), "picked under the Kanban's box again, it's attached, ready to go", await chips());
 
   // ---- just the file: the chat is named after it
@@ -281,8 +284,8 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
     second && { title: second.title, text: second.messages[0].text, parts: second.messages[0].parts.map((p) => p.type) },
   );
   check(
-    (await page.locator(".message-files .file-chip").count()) === 1 && (await page.locator(".message").count()) === 0,
-    "and shown as the file alone, with no empty bubble",
+    (await page.locator(".message-files .file-card").count()) === 1 && (await page.locator(".message").count()) === 0 && (await page.locator(".message-edit").count()) === 0,
+    "and shown as the file alone, with no empty bubble, nor a pencil (no words to edit)",
   );
 
   check(logs.length === 0, "no errors or warnings in the console", logs);

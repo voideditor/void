@@ -1,12 +1,15 @@
+import type { FileUIPart } from "ai";
 import clsx from "clsx";
 import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { FileCards } from "./FileCards";
 
 /**
- * Its words in their bubble; past ten lines, folded there as Claude's are, fading out into the bubble, See more under them
- * opening it all, See less folding it again. Measured before it's drawn, so it never shows unfolded first.
+ * Its words in their bubble, the files sent with them atop it, inside it (FileCards); past ten lines, folded there as Claude's
+ * are, fading out into the bubble, See more under them opening it all, See less folding it again. Measured before it's drawn,
+ * so it never shows unfolded first.
  */
-export function MessageText({ title, text }: { title: string | null; text: string }) {
+export function MessageText({ title, text, files = [] }: { title: string | null; text: string; files?: FileUIPart[] | undefined }) {
   const words = useRef<HTMLDivElement>(null);
   const [long, setLong] = useState(false);
   const [open, setOpen] = useState(false);
@@ -14,14 +17,17 @@ export function MessageText({ title, text }: { title: string | null; text: strin
     const el = words.current;
     if (!el || open) return;
     const long = () => el.scrollHeight > el.clientHeight + 1;
-    setLong(long());
-    // Shown later (a kept chat shown again) or resized: measured again before that frame's drawn, never a frame after.
+    // As it's put in the page; but not one a long chat lays out only once it's scrolled near (styles.css, .messages-inner's
+    // content-visibility): measuring each of hundreds of those would lay each out on its own. Those as they're laid out.
+    if (getComputedStyle(el.closest(".messages-inner > *, .spec-view > *") ?? el).contentVisibility === "visible") setLong(long());
+    // Laid out (shown later, a kept chat shown again, or resized): measured again before that frame's drawn, never a frame after.
     const observer = new ResizeObserver(() => flushSync(() => setLong(long())));
     observer.observe(el);
     return () => observer.disconnect();
   }, [text, title, open]);
   return (
     <div className={clsx("message", long && "long", open && "open")}>
+      <FileCards className="message-attachments" files={files} />
       <div ref={words} className="message-text">
         {title && <strong className="message-title">{title}</strong>}
         {text}

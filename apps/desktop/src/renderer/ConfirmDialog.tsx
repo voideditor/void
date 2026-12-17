@@ -7,6 +7,8 @@ import { createContext, useCallback, useContext, useRef, useState, type ReactNod
  * `action`: the button that goes ahead, red if `danger`; `cancel`, the one that doesn't (Cancel, unless it says otherwise).
  * `typed`: what's to be typed first, as GitHub has it for what can't be undone: its action's off till it's typed exactly.
  * `choices`: its action a menu of them, opening as it's pointed at or clicked; one picked is the answer (useChoose).
+ * `also`: a second way to go ahead, a plain button between its cancel and its action: useChoose answers "also" for it, and
+ * "action" for its action.
  */
 export interface Confirmation {
   title: string;
@@ -16,12 +18,13 @@ export interface Confirmation {
   cancel?: string;
   typed?: string;
   choices?: { value: string; label: string }[];
+  also?: string;
 }
 
 /** Resolves true if its action was chosen. */
 export type Confirm = (question: Confirmation) => Promise<boolean>;
-/** Resolves with the choice picked from its action's menu; null, if none was. */
-export type Choose = (question: Confirmation & { choices: { value: string; label: string }[] }) => Promise<string | null>;
+/** Resolves with the choice picked from its action's menu, or "also" or "action" (`also`); null, if none was. */
+export type Choose = (question: Confirmation & ({ choices: { value: string; label: string }[] } | { also: string })) => Promise<string | null>;
 
 const ConfirmContext = createContext<Confirm>(async () => false);
 const ChooseContext = createContext<Choose>(async () => null);
@@ -76,6 +79,27 @@ function TypedField({ typed, value, onChange, onDone }: { typed: string; value: 
   );
 }
 
+/** Cancel; then its `also`, if it has one; then its action (a menu of its choices, if it has them). */
+function AlertButtons({ question, ready, onAnswer }: { question: Confirmation; ready: boolean; onAnswer: (answer: boolean | string) => void }) {
+  return (
+    <div className="alert-buttons">
+      <AlertDialog.Cancel className="button">{question.cancel ?? "Cancel"}</AlertDialog.Cancel>
+      {question.also && (
+        <AlertDialog.Action className="button" onClick={() => onAnswer("also")}>
+          {question.also}
+        </AlertDialog.Action>
+      )}
+      {question.choices ? (
+        <ChoicesAction question={question} onPick={onAnswer} />
+      ) : (
+        <AlertDialog.Action className={clsx("button", question.danger ? "danger" : "primary")} disabled={!ready} onClick={() => onAnswer(question.also ? "action" : true)}>
+          {question.action}
+        </AlertDialog.Action>
+      )}
+    </div>
+  );
+}
+
 /** Asks the user something in the app's own dialog, one question at a time. */
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [question, setQuestion] = useState<Confirmation | null>(null);
@@ -115,16 +139,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             <AlertDialog.Title className="alert-title">{question?.title}</AlertDialog.Title>
             <AlertDialog.Description className="alert-description">{question?.description}</AlertDialog.Description>
             {question?.typed && <TypedField typed={question.typed} value={typed} onChange={setTyped} onDone={() => answer(true)} />}
-            <div className="alert-buttons">
-              <AlertDialog.Cancel className="button">{question?.cancel ?? "Cancel"}</AlertDialog.Cancel>
-              {question?.choices ? (
-                <ChoicesAction question={question} onPick={answer} />
-              ) : (
-                <AlertDialog.Action className={clsx("button", question?.danger ? "danger" : "primary")} disabled={!ready} onClick={() => answer(true)}>
-                  {question?.action}
-                </AlertDialog.Action>
-              )}
-            </div>
+            {question && <AlertButtons question={question} ready={ready} onAnswer={answer} />}
           </AlertDialog.Content>
         </AlertDialog.Portal>
       </AlertDialog.Root>

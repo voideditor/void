@@ -7,12 +7,13 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "task-box");
+const { TMP } = require("./lib/scratch");
+const { savedChats } = require("./lib/saved");
+const WORK = path.join(TMP, "task-box");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const REPO = path.join(WORK, "demo");
@@ -63,7 +64,7 @@ for (const t of [
   chat(4, "Other team's task", { unassigned: true, teamId: "t-other", creator: { id: "u1", name: "Ann Lee" } }),
 ])
   fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
-const saved = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
+const saved = () => savedChats(DATA);
 const titled = (title) => saved().find((t) => t.title === title);
 const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON.parse(fs.readFileSync(path.join(DATA, "recurring.json"), "utf8")) : []);
 
@@ -82,7 +83,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     while (Date.now() < end) {
       got = await fn();
       if (got) return got;
-      await sleep(100);
+      await sleep(25);
     }
     return got;
   };
@@ -193,9 +194,28 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.locator(".page-title .crumb").click();
   await row("Low thing").waitFor({ timeout: 5000 });
 
-  // ---- its placeholder, Start picked: what ↩ and ⌘↩ do, backlog lowercase
+  // ---- its placeholder, Swarm picked: what ↩ and ⌘↩ do, backlog lowercase
   const hint = await page.locator(box).getAttribute("placeholder");
   check(hint === "↩ to run, ⌘↩ adds to backlog", "the task box's placeholder, Swarm picked: “↩ to run, ⌘↩ adds to backlog”", hint);
+  const drawnHint = await page.evaluate(() => {
+    const shown = document.querySelector(".new-chat .composer-hint");
+    if (!shown) return null;
+    const box = shown.getBoundingClientRect();
+    const middle = box.top + parseFloat(getComputedStyle(shown).paddingTop) + parseFloat(getComputedStyle(shown).lineHeight) / 2;
+    const icons = [...shown.querySelectorAll(".key-drawn svg")];
+    return {
+      text: shown.textContent,
+      icons: icons.map((svg) => [...svg.classList].find((c) => c.startsWith("lucide-") && c !== "lucide")),
+      centered: icons.every((svg) => Math.abs(svg.getBoundingClientRect().top + svg.getBoundingClientRect().height / 2 - middle) <= 2),
+      own: getComputedStyle(document.querySelector(".new-chat .composer textarea"), "::placeholder").color,
+      over: Math.abs(box.left - document.querySelector(".new-chat .composer textarea").getBoundingClientRect().left) < 1,
+    };
+  });
+  check(
+    drawnHint?.text === hint && drawnHint.icons.join() === "lucide-corner-down-left,lucide-command,lucide-corner-down-left" && drawnHint.centered && drawnHint.own === "rgba(0, 0, 0, 0)" && drawnHint.over,
+    "its keys drawn (Keys: ↩, then ⌘↩), centered on its words, where the box's own placeholder would be (unseen)",
+    drawnHint,
+  );
 
   // ---- ⇧↩ opens the box out: a title atop (its first line's, till one's typed), a priority and You; Backlog under it adds it
   await page.fill(box, "Write the release notes");
@@ -263,7 +283,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   check(same(kinds.got, ["Swarm", "Backlog", "Review bot", "Recurring"]), "in it, what it makes: Swarm, Backlog, Review bot, Recurring", kinds.got);
   check(
     Object.entries(TIPS).every(([label, text]) => kinds.tips[label]?.text === text && kinds.tips[label].gap === 6 && kinds.tips[label].off <= 1 && kinds.tips[label].highlighted) && kinds.shut,
-    "each pointed at (on --hover, as any) says what it makes in a tooltip beside the menu (no room at its right by Send: at its left), 6 from its edge, level with it: Adds to In progress; Queue for later; Reviews new PRs; Runs on a schedule. Escape with one showing shuts the menu",
+    "each pointed at (on --hover, as any) says what it makes in a tooltip beside the menu (no room at its right by Send: at its left), 6 from its edge, level with it: Adds to In progress; Queues for later; Reviews new PRs; Runs on a schedule. Escape with one showing shuts the menu",
     kinds,
   );
   await pick("Makes", "Backlog");

@@ -1,5 +1,7 @@
-/** A count as few characters say it: 7, 128, 1.2K, 12K, 1.2M. */
-export const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+const shortened = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+
+/** A count as few characters say it, lowercase: 7, 128, 1.2k, 12k, 1.2m. */
+export const compact = { format: (n: number) => shortened.format(n).toLowerCase() };
 
 type Lines = { added: number; removed: number };
 

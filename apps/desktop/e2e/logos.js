@@ -9,13 +9,12 @@
 const { _electron: electron } = require("playwright-core");
 const fs = require("node:fs");
 const http = require("node:http");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "logos");
 const HOME = path.join(WORK, "home");
 const DATA = path.join(WORK, "data");

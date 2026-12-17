@@ -10,7 +10,7 @@ import { opt } from "../chats/shared";
 import { asText, parseAs } from "../json";
 import { isProgram, pathDirs } from "../which";
 import { within } from "./rpc";
-import { agentEnv, messageOf, type Agent, type AgentModel, type AgentTurn, type Found } from "./types";
+import { agentEnv, messageOf, notHere, runSignIn, signInAgain, standIns, type Agent, type AgentModel, type AgentTurn, type Found } from "./types";
 
 /**
  * Claude Code on the user's Claude plan: their own login, run through Anthropic's Agent SDK. Its own tools are turned off
@@ -79,6 +79,8 @@ function bundledClaude(): string | null {
 
 function candidates(env: Record<string, string>): (string | null)[] {
   const home = os.homedir();
+  const checks = standIns(["claude"]);
+  if (checks) return checks;
   const onPath = pathDirs(env.PATH).map((dir) => path.join(dir, "claude"));
   return [bundledClaude(), ...onPath, path.join(home, ".local/bin/claude"), path.join(home, ".claude/local/claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude"];
 }
@@ -229,6 +231,49 @@ export class ClaudeTurn {
   }
 }
 
+/** After a steer's written: Claude Code's to read before the tool's result it's given with comes (over its MCP server, not its input). */
+const STEER_READ_MS = 50;
+
+/**
+ * A turn's input: its prompt, then the user's steers as they come (`take`), each written as Claude Code takes one mid-turn,
+ * into its next model call (`priority: "next"`), with the tool results it's about to send. It stays open until the turn's
+ * result (`finished`): Claude Code asks for permissions over it too.
+ */
+export function steerChannel(finished: Promise<void>) {
+  const waiting: { text: string; written: (sent: boolean) => void }[] = [];
+  let wake = () => {};
+  let over = false;
+  void finished.then(() => {
+    over = true;
+    wake();
+  });
+  async function* input(prompt: string): AsyncGenerator<SDKUserMessage> {
+    yield { type: "user", message: { role: "user", content: prompt }, parent_tool_use_id: null };
+    while (!over) {
+      const steer = waiting.shift();
+      if (!steer) {
+        await new Promise<void>((resolve) => (wake = resolve));
+        continue;
+      }
+      yield { type: "user", message: { role: "user", content: steer.text }, parent_tool_use_id: null, priority: "next" };
+      steer.written(true);
+    }
+    for (const steer of waiting.splice(0)) steer.written(false);
+  }
+  /** Whether it's written: not once the turn's over (nor if it ends before it's taken from its input). */
+  const take = async (text: string): Promise<boolean> => {
+    if (over) return false;
+    const writing = new Promise<boolean>((written) => {
+      waiting.push({ text, written });
+      wake();
+    });
+    const sent = await Promise.race([writing, finished.then(() => false)]);
+    if (sent) await new Promise((resolve) => setTimeout(resolve, STEER_READ_MS));
+    return sent;
+  };
+  return { input, take };
+}
+
 async function runTurn(found: Found, turn: AgentTurn): Promise<void> {
   turn.signal.throwIfAborted();
   const { query } = await import("@anthropic-ai/claude-agent-sdk");
@@ -237,12 +282,9 @@ async function runTurn(found: Found, turn: AgentTurn): Promise<void> {
   turn.signal.addEventListener("abort", onAbort, { once: true });
   const claude = new ClaudeTurn(turn);
   const stderr: string[] = [];
-  // Its input stays open until the turn's result: Claude Code asks for permissions over it.
-  async function* input(): AsyncGenerator<SDKUserMessage> {
-    yield { type: "user", message: { role: "user", content: turn.prompt }, parent_tool_use_id: null };
-    await claude.finished;
-  }
-  const q = query({ prompt: input(), options: options(found, { ...turn, stderr, abort }) });
+  const steers = steerChannel(claude.finished);
+  turn.steerable?.(steers.take);
+  const q = query({ prompt: steers.input(turn.prompt), options: options(found, { ...turn, stderr, abort }) });
   try {
     for await (const message of q) claude.handle(message);
   } catch (error) {
@@ -256,7 +298,7 @@ async function runTurn(found: Found, turn: AgentTurn): Promise<void> {
 }
 
 function failure(said: string, stderr: string[]): Error {
-  if (/authenticat|log ?in|OAuth|expired/i.test(said)) return new Error(`Claude Code isn't signed in: run \`claude auth login\` in a terminal, then try again. (${said})`);
+  if (/authenticat|log ?in|OAuth|expired/i.test(said)) return new Error(`${signInAgain("Claude Code")} (${said})`);
   const tail = stderr.join("").trim().split("\n").slice(-STDERR_SHOWN).join("\n");
   return new Error(tail && !said.includes(tail) ? `${said}\n${tail}` : said);
 }
@@ -287,7 +329,14 @@ async function listModels(found: Found, env: Record<string, string>): Promise<Ag
 export const claudeCode: Agent = {
   id: "claude-code",
   name: "Claude Code",
-  signIn: "Run `claude auth login` in a terminal (it signs in with your Claude plan), then connect it again.",
+  recommended: true,
+  // Not in a terminal, its sign-in opens the browser itself, says the page in case it didn't, and waits for it.
+  async signIn({ env, signal, going }) {
+    const file = candidates(env).find(isProgram);
+    if (!file) throw notHere("Claude Code");
+    going("browser");
+    await runSignIn("Claude Code", file, ["auth", "login"], { env: agentEnv(env, DROP), signal });
+  },
   async find(env) {
     const file = candidates(env).find(isProgram);
     if (!file) return null;

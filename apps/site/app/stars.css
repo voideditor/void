@@ -1,7 +1,7 @@
 /*
  * Self-steering's stars (stars.tsx): a scene in its own units, scaled to fit its frame (--k), on the hero's sky (its still,
  * public/hero/sky.webp, as big as the hero shows it, so its stars are too: its middle, where the milky band crosses); its
- * suns, in deep blues; its spaceships, in black and white; and what they pick up (a spec's item, a reviewer, a task, a
+ * suns, in deep blues; its spaceships, in black and white; and what they pick up (a spec's item, a PR reviewer, a task, a
  * test that's failed, as the app draws them). Its edges fade into the page, so it has no box.
  */
 /* Its very edges fade, so a ship crossing one has no hard cut; everything inside, each sun and ship, is drawn as bright as the
@@ -26,6 +26,35 @@
   background: url(/hero/sky.webp) 50% 50% / auto 900px no-repeat;
   -webkit-mask-image: radial-gradient(closest-side, #000 35%, transparent 100%);
   mask-image: radial-gradient(closest-side, #000 35%, transparent 100%);
+}
+
+/* The tree across a screen, and down a phone's (stars.tsx): both drawn, the one that fits shown. Down a phone, as tall as
+   its width wants, up to the screen's height under the header. */
+.stars-wide {
+  display: contents;
+}
+
+.stars-tall {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .stars-wide {
+    display: none;
+  }
+
+  .stars-tall {
+    display: contents;
+  }
+
+  .stars-tall .stars {
+    max-height: calc(100svh - var(--bar) - 32px);
+  }
+
+  /* A ship over what it picks up: down a phone, a long item beside a way down the middle can reach over the way. */
+  .stars-tall .ship {
+    z-index: 6;
+  }
 }
 
 .stars-world {
@@ -65,10 +94,12 @@
   display: block;
 }
 
+/* Cut to its circle by clip-path, not overflow: Safari cuts what turns on a layer of its own (its surfaces) to an overflow's
+   box, not its rounded corners, so the coarser surface, bigger than the sun, showed as a square round it. */
 .sun-body {
   z-index: 1;
   inset: 0;
-  overflow: hidden;
+  clip-path: circle(50%);
   border-radius: 50%;
   background: radial-gradient(circle closest-side, hsl(var(--h) 80% 24%) 0%, hsl(var(--h) 88% 38%) 55%, hsl(var(--h) 95% 54%) 88%, hsl(var(--h) 100% 66%) 100%);
   filter: grayscale(1) brightness(0.55);
@@ -277,7 +308,7 @@
 }
 
 /*
- * What a ship picks up, as the app draws it (a spec's item, its number and a check; a reviewer, its magnifier; a task, its
+ * What a ship picks up, as the app draws it (a spec's item, its number and a check; a PR reviewer, its robot; a task, its
  * title and who made it), big enough to read: shown over its ship's way, then dropping straight into it.
  */
 .item {

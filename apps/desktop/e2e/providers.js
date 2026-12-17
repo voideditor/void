@@ -8,13 +8,13 @@
 const { _electron: electron } = require("playwright-core");
 const fs = require("node:fs");
 const http = require("node:http");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
+const { savedChats } = require("./lib/saved");
 const WORK = path.join(TMP, "providers");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
 const HOME = path.join(WORK, "home");
@@ -35,7 +35,7 @@ async function until(fn, ms = 10000) {
   while (Date.now() < end) {
     got = await fn();
     if (got) return got;
-    await sleep(100);
+    await sleep(25);
   }
   return got;
 }
@@ -130,8 +130,7 @@ const readJson = (name) => {
     return null;
   }
 };
-const threads = () =>
-  fs.existsSync(path.join(DATA, "threads")) ? fs.readdirSync(path.join(DATA, "threads")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8"))) : [];
+const threads = () => savedChats(DATA);
 
 async function launch(providerEnv) {
   const app = await electron.launch({
@@ -179,7 +178,7 @@ async function launch(providerEnv) {
   };
   /** Picks a provider in the list, searched for. */
   const choose = async (search, name) => {
-    if ((await page.locator(".connect-list").count()) === 0) await page.click('button:has-text("Add provider")');
+    if ((await page.locator(".connect-list").count()) === 0) await page.getByRole("button", { name: "Add a provider", exact: true }).click();
     await page.fill('.connect-list input[cmdk-input]', search);
     await page.locator(".connect-list [cmdk-item]", { hasText: name }).first().click();
     await page.locator(`form[aria-label="Connect ${name}"]`).waitFor();
@@ -197,7 +196,7 @@ async function launch(providerEnv) {
   check((await page.locator('.settings-nav-item[aria-current="true"]').textContent()) === "Providers", "it opens Settings on Providers");
   await page.locator(".connect-list [cmdk-item]").first().waitFor();
   const listed = await page.locator(".connect-list [cmdk-group]").evaluateAll((groups) =>
-    groups.map((g) => [g.querySelector("[cmdk-group-heading]")?.textContent ?? null, [...g.querySelectorAll("[cmdk-item]")].map((i) => i.textContent)]),
+    groups.map((g) => [g.querySelector("[cmdk-group-heading]")?.textContent ?? null, [...g.querySelectorAll("[cmdk-item]")].map((i) => i.querySelector(".label")?.textContent)]),
   );
   check(
     same(listed, [
@@ -209,6 +208,16 @@ async function launch(providerEnv) {
     "with none connected, straight to the list: the coding agents (no heading over them), then popular ones, then the rest by name, then any OpenAI-compatible API; not one that signs in only with its maker's app, nor one the app has no package for",
     listed,
   );
+  // Claude Code and Codex, and only they, Recommended: a Count right after the name (the row's gap, 8), in its row's middle as an
+  // icon is (the name beside it a pixel up, as words beside icons are).
+  const tags = await page.locator(".connect-list [cmdk-item]:has(.count)").evaluateAll((items) =>
+    items.map((i) => {
+      const [label, tag] = [i.querySelector(".label"), i.querySelector(".count")];
+      const [l, t, r] = [label.getBoundingClientRect(), tag.getBoundingClientRect(), i.getBoundingClientRect()];
+      return { name: label.textContent, tag: tag.textContent, after: Math.round(t.left - l.right), middle: Math.round(t.top + t.height / 2 - (r.top + r.height / 2)) };
+    }),
+  );
+  check(same(tags, ["Claude Code", "Codex"].map((name) => ({ name, tag: "Recommended", after: 8, middle: 0 }))), "Claude Code and Codex, and only they, Recommended: a Count right after the name, in its row's middle", tags);
   check(
     (await page.locator('.connect-list .command-search button[aria-label="Cancel"]').count()) === 0 && (await page.locator(".connect .button", { hasText: "Cancel" }).count()) === 0,
     "with none connected, nothing to go back to: no × in its search, nor a Cancel",
@@ -251,6 +260,13 @@ async function launch(providerEnv) {
   await form.locator(".connect-method", { hasText: "AWS profile" }).click();
   await connect("Amazon Bedrock");
   check(same(await connected(), [["Amazon Bedrock", "AWS profile work · us-east-1"]]), "connected, it shows how", await connected());
+  // Add a provider, under those connected: a button with its words, at the left, where the rows' names start (Team's New team's way).
+  const addAt = await page.evaluate(() => {
+    const add = [...document.querySelectorAll(".settings-page button")].find((b) => b.textContent === "Add a provider");
+    const name = document.querySelector(".settings-page .setting:has(.provider-how) .setting-label");
+    return add && name ? { button: add.classList.contains("button"), left: Math.round(add.getBoundingClientRect().left - name.getBoundingClientRect().left) } : null;
+  });
+  check(same(addAt, { button: true, left: 0 }), "one connected: Add a provider under it, a button with its words, at the left with the names", addAt);
   check(
     same(readJson("providers.json")?.["amazon-bedrock"], { method: "aws-profile", settings: { profile: "work", region: "us-east-1" } }) && !readJson("api-keys.json"),
     "saved as the profile and region, with no secret",
@@ -267,9 +283,16 @@ async function launch(providerEnv) {
   await search.waitFor();
   // The menu takes the focus as it opens, then its search, a moment after.
   check(await until(() => search.evaluate((el) => el === document.activeElement), 2000), "with many models, the menu opens on a search");
-  // With one provider, its column all the same: All providers, Bedrock's, then + (Add provider).
-  const column = await page.locator(".model-menu-rail button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-  check(same(column, ["All providers", "Amazon Bedrock", "Add provider"]), "one provider connected: its column there all the same, its + (Add provider) last", column);
+  // With one provider, its column all the same: Bedrock's, on, then + (Add provider); no All providers (it'd list the same).
+  const column = await page.locator(".model-menu-rail button").evaluateAll((els) => els.map((el) => [el.getAttribute("aria-label"), el.getAttribute("aria-pressed")]));
+  check(
+    same(column, [
+      ["Amazon Bedrock", "true"],
+      ["Add provider", null],
+    ]),
+    "one provider connected: its column there all the same, its icon on, its + (Add provider) last; no All providers",
+    column,
+  );
   const models = await page.locator(".model-menu [cmdk-item]").allInnerTexts();
   check(
     models.length === 11 && models.includes("Claude Opus 5.5 (Global)") && models.includes("Llama 4 Maverick 17B Instruct") && !models.some((m) => /EU|Titan|^Claude Opus 5\.5$/.test(m)),
@@ -301,6 +324,14 @@ async function launch(providerEnv) {
   await openSettings();
   await choose("openrouter", "OpenRouter");
   check((await page.locator('form[aria-label="Connect OpenRouter"] .connect-method').count()) === 0, "with one way to sign in, no choice of one");
+  // While one's being added, Add a provider is gone, and nothing in Providers reads as it: the form's Connect has words.
+  const openRouter = page.locator('form[aria-label="Connect OpenRouter"]');
+  const adding = {
+    addProvider: await page.getByRole("button", { name: "Add a provider", exact: true }).count(),
+    plus: await openRouter.locator("svg.lucide-plus").count(),
+    connect: (await openRouter.locator('button[aria-label="Connect OpenRouter"]').innerText()).trim(),
+  };
+  check(same(adding, { addProvider: 0, plus: 0, connect: "Connect" }), "while one's being added, no Add a provider, nor a + as its Connect, a button with its words", adding);
   await page.fill('input[aria-label="OpenRouter API key"]', "sk-or-e2e-ABCD");
   await connect("OpenRouter");
   check(same((await connected()).at(-1), ["OpenRouter", "API key ••••ABCD"]) && readJson("api-keys.json")?.openrouter?.hint === "ABCD", "a key: kept encrypted, shown by its last characters", await connected());
@@ -331,6 +362,8 @@ async function launch(providerEnv) {
   await turnedAway.waitFor({ timeout: 3000 }).catch(() => {});
   const why = await turnedAway.locator(".error-popup-message").innerText({ timeout: 1000 }).catch(() => "");
   check(why === "The base URL should start with http:// or https://.", "an address without http:// is turned away, said in a popup", why);
+  const said = await page.locator('.error-popup[data-state="open"] .error-popup-title').allInnerTexts();
+  check(same(said, ["Couldn’t connect Other (OpenAI-compatible)"]), "said once: its own popup, no Couldn’t save the change beside it", said);
   await custom.locator('input[aria-label="Other (OpenAI-compatible) Base URL"]').fill("http://127.0.0.1:9/v1");
   await custom.locator('button[aria-label="Connect Other (OpenAI-compatible)"]').click();
   await until(async () => (await connected()).some(([n]) => n === "Box"), 5000);
@@ -373,10 +406,24 @@ async function launch(providerEnv) {
 
   // ---- disconnecting: a connected one goes, an API of the user's for good
   await openSettings();
-  await page.click('button[aria-label="Disconnect Box"]');
+  // Its trash, asked first: Remove Box?, what it does, Remove (red); Cancel keeps it.
+  const ask = page.getByRole("alertdialog");
+  await page.click('button[aria-label="Remove Box"]');
+  await ask.waitFor({ timeout: 5000 });
+  const question = { title: await ask.locator(".alert-title").textContent(), words: await ask.locator(".alert-description").textContent(), danger: await ask.locator(".button.danger").textContent() };
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await ask.waitFor({ state: "detached", timeout: 3000 });
+  check(
+    question.title === "Remove Box?" && question.words === "Its models won’t be offered till it’s connected again." && question.danger === "Remove" && (await connected()).some(([n]) => n === "Box"),
+    "a provider's trash asks first: Remove Box?, what it does, Remove (red); Cancel keeps it",
+    question,
+  );
+  await page.click('button[aria-label="Remove Box"]');
+  await ask.getByRole("button", { name: "Remove" }).click();
   await until(async () => !(await connected()).some(([n]) => n === "Box"), 3000);
   check(!(await connected()).some(([n]) => n === "Box") && !("custom-box" in (readJson("providers.json") ?? {})), "disconnected, an OpenAI-compatible API is gone", readJson("providers.json"));
-  await page.click('button[aria-label="Disconnect Amazon Bedrock"]');
+  await page.click('button[aria-label="Remove Amazon Bedrock"]');
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await until(async () => !(await connected()).some(([n]) => n === "Amazon Bedrock"), 3000);
   check(same(readJson("providers.json")?.["amazon-bedrock"], { hidden: true }), "a provider disconnected isn't used, even if the environment has it", readJson("providers.json")?.["amazon-bedrock"]);
   await closeSettings();
@@ -414,7 +461,8 @@ async function launch(providerEnv) {
   );
   await page.keyboard.press("Escape");
   await openSettings();
-  await page.click('button[aria-label="Disconnect Groq"]');
+  await page.click('button[aria-label="Remove Groq"]');
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await until(async () => !(await connected()).some(([n]) => n === "Groq"), 3000);
   check(same(readJson("providers.json")?.groq, { hidden: true }), "one from the environment, disconnected, is left out", readJson("providers.json")?.groq);
   await choose("groq", "Groq");

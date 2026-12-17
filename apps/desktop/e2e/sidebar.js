@@ -7,13 +7,13 @@ const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
+const { savedChats } = require("./lib/saved");
 const WORK = path.join(TMP, "sidebar");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -147,8 +147,7 @@ thread(null, "", "Draft a post", 980, { projectId: "p-notes", reply: { id: rando
 thread(null, "", "Sketch an idea", 990, { projectId: null });
 thread(null, "", "Call the bank", 995, { projectId: null });
 const threadFile = (title) => path.join(DATA, "threads", `${ids[title]}.json`);
-const savedThreads = () =>
-  fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
+const savedThreads = () => savedChats(DATA);
 
 (async () => {
   const app = await electron.launch({
@@ -334,7 +333,7 @@ const savedThreads = () =>
   const dbRow = taskRow("Refactor the DB");
   const loginRow = taskRow("Add login");
 
-  // ---- the board's groups, where the app opens (the first project's): In progress, Backlog, Bots (no Done: a merged task
+  // ---- the board's groups, where the app opens (the first project's): In progress, Backlog (no Bots, none made; no Done: a merged task
   // stays In progress, its icon saying so); each heading its caret, icon, name and count; the sidebar's rows show no line
   // counts or next steps
   await loginRow.waitFor({ timeout: 15000 });
@@ -630,15 +629,14 @@ const savedThreads = () =>
   await page.locator(".side .changed-file").nth(1).waitFor({ timeout: 10000 });
   const changesPane = () =>
     page.evaluate(() => ({
-      // The tab shown in each half of the column, top then bottom.
-      tabs: [...document.querySelectorAll(".side-tabs")].map((bar) => bar.querySelector(".side-tab.selected .label")?.textContent),
+      tab: document.querySelector(".side-tab.selected .label")?.textContent,
       pressed: document.querySelector('.panel-toggles button[aria-label="Side panel"]')?.getAttribute("aria-pressed"),
       files: [...document.querySelectorAll(".changed-file-header")].map((el) => el.textContent),
       added: [...document.querySelectorAll(".changes .diff-code-insert")].map((el) => el.textContent),
       removed: [...document.querySelectorAll(".changes .diff-code-delete")].map((el) => el.textContent),
     }));
   const shown = await changesPane();
-  check(same(shown.tabs, ["Changes"]) && shown.pressed === "true", "a worktree's Changes tab shows beside its chat, in its new tab's place", shown);
+  check(shown.tab === "Changes" && shown.pressed === "true", "a worktree's Changes tab shows beside its chat", shown);
   check(JSON.stringify(shown.files) === JSON.stringify(["docs.txt+1−1", "notes.txt+3"]), "it lists each changed file, untracked ones included, with only the counts it has", shown.files);
   check(shown.added.join("|") === "rewritten|a|b|c" && shown.removed.join("|") === "docs.txt", "with each file's added and removed lines", shown);
   await shot("changes.png", { x: 0, y: 0, width: 1200, height: 520 });
@@ -647,7 +645,7 @@ const savedThreads = () =>
     .waitForFunction(() => document.querySelectorAll(".changes .diff-code-insert").length === 5, null, { timeout: 15000 })
     .then(() => true, () => false);
   check(updated, "and it updates as files change");
-  // A tab's × shows while it's hovered. Changes, the column's last tab, closed: it gives way to a new tab.
+  // A tab's × shows while it's hovered. Changes, the column's last tab, closed: a new tab in its place.
   await page.locator('.side-tabs [data-side-tab="changes"]').hover();
   await page.click('button[aria-label="Close Changes"]');
   await page.locator('.side-tabs [data-side-tab="new"]').hover();
@@ -698,8 +696,8 @@ const savedThreads = () =>
   );
   await openKanban("shop");
   check(
-    same(await selected(), ["shop"]) && (await page.textContent('.kanban .new-chat button[aria-label="Worktree"]'))?.includes("New worktree"),
-    "its project's row opens its Kanban, for a task in a new worktree, the row still the selected one",
+    same(await selected(), ["shop"]) && (await page.textContent('.kanban .new-chat button[aria-label="Worktree"]')) === "main",
+    "its project's row opens its Kanban, for a task in a new worktree (named by the branch it comes off, main), the row still the selected one",
     await selected(),
   );
   await pickWorktree("storefront");
@@ -710,9 +708,10 @@ const savedThreads = () =>
   );
   const sendIcon = await page.evaluate(() => ({
     send: document.querySelector('.composer button[aria-label="Send"] svg')?.getAttribute("class"),
-    enter: document.querySelectorAll(".lucide-corner-down-left").length,
+    // The box's hint draws its keys (↩ to send, ⌘↩): those aside.
+    enter: [...document.querySelectorAll(".lucide-corner-down-left")].filter((icon) => !icon.closest(".composer-hint-keys")).length,
   }));
-  check(sendIcon.send?.includes("lucide-circle-arrow-up") && sendIcon.enter === 0, "Send is a circled up arrow, with no enter icons anywhere", sendIcon);
+  check(sendIcon.send?.includes("lucide-circle-arrow-up") && sendIcon.enter === 0, "Send is a circled up arrow, with no enter icons anywhere but its hint's keys", sendIcon);
   await shot("preview-kanban-worktree.png", { x: 0, y: 0, width: 1200, height: 780 });
   // ⌃Tab on a board (no tabs): nothing. In the task, a box having been on its worktree, its tabs still go around, never out to
   // the board's box: ⌃⇧Tab from its first, its last; ⌃Tab from its last, its first.
@@ -726,33 +725,33 @@ const savedThreads = () =>
   const toFirst = await shows("Plan the shop", chatOrder[0]);
   check(stayed && toLast && toFirst, "⌃Tab on a board does nothing; in a task its tabs go around, past either end to the other, never out to the board's box", { stayed, toLast, toFirst });
 
-  // ---- each tab has its own column beside its chat, shown to start, split: its project's board above, a new tab below (its
-  // changes there, its branch having some); a task's agent's is its own, as another task's is (docs/design.md, The side
-  // column); a Kanban has none
-  // The terminal, and the kinds of tab open beside the chat.
+  // ---- each tab has its own column beside its chat, closed with no tabs to start (its project's board is the board panel's,
+  // at the chat's right): a task's agent's is its own, as another task's is (docs/design.md, The side column); a Kanban has none
+  // The terminal, and the kinds of tab open beside the chat (the board panel aside).
   const openPanes = () =>
     page.evaluate(() =>
-      [...document.querySelectorAll("[data-pane]")]
+      [...document.querySelectorAll('[data-pane]:not([data-pane="board"])')]
         .flatMap((el) => (el.dataset.pane === "side" ? [...el.querySelectorAll("[data-side-tab]")].map((t) => t.dataset.sideTab) : [el.dataset.pane]))
         .sort(),
     );
   const sideOf = async () => ({ panes: await openPanes(), pressed: await page.locator('.panel-toggles button[aria-label="Side panel"]').getAttribute("aria-pressed") });
-  /** The column's halves, top then bottom: each one's tabs, by kind, in order. */
-  const halves = () => page.evaluate(() => [...document.querySelectorAll('[data-pane="side"] .side-tabs')].map((bar) => [...bar.querySelectorAll("[data-side-tab]")].map((t) => t.dataset.sideTab)));
-  const atStart = { halves: await halves(), pressed: (await sideOf()).pressed };
-  // ⌘J: the terminal's tab, beside this chat, in its new tab's place.
+  /** The column's tabs, by kind, in order. */
+  const columnTabs = () => page.evaluate(() => [...document.querySelectorAll('[data-pane="side"] [data-side-tab]')].map((t) => t.dataset.sideTab));
+  const atStart = await sideOf();
+  // ⌘J: the terminal's tab, beside this chat.
   await shortcut("J", "meta");
   await page.locator('.side [data-side-tab="terminal"]').waitFor({ timeout: 5000 });
-  const withTerminal = await halves();
+  const withTerminal = await openPanes();
   check(
-    JSON.stringify(atStart) === '{"halves":[["new"]],"pressed":"true"}' && JSON.stringify(withTerminal) === '[["terminal"]]',
-    "a tab's column starts shown: a new tab; ⌘J opens the terminal's in its place",
+    JSON.stringify(atStart) === '{"panes":[],"pressed":"false"}' && JSON.stringify(withTerminal) === '["terminal"]',
+    "a tab's column starts closed, with no tabs; ⌘J opens it with just the terminal's",
     { atStart, withTerminal },
   );
-  // Its agent's chat (Pick a theme), on its tab: its own column, a new tab (no terminal); CI chosen in that new tab.
+  // Its agent's chat (Pick a theme), on its tab: its own column, hidden; opened there, CI in its new tab.
   await showTab("Plan the shop", "Agent 1");
   await page.waitForTimeout(200);
   const otherChat = await sideOf();
+  await page.click('.panel-toggles button[aria-label="Side panel"]');
   await openByHand(page);
   await page.click('.side-new-option:has-text("CI")');
   await page.locator('.side [data-side-tab="ci"]').waitFor({ timeout: 5000 });
@@ -766,11 +765,11 @@ const savedThreads = () =>
   await page.locator('.side [data-side-tab="ci"]').waitFor({ timeout: 5000 });
   const backToSecond = await sideOf();
   check(
-    JSON.stringify(otherChat) === '{"panes":["new"],"pressed":"true"}' && JSON.stringify(backToFirst) === '{"panes":["terminal"],"pressed":"true"}' && JSON.stringify(backToSecond) === '{"panes":["ci"],"pressed":"true"}',
-    "each of the task's tabs has its own: its agent's a new tab, no terminal, though its Swarm Manager's has one; switching between them shows each one's as it was left there",
+    JSON.stringify(otherChat) === '{"panes":[],"pressed":"false"}' && JSON.stringify(backToFirst) === '{"panes":["terminal"],"pressed":"true"}' && JSON.stringify(backToSecond) === '{"panes":["ci"],"pressed":"true"}',
+    "each of the task's tabs has its own: its agent's hidden, with no tabs, though its Swarm Manager's is open; switching between them shows each one's as it was left there",
     { otherChat, backToFirst, backToSecond },
   );
-  check(JSON.stringify(otherTask) === '{"panes":["changes"],"pressed":"true"}', "another task's column is its own: not this one's terminal, but its own changes (its branch has some: they open in its new tab's place)", otherTask);
+  check(JSON.stringify(otherTask) === '{"panes":["changes"],"pressed":"true"}', "another task's column is its own: not this one's terminal, but its own changes (its branch has some: they open beside it)", otherTask);
   await openKanban("shop");
   await pickWorktree("storefront");
   await page.waitForTimeout(200);
@@ -786,19 +785,19 @@ const savedThreads = () =>
   const whileElsewhere = await openPanes();
   await showTab("Add login", "Agent 1");
   await page.locator('.side [data-side-tab="terminal"]').waitFor({ timeout: 5000 }).catch(() => {});
-  // Its column as a task's starts, the terminal's tab in its new tab's place, its changes (its branch has some) after it, behind it.
-  const opened = '[["terminal","changes"]]';
-  for (const end = Date.now() + 5000; Date.now() < end && JSON.stringify(await halves()) !== opened; ) await page.waitForTimeout(100);
+  // Its column, opened there with the terminal's tab, then its changes (its branch has some: shown, they open beside it).
+  const opened = '["terminal","changes"]';
+  for (const end = Date.now() + 5000; Date.now() < end && JSON.stringify(await columnTabs()) !== opened; ) await page.waitForTimeout(100);
   check(
-    JSON.stringify(whileElsewhere) === "[]" && JSON.stringify(await halves()) === opened && (await page.locator('[data-pane="side"] .side-tab.selected').getAttribute("data-side-tab")) === "terminal",
-    "a chat's agent opening the terminal opens its tab beside that chat (its own tab's column, as it starts: the terminal's in its new tab's place, in front, its changes behind it), not the one shown",
-    { whileElsewhere, then: await halves() },
+    JSON.stringify(whileElsewhere) === "[]" && JSON.stringify(await columnTabs()) === opened,
+    "a chat's agent opening the terminal opens its tab beside that chat (its own tab's column: the terminal's, then its changes as it's shown), not the one shown",
+    { whileElsewhere, then: await columnTabs() },
   );
   // Hidden, for what follows: the columns shown here (⌥⌘B).
   for (const [task, label] of [["Add login", "Agent 1"], ["Plan the shop", "Agent 1"], ["Plan the shop"]]) {
     await showTab(task, label);
-    if ((await page.locator("[data-pane]").count()) > 0) await shortcut("B", "meta", "alt");
-    await page.waitForFunction(() => document.querySelectorAll("[data-pane]").length === 0, null, { timeout: 5000 });
+    if ((await page.locator('[data-pane="side"]').count()) > 0) await shortcut("B", "meta", "alt");
+    await page.waitForFunction(() => !document.querySelector('[data-pane="side"]'), null, { timeout: 5000 });
   }
 
   // ---- renaming a task: Rename in its row's menu on the Kanban, the name typed in place. Here a chat in a project with no
@@ -1103,7 +1102,7 @@ const savedThreads = () =>
   await shopRow.locator(".row-main").click();
   await page.waitForSelector(".kanban .new-chat");
   check((await placeholders()) === 0, "a project, clicked, opens its Kanban, with no placeholder row");
-  check(((await page.textContent('.new-chat button[aria-label="Worktree"]')) ?? "").includes("New worktree"), "set to a new worktree");
+  check((await page.textContent('.new-chat button[aria-label="Worktree"]')) === "main", "set to a new worktree, off main", await page.textContent('.new-chat button[aria-label="Worktree"]'));
   // The project it will be in is what's selected.
   check(
     (await shopRow.evaluate((el) => el.classList.contains("selected"))) && (await page.locator(".sidebar-top .row-main[aria-current]").count()) === 0,
@@ -1253,15 +1252,15 @@ const savedThreads = () =>
   await shot("plain-folder.png", { x: 0, y: 0, width: 1200, height: 780 });
   const plainPage = {
     title: await page.locator(".kanban .board-title").textContent().catch(() => null),
-    worktreePicker: await page.locator('.new-chat button[aria-label="Worktree"]').count(),
+    worktreePicker: await page.locator('.new-chat button[aria-label="Worktree"]').allTextContents(),
     alerts: await alert.count(),
     errors: await page.locator('.error-popup[data-state="open"]').count(),
   };
   await projectRow("plain").locator(".row-main").click();
   const plainKanban = await page.locator(".kanban .board-title").innerText({ timeout: 5000 }).catch(() => null);
   check(
-    plainPage.title === "plain" && plainPage.worktreePicker === 1 && plainPage.alerts === 0 && plainPage.errors === 0 && plainKanban === "plain",
-    "a plain folder, not a git repository, is a project too: added, its Kanban shows, its box as every board's (no worktrees to pick: its tasks work in the folder); clicked, its Kanban, as every project",
+    plainPage.title === "plain" && same(plainPage.worktreePicker, ["plain"]) && plainPage.alerts === 0 && plainPage.errors === 0 && plainKanban === "plain",
+    "a plain folder, not a git repository, is a project too: added, its Kanban shows, its box as every board's (no worktrees to pick: its tasks work in the folder, which its Worktree picker names); clicked, its Kanban, as every project",
     { ...plainPage, plainKanban },
   );
   const beforePlain = new Set(savedThreads().map((t) => t.id));

@@ -1,58 +1,41 @@
-import type { Experimental_Steering as Steering, UIMessage, UIMessageChunk } from "ai";
+import type { UIMessage, UIMessageChunk } from "ai";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { savedPart } from "../shared/compacting";
+import { PROVIDER_WANTED } from "../shared/settingsWords";
 import { forAgent, userCall, weave } from "../shared/spec";
 import { logOf, open, savedLog, specOf } from "../shared/specState";
-import { type AiSettings, type ChatMode, type ChatRole, type ConnectMethod, type Effort, type Message, type ModelOption, type Thread } from "../shared/types";
-import { instructionsIn, NAMING, systemPrompt } from "./agent";
-import { leadOf } from "./lead";
-import type { PromptContext, ToolContext } from "./agent/context";
-import { apiChunks, fileAsText, historyOf, MAX_STEPS, nativeTools, NO_NATIVE, type Produced } from "./agent/loop";
-import { taskRepo, teamPrompt } from "./agent/team";
-import { modelOf, providerOf, track } from "./analytics";
+import type { AiSettings, ChatMode, ChatRole, ConnectMethod, Effort, Message, ModelOption, Thread } from "../shared/types";
+import { modelChoices, NAMING, systemPrompt, type ToolContext } from "./agent";
+import { apiChunks, historyOf, howItEnded, nativeTools, NO_NATIVE, steerIn, type Produced } from "./agent/loop";
+import { promptContext } from "./agent/promptContext";
+import { teamPrompt } from "./agent/team";
+import { providerOf, track, trackReply } from "./analytics";
+import { isBackgroundChat, onBusy } from "./backgroundChats";
+import { checkpointed } from "./checkpoints";
 import { CliAgents } from "./cli-agents";
 import { agentAnswer, agentChunks, agentOnly } from "./cli-agents/reply";
 import { messageOf, type Levels } from "./cli-agents/types";
 import { compactNow } from "./compaction";
 import { EnvVars } from "./envVars";
+import { compactWhenIdle, notIdle, type IdleChats } from "./idle";
 import { appWindow, emit, type Handlers } from "./ipc";
 import { serialized } from "./layout";
 import { notifyWaiting } from "./notify";
 import { pluginTools } from "./plugins";
 import { Providers, type ProviderModel } from "./providers";
+import { failed, going, replies, type Going } from "./replies";
 import { mockModel } from "./providers/mock";
 import { allowWaiting, answerRequest, ask, requestApproval, requestLabel } from "./requests";
-import * as reviewRuns from "./reviewRuns";
 import { fakeEncryptor, safeStorageEncryptor, Secrets } from "./secrets";
 import { shellEnv } from "./shellEnv";
+import { providerSignIn } from "./providerSignIn";
+import { takeSteers } from "./steering";
 import { readJson, writeJson, type Store } from "./store";
 
 // For automated checks: keys skip the system keychain (whose first use can prompt), and replies come from a mock model.
 const mockAi = process.argv.includes("--mock-ai");
 
-/** A chat's reply: asked of the page (its AI SDK Chat calls `reply`), or being made: set up, then streaming (`since`). */
-type Reply = { state: "asked" } | Going;
-interface Going {
-  state: "going";
-  controller: AbortController;
-  since: number | null;
-  steering: Steering | null;
-  message: UIMessage | null;
-  /** The user stopped it: what they sent meanwhile waits for them, rather than getting a reply of its own. */
-  stopped: boolean;
-  /** Its turn's over, settling (settle): whether another reply follows is being found out. */
-  over?: boolean;
-  /** Asked for again as it settled (a message sent meanwhile): another follows. */
-  more?: boolean;
-}
-const replies = new Map<string, Reply>();
-const going = (threadId: string) => {
-  const reply = replies.get(threadId);
-  return reply?.state === "going" ? reply : undefined;
-};
-/** Chats whose last reply failed: the message it was saved as far as (which a retry goes on from), or null. */
-const failed = new Map<string, string | null>();
 /** How a reply ended: as the agent ended it (or out of steps), stopped by the user, or failed. */
 export type ReplyOutcome = "done" | "stopped" | "error";
 let ended: (threadId: string, outcome: ReplyOutcome) => void = () => {};
@@ -67,22 +50,23 @@ function app() {
 export function onReplyEnded(listener: (threadId: string, outcome: ReplyOutcome) => void): void {
   ended = listener;
 }
-export const liveReply = (threadId: string): UIMessage | null => going(threadId)?.message ?? null;
-const streaming = () => [...replies].flatMap(([id, reply]): [string, number][] => (reply.state === "going" && reply.since !== null ? [[id, reply.since]] : []));
-/** Chats replying: one asked of its page, being set up, or streaming (a reply that ended stays till its next is asked for). */
-export const replyingThreads = (): string[] => [...replies.keys()];
-export const replyStarts = (): Record<string, number> => Object.fromEntries(streaming());
-export const replyFailed = (threadId: string): boolean => failed.has(threadId);
+export { isBusy, isGoing, liveReply, replyFailed, replyingThreads, replyStarts } from "./replies";
 /** A model ID a chat can keep; whether it's offered is up to its provider, so a reply checks, and falls back to the default. */
 export const isModel = (id: unknown): id is string => typeof id === "string" && id.length > 0 && id.length < 300;
 
-/** The user's Stop: the reply ends now, and none starts for what it hadn't taken in. */
-export function interrupt(threadId: string): void {
+/**
+ * The user's Stop: the reply ends now, and what it hadn't taken in of what was sent as it went is sent at once (settle),
+ * unless `keepSteers` (an edit's): the reply the edit asks for takes it in. Resolves once it's ended (its last save made), as
+ * an edit waits for it to before the chat's rewound (edits.ts).
+ */
+export async function interrupt(threadId: string, keepSteers = false): Promise<void> {
   const reply = replies.get(threadId);
   if (reply?.state === "asked") replies.delete(threadId);
   if (reply?.state !== "going") return;
   reply.stopped = true;
+  reply.keepSteers = keepSteers;
   reply.controller.abort();
+  for (let waited = 0; replies.has(threadId) && waited < 30_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
 }
 
 /** Asks the page to reply in the chat (its AI SDK Chat calls `reply`), again every 3 s while it hasn't (a window busy closing the last). */
@@ -91,6 +75,9 @@ export function replyTo(threadId: string): void {
   // One that's over, settling: it asks for its next itself.
   if (was?.state === "going" && was.over) was.more = true;
   if (was) return;
+  // A background agent's: no window shows it, so the app replies itself, as it does a PR review's; one that can't start (no
+  // model) has failed, which its parent's told of as any reply's end (agent/agents.ts).
+  if (isBackgroundChat(threadId)) return void reply(threadId).catch(() => ended(threadId, "error"));
   replies.set(threadId, { state: "asked" });
   const askPage = (tries: number) => {
     emit("chat:reply", threadId);
@@ -101,21 +88,19 @@ export function replyTo(threadId: string): void {
   askPage(4);
 }
 
-/** A message the user added: steered into the reply going, between its steps; else, if it's for the agent, a reply of its own. */
-export function specSent(threadId: string, message: Message): void {
+/**
+ * A message the user added (a spec's, or a chat's with no reply going: one going takes a chat's in as a steer, steering.ts):
+ * steered into the reply going, between its steps; else, if it's for the agent, a reply of its own.
+ */
+export async function specSent(threadId: string, message: Message): Promise<void> {
   const call = userCall(message.text);
   const reply = going(threadId);
   if (reply) {
-    if (reply.steering) void steer(reply.steering, message);
+    if (reply.steering) void steerIn(reply.steering, [message]);
   } else if (forAgent(call) || call.name === "message") replyTo(threadId);
-  // A revoke taken back: a reply, if what it brings back has work left.
-  else if (call.name === "unrevoke") void workLeftOn(threadId, call.id).then((left) => left && replyTo(threadId));
-}
-
-async function steer(steering: Steering, message: Message): Promise<void> {
-  const { convertToModelMessages } = await import("ai");
-  const user = (await convertToModelMessages([{ role: "user", parts: (message.parts ?? [{ type: "text", text: message.text }]).map(fileAsText) }])).at(0);
-  if (user?.role === "user") await steering.steer(user, { id: message.id });
+  // A revoke taken back: a reply, if what it brings back has work left (asked for before the page has the state it's in, so
+  // the page shows it started as it shows the item back).
+  else if (call.name === "unrevoke" && (await workLeftOn(threadId, call.id))) replyTo(threadId);
 }
 
 async function workLeftOn(threadId: string, id: number): Promise<boolean> {
@@ -123,16 +108,28 @@ async function workLeftOn(threadId: string, id: number): Promise<boolean> {
   return specOf(savedLog(messages), false).some((item) => item.id === id && open(item));
 }
 
-/** A reply ended: what was sent as it ended, and is for the agent, gets a reply of its own (unless the reply was stopped or failed). */
+/**
+ * A reply ended: its steers left waiting, and what of them it took but never sent on, are sent then, all at once, and replied
+ * to, however it ended (an edit's stop leaves them for the reply the edit asks for); else what a spec was sent as it ended, and
+ * is for the agent, gets a reply of its own (unless the reply was stopped or failed). None in an archived chat.
+ */
 async function settle(threadId: string, reply: Going): Promise<void> {
-  const ends = reply.stopped || failed.has(threadId);
-  const messages = ends ? [] : ((await app().store.thread(threadId).catch(() => null))?.messages ?? []);
+  const steered = !reply.keepSteers && ((await reply.take()).length > 0 || reply.undelivered);
+  const ends = !steered && (reply.stopped || failed.has(threadId));
+  const thread = await app().store.thread(threadId).catch(() => null);
+  const messages = ends || !thread ? [] : thread.messages;
   const after = messages.slice(messages.map((m) => m.role).lastIndexOf("assistant") + 1);
-  const again = !reply.stopped && (reply.more === true || after.some((m) => m.role === "user" && forAgent(userCall(m.text))));
+  const asked = reply.more === true || after.some((m) => m.role === "user" && forAgent(userCall(m.text)));
+  const again = !!thread && !thread.archivedAt && (steered || (!reply.stopped && asked));
   // Only now is it over: what was sent as it replied asked for at once, so its chat never reads as idle between the two (a
   // board's row of its task would flash Ready and back).
   if (replies.get(threadId) === reply) replies.delete(threadId);
   if (again) replyTo(threadId);
+}
+
+/** A chat's steers with no reply to take them in (an Undo edit's): sent, and replied to. */
+export async function sendSteers(threadId: string): Promise<void> {
+  if (!replies.has(threadId) && (await takeSteers(threadId)).length > 0) replyTo(threadId);
 }
 
 /** `fast`: the models whose fast mode is on. */
@@ -148,10 +145,11 @@ const modeOf = (mode: unknown): ChatMode => (mode === "spec" ? "spec" : "legacy"
 export const defaultChatMode = async (): Promise<ChatMode> => modeOf((await saved().catch(() => null))?.mode);
 const ROLES: readonly string[] = ["manager", "agent"] satisfies ChatRole[];
 /**
- * Whether new chats start in Spec mode, by who they are (Settings › Configurations), as saved: else Swarm Managers do (or as
- * the one mode new chats all started in was saved, before each had its own), agents don't.
+ * Whether new chats start in Spec mode, by who they are (Settings › Toggles), as saved: else Swarm Managers do (or as
+ * the one mode new chats all started in was saved, before each had its own), agents don't. A Reviewer default saved while
+ * tasks had reviewer agents is left in the file, unread.
  */
-const startInSpecOf = ({ mode, startInSpec = {} }: SavedSettings): Record<ChatRole, boolean> => ({ manager: startInSpec.manager ?? (mode ? mode === "spec" : true), agent: startInSpec.agent ?? false });
+const startInSpecOf = ({ mode, startInSpec }: SavedSettings): Record<ChatRole, boolean> => ({ manager: startInSpec?.manager ?? (mode ? mode === "spec" : true), agent: startInSpec?.agent ?? false });
 /** Whether a new chat of `role` starts in Spec mode. */
 export const startsInSpec = async (role: ChatRole): Promise<boolean> => startInSpecOf(await saved().catch(() => ({})))[role];
 
@@ -168,7 +166,7 @@ async function settings(): Promise<AiSettings> {
 async function modelFor(thread: Thread) {
   const { model, models, efforts, fast, mode } = await settings();
   const option = models.find((m) => m.id === thread.model) ?? models.find((m) => m.id === model);
-  return { option, effort: (option && efforts[option.id]) ?? null, fast: option ? fast[option.id] === true : false, mode };
+  return { option, effort: (option && efforts[option.id]) ?? null, fast: option ? fast[option.id] === true : false, mode, models, efforts };
 }
 
 const languageModel = (option: ModelOption, effort: Effort | null, fast: boolean) => app().providers.languageModel(option, effort, fast, mockAi ? mockModel : undefined);
@@ -208,11 +206,14 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     mock: mockAi,
     env: async () => (mockAi ? checksEnv() : shellEnv()),
     ...(fixture === undefined ? {} : { catalogFixture: fixture }),
-    // VOID_REAL_AGENTS: a check's stand-in account and data, its chats' agents (Claude Code, Codex…) the real ones here.
-    agents: new CliAgents(store.dir, { mock: mockAi && !process.env.VOID_REAL_AGENTS, env: shellEnv, changed: onChange }),
+    // VOID_REAL_AGENTS: a check's stand-in account and data, its chats' agents (Claude Code, Codex…) the real ones here;
+    // VOID_AGENT_BIN, stand-ins for them, there (cli-agents/types.ts).
+    agents: new CliAgents(store.dir, { mock: mockAi && !process.env.VOID_REAL_AGENTS && !process.env.VOID_AGENT_BIN, env: shellEnv, changed: onChange }),
   });
   const envVars = new EnvVars(path.join(store.dir, "env-vars.json"), encryptor);
   ai = { store, providers, envVars, settingsFile: path.join(store.dir, "chat-settings.json"), onChange };
+  // Which chats are busy, replying or asked to: how many of a chat's background agents are at work (backgroundChats.ts).
+  onBusy(() => [...replies.keys()]);
   // An unreadable file means asking.
   autoApprove = (await saved().catch(() => null))?.autoApprove === true;
   const andSettings = async (change: Promise<unknown>) => {
@@ -224,11 +225,13 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     track("provider_connected", { provider: providerOf(id), method });
     return settings();
   };
+
   return {
     getAiSettings: settings,
     saveApiKey: (provider, key) => connect(provider, "key", { key }),
     providerChoices: () => providers.choices(),
     connectProvider: connect,
+    ...providerSignIn(providers, settings),
     disconnectProvider: (id) => andSettings(providers.disconnect(id)),
     setModel: async (model) => {
       if (!(await settings()).models.some((m) => m.id === model)) throw new Error("Unknown model.");
@@ -264,7 +267,7 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     stopReply: interrupt,
     compactChat,
     ownSystemPrompt: async () =>
-      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", spec: true, lead: null, branch: false, instructions: null, review: null, team: await teamPrompt("<owner/repository>") }),
+      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", spec: true, lead: null, branch: false, background: null, parent: null, instructions: null, review: null, team: await teamPrompt("<owner/repository>") }),
   } satisfies Partial<Handlers>;
 }
 
@@ -274,18 +277,24 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
  */
 export async function reply(id: string): Promise<void> {
   if (going(id)) throw new Error("Already replying.");
-  const entry: Going = { state: "going", controller: new AbortController(), since: null, steering: null, message: null, stopped: false };
+  notIdle(id);
+  const entry: Going = { state: "going", controller: new AbortController(), since: null, steering: null, take: () => takeSteers(id), undelivered: false, message: null, stopped: false, keepSteers: false };
   replies.set(id, entry);
   const cut = failed.get(id) ?? undefined;
   failed.delete(id);
   try {
     const thread = await app().store.thread(id);
     if (!thread) throw new Error("Chat not found.");
+    // A turn of its own: not stopped any more (agent/agents.ts).
+    if (thread.stopped) await update(id, (t) => {
+      delete t.stopped;
+    });
     // A reply to the user's message; or (a retry) going on from one cut off partway.
     const last = thread.messages.at(-1);
     // Or one that ran out of steps (Resume).
     if (last?.role !== "user" && last?.id !== cut && !last?.ranOut) throw new Error("There's no message to reply to.");
-    const turn = await prepare(thread, entry);
+    // Its files as they are kept as it's prepared, before its agent can change them (an edit can put them back).
+    const [turn] = await Promise.all([prepare(thread, entry), checkpointed(thread)]);
     entry.since = Date.now();
     app().onChange();
     // It stays replying till settle knows whether another reply follows (asked for there), and only then is it told.
@@ -299,6 +308,8 @@ export async function reply(id: string): Promise<void> {
   } catch (err) {
     replies.delete(id);
     failed.set(id, null);
+    // What was sent as it was set up: sent, as messages, all at once.
+    void takeSteers(id);
     // Shown replying while it was asked or set up: not any more.
     app().onChange();
     throw err;
@@ -314,7 +325,8 @@ const approval =
   (toolCallId: string, tool: string, summary: string): Promise<boolean | "always"> => {
     if (autoApprove) return Promise.resolve(true);
     ctx.notify(`${requestLabel({ kind: "approval", tool })}: ${summary}`);
-    return requestApproval({ id: toolCallId, threadId: ctx.threadId, tool, summary, ...(always && { always }) }, ctx.signal, app().onChange);
+    // A background agent's: asked in its parent's chat, as a background agent's call (no window shows its own).
+    return requestApproval({ id: toolCallId, threadId: (ctx.background && ctx.parent) || ctx.threadId, tool, summary, ...(always && { always }) }, ctx.signal, app().onChange);
   };
 
 /** A reply being made: its chat as it began, its model, its tools' context, how it's going, and what makes its chunks. */
@@ -322,13 +334,15 @@ type Turn = { thread: Thread; option: ModelOption; ctx: ToolContext; entry: Goin
 
 async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   const { store, envVars, onChange, providers } = app();
-  const { option, effort, fast, mode } = await modelFor(thread);
-  if (!option) throw new Error("Add a provider in Settings to get replies.");
+  const { option, effort, fast, mode, ...listed } = await modelFor(thread);
+  if (!option) throw new Error(PROVIDER_WANTED.toReply);
   const via = await providers.agentFor(option);
   const window = appWindow();
   const { id, projectId } = thread;
   const { signal } = entry.controller;
-  const notify = (what: string) => notifyWaiting(window, id, thread.title, what);
+  // A background agent's waits on the user in its parent's chat, which a notification opens.
+  const shownIn = (thread.role === "background" && thread.parentId && (await store.thread(thread.parentId))) || thread;
+  const notify = (what: string) => notifyWaiting(window, shownIn.id, shownIn.title, what);
   const ctx: ToolContext = {
     threadId: id,
     model: via ? agentOnly(option) : await providerModel(option, effort, fast),
@@ -336,23 +350,24 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     approve: async (toolCallId, tool, summary) => (await approval(ctx, false)(toolCallId, tool, summary)) !== false,
     ask: (toolCallId, request) => {
       notify(requestLabel(request));
-      return ask({ id: toolCallId, threadId: id, ...request }, signal, onChange);
+      return ask({ id: toolCallId, threadId: shownIn.id, ...request }, signal, onChange);
     },
     native: via ? NO_NATIVE : await nativeTools(option, mockAi),
     plugins: {},
     notify,
-    ...(await promptContext(thread, thread.mode ?? mode, option.id)),
+    ...(await promptContext(store, thread, { mode: thread.mode ?? mode, model: option.id })),
     // The chat as saved, with the reply going where it took in the messages added as it ran.
     specItems: async () => {
       const kept = await store.thread(id);
       return kept ? specOf(logOf(kept, going(id)?.message ?? null), true) : [];
     },
     env: projectId ? { names: () => envVars.names(projectId), values: () => envVars.values(projectId), set: (name, value) => envVars.set(projectId, name, value) } : null,
+    chatModels: modelChoices(listed.models),
   };
   // An agent's told its default effort too, where it says one (its own config's might be another), and its word for fast.
   const chat = via && { ...via, effort: effort ?? option.defaultEffort ?? null, fast: fast ? via.fastMode : null };
   const produce = chat
-    ? () => agentChunks({ thread, ctx, store, via: chat, learned: (levels: Levels) => void providers.learned(chat, levels).catch(() => {}), keep: (session) => update(id, (t) => void (t.agentSession = { agent: chat.agent.id, id: session })) })
+    ? () => agentChunks({ thread, ctx, store, via: chat, steers: entry, learned: (levels: Levels) => void providers.learned(chat, levels).catch(() => {}), keep: (session) => update(id, (t) => void (t.agentSession = { agent: chat.agent.id, id: session })) })
     : async () => apiChunks({ thread, option, window: await providers.windowOf(option), ctx, store, reply: entry });
   return { thread, option, ctx, entry, produce };
 }
@@ -362,16 +377,6 @@ async function providerModel(option: ModelOption, effort: Effort | null, fast: b
   const model = await languageModel(option, effort, fast);
   if (typeof model === "string") throw new Error(`${option.label} can't be called here.`);
   return model;
-}
-
-/** What the system prompt says that's the chat's, read for each reply. A PR review's chat reads its own worktree (reviewRuns.access). */
-async function promptContext(thread: Thread, mode: ChatMode, model: string): Promise<PromptContext> {
-  const review = thread.reviewRun ? await reviewRuns.access(thread) : null;
-  if (review) return { cwd: review.cwd, worktreeLabel: thread.worktreeLabel, instructions: await instructionsIn(review.cwd), spec: false, lead: null, branch: false, review, team: null };
-  const cwd = thread.worktreePath;
-  const team = await teamPrompt(await taskRepo(thread, app().store));
-  const branch = thread.role === "agent";
-  return { cwd, worktreeLabel: thread.worktreeLabel, instructions: cwd ? await instructionsIn(cwd) : null, spec: mode === "spec", lead: await leadOf(app().store, thread, model), branch, review: null, team };
 }
 
 /** Changes the chat as saved, in turn with every other write to it: false if it's gone. */
@@ -384,16 +389,19 @@ const update = (threadId: string, change: (thread: Thread) => void) =>
     return true;
   });
 
+/** The app's chats, to compact one once it's left idle (idle.ts): the page told of it as of a message of the app's (reports.ts). */
+const idleChats: IdleChats = { replying: (id) => replies.has(id), thread: (id) => app().store.thread(id), update, saved: (id) => emit("chat:saved", id) };
+
 /** The user's /compact: the chat's summary, saved as a message of its own, which later replies go on from. */
 async function compactChat(id: string): Promise<Message> {
   if (replies.has(id)) throw new Error("Wait for the reply to end, then compact.");
   const thread = await app().store.thread(id);
   if (!thread) throw new Error("Chat not found.");
   const { option, effort, fast, mode } = await modelFor(thread);
-  if (!option) throw new Error("Add a provider in Settings to compact.");
+  if (!option) throw new Error(PROVIDER_WANTED.toCompact);
   const via = await app().providers.agentFor(option);
   if (via) throw new Error(`${via.agent.name} keeps its own conversation's context, so there's nothing to compact here.`);
-  const system = systemPrompt(await promptContext(thread, thread.mode ?? mode, option.id));
+  const system = systemPrompt(await promptContext(app().store, thread, { mode: thread.mode ?? mode, model: option.id }));
   const data = await compactNow({ model: await languageModel(option, effort, fast), system, history: historyOf(thread), window: await app().providers.windowOf(option) });
   const message: Message = { id: randomUUID(), role: "assistant", text: "", parts: [{ type: "data-compaction", id: randomUUID(), data }], createdAt: Date.now() };
   if (!(await update(id, (t) => void t.messages.push(message)))) throw new Error("Chat not found.");
@@ -413,12 +421,15 @@ async function run({ thread, option, ctx, entry, produce }: Turn): Promise<void>
   const began = Date.now();
   let steps = 0;
   let release = () => {};
+  let tokens: Produced["tokens"];
   try {
     // One slow to connect is left out of this reply.
     const plugins = await pluginTools(approval(ctx, true), ctx.signal);
     ctx.plugins = plugins.tools;
     release = plugins.release;
-    const { chunks, resumed, usage, carry } = await produce();
+    const produced = await produce();
+    const { chunks, resumed, usage, carry, idle } = produced;
+    tokens = produced.tokens;
     const { readUIMessageStream } = await import("ai");
     const [toPage, toMessage] = chunks.tee();
     const reading = (async () => {
@@ -437,8 +448,10 @@ async function run({ thread, option, ctx, entry, produce }: Turn): Promise<void>
     const { finished, ranOut } = howItEnded(seen, finishReason, steps);
     const kept = entry.message ? await saveReply(thread.id, entry.message, { from: thread.messages.length, resumes: resumed !== undefined, finished, ranOut, usage: usage?.() }) : null;
     if (!kept || erred) failed.set(thread.id, kept);
-    // Its chat's summary begun for the next reply, near its window, before the page hears it's ended (and may send another).
+    // Its chat's summary begun for the next reply, near its window, before the page hears it's ended (and may send another);
+    // and, if it's left idle, its compaction.
     if (!erred) await carry?.().catch(() => {});
+    if (!erred) compactWhenIdle(idleChats, thread.id, kept, idle);
     if (!kept && finishReason === "content-filter") send({ type: "error", errorText: "The model declined to answer." });
   } catch (err) {
     failed.set(thread.id, null);
@@ -446,14 +459,8 @@ async function run({ thread, option, ctx, entry, produce }: Turn): Promise<void>
   } finally {
     release();
     send(null);
-    track("reply_finished", { ...modelOf(option), outcome: outcomeOf(thread.id, entry), steps, seconds: Math.round((Date.now() - began) / 1000) });
+    trackReply(option, { outcome: outcomeOf(thread.id, entry), steps, began, used: tokens?.() });
   }
-}
-
-/** How a reply ended: as its agent ended it (not stopped, failed or out of steps); or out of steps (MAX_STEPS), to go on from. */
-function howItEnded(seen: Set<string>, finishReason: string | undefined, steps: number): { finished: boolean; ranOut: boolean } {
-  const whole = !seen.has("abort") && !seen.has("error");
-  return { finished: whole && finishReason === "stop", ranOut: whole && finishReason === "tool-calls" && steps >= MAX_STEPS };
 }
 
 /**

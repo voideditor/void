@@ -11,12 +11,12 @@ const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "terminal-context");
+const { TMP } = require("./lib/scratch");
+const WORK = path.join(TMP, "terminal-context");
 const DATA = path.join(WORK, "data");
 const HOME = path.join(WORK, "home");
 const BIN = path.join(WORK, "bin");
@@ -36,7 +36,7 @@ async function until(fn, what, timeout = 20000) {
     const value = await fn();
     if (value) return value;
     if (Date.now() - start > timeout) throw new Error(`timed out waiting for ${what}`);
-    await sleep(100);
+    await sleep(50);
   }
 }
 
@@ -73,7 +73,7 @@ async function launch(shell) {
   const errors = [];
   const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, HOME, SHELL: shell, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA }, timeout: 30000 });
   // ▶ while a command's running fails on purpose: its handler's error is logged, with where it was thrown.
-  const expected = /Debugger (ending|listening)|For help, see|task_policy_set TASK_SUPPRESSION_POLICY|ERROR:(gpu|components\/viz)|Error occurred in handler for 'terminalRun': Error: The terminal’s running a command\.|^\s+at |^\s*$/;
+  const expected = /Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY|ERROR:(gpu|components\/viz)|Error occurred in handler for 'terminalRun': Error: The terminal’s running a command\.|^\s+at |^\s*$/;
   app.process().stderr.on("data", (d) => errors.push(...String(d).split("\n").filter((line) => !expected.test(line)).map((line) => `[main] ${line}`)));
   const page = await app.firstWindow();
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(`[${m.type()}] ${m.text()}`));
@@ -109,9 +109,44 @@ async function launch(shell) {
   };
   const terminalText = () => page.locator(".terminal-view .xterm-rows").textContent().catch(() => "");
   const folds = () => page.locator(".messages:not([hidden]) .terminal-ran .tool-call-title").allTextContents();
+  /** The terminal's lines as shown, each trimmed. */
+  const rows = async () => (await page.locator(".terminal-view .xterm-rows > div").allTextContents().catch(() => [])).map((row) => row.replace(/\u00a0/g, " ").trim());
+  /** Whether the shell's drawn its prompt under the last line `output` matches: what printed it has ended, its end marked (just before). */
+  const promptAfter = async (output) => {
+    const shown = await rows();
+    const at = shown.findLastIndex((row) => output.test(row));
+    return at >= 0 && shown.slice(at + 1).some(Boolean);
+  };
+  /** Main's copy of the terminal once it's read all its shell's sent it so far (terminalOpen): each mark in that handled. */
+  const terminalRead = () => page.evaluate((cwd) => window.api.terminalOpen(cwd), REPO);
+  /** The app's state read twice, each read in turn with its writes (main/layout.ts serialized): what it had begun to save, saved. */
+  const settled = async () => {
+    for (let i = 0; i < 2; i++) await page.evaluate(() => window.api.getState());
+  };
+  /** Whether a `name` process runs under the app now: what its terminal's shell (node-pty's) runs is. */
+  const runsUnderApp = (name) => {
+    const procs = execFileSync("ps", ["-A", "-o", "pid=,ppid=,comm="], { encoding: "utf8" }).trim().split("\n").map((line) => line.trim().split(/\s+/));
+    const parent = new Map(procs.map(([pid, ppid]) => [pid, ppid]));
+    const under = (pid) => {
+      for (let p = parent.get(pid), up = 0; p && up < 10; p = parent.get(p), up++) if (Number(p) === app.process().pid) return true;
+      return false;
+    };
+    return procs.some(([pid, , comm]) => path.basename(comm ?? "") === name && under(pid));
+  };
+  // What the app tells the page of a chat (main/agent/reports.ts): chat:saved, a message of its own saved, starting no turn;
+  // chat:reply, a turn asked for.
+  await page.evaluate(() => {
+    window.told = [];
+    for (const word of ["chat:saved", "chat:reply"]) window.bridge.on(word, (id) => window.told.push({ word, id }));
+  });
+  /** How much the page's been told so far. */
+  const toldSoFar = () => page.evaluate(() => window.told.length);
+  /** The first thing the page was told of the chat after `from`, once it has been. */
+  const toldOf = (from) => page.evaluate(([id, from]) => window.told.slice(from).find((t) => t.id === id)?.word, [CHAT, from]);
 
   // ---- ▶ on a command that fails: once it ends, the chat has what it printed and its exit code, starting no reply
   let reply = await ask(blocks(FAILS));
+  let from = await toldSoFar();
   await play(reply, "(exit 3)");
   await until(() => ran().length === 1, "the failing command's output in the chat");
   let message = ran()[0];
@@ -124,8 +159,9 @@ async function launch(shell) {
   check(opened.trim() === "first\nsecond", "which opens to what it printed", opened);
   await fold.locator(".tool-call-head").click();
   check((await page.locator(".messages:not([hidden]) .message", { hasText: "[terminal]" }).count()) === 0, "not a message of the user's");
-  await sleep(1500);
-  check(same(kinds(saved().messages), ["message", "reply", "terminal"]) && !(await replying()), "it starts no reply", kinds(saved().messages));
+  // What the app told the page as it saved it: saved, starting no turn; or a turn asked for.
+  let word = await until(() => toldOf(from), "the page told of it");
+  check(same(kinds(saved().messages), ["message", "reply", "terminal"]) && word === "chat:saved" && !(await replying()), "it starts no reply", { kinds: kinds(saved().messages), word });
 
   // ---- ▶ on one that finishes: no exit code on its line; the user's startup files ran, zsh's ZDOTDIR put back
   await play(reply, "mock-run-button");
@@ -144,20 +180,24 @@ async function launch(shell) {
   await page.keyboard.type("echo typed-by-user\n");
   await until(async () => (await terminalText()).includes("typed-by-user"), "the user's command", 10000);
   const count = ran().length;
-  await sleep(1500);
+  // Its end marked, and handled: had the chat been told of it then, that's saved by now.
+  await until(() => promptAfter(/^typed-by-user$/), "the shell at its prompt again", 10000);
+  await terminalRead();
+  await settled();
   check(ran().length === count, "nothing for a command the user types in the terminal", ran().length - count);
 
   // ---- ▶ while a command's running: it says so, and types nothing into it
   reply = await ask(blocks("sleep 3; echo slept", "echo never-typed"));
   await play(reply, "sleep 3");
-  await sleep(1000);
+  await until(() => runsUnderApp("sleep"), "the sleep at work in the terminal", 10000);
   await play(reply, "never-typed");
   const popup = page.locator('.error-popup[data-state="open"]', { hasText: "Couldn’t run the command" });
   const said = await popup.locator(".error-popup-message").textContent({ timeout: 5000 }).catch(() => "");
   check(said === "The terminal’s running a command.", "▶ while a command's running there: it says so", said);
   await popup.locator(".error-popup-close").click().catch(() => {});
   await until(() => ran().length === count + 1, "the sleep's output", 10000);
-  await sleep(1000);
+  // The terminal shown up to what it printed: anything typed into it meanwhile (echoed as it's typed) shows above that.
+  await until(async () => (await rows()).includes("slept"), "what it printed, shown", 10000);
   check(ran()[count].text.startsWith("[terminal] Ran sleep 3; echo slept in the terminal (exit code 0)") && !(await terminalText()).includes("never-typed") && ran().length === count + 1, "and types nothing into it", { last: ran().at(-1).text, terminal: (await terminalText()).slice(-300) });
 
   // ---- one that ends while the chat replies: after that reply, and still no reply of its own
@@ -166,10 +206,13 @@ async function launch(shell) {
   const had = saved().messages.length;
   await page.fill(".thread-composer textarea", Array.from({ length: 90 }, (_, i) => `word${i}`).join(" "));
   await page.press(".thread-composer textarea", "Enter");
+  // Its reply going: the page has been told to reply (chat:reply) by then.
+  await until(() => replying(), "the reply's start", 30000);
+  from = await toldSoFar();
   await until(() => ran().length === count + 2, "the output that came as the chat replied", 30000);
   await until(async () => !(await replying()), "the reply's end", 30000);
-  await sleep(1500);
-  check(same(kinds(saved().messages.slice(had)), ["message", "reply", "terminal"]), "one that ends while the chat replies comes after that reply, starting none", kinds(saved().messages.slice(had)));
+  word = await until(() => toldOf(from), "the page told of it");
+  check(same(kinds(saved().messages.slice(had)), ["message", "reply", "terminal"]) && word === "chat:saved", "one that ends while the chat replies comes after that reply, starting none", { kinds: kinds(saved().messages.slice(had)), word });
   await until(async () => (await folds()).length === count + 2, "its line in the chat", 5000).catch(() => {});
   check((await folds()).at(-1) === "Ran sleep 2; echo while-replying in the terminal", "and shows in the chat", await folds());
 
@@ -191,7 +234,10 @@ async function launch(shell) {
   const shown = await until(async () => /profile=(\w*) bash=(\d+)\.(\d+)/.exec(await terminalText()), "bash's answer", 15000);
   check(shown[1] === "yes", "bash reads the user's startup files, as a login shell", shown[0]);
   const ps0 = Number(shown[2]) * 100 + Number(shown[3]) >= 404;
-  await sleep(1500);
+  // Its end marked (its prompt drawn), and handled: the chat told of it, if it is, by now.
+  await until(() => promptAfter(/^profile=\w* bash=\d+\.\d+$/), "bash at its prompt again", 15000);
+  await terminalRead();
+  await settled();
   const got = ran().length - before;
   check(ps0 ? got === 1 && ran().at(-1).text.includes("profile=yes") : got === 0, ps0 ? "bash 4.4 or later: the same message" : "older bash (no PS0): no message, nothing guessed", { got, bash: shown[0] });
   check(errors.length === 0, "no errors or warnings (bash)", errors);

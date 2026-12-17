@@ -1,11 +1,11 @@
 // Plugins, driven through the built app, hidden, with --mock-ai, against a registry, MCP servers and authorization servers
 // faked on this computer (no real network): Plugins in the sidebar opens the page; the curated plugins are listed (here a
 // list of the checks' own, VOID_CURATED_PLUGINS), a logo bundled or read; searched, the registry's too (one with nothing
-// that runs here left out, none twice), paged as it's scrolled; Connect signs in with OAuth in the "browser"
+// that runs here left out, none twice), paged as it's scrolled; Add (each one's word) signs in with OAuth in the "browser"
 // (shell.openExternal, stubbed, its page fetched here), registering Void by its Client ID Metadata Document (the site's
 // file) or, where the authorization server takes none, by Dynamic Client Registration, with PKCE, back to the app's
 // loopback; cancelling a sign-in and signing in again; a server that needs a key asks for it with its description first,
-// and one that turns the app away with no sign-in that works asks for the key it takes; Install shows a package's command
+// and one that turns the app away with no sign-in that works asks for the key it takes; a package's Add shows its command
 // first and runs it (a stand-in npx); servers set up in other apps (fake Claude Code and Codex files) are brought over;
 // the agent uses the plugins' tools: a read-only one without asking, others after Allow or Always allow (then without
 // asking); tokens refresh when they run out; signed-in plugins stay so after a restart; Remove forgets the sign-in and keys.
@@ -14,13 +14,13 @@ const { _electron: electron } = require("playwright-core");
 const { createHash, randomUUID } = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
+const { watch, describe, BUSY } = require("./lib/frames");
 const WORK = path.join(TMP, "plugins");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin"); // a stand-in GitHub CLI, and a stand-in npx
@@ -52,7 +52,7 @@ async function until(fn, what, timeout = 20000) {
     const value = await fn();
     if (value) return value;
     if (Date.now() - start > timeout) throw new Error(`timed out waiting for ${what}`);
-    await sleep(100);
+    await sleep(25);
   }
 }
 const readJson = (file) => {
@@ -95,6 +95,10 @@ const seen = { authorize: [], token: [], register: [] };
 const codes = new Map();
 const access = new Map(); // access token → { resource, expired }
 const refreshes = new Map(); // refresh token → { mode, client_id, resource }
+// While /test/hold has them wait, the token endpoint's answers: each let go by /test/release.
+let held = null;
+// While a check holds them, the registry's answers to a search: each let go when it says.
+let registryHeld = null;
 const registered = new Map(); // DCR client_id → its metadata
 
 /** The registry's entries, in server.json's shape. */
@@ -164,6 +168,7 @@ const server = http.createServer(async (req, res) => {
     // The registry: its servers, `limit` at a time from `cursor` (an offset), `search`ed in their names and words.
     if (url.pathname === "/v0.1/servers") {
       const search = (url.searchParams.get("search") ?? "").toLowerCase();
+      if (registryHeld && search) await new Promise((go) => registryHeld.push(go));
       const all = entries().filter((e) => !search || [e.name, e.title, e.description].some((t) => t.toLowerCase().includes(search)));
       const from = Number(url.searchParams.get("cursor") ?? 0);
       const limit = Number(url.searchParams.get("limit") ?? 30);
@@ -182,6 +187,16 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === "/test/expire") {
       for (const token of access.values()) token.expired = true;
       return json(res, 200, { ok: true });
+    }
+    if (url.pathname === "/test/hold") {
+      held = [];
+      return json(res, 200, { ok: true });
+    }
+    if (url.pathname === "/test/release") {
+      const waiting = held ?? [];
+      held = null;
+      for (const go of waiting) go();
+      return json(res, 200, { released: waiting.length });
     }
 
     // Protected resource metadata, and the authorization servers' metadata (RFC 9728, RFC 8414).
@@ -235,6 +250,7 @@ const server = http.createServer(async (req, res) => {
       // The token endpoint: a code for tokens (its PKCE verifier checked), or a refresh token for new ones.
       const form = Object.fromEntries(new URLSearchParams(raw));
       seen.token.push({ mode, ...form });
+      if (held) await new Promise((go) => held.push(go));
       const issue = (grant) => {
         const token = randomUUID();
         const refresh = randomUUID();
@@ -375,8 +391,8 @@ async function browse(url) {
   );
   check((await row("io.test/notes").locator(".list-detail").textContent()) === "Your notes, to read and tidy", "a server shows its description");
   check(
-    same(await Promise.all(["io.test/notes", "io.test/files"].map((id) => row(id).locator("button").textContent())), ["Connect", "Install"]),
-    "one on the web has Connect; a package, Install",
+    same(await Promise.all(["io.test/notes", "io.test/files"].map((id) => row(id).locator("button").textContent())), ["Add", "Add"]),
+    "every one has Add, whether it's on the web or a package",
   );
   await until(() => row("io.test/notes").locator("img.logo").count(), "Notes' logo");
   check((await row("io.test/notes").locator("img.logo").getAttribute("src"))?.startsWith("data:image/svg+xml;base64,"), "its logo shows, read by the app (the page loads no images from the web)");
@@ -395,9 +411,23 @@ async function browse(url) {
   );
   await shot("page");
 
-  // ---- searched, the curated that match, then the registry's (without them again, nor what doesn't run here), a page at a
-  // time as it's scrolled to its end
-  await page.fill('.plugins-page input[aria-label="Search plugins"]', "io.test");
+  // ---- searched: every part as it was till the registry's answered, then all at once (In your other apps, which this search
+  // empties, never gone first), its answer held till a frame's drawn without it, each frame watched (lib/frames.js)
+  registryHeld = [];
+  const together = await watch(page, async () => {
+    await page.fill('.plugins-page input[aria-label="Search plugins"]', "io.test");
+    try {
+      await until(() => registryHeld.length > 0, "the registry asked", 10000);
+      await page.evaluate(() => window.__frames.nextFrame());
+    } finally {
+      const answers = registryHeld;
+      registryHeld = null;
+      for (const go of answers) go();
+    }
+  }, { busy: BUSY });
+  check(together.ok && together.settled, "searched, every part as it was till the registry's answered, then all at once: In your other apps never gone first", describe(together));
+  // ---- the curated that match, then the registry's (without them again, nor what doesn't run here), a page at a time as
+  // it's scrolled to its end
   await until(async () => (await registryNames()).length > CURATED.length, "the registry's first page", 10000).catch(() => {});
   const searched = await registryNames();
   check(
@@ -455,7 +485,7 @@ async function browse(url) {
   check(cleared.value === "" && cleared.focused && !cleared.clear, "Clear empties it, keeps it to type in, and goes", cleared);
 
   // ---- Connect: signs in in the browser, Void registered by its Client ID Metadata Document, with PKCE
-  await button("io.test/notes", "Connect").click();
+  await button("io.test/notes", "Add").click();
   const notesUrl = new URL(await until(opened, "the browser opened to sign in"));
   const asked = Object.fromEntries(notesUrl.searchParams);
   check(notesUrl.href.startsWith(`${base}/as/cimd/authorize`), "the authorization server's page opens in the browser", notesUrl.href);
@@ -483,7 +513,7 @@ async function browse(url) {
   await shot("tools");
 
   // ---- Tickets: its authorization server takes no document, so Void registers itself (DCR); cancelled, then signed in
-  await button("io.test/tickets", "Connect").click();
+  await button("io.test/tickets", "Add").click();
   const cancelled = new URL(await until(opened, "the browser opened for Tickets"));
   check(seen.register.length === 1 && cancelled.searchParams.get("client_id") === Object.keys(Object.fromEntries(registered))[0], "with no document taken, it registered (DCR) and signs in as that client", seen.register);
   check(seen.register[0]?.client_name === "Void" && same(seen.register[0]?.redirect_uris, CIMD.redirect_uris) && seen.register[0]?.token_endpoint_auth_method === "none", "registered as Void, a public client, with the document's redirects", seen.register[0]);
@@ -497,36 +527,36 @@ async function browse(url) {
   check((await detail("tickets")) === "1 tool" && seen.register.length === 1, "signed in, connected, registered once");
 
   // ---- Weather needs a key: asked for first, with its description
-  await button("io.test/weather", "Connect").click();
+  await button("io.test/weather", "Add").click();
   const dialog = page.locator(".alert");
   await dialog.waitFor();
-  check((await dialog.locator(".alert-title").textContent()) === "Connect Weather", "a server that needs a key asks for it first");
+  check((await dialog.locator(".alert-title").textContent()) === "Add Weather", "a server that needs a key asks for it first");
   check((await dialog.locator(".field-about").textContent()) === "Your Weather API key, from its dashboard" && (await dialog.locator('input[aria-label="X-Api-Key"]').getAttribute("type")) === "password", "the key's name, its description, in a password field");
-  check(await dialog.locator('button:has-text("Connect")').isDisabled(), "Connect waits for it");
+  check(await dialog.locator('button:has-text("Add")').isDisabled(), "Add waits for it");
   await shot("key");
   await dialog.locator('input[aria-label="X-Api-Key"]').fill("wx-key-123");
-  await dialog.locator('button:has-text("Connect")').click();
+  await dialog.locator('button:has-text("Add")').click();
   await until(async () => (await detail("weather")) === "1 tool", "Weather connected");
   check((await detail("weather")) === "1 tool", "with its key, it's connected");
   check(!fs.readFileSync(path.join(DATA, "plugin-secrets.json"), "utf8").includes("wx-key-123") && !JSON.stringify(plugins()).includes("wx-key-123"), "the key's kept encrypted, not in plain text");
 
   // ---- Gated turns the app away, with no sign-in that takes Void: the key it takes is asked for
-  await button("io.test/gated", "Connect").click();
+  await button("io.test/gated", "Add").click();
   await dialog.waitFor();
-  check((await dialog.locator(".alert-title").textContent()) === "Connect Gated" && (await dialog.locator(".alert-description").textContent()) === "Gated asks for a key to connect.", "turned away, the key its server takes is asked for", await dialog.locator(".alert-description").textContent());
+  check((await dialog.locator(".alert-title").textContent()) === "Add Gated" && (await dialog.locator(".alert-description").textContent()) === "Gated asks for a key to connect.", "turned away, the key its server takes is asked for", await dialog.locator(".alert-description").textContent());
   await dialog.locator('input[aria-label="Authorization"]').fill("Bearer gated-key");
-  await dialog.locator('button:has-text("Connect")').click();
+  await dialog.locator('button:has-text("Add")').click();
   await until(async () => (await detail("gated")) === "1 tool", "Gated connected");
   check((await detail("gated")) === "1 tool", "with the key, it's connected");
 
-  // ---- Install shows the package's command first, then runs it
-  await button("io.test/files", "Install").click();
+  // ---- a package's Add shows its command first, then runs it
+  await button("io.test/files", "Add").click();
   await dialog.waitFor();
-  check((await dialog.locator(".alert-title").textContent()) === "Install Files?" && (await dialog.locator(".code").textContent()) === "npx -y @test/files-mcp@1.0.0", "Install shows the exact command it runs first", await dialog.locator(".code").textContent());
+  check((await dialog.locator(".alert-title").textContent()) === "Add Files?" && (await dialog.locator(".code").textContent()) === "npx -y @test/files-mcp@1.0.0", "a package's Add shows the exact command it runs first", await dialog.locator(".code").textContent());
   check((await dialog.locator(".field-name").textContent()) === "FILES_ROOT (optional)", "with what it can be given");
   await shot("install");
   await dialog.locator('input[aria-label="FILES_ROOT"]').fill("/tmp/files-root");
-  await dialog.locator('button:has-text("Install")').click();
+  await dialog.locator('button:has-text("Add")').click();
   await until(async () => (await detail("files")) === "1 tool", "Files connected", 30000);
   check((await detail("files")) === "1 tool" && fs.readFileSync(CALLS, "utf8").includes("-y @test/files-mcp@1.0.0"), "installed: its command ran, and it's connected");
 
@@ -536,8 +566,8 @@ async function browse(url) {
   check((await detail("open-notes")) === "1 tool", "another app's server on the web is added, connected");
   await button("claude-code:scratch", "Add").click();
   await dialog.waitFor();
-  check((await dialog.locator(".alert-title").textContent()) === "Install scratch?" && (await dialog.locator(".code").textContent()) === "npx -y @test/scratch-mcp", "one that runs here shows its command first");
-  await dialog.locator('button:has-text("Install")').click();
+  check((await dialog.locator(".alert-title").textContent()) === "Add scratch?" && (await dialog.locator(".code").textContent()) === "npx -y @test/scratch-mcp", "one that runs here shows its command first");
+  await dialog.locator('button:has-text("Add")').click();
   await until(async () => (await row("scratch").count()) && (await detail("scratch")) === "1 tool", "scratch connected", 30000);
   check((await detail("scratch")) === "1 tool" && (await part("In your other apps").count()) === 0, "brought over, connected; nothing left to offer");
   await shot("added");
@@ -562,14 +592,14 @@ async function browse(url) {
     if (!threadId) threadId = (await until(() => threads().find((t) => t.messages[0]?.text === `[text 1] ${text}`), "the new chat")).id;
     let card = null;
     if (answer) {
-      await page.locator(".approval").last().waitFor({ timeout: 20000 });
+      await page.locator('.asks button:text-is("Allow")').last().waitFor({ timeout: 20000 });
       card = {
-        title: await page.locator(".tool-call.asking .tool-call-title").last().textContent(),
-        input: await page.locator(".tool-call.asking .tool-call-input").last().textContent(),
-        buttons: await page.locator(".approval").last().locator("button").allInnerTexts(),
+        title: await page.locator(".asks .asks-title").last().textContent(),
+        input: await page.locator(".asks .asks-input").last().textContent(),
+        buttons: await page.locator(".asks .asks-foot").last().locator("button").allInnerTexts(),
       };
       await shot("approval");
-      await page.locator(`.approval button:text-is("${answer}")`).last().click();
+      await page.locator(`.asks button:text-is("${answer}")`).last().click();
     }
     const reply = await until(() => {
       const t = threads().find((t) => t.id === threadId);
@@ -583,7 +613,7 @@ async function browse(url) {
   check(result.call?.title === "Notes: List notes", "the call's named by its plugin and its title", result.call?.title);
   result = await ask('/tool mcp__notes__delete_note {"id":3}', "Always allow");
   check(result.card?.title === "Notes: Delete a note" && same(JSON.parse(result.card.input), { id: 3 }), "a destructive tool asks first, showing what it's to be given", result.card);
-  check(same(result.card?.buttons.map((b) => b.trim()), ["Allow", "Always allow", "Deny"]), "Allow, Always allow or Deny", result.card?.buttons);
+  check(same(result.card?.buttons.map((b) => b.trim()), ["Allow", "Always allow", "Deny"]), "Allow, Always allow or Deny (its main one first)", result.card?.buttons);
   check(output(result.call) === "Deleted note 3", "allowed, it runs", result.call);
   check(plugins().find((p) => p.id === "notes")?.tools?.delete_note === "allow", "Always allow is kept, for that tool");
   result = await ask('/tool mcp__notes__delete_note {"id":4}');
@@ -608,7 +638,12 @@ async function browse(url) {
   await until(async () => (await row("tickets").count()) && (await detail("tickets")) === "1 tool" && (await detail("notes")) === "2 tools", "connected again after a restart");
   check((await detail("tickets")) === "1 tool" && (await detail("weather")) === "1 tool" && (await opened()) === null, "after a restart, they connect again with what's kept: no sign-in, no key asked for");
 
-  // ---- Remove forgets its sign-in
+  // ---- Remove forgets its sign-in: its token's refresh going as it's removed too (the tokens it brings, after, not kept)
+  await fetch(`${base}/test/expire`);
+  await fetch(`${base}/test/hold`);
+  const before = seen.token.length;
+  void page.evaluate(() => window.api.reconnectPlugin("notes").catch(() => {}));
+  await until(() => seen.token.slice(before).some((t) => t.mode === "cimd" && t.grant_type === "refresh_token"), "Notes' token's refresh asked for");
   await row("notes").locator('button[aria-label="More"]').click();
   await page.getByRole("menuitem", { name: "Remove…" }).click();
   const confirm = page.getByRole("alertdialog");
@@ -616,8 +651,11 @@ async function browse(url) {
   check((await confirm.locator(".alert-title").textContent()) === "Remove “Notes”?", "Remove asks first");
   await confirm.getByRole("button", { name: "Remove" }).click();
   await until(async () => (await row("notes").count()) === 0, "Notes gone");
-  check(!plugins().some((p) => p.id === "notes") && !Object.keys(secrets()).some((k) => k.startsWith("notes:")), "removed, its sign-in and connection are forgotten", Object.keys(secrets()));
-  check((await button("io.test/notes", "Connect").count()) === 1, "and it's offered again");
+  const released = (await (await fetch(`${base}/test/release`)).json()).released;
+  // Its refresh answered: what it brings would be saved by now.
+  await sleep(1500);
+  check(released > 0 && !plugins().some((p) => p.id === "notes") && !Object.keys(secrets()).some((k) => k.startsWith("notes:")), "removed, its sign-in and connection are forgotten, its token's refresh going as it was too", { released, secrets: Object.keys(secrets()) });
+  check((await button("io.test/notes", "Add").count()) === 1, "and it's offered again");
 
   const shown = errors.filter((e) => !/Failed to load resource/.test(e));
   check(shown.length === 0, "no errors in the page", shown);

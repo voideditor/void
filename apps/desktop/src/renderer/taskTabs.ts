@@ -1,18 +1,18 @@
-import type { WorktreeStatus } from "../shared/types";
+import type { AppState, WorktreeStatus } from "../shared/types";
+import { readChangesOf } from "./changesFirst";
 import type { AgentTab } from "./ChatTabs";
-import { tabNames, type AgentChat, type Shell } from "./shell";
+import { tabNameOf, tabNames, type AgentChat, type Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
 
 const NO_LINES = { added: 0, removed: 0 };
 
 /**
- * A tab's lines (docs/design.md, Tabs), and each worktree's in its task's row: its own worktree's alone, its branch's since it
- * left its base; none till its status is read (one being made has none); merged, only what's not committed since (its work's
- * gone where it goes).
+ * A tab's lines (docs/design.md, Tabs), and each worktree's in its task's row: what its own worktree hasn't committed yet (since
+ * its last commit), none once it's all committed; none till its status is read (one being made has none).
  */
 export function linesOf(status: WorktreeStatus | undefined): { added: number; removed: number } {
   if (!status) return NO_LINES;
-  return status.merge === "merged" ? { added: status.added, removed: status.removed } : status.total;
+  return { added: status.added, removed: status.removed };
 }
 
 /**
@@ -25,12 +25,13 @@ function ownWorktree(branch: string | undefined, chat: string | null, task: stri
 }
 
 export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<string, WorktreeStatus> | undefined): AgentTab[] {
-  const { agentChats, task, openThread } = shell;
+  const { agentChats, task, pickThread } = shell;
   const toTab = ({ key, branch, chat }: AgentChat, label: string): AgentTab => ({
     key,
     label,
     lines: linesOf(statuses?.[ownWorktree(branch?.path, chat.worktreePath, task?.worktreePath) ?? ""]),
-    onPick: () => openThread(chat.id),
+    read: () => readChangesOf(chat.projectId, branch?.path ?? chat.worktreePath),
+    onPick: () => pickThread(chat.id),
     // A branch's agent goes with its branch, one working here with its chat: asking first, either way.
     onClose: () => (branch && task ? actions.removeAgent(task.projectId, branch.path, label) : actions.remove(chat.id, label)),
   });
@@ -40,3 +41,14 @@ export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<
   return all.map((a) => toTab(a, names.get(a.chat.id) ?? ""));
 }
 
+/**
+ * The agents the chat `chat` set working that are at work (replying, or owing it a report: AppState.owing), by their chats'
+ * IDs, each named as it shows: a task's agent as its tab (Agent 1), a background agent as its card is. What it handed them (a
+ * spec's items) is theirs, in progress, meanwhile (shared/specState.ts shownState).
+ */
+export function agentsAtWork(state: AppState, chat: string): ReadonlyMap<string, string> {
+  const busy = (id: string) => state.owing.includes(id) || state.replying.includes(id);
+  const agents = state.threads.filter((t) => t.parentId === chat && !t.archivedAt && busy(t.id)).map((t): [string, string] => [t.id, tabNameOf(state, t.id) ?? t.title]);
+  const background = (state.work[chat] ?? []).filter((w) => w.kind === "agent" && (w.endedAt === null || busy(w.id))).map((w): [string, string] => [w.id, `background agent ${w.title}`]);
+  return new Map([...agents, ...background]);
+}

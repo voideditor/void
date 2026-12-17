@@ -9,12 +9,12 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "reviewers");
+const { TMP } = require("./lib/scratch");
+const WORK = path.join(TMP, "reviewers");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const REPO = path.join(WORK, "demo");
@@ -139,9 +139,8 @@ const told = () => (chat(ROOT)?.messages ?? []).filter((m) => m.role === "user" 
 
   // ---- the project's reviewers, as the app has them: its PR reviewer alone (the one saved from a task's reviewer agent
   // kept on disk, shown nowhere: not on the board's Bots, nor in its settings' Reviewers)
-  // (No project has its own, the three every project starts with, as it's made: not this project's.)
-  const reviewers = (await state()).repoReviewers.filter((r) => r.projectId === "p-demo").map((r) => r.name);
-  check(same(reviewers, ["Code quality"]) && readJson(path.join(DATA, "repo-reviewers.json"), []).filter((r) => r.projectId === "p-demo").length === 2, "the project's reviewers: its PR reviewer alone; the one saved from a task's reviewer agent kept on disk, shown nowhere", reviewers);
+  const reviewers = (await state()).repoReviewers.map((r) => r.name);
+  check(same(reviewers, ["Code quality"]) && readJson(path.join(DATA, "repo-reviewers.json"), []).length === 2, "the project's reviewers: its PR reviewer alone; the one saved from a task's reviewer agent kept on disk, shown nowhere", reviewers);
 
   // ---- the task: its Swarm Manager's tab alone; the reviewer agent's chat from before no tab, not among the app's chats
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
@@ -185,8 +184,8 @@ const told = () => (chat(ROOT)?.messages ?? []).filter((m) => m.role === "user" 
   await sleep(1000);
   check(!!passed && passed.n === 1 && passed.failed.length === 0 && told().length === before, "fixed, its turn over: round 1 again (the user wrote since), passed: nothing more said to the Swarm Manager", { passed, told: told().length - before });
   check(
-    same(ranBy(), ["r-quality"]) && same(chat(OLD)?.messages, OLD_CHAT.messages) && same(await tabs(), ["Swarm Manager", "Past Reviews"]),
-    "through it all: only the PR reviewer ran; the reviewer agent's chat from before never asked anything, and still no tab (its Past Reviews, the PR reviewer's runs)",
+    same(ranBy(), ["r-quality"]) && same(chat(OLD)?.messages, OLD_CHAT.messages) && same(await tabs(), ["Swarm Manager"]),
+    "through it all: only the PR reviewer ran; the reviewer agent's chat from before never asked anything, and still no tab",
     { ranBy: ranBy(), tabs: await tabs() },
   );
 

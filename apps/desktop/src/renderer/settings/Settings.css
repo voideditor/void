@@ -46,6 +46,11 @@
   width: 104px;
 }
 
+/* A picker that's a setting's value: at the row's right, as a button is (its menu lined up with its right). */
+.setting > .pill {
+  margin-left: auto;
+}
+
 /* A setting's value, or how a provider's signed in. */
 .setting-value,
 .provider-how {
@@ -128,8 +133,9 @@
   margin-top: 8px;
 }
 
+/* Its room under its list is the list's own (.command-list), so the list's fade runs to its border. */
 .connect-list {
-  padding: 4px;
+  padding: 4px 4px 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
 }
@@ -149,12 +155,6 @@
 .connect-title {
   position: relative;
   top: -1px;
-}
-
-.connect-note {
-  margin: 0 0 4px;
-  color: var(--muted);
-  line-height: var(--leading-md);
 }
 
 .connect-methods {
@@ -178,18 +178,15 @@
   color: var(--faint);
 }
 
+/* Providers' buttons, at the left: Add a provider under those connected; a form's Connect, Sign in, or the wait and Cancel. */
 .connect-buttons {
   display: flex;
-  justify-content: flex-end;
   gap: 8px;
   margin-top: 4px;
 }
 
-.connect-another {
-  margin-top: 8px;
-}
-
-.setting-switch {
+/* A setting picked at the row's right, its label as long as it is (Toggles' views, its on-or-off ones). */
+.setting-choice {
   justify-content: space-between;
   gap: 16px;
 }
@@ -272,29 +269,31 @@
   font-size: var(--text-sm);
 }
 
-.setting.share-new {
-  margin-top: 8px;
+/* A team's name typed over in place (its Edit's), as every name is (docs/design.md): its text where its words were, no box or
+   background. */
+.setting > .setting-rename {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* Settings › Team's Add a member: under the team's members, at their left, as Providers' Add a provider is under those. */
+.share-add {
+  margin-top: 4px;
+}
+
+/* Settings › Team's New team: a button under the teams, a little apart, at their left (its form in its place). */
+.share-new {
+  margin-top: 16px;
+}
+
+/* New team's form: a field for the team's name, Create team beside it. */
+.share-new-form {
+  display: flex;
+  gap: 8px;
 }
 
 /* Settings › Team's teams, each its rows, apart from the one before it. */
 .team-settings + .team-settings {
   margin-top: 16px;
-}
-
-/* Its words on the values' line: in by the button's padding and border no more. */
-.setting.share-new > .button.ghost {
-  margin-left: -13px;
-}
-
-/* What a link into Settings points at (SettingsModal's LINKS: Create a new team, Connect a provider): on --selected as it's
-   shown, a moment, then back to its own background. */
-.settings [data-linked] {
-  animation: linked 1.6s ease-out;
-}
-
-@keyframes linked {
-  from,
-  40% {
-    background-color: var(--selected);
-  }
 }

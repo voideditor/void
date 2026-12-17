@@ -5,13 +5,12 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "oneline");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
 const HOME = path.join(WORK, "home");
@@ -106,7 +105,7 @@ fs.writeFileSync(
     fs.writeFileSync(path.join(OUT, `${PREFIX}-${name}.png`), Buffer.from(png, "base64"));
   };
   const until = async (fn, ms = 5000) => {
-    for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) {
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(25)) {
       const got = await fn();
       if (got) return got;
     }

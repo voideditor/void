@@ -39,7 +39,6 @@
 .setting-list li:is(:hover, :has([aria-haspopup][aria-expanded="true"])),
 .connect-method:hover,
 .question-option:hover,
-.spec-line:hover,
 .run-button:hover,
 .file-node:is(:hover, [data-state="open"]),
 .file-tab:is(:hover, [data-state="open"]),
@@ -63,8 +62,6 @@
 .sidebar-head:has(.sidebar-head-label[aria-pressed="true"])::before,
 .row.selected::before,
 .row-button:is(:hover, [aria-expanded="true"]),
-.file-chip:has(.file-chip-open:hover),
-.file-chip-remove:hover,
 .pill-remove:hover,
 .side-tab-close:hover,
 .main-tab-close:hover,
@@ -73,7 +70,6 @@
 .main-tab-item.selected,
 .side-tab.selected,
 .settings-nav-item[data-state="active"],
-.changes .commentable .diff-gutter:hover,
 .file-node.selected,
 .file-tab.selected,
 .schedule-option[data-state="active"],
@@ -88,7 +84,7 @@
 .list-detail,
 .archived .where,
 .bar.board-bar > .board-title,
-.file-chip-name,
+.file-card-name,
 .file-node-name,
 .ci-name,
 .ci-detail,
@@ -102,12 +98,10 @@
 .skill-name,
 .tool-call-title,
 .tool-group-title,
-.question-header,
 .pr-branches,
 .pr-comment-head b,
 .pr-list-title,
-.working-what,
-.spec-text {
+.working-what {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -120,8 +114,7 @@
 .row-main > svg,
 .settings-nav-item > svg,
 .side-tab-main > svg,
-.file-chip > svg,
-.file-chip-open > svg,
+.file-card-open > svg,
 .setting-list li > svg,
 .project-folder-setting > svg,
 .folder-setting > svg {
@@ -225,9 +218,8 @@
 .input,
 .command-input,
 .setting input,
-.question-other,
 .secret-input,
-.spec-reply-input,
+.reply-field,
 .skill-editor,
 .pr-comment-editor textarea,
 .pr-choose-input {
@@ -251,9 +243,8 @@
 }
 
 .input:focus,
-.question-other:focus,
 .secret-input:focus,
-.spec-reply-input:focus,
+.reply-field:focus,
 .pr-comment-editor textarea:focus,
 .pr-choose-input:focus {
   border-color: var(--accent);
@@ -265,7 +256,6 @@
 .composer textarea::placeholder,
 .composer-title::placeholder,
 .setting input::placeholder,
-.question-other::placeholder,
 .secret-input::placeholder,
 .pr-comment-editor textarea::placeholder,
 .pr-choose-input::placeholder {
@@ -275,7 +265,7 @@
 /*
  * A value to copy, in a field (a team's invite link): read-only, cut short at its end, Copy (a small icon button) inside it
  * at its right, as far in from its end as from its top and bottom (2), what's shown stopping short of it. A click on either
- * copies it: its words picked out, Copy a check in --added for 1.5s.
+ * copies it: its words picked out, Copy a check in --muted (its icon's color) for 1.5s.
  */
 .copy-field {
   position: relative;
@@ -299,7 +289,7 @@
   right: calc((var(--control-md) - var(--control-sm)) / 2);
 }
 
-/* Copied: a check, then "Copied", in --added, over the field's end (what's under it hidden), its background as the field's. */
+/* Copied: a check, then "Copied", in --muted as its icon was, over the field's end (what's under it hidden), its background as the field's. */
 .copy-field > .icon-button.done,
 .copy-field > .icon-button.done:hover {
   display: flex;
@@ -307,7 +297,7 @@
   width: auto;
   padding: 0 6px;
   background: var(--input);
-  color: var(--added);
+  color: var(--muted);
   font-size: var(--text-sm);
 }
 
@@ -438,38 +428,6 @@
   min-width: 0;
 }
 
-/* On or off, changed where it is: Radix's Switch (a setting's). */
-.switch {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  width: 32px;
-  height: 18px;
-  border-radius: var(--radius-full);
-  background: var(--selected);
-}
-
-.switch[data-state="checked"] {
-  background: var(--accent);
-}
-
-.switch-thumb {
-  display: block;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
-  transform: translateX(2px);
-  transition: transform 0.15s;
-}
-
-.switch-thumb[data-state="checked"] {
-  background: var(--on-accent);
-  transform: translateX(16px);
-}
-
 /* Pills: a picker's button where there's no room for a field (the model, the effort, a worktree). Pointed at or its menu
    open, a background behind it, its words as they were (nothing darkens on hover). */
 .pill {
@@ -531,7 +489,7 @@
 }
 
 /*
- * A pane's page opened from its list (one of its Running tab's): a bar of its own atop it, a pane's, Back at its very left,
+ * A pane's page opened from its list (one of its Background tab's): a bar of its own atop it, a pane's, Back at its very left,
  * then the list's name › its title, as a page's Project › title is.
  */
 .bar.sub-bar > .bar-back + .crumb {
@@ -571,6 +529,33 @@
 .crumb-sep {
   margin: 0 2px 0 -4px;
   color: var(--faint);
+}
+
+/*
+ * A crumb that goes to another page (atop a bot's run's Transcript, Go to its task): its words, cut short, a pixel up as a
+ * crumb's are, then `ArrowUpRight` (14, --muted) 4 after them, as a line that opens elsewhere ends.
+ */
+.bar.sub-bar > .crumb.go-to {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  top: 0;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.crumb.go-to > .label {
+  position: relative;
+  top: -1px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crumb.go-to > svg {
+  flex: none;
+  color: var(--muted);
 }
 
 /* The title after it: cut short with an ellipsis, the project's name kept whole. A bot's, its robot before it, 6 apart (Bot icon). */
@@ -685,7 +670,7 @@
 }
 
 /* Its ⋯ at the row's right end, its dots where its time's words end, over them (hidden while it shows): no room of its own. */
-.list-item.task-row > .task-more {
+.list-item:is(.task-row, .bot-row) > .task-more {
   position: absolute;
   top: 50%;
   right: calc(var(--inset-row) + 4px - (var(--control-sm) - 14px) / 2);
@@ -825,7 +810,7 @@
  * because it was clicked: nothing stays shown once the pointer's gone; or its menu's open), as a tab's does, its room kept:
  * a tab's, Just me's, a file chip's, a pending comment's, an error's, a provider search's, a project setting's, a dialog's.
  */
-:is(.just-me .pill-remove, .file-chip-remove, .pr-comment-delete, .error-popup-close, .command-search > .icon-button, .project-folder-setting > .icon-button, .setting-list li > .icon-button, .modal-header > .icon-button),
+:is(.just-me .pill-remove, .file-card-remove, .pr-comment-delete, .error-popup-close, .command-search > .icon-button, .project-folder-setting > .icon-button, .setting-list li > .icon-button, .modal-header > .icon-button),
 .side-tab-close,
 .main-tab-close,
 .file-tab-close {
@@ -833,7 +818,7 @@
 }
 
 .just-me:is(:hover, :has(:focus-visible)) .pill-remove,
-.file-chip:is(:hover, :has(:focus-visible)) .file-chip-remove,
+.file-card:is(:hover, :has(:focus-visible)) .file-card-remove,
 .pr-comment:is(:hover, :has(:focus-visible)) .pr-comment-delete,
 .error-popup:is(:hover, :has(:focus-visible)) .error-popup-close,
 .command-search:is(:hover, :has(:focus-visible)) > .icon-button,
@@ -938,11 +923,17 @@
   height: var(--control-lg);
 }
 
-/* A card: a list item standing on its own (the Running tab's), outlined, --radius-md, 36 tall; cards 6 apart. */
+/* A card: a list item standing on its own (the Background tab's), outlined, --radius-md, 36 tall; cards 6 apart. */
 .list-item.card {
   height: 36px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
+}
+
+/* Nothing in its place (`.empty`, the Background tab's Nothing running): as tall, its words where a card's are, but no
+   outline: it's no card (docs/design.md, Empty). */
+.list-item.card.empty {
+  border-color: transparent;
 }
 
 /*
@@ -1013,12 +1004,11 @@
 /*
  * A chevron that turns as what it's on opens or closes (docs/design.md, Caret): a project's caret, after its name, a
  * skill's, a tool call's, a changed file's (in --muted), a folder's, pointing right while it's closed and down while it's
- * open; a spec item's, at its right, down, then up.
+ * open.
  */
 .caret,
 .skill-chevron,
 .tool-call-chevron,
-.spec-chevron,
 .changed-file-chevron,
 .file-node-chevron {
   color: var(--muted);
@@ -1026,19 +1016,20 @@
 
 .caret.open,
 .skill[data-state="open"] .skill-chevron,
-:is(.tool-call, .tool-group, .todo, .compacted, .agent-report, .terminal-ran)[data-state="open"] > :is(.tool-call-head, .tool-group-head) > .tool-call-chevron,
+:is(.tool-call, .tool-group, .todo, .compacted, .agent-report, .terminal-ran, .spec-followups)[data-state="open"] > :is(.tool-call-head, .tool-group-head) > .tool-call-chevron,
 .changed-file[data-state="open"] .changed-file-chevron,
 .file-node-chevron.open {
   transform: rotate(90deg);
 }
 
-/* A group of rows' name, over them: as dark as they are. */
+/* A group of rows' name, over them: as dark as they are; its line its size's, so what's under it stays on whole pixels. */
 .section-label {
   margin: 0;
   padding: 0 var(--inset-row);
   color: var(--text);
   font-size: inherit;
   font-weight: inherit;
+  line-height: var(--leading-md);
 }
 
 /*
@@ -1101,6 +1092,28 @@
   text-decoration-color: currentColor;
 }
 
+/* Lit (docs/design.md): what a link sends the user to (a link into Settings, SettingsModal), in the middle of the page, a
+   ring round it (2 of --accent, 2 out from its edge: an outline, so nothing moves) flashing three times, 0.8 s each (in over
+   0.12 s, on 0.36 s, out over 0.12 s, then off); its background, words and own outline as they were. In the keyframes alone,
+   so no rule of its own (a button's outline: none) keeps it off. */
+[data-linked] {
+  animation: linked 0.8s ease-in-out 3;
+}
+
+@keyframes linked {
+  from,
+  75%,
+  to {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+  15%,
+  60% {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
 /* Nothing to show in a pane: a line in its middle, the button that would fill it under it. */
 .empty-state {
   display: flex;
@@ -1126,8 +1139,9 @@
 
 /*
  * Nothing in a list inside a page: the line alone in its first row's place, as that row is (as tall, its words where that
- * row's are: one of the list's own rows, `.empty` too), in --muted, nothing about it pointed at. A whole line tall at least,
- * so what's under it stays on whole pixels.
+ * row's are: one of the list's own rows, `.empty` too), in --muted, nothing about it pointed at, nothing of the row's look (a
+ * card's outline, a disabled entry's fading): it's none of what it says there's none of. A menu's too (`.menu-item.empty`). A
+ * whole line tall at least, so what's under it stays on whole pixels.
  */
 .empty {
   margin: 0;
@@ -1179,19 +1193,6 @@
   animation: error-popup-out 0.1s ease-in forwards;
 }
 
-.error-popup[data-swipe="move"] {
-  transform: translateX(var(--radix-toast-swipe-move-x));
-}
-
-.error-popup[data-swipe="cancel"] {
-  transform: translateX(0);
-  transition: transform 0.2s ease-out;
-}
-
-.error-popup[data-swipe="end"] {
-  animation: error-popup-swiped 0.1s ease-out forwards;
-}
-
 @keyframes error-popup-in {
   from {
     opacity: 0;
@@ -1202,16 +1203,6 @@
 @keyframes error-popup-out {
   to {
     opacity: 0;
-  }
-}
-
-@keyframes error-popup-swiped {
-  from {
-    transform: translateX(var(--radix-toast-swipe-end-x));
-  }
-  to {
-    opacity: 0;
-    transform: translateX(100%);
   }
 }
 
@@ -1234,7 +1225,7 @@
   line-height: var(--leading-md);
 }
 
-/* Why, which can be long: up to 8 lines, then it scrolls; to copy, it can be selected. */
+/* Why, which can be long: up to 8 lines, then it scrolls. */
 .error-popup-message {
   max-height: 128px;
   overflow-y: auto;
@@ -1243,6 +1234,11 @@
   line-height: var(--leading-sm);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* What failed and why can be selected and copied (a link to make a key at, an error to look up), as a dialog's words can. */
+.error-popup-title,
+.error-popup-message {
   cursor: auto;
   user-select: text;
 }
@@ -1265,7 +1261,7 @@
   }
 }
 /* The Braille cube (ui/VoidBraille.tsx): the Void cube in Braille dots, tumbling, drawn on a canvas as round dots, in the color
-   around it: large, 3 apart (72 by 78); small, 1.5 apart (15 by 18). */
+   around it: large, 3 apart (63 by 75); small, 1.5 apart (13.5 by 16.5). */
 .void-braille {
   display: block;
   flex: none;
@@ -1433,15 +1429,26 @@
  * is scrolls inside its border, never past the window's edge nor over most of it (docs/design.md, Menu). Not the model
  * menu: it sizes itself to the room, and its providers float outside it.
  */
+/* Taller than the room there is, it scrolls; never sideways (its entries' words cut short instead: .menu-value). */
 .menu[data-radix-menu-content]:not(.model-menu) {
   max-height: min(420px, var(--radix-dropdown-menu-content-available-height, var(--radix-context-menu-content-available-height, 100vh)));
+  overflow-x: hidden;
   overflow-y: auto;
 }
 
-/* A long menu's entries, scrolling inside it (up to 420px, or the room there is), under its border and shadow, which stay put. */
+/*
+ * A long menu's entries, scrolling inside it (up to 420px, or the room there is), under its border and shadow, which stay
+ * put. Its menu's room over and under them is theirs (padding, inside it), so its fades run to the menu's edge.
+ */
+.menu:has(> .menu-scroll) {
+  padding-block: 0;
+}
+
 .menu-scroll {
-  max-height: calc(min(420px, var(--radix-dropdown-menu-content-available-height)) - 10px);
+  max-height: calc(min(420px, var(--radix-dropdown-menu-content-available-height)) - 2px);
+  overflow-x: hidden;
   overflow-y: auto;
+  padding-block: 4px;
 }
 
 /* A pill's list, as wide as it is rounded up to a whole pixel, so one lined up with its pill's right edge has its entries
@@ -1490,11 +1497,32 @@
   box-sizing: content-box;
 }
 
-/* What an entry's on, at its right: a team's Owner; before a submenu's chevron, what's picked in it (Effort's level). */
+/*
+ * What an entry's on, at its right: a team's Owner; before a submenu's chevron, what's picked in it (Effort's level); a
+ * commit's hash and when. Whole, its label cut short for it, but never more than 60% of its entry: past that it's cut short
+ * too, so nothing in a menu is ever wider than it (docs/design.md, Menu). A file's folder and lines: cut first, its folder.
+ */
 .menu-value {
+  flex: none;
+  max-width: 60%;
   margin-left: auto;
   padding-left: 16px;
+  overflow: hidden;
   color: var(--faint);
+  text-overflow: ellipsis;
+}
+
+/*
+ * A file's: its name as wide as it is first (as there's room for), its folder in what's left, cut short first, at its start
+ * (DiffView.css), its lines whole: a grid of them, its folder and lines each a column of its row.
+ */
+.menu-item:has(> .menu-value > .review-bar-folder) {
+  display: grid;
+  grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto;
+}
+
+.menu-value:has(> .review-bar-folder) {
+  display: contents;
 }
 
 .menu-value + .menu-sub-chevron {
@@ -2319,6 +2347,11 @@
   min-height: 0;
 }
 
+/* Searched, its list's room under it is the list's own (.command-list): the line under it, right at its edge. */
+.model-menu-models:has(> .command) + .menu-separator {
+  margin-top: 0;
+}
+
 /* No provider's name over its models (its icon in the column says whose they are): its heading only read out. */
 .model-menu .command [cmdk-group-heading] {
   position: absolute;
@@ -2362,8 +2395,10 @@
 }
 
 
-/* An entry's key: pressed while the menu is open, it chooses it. */
-.menu-key {
+/* An entry's key: pressed while the menu is open, it chooses it. Or, where a setting's picked (Settings), Default by the
+   option it has at first, as a key is. */
+.menu-key,
+.menu-default {
   margin-left: auto;
   padding-left: 20px;
   color: var(--faint);
@@ -2458,9 +2493,13 @@
   padding-right: calc(var(--control-sm) + 8px);
 }
 
+/* Its room at its end, 4, inside it: its fade runs to its edge, nothing blank between it and what's under it. Under its
+   search, its top's a hard edge, 4 under the search (no fade there). */
 .command-list {
   max-height: min(360px, 50vh);
+  overflow-x: hidden;
   overflow-y: auto;
+  padding-bottom: 4px;
 }
 
 .command-empty,
@@ -2532,6 +2571,38 @@
   opacity: 0.6;
 }
 
+/* On or off, changed where it is: Radix's Switch (a setting's). */
+.switch {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  width: 32px;
+  height: 18px;
+  border-radius: var(--radius-full);
+  background: var(--selected);
+}
+
+.switch[data-state="checked"] {
+  background: var(--accent);
+}
+
+.switch-thumb {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  transform: translateX(2px);
+  transition: transform 0.15s;
+}
+
+.switch-thumb[data-state="checked"] {
+  background: var(--on-accent);
+  transform: translateX(16px);
+}
+
 /* Segmented: a few icons, one picked where it is (a PR reviewer's Local or Cloud), as tall as a pill: each 24 square, the
    one picked on --selected; one that can't be picked yet at 40%, its tooltip still there. */
 .segmented {
@@ -2597,6 +2668,21 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* What a menu or a dialog (Radix's, modal) opens over can't be pointed at or clicked, till it shuts. Radix does that with
+   pointer-events: none on <body>, which every element inherits: the whole page restyled as one opens, and again as it shuts
+   (11ms beside a chat of 500 messages and a long diff, three times that on CI's Mac). <body> keeps its own instead, and a pane
+   over the page, under every layer (the lowest, an overlay, is 40), takes the pointer meanwhile, as <body>'s. */
+body {
+  pointer-events: auto !important;
+}
+
+body[style*="pointer-events: none"]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 39;
 }
 
 /* Dialogs (Radix's): over a dimmed page; an alert over everything, Settings included. Neither is part of the window's drag
@@ -2866,29 +2952,6 @@
   place-items: center;
   color: var(--faint);
   animation: loading-in 0.3s ease-out 0.4s both;
-}
-
-/*
- * A document read and written in place (docs/design.md, Document; ui/MarkdownDoc): a message's markdown (`.markdown`), written
- * where it shows, on `--bubble` (a block in the page, so it shows it's to write in), `--radius-lg`, 16 by 20 in, at least
- * 240 tall (a click under its last line writes after it); no ring; the text cursor over it. Its inline code on `--input`, so
- * it shows on the block; a list's items as tight as a message's.
- */
-.doc {
-  min-height: 240px;
-  padding: 16px 20px;
-  border-radius: var(--radius-lg);
-  background: var(--bubble);
-  outline: none;
-  cursor: text;
-}
-
-.markdown.doc :not(pre) > code {
-  background: var(--input);
-}
-
-.doc li > p {
-  margin: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

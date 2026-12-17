@@ -1,4 +1,5 @@
 import type { LanguageModel, LanguageModelMiddleware, ModelMessage, ToolResultPart, ToolSet, UIMessage } from "ai";
+import { SUMMARY } from "./providers/caching";
 
 /**
  * Compaction, as OpenCode does it (https://github.com/anomalyco/opencode, MIT; its prompt is OpenCode's): once a chat nears its
@@ -203,7 +204,10 @@ function transcript(messages: ModelMessage[], budget: number): string {
 
 /**
  * The model's summary of `messages`: the chat as it is, then what to write; or (`asText`, or too long for `budget`) the chat as
- * text, shortened to fit. Tools are offered as for a reply, so the request starts as a reply's does, but not to be called.
+ * text, shortened to fit. Tools are offered as for a reply, so the request starts as a reply's does and its provider reads the
+ * chat from its prompt cache, but none is run: a call to one ends the answer. Nor are they barred (a tool choice of "none"):
+ * Anthropic reads none of a request's cached messages for a choice other than the reply's, so it's told in words; only if all
+ * it gives twice is a call are tools barred, the chat paid for in full.
  */
 export async function summarize(o: { model: LanguageModel; system: string; tools: ToolSet; messages: ModelMessage[]; update: boolean; budget: number; window: number | null; asText: boolean; signal: AbortSignal }): Promise<string> {
   const { streamText } = await import("ai");
@@ -212,10 +216,11 @@ export async function summarize(o: { model: LanguageModel; system: string; tools
   const fits = !o.asText && estimateMessages(whole) + estimate(o.system) <= o.budget;
   const asked: ModelMessage[] = fits ? whole : [{ role: "user", content: `${transcript(o.messages, Math.max(1_000, o.budget - estimate(prompt) - estimate(o.system)))}\n\n${prompt}` }];
   const room = o.window ? Math.max(1_024, Math.min(SUMMARY_OUTPUT, o.window - estimateMessages(asked) - estimate(o.system))) : SUMMARY_OUTPUT;
+  const offered: ToolSet = Object.fromEntries(Object.entries(o.tools).map(([name, { execute: _execute, ...tool }]) => [name, tool]));
   // Failed, its provider's error is its caller's (the reply's, or a summary begun ahead given up): not the SDK's "No output", nor logged.
-  const write = async (messages: ModelMessage[]) => {
+  const write = async (messages: ModelMessage[], barred = false) => {
     const failed: { error?: Error } = {};
-    const result = streamText({ model: o.model, system: o.system, messages, tools: o.tools, toolChoice: "none", maxOutputTokens: room, abortSignal: o.signal, onError: ({ error }) => void (failed.error ??= error instanceof Error ? error : new Error(String(error))) });
+    const result = streamText({ model: o.model, system: o.system, messages, tools: offered, ...(barred && { toolChoice: "none" as const }), providerOptions: SUMMARY, maxOutputTokens: room, abortSignal: o.signal, onError: ({ error }) => void (failed.error ??= error instanceof Error ? error : new Error(String(error))) });
     try {
       return (await result.text).trim();
     } catch (error) {
@@ -224,8 +229,9 @@ export async function summarize(o: { model: LanguageModel; system: string; tools
   };
   const summary = await write(asked);
   if (summary.split("\n").some((line) => HEADINGS.includes(line.trim()))) return summary;
-  // Once more, told so, if it didn't fill in the template.
-  return (await write([...asked, { role: "assistant", content: summary }, { role: "user", content: NUDGE }])) || summary;
+  // Once more, told so, if it didn't fill in the template (or only called a tool: that call isn't sent back).
+  const again = await write([...asked, ...(summary ? [{ role: "assistant" as const, content: summary }] : []), { role: "user", content: NUDGE }]);
+  return again || summary || (await write(asked, true));
 }
 
 const isCompaction = (data: unknown): data is Compaction => typeof data === "object" && data !== null && "summary" in data && typeof data.summary === "string" && "kept" in data && typeof data.kept === "number";
@@ -251,12 +257,16 @@ export async function fromLatest(history: UIMessage[], tools: ToolSet) {
   return { compaction, after, messages: compaction ? [checkpointMessage(compaction), ...converted] : converted };
 }
 
-/** The user's /compact: the chat compacted now, as near its model's window as it can be. */
-export async function compactNow(o: { model: LanguageModel; system: string; history: UIMessage[]; window: number | null }): Promise<Compaction> {
-  const { compaction, messages } = await fromLatest(o.history, {});
+/**
+ * The chat compacted now, as near its model's window as it can be: the user's /compact; or, sent with its replies' tools (as
+ * their requests start, so it reads the chat from the prompt cache), one left idle (compactor.ts's compactIdle).
+ */
+export async function compactNow(o: { model: LanguageModel; system: string; tools?: ToolSet; history: UIMessage[]; window: number | null }): Promise<Compaction> {
+  const tools = o.tools ?? {};
+  const { compaction, messages } = await fromLatest(o.history, tools);
   if (!hasHistory(messages)) throw new Error("Nothing to compact yet.");
   const window = o.window ?? UNKNOWN_WINDOW;
   const budget = Math.max(ceiling(window), summaryRoom(window));
-  const summary = await summarize({ ...o, tools: {}, messages, update: compaction !== null, budget, asText: false, signal: new AbortController().signal });
+  const summary = await summarize({ ...o, tools, messages, update: compaction !== null, budget, asText: false, signal: new AbortController().signal });
   return { summary, recent: recentText(messages.slice(compaction ? 1 : 0), !!compaction?.recent), kept: 0 };
 }

@@ -27,18 +27,17 @@ export interface AgentTab {
   menu?: MenuEntry[] | undefined;
   /** Its branch's lines since it left its base, committed or not (its Changes tab's All): at its end, while there are any. */
   lines?: Lines | undefined;
+  /** As it's reached (pointed at, or by the keyboard): what picking it shows read (its column's changes: whenChangesRead). */
+  read?: (() => void) | undefined;
 }
 
 type Lines = { added: number; removed: number };
 
 export const agentTabValue = (key: string) => `agent:${key}`;
 
-/** A task's Past Reviews' tab (docs/design.md, Past Reviews). */
-export const PAST_REVIEWS = "past-reviews";
-
 /**
- * A reviewer's icon (docs/design.md, A task; a PR review's too): a magnifier, checked once it passed the work, crossed once it
- * failed it, turning while it reviews; a PR review's slashed once it's canceled (a newer commit came).
+ * A PR review's verdict (Running, a bot's Runs): a magnifier, checked once it passed the commit, crossed once it failed it,
+ * turning while it reviews, slashed once it's canceled (a newer commit came).
  */
 const VERDICTS: Record<Review["state"], [LucideIcon, string?]> = { none: [Search], running: [LoaderCircle], passed: [SearchCheck, "Passed"], failed: [SearchX, "Failed"], canceled: [SearchSlash, "Canceled"] };
 export function reviewerIcon(review: Review | undefined) {
@@ -49,13 +48,15 @@ export function reviewerIcon(review: Review | undefined) {
 
 /**
  * Across the chat's header: the chat's tab, for its mode (Swarm Manager, whatever its mode, over a chat of the app's: `manager`);
- * over a task (docs/design.md, A task), its agents' tabs, then Past Reviews (with any: `onPastReviews`), then + for another (⌘T).
+ * over a task (docs/design.md, A task), its agents' tabs, then + for another (⌘T).
  */
-export function MainTabs({ mode, view, manager = false, menu, lines, onChange, onClose, agents = [], onPastReviews, onAddAgent }: {
+export function MainTabs({ mode, view, manager = false, menu, lines, read, onChange, onClose, agents = [], onAddAgent }: {
   mode: MainView;
   /** The chat's own lines (its branch's, AgentTab's), on its tab. */
   lines?: Lines | undefined;
-  /** The tab shown: the chat's, an agent's (`agentTabValue`), or Past Reviews (PAST_REVIEWS). */
+  /** As its tab's reached (AgentTab's). */
+  read?: (() => void) | undefined;
+  /** The tab shown: the chat's, or an agent's (`agentTabValue`). */
   view: string;
   manager?: boolean;
   menu?: MenuEntry[] | undefined;
@@ -63,32 +64,20 @@ export function MainTabs({ mode, view, manager = false, menu, lines, onChange, o
   /** Its own tab's × (a task's Swarm Manager's: archive the task, asked first). */
   onClose?: (() => void) | undefined;
   agents?: AgentTab[] | undefined;
-  onPastReviews?: (() => void) | undefined;
   onAddAgent?: (() => void) | undefined;
 }) {
   const list = useRef<HTMLDivElement>(null);
   const scrollbar = useTabScrollbar(list);
   useShownTabInView(list, view);
   const tabs: (AgentTab & { value: string })[] = [
-    { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Swarm Manager", onPick: () => onChange(mode), menu, lines, ...(onClose && { onClose }) },
+    { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Swarm Manager", onPick: () => onChange(mode), menu, lines, read, ...(onClose && { onClose }) },
     ...agents.map((agent) => ({ ...agent, value: agentTabValue(agent.key) })),
-    ...(onPastReviews ? [{ key: PAST_REVIEWS, value: PAST_REVIEWS, label: "Past Reviews", onPick: onPastReviews }] : []),
   ];
   return (
     <Tabs.Root className="main-tabs" value={view} activationMode="manual" onValueChange={(value) => tabs.find((t) => t.value === value)?.onPick()}>
-      <Tabs.List ref={list} className="main-tab-list" aria-label="The chat, as a spec or a conversation, its agents, or its past reviews" {...scrollbar.events}>
-        {tabs.map(({ key, value, label, onPick, onClose, menu: entries, lines: counts }) => {
-          const tab = (
-            <TabItem
-              key={key}
-              value={value}
-              label={label}
-              selected={value === view}
-              onPick={onPick}
-              onClose={onClose}
-              lines={counts}
-            />
-          );
+      <Tabs.List ref={list} className="main-tab-list" aria-label="The chat, as a spec or a conversation, or its agents" {...scrollbar.events}>
+        {tabs.map(({ key, value, label, onPick, onClose, menu: entries, lines: counts, read: reach }) => {
+          const tab = <TabItem key={key} value={value} label={label} selected={value === view} onPick={onPick} onClose={onClose} lines={counts} onPointerEnter={reach} onFocus={reach} />;
           return entries ? <RightClickMenu key={key} entries={entries}>{tab}</RightClickMenu> : tab;
         })}
         {onAddAgent && (
@@ -106,7 +95,7 @@ interface TabItemProps extends HTMLAttributes<HTMLDivElement> {
   ref?: Ref<HTMLDivElement>;
   value: string;
   label: string;
-  /** Before its words (a bot's page's tabs': Instructions, Runs). */
+  /** Before its words: an icon (`.tab-icon`). */
   icon?: ReactNode;
   selected: boolean;
   onPick: () => void;

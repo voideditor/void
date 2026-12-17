@@ -9,6 +9,7 @@ import { ProviderIcon } from "./ProviderIcon";
 import { aiSettingsKey, queryClient, setEffort, setFast, useAiSettings } from "./queries";
 import { Tip } from "./Tip";
 import { useInstantSub } from "./RightClickMenu";
+import { reachLink } from "./settingsLinks";
 
 const EFFORT_NAMES: Record<Effort, string> = { none: "None", low: "Low", medium: "Medium", high: "High", xhigh: "Extra", max: "Max" };
 
@@ -44,6 +45,15 @@ function openedOn(groups: Groups, model: ModelOption): string | null {
   return there(model.provider) ? model.provider : null;
 }
 
+/**
+ * The provider whose models show (null: every one's, All providers), and theirs. With one provider, no All providers (it'd
+ * list the same): that one's, whatever was clicked last (All providers, kept, back with a second).
+ */
+function showing(groups: Groups, filter: string | null): { on: string | null; shown: Groups } {
+  const on = groups.length > 1 ? filter : (groups[0]?.provider.id ?? null);
+  return { on, shown: on ? groups.filter((g) => g.provider.id === on) : groups };
+}
+
 interface ModelPickerProps {
   /** A chat's own model; the default model when unset. */
   value?: string | undefined;
@@ -53,10 +63,11 @@ interface ModelPickerProps {
 
 /**
  * The model replies come from, in a composer (a chat's own, `value`; else the default), by provider (searched, with many),
- * the one picked by its background; its providers' icons in a card floating at the menu's left (All providers first), one clicked
- * its models alone (its search searches them), the one clicked last's as it opens (till one is, the picked model's
- * provider's); a name cut short, said whole in a tooltip; under them, what that model can be told, disabled where it can't:
- * how hard it thinks (Effort, a menu of its levels) and its fast mode. With no provider yet, a way to Settings instead.
+ * the one picked by its background; its providers' icons in a card floating at the menu's left (All providers first, with
+ * two or more), one clicked its models alone (its search searches them), the one clicked last's as it opens (till one is,
+ * the picked model's provider's); a name cut short, said whole in a tooltip; under them, what that model can be told,
+ * disabled where it can't: how hard it thinks (Effort, a menu of its levels) and its fast mode. With no provider yet, a way
+ * to Settings instead.
  */
 export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProps) {
   const settings = useAiSettings();
@@ -76,7 +87,7 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
   const model = settings.models.find((m) => m.id === value) ?? settings.models.find((m) => m.id === settings.model) ?? settings.models.at(0);
   if (!model) {
     return (
-      <button type="button" className="pill" onClick={onOpenSettings}>
+      <button type="button" className="pill" onClick={onOpenSettings} onPointerEnter={reachLink} onFocus={reachLink}>
         <Plug size={14} />
         <span className="pill-label">Add provider</span>
       </button>
@@ -84,7 +95,7 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
   }
   const levels = model.efforts.length > 1;
   const groups = settings.providers.map((provider) => ({ provider, models: settings.models.filter((m) => m.provider === provider.id) })).filter((g) => g.models.length > 0);
-  const shown = filter ? groups.filter((g) => g.provider.id === filter) : groups;
+  const { on, shown } = showing(groups, filter);
   // Read again as it opens: an agent's models' levels are learned as they're used. It opens on the provider clicked last
   // (openedOn), lined up with its pill's right edge (the pill's at the box's right).
   const onOpenChange = (next: boolean) => {
@@ -111,7 +122,7 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
           {/* Always, with one provider too: its + (Add provider) is there whatever's connected. */}
           <ProviderRail
             groups={groups}
-            filter={filter}
+            filter={on}
             onFilter={setFilter}
             onAdd={() => {
               setOpen(false);
@@ -133,9 +144,9 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
 }
 
 /**
- * The providers' icons, a card floating at the menu's left (`.model-menu-rail`): one clicked, its models alone, its icon's
- * button on (clicked again, still: All providers shows every one's), and kept, for the menu to open on next; last, +
- * (AddProvider).
+ * The providers' icons, a card floating at the menu's left (`.model-menu-rail`): All providers first, with two or more; one
+ * clicked, its models alone, its icon's button on (clicked again, still: All providers shows every one's), and kept, for the
+ * menu to open on next; last, + (AddProvider).
  */
 function ProviderRail({ groups, filter, onFilter, onAdd }: { groups: Groups; filter: string | null; onFilter: (id: string | null) => void; onAdd: () => void }) {
   const click = (id: string | null) => {
@@ -144,11 +155,13 @@ function ProviderRail({ groups, filter, onFilter, onAdd }: { groups: Groups; fil
   };
   return (
     <div className="model-menu-rail" role="group" aria-label="Providers">
-      <Tip label="All providers" side="left">
-        <button type="button" className={clsx("icon-button small", filter === null && "on")} aria-label="All providers" aria-pressed={filter === null} onClick={() => click(null)}>
-          <LayoutGrid size={14} />
-        </button>
-      </Tip>
+      {groups.length > 1 && (
+        <Tip label="All providers" side="left">
+          <button type="button" className={clsx("icon-button small", filter === null && "on")} aria-label="All providers" aria-pressed={filter === null} onClick={() => click(null)}>
+            <LayoutGrid size={14} />
+          </button>
+        </Tip>
+      )}
       {groups.map(({ provider }) => (
         <Tip key={provider.id} label={provider.name} side="left">
           <button
@@ -169,14 +182,14 @@ function ProviderRail({ groups, filter, onFilter, onAdd }: { groups: Groups; fil
 
 /**
  * The providers' +: clicked, says what it's for, a menu of one at its left, level with it, Add provider, which shuts the model menu and opens
- * Settings on Providers (`onAdd`), where one's added.
+ * Settings on Providers (`onAdd`), where one's added: Settings read as the + is reached (reachLink), so it opens whole.
  */
 function AddProvider({ onAdd }: { onAdd: () => void }) {
   const bounds = usePopupBounds();
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <button type="button" className="icon-button small" aria-label="Add provider">
+        <button type="button" className="icon-button small" aria-label="Add provider" onPointerEnter={reachLink} onFocus={reachLink}>
           <Plus size={14} />
         </button>
       </DropdownMenu.Trigger>

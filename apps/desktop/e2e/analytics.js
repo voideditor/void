@@ -4,9 +4,9 @@
 // account), the account's person ($identify: its email, and the install's ID merged in), then the rest by the account's ID:
 // getting started done, a project added, a spec made in a new worktree, its reply, an item sent to it, a pane chosen from a
 // new tab; each with the app's version, the system and the chip. None says what was typed, a name or a
-// path, and only $identify the email. A pane that isn't one is sent nowhere. Settings › Configurations › Share analytics,
-// on till it's turned off, then sends nothing more, then or the next time the app opens (not even app_opened); on again,
-// it does, and an install opened before sends first_open false.
+// path, and only $identify the email. A pane that isn't one is sent nowhere. Settings › Toggles › Analytics, Share
+// till it's set to Don’t share, then sends nothing more, then or the next time the app opens (not even app_opened); at
+// Share again, it does, and an install opened before sends first_open false.
 // Usage: node e2e/analytics.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -19,7 +19,7 @@ const zlib = require("node:zlib");
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "analytics");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
 const HOME = path.join(WORK, "home");
@@ -49,7 +49,7 @@ async function until(fn, ms = 10000) {
   while (Date.now() < end) {
     got = await fn();
     if (got) return got;
-    await sleep(100);
+    await sleep(25);
   }
   return got;
 }
@@ -118,13 +118,19 @@ const pastConnections = async (page) => {
   for (let i = 0; i < 50 && (await ticked.count()) > 0; i++) await ticked.first().click();
   await step.getByRole("button", { name: "Continue", exact: true }).click();
 };
-const openConfigurations = async (page) => {
+const openToggles = async (page) => {
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".page.settings").waitFor();
-  await page.locator(".settings-nav").getByRole("button", { name: "Configurations", exact: true }).click();
-  const row = page.locator(".setting-switch", { hasText: "Share analytics" });
-  await row.waitFor();
-  return row.getByRole("switch");
+  await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
+  const picker = page.locator('.page.settings button.pill[aria-label="Analytics"]');
+  await picker.waitFor();
+  return {
+    shown: () => picker.locator(".pill-label").innerText(),
+    pick: async (name) => {
+      await picker.click();
+      await page.getByRole("option", { name, exact: true }).click();
+    },
+  };
 };
 
 (async () => {
@@ -207,17 +213,17 @@ const openConfigurations = async (page) => {
     check(leaks.length === 0 && emailed.length === 0, "nothing typed, no name or path in anything sent, and the email only on the account's person", { leaks, emailed });
   }
 
-  // ---- Share analytics, turned off: nothing more, then or the next time
+  // ---- Analytics, set to Don’t share: nothing more, then or the next time
   {
     const before = events.length;
     const { app, page, logs } = await launch();
     await page.waitForSelector(".sidebar");
-    const toggle = await openConfigurations(page);
-    check((await toggle.getAttribute("aria-checked")) === "true", "Settings › Configurations › Share analytics, on");
+    const analytics = await openToggles(page);
+    check((await analytics.shown()) === "Share", "Settings › Toggles › Analytics, at Share");
     await shot(app, "sharing-on");
-    await toggle.click();
+    await analytics.pick("Don’t share");
     await until(() => saved().privacy === true);
-    check(saved().privacy === true && saved().id === id, "turned off, it's kept (the same ID)", saved());
+    check(saved().privacy === true && saved().id === id, "set to Don’t share, it's kept (the same ID)", saved());
     await until(() => events.length > before, 5000);
     await shot(app, "sharing-off");
     // What was sent before it was turned off is there: this run's app_opened, signed in from the start.
@@ -241,19 +247,19 @@ const openConfigurations = async (page) => {
     const { app, page, logs } = await launch();
     await page.waitForSelector(".sidebar");
     await sleep(500);
-    const toggle = await openConfigurations(page);
-    check((await toggle.getAttribute("aria-checked")) === "false", "opened again, it's still off");
+    const analytics = await openToggles(page);
+    check((await analytics.shown()) === "Don’t share", "opened again, it's still at Don’t share");
     await page.evaluate(() => window.api.trackPane("terminal"));
     await sleep(300);
-    // On again: it sends from then on.
-    await toggle.click();
+    // At Share again: it sends from then on.
+    await analytics.pick("Share");
     await until(() => saved().privacy === false);
     await page.evaluate(() => window.api.trackPane("browser"));
     check(logs.length === 0, "no errors", logs);
     await app.close();
     check(
       JSON.stringify(events.slice(at).map((e) => [e.event, e.properties.pane ?? null, e.distinct_id === user])) === JSON.stringify([["$identify", null, true], ["pane_opened", "browser", true]]),
-      "opened with it off: no app_opened, nor a pane; turned on, the next pane's sent, the account's",
+      "opened at Don’t share: no app_opened, nor a pane; at Share again, the next pane's sent, the account's",
       events.slice(at).map((e) => [e.event, e.properties.pane ?? null, e.distinct_id]),
     );
   }

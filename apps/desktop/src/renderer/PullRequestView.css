@@ -170,6 +170,8 @@
   overflow: visible;
 }
 
+/* Over its files while comments wait to be sent: how many, and Submit review; on the page with a line under it, as the
+   Changes pane's bar is (no strip of a gray of its own). */
 .pr-review-bar {
   display: flex;
   align-items: center;
@@ -177,7 +179,6 @@
   gap: 8px;
   padding: 7px 12px;
   border-bottom: 1px solid var(--border);
-  background: var(--bubble);
 }
 
 .pr-pending-count {

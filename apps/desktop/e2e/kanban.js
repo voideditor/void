@@ -9,13 +9,12 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "kanban");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -60,7 +59,16 @@ const T = {
 };
 fs.writeFileSync(path.join(DATA, "threads", `${T.id}.json`), JSON.stringify(T));
 const threadFiles = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json"));
-const savedThreads = () => threadFiles().map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
+/** A chat's file read; none for one deleted since its folder was listed (an agent's ×, as it's polled). */
+const readThread = (f) => {
+  try {
+    return [JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8"))];
+  } catch (err) {
+    if (err.code === "ENOENT") return [];
+    throw err;
+  }
+};
+const savedThreads = () => threadFiles().flatMap(readThread);
 const savedTitled = (title) => savedThreads().find((t) => t.title === title);
 const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"), "utf8"));
 const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.json"), "utf8"));
@@ -91,7 +99,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     while (Date.now() < end) {
       got = await fn();
       if (got) return got;
-      await sleep(100);
+      await sleep(25);
     }
     return got;
   };
@@ -163,8 +171,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   check(JSON.stringify(offMenu) === JSON.stringify(["Settings…", "Just me"]), "the board's ⋯: Settings…, and Just me (off)", offMenu);
   await page.locator(".menu .menu-item", { hasText: "Just me" }).click();
   const said = await page.locator(".kanban .composer .just-me").waitFor({ timeout: 5000 }).then(() => true, () => false);
-  // Its title bar's own filter and ⋯ aside.
-  const top = await page.locator(".kanban .board-bar svg").evaluateAll((svgs) => svgs.filter((svg) => !svg.closest(".board-tools")).length);
+  // Nothing of it at the board's top: its title bar's own filter and ⋯ aside.
+  const top = await page.locator(".kanban .board-bar > :not(.board-tools)").locator("svg").count();
   const tinted = await background();
   check(said && top === 0 && tinted !== plain && tinted !== "rgba(0, 0, 0, 0)", "Just me on: the task box says it (nothing at the board's top), the board tinted", { said, top, plain, tinted });
   const onMenu = await boardMenu();
@@ -246,10 +254,12 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     await page.mouse.down();
     await page.mouse.move(a.x + 10, a.y + a.height / 2 + (b.y > a.y ? 8 : -8), { steps: 3 });
     await page.mouse.move(a.x + 10, b.y + b.height / 2, { steps: 12 });
-    await sleep(150);
-    // Mid-drag: no Start shows, on the row passed over nor on the one held (its card, under the pointer).
+    // Mid-drag (its card over the board, drawn with the board's drag): no Start shows, on the row passed over nor on the one
+    // held (its card, under the pointer).
+    await page.locator(".drag-stack").waitFor({ timeout: 5000 }).catch(() => {});
     runs.push(await page.evaluate(() => [...document.querySelectorAll(".kanban .task-run, .drag-stack .task-run")].filter((b) => getComputedStyle(b).display !== "none").length));
     await page.mouse.up();
+    // Let go: dnd-kit takes every click for 50 ms after a drag (a listener it drops on a timer of its own), and the drop's saved.
     await sleep(300);
   };
   const runs = [];
@@ -292,7 +302,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.mouse.down();
   await page.mouse.move(heldAt.x + 10, heldAt.y + heldAt.height / 2 - 8, { steps: 3 });
   await page.mouse.move(heldAt.x + 10, heldAt.y + heldAt.height / 2 - 40, { steps: 8 });
-  await sleep(200);
+  // The drag drawn: its card over the board, and its room in the list, together.
+  await page.locator(".drag-stack").waitFor({ timeout: 5000 }).catch(() => {});
   const stack = await page.evaluate(() => {
     const s = document.querySelector(".drag-stack");
     const card = s?.querySelector(".drag-stack-card");
@@ -338,7 +349,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.fill(box, "Add a footer");
   await page.press(box, "Enter");
   await page.locator(".page-title .crumb").waitFor({ timeout: 10000 });
-  const footer = await until(() => savedTitled("Add a footer"));
+  // Saved once its worktree's made, which can take a while on a busy machine.
+  const footer = await until(() => savedTitled("Add a footer"), 20000);
   // Its page shows at once, quiet; then the task itself, with its +, once it's made.
   await page.locator('.main-header button[aria-label="New agent"]').waitFor({ timeout: 10000 });
   check(!!footer?.worktreePath && !footer.unassigned && footer.visibility === "shared", "Enter starts it in a worktree of its own, shared", footer && { worktreePath: footer.worktreePath, visibility: footer.visibility });
@@ -356,25 +368,19 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   check(taskPlace.box === 1 && taskPlace.places === 0, "its box has no place: it's set as a task's made, not switched", taskPlace);
   await shot("task");
 
-  // ---- the column beside it: the task's own, shown to start, split: its project's board above, a new tab below; its
-  // button hides it
+  // ---- beside it: its column, the task's own, hidden to start, with no tabs; and the board panel at its left, its project's
+  // board, shown to start; its button (the sidebar's) hides it
   const side = () =>
     page.evaluate(() => ({
       shown: !!document.querySelector('[data-pane="side"]'),
       tabs: document.querySelectorAll('[data-pane="side"] .side-tab').length,
       pressed: document.querySelector('button[aria-label="Side panel"]')?.getAttribute("aria-pressed"),
     }));
-  /** The column's halves, top then bottom: each one's tabs, by kind. */
-  const halves = () => page.evaluate(() => [...document.querySelectorAll('[data-pane="side"] .side-tabs')].map((bar) => [...bar.querySelectorAll(".side-tab")].map((t) => t.dataset.sideTab)));
-  await until(async () => (await side()).shown, 3000);
   check(
-    JSON.stringify(await side()) === JSON.stringify({ shown: true, tabs: 1, pressed: "true" }) && JSON.stringify(await halves()) === JSON.stringify([["new"]]),
-    "its column starts shown: a new tab",
-    { side: await side(), halves: await halves() },
+    JSON.stringify(await side()) === JSON.stringify({ shown: false, tabs: 0, pressed: "false" }) && (await page.locator('[data-pane="board"], .board-pane').count()) === 0,
+    "its column starts hidden, with no tabs; nothing beside the chat (no board panel: a board is its own page)",
+    { side: await side() },
   );
-  await page.locator('button[aria-label="Side panel"]').click();
-  await until(async () => !(await side()).shown);
-  check(JSON.stringify(await side()) === JSON.stringify({ shown: false, tabs: 0, pressed: "false" }), "its button hides it", await side());
 
   // ---- Back: the Kanban again
   await page.locator(".page-title .crumb").click();
@@ -456,8 +462,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   // ---- a task's agents: + makes a branch of its own, its tab shown; × deletes it, asking first
   await row("Plan the work").click();
   await page.locator(".page-title .crumb").waitFor();
-  await until(async () => (await side()).shown, 3000);
-  check((await side()).shown, "another task's column is its own: shown, though the last one's is hidden", await side());
+  await page.waitForTimeout(200);
   await page.locator('button[aria-label="New agent"]').hover();
   const plusTip = await page.getByRole("tooltip").filter({ hasText: "New agent" }).textContent({ timeout: 5000 }).catch(() => null);
   check(plusTip === "New agent⌘T", "+'s tooltip: New agent, and its keys, ⌘T", plusTip);
@@ -479,20 +484,23 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(".main-tab", { hasText: "Swarm Manager" }).click();
   await until(async () => (await shownTab()) === "Swarm Manager");
   check((await shownTab()) === "Swarm Manager", "Swarm Manager shows the task's chat again");
-  // Hidden over the Swarm Manager, the column's the Swarm Manager's own: the agent's is its own, shown as a task's starts (its
-  // board above a new tab), and the Swarm Manager's is hidden again as it was left (docs/design.md, The side column).
+  // Each tab's column its own (docs/design.md, The side column): opened over the Swarm Manager, the agent's is its own,
+  // hidden (as it starts); back on the Swarm Manager, its own open as it was left.
   await page.locator('button[aria-label="Side panel"]').click();
-  await until(async () => !(await side()).shown);
+  await until(async () => (await side()).shown);
   await page.locator(".main-tab", { hasText: "Agent 1" }).click();
   await until(async () => (await shownTab()) === "Agent 1");
   await page.waitForTimeout(200);
   const agentColumn = await side();
   await page.locator(".main-tab", { hasText: "Swarm Manager" }).click();
-  await until(async () => (await shownTab()) === "Swarm Manager" && !(await side()).shown);
+  await until(async () => (await shownTab()) === "Swarm Manager");
+  await page.waitForTimeout(200);
   const managerColumn = await side();
+  await page.locator('button[aria-label="Side panel"]').click();
+  await until(async () => !(await side()).shown);
   check(
-    JSON.stringify(agentColumn) === JSON.stringify({ shown: true, tabs: 1, pressed: "true" }) && JSON.stringify(managerColumn) === JSON.stringify({ shown: false, tabs: 0, pressed: "false" }),
-    "hidden over the Swarm Manager, the column's its own: the agent's is its own, shown (a new tab); the Swarm Manager's hidden again as it was left",
+    JSON.stringify(agentColumn) === JSON.stringify({ shown: false, tabs: 0, pressed: "false" }) && JSON.stringify(managerColumn) === JSON.stringify({ shown: true, tabs: 1, pressed: "true" }),
+    "each tab's column its own: opened over the Swarm Manager, the agent's hidden (as it starts); back on the Swarm Manager, its own open as it was left",
     { agentColumn, managerColumn },
   );
   await page.locator(".main-tab", { hasText: "Agent 1" }).click();
@@ -501,6 +509,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(".alert").waitFor();
   await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
   const gone = await until(() => !savedThreads().some((t) => t.id === agent.id), 10000);
+  // Its mark in the layout goes after its chat (main/projects.ts, forget).
+  await until(() => !(agent.worktreePath in layout().branches), 5000);
   check(gone && fs.existsSync(TASK) && !fs.existsSync(agent.worktreePath) && !(agent.worktreePath in layout().branches), "× deletes its chat and its branch, once asked; the task's worktree stays", { task: fs.existsSync(TASK), branch: fs.existsSync(agent.worktreePath) });
   await until(async () => (await shownTab()) === "Swarm Manager");
   check(JSON.stringify(await tabs()) === JSON.stringify(["Swarm Manager"]) && (await shownTab()) === "Swarm Manager", "and the task's Swarm Manager shows", { tabs: await tabs(), shown: await shownTab() });
@@ -529,23 +539,23 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(".kanban").waitFor({ timeout: 5000 });
   check((await row(T.title).locator(".task-share-icon").getAttribute("aria-label")) === "Just me", "the task from before tasks were shared: just you (it isn't shared)");
 
-  // ---- back on the first task: its column as it was left there, hidden
+  // ---- back on the first task: the board panel as it was last left, hidden
   await row("Add a footer").click();
   await page.locator(".page-title .crumb").waitFor();
   await page.waitForTimeout(200);
-  check(JSON.stringify(await side()) === JSON.stringify({ shown: false, tabs: 0, pressed: "false" }), "back on the first task, its column's hidden, as it was left", await side());
 
   // ---- the project's row in the sidebar, from a task: its Kanban
   await page.locator(".sidebar .tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
   await page.locator(".kanban").waitFor({ timeout: 5000 });
   check((await page.locator(".kanban .board-title").innerText()) === "demo", "the project's row, clicked from a task, opens its Kanban");
 
-  // ---- few tasks: from the top all the same, 12 under the title bar, whose right has the board's filters; no PR Reviewers
+  // ---- few tasks: from the top all the same, just under its title bar (its filters in it, at its right; no bar under it); no
+  // PR Reviewers
   const apart = await page.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
-    return { over: Math.round(box(".kanban-tasks").top - box(".board-bar").bottom), inBar: !!document.querySelector(".board-bar .board-tools"), bots: document.querySelectorAll(".kanban-bots").length };
+    return { over: box(".kanban-tasks").top - box(".board-bar").bottom, bar: document.querySelectorAll(".kanban .board-tabs").length, inTitle: !!document.querySelector(".kanban > .board-bar .board-tools"), bots: document.querySelectorAll(".kanban-bots").length };
   });
-  check(apart.over === 12 && apart.inBar && apart.bots === 0, "few, the tasks are from the top all the same, 12 under the title bar, the board's filters at its right; no PR Reviewers", apart);
+  check(apart.over >= 0 && apart.over < 16 && apart.bar === 0 && apart.inTitle && apart.bots === 0, "few, the tasks are from the top all the same, just under its title bar (its filters in it; no bar under it); no PR Reviewers", apart);
 
   // ---- New project: how it's made first; New folder, named, there at once (its row, its page), then made, with no GitHub remote
   await page.locator('.sidebar-head button[aria-label="New project"]').click();

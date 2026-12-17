@@ -1,4 +1,8 @@
+import path from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { z } from "zod";
+import type { SignInWay } from "../../shared/types";
+import { signal as kill, spawnChild } from "../children";
 
 /**
  * Coding agents run as the user's own programs, signed in as the user is in them (Claude Code, Codex, ACP agents). A reply
@@ -77,6 +81,12 @@ export interface AgentTurn {
   emit: (event: AgentEvent) => void;
   signal: AbortSignal;
   env: Record<string, string>;
+  /**
+   * Given `take` by its run where the agent takes the user's words mid-turn (Claude Code): they go into its turn as its next
+   * model call begins, `take` resolving once they're on their way (false: the turn ended first). Where it isn't, what the user
+   * sends waits for the turn's end.
+   */
+  steerable?: (take: (text: string) => Promise<boolean>) => void;
 }
 
 /**
@@ -91,18 +101,79 @@ export type Levels = Pick<AgentModel, "efforts" | "defaultEffort">;
 export const Found = z.object({ path: z.string(), how: z.string(), args: z.array(z.string()).optional() });
 export type Found = z.infer<typeof Found>;
 
+/** An agent's own sign-in, run by the app as the user would run it (Settings › Providers' Sign in). */
+export interface SignIn {
+  env: Record<string, string>;
+  signal: AbortSignal;
+  /** Says it's gone on in the browser, or in the terminal it's run in (`terminal`). */
+  going: (way: SignInWay) => void;
+  /** A page, opened in the browser. */
+  open: (url: string) => Promise<void>;
+  /**
+   * `file args`, run in a terminal Settings shows, for the user to sign in in: its exit code. `done` is asked every few seconds
+   * while it runs: true ends it (signed in, while what was run is still open, as an agent's own app is).
+   */
+  terminal: (run: { file: string; args: string[]; env: Record<string, string>; done: () => Promise<boolean> }) => Promise<number>;
+}
+
 export interface Agent {
   /** Its provider's ID: "claude-code", "codex", "gemini-cli", … */
   id: string;
   name: string;
-  /** How to sign in, for when it isn't found. */
-  signIn: string;
+  /** Marked Recommended where it's offered (Settings › Providers' list): Claude Code and Codex. */
+  recommended?: true;
+  /** Its own sign-in: resolves once it's done; rejects with an Error whose message is for the user, or an AbortError, stopped. */
+  signIn: (signIn: SignIn) => Promise<void>;
   find: (env: Record<string, string>) => Promise<Found | null>;
   /** Its default first. */
   models: (found: Found, env: Record<string, string>) => Promise<AgentModel[]>;
   /** Rejects with an Error whose message is for the user. */
   run: (found: Found, turn: AgentTurn) => Promise<void>;
 }
+
+/** Checks' stand-in agents (VOID_AGENT_BIN, with --mock-ai): each agent's program looked for there alone, never the real one. */
+const STAND_INS = process.argv.includes("--mock-ai") ? process.env.VOID_AGENT_BIN || null : null;
+export const standIns = (programs: string[]): string[] | null => (STAND_INS ? programs.map((program) => path.join(STAND_INS, program)) : null);
+
+export const stopped = () => new DOMException("Signing in was stopped.", "AbortError");
+/** Its program isn't on this computer: there's nothing to sign in with. */
+export const notHere = (name: string) => new Error(`${name} isn't on this computer. Install it, then sign in.`);
+/** Signed out, found as a reply's run: where to sign in again (its popup links there: shared/settingsWords.ts). */
+export { signInAgain } from "../../shared/settingsWords";
+/** A sign-in that ended without signing in, and its last words (`said`), if any. */
+export const notSignedIn = (name: string, said = "") => new Error(`${name}'s sign-in didn't finish${said ? `: ${said}` : "."}`);
+
+/** The last line a program printed, its colors taken out. */
+export const lastLine = (said: string) => stripVTControlCharacters(said).trim().split("\n").at(-1)?.trim() ?? "";
+
+/**
+ * A program's own sign-in, run without a terminal, as it opens the browser itself and waits for its page (Claude Code's
+ * `claude auth login`): done once it exits 0. Stopped, it's ended.
+ */
+export function runSignIn(name: string, file: string, args: string[], { env, signal }: Pick<SignIn, "env" | "signal">): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(stopped());
+    const child = spawnChild(file, args, { env, stdio: ["ignore", "pipe", "pipe"] });
+    let said = "";
+    const hear = (chunk: Buffer) => void (said = (said + chunk.toString()).slice(-SAID_KEPT));
+    child.stdout?.on("data", hear);
+    child.stderr?.on("data", hear);
+    const stop = () => kill(child.pid, true);
+    signal.addEventListener("abort", stop, { once: true });
+    child.once("error", (error) => {
+      signal.removeEventListener("abort", stop);
+      reject("code" in error && error.code === "ENOENT" ? notHere(name) : error);
+    });
+    child.once("close", (status) => {
+      signal.removeEventListener("abort", stop);
+      if (signal.aborted) reject(stopped());
+      else if (status === 0) resolve();
+      else reject(notSignedIn(name, lastLine(said)));
+    });
+  });
+}
+
+const SAID_KEPT = 4000;
 
 /** The user's environment less the variables starting with any of `drop`: those that would sign the agent in another way. */
 export function agentEnv(env: Record<string, string>, drop: string[]): Record<string, string> {

@@ -1,11 +1,11 @@
 import type { UIMessage } from "ai";
 import { taskStatus } from "../shared/kanban";
-import { isSideChat, type Team, type Thread, type WorktreeStatus } from "../shared/types";
+import { isAside, isHiddenChat, type Team, type Thread, type WorktreeStatus } from "../shared/types";
 import { ok, type Cloud } from "./account";
+import { runningSubagents } from "./backgroundChats";
 import { exec } from "./children";
 import { store } from "./data";
 import { pendingRequests } from "./requests";
-import { runningSubagents } from "./tasks";
 
 // This computer's shared tasks, sent to their teams as they change (cloud.ts follows the team's): each task, its chats and their
 // messages, only what's changed since it was last sent.
@@ -96,8 +96,8 @@ export function forgetSent(all: boolean): void {
 async function sharedTasks() {
   const [threads, { branches }, projects] = await Promise.all([store.threads(), store.layout(), gitHubProjects()]);
   return projects.flatMap(({ project, repo }) => {
-    // A side chat is no task's, nor any of its chats (docs/design.md, A side chat).
-    const open = threads.filter((t) => t.projectId === project.id && !t.archivedAt && !isSideChat(t));
+    // A side chat is no task's, nor any of its chats (docs/design.md, A side chat); nor is a PR review's, or a reviewer agent's from before.
+    const open = threads.filter((t) => t.projectId === project.id && !t.archivedAt && !isAside(t) && !isHiddenChat(t));
     const first = (worktree: string) => open.filter((t) => t.worktreePath === worktree).sort((a, b) => a.createdAt - b.createdAt).at(0);
     // A task's first chat: alone without a worktree (Unassigned), else the oldest in a worktree that isn't a branch; its
     // agents, its branches' first chats.
@@ -198,12 +198,20 @@ function statusOf(deps: Deps, projectId: string): Promise<Record<string, Worktre
   return cached.status;
 }
 
+// For the checks (--mock-ai): the rounds gone so far (one skipped, another still going or no team picked, isn't one), so one
+// can wait for whole rounds after what it changed: a round with nothing to send sends nothing to see.
+const checks = process.argv.includes("--mock-ai");
+declare global {
+  var shareRounds: number | undefined;
+}
+
 /** Each task on its own, so one that can't be sent (its team left, say) holds up none of the others; one round at a time. */
 export async function sendShared(s: Session | null, deps: Deps): Promise<void> {
   if (sending || !s?.current) return;
   sending = true;
   await tried("", "couldn't share:", upload(s, deps));
   sending = false;
+  if (checks) globalThis.shareRounds = (globalThis.shareRounds ?? 0) + 1;
 }
 
 /** `work` done; or what went wrong said, once: not again on every round (each 1.5 s) while it goes wrong the same way. */

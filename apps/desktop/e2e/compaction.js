@@ -13,12 +13,11 @@ const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "compaction");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -39,7 +38,7 @@ async function until(fn, ms = 10000) {
   while (Date.now() < end) {
     got = await fn();
     if (got) return got;
-    await sleep(100);
+    await sleep(25);
   }
   return got;
 }

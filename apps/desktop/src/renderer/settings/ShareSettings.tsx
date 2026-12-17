@@ -1,32 +1,41 @@
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import { RotateCcw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Pencil, RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CloudState, Team } from "../../shared/types";
 import { api } from "../api";
 import { useConfirm, type Confirmation } from "../ConfirmDialog";
-import { NameInput } from "../NameInput";
+import { NameInput, useOwnEscape } from "../NameInput";
 import { showError } from "../ui/ErrorPopups";
 import { Avatar } from "../ui/Avatar";
 import { CopyField } from "../ui/CopyField";
 import { stateKey } from "../queries";
-import { NameSetting, Setting } from "./ProjectSettings";
+import { Setting } from "./ProjectSettings";
 import "./Settings.css";
 
 // Settings is only ever open signed in: no teams means Void's servers weren't reached (offline, or the checks' stand-in).
 const unavailable = <p className="setting empty">Teams aren’t available right now</p>;
 
 /**
- * Settings › Team: every team the account's in, as the team switcher lists them, a little apart; each team's owners rename it,
- * make a new invite link, take others out and (but the account's only team) delete it, and the others can leave it. Last,
- * Create a new team.
+ * Settings › Team: every team the account's in, as the team switcher lists them, a little apart; each team's owners rename it
+ * (Edit), make a new invite link, take others out and (but the account's only team) delete it, and the others can leave it.
+ * Under each team's members, Add a member, which shows its invite link lit (`show`: as Settings shows what a link points at).
+ * Last, Create a new team.
  */
-export function TeamsSettings({ cloud }: { cloud: CloudState }) {
+export function TeamsSettings({ cloud, show }: { cloud: CloudState; show: (el: HTMLElement) => void }) {
   if (!cloud.available || cloud.teams.length === 0) return unavailable;
+  // The team's invite link: the field in its settings, the button's.
+  const showInvite = (button: HTMLElement) => {
+    const link = button.closest(".team-settings")?.querySelector<HTMLElement>(".copy-field > .input");
+    if (link) show(link);
+  };
   return (
     <>
       {cloud.teams.map((team) => (
         <div key={team.id} className="team-settings" data-team={team.id}>
           <TeamSettings team={team} me={cloud.me?.id} deletable={cloud.teams.length > 1} />
+          <div className="share-add">
+            <button type="button" className="button" onClick={(e) => showInvite(e.currentTarget)}>Add a member</button>
+          </div>
         </div>
       ))}
       <CreateTeam />
@@ -87,9 +96,10 @@ function TeamSettings({ team, me, deletable }: { team: Team; me: string | undefi
   return (
     <>
       {owner ? (
-        <NameSetting key={team.name} name={team.name} onRename={(name) => attempt("Couldn’t rename the team", () => api.renameTeam(team.id, name))}>
+        // Keyed to show a name changed elsewhere.
+        <TeamName key={team.name} team={team}>
           {deletable && <button type="button" className="button" onClick={deleteTeam}>Delete</button>}
-        </NameSetting>
+        </TeamName>
       ) : (
         <Setting label="Name">
           <span className="setting-value">{team.name}</span>
@@ -120,11 +130,55 @@ function TeamSettings({ team, me, deletable }: { team: Team; me: string | undefi
   );
 }
 
-/** Create a new team: its name typed in place of the button; made, it's the team picked, its maker its owner. */
+/**
+ * A team's name, for its owners: its words, and Edit, which has it typed over in place (renaming's rare, so not till then):
+ * Enter or clicking away saves it, shown as saved at once; Escape, emptied or the same, it's as it was. `children`, after it
+ * (Delete).
+ */
+function TeamName({ team, children }: { team: Team; children?: ReactNode }) {
+  const [editing, setEditing] = useState(false);
+  // What it was renamed to, till the team's name is that (this is keyed to it) or renaming it failed.
+  const [saved, setSaved] = useState<string | null>(null);
+  const name = saved ?? team.name;
+  const done = (next: string | null) => {
+    setEditing(false);
+    if (!next) return;
+    setSaved(next);
+    void api.renameTeam(team.id, next).catch((err: unknown) => {
+      setSaved(null);
+      showError("Couldn’t rename the team", err);
+    });
+  };
+  return (
+    <Setting label="Name">
+      {editing ? (
+        <NameInput className="setting-rename" label="Team name" value={name} onDone={done} />
+      ) : (
+        <>
+          <span className="setting-value">{name}</span>
+          <button type="button" className="button ghost" onClick={() => setEditing(true)}>
+            <Pencil size={14} />
+            Edit
+          </button>
+        </>
+      )}
+      {children}
+    </Setting>
+  );
+}
+
+/**
+ * Create a new team: New team, which becomes a field for its name and Create team beside it. Enter or Create team makes it,
+ * its maker its owner, and it's the team picked; with nothing typed, nothing's made and New team's back, as on Escape or a
+ * click away. A click away with a name typed leaves it as it is.
+ */
 function CreateTeam() {
   const client = useQueryClient();
   const [naming, setNaming] = useState(false);
-  const create = (name: string | null) => {
+  const field = useRef<HTMLInputElement>(null);
+  useOwnEscape(field);
+  const create = () => {
+    const name = field.current?.value.replace(/\s+/g, " ").trim();
     setNaming(false);
     if (!name) return;
     void (async () => {
@@ -133,12 +187,22 @@ function CreateTeam() {
     })().catch((err: unknown) => showError("Couldn’t make the team", err));
   };
   return (
-    <Setting label="" className="share-new">
+    <div className="share-new">
       {naming ? (
-        <NameInput className="share-new-name" label="Team name" placeholder="Team name" value="" onDone={create} />
+        <form
+          className="share-new-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            create();
+          }}
+          onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && !field.current?.value.trim() && setNaming(false)}
+        >
+          <input ref={field} className="input" aria-label="Team name" placeholder="Team name" autoFocus onKeyDown={(e) => e.key === "Escape" && setNaming(false)} />
+          <button type="submit" className="button primary">Create team</button>
+        </form>
       ) : (
-        <button type="button" className="button ghost" onClick={() => setNaming(true)}>New team</button>
+        <button type="button" className="button" onClick={() => setNaming(true)}>New team</button>
       )}
-    </Setting>
+    </div>
   );
 }

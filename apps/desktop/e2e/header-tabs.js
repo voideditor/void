@@ -8,12 +8,11 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "header-tabs");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -218,11 +217,12 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   );
 
   // ---- the column's +: the task tabs' own (a small icon button, Plus 14): as big, its icon as big, the same gray behind it
-  // pointed at. The task's column is shown from the start, a new tab (its board is the sidebar's): its own tabs, and the +
-  // here.
+  // pointed at. The task's column starts hidden: opened by its button, on a new tab, and the + here.
   const halves = () => page.locator(".side-tabs").evaluateAll((bars) => bars.map((bar) => [...bar.querySelectorAll(".side-tab")].map((t) => t.textContent)));
+  const startedHidden = (await page.locator(".side").count()) === 0 && (await page.locator(".board-pane").count()) === 0;
+  await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor({ timeout: 5000 }).catch(() => {});
-  check(same(await halves(), [["New tab"]]), "the task's column starts shown: a new tab (its board is the sidebar's)", await halves());
+  check(startedHidden && same(await halves(), [["New tab"]]), "the task's column starts hidden; its button opens it on a new tab", { startedHidden, halves: await halves() });
   const plus = page.locator('.side-tabs[data-place="top"] .tab-add');
   await plus.waitFor();
   const looks = () =>

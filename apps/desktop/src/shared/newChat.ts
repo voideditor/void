@@ -1,6 +1,6 @@
 import type { FileUIPart } from "ai";
 import { sentText } from "./spec";
-import type { CreateThreadInput, Message, Thread } from "./types";
+import type { Attachment, CreateThreadInput, Message, Thread } from "./types";
 
 // A new chat as it's saved, the window's and the main process's alike: the window shows one being made as it will be.
 
@@ -17,10 +17,10 @@ export const namedAfter = (text: string, files: FileUIPart[]): string => text ||
 /** A new chat's title: the name given, else the first line of what it's named after, 80 characters at most. */
 export const chatTitle = (given: string, name: string): string => (given || (name.split("\n")[0] ?? "").trim()).slice(0, 80);
 
-/** A message's files as saved: data URLs only (an error otherwise), with their type, address and name alone. */
-export function savedFiles(given: FileUIPart[] = []): FileUIPart[] {
+/** A message's files as saved: data URLs only (an error otherwise), with their type, address, name and where they came from alone. */
+export function savedFiles(given: Attachment[] = []): Attachment[] {
   if (given.some((file) => !file.url.startsWith("data:"))) throw new Error("Couldn’t attach that file.");
-  return given.map(({ mediaType, filename, url }): FileUIPart => ({ type: "file", mediaType, url, ...(filename !== undefined && { filename }) }));
+  return given.map(({ mediaType, filename, url, from }): Attachment => ({ type: "file", mediaType, url, ...(filename !== undefined && { filename }), ...(typeof from === "string" && from && { from }) }));
 }
 
 /** The user's message as saved, numbered after `messages` (see sentText); with files, its parts as the AI SDK sends them: the files, then the text. */

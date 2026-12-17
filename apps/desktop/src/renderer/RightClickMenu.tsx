@@ -11,15 +11,17 @@ import { Keys } from "./ui/Keys";
  * `detail`: what it's on, at its right, faint (a commit's hash and when, a file's folder and lines); `id`, its own when
  * its label may not be (two commits of one subject).
  * `key`: pressed while its menu's open (a submenu too), it's chosen. `keep`: chosen, the menu stays open, its entries changed
- * in place. `checked`: the one picked, or on (its background says so, as in every menu: no check). `heading`: the name of
- * the group under it (`.menu-label`, docs/design.md).
+ * in place. `checked`: the one picked, or on (its background says so, as in every menu: no check). `read`: what it shows,
+ * read as it's reached (pointed at, or by the keyboard), so it's drawn whole as it's chosen. `heading`: the name of the group
+ * under it (`.menu-label`, docs/design.md). `empty`: a group with nothing in it saying so (No pull requests).
  */
 export type MenuEntry =
-  | { label: string; run: () => void; key?: string; danger?: boolean; icon?: ReactNode; keep?: boolean; checked?: boolean; disabled?: boolean; detail?: ReactNode; id?: string }
+  | { label: string; run: () => void; key?: string; danger?: boolean; icon?: ReactNode; keep?: boolean; checked?: boolean; disabled?: boolean; detail?: ReactNode; id?: string; read?: () => void }
   | { label: string; submenu: MenuEntry[]; icon?: ReactNode }
   // Fields of its own in the menu (a recurring task's schedule): what's typed or picked in it stays in it.
   | { panel: ReactNode; id: string }
   | { heading: string }
+  | { empty: string }
   | "separator";
 
 type Kit = typeof ContextMenu | typeof DropdownMenu;
@@ -194,10 +196,18 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
           </kit.Label>
         );
       }
+      if ("empty" in entry) {
+        return (
+          <div key={`empty:${entry.empty}`} className="menu-item empty">
+            <span className="label">{entry.empty}</span>
+          </div>
+        );
+      }
       if ("submenu" in entry) return <SubEntry key={entry.label} entry={entry} kit={kit} level={level} render={render} />;
       return (
         <kit.Item
           key={entry.id ?? entry.label}
+          onFocus={entry.read}
           onPointerMove={steady(level)}
           onPointerLeave={steady(level, false)}
           className={clsx("menu-item", entry.danger && "danger")}

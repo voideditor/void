@@ -1,16 +1,16 @@
-// Chat mode (docs/design.md, A chat's messages; Swarm Managers set to start in it here): a task started in it is plain messages, no spec file and no note
-// (a reviewer's neither). What it was asked is its first message, a message as any other; a task name typed with it shows
+// Chat mode (docs/design.md, A chat's messages; Swarm Managers set to start in it here): a task started in it is plain messages, no spec file and no note.
+// What it was asked is its first message, a message as any other; a task name typed with it shows
 // atop it, bold, and the agent gets it first. In Spec mode, no note either. Driven through the built app, hidden, with --mock-ai.
 // Usage: node e2e/spec-file.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
+const { savedChats } = require("./lib/saved");
 const WORK = path.join(TMP, "spec-file");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -29,7 +29,7 @@ async function until(fn, ms = 10000) {
   while (Date.now() < end) {
     got = await fn();
     if (got) return got;
-    await sleep(100);
+    await sleep(25);
   }
   return got;
 }
@@ -48,10 +48,7 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ startInSpec: { manager: false } }));
 fs.writeFileSync(path.join(DATA, "setup.json"), JSON.stringify({ email: "t@example.com", at: Date.now() }));
 
-const threads = () =>
-  fs.existsSync(path.join(DATA, "threads"))
-    ? fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")))
-    : [];
+const threads = () => savedChats(DATA);
 
 (async () => {
   const app = await electron.launch({
@@ -80,7 +77,8 @@ const threads = () =>
     title: el.querySelector(".message-title")?.textContent ?? null,
     text: el.textContent,
     bubble: getComputedStyle(el).backgroundColor !== "rgba(0, 0, 0, 0)",
-    first: el === el.parentElement.firstElementChild,
+    // Its row (in what lets it be edited, from the first) the chat's first.
+    first: ((row) => row === row.parentElement.firstElementChild)(el.closest(".user-message") ?? el.closest(".message-row") ?? el),
     notes: document.querySelectorAll(".messages:not([hidden]) :is(.spec-note, .system-prompt-card, .instructions)").length,
   }));
   check(

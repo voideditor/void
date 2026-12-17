@@ -1,2 +1,2 @@
-/** A bot's instructions as a document (docs/design.md, A bot): with a title of their own as they are, else "Instructions" over them. */
-export const titled = (instructions: string): string => (/^#\s/.test(instructions.trimStart()) ? instructions : `# Instructions\n\n${instructions}`);
+/** A bot's instructions as typed (docs/design.md, A bot): without the `# Instructions` line an earlier version put atop them. */
+export const asTyped = (instructions: string): string => instructions.replace(/^\s*# Instructions[ \t]*(?:\n+|$)/, "");

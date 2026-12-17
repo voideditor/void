@@ -1,13 +1,13 @@
 import type { Experimental_Steering as Steering, UIMessage, UIMessageChunk } from "ai";
 import { savedLog } from "../../shared/specState";
-import type { ModelOption, Thread } from "../../shared/types";
-import { estimate, fromLatest } from "../compaction";
-import { carry, Compactor, measuredSize } from "../compactor";
+import type { Message, ModelOption, Thread } from "../../shared/types";
+import { estimate, fromLatest, type Compaction } from "../compaction";
+import { carry, compactIdle, Compactor, measuredSize } from "../compactor";
 import { worktreeChanged } from "../status";
 import type { Store } from "../store";
 import type { NativeTools, ToolContext } from "./context";
 import { createTools, systemPrompt } from "./index";
-import { replyChunks } from "./stream";
+import { replyChunks, type ReplyCall } from "./stream";
 import { ASK_TEXT_TOOL } from "./user";
 
 /** A reply from a provider's model: the AI SDK's loop, with the chat's tools. */
@@ -21,10 +21,15 @@ export const MAX_STEPS = (process.argv.includes("--mock-ai") && Number(process.e
 export const NO_NATIVE: NativeTools = { textEditor: null, webSearch: null };
 
 /**
- * A reply's chunks; and, from a provider's model, the cut-off reply they go on from (if any), the last call's tokens, and what to
- * do once it's saved (not failed): its chat's summary begun for the next reply, if it's near its window (compactor.ts's carry).
+ * A reply's chunks; and, from a provider's model, the cut-off reply they go on from (if any), the last call's tokens, all its
+ * calls' input tokens (and of those, read from and written to the provider's cache), and what to do once it's saved (not
+ * failed): its chat's summary begun for the next reply, if it's near its window (compactor.ts's carry); and, the chat left idle
+ * (ai.ts), its compaction, if it's big enough (compactIdle).
  */
-export type Produced = { chunks: ReadableStream<UIMessageChunk>; resumed?: UIMessage | undefined; usage?: () => number | undefined; carry?: () => Promise<void> };
+export type Produced = { chunks: ReadableStream<UIMessageChunk>; resumed?: UIMessage | undefined; usage?: () => number | undefined; tokens?: () => Tokens; carry?: () => Promise<void>; idle?: () => Promise<Compaction | null> };
+
+/** A reply's calls' input tokens, and of those, how many its provider read from its cache and wrote to it. */
+export type Tokens = { input: number; cacheRead: number; cacheWrite: number };
 
 /** A text file goes to the model as text: providers take few kinds of file (Anthropic plain text and PDFs, OpenAI PDFs). */
 export function fileAsText(part: UIMessage["parts"][number]): UIMessage["parts"][number] {
@@ -63,10 +68,29 @@ export async function nativeTools(option: ModelOption, mock: boolean): Promise<N
   return NO_NATIVE;
 }
 
-/** A reply being made: its chat as it began, its model and its window, its tools' context, and where its steering goes. */
-type ApiTurn = { thread: Thread; option: ModelOption; window: number | null; ctx: ToolContext; store: Store; reply: { steering: Steering | null } };
+/**
+ * A reply's steering: the AI SDK's, where a spec's messages go as they're sent; what takes in the chat's steers (steering.ts) as
+ * a step ends; and whether any it took the reply ended before sending on (they're replied to then).
+ */
+export type Steered = { steering: Steering | null; take: () => Promise<Message[]>; undelivered: boolean };
 
-/** The AI SDK's loop: the chat from its latest compaction, steered between steps, compacted as it nears the window. */
+/** A reply being made: its chat as it began, its model and its window, its tools' context, and its steering. */
+type ApiTurn = { thread: Thread; option: ModelOption; window: number | null; ctx: ToolContext; store: Store; reply: Steered };
+
+/** The user's `messages` steered into the reply going, in order, before its next step; `missed` told of any it ends before taking in. */
+export async function steerIn(steering: Steering, messages: Message[], missed: () => void = () => {}): Promise<void> {
+  const { convertToModelMessages } = await import("ai");
+  const users = await Promise.all(messages.map(async (m) => (await convertToModelMessages([{ role: "user", parts: (m.parts ?? [{ type: "text", text: m.text }]).map(fileAsText) }])).at(0)));
+  users.forEach((user, i) => {
+    const id = messages[i]?.id;
+    if (user?.role !== "user" || !id) return;
+    void steering.steer(user, { id }).then((outcome) => {
+      if (outcome.type !== "delivered") missed();
+    });
+  });
+}
+
+/** The AI SDK's loop: the chat from its latest compaction, steered as its steps end, compacted as it nears the window. */
 export async function apiChunks({ thread, option, window, ctx, store, reply }: ApiTurn): Promise<Produced> {
   const { experimental_createSteering, stepCountIs } = await import("ai");
   const tools = createTools(ctx, store);
@@ -82,6 +106,8 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
   const steering = experimental_createSteering();
   reply.steering = steering;
   let usage: number | undefined;
+  const tokens: Tokens = { input: 0, cacheRead: 0, cacheWrite: 0 };
+  const providerOptions = replyOptions(option, thread.id);
   const chunks = await replyChunks({
     model: ctx.model,
     modelId: option.id,
@@ -92,20 +118,48 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
     steering,
     // A reply ends once it says it waits on the user; a spec's goes on with the other items.
     stopWhen: [stepCountIs(MAX_STEPS), ({ steps }) => !ctx.spec && !!steps.at(-1)?.toolResults.some((r) => r.toolName === ASK_TEXT_TOOL)],
-    onStepFinish: ({ toolCalls, usage: used }) => {
+    onStepFinish: async ({ toolCalls, usage: used }) => {
       if (ctx.cwd && toolCalls.length > 0) worktreeChanged(ctx.cwd);
       usage = (used.inputTokens ?? 0) + (used.outputTokens ?? 0) || undefined;
+      tokens.input += used.inputTokens ?? 0;
+      tokens.cacheRead += used.inputTokenDetails.cacheReadTokens ?? 0;
+      tokens.cacheWrite += used.inputTokenDetails.cacheWriteTokens ?? 0;
+      // What the user sent as it went, taken in as the step ends: the next goes on to it (one that answered goes on for it).
+      await steerIn(steering, await reply.take(), () => {
+        reply.undelivered = true;
+      });
     },
     signal: ctx.signal,
-    // Claude models other than Haiku hand turns their safety classifiers decline to a fallback model.
-    ...(option.provider === "anthropic" && option.id !== "claude-haiku-5-5" && { providerOptions: { anthropic: { fallbacks: "default" } } }),
+    ...(providerOptions && { providerOptions }),
     resumed,
     from: thread.messages.length,
   });
-  const carried = async () => {
+  // The chat as saved, sent as this reply's calls were: its summary carried to the next reply, or (left idle) its compaction.
+  const sentAsSaved = async () => {
     const saved = await store.thread(thread.id);
-    if (saved) await carry(thread.id, { model: ctx.model, system, tools, window, history: historyOf(saved), usage: usageIn(saved) });
+    return saved && { model: ctx.model, system, tools, window, history: historyOf(saved), usage: usageIn(saved) };
   };
+  const carried = async () => {
+    const saved = await sentAsSaved();
+    if (saved) await carry(thread.id, saved);
+  };
+  // Claude on Anthropic's own API keeps what began a turn cached an hour (providers/caching.ts): a big chat left idle then is compacted.
+  const idle = option.provider === "anthropic" ? async () => sentAsSaved().then((saved) => saved && compactIdle(saved)) : undefined;
   // Compacted since its last call was measured, that call's size isn't the chat's: the next reply measures it again.
-  return { chunks, resumed, usage: () => (compactions.unmeasured ? undefined : usage), carry: carried };
+  return { chunks, resumed, usage: () => (compactions.unmeasured ? undefined : usage), tokens: () => tokens, carry: carried, ...(idle && { idle }) };
+}
+
+/**
+ * A reply's provider options: Claude models other than Haiku hand turns their safety classifiers decline to a fallback
+ * model; OpenAI's send a chat's calls where its earlier ones went, which have its start cached (its prompt cache key).
+ */
+function replyOptions(option: ModelOption, chat: string): ReplyCall["providerOptions"] {
+  if (option.provider === "anthropic" && option.id !== "claude-haiku-5-5") return { anthropic: { fallbacks: "default" } };
+  return option.provider === "openai" ? { openai: { promptCacheKey: chat } } : undefined;
+}
+
+/** How a reply ended: as its agent ended it (not stopped, failed or out of steps); or out of steps (MAX_STEPS), to go on from. */
+export function howItEnded(seen: Set<string>, finishReason: string | undefined, steps: number): { finished: boolean; ranOut: boolean } {
+  const whole = !seen.has("abort") && !seen.has("error");
+  return { finished: whole && finishReason === "stop", ranOut: whole && finishReason === "tool-calls" && steps >= MAX_STEPS };
 }

@@ -5,12 +5,13 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "audit");
+const { TMP } = require("./lib/scratch");
+const { savedChats } = require("./lib/saved");
+const WORK = path.join(TMP, "audit");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const REPO = path.join(WORK, "demo");
@@ -64,7 +65,7 @@ const BACKLOG = chat(4, "Show a receipt on the checkout page", { unassigned: tru
 for (const t of [MANAGER, WORKED, REVIEWER, BACKLOG]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
 fs.mkdirSync(path.join(DATA, "specs", REVIEWER.id), { recursive: true });
 fs.writeFileSync(path.join(DATA, "specs", REVIEWER.id, "spec.md"), "Check that nothing logs a secret.\n");
-const saved = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
+const saved = () => savedChats(DATA);
 const byId = (id) => saved().find((t) => t.id === id);
 
 (async () => {
@@ -82,10 +83,29 @@ const byId = (id) => saved().find((t) => t.id === id);
     while (Date.now() < end) {
       got = await fn();
       if (got) return got;
-      await sleep(50);
+      await sleep(25);
     }
     return got;
   };
+  /** The frames the page draws next, `n` of them: what an event just did there (React's own render, a menu or tooltip it opens) drawn. */
+  const frames = (n) => page.evaluate((n) => new Promise((r) => { const next = (left) => (left ? requestAnimationFrame(() => next(left - 1)) : r()); next(n); }), n);
+  /**
+   * The board's task box at rest: what was just done to it drawn, its easing (newChatEasing.ts: opening out or folding, a fifth
+   * of a second) run out if it started one, and its size the same two frames running.
+   */
+  const boxStill = () =>
+    page.evaluate(async () => {
+      const frame = () => new Promise((r) => requestAnimationFrame(r));
+      const box = document.querySelector(".kanban .composer");
+      const size = () => JSON.stringify([box, ...box.querySelectorAll("textarea, .composer-props")].map((el) => el.getBoundingClientRect().toJSON()));
+      for (let still = 0, last = size(), end = performance.now() + 3000; still < 2 && performance.now() < end; ) {
+        await frame();
+        await Promise.all(box.getAnimations({ subtree: true }).filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {})));
+        const now = size();
+        still = now === last ? still + 1 : 0;
+        last = now;
+      }
+    });
   const style = (selector, ...props) => page.locator(selector).first().evaluate((el, props) => Object.fromEntries(props.map((p) => [p, getComputedStyle(el)[p]])), props);
   const words = () => page.evaluate(() => document.body.innerText);
   const menu = () => page.locator(".menu .menu-item .label").allInnerTexts();
@@ -137,7 +157,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   const statuses = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban-heading")].map((h) => {
       const icon = h.querySelector(".state-icon");
-      return [h.querySelector(".label")?.textContent, icon?.dataset.state, icon && getComputedStyle(icon).color];
+      const caret = h.querySelector(".caret");
+      return [h.querySelector(".label")?.textContent, icon?.dataset.state, icon && getComputedStyle(icon).color, caret && getComputedStyle(caret).color];
     }),
   );
   const GROUPS = { Done: "done", "In progress": "in_progress", Todo: "todo", Backlog: "backlog", Recurring: "recurring", Canceled: "canceled", Bots: "bots" };
@@ -164,7 +185,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   const sameAsHeading = await page.evaluate(() => document.querySelectorAll(".kanban .task-row .state-icon, .kanban .bot-row .state-icon").length === 0);
   check(
     statuses.length > 1 &&
-      statuses.every(([name, status, color]) => GROUPS[name] === status && (!COLOR[status] || COLOR[status].includes(color))) &&
+      statuses.every(([name, status, color, caret]) => GROUPS[name] === status && (!COLOR[status] || COLOR[status].includes(color)) && (status === "done" || color === caret)) &&
       statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)) &&
       rowIcons.every(([state, color]) => COLOR[state]?.includes(color)) &&
       sameAsHeading,
@@ -195,6 +216,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     const box = (q) => document.querySelector(q).getBoundingClientRect();
     return {
       seen: [...document.querySelectorAll(".board-filters .segmented button")].map((b) => b.getAttribute("aria-label")),
+      // In its title bar, at its right; no bar under it.
       inTitleBar: document.querySelectorAll(".kanban .board-bar :is(.board-filters, .board-more)").length,
       // Its tasks 12 under its title bar, no line between.
       under: Math.round(box(".kanban-tasks").top - box(".board-bar").bottom),
@@ -216,13 +238,16 @@ const byId = (id) => saved().find((t) => t.id === id);
   check(same(await menu(), ["Settings…", "Just me"]), "5. Incognito is named Just me (nothing's deleted, nothing's kept from training)", await menu());
   const plain = { page: (await style(".kanban", "backgroundColor")).backgroundColor, sidebar: (await style(".sidebar", "backgroundColor")).backgroundColor };
   await page.locator(".menu .menu-item", { hasText: "Just me" }).click();
-  await sleep(300);
+  // On: the window tinted (its colors at once: nothing eases them).
+  await page.locator(".app.incognito").waitFor({ timeout: 5000 }).catch(() => {});
   const tinted = { page: (await style(".kanban", "backgroundColor")).backgroundColor, sidebar: (await style(".sidebar", "backgroundColor")).backgroundColor };
   check(tinted.page !== plain.page && tinted.sidebar !== plain.sidebar, "6. Just me tints the whole window, the sidebar too", { plain, tinted });
   await page.fill(".kanban .composer textarea", "Tidy the footer");
   await page.press(".kanban .composer textarea", "Meta+Enter");
   const tidy = await until(() => saved().find((t) => t.title === "Tidy the footer"));
-  await sleep(300);
+  // Sent: Just me off again, and its row on the board.
+  await page.locator(".app.incognito").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  await row("Tidy the footer").waitFor({ timeout: 5000 }).catch(() => {});
   const after = (await style(".kanban", "backgroundColor")).backgroundColor;
   check(!!tidy && tidy.visibility === "private" && tidy.unassigned === true && after === plain.page, "7. Sent in Just me: that task alone not shared, Just me off again; ⌘↩ adds it to the board's Backlog", { visibility: tidy?.visibility, after });
   check((await row("Tidy the footer").locator('.task-share-icon[aria-label="Just me"]').count()) === 1 && (await row("Build the checkout page").locator('.task-share-icon[aria-label="Shared with team"]').count()) === 1, "8. Each row says who sees it, at its right: the team, or just you");
@@ -234,12 +259,15 @@ const byId = (id) => saved().find((t) => t.id === id);
   // click (as it does when a menu it opened closes).
   await page.mouse.click(700, 300);
   await page.locator(".kanban .composer-more").evaluate((el) => el.focus());
-  await sleep(700);
+  // Focused, a tooltip opens then or not at all (Radix's, on focus, with no delay; Tip's onFocus stops it unless it's
+  // :focus-visible): drawn by the next frames, if it does.
+  await frames(2);
   const afterClick = await page.locator(".tooltip").count();
   await page.locator(".kanban .composer-more").evaluate((el) => el.blur());
   await page.locator(".kanban .composer textarea").focus();
   await page.keyboard.press("Shift+Tab");
-  const fromKeys = await page.locator(".tooltip").first().waitFor({ timeout: 3000 }).then(() => true, () => false);
+  await frames(2);
+  const fromKeys = (await page.locator(".tooltip").count()) > 0;
   await page.keyboard.press("Escape");
   await page.mouse.click(700, 300);
   check(afterClick === 0, "50. Focus coming back to a button after a click (a menu it opened closing) doesn't bring its tooltip back", { afterClick, fromKeys });
@@ -262,7 +290,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   // its arrows fold it (eased: its choices gone once that's done).
   arrow.offWhileLines = await page.locator(".kanban .composer-more").isDisabled();
   await page.fill(".kanban .composer textarea", "Add a receipt page");
-  await sleep(250);
+  // Folded, it'd ease shut then (its choices gone once that's done): at rest, it's out still or not.
+  await boxStill();
   arrow.staysOutOneLine = (await page.locator(".kanban .composer-props").count()) === 1;
   await page.locator(".kanban .composer-more").click();
   arrow.foldsByArrows = !!(await until(async () => (await page.locator(".kanban .composer-props").count()) === 0, 3000));
@@ -279,7 +308,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".kanban .composer-more").click();
   await page.fill(".kanban .composer textarea", "Add a receipt page\nWith its total");
   await page.fill(".kanban .composer textarea", "Add a receipt page");
-  await sleep(200);
+  await boxStill();
   arrow.staysOpen = (await page.locator(".kanban .composer-props").count()) === 1;
   check(
     arrow.arrow && /lucide-maximize-2/.test(arrow.closed ?? "") && /lucide-minimize-2/.test(arrow.open ?? "") && /⇧↩/.test(tip ?? "") &&
@@ -399,15 +428,18 @@ const byId = (id) => saved().find((t) => t.id === id);
   const heightsWhile = async (act, ms = 500) => {
     await page.evaluate((ms) => {
       window.__heights = [];
+      window.__heightsDone = false;
       const start = performance.now();
       const tick = () => {
         window.__heights.push(Math.round(document.querySelector(".kanban .composer textarea").getBoundingClientRect().height * 10) / 10);
         if (performance.now() - start < ms) requestAnimationFrame(tick);
+        else window.__heightsDone = true;
       };
       requestAnimationFrame(tick);
     }, ms);
     await act();
-    await sleep(ms + 150);
+    // Its `ms` of frames over.
+    await page.waitForFunction(() => window.__heightsDone === true);
     return [...new Set(await page.evaluate(() => window.__heights))];
   };
   const textarea = page.locator(".kanban .composer textarea");
@@ -415,7 +447,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await until(async () => (await page.locator(".kanban .composer-props").count()) === 0);
   await textarea.fill("Write the release notes for the next version, with every change since the last one, grouped by what it's for");
   await textarea.press("End");
-  await sleep(300);
+  await boxStill();
   const eases = {
     opening: await heightsWhile(() => textarea.press("Shift+Enter")),
     typing: await heightsWhile(async () => {
@@ -431,7 +463,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     // A line again (it stays out), then folded by its arrows: at once, as it opened.
     folding: await (async () => {
       await textarea.fill("Write the release notes");
-      await sleep(250);
+      await boxStill();
       return heightsWhile(() => page.locator(".kanban .composer-more").click());
     })(),
   };
@@ -678,19 +710,19 @@ const byId = (id) => saved().find((t) => t.id === id);
     note: document.querySelectorAll(".messages:not([hidden]) textarea.spec-note").length,
     first: document.querySelector(".messages:not([hidden]) .messages-inner")?.firstElementChild?.className ?? null,
   }));
-  check(chatTop.prompt === 0 && chatTop.note === 0 && chatTop.first === "message", "24. No system prompt in a chat (it's in Settings); chat mode has no spec: what it was asked is its first message, a message", chatTop);
+  check(chatTop.prompt === 0 && chatTop.note === 0 && chatTop.first === "user-message", "24. No system prompt in a chat (it's in Settings); chat mode has no spec: what it was asked is its first message, a message (the user's, to edit)", chatTop);
   // Tabs: pointed at, --hover behind it, as rows; shown, --selected; nothing bolder or darker; their × only pointed at.
   const tab = page.locator(".main-tab-item", { hasText: "Agent 1" });
   const tabLook = () => tab.evaluate((el) => ({ background: getComputedStyle(el).backgroundColor, color: getComputedStyle(el.querySelector(".main-tab")).color, weight: getComputedStyle(el.querySelector(".main-tab")).fontWeight, x: el.querySelector(".main-tab-close") ? getComputedStyle(el.querySelector(".main-tab-close")).opacity : null, line: getComputedStyle(el, "::after").content }));
   await page.mouse.move(700, 600);
   const away = await tabLook();
   await tab.hover();
-  await sleep(150);
+  await frames(2);
   const over = await tabLook();
   check(away.background === "rgba(0, 0, 0, 0)" && over.background !== away.background && away.color === over.color && away.weight === over.weight && away.x === "0" && over.x === "1", "26. Tabs pointed at: a background, as rows; nothing bolder or darker; their × only then", { away, over });
   // Its ×, pointed at: a background of its own, over the tab's, as every × has.
   await tab.locator(".main-tab-close").hover();
-  await sleep(150);
+  await frames(2);
   const x = await tab.locator(".main-tab-close").evaluate((el) => ({ background: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color }));
   check(x.background !== "rgba(0, 0, 0, 0)", "26b. A tab's × pointed at: a background behind it, as every × has", x);
   const pickedTab = await page.locator(".main-tab-item.selected").first().evaluate((el) => ({ background: getComputedStyle(el).backgroundColor, line: getComputedStyle(el, "::after").content }));
@@ -704,7 +736,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".page-title .crumb").click();
   await row("Build the checkout page").click({ button: "right" });
   await page.locator(".menu .menu-item", { hasText: "Open in" }).hover();
-  await sleep(300);
+  // Its submenu, beside it (Radix opens one a moment after the pointer's on its item).
+  await page.locator(".menu").nth(1).locator(".menu-item").first().waitFor({ timeout: 3000 }).catch(() => {});
   const openIn = await menu();
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
@@ -722,13 +755,19 @@ const byId = (id) => saved().find((t) => t.id === id);
   /** A tab, right-clicked: its menu's entries, none if none opens. */
   const tabMenu = async (label) => {
     await page.locator(".main-tab-item", { hasText: label }).click({ button: "right" });
-    const opened = await page.locator(".menu").waitFor({ timeout: 1000 }).then(() => true, () => false);
+    // A right-click menu (Radix's) opens then, with no delay: drawn by the next frames, if there's one.
+    await frames(2);
+    const opened = (await page.locator(".menu").count()) > 0;
     const entries = opened ? await menu() : [];
     if (opened) await page.keyboard.press("Escape");
     return entries;
   };
   const agentMenus = [await tabMenu("Agent 1"), await tabMenu("Agent 2")];
   check(agentMenus.every((entries) => entries.length === 0), "32. Nor on its tab: an agent's tab has no menu (no Make reviewer), written to or not", agentMenus);
+  // Agent 2 made by now (its branch, then its chat saved: threads.ts's saveAgent) and the page has it so (its tab's its
+  // branch's), as one is long before it's closed: its × goes with its branch at once (removeAgent), not after its making.
+  const second = await until(() => saved().find((t) => t.role === "agent" && t.title === "Agent 2"), 15000);
+  await until(async () => (await page.locator(".main-tab", { hasText: "Agent 2" }).getAttribute("data-view").catch(() => null)) === `agent:${second?.worktreePath}`, 5000);
   await page.locator('.main-header button[aria-label="Close Agent 2"]').click();
   await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
   const deleted = Date.now();

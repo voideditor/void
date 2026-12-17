@@ -81,6 +81,8 @@ svg {
 /*
  * A scrolling area fades out at an edge with more past it, rather than cutting off hard; at an end
  * it's scrolled to, it's sharp. Not a chat's messages: they run sharp to its edges. Each fade grows in over the first 24px scrolled away from its end.
+ * Its room at its ends is its own (padding, inside it), so a fade runs to its edge: nothing blank between
+ * a fade and what's past it (a search over it, a line under it, its menu's edge).
  * What's scrolled to (a section chosen, a row reached by the keyboard) stops 24px from its edges, its
  * scroll padding: clear of the fades, never under them.
  * The top's is the first 24px of a range far past any scroll, which it never comes to the end of:
@@ -352,7 +354,7 @@ svg {
 .main-tab > .label,
 .side-tab-main > .label,
 .ship-button-face > .label,
-.composer-footer .pill-label,
+.pill .pill-label,
 .review-bar .pill-label,
 .review-totals,
 :is(.changed-file-toggle) > span:not(.file-icon),
@@ -415,10 +417,9 @@ svg {
 .row:hover .row-buttons,
 .row[data-state="open"] .row-buttons,
 .row:has(.row-button[aria-expanded="true"]) .row-buttons,
-.task-row:hover .row-buttons,
-.task-row[data-state="open"] .row-buttons,
-.task-row:has(.row-button[aria-expanded="true"]) .row-buttons,
-.spec-line:hover .spec-buttons {
+:is(.task-row, .bot-row):hover .row-buttons,
+:is(.task-row, .bot-row)[data-state="open"] .row-buttons,
+:is(.task-row, .bot-row):has(.row-button[aria-expanded="true"]) .row-buttons {
   visibility: visible;
 }
 
@@ -527,7 +528,7 @@ svg {
   color: var(--removed);
 }
 
-/* Lines added and removed (+N −M, LineCounts), wherever they're shown (a row, a tab, Changes): `--text-sm`, digits tabular. */
+/* Lines added and removed (+N −M, LineCounts), wherever they're shown (a row, a tab, Changes): `--text-sm` (a tab's a size down), digits tabular. */
 .line-counts {
   display: inline-flex;
   flex: none;
@@ -641,13 +642,14 @@ svg {
 
 /*
  * A new chat's input box, at the Kanban's bottom (docs/design.md, The Kanban), and its pickers: as wide as its column, as
- * far in, its sides rounded down to whole pixels, so they're on them.
+ * far in, its sides rounded down to whole pixels, so they're on them. Its pills' line on the sidebar's bottom row's
+ * (Settings') middle: 8 over the window's bottom, as Settings is 5 over it and 3 more to its middle's (34 tall, the pills 28).
  */
 .new-chat {
   display: flex;
   flex: none;
   flex-direction: column;
-  padding: 0 max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px));
+  padding: 0 max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px)) 8px;
 }
 
 .new-chat-box {
@@ -773,8 +775,8 @@ svg {
 }
 
 /*
- * What's dragged, over the board (a drag's copy, with the pointer, in the board's element: laid out as its rows are there, a
- * side column's fewer columns too): the task held, as its row is (not picked out, nothing
+ * What's dragged, over the board (a drag's copy, with the pointer, in the board's element: laid out as its rows are there):
+ * the task held, as its row is (not picked out, nothing
  * pointed at), on a lifted card (a raised surface, as a menu's: --input, --shadow-md, no outline); picked with others, how many go in all, a Count where
  * its title's in from (as a heading's caret is, its row's middle). Its own box is the held task's, which is what's measured
  * for where they land; the card hangs from its top, over what's under it.
@@ -890,8 +892,8 @@ svg {
   animation: void-static 0.45s steps(1) infinite, void-breathe 2.4s ease-in-out infinite;
 }
 
-/* Pointed at (or its menu open), a row's ⋯ at its right end (TaskRow), over its time, which hides under it. */
-.task-row:is(:hover, :has(:focus-visible), [data-state="open"], :has(.row-button[aria-expanded="true"])):has(> .task-more) > .task-time {
+/* Pointed at (or its menu open), a row's ⋯ at its right end (TaskRow; a bot's, BoardBots), over its time, which hides under it. */
+:is(.task-row, .bot-row):is(:hover, :has(:focus-visible), [data-state="open"], :has(.row-button[aria-expanded="true"])):has(> .task-more) > .task-time {
   visibility: hidden;
 }
 
@@ -927,8 +929,8 @@ svg {
 }
 
 /* A task row's buttons (Send, its pull requests, its priority, its ⋯) show the pointing hand, the row itself the arrow: a
-   click on one of them reads apart from a click on the row, which opens the task. */
-.task-row .row-button {
+   click on one of them reads apart from a click on the row, which opens the task. A bot's row's (its priority, its ⋯) alike. */
+:is(.task-row, .bot-row) .row-button {
   cursor: pointer;
 }
 
@@ -939,31 +941,22 @@ svg {
   font-weight: normal;
 }
 
-/* Under it, its pills' line on the sidebar's bottom row's (Settings') middle: 8 over the window's bottom, as Settings is 5
-   over it and 3 more to its middle's (34 tall, the pills 28). */
-.new-chat-under {
-  max-width: var(--kanban-width);
-  padding-bottom: 8px;
-}
-
 /* Set up, in the box's place (SetUp.tsx): its bottom where the box's is, over where its pills' line would be. */
 .new-chat.set-up {
   padding-bottom: calc(var(--control-md) + 8px);
 }
 
-/* Under the input box: the worktree's chats from other agents, each to go on with here; their icons and heading in line with its text, as the pills under it have theirs. */
+/* Over the input box, 8 above it: the worktree's chats from other agents, three at most, each to go on with here; their icons and heading in line with its text, as the pills under it have theirs. */
 .new-chat-agents {
-  margin-top: 16px;
+  max-width: var(--kanban-width);
+  margin-bottom: 8px;
   padding: 0 8px;
 }
 
-/* As tall as five of them, however many there are; more scroll. */
 .new-chat-agents-list {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  height: 148px;
-  overflow-y: auto;
 }
 
 /* Over them, a section label; each a list item, quiet until it's pointed at. */
@@ -1060,9 +1053,14 @@ svg {
   cursor: text;
 }
 
-/* Files dragged over the chat go here. */
+/* Files dragged over the window go here (FileCards, the box they're for): an input box, or a message's edit box (no border of its own: a line inside it). */
 .composer-box.dropping {
   border-color: var(--accent);
+}
+
+.message.editing.dropping {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
 }
 
 /* One line's lowercase letters' middle level with ↵'s. */
@@ -1124,8 +1122,38 @@ svg {
   grid-column: 1 / -1;
 }
 
+/*
+ * A placeholder with keys in it (Composer's Hint: the task box's ↩ and ⌘↩), drawn over the empty box where its own would be,
+ * as it would be (--faint, the box's size and line), its keys drawn (Keys) on its words' middle; the box's own unseen.
+ */
+.composer textarea.hinted::placeholder {
+  color: transparent;
+}
+
+.composer-hint {
+  padding: 4px 0 7px;
+  overflow: hidden;
+  color: var(--faint);
+  font-size: var(--text-lg);
+  line-height: 21px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.new-chat .composer-box > .composer-hint {
+  grid-row: 3;
+  grid-column: 1;
+  align-self: start;
+  font-size: var(--text-md);
+}
+
+.new-chat .composer-box.opened > .composer-hint {
+  grid-column: 1 / -1;
+}
+
 /* What's beside it (Just me, while it's on), one line. */
-.new-chat .composer-box > :not(.composer-head, .composer-files, textarea, .composer-props, .send) {
+.new-chat .composer-box > :not(.composer-head, .composer-files, textarea, .composer-hint, .composer-props, .send) {
   grid-row: 3;
   grid-column: 2;
   margin-left: 8px;
@@ -1273,14 +1301,20 @@ svg {
   padding: 8px 32px 24px;
 }
 
-/* Room under the last message for a suggestion floating over the input box (Resume, or the task's green button). */
-.thread:has(.pr-suggestion, .ship-button) .messages {
+/* Room under the last message for a suggestion floating over the input box (Resume, or the task's green button). Looked for
+   where it goes (ThreadView's, AgentThreadView's), not through the whole chat, each time its style's worked out. */
+.thread:has(> .thread-suggestion > .composer-suggestion > :is(.pr-suggestion, .ship-button), > .thread-composer > .agent-continue-box > .composer-suggestion > .ship-button) .messages {
   padding-bottom: 60px;
 }
 
-/* The chats kept drawn (KeptChats): no boxes of their own, the shown one's chat where it would be. */
+/*
+ * The chats kept drawn (KeptChats), and the views kept as they were left (kept.tsx: a side tab, a tab's part): no boxes of
+ * their own, the shown one where it would be.
+ */
 .chat-place,
-.kept-chat {
+.kept-chat,
+.kept-place,
+.kept-view {
   display: contents;
 }
 
@@ -1298,6 +1332,34 @@ svg {
   gap: 12px;
   max-width: 720px;
   margin: 0 auto;
+}
+
+/*
+ * A chat's messages and replies (a spec's items: SpecView.css) styled, laid out and drawn only near where it's scrolled, as a
+ * diff's chunks are: shown, switched to, or laid out again at a new width, a chat of 500 costs what's in view. Till one's
+ * drawn, it's as tall as it was last drawn, or less than any is (a line, a message's bubble), so those drawn first, near its
+ * bottom, are all it needs once they're as tall as they are: it's whole from that frame, nothing more drawn the next. Not its
+ * last 50 (all of a shorter chat), where what's new comes in: those are always laid out as they are. Nothing of one is drawn
+ * past its box, so a reply's box goes 1 out above and below its words and 6 out at their sides, as far as a line's --hover
+ * does (ToolCall.css), its words where they were. A reply not drawn yet (MessageList's, far up a chat just shown) is its empty
+ * box, as tall as one not laid out, till it is.
+ */
+.messages-inner > :is(.reply, .message-row, .user-message) {
+  contain-intrinsic-block-size: auto 60px;
+}
+
+.messages-inner > .reply {
+  contain-intrinsic-block-size: auto 20px;
+  margin: -1px -6px;
+  padding: 1px 6px;
+}
+
+.messages-inner > :is(.reply, .message-row, .user-message):nth-last-child(n + 51) {
+  content-visibility: auto;
+}
+
+.messages-inner > .reply:empty {
+  content-visibility: hidden;
 }
 
 /* A task's first message's name, typed with it: its first line, bold (no bigger), as the task box had it atop the words. */
@@ -1343,15 +1405,175 @@ svg {
   user-select: none;
 }
 
-/* Files sent with a message: over it once sent, and over the text in the composer. */
+/*
+ * The user's message at the column's right, as wide as its words, at least 160, at most 85% of the column; under it, 4
+ * down, at its right, Copy, then its pencil, 4 apart (a steer's ×, where the pencil is); while it's edited, at its left, its
+ * action and Cancel instead. Placed by area, whatever their order, with no gaps between them, so one that isn't there takes
+ * no room; their row as tall as they are whether they're there or not, so nothing under it moves (docs/design.md, Editing a
+ * message). Spec view's has its state at its left and is as wide as the column (SpecView.css).
+ */
+.message-row {
+  display: grid;
+  grid-template: "message message message message" auto "actions . copy edit" var(--control-sm) / auto 1fr auto auto;
+  align-items: center;
+  row-gap: 4px;
+  width: fit-content;
+  max-width: 85%;
+  margin-left: auto;
+}
+
+.message-row > .message {
+  grid-area: message;
+  min-width: 160px;
+  max-width: none;
+}
+
+/* One that can be edited: its row, then its edit box's buttons or Undo edit under it. */
+.user-message {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Its Copy and pencil, their Copy and Pencil 12: shown as the message is pointed at, their space kept; Copy, once it's copied, a check in --muted for 1.5s, shown as it is (never on its own, so it never goes while something else is done). */
+.message-edit,
+.message-copy {
+  opacity: 0;
+}
+
+.message-edit {
+  grid-area: edit;
+}
+
+.message-copy {
+  grid-area: copy;
+}
+
+/* Copy, then its pencil, 4 apart. */
+.message-edit ~ .message-copy {
+  margin-right: 4px;
+}
+
+.message-edit svg,
+.message-copy svg,
+.steer-remove svg {
+  width: 12px;
+  height: 12px;
+}
+
+.message-row:hover > :is(.message-edit, .message-copy),
+.spec-message:hover > :is(.message-edit, .message-copy),
+:is(.message-edit, .message-copy):focus-visible {
+  opacity: 1;
+}
+
+.message-copy.done {
+  color: var(--muted);
+}
+
+/*
+ * Its edit box: the bubble as it was, its words in a field that grows with them, taller, never wider. In a chat, as wide as
+ * the bubble was (UserBubble's --bubble-width), its row where it was, at the column's right; never wider than the row may be.
+ * In Spec view, as wide as the column, as its bubble is (SpecView.css).
+ */
+.message-row > .message.editing {
+  width: var(--bubble-width);
+  max-width: 100%;
+}
+
+.message-field {
+  display: block;
+  width: 100%;
+  max-height: 60vh;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  resize: none;
+  outline: none;
+  field-sizing: content;
+}
+
+/* While it's edited, in its row at its left, where nothing else is then: its action and Cancel, small, 4 apart (UserBubble). */
+.message-edit-buttons {
+  grid-area: actions;
+  display: flex;
+  gap: 4px;
+}
+
+.undo-edit {
+  align-self: flex-end;
+  margin-top: 4px;
+  font-size: var(--text-sm);
+}
+
+/* While a message is edited, what sending it takes away (all after it but what waits to be steered in): dimmed. By a class
+   (UserBubble's), not :has(): one looked for from every element of a long chat back along its siblings made it slow to show. */
+.messages-inner > .user-message.editing ~ :not(.steers) {
+  opacity: var(--dimmed);
+}
+
+/* What the user sent while the reply went, not taken in yet (docs/design.md, Steering a reply): at the chat's end, as the
+   messages they'll be, 12 apart as messages are, dimmed and dashed; each its × at its left, where a sent one's pencil is
+   (always shown); dragged by itself. */
+.steers {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.steer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  cursor: grab;
+}
+
+/* Lifted while it's dragged, over the others it passes. */
+.steer.moving {
+  position: relative;
+  z-index: 1;
+  cursor: grabbing;
+}
+
+.steer.moving .message {
+  box-shadow: var(--shadow-sm);
+}
+
+.steer .message,
+.steer .message-files {
+  opacity: var(--dimmed);
+}
+
+.steer .message {
+  outline: 1px dashed var(--muted);
+  outline-offset: -1px;
+}
+
+.steer-remove {
+  grid-area: edit;
+}
+
+/*
+ * Files sent alone, with no words (FileCards.css, their cards; with words, they're atop the message, in its bubble): at the
+ * column's right as a message is, 8 apart; in Spec view, at the column's left. Over the text in the composer, room above them
+ * for their ×s.
+ */
 .message-files {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: flex-end;
   align-self: flex-end;
-  gap: 6px;
+  gap: 8px;
   max-width: 85%;
+}
+
+.spec-item .message-files {
+  justify-content: flex-start;
+  align-self: stretch;
+  max-width: none;
 }
 
 .composer-files {
@@ -1359,67 +1581,14 @@ svg {
   flex-basis: 100%;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 6px;
-  padding-top: 5px;
-}
-
-.file-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  max-width: 100%;
-  height: var(--control-md);
-  padding: 0 10px;
-  border-radius: var(--radius-md);
-  background: var(--bubble);
-  font-size: var(--text-sm);
-  cursor: default;
-}
-
-/* Clicked, it opens in the Files tab. */
-.file-chip-open {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.file-attachment:has(.file-chip-open) > .file-preview {
-  cursor: pointer;
-}
-
-/* An image: a small preview over its chip. */
-.file-attachment {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.file-preview {
-  display: block;
-  max-width: 120px;
-  height: 56px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  object-fit: cover;
-}
-
-/* A pixel up: its lowercase letters' middle on its icon's and its ×'s, in the chip's middle. */
-.file-chip-name {
-  position: relative;
-  top: -1px;
-  min-width: 0;
+  gap: 8px;
+  padding-top: 6px;
 }
 
 /*
- * A file chip's ×; Just me's, in the task box while it's on (Share it with your team: it turns it off). The pointing hand
- * over it, as over a tab's ×: a button on something pointed at, its click its own.
+ * Just me's ×, in the task box while it's on (Share it with your team: it turns it off). The pointing hand over it, as over a
+ * tab's ×: a button on something pointed at, its click its own.
  */
-.file-chip-remove,
 .pill-remove {
   display: grid;
   flex: none;
@@ -1459,21 +1628,4 @@ svg {
   background-color: var(--input);
   color: var(--muted);
   box-shadow: inset 0 0 0 1px var(--border);
-}
-
-/* What the user sent while the reply went that it hasn't taken in yet: over the input box, apart from the chat, in its column, dimmed. */
-.queued {
-  flex: none;
-  padding: 0 32px 8px;
-}
-
-.queued-inner {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-width: 720px;
-  max-height: 30vh;
-  margin: 0 auto;
-  overflow-y: auto;
-  opacity: 0.6;
 }

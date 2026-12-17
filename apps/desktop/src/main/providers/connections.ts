@@ -117,7 +117,9 @@ export function callSettings(entry: Entry, effort: Effort | null, fast: boolean)
   const picked = effort && entry.option.efforts.includes(effort) ? effort : null;
   const sent = picked && own(EFFORT_OPTIONS, entry.npm)?.(picked, entry.option.provider);
   const speed = fast ? entry.fast : undefined;
-  const providerOptions = mergeOptions(sent, speed?.providerOptions);
+  // The AI Gateway caches where its model's provider is told to only when asked (caching.ts marks the others' calls).
+  const cached = entry.npm === "@ai-sdk/gateway" ? { gateway: { caching: "auto" } } : null;
+  const providerOptions = mergeOptions(sent, speed?.providerOptions, cached);
   const maxOutputTokens = mostTokens(entry);
   const settings = { ...(providerOptions && { providerOptions }), ...(speed?.headers && { headers: speed.headers }), ...(maxOutputTokens && { maxOutputTokens }) };
   return { settings, reasoning: picked && !sent ? picked : null };

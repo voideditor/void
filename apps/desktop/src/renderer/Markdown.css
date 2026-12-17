@@ -14,10 +14,11 @@
   margin-bottom: 0;
 }
 
+/* A code block's room is its box's (.code-block), not its pre's: one last in a reply has none under it, as a paragraph. */
 .markdown p,
 .markdown ul,
 .markdown ol,
-.markdown pre,
+.markdown :where(.code-block),
 .markdown blockquote,
 .markdown table {
   margin: 0 0 12px;
@@ -58,12 +59,29 @@
   font-size: var(--text-sm);
 }
 
+/*
+ * A reply's code block (docs/design.md, Code block): on the reply's own background, a line around it, as wide as its
+ * longest line (the reply's at most), its lines wrapped; its words stop short of Copy (and Run in terminal) at its right.
+ */
+.code-block {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+}
+
 .markdown pre {
-  overflow-x: auto;
-  padding: 10px 14px;
+  margin: 0;
+  padding: 8px 40px 8px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: var(--sidebar);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: var(--leading-md);
+  white-space: pre-wrap;
+}
+
+.code-block.runnable pre {
+  padding-right: 68px;
 }
 
 .markdown pre code {
@@ -102,22 +120,17 @@
   border-top: 1px solid var(--border);
 }
 
-.code-block {
-  position: relative;
+/* Run in terminal and Copy, 4 apart, 8 from its right, their middle on its first line's lowercase letters' middle. */
+.code-block-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
 }
 
-/* Its middle on its command's lowercase letters' middle. */
-.run-button {
-  position: absolute;
-  top: 11px;
-  right: 6px;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
+/* Copied: a check in --muted as its icon was, for 1.5s, pointed at or not. */
+.code-block-actions .icon-button.done {
   color: var(--muted);
 }
 

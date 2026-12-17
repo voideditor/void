@@ -1,6 +1,6 @@
 import type { FileUIPart } from "ai";
 import { useEffect, useState } from "react";
-import { isSideChat, type AgentThread, type AppCommand, type BrowserState, type NewProjectKind, type Project, type RepoReviewer, type SkillId, type Thread } from "../shared/types";
+import { isSideChat, SKILL_FROM, type AgentThread, type AppCommand, type Attachment, type BrowserState, type Project, type RepoReviewer, type SkillId, type Thread } from "../shared/types";
 import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
 import { useBackKeys } from "./backKeys";
@@ -8,14 +8,16 @@ import { showSaved } from "./chat";
 import { textDataUrl } from "./attachments";
 import { makeTask } from "./boxTasks";
 import { WHY } from "./ConnectGitHub";
+import { whenSettingsRead } from "./SettingsModal";
 import { closeFileTab } from "./fileDrafts";
 import { startDeleting } from "./making";
 import type { NewTask } from "./NewChat";
+import { addFolder, created, makeProject } from "./projectMaking";
 import type { NewProjectAsk } from "./newProject";
-import { addProject, chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
-import { botPage, boxAt, closedSide, showing, tabNames, type Box, type Shell } from "./shell";
+import { chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
+import { botPage, boxAt, showing, tabNames, type Box, type Shell } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
-import { chooseBrowser, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, type Panes, type SideTab } from "./sideTabs";
+import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, type Panes, type SideTab } from "./sideTabs";
 import { projectTarget, type Target } from "./target";
 import { report, showError } from "./ui/ErrorPopups";
 
@@ -79,45 +81,25 @@ async function deletion(s: Shell, projectId: string, worktreePath: string, name?
   return (await s.confirm({ title: `Delete ${what}?`, description: detail, action: "Delete", danger: true })) ? label : null;
 }
 
-/** A project made: its row and its board at once, quiet while its folder (and its GitHub repository) is made; then the project's own. */
-function createProject(s: Shell, name: string, how: NewProjectKind) {
-  const key = `project:${Date.now()}:${Math.random()}`;
-  const from = s.view;
-  s.setMakingProjects((all) => [...all, { key, name }]);
-  s.setView({ kind: "making-project", key });
-  const done = (go: () => void) => {
-    s.setMakingProjects((all) => all.filter((p) => p.key !== key));
-    const shown = s.viewNow.current;
-    if (shown.kind === "making-project" && shown.key === key) go();
-  };
-  void api.createProject(name, how).then(
-    ({ state: next, projectId, error }) => {
-      queryClient.setQueryData(stateKey, next);
-      done(() => s.startNew(projectTarget(projectId)));
-      if (error) report(new Error(error));
-    },
-    (err: unknown) => {
-      done(() => s.setView(from));
-      report(err);
-    },
-  );
-}
-
 function projectActions(s: Shell) {
   return {
     openKanban: (projectId: string | null) => s.startNew(projectTarget(projectId)),
-    /** New project's choice (the sidebar's menu's, the task box's project picker's): its name asked for in the sidebar's list, or a folder added. */
-    askNewProject: (what: NewProjectAsk) => {
-      if ("name" in what) return s.setNaming(what.name);
-      void addProject(what.add).then((projectId) => projectId && s.startNew(projectTarget(projectId)));
+    /**
+     * New project's choice (the sidebar's menu's, the task box's project picker's): its name asked for in the sidebar's list,
+     * or a folder added; its page shows as soon as it's to be made. Asked from a box (`from`), what's in it goes with it.
+     */
+    askNewProject: (what: NewProjectAsk, from?: Box) => {
+      if ("name" in what) return s.setNaming({ kind: what.name, from });
+      void addFolder(s, what.add, from).catch(report);
     },
     /** The new project's name, typed in the sidebar's list (null, none); one on GitHub, made once GitHub's connected. */
     nameProject: (name: string | null) => {
-      const how = s.naming;
+      const asked = s.naming;
       s.setNaming(null);
-      if (!name || !how) return;
-      if (how === "local") return createProject(s, name, how);
-      void s.connectGitHub(WHY.newRepo(name)).then((connected) => connected && createProject(s, name, how));
+      if (!name || !asked) return;
+      const make = () => makeProject(s, name, created(name, asked.kind), asked.from);
+      if (asked.kind === "local") return make();
+      void s.connectGitHub(WHY.newRepo(name)).then((connected) => connected && make());
     },
     /**
      * Nothing on disk goes: a project with a folder comes back, chats and all, when that folder's added again. One on GitHub,
@@ -146,13 +128,23 @@ function projectActions(s: Shell) {
     openRemote: (taskId: string) => s.setView({ kind: "remote", taskId }),
     /** A bot's row, clicked: its page (docs/design.md, A bot). */
     openBot: (bot: RepoReviewer) => s.setView(botPage(bot)),
+    /** A bot deleted from its row's ⋯ on the board, asked first, as a task is. */
+    removeBot: (bot: RepoReviewer) =>
+      void (async () => {
+        if (!(await s.confirm({ title: `Delete “${bot.name}”?`, description: "Deletes the bot. Can’t be undone.", action: "Delete", danger: true }))) return;
+        await updateState(() => api.deleteRepoReviewer(bot.id), (st) => ({ ...st, repoReviewers: st.repoReviewers.filter((r) => r.id !== bot.id) }));
+      })().catch(report),
+    /** A bot renamed in its row on the board: at once, then saved. */
+    renameBot: (id: string, name: string) =>
+      void updateState(() => api.renameRepoReviewer(id, name), (st) => ({ ...st, repoReviewers: st.repoReviewers.map((r) => (r.id === id ? { ...r, name } : r)) })).catch(report),
     openProjectSettings: (projectId: string) => s.setProjectSettingsFor(projectId),
-    openSettings: () => s.setSettingsOpen(true),
-    // Settings › Providers, its Connect a provider lit (with none connected, its list's search).
-    openApiKeys: () => s.settingsAt("connect-provider"),
+    openSettings: () => whenSettingsRead(() => s.setSettingsOpen(true)),
+    // Add provider (the model menu's, the input box's): Settings › Providers, its Add a provider lit (with none connected, its
+    // list's search).
+    openApiKeys: () => s.settingsAt({ to: "add-provider" }),
     openShare: () => s.setInviting(true),
-    /** Invite people…'s Create a new team: Settings › Team, as far down as its Create a new team. */
-    openNewTeam: () => s.settingsAt("new-team"),
+    /** Invite people…'s New team: Settings › Team, its New team lit. */
+    openNewTeam: () => s.settingsAt({ to: "new-team" }),
     newTask: s.newTask,
     newTaskIn: s.newTaskIn,
     // Settings' (its Closed chats, Worktrees and Projects).
@@ -178,7 +170,7 @@ const askWithSkill = (s: Shell, instructIn: (projectId: string, worktreePath: st
     if (!connected) return;
     ask.first?.();
     const skills = (s.skills ?? []).filter((k) => ask.skills.includes(k.id));
-    instructIn(projectId, worktreePath, ask.text, skills.map((k) => ({ type: "file", mediaType: "text/markdown", filename: `${k.id}.md`, url: textDataUrl(k.content, "text/markdown") })));
+    instructIn(projectId, worktreePath, ask.text, skills.map((k): Attachment => ({ type: "file", mediaType: "text/markdown", filename: `${k.id}.md`, url: textDataUrl(k.content, "text/markdown"), from: SKILL_FROM })));
   }, report);
 
 /**
@@ -204,7 +196,7 @@ function closeManager(s: Shell) {
     const root = s.taskRoot;
     if (!root) return;
     const names = tabNames(s.agentChats ?? []);
-    const agents = (s.agentChats ?? []).filter((a) => a.chat.role !== "reviewer");
+    const agents = s.agentChats ?? [];
     let picked: string | null;
     if (agents.length > 0) {
       const choices = agents.map((a) => ({ value: a.chat.id, label: names.get(a.chat.id) ?? a.chat.title }));
@@ -284,7 +276,8 @@ function taskActions(s: Shell) {
       const chat = s.state.threads.find((t) => t.id === threadId);
       if (!chat) return;
       if (chat.archivedAt) editThread(chat.id, () => api.archiveThread(chat.id, false), reopened);
-      s.openThread(threadId);
+      // With its changes beside it, whole, from its first frame.
+      s.pickThread(threadId);
     },
     /** A chat deleted, asked first: "Delete Agent 1?" (`name`, its tab's), or "Delete “its title”?". */
     remove: (threadId: string, name?: string) => {
@@ -311,7 +304,7 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
     /** A file a reply linked: its tab beside the chat, at the line, for the task shown now, wherever the user is once it's read. */
     openFile: (file: string, line: number | null) => {
       const key = s.sideKey;
-      openWhenRead(queryClient, file, () => s.openBeside((p) => openFile(p, file, line), key));
+      openWhenRead(queryClient, file, () => s.openBeside((p) => openFile(p, file, line), key), s.cwd);
     },
     /** A pull request in a PR tab beside the chat shown, any other page in a browser tab of its own; either way in front. */
     openUrl: (url: string) => {
@@ -386,7 +379,7 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
     },
     // The tab in front where the user is: beside the chat, its tab (in Files, the file in front); over a task, the tab
     // shown, as its × does (asking first: an agent and its branch, or the Swarm Manager, go); elsewhere (or on a tab with
-    // no ×, Past Reviews') a page goes back, as its Back does.
+    // no ×) a page goes back, as its Back does.
     "close-tab": (inBrowser) => {
       const front = frontTab(s, inBrowser);
       if ((inBrowser || lastArea === "side") && s.sideShown && front) {
@@ -441,7 +434,8 @@ export function useShellActions(s: Shell) {
       s.updatePanes((p) => showKey(p, key));
       if (tabsOf(s.panes).some((t) => t.key === key && t.kind === "chat")) focusSideChat();
     },
-    update: (change: (panes: Panes) => Panes) => s.updatePanes(change),
+    /** The column shown changed; or the one `key` (a tab kept drawn's, which may be shown elsewhere by the time it's changed). */
+    update: (change: (panes: Panes) => Panes, key?: string) => s.updatePanes(change, key),
     close: s.closeSideTab,
     /** The new tab `key` a browser tab, its page made first, for the tab shown now, wherever the user is by then. */
     openBrowser: (key: string) => {

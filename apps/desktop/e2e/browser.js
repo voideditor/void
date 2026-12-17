@@ -1,18 +1,19 @@
 // Drives the agent's browser tools that work through Chrome's DevTools protocol (hover, drag, scroll, keys, select, wait,
 // find, JavaScript, network, upload, close, clicks by point and long pages) through the mock model (--mock-ai), in the
 // built desktop app, hidden, against a local site; then the curated plugins for the user's own Chrome (Chrome DevTools,
-// Playwright): Install shows each one's command, runs it (a stand-in npx) and connects. Usage: node e2e/browser.js
+// Playwright): Add shows each one's command, runs it (a stand-in npx) and connects. Usage: node e2e/browser.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
-const os = require("node:os");
 const http = require("node:http");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "browser");
+const { TMP } = require("./lib/scratch");
+const { savedChats } = require("./lib/saved");
+const WORK = path.join(TMP, "browser");
 const DATA = path.join(WORK, "data");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
 const HOME = path.join(WORK, "home");
@@ -35,7 +36,7 @@ async function until(fn, what, timeout = 20000) {
     const value = await fn();
     if (value) return value;
     if (Date.now() - start > timeout) throw new Error(`timed out waiting for ${what}`);
-    await sleep(100);
+    await sleep(25);
   }
 }
 
@@ -70,7 +71,7 @@ server.connect(new StdioServerTransport());
 `,
 );
 fs.writeFileSync(path.join(BIN, "npx"), `#!/bin/sh\necho "$@" >> ${JSON.stringify(CALLS)}\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(STDIO_SERVER)} "$@"\n`, { mode: 0o755 });
-const threads = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
+const threads = () => savedChats(DATA);
 
 // ---- a local site: something for each tool to do
 const LAB = `<!doctype html><html><head><title>Lab</title>
@@ -104,7 +105,9 @@ const LAB = `<!doctype html><html><head><title>Lab</title>
   });
 </script>
 </body></html>`;
-const LONG = `<!doctype html><title>Long</title><body>${"<p>" + "Lorem ipsum dolor sit amet. ".repeat(3000) + "</p>"}${Array.from({ length: 1200 }, (_, i) => `<button>Button ${i + 1}</button>`).join("")}</body>`;
+// Its words joined by no-break spaces: the mock model streams a tool's result a word at a time, and a page of them spaced was
+// 700 words, 10 s.
+const LONG = `<!doctype html><title>Long</title><body>${"<p>" + "Lorem ipsum dolor sit amet. ".replaceAll(" ", "\u00a0").repeat(3000) + "</p>"}${Array.from({ length: 1200 }, (_, i) => `<button>Button ${i + 1}</button>`).join("")}</body>`;
 const server = http.createServer((req, res) => {
   if (req.url === "/api/data") {
     res.setHeader("content-type", "application/json");
@@ -123,7 +126,7 @@ const server = http.createServer((req, res) => {
   let doing = "starting";
   // Chromium's GPU process, now and then, as a tab's view goes: a frame it had begun of it, not the app's.
   const gpu = /^(\[[^\]]*ERROR:(gpu\/command_buffer\/service\/shared_image\/shared_image_manager\.cc:\d+\] SharedImageManager::ProduceOverlay: Trying to Produce a Overlay representation from a non-existent mailbox\.|components\/viz\/service\/display_embedder\/skia_output_device_buffer_queue\.cc:\d+\] Invalid mailbox\.)\s*)+$/;
-  app.process().stderr.on("data", (d) => !/Debugger (ending|listening)|For help, see|task_policy_set TASK_SUPPRESSION_POLICY/.test(String(d)) && !gpu.test(String(d)) && errors.push(`[main, in ${doing}] ${d}`));
+  app.process().stderr.on("data", (d) => !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY/.test(String(d)) && !gpu.test(String(d)) && errors.push(`[main, in ${doing}] ${d}`));
   const page = await app.firstWindow();
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(`[${m.type()}] ${m.text()}`));
   page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
@@ -145,9 +148,9 @@ const server = http.createServer((req, res) => {
     if (!threadId) threadId = (await until(() => threads().find((t) => t.messages[0]?.text === `[text 1] ${text}`), "the new chat")).id;
     let asked = null;
     if (answer) {
-      await page.locator(".approval").last().waitFor({ timeout: 15000 });
-      asked = await page.locator(".tool-call.asking .tool-call-title").last().textContent();
-      await page.locator(`.approval button:has-text("${answer}")`).last().click();
+      await page.locator('.asks button:text-is("Allow")').last().waitFor({ timeout: 15000 });
+      asked = await page.locator(".asks .asks-title").last().textContent();
+      await page.locator(`.asks button:text-is("${answer}")`).last().click();
     }
     const saved = await until(() => {
       const t = threads().find((t) => t.id === threadId);
@@ -166,12 +169,19 @@ const server = http.createServer((req, res) => {
   }
   /** Several calls in one reply, each in turn. */
   const calls = (...lines) => ask(lines.map(([name, input]) => line(name, input ?? {})).join("\n"));
-  const js = async (code) => (await call("browser_eval", { code })).out?.value;
+  /** What `code` gives in the tab's page (its last expression's value), read there directly: the one page of the site open. */
+  const js = (code) =>
+    app.evaluate(({ webContents }, [site, code]) => {
+      const shown = webContents.getAllWebContents().filter((wc) => wc.getURL().startsWith(`${site}/`));
+      if (shown.length !== 1) throw new Error(`${shown.length} pages of the site open`);
+      return shown[0].executeJavaScript(`{ ${code} }`);
+    }, [site, code]);
   const ref = async (query) => /^\[(e\d+)\]/.exec((await call("browser_find", { query })).out?.found?.[0] ?? "")?.[1];
 
   await call("browser_open", { url: `${site}/` });
   await page.locator(".side .browser-view").waitFor({ timeout: 5000 });
-  // The column's other tabs (its project's board, its changes) closed: these checks' points on the page need its whole height.
+  // The column's other tabs (its changes) closed, and the board panel at the chat's right hidden: these checks' points on the
+  // page need its whole height, and its width as the column has it beside the chat alone.
   const others = page.locator('.side .side-tab:not([data-side-tab="browser"])');
   for (let left = await others.count(); left > 0; left = await others.count()) {
     await others.first().hover();
@@ -304,7 +314,7 @@ const server = http.createServer((req, res) => {
   await until(() => row(PLAYWRIGHT).count(), "the curated plugins");
   const curated = await page.locator(".plugins-scroll section", { has: page.locator('h2.section-label:text-is("All plugins")') }).locator(".plugin-row").evaluateAll((rows) => rows.map((r) => r.dataset.plugin));
   check(curated.includes(CHROME) && curated.indexOf(PLAYWRIGHT) === curated.indexOf(CHROME) + 1, "Plugins lists Chrome DevTools, then Playwright", curated);
-  check(same(await Promise.all([CHROME, PLAYWRIGHT].map((id) => row(id).locator("button").textContent())), ["Install", "Install"]), "each with Install: they run on this computer");
+  check(same(await Promise.all([CHROME, PLAYWRIGHT].map((id) => row(id).locator("button").textContent())), ["Add", "Add"]), "each with Add: they run on this computer");
   check((await row(CHROME).locator(".logo svg path").count()) === 1, "Chrome's logo, bundled");
   const dialog = page.locator(".alert");
   const commands = [
@@ -312,11 +322,11 @@ const server = http.createServer((req, res) => {
     [CHROME, "Chrome DevTools", "npx -y chrome-devtools-mcp --autoConnect --no-usage-statistics"],
   ];
   for (const [id, title, command] of commands) {
-    await row(id).getByRole("button", { name: "Install", exact: true }).click();
+    await row(id).getByRole("button", { name: "Add", exact: true }).click();
     await dialog.waitFor();
     const shown = { title: await dialog.locator(".alert-title").textContent(), command: await dialog.locator(".code").textContent() };
-    check(same(shown, { title: `Install ${title}?`, command }), `Install shows ${title}'s command first: the user's own Chrome`, shown);
-    await dialog.locator('button:has-text("Install")').click();
+    check(same(shown, { title: `Add ${title}?`, command }), `Add shows ${title}'s command first: the user's own Chrome`, shown);
+    await dialog.locator('button:has-text("Add")').click();
     await dialog.waitFor({ state: "detached" });
   }
   const detail = async (id) => (await row(id).locator(".list-detail").first().textContent())?.trim();

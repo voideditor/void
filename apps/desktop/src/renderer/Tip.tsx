@@ -1,5 +1,5 @@
 import { Tooltip } from "radix-ui";
-import { useRef, useState, type ReactElement, type ReactNode } from "react";
+import { useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
 import { usePopupBounds } from "./popups";
 
 /** Its words cut short (an ellipsis), its own or its label's. */
@@ -16,7 +16,6 @@ export function Tip({ label, side = "top", align = "center", cut = false, offset
   const [open, setOpen] = useState(false);
   // Radix types it a button; whatever it is, its words are measured.
   const trigger = useRef<HTMLButtonElement>(null);
-  const bounds = usePopupBounds();
   return (
     <Tooltip.Root open={open} onOpenChange={(next) => setOpen(next && (!cut || isCut(trigger.current)))}>
       <Tooltip.Trigger ref={trigger} asChild onFocus={(event) => event.currentTarget.matches(":focus-visible") || event.preventDefault()}>
@@ -24,11 +23,20 @@ export function Tip({ label, side = "top", align = "center", cut = false, offset
       </Tooltip.Trigger>
       {open && (
         <Tooltip.Portal>
-          <Tooltip.Content className="tooltip" side={side} align={align} sideOffset={offset} {...bounds}>
+          <TipContent className="tooltip" side={side} align={align} sideOffset={offset}>
             {label}
-          </Tooltip.Content>
+          </TipContent>
         </Tooltip.Portal>
       )}
     </Tooltip.Root>
   );
+}
+
+/**
+ * A tooltip's content, where it stays (usePopupBounds) read as it's shown: a hidden one reads nothing, so a long chat's
+ * hundreds aren't all drawn again each time the browser comes beside it or goes.
+ */
+function TipContent({ ref, ...props }: ComponentProps<typeof Tooltip.Content>) {
+  const bounds = usePopupBounds();
+  return <Tooltip.Content ref={ref} {...props} {...bounds} />;
 }

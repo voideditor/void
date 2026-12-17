@@ -2,8 +2,8 @@ import { Circle, CircleCheck, CircleDashed, CircleX, createLucideIcon, RotateCw,
 
 /**
  * The board's states, each one icon, drawn the same wherever it's shown: on its group's heading and by its name in a Status
- * menu, never on a row (a row has its dot, ActivityDot; docs/design.md, State icon). Lucide's at 14, Bots' our own, each in
- * its color (styles.css). In progress's and Recurring's are a ring with a dot in it, --muted.
+ * menu, never on a row (a row has its dot, ActivityDot; docs/design.md, State icon). Lucide's at 14, Bots' our own, all one
+ * gray, --muted, but Done's green check (styles.css). In progress's and Recurring's are a ring with a dot in it.
  */
 export type BoardState = "done" | "in_progress" | "todo" | "backlog" | "recurring" | "canceled" | "bots";
 

@@ -4,13 +4,12 @@ const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
-const os = require("node:os");
 const http = require("node:http");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "tools");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
 const HOME = path.join(WORK, "home");
@@ -37,7 +36,7 @@ async function until(fn, what, timeout = 20000) {
     const value = await fn();
     if (value) return value;
     if (Date.now() - start > timeout) throw new Error(`timed out waiting for ${what}`);
-    await sleep(100);
+    await sleep(25);
   }
 }
 
@@ -88,6 +87,16 @@ const server = http.createServer((req, res) => {
   res.end(req.url === "/second" ? "<!doctype html><title>Second</title><p>Second page here</p>" : PAGE);
 });
 
+/** --muted as the page has it, rgb(…): an icon's color. */
+const mutedNow = (page) => page.evaluate(() => {
+  const probe = document.createElement("div");
+  probe.style.color = "var(--muted)";
+  document.body.append(probe);
+  const color = getComputedStyle(probe).color;
+  probe.remove();
+  return color;
+});
+
 (async () => {
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const site = `http://127.0.0.1:${server.address().port}`;
@@ -100,7 +109,7 @@ const server = http.createServer((req, res) => {
       timeout: 30000,
     });
     // Playwright's inspector prints when it detaches; that's not the app.
-    app.process().stderr.on("data", (d) => !/Debugger (ending|listening)|For help, see|task_policy_set TASK_SUPPRESSION_POLICY/.test(String(d)) && errors.push(`[main] ${d}`));
+    app.process().stderr.on("data", (d) => !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY/.test(String(d)) && errors.push(`[main] ${d}`));
     const page = await app.firstWindow();
     page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(`[${m.type()}] ${m.text()}`));
     page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
@@ -142,17 +151,17 @@ const server = http.createServer((req, res) => {
       threadId = created.id;
     }
     if (answer) {
-      await page.locator(".approval").last().waitFor({ timeout: 15000 });
-      asked = await page.locator(".tool-call.asking .tool-call-title").last().textContent();
-      await page.locator(`.approval button:has-text("${answer}")`).last().click();
+      await page.locator('.asks button:text-is("Allow")').last().waitFor({ timeout: 15000 });
+      asked = await page.locator(".asks .asks-title").last().textContent();
+      await page.locator(`.asks button:text-is("${answer}")`).last().click();
     }
     await during?.();
     const saved = await until(() => {
       const t = threads().find((t) => t.id === threadId);
       return t.messages.length >= before + 2 && t.messages.at(-1).role === "assistant" && t.messages.at(-1);
     }, `the reply to ${text}`);
+    // Shown whole: Send's back in the frame its last words are drawn in (the chat's status and messages are drawn together).
     await page.waitForSelector('button[aria-label="Send"]', { timeout: 15000 });
-    await page.waitForTimeout(200);
     return { saved, reply: page.locator(".reply").last(), asked };
   }
   const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
@@ -199,17 +208,26 @@ const server = http.createServer((req, res) => {
   check(asked === "Run sleep 2 && echo approved > approved.txt && echo ran-it" && (await toolTitle(reply)) === "Ran sleep", "asking, it shows all of the command; once run, just its program", { asked, done: await toolTitle(reply) });
   ({ reply } = await ask(tool("str_replace_based_edit_tool", { command: "create", path: "denied.txt", file_text: "no" }), { answer: "Deny" }));
   check(!fs.existsSync(path.join(REPO, "denied.txt")), "a denied write doesn't happen");
-  check((await reply.locator(".tool-call.failed").count()) === 1 && (await replyText(reply)).includes("declined"), "the model hears it was declined", await replyText(reply));
+  check(
+    (await reply.locator(".tool-call").count()) === 1 && (await reply.locator(".tool-call.failed").count()) === 0 && (await replyText(reply)).includes("declined"),
+    "the model hears it was declined; its line no failure (not red): the user's no",
+    await replyText(reply),
+  );
 
-  // ---- Settings › Configurations › "Ask before…", changed while a reply is running
-  /** Turns asking on or off in Settings and closes it; resolves to whether it was on. */
+  // ---- Settings › Toggles › Permissions, changed while a reply is running
+  /** Sets Permissions to Ask (asking on) or Full access in Settings and closes it; resolves to whether it was at Ask. */
   async function setAsking(on) {
     await page.click('.sidebar-bottom button:has-text("Settings")');
-    await page.locator(".settings-nav").getByRole("button", { name: "Configurations", exact: true }).click();
-    const toggle = page.getByRole("switch", { name: /^Ask before running commands/ });
-    const was = (await toggle.getAttribute("aria-checked")) === "true";
-    if (was !== on) await toggle.click();
-    await until(async () => (await toggle.getAttribute("aria-checked")) === String(on), "the switch");
+    await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
+    const picker = page.locator('.page.settings button.pill[aria-label="Permissions"]');
+    const shown = () => picker.locator(".pill-label").innerText();
+    const want = on ? "Ask" : "Full access";
+    const was = (await shown()) === "Ask";
+    if (was !== on) {
+      await picker.click();
+      await page.getByRole("option", { name: want, exact: true }).click();
+    }
+    await until(async () => (await shown()) === want, "the dropdown");
     await page.click(".page-back");
     return was;
   }
@@ -217,12 +235,12 @@ const server = http.createServer((req, res) => {
   let wasAsking;
   await ask([tool("bash", { command: "echo 1 > mid-1.txt" }), tool("str_replace_based_edit_tool", { command: "create", path: "mid-2.txt", file_text: "2" })].join("\n"), {
     during: async () => {
-      await page.locator(".approval").waitFor({ timeout: 15000 });
+      await page.locator('.asks button:text-is("Allow")').waitFor({ timeout: 15000 });
       wasAsking = await setAsking(false);
     },
   });
   check(wasAsking, "Settings asks first by default");
-  check(inRepo("mid-1.txt") && inRepo("mid-2.txt") && (await page.locator(".approval").count()) === 0, "turning asking off mid-reply runs the call that was waiting, and the reply's later calls");
+  check(inRepo("mid-1.txt") && inRepo("mid-2.txt") && (await page.locator(".asks").count()) === 0, "turning asking off mid-reply runs the call that was waiting, and the reply's later calls");
   check(JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings.json"), "utf8")).autoApprove === true, "and is saved");
   let askedAgain = false;
   await ask([tool("bash", { command: "sleep 3" }), tool("bash", { command: "echo 3 > mid-3.txt" })].join("\n"), {
@@ -233,9 +251,9 @@ const server = http.createServer((req, res) => {
       check((await permissions.textContent()) === "Full access", "the picker under the reply box shows it too");
       await permissions.click();
       await page.getByRole("option", { name: "Ask" }).click();
-      await page.locator(".approval").waitFor({ timeout: 15000 });
+      await page.locator('.asks button:text-is("Allow")').waitFor({ timeout: 15000 });
       askedAgain = !inRepo("mid-3.txt");
-      await page.locator('.approval button:has-text("Deny")').click();
+      await page.locator('.asks button:text-is("Deny")').click();
     },
   });
   check(askedAgain && !inRepo("mid-3.txt"), "turning asking on mid-reply, there, makes the reply's next call ask");
@@ -253,18 +271,18 @@ const server = http.createServer((req, res) => {
   ({ reply } = await ask(view("../outside.txt")));
   check((await reply.locator(".tool-call.failed").count()) === 1, "files outside the worktree are refused");
 
-  // ---- background tasks (it ends as task_output waits for it, which gives its end: no report of it comes after; command-reports.js
+  // ---- background commands (it ends as check_background waits for it, which gives its end: no report of it comes after; command-reports.js
   // checks the reports)
   ({ reply } = await ask(tool("bash", { command: "sleep 4; echo bg-done", run_in_background: true })));
-  check((await replyText(reply)).includes("task-1"), "a background task starts and gets an id", await replyText(reply));
+  check((await replyText(reply)).includes("bg-1"), "a background command starts and gets an id", await replyText(reply));
   const preview = await reply.locator(".tool-call-preview").first().textContent().catch(() => null);
   check((await toolTitle(reply)) === "Running command" && preview === "sleep 4; echo bg-done", "shown as Running command, then a short preview of it", { title: await toolTitle(reply), preview });
-  ({ reply } = await ask(tool("task_output", { id: "task-1", wait_seconds: 10 })));
+  ({ reply } = await ask(tool("check_background", { id: "bg-1", wait_seconds: 10 })));
   const taskText = await replyText(reply);
-  check(taskText.includes("bg-done") && taskText.includes('"running":false'), "task_output waits for it and shows its output", taskText);
+  check(taskText.includes("bg-done") && taskText.includes('"running":false'), "check_background waits for it and shows its output", taskText);
   await page.waitForTimeout(1000);
   const reported = threads().find((t) => t.id === threadId).messages.filter((m) => m.text.startsWith("[agent report]"));
-  check(reported.length === 0, "task_output gave it its end: no report of it after", reported.map((m) => m.text.split("\n")[0]));
+  check(reported.length === 0, "check_background gave it its end: no report of it after", reported.map((m) => m.text.split("\n")[0]));
 
   // ---- the terminal panel
   const terminalText = () => page.locator(".terminal-view .xterm-rows").textContent();
@@ -282,13 +300,20 @@ const server = http.createServer((req, res) => {
   // It follows the app between light and dark. (Playwright pins the page to light mode; let the app decide.)
   await page.emulateMedia({ colorScheme: null });
   const termText = () => page.locator(".terminal-view .xterm-rows").evaluate((el) => getComputedStyle(el).color);
-  await page.evaluate(() => window.api.setTheme("light"));
-  await page.waitForFunction(() => !matchMedia("(prefers-color-scheme: dark)").matches);
-  await page.waitForTimeout(100);
+  /** Sets the app's theme, then waits for the page to be told its color scheme changed, if it does: the terminal's query, the older, is told first, and restyles it. */
+  const scheme = (theme, dark) =>
+    page.evaluate(
+      async ([theme, dark]) => {
+        const query = matchMedia("(prefers-color-scheme: dark)");
+        const told = query.matches === dark ? null : new Promise((resolve) => query.addEventListener("change", resolve, { once: true }));
+        await window.api.setTheme(theme);
+        await Promise.race([told, new Promise((resolve) => setTimeout(resolve, 5000))]);
+      },
+      [theme, dark],
+    );
+  await scheme("light", false);
   const lightText = await termText();
-  await page.evaluate(() => window.api.setTheme("dark"));
-  await page.waitForFunction(() => matchMedia("(prefers-color-scheme: dark)").matches);
-  await page.waitForTimeout(100);
+  await scheme("dark", true);
   const darkText = await termText();
   await page.evaluate(() => window.api.setTheme("system"));
   await page.emulateMedia({ colorScheme: "light" });
@@ -303,6 +328,24 @@ const server = http.createServer((req, res) => {
   await until(async () => (await terminalText()).includes("mock-run-button\n") || (await terminalText()).split("mock-run-button").length > 2, "the ▶ command", 10000);
   check(true, "▶ on a one-line bash block runs it in the terminal");
   check((await reply.locator('button[aria-label="Run in terminal"]').count()) === 1, "and only that block gets the button (not the ts one)");
+  // Each code block (docs/design.md, Code block): on the reply's own background, colored by its language, Copy always at its
+  // right, not only pointed at; Copy puts its words on the clipboard, a check for a while.
+  await page.mouse.move(0, 0);
+  const blocks = await reply.locator(".code-block").evaluateAll((all) =>
+    all.map((b) => ({ fill: getComputedStyle(b.querySelector("pre")).backgroundColor, colored: !!b.querySelector("pre span[class*=tok-]"), copy: !!b.querySelector('button[aria-label="Copy"]')?.checkVisibility() })),
+  );
+  check(blocks.length === 2 && blocks.every((b) => b.copy && b.fill === "rgba(0, 0, 0, 0)"), "every code block has Copy showing, and no fill of its own", blocks);
+  check(blocks[0]?.colored === true, "the ts block is colored by its language", blocks);
+  // What's copied is noted, not put on the clipboard.
+  await page.evaluate(() => {
+    window.copied = [];
+    navigator.clipboard.writeText = async (text) => void window.copied.push(text);
+  });
+  await reply.locator(".code-block").filter({ hasText: 'const reply = "done";' }).getByRole("button", { name: "Copy" }).click();
+  const copied = await page.evaluate(() => window.copied);
+  check(copied.join("|") === 'const reply = "done";' && (await reply.locator('.code-block button[aria-label="Copied"]').count()) === 1, "Copy copies the block's words, and says Copied", copied);
+  const copiedColor = { check: await reply.locator('.code-block button[aria-label="Copied"]').evaluate((el) => getComputedStyle(el).color), muted: await mutedNow(page) };
+  check(copiedColor.check === copiedColor.muted, "its Copied check in --muted, its icon's own color (not green), pointed at or not", copiedColor);
   // Its column closed and opened again (by its button, then by ▶, running it again), the terminal shows what its shell's screen
   // has: it's fitted once the column's laid out, not first to the sliver the column opens as, which the shell redraws its line for.
   const sideButton = () => page.click('.panel-toggles button[aria-label="Side panel"]');
@@ -335,9 +378,9 @@ const server = http.createServer((req, res) => {
   check(shows.same, "closed, then opened by ▶ on the block, it shows both runs and their output, as its shell's screen does", shows);
 
   // ---- the browser: each page the agent opens gets a tab of its own beside the chat
-  // The column's own tabs: Changes first (it opened by itself once the agent had written something, in its new tab's place),
-  // then the terminal's.
-  const sideTabs = () => page.locator('.side-tabs[data-place="top"] .side-tab .label').allInnerTexts();
+  // The column's own tabs, its top half's; Changes aside: it opens by itself once the agent's written something, if the column's
+  // not been changed before.
+  const sideTabs = async () => (await page.locator('.side-tabs[data-place="top"] .side-tab .label').allInnerTexts()).filter((t) => t !== "Changes");
   const shownSide = () => page.locator('.side-tabs[data-place="top"] .side-tab.selected .label').innerText();
   ({ reply } = await ask(tool("browser_navigate", { url: `${site}/` })));
   await page.locator(".side .browser-view").waitFor({ timeout: 5000 });
@@ -345,8 +388,8 @@ const server = http.createServer((req, res) => {
   check((await replyText(reply)).includes("Test page"), "browser_navigate opens the page", await replyText(reply));
   await until(async () => (await page.inputValue(".browser-address")) === `${site}/`, "the address bar");
   check(true, "the address bar follows it");
-  await until(async () => JSON.stringify(await sideTabs()) === '["Changes","Terminal","Test page"]', "the page's tab");
-  check(JSON.stringify(await sideTabs()) === '["Changes","Terminal","Test page"]' && (await shownSide()) === "Test page", "its tab is named for the page and in front, after the others", await sideTabs());
+  await until(async () => JSON.stringify(await sideTabs()) === '["Terminal","Test page"]', "the page's tab");
+  check(JSON.stringify(await sideTabs()) === '["Terminal","Test page"]' && (await shownSide()) === "Test page", "its tab is named for the page and in front, after the others", await sideTabs());
   ({ reply } = await ask(tool("browser_snapshot", {})));
   let snap = await replyText(reply);
   check(snap.includes("Hello agent") && snap.includes('[e1] textbox "Your name"') && snap.includes('[e2] button "Greet"') && snap.includes("[e3] link"), "browser_snapshot reads the page and numbers its controls", snap);
@@ -363,14 +406,14 @@ const server = http.createServer((req, res) => {
   check((await reply.locator(".tool-call-image").count()) === 1, "and shows it in the chat");
   ({ reply } = await ask(tool("browser_click", { ref: "e3" })));
   check((await replyText(reply)).includes("Second"), "clicking a link navigates inside the tab", await replyText(reply));
-  await until(async () => JSON.stringify(await sideTabs()) === '["Changes","Terminal","Second"]', "the tab's new name");
-  check(JSON.stringify(await sideTabs()) === '["Changes","Terminal","Second"]', "and the tab takes the new page's name", await sideTabs());
+  await until(async () => JSON.stringify(await sideTabs()) === '["Terminal","Second"]', "the tab's new name");
+  check(JSON.stringify(await sideTabs()) === '["Terminal","Second"]', "and the tab takes the new page's name", await sideTabs());
 
   // A second page, in a tab of its own; tools can name the tab they work on.
   ({ saved, reply } = await ask(tool("browser_open", { url: `${site}/` })));
   const second = saved.parts.find((p) => p.type === "tool-browser_open")?.output;
-  await until(async () => (await sideTabs()).length === 4, "another tab");
-  check(JSON.stringify(await sideTabs()) === '["Changes","Terminal","Second","Test page"]' && (await shownSide()) === "Test page", "browser_open opens another page in a new tab, in front", await sideTabs());
+  await until(async () => (await sideTabs()).length === 3, "another tab");
+  check(JSON.stringify(await sideTabs()) === '["Terminal","Second","Test page"]' && (await shownSide()) === "Test page", "browser_open opens another page in a new tab, in front", await sideTabs());
   check((await reply.locator(".tool-call-title").first().textContent()) === `Opened ${new URL(site).host} in a new tab`, "the call says so, with the page's site", await reply.locator(".tool-call-title").first().textContent());
   ({ saved } = await ask(tool("browser_tabs", {})));
   const listed = saved.parts.find((p) => p.type === "tool-browser_tabs")?.output?.tabs ?? [];
@@ -399,7 +442,7 @@ const server = http.createServer((req, res) => {
   const divider = await page.locator(".main-header").evaluate((el) => ({ style: getComputedStyle(el).borderBottomStyle, width: parseFloat(getComputedStyle(el).borderBottomWidth) }));
   check(divider.style === "solid" && divider.width > 0, "with a divider line under it", divider);
   const headerButtons = await page.locator(".panel-toggles button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-  check(JSON.stringify(headerButtons) === '["Side panel"]', "the header's one button: the side panel (no Terminal, Changes or Browser)", headerButtons);
+  check(JSON.stringify(headerButtons) === '["Side panel"]', "the header's buttons: the side panel's alone (no Terminal, Changes or Browser)", headerButtons);
   // A tab's × shows while it's hovered.
   const closeTab = async (label) => {
     const tab = page.locator(".side-tabs .side-tab", { hasText: label });
@@ -414,19 +457,19 @@ const server = http.createServer((req, res) => {
   await openByHand(page);
   await page.click('.side-body[data-place="top"] .side-new-option:has-text("Terminal")');
   await terminalTab.waitFor();
-  check(JSON.stringify(await sideTabs()) === '["Changes","Second","Test page","Terminal"]' && (await shownSide()) === "Terminal", "+ then Terminal opens it again, at the end", await sideTabs());
+  check(JSON.stringify(await sideTabs()) === '["Second","Test page","Terminal"]' && (await shownSide()) === "Terminal", "+ then Terminal opens it again, at the end", await sideTabs());
   await page.locator(".side-tabs .side-tab", { hasText: "Second" }).locator(".side-tab-main").click();
   await closeTab("Second");
-  await until(async () => JSON.stringify(await sideTabs()) === '["Changes","Test page","Terminal"]', "the tab to go");
-  check(JSON.stringify(await sideTabs()) === '["Changes","Test page","Terminal"]' && (await shownSide()) === "Test page", "a browser tab's × closes it; the next one shows", await sideTabs());
+  await until(async () => JSON.stringify(await sideTabs()) === '["Test page","Terminal"]', "the tab to go");
+  check(JSON.stringify(await sideTabs()) === '["Test page","Terminal"]' && (await shownSide()) === "Test page", "a browser tab's × closes it; the next one shows", await sideTabs());
   const pages = () => app.evaluate(({ webContents }) => webContents.getAllWebContents().filter((w) => w.getURL().startsWith("http://127.0.0.1")).length);
   check((await until(async () => (await pages()) === 1, "its page to close")) && (await terminalTab.count()) === 1, "and its page closes with it, the terminal's tab staying");
   await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor({ state: "detached" });
-  check((await page.locator(".pane").count()) === 0, "the side panel button hides the column, the terminal's tab with it: the chat has the whole width");
+  check((await page.locator(".pane:not(.board-pane)").count()) === 0, "the side panel button hides the column, the terminal's tab with it: the chat has the rest of the width");
   await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor();
-  check(JSON.stringify(await sideTabs()) === '["Changes","Test page","Terminal"]', "and shows it again, with its tabs as they were", await sideTabs());
+  check(JSON.stringify(await sideTabs()) === '["Test page","Terminal"]', "and shows it again, with its tabs as they were", await sideTabs());
   await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor({ state: "detached" });
 
@@ -457,7 +500,7 @@ const server = http.createServer((req, res) => {
   check(openedByJ && (await columnGone()), "⌘J does too, from inside the terminal as well");
   await shortcut("B", "meta", "alt");
   const sideByKey = await page.locator(".side").waitFor({ timeout: 5000 }).then(() => true, () => false);
-  check(sideByKey && JSON.stringify(await sideTabs()) === '["Changes","Test page","Terminal"]', "⌥⌘B shows the side panel", await sideTabs());
+  check(sideByKey && JSON.stringify(await sideTabs()) === '["Test page","Terminal"]', "⌥⌘B shows the side panel", await sideTabs());
   await page.locator(".side-tabs .side-tab", { hasText: "Test page" }).locator(".side-tab-main").click();
   await page.locator(".browser-address").focus();
   await shortcut("\\", "meta");
@@ -468,8 +511,8 @@ const server = http.createServer((req, res) => {
   // ⌘W: the tab in front where the user last was, beside the chat or the chat's own.
   await page.click('.side-tabs[data-place="top"] button[aria-label="New tab"]');
   await page.click('.side-body[data-place="top"] .side-new-option:has-text("Browser")');
-  await until(async () => JSON.stringify(await sideTabs()) === '["Changes","Terminal","Browser"]', "a new browser tab");
-  check(JSON.stringify(await sideTabs()) === '["Changes","Terminal","Browser"]' && (await shownSide()) === "Browser", "+ then Browser opens an empty browser tab, at the end", await sideTabs());
+  await until(async () => JSON.stringify(await sideTabs()) === '["Terminal","Browser"]', "a new browser tab");
+  check(JSON.stringify(await sideTabs()) === '["Terminal","Browser"]' && (await shownSide()) === "Browser", "+ then Browser opens an empty browser tab, at the end", await sideTabs());
   await page.fill(".browser-address", `${site}/second`);
   await page.press(".browser-address", "Enter");
   await until(async () => (await shownSide()) === "Second", "the page's name");
@@ -502,9 +545,9 @@ const server = http.createServer((req, res) => {
   check((await replyText(reply)).includes("Make the login page blue"), "read_chat reads one", await replyText(reply));
 
   // ---- a background agent (a subagent its reply waits on)
-  ({ saved, reply } = await ask(tool("agent", { description: "Read the readme", prompt: view("README.md") })));
+  ({ saved, reply } = await ask(tool("start_background_agent", { title: "Read the readme", prompt: view("README.md"), wait: true })));
   check((await toolTitle(reply)) === "Background agent: Read the readme", "a background agent shows as one line", await toolTitle(reply));
-  const sub = saved.parts.find((p) => p.type === "tool-agent");
+  const sub = saved.parts.find((p) => p.type === "tool-start_background_agent");
   check(sub?.output?.report?.includes("hello world"), "it runs its own tool calls and reports back", sub?.output);
 
   // ---- after a restart: the tool calls are still there

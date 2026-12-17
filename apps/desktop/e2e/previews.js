@@ -4,18 +4,19 @@
 // a reply's link to it, with the preview's icon, opening it beside the chat; its server stopped, then started again by its link
 // (on whatever port is free then), also after the app restarts; made again under its title, the same link; a server that never
 // serves on PORT, or stops, told to the agent; a link to a preview this computer doesn't have; the Swarm Manager told to start
-// branches wherever it can and link their previews, which list_branches gives; its chat archived, its server stopped.
+// agents wherever it can and link their previews, which list_agents and their reports give; its chat archived, its server stopped.
 // Usage: node e2e/previews.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const net = require("node:net");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "previews");
+const { TMP } = require("./lib/scratch");
+const { savedChats } = require("./lib/saved");
+const WORK = path.join(TMP, "previews");
 const DATA = path.join(WORK, "data");
 const HOME = path.join(WORK, "home");
 const BIN = path.join(WORK, "bin");
@@ -34,7 +35,7 @@ async function until(fn, what, timeout = 20000) {
     const value = await fn();
     if (value) return value;
     if (Date.now() - start > timeout) throw new Error(`timed out waiting for ${what}`);
-    await sleep(100);
+    await sleep(25);
   }
 }
 /** Whether something listens on the port (the scratch servers listen on IPv4's loopback). */
@@ -67,14 +68,14 @@ fs.writeFileSync(path.join(MAIN, "slow.js"), `setTimeout(() => require("http").c
 for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"], ["worktree", "add", "-q", "-b", "work", REPO]]) execFileSync("git", args, { cwd: MAIN, env });
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-const threads = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
+const threads = () => savedChats(DATA);
 const saved = (id) => threads().find((t) => t.id === id);
 
 (async () => {
   const errors = [];
   const launch = async () => {
     const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA }, timeout: 30000 });
-    app.process().stderr.on("data", (d) => !/Debugger (ending|listening)|For help, see|task_policy_set TASK_SUPPRESSION_POLICY|ERROR:(gpu|components\/viz)/.test(String(d)) && errors.push(`[main] ${d}`));
+    app.process().stderr.on("data", (d) => !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY|ERROR:(gpu|components\/viz)/.test(String(d)) && errors.push(`[main] ${d}`));
     const page = await app.firstWindow();
     page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(`[${m.type()}] ${m.text()}`));
     page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
@@ -99,16 +100,16 @@ const saved = (id) => threads().find((t) => t.id === id);
     if (!threadId) threadId = (await until(() => threads().find((t) => t.messages[0]?.text === `[text 1] ${text}`), "the new chat")).id;
     let asked = null;
     if (answer) {
-      await page.locator(".approval").last().waitFor({ timeout: 15000 });
-      asked = await page.locator(".tool-call.asking .tool-call-title").last().textContent();
-      await page.locator(`.approval button:has-text("${answer}")`).last().click();
+      await page.locator('.asks button:text-is("Allow")').last().waitFor({ timeout: 15000 });
+      asked = await page.locator(".asks .asks-title").last().textContent();
+      await page.locator(`.asks button:text-is("${answer}")`).last().click();
     }
     const reply = await until(() => {
       const t = saved(threadId);
       return t.messages.length >= before + 2 && t.messages.at(-1).role === "assistant" && t.messages.at(-1);
     }, `the reply to ${text.slice(0, 60)}`, 60000);
+    // Shown whole: Send's back in the frame its last words are drawn in (the chat's status and messages are drawn together).
     await page.waitForSelector('button[aria-label="Send"]', { timeout: 15000 });
-    await page.waitForTimeout(200);
     return { reply, asked };
   }
   const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
@@ -173,7 +174,7 @@ const saved = (id) => threads().find((t) => t.id === id);
   const demoLink = r.out?.link;
   let url = r.out?.url ?? "";
   check(r.asked === "Preview: Demo app, running node serve.js", "asking, it says the command its server runs", r.asked);
-  check(!!demo && /^http:\/\/localhost:\d+\/settings$/.test(url) && /^task-\d+$/.test(r.out?.task ?? ""), "its link; its address on the port it got, its page; its server's task", r.out);
+  check(!!demo && /^http:\/\/localhost:\d+\/settings$/.test(url) && /^bg-\d+$/.test(r.out?.id ?? ""), "its link; its address on the port it got, its page; its server's task", r.out);
   let page1 = await served(url);
   check(page1.includes("Demo app on /settings") && page1.includes(`<p>${REPO}</p>`), "its server runs in the chat's worktree, on that port", page1);
   await until(async () => (await shownAddress()) === url, "the server's page beside the chat", 8000);
@@ -192,9 +193,9 @@ const saved = (id) => threads().find((t) => t.id === id);
   check((await shownAddress()) === url, "clicked, each opens its page beside the chat, the one shown", await shownAddress());
 
   // ---- its server stopped (by its agent): its link starts it again, on a port that's free then
-  await call("task_stop", { id: r.out.task });
+  await call("stop_background", { id: r.out.id });
   await until(async () => !(await listening(firstPort)), "the server to stop", 8000);
-  check(!(await listening(firstPort)), "task_stop stops its server");
+  check(!(await listening(firstPort)), "stop_background stops its server");
   await previewLinks().filter({ hasText: "Demo app" }).last().click();
   url = await until(() => page.evaluate((id) => window.api.previewOpen(id).then((r) => r.url, () => null), demo), "the server again", 20000);
   await until(async () => (await shownAddress()) === url, "its tab sent to its page again", 10000);
@@ -222,19 +223,24 @@ const saved = (id) => threads().find((t) => t.id === id);
   check(popup.includes("Couldn’t open the preview"), "a link to a preview this computer doesn't have says so", popup);
   await page.keyboard.press("Escape");
 
-  // ---- a branch's agent's preview: list_branches gives its link, beside its chat's. Its turns here are waited for in the turns
-  // that begin them (wait_for_branches), which shows the Swarm Manager the branch: no report of them after.
-  const waitFor = (call) => `${tool(...call)}\n${tool("wait_for_branches", { timeout_seconds: 60 })}`;
+  // ---- a task's agent's preview: list_agents gives its link, beside its chat's. Each turn of the agent's that the Swarm Manager
+  // began reports back, which the test waits for before going on.
   const outputOf = (message, name) => message.parts.findLast((p) => p.type === `tool-${name}`)?.output;
-  const started = (await ask(waitFor(["start_branch", { title: "Add pricing", prompt: tool("start_preview", { title: "Pricing", html: "<h1>Pricing</h1>" }) }]))).reply;
-  const branchChat = threads().find((t) => t.worktreePath === outputOf(started, "start_branch")?.worktree);
-  r = { out: outputOf(started, "wait_for_branches") };
-  const listed = r.out?.branches?.[0];
+  const reportsIn = () => saved(threadId).messages.filter((m) => m.role === "user" && m.text.startsWith("[agent report]")).length;
+  /** The Swarm Manager once `n` reports are in, answered, and it's done. */
+  const reported = (n) => until(async () => reportsIn() >= n && saved(threadId).messages.at(-1).role === "assistant" && !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), threadId)), "its agent's report, answered", 40000);
+  let reports = reportsIn();
+  const started = (await ask(tool("start_agent", { title: "Add pricing", prompt: tool("start_preview", { title: "Pricing", html: "<h1>Pricing</h1>" }) }))).reply;
+  const branchChat = threads().find((t) => t.worktreePath === outputOf(started, "start_agent")?.worktree);
+  await reported(++reports);
+  r = await call("list_agents", {});
+  const listed = r.out?.agents?.[0];
   check(
     listed?.link === `[Add pricing](void-desktop://chat/${branchChat?.id})` && listed.previews?.length === 1 && new RegExp(`^\\[Pricing\\]\\(void-desktop://chat/${branchChat?.id}/preview/[0-9a-f-]{36}\\)$`).test(listed.previews[0].link) && listed.previews[0].title === "Pricing",
-    "list_branches gives a branch's chat's link and its previews'",
+    "list_agents gives an agent's chat's link and its previews'",
     listed,
   );
+  check(saved(threadId).messages.some((m) => m.text.startsWith("[agent report] Add pricing finished") && m.text.includes("- Previews: [Pricing](void-desktop://chat/")), "its report gives its previews' links too", saved(threadId).messages.slice(-4).map((m) => m.text.slice(0, 80)));
   await ask(`Pricing's up: ${listed?.previews?.[0]?.link}`);
   const crumb = previewLinks().last();
   const parts = await crumb.evaluate((el) => ({ text: el.textContent, icons: [...el.querySelectorAll("svg")].map((svg) => [...svg.classList].find((c) => c.startsWith("lucide-") && c !== "lucide")) }));
@@ -248,17 +254,21 @@ const saved = (id) => threads().find((t) => t.id === id);
   await until(async () => /^http:\/\/localhost:\d+\/[0-9a-f-]{36}\/$/.test(await shownAddress()), "the preview beside the Swarm Manager's chat", 10000);
   const revealed = { tab: await shownTab(), address: await shownAddress() };
   check(revealed.tab === "Swarm Manager" && revealed.address.includes(`/${/preview\/([0-9a-f-]{36})/.exec(listed?.previews?.[0]?.link ?? "")?.[1]}/`), "clicked, it opens in the Swarm Manager's own column, in front, the user staying where they are (no switching to the agent)", revealed);
-  const slowTurn = ask(waitFor(["message_branch", { branch: listed?.branch, message: tool("start_preview", { title: "Slow page", command: "node slow.js" }) }]));
+  await ask(tool("message_agent", { agent: listed?.branch, message: tool("start_preview", { title: "Slow page", command: "node slow.js" }) }));
   const asked = await until(() => page.evaluate((chat) => window.api.getState().then((s) => s.requests.find((q) => q.threadId === chat)?.id ?? null), branchChat?.id), "the branch's agent to ask to run its server");
   await page.evaluate((id) => window.api.answerRequest(id, true), asked);
-  await slowTurn;
-  const slowLink = (await call("list_branches", {})).out?.branches?.[0]?.previews?.find((p) => p.title === "Slow page")?.link;
+  await reported(++reports);
+  const slowLink = (await call("list_agents", {})).out?.agents?.[0]?.previews?.find((p) => p.title === "Slow page")?.link;
   await ask(`The slow one: ${slowLink}`);
-  await ask(waitFor(["message_branch", { branch: listed?.branch, message: "/system" }]));
+  await ask(tool("message_agent", { agent: listed?.branch, message: "/system" }));
+  // Its report quotes its system prompt, which the mock would quote back word by word for minutes: in, its reply to it going
+  // (not just asked of the page: a stop then is no stop), then stopped.
+  await until(() => reportsIn() > reports, "its report on its system prompt");
+  await until(() => page.evaluate((id) => window.api.getState().then((s) => s.replyingSince[id] !== undefined), threadId), "the Swarm Manager's reply to it going");
+  await page.evaluate((id) => window.api.stopReply(id), threadId);
+  await until(async () => !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), threadId)), "the Swarm Manager's reply stopped");
   const told = saved(branchChat?.id)?.messages.at(-1)?.text ?? "";
-  check(told.includes("You're one of a task's agents, on a branch of your own") && told.includes("your last reply as your report") && told.includes("your preview's link") && !told.includes("start_branch"), "a branch's agent is told its last reply is its report to the Swarm Manager, its preview's link in it", told.slice(-1600));
-  await sleep(1500);
-  check(!saved(threadId).messages.some((m) => m.text.startsWith("[agent report]")), "turns the Swarm Manager waited for (wait_for_branches) send it no report", saved(threadId).messages.slice(-3).map((m) => m.text.slice(0, 60)));
+  check(told.includes("You're one of a task's agents, on a branch of your own") && told.includes("end each turn with wrap_up") && told.includes("your preview's link") && !told.includes("start_agent"), "an agent is told its report (its recap, its final message) goes to the Swarm Manager, its preview's link in it", told.slice(-1600));
 
   // ---- the Swarm Manager reads its agent's chat, as Claude's agents read their other sessions: the newest messages, each the
   // words and the tool calls, a line each, paged back; and finds it by what was run in it

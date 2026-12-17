@@ -4,13 +4,12 @@ const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "ai");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
 const HOME = path.join(WORK, "home");
@@ -30,6 +29,18 @@ let failures = 0;
 function check(ok, what) {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
   if (!ok) failures++;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** `fn`'s first truthy answer, asked every 25 ms for `ms` (else its last). */
+async function until(fn, ms = 5000) {
+  const end = Date.now() + ms;
+  let got;
+  while (Date.now() < end) {
+    got = await fn();
+    if (got) return got;
+    await sleep(25);
+  }
+  return got;
 }
 const readJson = (...parts) => JSON.parse(fs.readFileSync(path.join(DATA, ...parts), "utf8"));
 const threads = () =>
@@ -91,6 +102,12 @@ async function replyFailed(page, words) {
   return (await popups(page)).find((p) => p.title === "Couldn’t finish the reply") ?? null;
 }
 
+/** The error popups placed: none easing in or out (an open one's slide in, a closed one's fade before it's gone). */
+const popupsStill = (page) =>
+  page
+    .waitForFunction(() => !document.querySelector('.error-popup[data-state="closed"]') && !document.getAnimations().some((a) => a.playState === "running" && a.effect?.target?.closest?.(".error-popups")), null, { timeout: 5000 })
+    .catch(() => {});
+
 /** What a link into Settings points at (`selector`): lit (data-linked, its animation running), and in the page's view. */
 const litIn = (page, selector) =>
   page.evaluate((selector) => {
@@ -134,12 +151,12 @@ const litIn = (page, selector) =>
   await page.waitForSelector(".page.settings .connect-list");
   const tabs = await page.locator(".settings-nav-item").allTextContents();
   check(
-    JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "Providers", "Plugins", "Configurations", "Skills", "Closed chats", "Archived worktrees", "New projects"]),
+    JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "Providers", "Plugins", "Toggles", "Skills", "Closed chats", "Archived worktrees", "New projects"]),
     "settings: a sidebar of sections, none a project's own (those are its Settings…'s)",
     tabs,
   );
   check((await page.locator('.settings-nav-item[aria-current="true"]').textContent()) === "Providers", "settings: Add provider opens it on Providers");
-  // With none connected, where one's connected: its list, open, its search lit a moment.
+  // With none connected, where one's connected: its list, open, its search lit (Lit).
   const searchLit = await litIn(page, '.page.settings [data-section="providers"] .connect-list .command-input');
   check(!!searchLit?.lit && searchLit.inView, "settings: with none connected, Add provider lights the list's search, where one's picked", searchLit);
   const sectionDark = await page.evaluate(() => {
@@ -148,14 +165,14 @@ const litIn = (page, selector) =>
   });
   check(sectionDark.section === sectionDark.setting, "settings: a section's name is as dark as its settings' names (--text)", sectionDark);
   const section = (name) => page.locator(".settings-nav").getByRole("button", { name, exact: true }).click();
-  await section("Configurations");
+  await section("Toggles");
   check(await page.isVisible("text=No provider yet"), "settings: no models without a provider");
   await shot(app, "2-settings-empty.png");
   await section("Providers");
 
   /** Picks a provider in the list, opening it if it isn't, and types its key. */
   const typeKey = async (name, key) => {
-    if ((await page.locator(".connect-list").count()) === 0) await page.click('button:has-text("Add provider")');
+    if ((await page.locator(".connect-list").count()) === 0) await page.getByRole("button", { name: "Add a provider", exact: true }).click();
     await page.locator(".connect-list [cmdk-item]", { hasText: name }).first().click();
     await page.fill(`input[aria-label="${name} API key"]`, key);
   };
@@ -167,16 +184,17 @@ const litIn = (page, selector) =>
   const saved = JSON.parse(keysFile).anthropic;
   check(saved?.hint === "ABCD" && Buffer.from(saved.encrypted, "base64").toString() === anthropicKey, "save key: stored via the fake encryptor");
   check(!keysFile.includes(anthropicKey), "save key: plain key not in the file");
-  await section("Configurations");
+  await section("Toggles");
   check(((await page.textContent('button[aria-label="Default model"]')) ?? "").includes("Claude Opus 5.5"), "default model: Claude Opus 5.5");
   await section("Providers");
   const pageKnows = await page.evaluate(async () => JSON.stringify(await window.api.getAiSettings()));
   check(!pageKnows.includes(anthropicKey) && pageKnows.includes("API key ••••ABCD"), "page only learns the hint");
 
-  await page.click('button[aria-label="Disconnect Anthropic"]');
+  await page.click('button[aria-label="Remove Anthropic"]');
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await page.waitForSelector(".connect-list");
   check(!("anthropic" in readJson("api-keys.json")), "disconnect: the key removed from the file");
-  await section("Configurations");
+  await section("Toggles");
   check(await page.isVisible("text=No provider yet"), "disconnect: models gone");
   await section("Providers");
 
@@ -186,7 +204,7 @@ const litIn = (page, selector) =>
   await typeKey("OpenAI", "sk-e2e-fake-openai-WXYZ");
   await page.click('button[aria-label="Connect OpenAI"]');
   await page.waitForSelector("text=API key ••••WXYZ");
-  await section("Configurations");
+  await section("Toggles");
   await page.click('button[aria-label="Default model"]');
   await page.getByRole("listbox").waitFor();
   const groups = await page.$$eval('[role="listbox"] [role="group"]', (els) =>
@@ -206,13 +224,15 @@ const litIn = (page, selector) =>
 
   // A typed key keeps Settings open until it's connected or cancelled, though another section's shown: Back shows it.
   await section("Providers");
-  await page.click('button[aria-label="Disconnect OpenAI"]');
+  await page.click('button[aria-label="Remove OpenAI"]');
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await typeKey("OpenAI", "sk-e2e-fake-openai-WXYZ");
-  await section("Configurations");
+  await section("Toggles");
   await page.click(".page-back", { force: true }); // force: it's aria-disabled
   await page.locator('.settings-nav-item[aria-current="true"]', { hasText: /^Providers$/ }).waitFor({ timeout: 3000 });
   check((await page.inputValue('input[aria-label="OpenAI API key"]')) === "sk-e2e-fake-openai-WXYZ", "settings: trying to close shows the unsaved key, as typed");
-  await page.waitForTimeout(300);
+  // Closing or showing Providers is one choice, as Back's asked (SettingsModal's onOpenChange), and nothing eases it shut:
+  // Providers shown, it's stayed open.
   check(await page.isVisible(".page.settings"), "settings: an unsaved key keeps it open");
   check((await page.getAttribute(".page-back", "aria-disabled")) === "true", "settings: Back is grayed out meanwhile");
   await page.mouse.move(4, 300); // a click closes a tooltip until the pointer comes back
@@ -244,10 +264,10 @@ const litIn = (page, selector) =>
   await page.waitForSelector(".page.settings", { timeout: 5000 });
   check(settingsItem?.label === "Settings…" && settingsItem.accelerator === "CmdOrCtrl+,", "⌘, opens Settings (its menu item)", settingsItem);
 
-  // Configurations' theme, for the whole app, remembered. (Playwright pins the page to light
+  // Toggles' theme, for the whole app, remembered. (Playwright pins the page to light
   // mode; let the app decide, as it does outside tests.)
   await page.emulateMedia({ colorScheme: null });
-  await section("Configurations");
+  await section("Toggles");
   const pickTheme = async (name) => {
     await page.click('button[aria-label="Theme"]');
     await page.getByRole("option", { name, exact: true }).click();
@@ -263,23 +283,25 @@ const litIn = (page, selector) =>
   await pickTheme("Dark");
   await page.waitForFunction(() => matchMedia("(prefers-color-scheme: dark)").matches);
   check((await background()) === "rgb(25, 24, 23)", "theme: Dark turns the app dark", await background());
-  await page.waitForTimeout(300);
+  const themeSaved = (theme) => fs.existsSync(path.join(DATA, "appearance.json")) && readJson("appearance.json").theme === theme;
+  await until(async () => (await themeSource()) === "dark" && themeSaved("dark"));
   check((await themeSource()) === "dark" && readJson("appearance.json").theme === "dark", "theme: for the whole app (menus, dialogs too), and remembered");
   await shot(app, "3c-settings-dark.png");
   await pickTheme("System");
-  await page.waitForTimeout(300);
+  await until(async () => (await themeSource()) === "system" && themeSaved("system"));
   check((await themeSource()) === "system" && readJson("appearance.json").theme === "system", "theme: System follows the system again");
   await page.emulateMedia({ colorScheme: "light" });
 
-  // Configurations' search engine: what the browser's address bar searches with, remembered.
-  await section("Configurations");
+  // Toggles' search engine: what the browser's address bar searches with, remembered.
+  await section("Toggles");
   const engine = page.locator('button[aria-label="Search engine"]');
   check((await engine.innerText()) === "Google", "browser: it searches with Google at first", await engine.innerText());
   await engine.click();
-  const engines = await page.getByRole("option").allInnerTexts();
-  check(JSON.stringify(engines) === JSON.stringify(["Google", "DuckDuckGo", "Bing"]), "browser: or DuckDuckGo, or Bing", engines);
+  const engines = await page.locator('[role="option"] .label').allInnerTexts();
+  const byDefault = await page.locator('[role="option"]:has(.menu-default) .label').allInnerTexts();
+  check(JSON.stringify(engines) === JSON.stringify(["Google", "DuckDuckGo", "Bing"]) && JSON.stringify(byDefault) === JSON.stringify(["Google"]), "browser: or DuckDuckGo, or Bing; its list says Default by Google", { engines, byDefault });
   await page.getByRole("option", { name: "DuckDuckGo", exact: true }).click();
-  await page.waitForTimeout(300);
+  await until(async () => (await engine.innerText()) === "DuckDuckGo" && fs.existsSync(path.join(DATA, "browser.json")) && readJson("browser.json").searchEngine === "duckduckgo");
   check((await engine.innerText()) === "DuckDuckGo" && readJson("browser.json").searchEngine === "duckduckgo", "browser: the one picked is remembered", await engine.innerText());
   await shot(app, "3d-settings-browser.png");
   await page.click(".page-back");
@@ -330,21 +352,28 @@ const litIn = (page, selector) =>
   // Picked, the menu stays open: closed by Escape (again, if a submenu took the first).
   await page.keyboard.press("Escape");
   await page.locator(".model-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
-  await page.waitForTimeout(300);
+  // Saved on the chat (its own call, setThreadModel: nothing else is written for it).
+  await until(() => threads()[0].model === "claude-haiku-5-5");
   check(threads()[0].model === "claude-haiku-5-5" && readJson("chat-settings.json").model === "claude-sonnet-5-5", "chat model: saved on the chat, default unchanged");
 
   // Effort: under the models in their menu, a menu of the levels that model takes, its default recommended; said after its name in the picker; picked, it's sent with each reply.
-  /** The provider options the mock model was called with, which it replies with to "/options". */
-  const optionsSent = async () => {
+  /** The mock model's reply to one of its commands: "/options", the provider options it was called with. */
+  const commandReply = async (command) => {
     const before = threads()[0].messages.length;
-    await send(page, "/options");
+    await send(page, command);
     await page.waitForSelector('button[aria-label="Stop"]', { timeout: 5000 }).catch(() => {});
     await settled(page);
-    for (let i = 0; i < 50 && threads()[0].messages.length < before + 2; i++) await page.waitForTimeout(100);
+    await until(() => threads()[0].messages.length >= before + 2);
     return threads()[0].messages.at(-1)?.text ?? "";
   };
+  const optionsSent = () => commandReply("/options");
   const unpicked = await optionsSent();
   check(!unpicked.includes("effort"), "effort: none picked, none is sent, so the model's own default applies", unpicked);
+  // Prompt caching (providers/caching.ts): a reply's request to Claude marked where it's cached, its system prompt, the message
+  // the reply before it began at ("/options", answered by one message), and its newest ("/cache", which the mock answers with
+  // them), each kept an hour, as what begins a turn is.
+  const cached = /^system 0 1h · user (\d+) 1h · user (\d+) 1h$/.exec(await commandReply("/cache"));
+  check(!!cached && Number(cached[2]) === Number(cached[1]) + 2, "caching: the system prompt, where the reply before began, and the newest message are marked, kept an hour", cached?.[0]);
   check((await page.textContent('button[aria-label="Model"]')) === "Claude Haiku 5.5 Medium", "effort: the picker says it after the model's name, its default", await page.textContent('button[aria-label="Model"]'));
   await page.click('button[aria-label="Model"]');
   const effortItem = page.getByRole("menuitem", { name: /^Effort/ });
@@ -372,7 +401,7 @@ const litIn = (page, selector) =>
   // Picked, the menu stays open: closed by Escape (again, if a submenu took the first).
   await page.keyboard.press("Escape");
   await page.locator(".model-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
-  await page.waitForTimeout(300);
+  await until(async () => (await page.textContent('button[aria-label="Model"]')) === "Claude Haiku 5.5 High" && JSON.stringify(readJson("chat-settings.json").efforts) === JSON.stringify({ "claude-haiku-5-5": "high" }));
   check(
     (await page.textContent('button[aria-label="Model"]')) === "Claude Haiku 5.5 High" && JSON.stringify(readJson("chat-settings.json").efforts) === JSON.stringify({ "claude-haiku-5-5": "high" }),
     "effort: picked, the picker says so, and it's saved for the model",
@@ -405,7 +434,8 @@ const litIn = (page, selector) =>
   await page.waitForFunction(() => [...document.querySelectorAll(".messages-inner > .reply")].at(-1)?.textContent.includes("Stop me"));
   await page.press(".composer textarea", "Escape"); // as the Stop button does
   await settled(page);
-  await page.waitForTimeout(500);
+  // Its last save made before the page hears it's ended (ai.ts's run): there now, as far as it got.
+  await until(() => threads()[0].messages.at(-1)?.role === "assistant");
   msgs = threads()[0].messages;
   const partial = msgs[msgs.length - 1];
   check(partial.role === "assistant" && partial.text.length > 0 && !partial.text.includes("| Provider"), `stop (Esc): partial reply saved (${partial.text.length} chars)`);
@@ -417,7 +447,7 @@ const litIn = (page, selector) =>
   await send(page, "fail");
   const failed = await replyFailed(page, "The mock request failed.");
   check(failed?.message === "The mock request failed.", "failed request: a popup says the reply failed, and why", failed);
-  await page.waitForTimeout(300);
+  await popupsStill(page);
   await shot(app, "5-error.png");
   // At the window's top right, 16 in and 8 under its two bars (the title bar, --title-bar, and the tab bar, --bar, each with its
   // line): an ⚠, Retry under what failed and why, × at its top right.
@@ -442,7 +472,7 @@ const litIn = (page, selector) =>
   // A long one, with a long word in it (an unreachable API's host): it wraps inside its popup, not past it.
   await send(page, "fail long");
   await replyFailed(page, "Failed after 3 attempts.");
-  await page.waitForTimeout(300);
+  await popupsStill(page);
   const fits = await page.evaluate(() => {
     const popup = document.querySelector('.error-popup[data-state="open"]');
     const words = popup.querySelector(".error-popup-message");
@@ -455,10 +485,51 @@ const litIn = (page, selector) =>
   });
   console.log("  a long failure's popup:", JSON.stringify(fits));
   check(fits.inside && fits.across && fits.lines > 1, "a long failure, a long word in it, wraps inside its popup, in the window", fits);
+  // Its words can be selected, to copy, and a drag never moves it or closes it (it's never swiped away): dragged rightward,
+  // as a swipe goes, from what failed's start to why's end, both are selected; dragged from its ⚠ to past its right edge,
+  // far past where a swipe would close it, nothing is. Each time it stays open, where it was, mid-drag and after.
+  const longOne = () =>
+    page.evaluate(() => {
+      const popup = [...document.querySelectorAll(".error-popup")].find((el) => el.querySelector(".error-popup-message")?.textContent.startsWith("Failed after 3 attempts."));
+      const box = popup?.getBoundingClientRect();
+      const middle = (part) => {
+        const { left, top, right, bottom, width, height } = popup.querySelector(part).getBoundingClientRect();
+        return { left, top, right, bottom, x: left + width / 2, y: top + height / 2 };
+      };
+      return popup && { state: popup.dataset.state, swipe: popup.dataset.swipe ?? null, at: [box.x, box.y], right: box.right, title: middle(".error-popup-title"), why: middle(".error-popup-message"), icon: middle(".error-popup-icon"), selected: getSelection().toString() };
+    });
+  const placed = await longOne();
+  const drag = async (from, to) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 12 });
+    const during = await longOne();
+    await page.mouse.up();
+    const after = await longOne();
+    return [during, after].map((now) => now && { state: now.state, swipe: now.swipe, moved: now.at.join() !== placed.at.join(), selected: now.selected });
+  };
+  const selecting = await drag({ x: placed.title.left + 1, y: placed.title.y }, { x: placed.why.right - 2, y: placed.why.bottom - 4 });
+  check(
+    selecting.every((now) => now?.state === "open" && !now.swipe && !now.moved) && selecting[1].selected.startsWith("Couldn’t finish the reply\nFailed after 3 attempts."),
+    "an error popup's words, what failed and why, can be selected (to copy), dragged across rightward; it stays, where it was",
+    selecting,
+  );
+  await page.evaluate(() => getSelection().removeAllRanges());
+  const dragged = await drag(placed.icon, { x: placed.right + 8, y: placed.icon.y });
+  console.log(
+    "  an error popup dragged, mid-drag and after, across its words then from its ⚠:",
+    JSON.stringify([...selecting, ...dragged].map((now) => now && { ...now, selected: now.selected.slice(0, 40) })),
+  );
+  check(
+    dragged.every((now) => now?.state === "open" && !now.swipe && !now.moved && now.selected === ""),
+    "an error popup dragged from its ⚠ far to the right: it stays, where it was (never swiped away), nothing selected",
+    dragged,
+  );
+  await page.mouse.move(700, 600);
   await page.locator(".messages:not([hidden])").waitFor();
   // Retry asks again: the first try's connection dropped, the second goes.
   const savedOnce = async (holds) => {
-    for (let i = 0; i < 100 && !holds(threads()[0].messages); i++) await page.waitForTimeout(100);
+    await until(() => holds(threads()[0].messages), 10000);
     return threads()[0].messages;
   };
   const retry = page.locator('.error-popup[data-state="open"] .error-popup-retry');
@@ -494,35 +565,103 @@ const litIn = (page, selector) =>
     { repliesBefore, replies: await page.locator(".messages-inner > .reply").count() },
   );
 
-  // Sent while the reply goes: over the input box, apart from the chat, until the reply takes it in between its steps; then in
-  // the chat where it did, and the reply goes on to it. (Its command runs without asking, for this.)
+  // Sent while the reply goes: a steer (docs/design.md, Steering a reply), dimmed and dashed at the chat's end (nothing over
+  // the input box), its × at its left; × puts it back atop what's in the input box; dragged, it moves. The reply takes them all
+  // in, in their order, as its tool call ends: then each the user's message there, and the reply goes on to them. (Its
+  // command runs without asking, for this.)
   await page.evaluate(() => window.api.setAutoApprove(true));
-  await send(page, '/tool bash {"command":"sleep 2"}');
+  await send(page, '/tool bash {"command":"sleep 8"}');
   await page.waitForSelector('button[aria-label="Stop"]', { timeout: 5000 });
-  await page.fill(".composer textarea", "Also add a footer");
-  await page.press(".composer textarea", "Enter");
-  const queuedShown = await page.locator(".queued .message").first().textContent({ timeout: 5000 }).catch(() => null);
-  const queuedInChat = await page.locator(".messages .message", { hasText: "Also add a footer" }).count();
+  const steerRow = (text) => page.locator(".messages .steer", { hasText: text });
+  await send(page, "Also add a footer");
+  await steerRow("Also add a footer").waitFor({ timeout: 5000 });
+  const firstSteer = await steerRow("Also add a footer").evaluate((el) => {
+    const bubble = el.querySelector(".message");
+    const look = getComputedStyle(bubble);
+    const chat = el.closest(".messages-inner");
+    return { last: !!chat && chat.lastElementChild.contains(el), opacity: look.opacity, outline: look.outlineStyle, remove: !!el.querySelector('button[aria-label="Remove"]') };
+  });
   const boxAfter = await page.locator(".composer textarea").inputValue();
-  const queuedBox = await page.locator(".queued").boundingBox();
-  const composerBox = await page.locator(".thread-composer").boundingBox();
+  const sentAs = (text) => page.locator(".messages .message", { hasText: text }).evaluateAll((els) => els.filter((el) => !el.closest(".steer")).length);
   check(
-    queuedShown === "Also add a footer" && queuedInChat === 0 && boxAfter === "" && !!queuedBox && Math.round(composerBox.y - (queuedBox.y + queuedBox.height)) <= 1,
-    "sent while the reply goes: just over the input box, apart from the chat; the box emptied",
-    { queuedShown, queuedInChat, boxAfter, queuedBox, composerBox },
+    firstSteer.last && firstSteer.opacity === "0.5" && firstSteer.outline === "dashed" && firstSteer.remove && boxAfter === "" && (await page.locator(".thread .queued").count()) === 0 && (await sentAs("Also add a footer")) === 0,
+    `sent while the reply goes: a steer at the chat's end, dimmed and dashed, its × there; not a message yet, nothing over the input box; the box emptied (${JSON.stringify(firstSteer)})`,
   );
-  await page.locator(".queued").waitFor({ state: "detached", timeout: 15000 }).catch(() => {});
+  await send(page, "Then a header");
+  await send(page, "Drop this one");
+  await steerRow("Drop this one").waitFor({ timeout: 5000 });
+  if (PREFIX) {
+    await shot(app, "5-steers.png");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForTimeout(100);
+    await shot(app, "5-steers-dark.png");
+    await page.emulateMedia({ colorScheme: "light" });
+  }
+  await page.fill(".composer textarea", "draft words");
+  await steerRow("Drop this one").locator('button[aria-label="Remove"]').click();
+  await steerRow("Drop this one").waitFor({ state: "detached", timeout: 5000 });
+  const backInBox = await page.locator(".composer textarea").inputValue();
+  check(backInBox === "Drop this one\ndraft words" && (await page.locator(".messages .steer").count()) === 2, `×: back in the input box atop what was there, and no longer waiting (${JSON.stringify(backInBox)})`);
+  await page.fill(".composer textarea", "");
+  // Dragged by its bubble above the first: they're in that order, here and as saved.
+  const grab = await steerRow("Then a header").locator(".message").boundingBox();
+  const onto = await steerRow("Also add a footer").locator(".message").boundingBox();
+  await page.mouse.move(grab.x + grab.width / 2, grab.y + grab.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grab.x + grab.width / 2, grab.y + grab.height / 2 - 10, { steps: 4 });
+  await page.mouse.move(onto.x + onto.width / 2, onto.y + 2, { steps: 12 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  const order = await page.locator(".messages .steer .message").allTextContents();
+  const savedOrder = (threads()[0].steers ?? []).map((s) => s.text);
+  check(JSON.stringify(order) === JSON.stringify(["Then a header", "Also add a footer"]) && JSON.stringify(savedOrder) === JSON.stringify(order), `dragged above the other: in that order, as saved too (${JSON.stringify({ order, savedOrder })})`);
+  await page.locator(".messages .steer").first().waitFor({ state: "detached", timeout: 20000 }).catch(() => {});
   await settled(page);
   msgs = await savedOnce((m) => m.some((x) => /^\[text \d+\] Also add a footer$/.test(x.text)) && m.at(-1).role === "assistant");
-  const taken = msgs.findIndex((m) => /^\[text \d+\] Also add a footer$/.test(m.text));
+  const header = msgs.findIndex((m) => /^\[text \d+\] Then a header$/.test(m.text));
   check(
-    (await page.locator(".queued").count()) === 0 &&
-      (await page.locator(".messages .message", { hasText: "Also add a footer" }).count()) === 1 &&
-      msgs[taken - 1]?.role === "assistant" && JSON.stringify(msgs[taken - 1].parts).includes('"tool-bash"') && msgs.at(-1).text.includes("Also add a footer"),
-    "taken in between its steps: in the chat there, no longer over the input box, and the reply goes on to it",
-    msgs.slice(-4).map((m) => `${m.role}: ${m.text.slice(0, 40)}`),
+    (await page.locator(".messages .steer").count()) === 0 &&
+      (await sentAs("Also add a footer")) === 1 &&
+      msgs[header - 1]?.role === "assistant" && JSON.stringify(msgs[header - 1].parts).includes('"tool-bash"') &&
+      /^\[text \d+\] Also add a footer$/.test(msgs[header + 1]?.text ?? "") && msgs[header + 1]?.steered && msgs.every((m) => !m.text.includes("Drop this one")) &&
+      msgs.at(-1).role === "assistant" && msgs.at(-1).text.includes("Also add a footer"),
+    "taken in as the tool call ended, in their order: each the user's message there, no longer waiting, and the reply goes on to them",
   );
+
+  // Stopped with steers waiting: they're sent at once, all of them, and replied to.
+  await send(page, '/tool bash {"command":"sleep 8"}');
+  await page.waitForSelector('button[aria-label="Stop"]', { timeout: 5000 });
+  await send(page, "Dumped one");
+  await send(page, "Dumped two");
+  await steerRow("Dumped two").waitFor({ timeout: 5000 });
+  await page.click('button[aria-label="Stop"]');
+  msgs = await savedOnce((m) => m.at(-1).role === "assistant" && m.at(-1).text.includes("Dumped two"));
+  // After the stopped reply (which, stopped in its first tool call, saved nothing): the message it was to.
+  const dumped = msgs.findIndex((m) => /^\[text \d+\] Dumped one$/.test(m.text));
+  check(
+    dumped > 0 && msgs.slice(0, dumped).some((m) => m.text.includes('"sleep 8"')) && msgs[dumped].steered && /^\[text \d+\] Dumped two$/.test(msgs[dumped + 1]?.text ?? "") && msgs[dumped + 1]?.steered &&
+      msgs[dumped + 2]?.role === "assistant" && msgs.length === dumped + 3 && msgs.at(-1).text.includes("Dumped two") && (await page.locator(".messages .steer").count()) === 0,
+    `Stop with steers waiting: they're sent at once, in order, after the stopped reply, and a reply answers them (${JSON.stringify(msgs.slice(-5).map((m) => `${m.role}${m.steered ? " steered" : ""}: ${m.text.slice(0, 40)}`))})`,
+  );
+  await settled(page);
   await page.evaluate(() => window.api.setAutoApprove(false));
+
+  // While a message is edited, what sending it would take away is dimmed: everything after it; Cancel, none.
+  const footerRow = page.locator(".messages-inner > .user-message", { hasText: "Also add a footer" });
+  await footerRow.hover();
+  await footerRow.locator('button[aria-label="Edit"]').click();
+  await shot(app, "5-editing.png");
+  const dimmed = await page.evaluate(() => {
+    const kids = [...document.querySelector(".messages:not([hidden]) .messages-inner").children];
+    const at = kids.findIndex((el) => el.querySelector(".message.editing"));
+    return { at, self: getComputedStyle(kids[at]).opacity, before: kids.slice(0, at).map((el) => getComputedStyle(el).opacity), after: kids.slice(at + 1).map((el) => getComputedStyle(el).opacity) };
+  });
+  await page.keyboard.press("Escape");
+  const undimmed = await page.evaluate(() => [...document.querySelector(".messages:not([hidden]) .messages-inner").children].map((el) => getComputedStyle(el).opacity));
+  check(
+    dimmed.at > 0 && dimmed.self === "1" && dimmed.before.every((o) => o === "1") && dimmed.after.length > 0 && dimmed.after.every((o) => o === "0.5") && undimmed.every((o) => o === "1"),
+    `editing a message dims everything after it (what sending takes away), nothing before; Cancel undims (${JSON.stringify({ at: dimmed.at, after: dimmed.after.length })})`,
+  );
 
   // The thread now overflows; a growing reply keeps the view at the end (the list's 24px
   // bottom padding stays below it, as before).
@@ -606,7 +745,7 @@ const litIn = (page, selector) =>
   // Its status, the icon before its name (its group's In progress, as it's started).
   const statusIs = (want, timeout) =>
     page
-      .waitForFunction((want) => document.querySelector('.kanban .task-row[data-title^="Hello there"]')?.dataset.status === want, want, { timeout, polling: 100 })
+      .waitForFunction((want) => document.querySelector('.kanban .task-row[data-title^="Hello there"]')?.dataset.status === want, want, { timeout, polling: 25 })
       .then(() => true, () => false);
   const working = await statusIs("working", 5000);
   await shot(app, "7-in-progress.png");
@@ -638,10 +777,10 @@ const litIn = (page, selector) =>
   // It opens on the project's Kanban: the chats are its task's.
   await page.click('.kanban .task-row[data-title^="Hello there"]');
   await page.waitForSelector(".markdown table");
-  // Its three, the two that told what effort they were asked for, the two retried, and the one that took in a message as it
-  // went, in two pieces around it.
+  // Its three, the two that told what effort they were asked for, the one that told where it's cached, the two retried, the
+  // one that took in two messages as it went, in two pieces around them, and the answer to the two sent as one was stopped.
   const savedReplies = threads()[0].messages.filter((message) => message.role === "assistant").length;
-  check(savedReplies === 9 && (await page.$$(".messages-inner > .reply")).length === savedReplies, "restart: all 9 replies shown", savedReplies);
+  check(savedReplies === 11 && (await page.$$(".messages-inner > .reply")).length === savedReplies, "restart: all 11 replies shown", savedReplies);
   check((await page.textContent(".markdown strong")) === "Claude Sonnet 5.5", "restart: reply content");
   await shot(app, "6-after-restart.png");
 
@@ -655,8 +794,8 @@ const litIn = (page, selector) =>
   if (stubbed) {
     const before = page.url();
     await page.evaluate(() => (location.href = "https://example.com/"));
-    await page.waitForTimeout(500);
-    const opened = await app.evaluate(() => globalThis.opened);
+    // Handed to the browser as the window's navigation is stopped, in one go (main.ts's will-navigate).
+    const opened = await until(() => app.evaluate(() => globalThis.opened));
     const url = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getURL());
     check(url === before && opened === "https://example.com/", "links open outside the app");
   } else {

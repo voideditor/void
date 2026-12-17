@@ -3,7 +3,6 @@ import { useEffect, useEffectEvent, useState, type KeyboardEvent, type ReactNode
 import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, type Schedule, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage, platform } from "./api";
-import { useFileDrop } from "./attachments";
 import { agentKey } from "./ChatTabs";
 import { Composer } from "./Composer";
 import { setIncognito, useIncognito } from "./incognito";
@@ -18,9 +17,9 @@ import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { addProject, setDefaultModel, useAgentThreads, useSuggestions } from "./queries";
 import { PillMenu, type MenuEntry } from "./RightClickMenu";
 import { newSchedule, SchedulePill } from "./Schedule";
-import type { Box, Shell, View } from "./shell";
+import type { Box, Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
-import type { Target } from "./target";
+import { projectTarget, type Target } from "./target";
 import { Tip } from "./Tip";
 import { Avatar } from "./ui/Avatar";
 import { Keys } from "./ui/Keys";
@@ -36,6 +35,12 @@ const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
   recurring: { label: "Recurring", icon: <RotateCw size={14} />, tip: "Runs on a schedule" },
 };
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
+/** What the board's right-click menu's New › calls each: what it makes. */
+const NEW: Record<Kind, string> = { run: "Swarm", backlog: "Backlog item", reviewer: "Review bot", recurring: "Recurring" };
+
+/** New ›'s entries (docs/design.md, The board): what the box makes, in Makes' order, each with Makes' icon; one picked, `pick` told which. */
+export const newEntries = (pick: (kind: Kind) => void): MenuEntry[] => Object.keys(KIND).filter(isKind).map((kind) => ({ label: NEW[kind], icon: KIND[kind].icon, run: () => pick(kind) }));
+
 /** What ⌘↩ does, at the end of the box's placeholder (Ctrl+Enter off a Mac). */
 const TO_BACKLOG = `${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to backlog`;
 /** The box's placeholder, as what's picked has ↩ do: a Swarm, ↩ runs it (Enter off a Mac); a Review bot, what to ask of it. */
@@ -64,16 +69,17 @@ let asking: { projectId: string | null; ask: (kind: Kind) => void } | null = nul
 let waiting: Kind | null = null;
 
 /**
- * A project's row's New review bot (Sidebar): its board's box opened out as ⇧↩ opens it, making `kind`, its description
- * focused, what's typed in it kept. The box shown, if it's that project's (its board's, or All projects' with it picked);
- * and the one drawn next, as its board shows, out at once (none drawn then, it's forgotten).
+ * A board's New › (no project given: the box shown), or a project's row's New review bot (Sidebar): its board's box opened out
+ * as ⇧↩ opens it (unless it's out), making `kind`, its description focused, what's typed in it kept. The box shown, if it's
+ * that project's (its board's, or All projects' with it picked); and the one drawn next, as its board shows, out at once
+ * (none drawn then, it's forgotten).
  */
-export function askBox(kind: Kind, projectId: string): void {
+export function askBox(kind: Kind, projectId?: string): void {
   waiting = kind;
   window.setTimeout(() => {
     waiting = null;
   });
-  if (asking?.projectId === projectId) asking.ask(kind);
+  if (asking && (projectId === undefined || asking.projectId === projectId)) asking.ask(kind);
 }
 
 /** How the box shown is asked (askBox): `asked` told what's asked of it, while it's shown. */
@@ -94,9 +100,10 @@ const ownField = (target: EventTarget) => target instanceof HTMLTextAreaElement 
 /**
  * The box at its place (its project and worktree): what's typed, kept for it till it's sent, there again when it shows again
  * (not a message the page sends as it opens: that one wasn't typed); its fields; opened out by the user (its arrows, ⇧↩, a
- * second line typed), and out till folded (its arrows, unless what's typed is more than a line; ⌫ in it emptied; sent);
- * folded by the user, its title and choices still there, shrinking away, till it's eased shut. At another place, all as
- * it'll be at once (`onMoved`).
+ * second line typed, New › on its board), and out till folded (its arrows, unless what's typed is more than a line; ⌫ in it
+ * emptied; sent); folded by the user, its title and choices still there, shrinking away, till it's eased shut. At another
+ * place, all as it'll be at once (`onMoved`); drawn as a narrow board's New › shows its board, out at once, making what was
+ * picked (askBox).
  */
 function useEditor(target: Target, send: string | null, onMoved: () => void) {
   const key = send === null ? draftKey(target) : null;
@@ -124,8 +131,8 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
     byUser();
     setOpenedOut(true);
   };
-  // New review bot on its board's project: out as ⇧↩ opens it (eased), making what was asked; focused once the menu's let
-  // the focus go.
+  // New › on its board, or New review bot on its project's row: out as ⇧↩ opens it (eased), making what was asked; focused
+  // once the menu's let the focus go.
   useAsked(target.projectId, (kind) => {
     if (!open) openOut();
     setFields((was) => ({ ...was, kind }));
@@ -185,10 +192,8 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
 export function NewChat({ shell: { state, view, justMeFor }, box: { target, send, files }, actions, suggestion }: { shell: Shell; box: Box; actions: ShellActions; suggestion: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { dropProps, dragging } = useFileDrop((added) => actions.changeFiles((all) => [...all, ...added]), setError);
-  const sendTo = useSendTo(view, target);
-  const to = sendTo.to;
-  const project = state.projects.find((p) => p.id === to.projectId);
+  const project = state.projects.find((p) => p.id === target.projectId);
+  const onNoProject = view.kind === "new" && target.projectId === NO_PROJECT;
   const justMe = useJustMe(justMeFor);
   // A recurring task's schedule, once it's changed: till then every day at now's time (as one made now would be asked again).
   const [picked, setSchedule] = useState<Schedule | null>(null);
@@ -196,14 +201,16 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   const box = useEditor(target, send?.text ?? null, () => setError(null));
   const making: Kind = box.shown ? box.fields.kind : "run";
   /**
-   * Another place picked for it (a worktree, or a project on every project's board): what's typed goes with it. On No
-   * project's board, another project's place is only where it's sent, the board and what's typed staying put.
+   * Another place picked for it (a worktree; a project, on every project's board, the board staying; on No project's, that
+   * project's board instead): what's typed goes with it.
    */
   const move = (moved: Target) => {
-    if (sendTo.pick(moved)) return;
     box.move(moved);
     actions.moveBox(moved);
   };
+  // A project made or added from its picker: its page at once, then its board, with what's in the box.
+  const here: Box = { target, send: null, files };
+  const add = (path: string) => (onNoProject ? actions.askNewProject({ add: path }, here) : void addProject(path).then((id) => id && move(projectTarget(id))));
   /** Makes it as `how` says, then the box is as it was. Just me is for the one task: sent, it's off again. */
   const submit = (how: Kind) => async (typed: string) => {
     setBusy(true);
@@ -215,7 +222,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
     const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }) } as const;
     const made = (kind: Kind, t: typeof task): NewTask => (kind === "recurring" ? { ...t, kind, schedule } : { ...t, kind });
     try {
-      await actions.makeTask({ target: to, send, files }, to, typed, made(how, task));
+      await actions.makeTask({ target, send, files }, target, typed, made(how, task));
       if (justMe.on) setIncognito(justMe.on, false);
       box.clear();
     } catch (err) {
@@ -227,7 +234,8 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
     }
   };
   return (
-    <div className="new-chat" {...dropProps}>
+    <div className="new-chat">
+      <AgentChats target={target} onContinue={actions.attachAgentChat} />
       <div className="new-chat-box" ref={box.area} onKeyDownCapture={box.keyDown}>
         <Composer
           placeholder={HINT[making]}
@@ -239,7 +247,8 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
           autoSubmit={send !== null}
           files={files}
           onRemoveFile={(file) => actions.changeFiles((all) => all.filter((f) => f !== file))}
-          dropping={dragging}
+          onAttach={(added) => actions.changeFiles((all) => [...all, ...added])}
+          onError={setError}
           suggestion={suggestion}
           head={box.shown && <input className="composer-title" aria-label="Title" value={box.fields.title} placeholder="Title" onChange={(e) => box.change({ title: e.target.value })} />}
           props={box.shown && <Choices fields={box.fields} onChange={box.change} schedule={schedule} onSchedule={setSchedule} me={state.cloud.me?.name} justMe={justMe.pill} />}
@@ -256,13 +265,10 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
           onSubmitAlt={submit("backlog")}
         >
           <Expander open={box.open} held={box.held} onToggle={box.toggle} />
-          <WorktreePicker target={to} project={project} onPick={move} />
+          <WorktreePicker target={target} project={project} onPick={move} />
           {/* On every project's board and No project's, the project it goes in, right of its worktree. */}
-          {(view.kind === "all" || sendTo.onNoProject) && <ProjectPicker projects={state.projects.filter((p) => !p.remote)} target={to} onPick={move} onAsk={actions.askNewProject} />}
+          {(view.kind === "all" || onNoProject) && <ProjectPicker projects={state.projects.filter((p) => !p.remote)} target={target} onPick={move} onAdd={add} onAsk={(what) => actions.askNewProject(what, here)} />}
         </Composer>
-      </div>
-      <div className="new-chat-under">
-        <AgentChats target={to} onContinue={actions.attachAgentChat} />
       </div>
     </div>
   );
@@ -337,7 +343,9 @@ function WorktreePicker({ target, project, onPick }: { target: Target; project: 
             ? []
             : [{ value: w.path, label: w.label, icon: <GitBranch size={14} /> }, ...worktrees.filter((b) => b.task === w.path).map((b) => ({ value: b.path, label: b.label, icon: <CornerDownRight size={14} /> }))],
         ),
-        { value: NEW_WORKTREE, label: "New worktree", icon: <Plus size={14} /> },
+        // A new worktree, named by the branch it comes off (its project's own checkout's, the default one as a rule); with no
+        // folder to make one in, none.
+        { value: NEW_WORKTREE, label: project?.branch ?? "No folder", icon: <Plus size={14} /> },
       ]}
       onChange={(value) => onPick({ projectId: target.projectId, worktreePath: value === NEW_WORKTREE ? null : value })}
     />
@@ -345,40 +353,19 @@ function WorktreePicker({ target, project, onPick }: { target: Target; project: 
 }
 
 /**
- * Where what the box sends goes (`to`): its own place; on No project's board, a project picked in it instead, as every
- * project's board has it, the board staying No project's. Shown again later, it's No project's again (the pick was its box's
- * then, `on`). `pick`, a place picked: true where it's only where it's sent (No project's board, another project's place).
+ * On every project's board (and No project's), right of the worktree's, where what's sent goes: a project (No project's one),
+ * or New project, whose menu (the sidebar's +'s) opens beside it, what's chosen there done as from the sidebar; then, under
+ * Suggested, the repositories other agents were used in (Existing GitHub Repo's), one picked a project at once (`onAdd`). What's
+ * typed goes with what's picked. At first, the project a message was last sent in.
  */
-function useSendTo(view: View, target: Target) {
-  const [elsewhere, setElsewhere] = useState<{ on: Target; to: Target } | null>(null);
-  const onNoProject = view.kind === "new" && target.projectId === NO_PROJECT;
-  const to = (onNoProject && elsewhere?.on === target && elsewhere.to) || target;
-  const pick = (moved: Target) => {
-    if (!onNoProject) return false;
-    setElsewhere(moved.projectId === NO_PROJECT ? null : { on: target, to: moved });
-    return moved.projectId !== NO_PROJECT;
-  };
-  return { to, onNoProject, pick };
-}
-
-/**
- * On every project's board (and No project's), right of the worktree's, where what's sent goes: a project (No project's one), or New project, whose
- * menu (the sidebar's +'s) opens beside it, what's chosen there done as from the sidebar; then, under Suggested, the
- * repositories other agents were used in (Existing GitHub Repo's), one picked a project at once and picked, what's typed
- * going with it. At first, the project a message was last sent in.
- */
-function ProjectPicker({ projects, target, onPick, onAsk }: { projects: Project[]; target: Target; onPick: (target: Target) => void; onAsk: (what: NewProjectAsk) => void }) {
+function ProjectPicker({ projects, target, onPick, onAdd, onAsk }: { projects: Project[]; target: Target; onPick: (target: Target) => void; onAdd: (path: string) => void; onAsk: (what: NewProjectAsk) => void }) {
   // After this menu has closed and let the focus go, so a name's field the sidebar shows keeps it.
   const newProject = useNewProjectMenu((what) => void window.setTimeout(() => onAsk(what)));
   const suggestions = useSuggestions();
   const picked = projects.find((p) => p.id === target.projectId) ?? null;
   const pick = (projectId: string | null) => () => onPick({ projectId, worktreePath: null });
-  const add = (path: string) => () =>
-    void addProject(path).then((projectId) => {
-      if (projectId) onPick({ projectId, worktreePath: null });
-    });
   const suggested: MenuEntry[] =
-    suggestions.length === 0 ? [] : ["separator", { heading: "Suggested" }, ...suggestions.map((s): MenuEntry => ({ label: s.label, icon: <Folder size={14} />, run: add(s.path) }))];
+    suggestions.length === 0 ? [] : ["separator", { heading: "Suggested" }, ...suggestions.map((s): MenuEntry => ({ label: s.label, icon: <Folder size={14} />, run: () => onAdd(s.path) }))];
   return (
     <PillMenu
       label="Project"
@@ -413,8 +400,9 @@ function JustMe({ onOff }: { onOff: () => void }) {
   );
 }
 
+/** Over the box, with a worktree picked: the three newest chats other agents have there, each to go on with here (attached). */
 function AgentChats({ target, onContinue }: { target: Target; onContinue: (thread: AgentThread) => void }) {
-  const chats = useAgentThreads(target.worktreePath ? target.projectId : null).filter((t) => t.worktreePath === target.worktreePath);
+  const chats = useAgentThreads(target.worktreePath ? target.projectId : null).filter((t) => t.worktreePath === target.worktreePath).slice(0, 3);
   if (chats.length === 0) return null;
   return (
     <div className="new-chat-agents">

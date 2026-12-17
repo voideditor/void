@@ -1,31 +1,31 @@
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
+import { app } from "electron";
 import { z } from "zod";
+import { SAID_NO } from "../../shared/saidNo";
 import { exec } from "../children";
 import { asText } from "../json";
-import { conductorCopies, isProgram, pathDirs } from "../which";
+import { isProgram, pathDirs } from "../which";
+import { ARGS, developer, NOT_ASKED, threadConfig, TOKEN_VAR } from "./codex-tools";
 import { notHandled, onServer, RpcProcess, within, type Json, type Said } from "./rpc";
-import { agentEnv, Calls, messageOf, saidBy, type Agent, type AgentEvent, type AgentModel, type AgentTurn, type Found } from "./types";
+import { agentEnv, Calls, messageOf, notHere, notSignedIn, saidBy, signInAgain, standIns, stopped, type Agent, type AgentEvent, type AgentModel, type AgentTurn, type Found, type SignIn } from "./types";
 
 /**
  * Codex on the user's ChatGPT plan: OpenAI's own `codex app-server` (`codex app-server generate-ts` has its protocol), one
- * per turn, in the chat's worktree. Its base instructions are the app's system prompt and its own tools (its shell, its
- * edits, its web search and images) are turned off: it works with the app's tools, an MCP server of its thread's. Anything
- * of its own left that would change the machine asks the user first.
+ * per turn, in the chat's worktree. Its base instructions are the app's system prompt and its own tools are turned off
+ * (codex-tools.ts): it works with the app's tools, an MCP server of its thread's, offered to its model as its own would be.
+ * Anything of its own left that would change the machine asks the user first.
  */
 
 /** What would sign Codex in some other way than the user's login, and other agents' variables. */
 const DROP = ["OPENAI_API_KEY", "OPENAI_BASE_URL", "CODEX_", "CLAUDE", "ANTHROPIC_"];
-/** Where the app-server reads Void's MCP token from (in no config; Codex's commands don't inherit *TOKEN* variables). */
-const TOKEN_VAR = "VOID_MCP_TOKEN";
 const FALLBACK: AgentModel[] = [{ id: "gpt-6.2-sol", label: "GPT-6.2-Sol" }, { id: "gpt-6.2-astra", label: "GPT-6.2-Astra" }];
-const ARGS = ["app-server"];
 const ASK_MS = 20_000;
 const INTERRUPT_MS = 1500;
-const DAY_SECONDS = 86_400;
 const MODELS_LISTED = 100;
-const SIGNED_OUT = "Codex isn't signed in: run `codex login`.";
+const SIGNED_OUT = signInAgain("Codex");
 
 const Started = z.object({ thread: z.object({ id: z.string() }) });
 const Begun = z.object({ turn: z.object({ id: z.string() }) });
@@ -42,6 +42,9 @@ const Listed = z.object({
   additionalSpeedTiers: z.array(z.string()).nullish().catch(null),
 });
 const Models = z.object({ data: z.array(Listed) });
+/** Its own sign-in with ChatGPT: the page to open, then its word that it's done. */
+const LoginStarted = z.object({ loginId: z.string(), authUrl: z.string() });
+const LoginCompleted = z.object({ loginId: z.string().nullish(), success: z.boolean(), error: z.string().nullish() });
 const FileUpdate = z.object({ path: z.string() });
 const TurnError = z.object({ message: z.string(), codexErrorInfo: z.unknown().optional() });
 type TurnError = z.infer<typeof TurnError>;
@@ -49,7 +52,8 @@ const McpResult = z.object({ content: z.array(z.object({ type: z.string(), text:
 /** What a turn does: its words, its commands, its edits, its MCP tool calls, and its other tool calls (a web search, a subagent, an image), shown by their type. */
 const Item = z.union([
   z.discriminatedUnion("type", [
-    z.object({ type: z.literal("agentMessage"), id: z.string(), text: z.string() }),
+    // `questions`: its own question's (request_user_input_async), said as its words.
+    z.object({ type: z.literal("agentMessage"), id: z.string(), text: z.string(), questions: z.array(z.unknown()).nullish() }),
     z.object({ type: z.literal("contextCompaction"), id: z.string() }),
     z.object({ type: z.literal("commandExecution"), id: z.string(), command: z.string(), status: z.string(), aggregatedOutput: z.string().nullish(), exitCode: z.number().nullish() }),
     z.object({ type: z.literal("fileChange"), id: z.string(), status: z.string(), changes: z.array(FileUpdate).default([]) }),
@@ -77,38 +81,14 @@ const Asked = z.discriminatedUnion("method", [
   z.object({ method: z.literal("item/fileChange/requestApproval"), params: z.object({ itemId: z.string(), reason: z.string().nullish() }) }),
   z.object({ method: z.literal("item/permissions/requestApproval"), params: z.object({ reason: z.string().nullish(), permissions: z.record(z.string(), z.json()).default({}) }) }),
   z.object({ method: z.literal("mcpServer/elicitation/request"), params: z.object({ serverName: z.string(), message: z.string().nullish(), _meta: z.object({ codex_approval_kind: z.unknown().optional(), tool_name: z.string().nullish() }).partial().nullish() }) }),
-  z.object({ method: z.literal("item/tool/requestUserInput"), params: z.unknown().optional() }),
+  z.object({ method: z.literal("item/tool/requestUserInput"), params: z.object({ questions: z.array(z.object({ id: z.string() })) }).catch({ questions: [] }) }),
 ]);
 type Asked = z.infer<typeof Asked>;
 type Params<M extends Asked["method"]> = Extract<Asked, { method: M }>["params"];
-
-/** Its own tools, off: what's left is the app's (its MCP server's). */
-const OWN_TOOLS_OFF: Record<string, Json> = {
-  ...Object.fromEntries(
-    ["shell_tool", "unified_exec", "code_mode_host", "view_image", "image_generation", "computer_use", "browser_use", "browser_use_external", "in_app_browser", "apps", "plugins", "goals", "multi_agent", "sleep_tool", "tool_suggest", "hooks"].map(
-      (feature): [string, Json] => [`features.${feature}`, false],
-    ),
-  ),
-  include_apply_patch_tool: false,
-  web_search: "disabled",
-};
 const ERRORS = new Map([["unauthorized", SIGNED_OUT], ["modelNotFound", "Codex can't use this model."], ["usageLimitExceeded", "You've hit your ChatGPT plan's Codex limit."]]);
 
 function codexEnv(env: Record<string, string>, extra: Record<string, string> = {}): Record<string, string> {
   return { ...agentEnv(env, DROP), ...(env.CODEX_HOME ? { CODEX_HOME: env.CODEX_HOME } : {}), ...extra };
-}
-
-/** The MCP servers in the user's Codex config, each turned off (the app's own plugins come through its MCP server). */
-function ownServersOff(env: Record<string, string>): Record<string, Json> {
-  const home = env.CODEX_HOME || path.join(os.homedir(), ".codex");
-  let config = "";
-  try {
-    config = fs.readFileSync(path.join(home, "config.toml"), "utf8");
-  } catch {
-    // none
-  }
-  const names = new Set([...config.matchAll(/^\[mcp_servers\.("[^"]+"|[^\].]+)\]/gm)].map((m) => m[1]));
-  return Object.fromEntries([...names].map((name) => [`mcp_servers.${name}.enabled`, false]));
 }
 
 async function initialize(codex: RpcProcess): Promise<void> {
@@ -131,7 +111,7 @@ async function thread(codex: RpcProcess, turn: AgentTurn & { settings: Record<st
 
 function codexError(cause: unknown): Error {
   const message = messageOf(cause);
-  if (/not (logged|signed) in|unauthorized/i.test(message) && !message.startsWith("Codex isn't")) return new Error(`Codex isn't signed in: run \`codex login\`. (${message})`);
+  if (/not (logged|signed) in|unauthorized/i.test(message) && !message.startsWith("Codex isn't")) return new Error(`${SIGNED_OUT} (${message})`);
   return new Error(saidBy("Codex", message));
 }
 
@@ -147,7 +127,7 @@ const shortPath = (cwd: string, file: string) => (path.relative(cwd, file).start
 const decision = (allowed: boolean) => ({ decision: allowed ? "accept" : "decline" });
 
 function commandOutcome(item: Extract<Item, { type: "commandExecution" }>): { output: string; error: boolean } {
-  if (item.status === "declined") return { output: "The user didn't allow this command.", error: true };
+  if (item.status === "declined") return { output: SAID_NO.commandNotAllowed, error: true };
   return { output: item.aggregatedOutput ?? "", error: item.status !== "completed" || (item.exitCode ?? 0) !== 0 };
 }
 
@@ -168,6 +148,8 @@ class CodexTurn {
   /** Each message's words as they've streamed, and each edit's files. */
   private readonly said = new Map<string, string>();
   private readonly files = new Map<string, string[]>();
+  /** The message last said, with nothing since but words (emit): another's words come a paragraph after it. */
+  private lastSaid: string | null = null;
   /** Its compactions said to start. */
   private readonly compactions = new Set<string>();
   private lastError: TurnError | null = null;
@@ -188,6 +170,21 @@ class CodexTurn {
     void this.codex.exited.then(() => this.fail(this.codex.failure ?? new Error("Codex stopped unexpectedly.")));
   }
 
+  /** A message's words: a paragraph after another message's, so two never run together ("BothSent"). */
+  private say(id: string, words: string): void {
+    if (!words) return;
+    const after = this.lastSaid !== null && this.lastSaid !== id;
+    this.lastSaid = id;
+    this.emit({ type: "text", delta: after ? `\n\n${words}` : words });
+  }
+
+  /** Tells its model `text` as its turn goes on, before it next calls the model. */
+  private steer(text: string): void {
+    const { threadId, turnId } = this;
+    if (!threadId || !turnId) return;
+    this.codex.request({ method: "turn/steer", params: { threadId, input: [{ type: "text", text, text_elements: [] }], expectedTurnId: turnId }, schema: z.unknown() }).catch(() => {});
+  }
+
   async run(): Promise<void> {
     const { codex, turn } = this;
     // Interrupted, Codex ends its turn; if it doesn't soon, or none's started, it's stopped.
@@ -205,10 +202,8 @@ class CodexTurn {
   /** Starts the turn on its thread, and waits for it to end. */
   private async converse(): Promise<void> {
     const { codex, turn } = this;
-    // Void's MCP server, its token in TOKEN_VAR; its tools allowed without asking.
-    const ours = turn.mcp ? { [`mcp_servers.${turn.mcp.name}`]: { url: turn.mcp.url, default_tools_approval_mode: "approve", tool_timeout_sec: DAY_SECONDS, bearer_token_env_var: TOKEN_VAR } } : {};
-    const config = { ...OWN_TOOLS_OFF, ...ownServersOff(turn.env), ...ours };
-    const settings: Record<string, Json> = { cwd: turn.cwd, model: turn.model || null, approvalPolicy: "untrusted", sandbox: "workspace-write", config, baseInstructions: turn.system, developerInstructions: null, ephemeral: turn.ephemeral };
+    const config = threadConfig(turn.env, turn.mcp);
+    const settings: Record<string, Json> = { cwd: turn.cwd, model: turn.model || null, approvalPolicy: "untrusted", sandbox: "workspace-write", config, baseInstructions: turn.system, developerInstructions: developer(turn.mcp), ephemeral: turn.ephemeral };
     await initialize(codex);
     // Signed out, Codex would retry for a while before failing: it's told at once.
     codex.request({ method: "account/read", params: {}, schema: Account }).then((answer) => {
@@ -225,6 +220,8 @@ class CodexTurn {
   }
 
   private emit(event: AgentEvent): void {
+    // Anything but words (a call, a compaction) starts the reply's words afresh.
+    if (event.type !== "text") this.lastSaid = null;
     // Stopped, only how what was under way ended.
     if (this.turn.signal.aborted && event.type !== "tool-end") return;
     this.turn.emit(event);
@@ -258,21 +255,26 @@ class CodexTurn {
     }
   }
 
+  /** A message's end: what of it didn't come streamed. Its own question said as its words, it's told to ask with the app's. */
+  private endMessage(item: Extract<Item, { type: "agentMessage" }>): void {
+    const sent = this.said.get(item.id) ?? "";
+    if (item.text !== sent) this.say(item.id, item.text.startsWith(sent) ? item.text.slice(sent.length) : item.text);
+    // None's offered (codex-tools.ts), so this would be one a newer Codex had another way.
+    if (item.questions?.length) this.steer(NOT_ASKED);
+  }
+
   private endItem(item: Item): void {
     this.startItem(item);
     switch (item.type) {
-      case "agentMessage": {
-        // What of it didn't come streamed.
-        const sent = this.said.get(item.id) ?? "";
-        if (item.text !== sent) this.emit({ type: "text", delta: item.text.startsWith(sent) ? item.text.slice(sent.length) : item.text });
-        return;
-      }
+      case "agentMessage":
+        return this.endMessage(item);
       case "contextCompaction":
         return this.emit({ type: "compaction", state: "made" });
       case "commandExecution":
         return this.calls.end(item.id, commandOutcome(item));
       case "fileChange": {
         const done = item.status === "completed";
+        if (item.status === "declined") return this.calls.end(item.id, { output: SAID_NO.changesNotAllowed, error: true });
         return this.calls.end(item.id, { output: done ? `Edited ${this.files.get(item.id)?.join(", ") ?? "files"}.` : `The edit was ${item.status}.`, error: !done });
       }
       case "mcpToolCall":
@@ -292,7 +294,7 @@ class CodexTurn {
     switch (note.method) {
       case "item/agentMessage/delta":
         this.said.set(note.params.itemId, (this.said.get(note.params.itemId) ?? "") + note.params.delta);
-        return this.emit({ type: "text", delta: note.params.delta });
+        return this.say(note.params.itemId, note.params.delta);
       case "item/fileChange/patchUpdated":
         return this.startEdit(note.params.itemId, note.params.changes);
       case "item/started":
@@ -330,7 +332,8 @@ class CodexTurn {
       case "mcpServer/elicitation/request":
         return this.approveMcp(asked.params);
       case "item/tool/requestUserInput":
-        return { answers: {} };
+        // Its own question (none's offered: codex-tools.ts), each answered by telling it to ask with the app's.
+        return { answers: Object.fromEntries(asked.params.questions.map((q) => [q.id, { answers: [NOT_ASKED] }])) };
     }
   }
 
@@ -357,6 +360,40 @@ function fastTier(m: z.infer<typeof Listed>): string | undefined {
   return tiers.length === 0 && m.additionalSpeedTiers?.includes("fast") ? "fast" : undefined;
 }
 
+/**
+ * Its own sign-in with ChatGPT, as its app's is: asked of its app-server, which gives the page to open in the browser and
+ * says once that's done (its login server, on this computer, waiting for the page meanwhile). Stopped, it's ended.
+ */
+async function signIn({ env, signal, going, open }: SignIn): Promise<void> {
+  const file = codexAt(env);
+  if (!file) throw notHere("Codex");
+  signal.throwIfAborted();
+  const codex = new RpcProcess({ name: "Codex", file, args: ARGS, cwd: os.homedir(), env: codexEnv(env) });
+  const stop = () => void codex.stop();
+  signal.addEventListener("abort", stop, { once: true });
+  try {
+    await within(initialize(codex), ASK_MS);
+    let loginId: string | null = null;
+    const completed = new Promise<z.infer<typeof LoginCompleted>>((resolve) => {
+      codex.onNotification = (said) => {
+        const done = said.method === "account/login/completed" ? LoginCompleted.safeParse(said.params) : null;
+        if (done?.success && (!done.data.loginId || done.data.loginId === loginId)) resolve(done.data);
+      };
+    });
+    const started = await within(codex.request({ method: "account/login/start", params: { type: "chatgpt" }, schema: LoginStarted }), ASK_MS);
+    loginId = started.loginId;
+    going("browser");
+    await open(started.authUrl);
+    const done = await Promise.race([completed, codex.exited.then(() => Promise.reject(codex.failure ?? new Error("Codex stopped.")))]);
+    if (!done.success) throw notSignedIn("Codex", done.error ?? "");
+  } catch (error) {
+    throw signal.aborted ? stopped() : error;
+  } finally {
+    signal.removeEventListener("abort", stop);
+    await codex.stop();
+  }
+}
+
 async function listModels(found: Found, env: Record<string, string>): Promise<AgentModel[]> {
   const codex = new RpcProcess({ name: "Codex", file: found.path, args: ARGS, cwd: os.homedir(), env: codexEnv(env) });
   try {
@@ -376,19 +413,40 @@ async function listModels(found: Found, env: Record<string, string>): Promise<Ag
   }
 }
 
-/** Where `codex` might be: on PATH, in Codex's or ChatGPT's app, where installers put it, and Conductor's copies, newest first. */
-function candidates(env: Record<string, string>): string[] {
-  const home = os.homedir();
-  const apps = ["Codex", "ChatGPT"].map((app) => `/Applications/${app}.app/Contents/Resources/codex-cli/bin/codex`);
-  return [...pathDirs(env.PATH).map((dir) => path.join(dir, "codex")), ...apps, path.join(home, ".local/bin/codex"), "/opt/homebrew/bin/codex", "/usr/local/bin/codex", ...conductorCopies("codex", "codex")];
+/**
+ * The Codex CLI the app comes with (docs/design.md, Providers), as it does Claude Code (claude-code.ts's bundledClaude).
+ * Packaged, the app's own chip's, in its resources (electron-builder.yml, scripts/codex.mjs); from source, npm's for this
+ * machine (@openai/codex's, in vendor/<its target>/bin).
+ */
+export function bundledCodex(): string | null {
+  const name = process.platform === "win32" ? "codex.exe" : "codex";
+  if (app.isPackaged) return path.join(process.resourcesPath, "codex", name);
+  try {
+    const vendor = path.join(path.dirname(createRequire(require.resolve("@openai/codex/package.json")).resolve(`@openai/codex-${process.platform}-${process.arch}/package.json`)), "vendor");
+    return fs.readdirSync(vendor).map((target) => path.join(vendor, target, "bin", name)).find((file) => fs.existsSync(file)) ?? null;
+  } catch {
+    return null;
+  }
 }
+
+/** Where `codex` might be, as claude-code.ts's candidates are: the one the app comes with first (bundledCodex), then on PATH and where installers put it. */
+function candidates(env: Record<string, string>): (string | null)[] {
+  const checks = standIns(["codex"]);
+  if (checks) return checks;
+  const home = os.homedir();
+  return [bundledCodex(), ...pathDirs(env.PATH).map((dir) => path.join(dir, "codex")), path.join(home, ".local/bin/codex"), "/opt/homebrew/bin/codex", "/usr/local/bin/codex"];
+}
+
+/** The codex to run (docs/design.md, Providers): the app's own, as Claude Code's is; the first of the others only in a build without it. */
+export const codexAt = (env: Record<string, string>): string | null => candidates(env).find(isProgram) ?? null;
 
 export const codex: Agent = {
   id: "codex",
   name: "Codex",
-  signIn: "Run `codex login` in a terminal (it signs in with your ChatGPT plan), or sign in to the ChatGPT app, then connect it again.",
+  recommended: true,
+  signIn,
   async find(env) {
-    const file = candidates(env).find(isProgram);
+    const file = codexAt(env);
     if (!file) return null;
     // "Logged in using ChatGPT", or "... using an API key"; signed out, it fails.
     const status = await exec(file, ["login", "status"], { env: codexEnv(env), timeout: ASK_MS }).then((done) => `${done.stdout}\n${done.stderr}`, () => null);

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { signInAgain } from "../../shared/settingsWords";
 import type { ModelOption } from "../../shared/types";
 import { NAMING } from "../agent";
 import { isImage, NO_IMAGE, type ToolResult } from "../agent/stream";
@@ -8,9 +9,10 @@ import type { ProviderModel } from "./connections";
 /**
  * The model for checks (`--mock-ai`): it streams Markdown quoting the message, word by word. "/tool <name> <json>" calls that
  * tool, then reports its result (several "/tool" lines call each in turn); "fail", "fail long", "/fail once" (last) and
- * "/overflow" fail as a provider can; its commands answer in words. A PR review gives its verdict (toolAnswer). A chat that says
- * "(slow compaction)" takes 2 s to summarize, long enough to see it written (Compacting). A message that says "(quiet)" is
- * answered "Noted.", not quoted (a long one would take minutes, word by word).
+ * "/overflow" fail as a provider can, "fail signed out" as a coding agent signed out does; its commands answer in words. A
+ * PR review gives its verdict (toolAnswer). A chat that says "(slow compaction)" takes 2 s to summarize, long enough to see it
+ * written (Compacting). A message that says "(quiet)" is answered "Noted.", not quoted (a long one would take minutes, word
+ * by word).
  */
 
 /** What it was sent. */
@@ -23,12 +25,17 @@ const promptText = (m: Prompt[number]) => (typeof m.content === "string" ? m.con
 const PROVIDER_NAMES: Partial<Record<string, string>> = { anthropic: "Anthropic", openai: "OpenAI" };
 const words = (say: string, delay = 50, gap = 1): Answer => ({ say, delay, gap });
 
+/** How long a cache mark's kept (" 1h"), if it says so. */
+const kept = (mark: unknown) => (typeof mark === "object" && mark !== null && "ttl" in mark && typeof mark.ttl === "string" ? ` ${mark.ttl}` : "");
+
 /** Its commands answered in words (a check's view of what the model's sent), and how many ms before they start. */
 const COMMANDS = new Map<string, [number, (call: MockCall) => string]>([
   ["/messages", [50, ({ prompt }) => prompt.flatMap((m) => (m.role === "system" ? [] : [`${m.role}: ${promptText(m).replace(/\s+/g, " ").slice(0, 60)}`])).join("\n\n")]],
   ["/system", [100, ({ prompt }) => prompt.flatMap((m) => (m.role === "system" ? [m.content] : [])).join("\n")]],
   ["/no images", [50, ({ prompt }) => mockNoImages(prompt)]],
   ["/options", [100, ({ providerOptions }) => JSON.stringify(providerOptions ?? {})]],
+  // The messages it was sent marked to be cached (caching.ts), each its role, place and how long it's kept, if not 5 minutes: "system 0 1h · user 3 1h".
+  ["/cache", [50, ({ prompt }) => prompt.flatMap((m, i) => { const mark = m.providerOptions?.anthropic?.cacheControl; return mark ? [`${m.role} ${i}${kept(mark)}`] : []; }).join(" · ") || "none"]],
   ["/reasoning", [100, ({ reasoning }) => JSON.stringify(reasoning ?? null)]],
 ]);
 
@@ -38,8 +45,8 @@ export async function mockModel(option: ModelOption): Promise<ProviderModel> {
     provider: option.provider,
     modelId: option.id,
     doStream: async (call) => {
-      // Its tokens, as a model would count them: a token about four characters.
-      const input = Math.ceil(JSON.stringify(call.prompt).length / 4);
+      // Its tokens, as a model would count them: a token about four characters, the cache marks it's sent with (caching.ts) none.
+      const input = Math.ceil(JSON.stringify(call.prompt, (key, value: unknown) => (key === "cacheControl" || key === "cachePoint" ? undefined : value)).replaceAll(',"providerOptions":{"anthropic":{}}', "").length / 4);
       const finish = (reason: "stop" | "tool-calls", output: number) => ({
         type: "finish" as const,
         finishReason: { unified: reason, raw: undefined },
@@ -70,6 +77,7 @@ function answerTo(option: ModelOption, call: MockCall): Answer {
   const spoken = said.replace(/^\[(?:text \d+|response(?: \d+| "[^"]*")?|add to \d+|question|\d+)\] ?/, "");
   if (spoken.trim() === "fail") throw new Error("The mock request failed.");
   if (spoken.trim() === "fail long") throw new Error(`Failed after 3 attempts. Last error: Cannot connect to API: getaddrinfo ENOTFOUND ${"bedrock-runtime.us-east-1.amazonaws.com/".repeat(6)}`);
+  if (spoken.trim() === "fail signed out") throw new Error(`${signInAgain("Claude Code")} (Not logged in · Please run /login)`);
   const asked = spoken.replace(/(?:^|\n)\/fail once\s*$/, "");
   const answer = commandAnswer(option, { call, said, asked, compacted }) ?? toolAnswer(asked, turn);
   if (answer) return answer;

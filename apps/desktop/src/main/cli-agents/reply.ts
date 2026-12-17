@@ -4,8 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import type { ToolSet, UIMessage, UIMessageChunk } from "ai";
 import type { Message, ModelOption, Thread } from "../../shared/types";
-import { createTools, subagentTool, systemPrompt, type ToolContext } from "../agent";
-import { fileAsText, type Produced } from "../agent/loop";
+import { createTools, systemPrompt, type ToolContext } from "../agent";
+import { fileAsText, type Produced, type Steered } from "../agent/loop";
 import { NO_IMAGE } from "../agent/stream";
 import type { AgentModelOf, ProviderModel } from "../providers";
 import { shellEnv } from "../shellEnv";
@@ -30,7 +30,8 @@ type OutputPart = Extract<ModelOutput, { type: "content" }>["value"][number];
  * its usual speed), what its turns learn of its levels (`learned`), and the user's environment.
  */
 type ChatAgent = AgentModelOf & Pick<AgentTurn, "effort" | "fast" | "learned" | "env">;
-type AgentReply = Omit<AgentTurn, "mcp" | "emit" | "model"> & ChatAgent & { tools: ToolSet; write: (chunk: UIMessageChunk) => void };
+/** `steers`: a chat's turn's steering, which takes in what the user sent as it went (steering.ts); none for a subagent's. */
+type AgentReply = Omit<AgentTurn, "mcp" | "emit" | "model" | "steerable"> & ChatAgent & { tools: ToolSet; write: (chunk: UIMessageChunk) => void; steers?: Steered };
 
 /** A tool's description: its own, or (one made from the chat's context) what it gives with none. */
 function describe(tool: AppTool): string {
@@ -68,8 +69,11 @@ async function contentOf(tool: AppTool, call: { toolCallId: string; input: unkno
 
 const isAsyncIterable = (value: unknown): value is AsyncIterable<unknown> => typeof value === "object" && value !== null && Symbol.asyncIterator in value;
 
-/** The app's tools, as an MCP server's: each call written as the app's loop writes it, then run as it runs it. */
-async function mcpTools(tools: ToolSet, at: { write: (chunk: UIMessageChunk) => void; closeText: () => void }): Promise<Map<string, Tool>> {
+/**
+ * The app's tools, as an MCP server's: each call written as the app's loop writes it, then run as it runs it; as each ends,
+ * before the agent has its result, what the user sent meanwhile (`steer`).
+ */
+async function mcpTools(tools: ToolSet, at: { write: (chunk: UIMessageChunk) => void; closeText: () => void; steer: () => Promise<void> }): Promise<Map<string, Tool>> {
   const { asSchema } = await import("ai");
   const served = new Map<string, Tool>();
   for (const [name, tool] of Object.entries(tools)) {
@@ -95,9 +99,12 @@ async function mcpTools(tools: ToolSet, at: { write: (chunk: UIMessageChunk) => 
           // A tool that streams its output gives its last.
           if (isAsyncIterable(output)) for await (const part of output) output = part;
           at.write({ type: "tool-output-available", toolCallId, output });
-          return await contentOf(tool, { toolCallId, input, output });
+          const content = await contentOf(tool, { toolCallId, input, output });
+          await at.steer();
+          return content;
         } catch (error) {
           at.write({ type: "tool-output-error", toolCallId, errorText: messageOf(error) });
+          await at.steer();
           throw error;
         }
       },
@@ -107,12 +114,30 @@ async function mcpTools(tools: ToolSet, at: { write: (chunk: UIMessageChunk) => 
 }
 
 /** One of the agent's turns, written as chunks: its conversation's session, to go on with. */
-async function agentReply({ agent, found, tools, write, ...turn }: AgentReply): Promise<{ session: string | null }> {
+async function agentReply({ agent, found, tools, write, steers, ...turn }: AgentReply): Promise<{ session: string | null }> {
   let session = turn.session;
   let text: string | null = null;
   const closeText = () => {
     if (text) write({ type: "text-end", id: text });
     text = null;
+  };
+  /** Gives the agent the user's words mid-turn, where it takes them (`steerable`): whether it did. */
+  let take: ((text: string) => Promise<boolean>) | null = null;
+  /**
+   * What the user sent as it went, taken in as a call ends: each the agent's, then where it went in (a steering message); one
+   * the turn ended before it had, replied to as the reply ends (Steered's `undelivered`).
+   */
+  const steer = async () => {
+    // Stopped, what's waiting is sent as the reply ends (ai.ts settle).
+    if (!take || !steers || turn.signal.aborted) return;
+    for (const message of await steers.take()) {
+      if (!(await take(wordsOf(message)).catch(() => false))) {
+        steers.undelivered = true;
+        continue;
+      }
+      closeText();
+      write({ type: "steering-message", id: message.id, parts: (message.parts ?? [{ type: "text", text: message.text }]).filter((part) => part.type === "text" || part.type === "file") });
+    }
   };
   /** The calls of the agent's own tools under way: the app's own write their calls themselves (mcpTools). */
   const own = new Set<string>();
@@ -159,10 +184,10 @@ async function agentReply({ agent, found, tools, write, ...turn }: AgentReply): 
         return compacted(event.state, event.summary);
     }
   };
-  const served = await serve(await mcpTools(tools, { write, closeText }), turn.signal);
+  const served = await serve(await mcpTools(tools, { write, closeText, steer }), turn.signal);
   write({ type: "start-step" });
   try {
-    await agent.run(found, { ...turn, mcp: served.mcp, emit });
+    await agent.run(found, { ...turn, mcp: served.mcp, emit, steerable: (given) => void (take = given) });
   } finally {
     closeText();
     compacted("dropped");
@@ -197,13 +222,13 @@ export async function agentAnswer({ agent, found, model }: AgentModelOf, ask: { 
 }
 
 /**
- * A chat's reply from a coding agent: one of its turns, with the chat's system prompt and tools (its subagents, turns of their
- * own); its conversation's kept with the chat (`keep`), and the next goes on with it.
+ * A chat's reply from a coding agent: one of its turns, with the chat's system prompt and tools (its background agents chats of
+ * their own, agent/agents.ts); its conversation's kept with the chat (`keep`), and the next goes on with it.
  */
-export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; store: Store; via: AgentModelOf & Pick<AgentTurn, "effort" | "fast">; learned: (levels: Levels) => void; keep: (session: string) => Promise<unknown> }): Promise<Produced> {
-  const { thread, ctx, store, via, learned, keep } = turn;
+export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; store: Store; via: AgentModelOf & Pick<AgentTurn, "effort" | "fast">; steers: Steered; learned: (levels: Levels) => void; keep: (session: string) => Promise<unknown> }): Promise<Produced> {
+  const { thread, ctx, store, via, steers, learned, keep } = turn;
   const chat: ChatAgent = { ...via, learned, env: await shellEnv() };
-  const tools = { ...createTools(ctx, store), agent: subagentTool(ctx, (prompt, signal, said) => subagent(chat, { ctx, store, prompt, signal, said })) };
+  const tools = createTools(ctx, store);
   const session = thread.agentSession?.agent === via.agent.id ? thread.agentSession.id : null;
   const chunks = new ReadableStream<UIMessageChunk>({
     start: async (controller) => {
@@ -217,6 +242,7 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
           system: systemPrompt(ctx),
           cwd: ctx.cwd ?? noFolder(),
           tools,
+          steers,
           ephemeral: false,
           signal: ctx.signal,
           approve: ({ id, tool, summary }) => ctx.approve(id ?? randomUUID(), tool, summary),
@@ -234,47 +260,6 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
     },
   });
   return { chunks };
-}
-
-/**
- * A subagent: another turn of the same agent and model, in a conversation of its own that isn't kept, with the app's tools
- * (but starting subagents and asking the user). Its report is all the chat's agent gets; its reply as it goes (`said`: its
- * words and tool calls) is its tab's (docs/design.md, A run).
- */
-async function subagent(chat: ChatAgent, o: { ctx: ToolContext; store: Store; prompt: string; signal: AbortSignal; said: (log: UIMessage) => void }): Promise<string> {
-  const { ctx, signal } = o;
-  const own: ToolContext = { ...ctx, signal };
-  const { readUIMessageStream } = await import("ai");
-  const { readable, writable } = new TransformStream<UIMessageChunk, UIMessageChunk>();
-  const feed = writable.getWriter();
-  const put = (chunk: UIMessageChunk) => void feed.write(chunk).catch(() => {});
-  const reading = (async () => {
-    for await (const log of readUIMessageStream({ stream: readable })) o.said(log);
-  })().catch(() => {});
-  put({ type: "start", messageId: randomUUID() });
-  let text = "";
-  try {
-    await agentReply({
-      ...chat,
-      session: null,
-      prompt: o.prompt,
-      system: systemPrompt(own, true),
-      cwd: ctx.cwd ?? o.store.dir,
-      tools: createTools(own, o.store, { subagent: true }),
-      ephemeral: true,
-      signal,
-      approve: ({ id, tool, summary }) => ctx.approve(id ?? `subagent-${Date.now()}`, tool, summary),
-      write: (chunk) => {
-        put(chunk);
-        if (chunk.type === "text-delta") text += chunk.delta;
-        if (chunk.type === "tool-output-available" && ctx.cwd) worktreeChanged(ctx.cwd);
-      },
-    });
-  } finally {
-    await feed.close().catch(() => {});
-    await reading;
-  }
-  return text.trim() || "The background agent finished without a report.";
 }
 
 /** What a part tells an agent of the chat: its words; a file (all but text, an image) as a line saying it wasn't sent. */

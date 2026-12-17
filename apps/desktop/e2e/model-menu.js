@@ -5,17 +5,18 @@
 // sends them as the model's package takes them (Anthropic's effort and speed, OpenAI's service tier, an OpenAI-compatible
 // API's body, the AI SDK's `reasoning` for Google's). A model with levels but no default known says Default, and sends none
 // till one's picked. It opens on the provider clicked last in its column (till one is, the picked model's), in every
-// chat's box, and after a restart.
+// chat's box, and after a restart. All providers first in that column with two or more; with one, none (it'd list the
+// same), the rest of the menu as it is.
 // Usage: node e2e/model-menu.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
+const { savedChats } = require("./lib/saved");
 const WORK = path.join(TMP, "model-menu");
 const HOME = path.join(WORK, "home");
 const DATA = path.join(WORK, "data");
@@ -37,7 +38,7 @@ const litIn = (page, selector) =>
     if (!el || !view) return null;
     const box = el.getBoundingClientRect();
     const page = view.getBoundingClientRect();
-    return { lit: el.hasAttribute("data-linked") && getComputedStyle(el).animationName === "linked", inView: box.top >= page.top && box.bottom <= page.bottom, text: (el.textContent || el.getAttribute("placeholder") || "").trim() };
+    return { lit: el.hasAttribute("data-linked") && getComputedStyle(el).animationName === "linked", inView: box.top >= page.top && box.bottom <= page.bottom, text: (el.textContent || el.getAttribute("placeholder") || el.getAttribute("aria-label") || "").trim() };
   }, selector);
 async function until(fn, ms = 10000) {
   const end = Date.now() + ms;
@@ -45,7 +46,7 @@ async function until(fn, ms = 10000) {
   while (Date.now() < end) {
     got = await fn();
     if (got) return got;
-    await sleep(100);
+    await sleep(25);
   }
   return got;
 }
@@ -111,17 +112,16 @@ const readJson = (name) => {
     return null;
   }
 };
-const threads = () =>
-  fs.existsSync(path.join(DATA, "threads")) ? fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8"))) : [];
+const threads = () => savedChats(DATA);
 
 (async () => {
   const logs = [];
-  /** The app on this test's data, its catalog and its keys: again, on the same, after a restart. */
-  const launch = async () => {
+  /** The app on this test's data, its catalog and its keys (or some of them): again, on the same, after a restart. */
+  const launch = async (keys = KEYS) => {
     const app = await electron.launch({
       executablePath: ELECTRON,
       args: [APP, "--hidden", "--mock-ai"],
-      env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MODELS_PATH: CATALOG_FILE, VOID_PROVIDER_ENV: JSON.stringify(KEYS) },
+      env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MODELS_PATH: CATALOG_FILE, VOID_PROVIDER_ENV: JSON.stringify(keys) },
       timeout: 30000,
     });
     const page = await app.firstWindow();
@@ -132,17 +132,18 @@ const threads = () =>
     return { app, page };
   };
   const { app, page } = await launch();
-  const shot = async (name) => {
+  /** Both themes' pictures of the app (this first one, or `at`), named for what's in them. */
+  const shot = async (name, at = { app, page }) => {
     if (!PREFIX) return;
     for (const mode of ["light", "dark"]) {
-      await page.emulateMedia({ colorScheme: mode });
-      await app.evaluate(({ nativeTheme }, mode) => (nativeTheme.themeSource = mode), mode);
+      await at.page.emulateMedia({ colorScheme: mode });
+      await at.app.evaluate(({ nativeTheme }, mode) => (nativeTheme.themeSource = mode), mode);
       await sleep(300);
-      const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString("base64"));
+      const png = await at.app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString("base64"));
       fs.writeFileSync(path.join(OUT, `${PREFIX}-${name}-${mode}.png`), Buffer.from(png, "base64"));
     }
-    await page.emulateMedia({ colorScheme: "light" });
-    await app.evaluate(({ nativeTheme }) => (nativeTheme.themeSource = "light"));
+    await at.page.emulateMedia({ colorScheme: "light" });
+    await at.app.evaluate(({ nativeTheme }) => (nativeTheme.themeSource = "light"));
   };
 
   const pill = page.locator('.composer button[aria-label="Model"]');
@@ -197,6 +198,27 @@ const threads = () =>
       .locator(".effort-menu .menu-item")
       .evaluateAll((els) => els.map((el) => `${el.querySelector(".label").textContent}${el.querySelector(".menu-badge") ? " (Recommended)" : ""}${el.getAttribute("aria-checked") === "true" ? " ✓" : ""}`));
   };
+  /**
+   * Effort reached from the models over it, from their `from` side, down across to it as a hand goes, then on to its levels'
+   * first: whether they stayed open all the way there, and which lit. Whichever way the pointer came in by, they should:
+   * Radix's way to a submenu goes by which way the pointer's going, so its moves over Effort are left to it (taken, it went by
+   * the way the pointer came in, and shut them whenever that wasn't toward them).
+   */
+  const reachLevels = async (from) => {
+    await openMenu();
+    const [eb, mb] = [await effortRow.boundingBox(), await menu.boundingBox()];
+    await page.mouse.move(from === "left" ? mb.x + 14 : mb.x + mb.width - 14, eb.y - 60, { steps: 4 });
+    await page.mouse.move(from === "left" ? eb.x + eb.width * 0.7 : eb.x + eb.width * 0.3, eb.y + eb.height / 2, { steps: 10 });
+    const first = page.locator(".effort-menu .menu-item").first();
+    const at = await first.boundingBox({ timeout: 2000 }).catch(() => null);
+    const name = at && (await first.locator(".label").textContent());
+    if (at) await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 14 });
+    // Lit once the pointer's there (a moment, under load), or never, its levels shut.
+    await until(async () => (await page.locator(".effort-menu .menu-item[data-highlighted]").count()) > 0 || (await page.locator(".effort-menu").count()) === 0, 2000);
+    const got = { first: name, open: await page.locator(".effort-menu").count(), lit: await page.locator(".effort-menu .menu-item[data-highlighted]").allTextContents() };
+    await closeMenu();
+    return got;
+  };
   /** A level picked in Effort's menu, as a hand goes there: across the menu toward it (a jump straight there closes it, as Radix reads it). */
   const pickLevel = async (name) => {
     await levels();
@@ -234,6 +256,10 @@ const threads = () =>
   check(faded === 0, "the models at full strength (only what can't be chosen is faded)", faded);
   await shot("board-levels");
   await closeMenu();
+  for (const from of ["left", "right"]) {
+    const got = await reachLevels(from);
+    check(got.open === 1 && same(got.lit, [got.first]), `Effort reached from the models at its ${from}, its levels at its left: they stay open all the way to their first, which lights`, got);
+  }
   await openMenu();
   const rail = menu.locator(".model-menu-rail button");
   const railButton = (name) => menu.locator(`.model-menu-rail button[aria-label="${name}"]`);
@@ -294,6 +320,25 @@ const threads = () =>
   await until(async () => (await headings()).length === 4, 2000);
   const separators = await menu.locator("[cmdk-separator]").count();
   check((await headings()).length === 4 && separators === 3 && (await pressed("All providers")) === "true" && same(await sizeOf(), opened), "All providers clicked: every provider's, a separator between each, the menu the same size", { headings: await headings(), separators });
+  // Scrolled partway, they fade at their end, right down to the line under them (their room there their own: nothing blank
+  // past a fade); at their top, under the search, a hard edge 4 under it, no fade; at rest, the first 4 under the search.
+  const list = menu.locator(".command-list");
+  const ends = () =>
+    list.evaluate((el) => {
+      const s = getComputedStyle(el);
+      const at = (x) => x.getBoundingClientRect();
+      const [search, line] = [el.closest(".model-menu").querySelector(".command-input"), el.closest(".model-menu").querySelector(".model-menu-main > .menu-separator")];
+      return { start: s.getPropertyValue("--fade-start"), end: s.getPropertyValue("--fade-end"), toSearch: Math.round(at(el).top - at(search).bottom), toLine: Math.round(at(line).top - at(el).bottom), first: Math.round(at(el.querySelector("[cmdk-item]")).top - at(search).bottom) };
+    });
+  const rest = await ends();
+  await list.evaluate((el) => (el.scrollTop = (el.scrollHeight - el.clientHeight) / 2));
+  const middle = await until(async () => ((await ends()).end === "24px" ? ends() : null), 2000);
+  await list.evaluate((el) => (el.scrollTop = 0));
+  check(
+    rest.start === "0px" && rest.first === 4 && !!middle && middle.start === "0px" && middle.end === "24px" && middle.toSearch === 4 && middle.toLine === 0,
+    "its models scrolled partway fade at their end, right down to the line under them; at their top a hard edge, 4 under the search, no fade; at rest, the first 4 under the search",
+    { rest, middle },
+  );
   // A name cut short: hovered, said whole in a tooltip; a whole one, none.
   await railButton("DeepSeek").click();
   const longRow = menu.locator("[cmdk-item]", { hasText: "DeepSeek V4 Extended" });
@@ -341,15 +386,15 @@ const threads = () =>
   const waiting = { menu: await menu.count(), settings: await page.locator(".page.settings").count() };
   await addItem.click();
   const toProviders = await until(async () => (await menu.count()) === 0 && (await page.locator('.page.settings .settings-nav-item[data-state="active"]').innerText().catch(() => null)) === "Providers", 3000);
-  // What it links to, lit a moment: Providers' Add provider.
+  // What it links to, lit (Lit): Providers' Add a provider.
   const lit = await until(async () => {
     const now = await litIn(page, '.page.settings [data-section="providers"] .connect-another');
     return now?.lit && now;
   }, 2000);
   await shot("connect-provider-lit");
   check(
-    shown.left && shown.level && shown.items === 1 && waiting.menu === 1 && waiting.settings === 0 && !!toProviders && lit?.inView && lit.text === "Add provider",
-    "+ clicked: Add provider, alone, at its left, level with it (centered), the model menu still open and Settings not; that clicked, the model menu shut and Settings open on Providers, its Add provider lit",
+    shown.left && shown.level && shown.items === 1 && waiting.menu === 1 && waiting.settings === 0 && !!toProviders && lit?.inView && lit.text === "Add a provider",
+    "+ clicked: Add provider, alone, at its left, level with it (centered), the model menu still open and Settings not; that clicked, the model menu shut and Settings open on Providers, its Add a provider lit",
     { shown, waiting, open: await menu.count(), active: await page.locator('.page.settings .settings-nav-item[data-state="active"]').innerText().catch(() => null), lit },
   );
   await page.keyboard.press("Escape");
@@ -408,7 +453,8 @@ const threads = () =>
   check((await pillText()) === "GPT-6 Astra Medium", "GPT-6 Astra: its effort, its default, then the bolt", await pillText());
   await closeMenu();
   const astra = await said("/options");
-  check(astra === JSON.stringify({ openai: { serviceTier: "priority" } }), "GPT-6 Astra, fast: OpenAI's priority service tier", astra);
+  // And with each reply, its chat as its prompt cache key: OpenAI sends a chat's calls where its earlier ones went, which have its start cached.
+  check(astra === JSON.stringify({ openai: { serviceTier: "priority", promptCacheKey: threads()[0]?.id } }), "GPT-6 Astra, fast: OpenAI's priority service tier, and the chat as its prompt cache key", astra);
 
   // ---- an OpenAI-compatible API's fast mode: what the catalog says, in its body
   await pickModel("DeepSeek V4");
@@ -453,11 +499,13 @@ const threads = () =>
   check(same(gemini, ['"high"', "{}"]), "sent as the AI SDK's reasoning, which Google's package sends as its own", gemini);
 
   // ---- with the column beside the chat open (not the browser), Effort's levels open at the menu's right, over that column,
-  // not over the chat: menus stay in the chat's pane only while the browser's beside it. The chat's column is open from the
-  // start, as a task's in a project is (No project's too): a new tab.
+  // not over the chat: menus stay in the chat's pane only while the browser's beside it. The chat's column starts hidden, as
+  // every chat's does: its button opens it, on a new tab.
+  const startedHidden = (await page.locator(".side").count()) === 0;
+  await page.click('button[aria-label="Side panel"]');
   await page.locator(".side").waitFor({ timeout: 5000 });
   const column = await page.locator(".side-tabs").evaluateAll((bars) => bars.map((bar) => [...bar.querySelectorAll(".side-tab")].map((t) => t.innerText.trim())));
-  check(same(column, [["New tab"]]), "the chat's column is open from the start, as a task's: a new tab", column);
+  check(startedHidden && same(column, [["New tab"]]), "the chat's column starts hidden, as every chat's; its button opens it on a new tab", { startedHidden, column });
   await openMenu();
   await levels();
   const placed = await page.evaluate(() => {
@@ -467,6 +515,10 @@ const threads = () =>
   check(placed.levels.left >= placed.menu.right - 8 && placed.levels.right > placed.pane.right, "Effort's levels at the menu's right, past the chat's pane, over the column beside it", placed);
   await shot("levels-right");
   await closeMenu();
+  for (const from of ["left", "right"]) {
+    const got = await reachLevels(from);
+    check(got.open === 1 && same(got.lit, [got.first]), `Effort reached from the models at its ${from}, its levels at its right: they stay open all the way to their first, which lights`, got);
+  }
 
   // ---- only a model with a fast mode can have it turned on
   const refused = await page.evaluate(() => window.api.setFast("claude-haiku-5-5", true).then(() => "set", (e) => String(e?.message ?? e)));
@@ -502,9 +554,73 @@ const threads = () =>
     "after a restart, it opens on the one clicked last, DeepSeek's, not the picked model's provider's",
     restarted,
   );
+  await againMenu.locator('.model-menu-rail button[aria-label="All providers"]').click();
+  await again.app.close();
+
+  // ---- one provider (Anthropic's key alone): no All providers, as it'd list the same; that one's on instead, though All
+  // providers was clicked last, and nothing else in the menu changed, as with two on that one's. With a second, All providers
+  // back, on, as it was clicked last (kept).
+  /**
+   * The menu, read once it's still (Radix sizes it a moment after it's there) and as `want` has it: its column (each
+   * button's name, and whether it's on), its models' groups and names, its size, and where its rows, its column and the
+   * column's first button are, from its top left.
+   */
+  const still = (at, want = () => true) => {
+    let last = null;
+    return until(async () => {
+      const now = await at.evaluate((el) => {
+        const m = el.getBoundingClientRect();
+        const place = (x) => {
+          const r = x.getBoundingClientRect();
+          return [r.left - m.left, r.top - m.top, r.width, r.height].map(Math.round);
+        };
+        const rail = el.querySelector(".model-menu-rail");
+        return {
+          column: [...rail.querySelectorAll("button")].map((b) => [b.getAttribute("aria-label"), b.getAttribute("aria-pressed")]),
+          groups: [...el.querySelectorAll(".model-menu-models [role=group][aria-label]")].map((g) => g.getAttribute("aria-label")),
+          models: [...el.querySelectorAll("[role=menuitemradio]")].map((r) => r.textContent),
+          size: [el.offsetWidth, el.offsetHeight],
+          rows: [...el.querySelectorAll(".menu-item")].map(place),
+          rail: place(rail).slice(0, 2),
+          first: place(rail.querySelector("button")),
+        };
+      });
+      const settled = same(now, last) && want(now);
+      last = now;
+      return settled && now;
+    }, 3000);
+  };
+  const one = await launch({ ANTHROPIC_API_KEY: KEYS.ANTHROPIC_API_KEY });
+  await one.page.locator('.composer button[aria-label="Model"]').click();
+  const alone = await still(one.page.locator(".model-menu"));
+  check(
+    same(alone.column, [["Anthropic", "true"], ["Add provider", null]]) && same(alone.groups, ["Anthropic"]) && same(alone.models, ["Claude Opus 5.5", "Claude Fable 5.1", "Claude Sonnet 5.5", "Claude Haiku 5.5"]),
+    "one provider: no All providers (it'd list the same); its icon on, though All providers was clicked last, its models",
+    alone,
+  );
+  await shot("one-provider", one);
+  await one.app.close();
+  const two = await launch({ ANTHROPIC_API_KEY: KEYS.ANTHROPIC_API_KEY, OPENAI_API_KEY: KEYS.OPENAI_API_KEY });
+  const twoMenu = two.page.locator(".model-menu");
+  await two.page.locator('.composer button[aria-label="Model"]').click();
+  const both = await still(twoMenu);
+  check(
+    same(both.column, [["All providers", "true"], ["Anthropic", "false"], ["OpenAI", "false"], ["Add provider", null]]) && same(both.groups, ["Anthropic", "OpenAI"]),
+    "a second provider: All providers back first, on, as it was clicked last (kept): every one's",
+    both,
+  );
+  await twoMenu.locator('.model-menu-rail button[aria-label="Anthropic"]').click();
+  const anthropic = await still(twoMenu, (now) => same(now.groups, ["Anthropic"]));
+  const { column: _withOne, ...withOne } = alone;
+  const { column: _withTwo, ...withTwo } = anthropic || {};
+  check(
+    same(withOne, withTwo),
+    "nothing else in the menu changes with one provider: as with two on that one's, its size, models and rows, its column's top and first button where they are",
+    { alone, anthropic },
+  );
+  await two.app.close();
 
   check(logs.length === 0, "no errors or warnings in the page", logs);
-  await again.app.close();
   console.log(failures ? `\n${failures} FAILED` : "\nall passed");
   process.exit(failures ? 1 : 0);
 })().catch((err) => {

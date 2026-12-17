@@ -1,8 +1,8 @@
 "use client";
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { LuArrowLeft, LuCheck, LuChevronDown, LuFileDiff, LuGitPullRequestArrow, LuInfo, LuPanelRight, LuPlus, LuSearchCheck, LuX } from "react-icons/lu";
-import { Composer, Counts, Pointer, Replay, Sidebar, Spinner, TitleBar, movePointer, pressPointer } from "./app-window";
+import { LuArrowLeft, LuCheck, LuChevronDown, LuFileDiff, LuGitPullRequestArrow, LuInfo, LuLayers, LuPanelRight, LuPlus, LuSearchCheck } from "react-icons/lu";
+import { BotRobot, Composer, Counts, Pointer, Replay, Sidebar, Spinner, TabClose, TitleBar, movePointer, pressPointer, type BotColor } from "./app-window";
 import { Script, ending, rise, useWalkthrough, within } from "./walkthrough";
 
 /** The spec, item by item, in the order they're added. */
@@ -30,6 +30,13 @@ const FILES: { name: string; counts: [number, number] }[] = [
   { name: "devices.ts", counts: [92, 3] },
 ];
 
+/** The project's PR reviewers, the three every project starts with, each in its color. */
+const BOTS: { name: string; color: BotColor }[] = [
+  { name: "Code quality", color: "blue" },
+  { name: "UI quality", color: "purple" },
+  { name: "Flash", color: "teal" },
+];
+
 /** Its commits, oldest first; the pane lists them newest first. */
 const COMMITS = [
   { title: "Renew the refresh token before it expires", detail: "7be0d14 · 9m" },
@@ -46,9 +53,10 @@ interface Frame {
   pressed: boolean;
   /** Each item sent: what it's at, and whether what's under it (its question, what the agent told them) shows. */
   items: { state: ItemState; more: boolean }[];
-  /** The agents the Swarm Manager has started (a tab each), and its reviewer, once the others are done. */
+  /** The agents the Swarm Manager has started (a tab each). */
   agents: number;
-  reviewer: "none" | "running" | "passed";
+  /** Once they're done, its PR reviewers at its last commit, in the column's Background tab: reviewing it, then passed. */
+  reviews: "none" | "running" | "passed";
   /** The user's pointer: coming in to item 3's question, clicking its first answer, going. That answer, clicked. */
   pointer: "in" | "click" | "out" | null;
   chosen: boolean;
@@ -58,21 +66,21 @@ interface Frame {
   commits: number;
 }
 
-const START: Frame = { typed: "", pressed: false, items: [], agents: 0, reviewer: "none", pointer: null, chosen: false, pr: false, files: FILES.map(() => false), commits: 0 };
+const START: Frame = { typed: "", pressed: false, items: [], agents: 0, reviews: "none", pointer: null, chosen: false, pr: false, files: FILES.map(() => false), commits: 0 };
 
 const copy = (frame: Frame): Frame => ({ ...frame, items: frame.items.map((item) => ({ ...item })), files: [...frame.files] });
 
 /**
- * The walkthrough, in milliseconds from its start. The user sends 1, and a few seconds on, 2, as the Swarm Manager starts an
- * agent; 2 is done, and they send 3, 4 and 5 (3 asks something meanwhile; another agent starts); their pointer comes in and
- * answers 3's question, 5 (a quick question) is answered, and they send 6; they send 7, 4 is done, and they send 8 and 9. A
- * while on, 9 is done, then the rest, out of order (7, 1, 8, 3, 6), one each 1.8s; its reviewer looks it over and passes
- * it, and Create PR floats over the input box. Its files and commits come in as the agents go.
+ * The walkthrough, in milliseconds from its start. The user sends 1 (in the input box at once, as it comes into view), and a
+ * few seconds on, 2, as the Swarm Manager starts an agent; 2 is done, and they send 3, 4 and 5 (3 asks something meanwhile;
+ * another agent starts); their pointer comes in and answers 3's question, 5 (a quick question) is answered, and they send 6;
+ * they send 7, 4 is done, and they send 8 and 9. A while on, 9 is done, then the rest, out of order (7, 1, 8, 3, 6), one
+ * each 1.8s; beside it, its PR reviewers review its last commit (the column's Background tab) and pass it, and Create PR
+ * floats over the input box. Its files and commits come in as the agents go.
  */
 function script() {
   const s = new Script<Frame>();
   const sent: number[] = [];
-  s.time = 1000;
   /** The user sends item i: the input box empty `pause`ms, then the item comes into it, whole, and is sent. */
   const send = (i: number, pause: number) => {
     s.after(pause, (f) => void (f.typed = ITEMS[i] ?? ""));
@@ -89,7 +97,7 @@ function script() {
   const at = (i: number, ms: number, apply: (f: Frame) => void) => s.at((sent[i] ?? 0) + ms, apply);
   const item = (f: Frame, i: number) => f.items[i] ?? { state: "working", more: false };
 
-  send(0, 600);
+  send(0, 0);
   send(1, 2500);
   resolve(1, 2200);
   send(2, 1000);
@@ -103,12 +111,12 @@ function script() {
   send(8, 800);
   resolve(8, 3000);
   for (const i of [6, 0, 7, 2, 5]) resolve(i, 1800);
-  // Every item done: the agents stop, the reviewer looks it over, and passes it.
+  // Every item done: the agents stop, and its PR reviewers review its last commit, and pass it.
   s.after(300, (f) => {
     f.agents = 2;
-    f.reviewer = "running";
+    f.reviews = "running";
   });
-  s.after(2600, (f) => void (f.reviewer = "passed"));
+  s.after(2600, (f) => void (f.reviews = "passed"));
   s.after(700, (f) => void (f.pr = true));
 
   at(0, 1500, (f) => void (f.agents = 1));
@@ -142,7 +150,8 @@ const END = ending(START, script(), copy);
 /**
  * Spec-driven development, as the app has it: a task's spec, sent item by item (each moving up from the input box into its
  * place), its Swarm Manager starting agents (a tab each) that are at all of them at once and finish them out of order, a
- * question answered on the way; its reviewer passing the work, and Create PR. Beside it, the Changes pane filling as they go.
+ * question answered on the way; its PR reviewers passing its last commit, and Create PR. Beside it, the Changes pane filling as
+ * they go, then the Background tab, where the reviews show.
  */
 export default function SpecDemo() {
   const windowRef = useRef<HTMLDivElement>(null);
@@ -191,10 +200,12 @@ export default function SpecDemo() {
   }, [frame.pointer]);
 
   const counts = FILES.filter((_, i) => frame.files[i]).reduce<[number, number]>(([a, r], f) => [a + f.counts[0], r + f.counts[1]], [0, 0]);
+  // The agents done, the column shows its Background tab, where the PR reviewers' reviews are.
+  const reviewing = frame.reviews !== "none";
   return (
     <>
-      <div ref={windowRef} className={`aw${live ? " live" : ""}`} role="img" aria-label="Void: a task's spec sent item by item, its Swarm Manager's agents at all of them at once, finishing them out of order, its reviewer passing the work">
-        <Sidebar projects={["desktop", "site", "api"]} board={null} />
+      <div ref={windowRef} className={`aw${live ? " live" : ""}`} role="img" aria-label="Void: a task's spec sent item by item, its Swarm Manager's agents at all of them at once, finishing them out of order, its PR reviewers passing its last commit">
+        <Sidebar projects={["desktop"]} board={null} />
         <TitleBar project="desktop" title="Auth Improvements" />
 
         <main className={`aw-main${frame.pr ? " pr" : ""}`}>
@@ -206,12 +217,6 @@ export default function SpecDemo() {
                 Agent {i + 1}
               </span>
             ))}
-            {frame.reviewer !== "none" && (
-              <span className="aw-tab aw-tab-new">
-                {frame.reviewer === "running" ? <Spinner /> : <LuSearchCheck className="aw-passed" />}
-                Reviewer 1
-              </span>
-            )}
             <LuPlus className="aw-tab-add" />
             <span className="aw-grow" />
             <LuPanelRight className="aw-dim aw-bar-icon" />
@@ -257,43 +262,95 @@ export default function SpecDemo() {
 
         <aside className="aw-side">
           <div className="aw-tabs">
-            <span className="aw-tab selected">
-              <LuFileDiff /> Changes <LuX className="aw-tab-close" />
+            <span className={`aw-tab${reviewing ? "" : " selected"}`}>
+              <LuFileDiff /> Changes <TabClose />
             </span>
+            {reviewing && (
+              <span className="aw-tab selected aw-tab-new">
+                <LuLayers /> Background <TabClose />
+              </span>
+            )}
             <LuPlus className="aw-tab-add" />
           </div>
-          <ul className="aw-files">
-            {FILES.map((file, i) => frame.files[i] && <File key={file.name} name={file.name} counts={file.counts} />)}
-          </ul>
-          <div className="aw-history">
-            <div className="aw-history-tabs">
-              <span className="aw-tab selected">
-                Commits <span className="aw-pill-count">{frame.commits}</span>
-              </span>
-              <span className="aw-tab">
-                Past PRs <span className="aw-pill-count">0</span>
-              </span>
-            </div>
-            <div className="aw-scope selected">
-              <span>All changes</span>
-              <Counts counts={counts} />
-            </div>
-            <div className="aw-scope">Uncommitted changes</div>
-            {COMMITS.slice(0, frame.commits)
-              .reverse()
-              .map((commit) => (
-                <div key={commit.detail} className="aw-scope aw-commit">
-                  <span>{commit.title}</span>
-                  <span className="aw-scope-detail">{commit.detail}</span>
+          {reviewing ? (
+            <Reviews passed={frame.reviews === "passed"} />
+          ) : (
+            <>
+              <ul className="aw-files">
+                {FILES.map((file, i) => frame.files[i] && <File key={file.name} name={file.name} counts={file.counts} />)}
+              </ul>
+              <div className="aw-history">
+                <div className="aw-history-tabs">
+                  <span className="aw-tab selected">
+                    Commits <span className="aw-pill-count">{frame.commits}</span>
+                  </span>
+                  <span className="aw-tab">
+                    Past PRs <span className="aw-pill-count">0</span>
+                  </span>
                 </div>
-              ))}
-          </div>
+                <div className="aw-scope selected">
+                  <span>All changes</span>
+                  <Counts counts={counts} />
+                </div>
+                <div className="aw-scope">Uncommitted changes</div>
+                {COMMITS.slice(0, frame.commits)
+                  .reverse()
+                  .map((commit) => (
+                    <div key={commit.detail} className="aw-scope aw-commit">
+                      <span>{commit.title}</span>
+                      <span className="aw-scope-detail">{commit.detail}</span>
+                    </div>
+                  ))}
+              </div>
+            </>
+          )}
         </aside>
 
         <Pointer pointerRef={pointerRef} />
       </div>
       <Replay shown={ended} onClick={replay} />
     </>
+  );
+}
+
+/**
+ * The column's Background tab, as the app's (RunningTab.tsx): the PR reviewers at the task's last commit, a card each (its
+ * verdict, its bot's robot, its name, the commit), Running now; once they've passed it, under Past.
+ */
+function Reviews({ passed }: { passed: boolean }) {
+  const last = COMMITS.at(-1);
+  const commit = last ? `${last.detail.split(" ")[0]} ${last.title}` : "";
+  const cards = BOTS.map((bot) => (
+    <div key={bot.name} className="aw-run">
+      {passed ? <LuSearchCheck className="aw-passed" /> : <Spinner />}
+      <BotRobot className="aw-bot" data-color={bot.color} />
+      <span>{bot.name}</span>
+      <span className="aw-run-detail">{commit}</span>
+    </div>
+  ));
+  return (
+    <div className="aw-runs">
+      <RunsPart label="Running now" count={passed ? 0 : BOTS.length}>
+        {passed ? <div className="aw-run none">Nothing running</div> : cards}
+      </RunsPart>
+      {passed && (
+        <RunsPart label="Past" count={BOTS.length}>
+          {cards}
+        </RunsPart>
+      )}
+    </div>
+  );
+}
+
+/** A part of the Background tab: its name, how many, and its caret, over its cards. */
+function RunsPart({ label, count, children }: { label: string; count: number; children: ReactNode }) {
+  return (
+    <div className="aw-runs-part">
+      <div className="aw-runs-fold">
+        {label} <span className="aw-pill-count">{count}</span> <LuChevronDown />
+      </div>
+      <div className="aw-runs-cards">{children}</div>
+    </div>
   );
 }
 

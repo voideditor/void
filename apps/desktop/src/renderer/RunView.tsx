@@ -4,14 +4,16 @@ import { isToolUIPart, type UIMessage } from "ai";
 import type { ReactNode } from "react";
 import type { WorkItem } from "../shared/types";
 import { api } from "./api";
+import { useChatScroll } from "./chatScroll";
 import { CommandTerminal } from "./CommandTerminal";
+import { useShown } from "./kept";
 import { elapsed, Stopwatch } from "./SpecView";
-import { ChatPane, MessageList, useChatScroll } from "./ThreadView";
+import { ChatPane, MessageList } from "./ThreadView";
 
 type OpenFile = (file: string, line: number | null) => void;
 
 /**
- * A run's page in the side column's Running tab (docs/design.md, A run): a background agent's or a review's, only to read, as a
+ * A run's page in the side column's Background tab (docs/design.md, A run): a background agent's or a review's, only to read, as a
  * chat with no input box: its line (how it stands, Stop while it goes), then what it did, kept at its bottom as it grows;
  * quiet (Page loading) till it's read. A background command's is its terminal instead (WorkView).
  */
@@ -49,7 +51,7 @@ export function StateIcon({ item }: { item: WorkItem }) {
 
 /**
  * Its line, under its page's crumb (Background › what it is, which names it; a command's whole is in its terminal): its state's
- * icon, how it stands, and for how long (Stop is on its card, in the Running tab's list).
+ * icon, how it stands, and for how long (Stop is on its card, in the Background tab's list).
  */
 export function WorkHead({ item }: { item: WorkItem }) {
   const going = item.endedAt === null;
@@ -70,11 +72,16 @@ function settled(log: UIMessage, item: WorkItem): UIMessage {
   return { ...log, parts };
 }
 
-/** A background agent's or command's page: its steps and words as they come (read each second while it goes), or its terminal (read four times a second). */
+/**
+ * A background agent's or command's page: its chat (what it was asked, its turns, the one going as it's written), read each
+ * second while it goes; or its terminal (read four times a second).
+ */
 export function WorkView({ chat, id, cwd, onOpenFile }: { chat: string; id: string; cwd: string | null; onOpenFile: OpenFile }) {
   const { data } = useQuery({
     queryKey: ["task-log", chat, id],
     queryFn: () => api.taskLog(chat, id),
+    // Not while it's kept out of sight (its tab's), till it's shown again.
+    enabled: useShown(),
     refetchInterval: (query) => {
       const item = query.state.data?.item;
       return item?.endedAt === null && (item.kind === "command" ? 250 : 1000);
@@ -92,9 +99,11 @@ export function WorkView({ chat, id, cwd, onOpenFile }: { chat: string; id: stri
       </div>
     );
   }
+  // Its chat (agent/agents.ts), its last reply settled once it's ended; or, from before agents were chats, its one reply.
+  const turns = data?.chat?.map((m, i, all) => (i === all.length - 1 && m.role === "assistant" ? settled(m, data.item) : m));
   return (
     <RunView head={data && <WorkHead item={data.item} />} cwd={cwd} onOpenFile={onOpenFile} loading={data === undefined}>
-      {data?.log && <MessageList messages={[settled(data.log, data.item)]} openCalls />}
+      {turns ? <MessageList messages={turns} openCalls /> : data?.log && <MessageList messages={[settled(data.log, data.item)]} openCalls />}
     </RunView>
   );
 }

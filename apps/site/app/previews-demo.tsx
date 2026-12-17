@@ -1,22 +1,42 @@
 "use client";
 
-import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { LuAppWindow, LuArrowLeft, LuArrowRight, LuCheck, LuChevronDown, LuChevronRight, LuGlobe, LuInfo, LuMinus, LuPanelRight, LuPlus, LuRotateCw } from "react-icons/lu";
-import { Composer, Pointer, Replay, Sidebar, Spinner, TitleBar, movePointer, pressPointer } from "./app-window";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import {
+  LuAppWindow,
+  LuArrowLeft,
+  LuArrowRight,
+  LuCheck,
+  LuChevronDown,
+  LuChevronRight,
+  LuGlobe,
+  LuInfo,
+  LuPanelRight,
+  LuPause,
+  LuPlus,
+  LuRocket,
+  LuRotateCcw,
+  LuRotateCw,
+} from "react-icons/lu";
+import { Composer, Pointer, Replay, Sidebar, Spinner, TabClose, TitleBar, movePointer, pressPointer } from "./app-window";
+import { runSim, type SimKind } from "./previews-sims";
 import { Script, ending, rise, useWalkthrough, within } from "./walkthrough";
 import "./previews-demo.css";
+import "./worlds.css";
 
 /** What's asked: one spec item, which the Swarm Manager hands to three agents. */
-const ITEM = "Try three designs for the pricing page";
+const ITEM = "Generate a few physics simulations to showcase the physics engine";
 
-/** Each agent's design (Agent 1, 2, 3): its preview's title, and the port its server got (a free one, picked by the app). */
-const DESIGNS = [
-  { title: "Tiered cards", port: 53187 },
-  { title: "Comparison table", port: 53104 },
-  { title: "Yearly toggle", port: 53121 },
+/**
+ * Each agent's simulation (Agent 1, 2, 3): its page's title, what it is (the page's line under it), the simulation it runs
+ * (previews-sims.ts), and the port its server got (a free one, picked by the app).
+ */
+const DESIGNS: { title: string; line: string; sim: SimKind; port: number }[] = [
+  { title: "Near-orbit", line: "A probe taking a planet's speed", sim: "slingshot", port: 53121 },
+  { title: "Rings", line: "A moon torn into a ring by its planet", sim: "rings", port: 53104 },
+  { title: "Orbits", line: "A star, four planets, a moon and a comet", sim: "orbits", port: 53187 },
 ];
 
-/** The order the agents finish in: Agent 2's, then 3's, then 1's. A note under the item each, in that order. */
+/** The order the agents finish in: Agent 2's (Rings), then 3's (Orbits), then 1's (Near-orbit). A note under the item each, in that order. */
 const FINISHED = [1, 2, 0];
 
 /** Where the pointer goes: a note's link, by its place among the notes. */
@@ -33,32 +53,31 @@ interface Frame {
   agents: number;
   /** How many have finished (FINISHED's order): the Swarm Manager's note under the item for each, a link to its preview. */
   notes: number;
-  /** The preview open beside the spec, in the Swarm Manager's column, by its design; none while it's closed. */
+  /** The preview shown beside the spec, in the Swarm Manager's column, by its design; none while it's closed. */
   preview: number | null;
+  /** The previews opened there, each in a tab of its own, by their designs. */
+  tabs: number[];
   /** The note whose link the pointer's on (its line in the text's color, as a link's is pointed at). */
   over: number | null;
-  /** The preview's page, loading while its server starts: its tab blank, its reload a spinner. */
-  loading: boolean;
   /** The user's pointer: going to a note's link, pressing it; going away; gone. */
   pointer: { to: Target; press: boolean } | "out" | null;
 }
 
-const START: Frame = { typed: "", pressed: false, item: "none", agents: 0, notes: 0, preview: null, over: null, loading: false, pointer: null };
+const START: Frame = { typed: "", pressed: false, item: "none", agents: 0, notes: 0, preview: null, tabs: [], over: null, pointer: null };
 
-const copy = (frame: Frame): Frame => ({ ...frame, pointer: frame.pointer && (frame.pointer === "out" ? "out" : { ...frame.pointer }) });
+const copy = (frame: Frame): Frame => ({ ...frame, tabs: [...frame.tabs], pointer: frame.pointer && (frame.pointer === "out" ? "out" : { ...frame.pointer }) });
 
 /**
- * The walkthrough, in milliseconds from its start (about 22s). The item comes into the input box whole and is sent; the
- * Swarm Manager starts three agents (a tab each). They finish out of order (2, 3, then 1), each with a preview of its design
- * running, and as each does, the Swarm Manager's note comes in under the item: a link to its preview, named by its agent's
- * tab. The user clicks the first: its page opens beside the spec at once, in the Swarm Manager's column, loading a moment as
- * its server starts, then there; the user stays on the spec, where the others come in and the item's done. Then the last:
- * Agent 1's page, the same way, in its place.
+ * The walkthrough, in milliseconds from its start (about 24s). The item's in the input box at once, whole, and is sent; the
+ * Swarm Manager starts three agents (a tab each), and the first is done almost at once. They finish out of order (2, 3, then 1), each with a preview of its
+ * simulation running, and as each does, the Swarm Manager's note comes in under the item: a link to its preview, named by its
+ * agent's tab. The user clicks each in turn, as it comes: its page opens beside the spec at once, in the Swarm Manager's column,
+ * its simulation already running (each page made in the background, Browser); the user stays on the spec, where the others
+ * come in and the item's done. Agent 1's page, the last, stays.
  */
 function script() {
   const s = new Script<Frame>();
-  s.time = 1000;
-  s.after(600, (f) => void (f.typed = ITEM));
+  s.at(0, (f) => void (f.typed = ITEM));
   s.after(800, (f) => void (f.pressed = true));
   const sent = s.after(120, (f) => {
     f.typed = "";
@@ -67,11 +86,11 @@ function script() {
   });
   const at = (ms: number, apply: (f: Frame) => void) => s.at(sent + ms, apply);
   for (const n of [1, 2, 3]) at(1000 + (n - 1) * 400, (f) => void (f.agents = n));
-  for (const ms of [6000, 10000, 13000]) at(ms, (f) => void f.notes++);
-  at(13600, (f) => void (f.item = "done"));
+  for (const ms of [2000, 6200, 10400]) at(ms, (f) => void f.notes++);
+  at(11000, (f) => void (f.item = "done"));
   /**
    * A note's link: the pointer to it (pointing at it once there), pressed, `ms` on; its preview opens beside the spec at once,
-   * in the Swarm Manager's column, loading while its server starts, then there.
+   * in the Swarm Manager's column, its simulation there and running.
    */
   const preview = (note: number, ms: number) => {
     at(ms, (f) => void (f.pointer = { to: { note }, press: false }));
@@ -80,16 +99,16 @@ function script() {
     at(ms + 1350, (f) => {
       f.over = null;
       f.preview = FINISHED[note] ?? 0;
-      f.loading = true;
+      if (!f.tabs.includes(f.preview)) f.tabs = [...f.tabs, f.preview];
     });
-    at(ms + 1350 + 1200, (f) => void (f.loading = false));
   };
-  preview(0, 7300);
-  preview(2, 14600);
-  at(17800, (f) => void (f.pointer = "out"));
-  at(18700, (f) => void (f.pointer = null));
-  // A while on the spec and Agent 1's page beside it before it ends.
-  at(21500, () => {});
+  preview(0, 3000);
+  preview(1, 8000);
+  preview(2, 13400);
+  at(17000, (f) => void (f.pointer = "out"));
+  at(17900, (f) => void (f.pointer = null));
+  // A while on the spec and Agent 1's page (Near-orbit) beside it before it ends.
+  at(23300, () => {});
   return s.sorted();
 }
 
@@ -101,10 +120,11 @@ function find(win: HTMLElement, to: Target): Element | null {
 }
 
 /**
- * Previews, as the app has them: a task's spec item, its Swarm Manager's agents (a tab each) each making a design and
+ * Previews, as the app has them: a task's spec item, its Swarm Manager's agents (a tab each) each making a simulation and
  * starting a preview of it, finishing out of order; the Swarm Manager's note under the item for each, a link to its preview,
- * named by its agent's tab (Agent 2 › Comparison table); clicked, its page opens beside the spec, in the Swarm Manager's own
- * column, running at its own address, the user staying where they are.
+ * named by its agent's tab (Agent 2 › Rings); clicked, its page opens beside the spec, in the Swarm Manager's own
+ * column, running at its own address, the user staying where they are. The visitor can click the links too, to switch
+ * between the pages: their pick shows at once, its server running already, till the walkthrough's pointer clicks another.
  */
 export default function PreviewsDemo() {
   const windowRef = useRef<HTMLDivElement>(null);
@@ -137,7 +157,7 @@ export default function PreviewsDemo() {
     rise(win, start, text, item.querySelectorAll(".aw-id, .aw-state, .aw-chevron"));
   }, [sent]);
 
-  // The pointer: in from the window's foot to the first note's link, a click; to the last note's link, a click; then off.
+  // The pointer: in from the window's foot to the first note's link, a click; to each next note's link, a click; then off.
   const pointer = frame.pointer;
   const pointing = pointer === null ? "" : pointer === "out" ? "out" : `${JSON.stringify(pointer.to)}:${pointer.press}`;
   useLayoutEffect(() => {
@@ -166,17 +186,28 @@ export default function PreviewsDemo() {
     // Each move once, as what it points at (`pointing`, which names it) changes.
   }, [pointing]);
 
-  const shown = frame.preview;
+  // The visitor's pick (a note's link, or a tab), while the walkthrough's preview is the one it was picked over, or has come
+  // to it (not loaded again); its pointer's next click on another wins. What the visitor opens gets a tab too; the tabs in
+  // the notes' order, whoever opened them.
+  const [pick, setPick] = useState<{ design: number; over: number | null } | null>(null);
+  const [visited, setVisited] = useState<number[]>([]);
+  const picked = pick && (pick.over === frame.preview || pick.design === frame.preview) ? pick.design : null;
+  const shown = picked ?? frame.preview;
+  const tabs = FINISHED.filter((design) => frame.tabs.includes(design) || visited.includes(design));
+  const choose = (design: number) => {
+    setPick({ design, over: frame.preview });
+    setVisited((was) => (was.includes(design) ? was : [...was, design]));
+  };
   return (
     <>
       <div
         ref={windowRef}
         className={`aw pv${live ? " live" : ""}${shown === null ? "" : " open"}`}
         role="img"
-        aria-label="Void: a task's Swarm Manager hands three designs for a pricing page to three agents, which finish out of order, each with a preview running; under the item, a link to each preview, named by its agent's tab, which opens the page running beside the spec"
+        aria-label="Void: a task's Swarm Manager hands a few physics simulations, to show off a physics engine, to three agents, which finish out of order, each with a preview running; under the item, a link to each preview, named by its agent's tab, which the user opens in turn beside the spec, its simulation running"
       >
-        <Sidebar projects={["desktop", "site", "api"]} board={null} />
-        <TitleBar project="site" title="Pricing page" />
+        <Sidebar projects={["sim"]} board={null} />
+        <TitleBar project="sim" title="Showcase" />
 
         <main className="aw-main">
           <div className="aw-tabs">
@@ -191,21 +222,28 @@ export default function PreviewsDemo() {
             <span className="aw-grow" />
             <LuPanelRight className="aw-dim aw-bar-icon" />
           </div>
-          <Spec frame={frame} sent={sent} />
+          <Spec frame={frame} sent={sent} onPick={choose} />
           <Composer typed={frame.typed} pressed={frame.pressed} typedRef={typedRef} placeholder="Add to the spec" />
         </main>
 
-        <aside className="aw-side">{shown !== null && <Browser design={shown} loading={frame.loading} />}</aside>
+        <aside className="aw-side">{shown !== null && <Browser tabs={tabs} shown={shown} play={live} onPick={choose} />}</aside>
 
         <Pointer pointerRef={pointerRef} />
       </div>
-      <Replay shown={ended} onClick={replay} />
+      <Replay
+        shown={ended}
+        onClick={() => {
+          setPick(null);
+          setVisited([]);
+          replay();
+        }}
+      />
     </>
   );
 }
 
-/** The Swarm Manager's tab: the spec, its one item, and under it a note for each agent that's finished. */
-function Spec({ frame, sent }: { frame: Frame; sent: boolean }) {
+/** The Swarm Manager's tab: the spec, its one item, and under it a note for each agent that's finished, its link clickable. */
+function Spec({ frame, sent, onPick }: { frame: Frame; sent: boolean; onPick: (design: number) => void }) {
   return (
     <div className="aw-spec">
       {sent && (
@@ -224,7 +262,7 @@ function Spec({ frame, sent }: { frame: Frame; sent: boolean }) {
                 <div className="aw-told pv-note">
                   <LuInfo />
                   <span>
-                    <Crumb design={design} over={frame.over === i} />
+                    <Crumb design={design} over={frame.over === i} onClick={() => onPick(design)} />
                   </span>
                 </div>
               </div>
@@ -238,11 +276,11 @@ function Spec({ frame, sent }: { frame: Frame; sent: boolean }) {
 
 /**
  * The Swarm Manager's link to an agent's preview, as the app draws one: the agent, named as its tab is, then its preview, a ›
- * between, one link (one line under all of it, in the text's color while it's pointed at: `over`).
+ * between, one link (one line under all of it, in the text's color while it's pointed at: `over`). Clicked, its preview shows.
  */
-function Crumb({ design, over }: { design: number; over: boolean }) {
+function Crumb({ design, over, onClick }: { design: number; over: boolean; onClick: () => void }) {
   return (
-    <span className={`pv-crumb${over ? " over" : ""}`}>
+    <span className={`pv-crumb${over ? " over" : ""}`} onClick={onClick}>
       Agent {design + 1}
       <LuChevronRight className="pv-crumb-sep" />
       <LuAppWindow />
@@ -252,57 +290,39 @@ function Crumb({ design, over }: { design: number; over: boolean }) {
 }
 
 /**
- * The Swarm Manager's column: the browser tab a preview opened in, at its address, its page; `loading` (its server starting), the tab
- * named by its host as it has no title yet, its reload a spinner, its page blank.
+ * The Swarm Manager's column: a browser, each preview opened in a tab of its own (`tabs`), the one `shown` at its address, its
+ * page. Every preview's page is made as soon as the browser is, out of sight, its simulation run on a few seconds already, so
+ * a page is never blank: there, going, the moment it's opened or its tab's clicked (`onPick`). The others' pages are kept as
+ * they are, their simulations stopped, till theirs is shown again. Each tab's × shows as the app's does, and closes nothing.
+ * The simulations run while the walkthrough does (`play`).
  */
-function Browser({ design, loading }: { design: number; loading: boolean }) {
-  const port = DESIGNS[design]?.port;
+function Browser({ tabs, shown, play, onPick }: { tabs: number[]; shown: number; play: boolean; onPick: (design: number) => void }) {
+  const page = DESIGNS[shown] ?? DESIGNS[0];
   return (
     <div className="pv-panel">
       <div className="aw-tabs pv-tabs">
-        <span className="aw-tab selected">
-          <LuGlobe /> {loading ? `localhost:${port}` : "Pricing"}
-        </span>
+        {tabs.map((design) => {
+          const tab = DESIGNS[design] ?? DESIGNS[0];
+          return (
+            <span key={design} className={`aw-tab aw-tab-new${design === shown ? " selected" : ""}`} onClick={() => onPick(design)}>
+              <LuGlobe />
+              <span className="pv-tab-label">{tab.title}</span>
+              <TabClose />
+            </span>
+          );
+        })}
         <LuPlus className="aw-tab-add" />
       </div>
       <div className="pv-bar">
         <LuArrowLeft className="pv-off" />
         <LuArrowRight className="pv-off" />
-        {loading ? <Spinner /> : <LuRotateCw />}
-        <span className="pv-address">http://localhost:{port}/pricing</span>
+        <LuRotateCw />
+        <span className="pv-address">http://localhost:{page.port}/</span>
       </div>
-      <div className="pv-viewport">{!loading && <Page design={design} />}</div>
-    </div>
-  );
-}
-
-/** The plans every design shows: its name, its price a month, what's in it. */
-const PLANS = [
-  { name: "Starter", price: 0, features: ["3 projects", "1 member"], cta: "Start free" },
-  { name: "Pro", price: 12, features: ["Unlimited projects", "5 members"], cta: "Upgrade" },
-  { name: "Team", price: 29, features: ["Everything in Pro", "SSO"], cta: "Contact us" },
-];
-
-/** A design's page, as it runs: a pricing page of the site the task is in, light, as a site is; its questions under it, the site's own. */
-function Page({ design }: { design: number }) {
-  return (
-    <div className="pv-page">
-      <div className="pv-nav">
-        <span className="pv-logo">
-          <i />
-          Acme
-        </span>
-        <span>Docs</span>
-        <span>Pricing</span>
-        <span className="pv-nav-cta">Sign in</span>
-      </div>
-      {[<Cards key="cards" />, <Table key="table" />, <Toggle key="toggle" />][design]}
-      <div className="pv-faq">
-        <h5>Frequently asked questions</h5>
-        {["Can I change plans later?", "Is there a free trial?", "What counts as a project?"].map((question) => (
-          <div key={question}>
-            {question}
-            <LuPlus />
+      <div className="pv-viewport">
+        {FINISHED.map((design) => (
+          <div key={design} className="pv-tab-page" hidden={design !== shown}>
+            <Page design={design} play={play} />
           </div>
         ))}
       </div>
@@ -310,126 +330,91 @@ function Page({ design }: { design: number }) {
   );
 }
 
-/** Agent 1's: three tiers, side by side, the middle one picked out. */
-function Cards() {
+/**
+ * An agent's page, as it runs: its simulation across the whole of it, live, its name and what it is at its top left, its
+ * controls along its foot and its readout at the right of them, as the simulation keeps it.
+ */
+function Page({ design, play }: { design: number; play: boolean }) {
+  const page = DESIGNS[design] ?? DESIGNS[0];
+  const stat = useRef<HTMLSpanElement>(null);
   return (
-    <>
-      <Heading title="Pricing that grows with you" line="Start free, and upgrade when your team does." />
-      <div className="pv-cards">
-        {PLANS.map((plan) => (
-          <div key={plan.name} className={`pv-card${plan.name === "Pro" ? " picked" : ""}`}>
-            {plan.name === "Pro" && <span className="pv-badge">Popular</span>}
-            <span className="pv-plan">{plan.name}</span>
-            <span className="pv-price">
-              ${plan.price}
-              <small>/mo</small>
-            </span>
-            <ul>
-              {plan.features.map((feature) => (
-                <li key={feature}>
-                  <LuCheck />
-                  {feature}
-                </li>
-              ))}
-            </ul>
-            <span className="pv-button">{plan.cta}</span>
-          </div>
-        ))}
+    <div className="pv-sim">
+      <Canvas sim={page.sim} play={play} stat={stat} />
+      <div className="pv-sim-head">
+        <b>{page.title}</b>
+        <span>{page.line}</span>
       </div>
-    </>
-  );
-}
-
-/** What each plan has, row by row, for Agent 2's table: a value, or whether it's in it. */
-const ROWS: [string, (string | boolean)[]][] = [
-  ["Projects", ["3", "Unlimited", "Unlimited"]],
-  ["Members", ["1", "5", "Unlimited"]],
-  ["Custom domains", [false, true, true]],
-  ["Analytics", [false, true, true]],
-  ["SSO", [false, false, true]],
-  ["Priority support", [false, false, true]],
-];
-
-/** Agent 2's: the plans as columns of a table, what each has row by row, Pro's column picked out. */
-function Table() {
-  return (
-    <>
-      <Heading title="Compare plans" line="Everything you get, side by side." />
-      <div className="pv-table">
-        <span className="pv-th" />
-        {PLANS.map((plan) => (
-          <span key={plan.name} className={`pv-th${plan.name === "Pro" ? " picked" : ""}`}>
-            <span className="pv-plan">{plan.name}</span>
-            <span className="pv-price">
-              ${plan.price}
-              <small>/mo</small>
-            </span>
-          </span>
-        ))}
-        {ROWS.map(([label, values]) => (
-          <Row key={label} label={label} values={values} />
-        ))}
-        <span className="pv-td pv-foot" />
-        {PLANS.map((plan) => (
-          <span key={plan.name} className={`pv-td pv-foot${plan.name === "Pro" ? " picked" : ""}`}>
-            <span className="pv-button">{plan.cta}</span>
-          </span>
-        ))}
+      <div className="pv-sim-foot">
+        <Controls sim={page.sim} />
+        <span ref={stat} className="pv-sim-stat" />
       </div>
-    </>
-  );
-}
-
-function Row({ label, values }: { label: string; values: (string | boolean)[] }) {
-  return (
-    <>
-      <span className="pv-td pv-label">{label}</span>
-      {values.map((value, i) => (
-        <span key={i} className={`pv-td${i === 1 ? " picked" : ""}`}>
-          {value === true ? <LuCheck className="pv-yes" /> : value === false ? <LuMinus className="pv-no" /> : value}
-        </span>
-      ))}
-    </>
-  );
-}
-
-/** Agent 3's: one plan, billed monthly or yearly (yearly picked, its saving said), what's in it, and its trial. */
-function Toggle() {
-  return (
-    <>
-      <Heading title="One plan. Everything in it." line="Try it free for 14 days." />
-      <div className="pv-toggle">
-        <span>Monthly</span>
-        <span className="on">
-          Yearly <b>−20%</b>
-        </span>
-      </div>
-      <div className="pv-card pv-solo picked">
-        <span className="pv-plan">Pro</span>
-        <span className="pv-price">
-          $10<small>/mo</small>
-          <s>$12</s>
-        </span>
-        <span className="pv-billed">$120 billed yearly</span>
-        <ul>
-          {["Unlimited projects", "Custom domains", "Analytics", "Priority support"].map((feature) => (
-            <li key={feature}>
-              <LuCheck />
-              {feature}
-            </li>
-          ))}
-        </ul>
-        <span className="pv-button">Start free trial</span>
-      </div>
-    </>
-  );
-}
-
-function Heading({ title, line }: { title: string; line: ReactNode }) {
-  return (
-    <div className="pv-heading">
-      <h4>{title}</h4>
-      <p>{line}</p>
     </div>
+  );
+}
+
+/**
+ * The simulation, drawn into its canvas, its star and planets in CSS over it (worlds.css), before the page is first shown (a
+ * few seconds of it run already, so it's never blank): running once the walkthrough plays; with reduced motion, or before it
+ * plays (as the page is first drawn, at its end), one frame of it, still.
+ */
+function Canvas({ sim, play, stat }: { sim: SimKind; play: boolean; stat: RefObject<HTMLSpanElement | null> }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const bodies = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const canvas = ref.current;
+    const layer = bodies.current;
+    const still = !play || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!canvas || !layer) return;
+    return runSim(canvas, layer, sim, still, (text) => {
+      if (stat.current) stat.current.textContent = text;
+    });
+  }, [sim, play, stat]);
+  return (
+    <>
+      <canvas ref={ref} className="pv-sim-canvas" />
+      <div ref={bodies} className="pv-sim-bodies" aria-hidden="true" />
+    </>
+  );
+}
+
+/** Each page's controls, as its agent made them: Orbits' Pause and Reset, Rings' two sliders, Near-orbit's Launch. */
+function Controls({ sim }: { sim: SimKind }) {
+  if (sim === "rings")
+    return (
+      <>
+        <Slider label="Moon size" at={0.35} />
+        <Slider label="Distance" at={0.6} />
+      </>
+    );
+  if (sim === "slingshot")
+    return (
+      <span className="pv-sim-button">
+        <LuRocket />
+        Launch
+      </span>
+    );
+  return (
+    <>
+      <span className="pv-sim-button">
+        <LuPause />
+        Pause
+      </span>
+      <span className="pv-sim-button">
+        <LuRotateCcw />
+        Reset
+      </span>
+    </>
+  );
+}
+
+/** A slider: its name over its track, filled to its knob, `at` (0 to 1) along it. */
+function Slider({ label, at }: { label: string; at: number }) {
+  return (
+    <span className="pv-sim-slider">
+      {label}
+      <span className="pv-sim-track">
+        <span style={{ width: `${at * 100}%` }} />
+      </span>
+    </span>
   );
 }

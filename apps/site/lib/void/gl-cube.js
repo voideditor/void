@@ -229,7 +229,12 @@ export const ISO_CAM = (() => {
   return { back, right, up };
 })();
 
-export function createCube(gl, { layerSize = 256, faces = FACE_ORDER } = {}) {
+/**
+ * The cube, its faces (`faces`, of FACE_ORDER) drawn by draw(). `layers`: whether its faces' band and asteroid are made, as
+ * textures (layerSize square): measuring every texel against the band's curve takes a sixth of a second on the page's thread
+ * for six faces, so not where they're never lit (drawn with no band or asteroid, or no light).
+ */
+export function createCube(gl, { layerSize = 256, faces = FACE_ORDER, layers = true } = {}) {
   const prog = program(gl, VS, FS);
   const loc = (n) => gl.getUniformLocation(prog, n);
   const U = {};
@@ -272,10 +277,12 @@ export function createCube(gl, { layerSize = 256, faces = FACE_ORDER } = {}) {
   }
   gl.bindVertexArray(null);
 
-  // band + asteroid, 6 layers
-  const N = layerSize;
+  // band + asteroid, 6 layers: made for the faces drawn (the others have no geometry, so nothing reads theirs), and blank, a
+  // texel each, without `layers`
+  const N = layers ? layerSize : 1;
   const data = new Uint8Array(N * N * 4 * 6);
   FACE_ORDER.forEach((name, fi) => {
+    if (!layers || !faces.includes(name)) return;
     const b = bandField(name, N);
     const a = asteroidField(name, N);
     for (let i = 0; i < N * N; i++) {
@@ -451,10 +458,15 @@ export function fullscreen(gl, fs) {
     fs,
   );
   const vao = gl.createVertexArray();
+  // each uniform's place looked up once (a pass drawn every frame sets its uniforms every frame)
+  const places = new Map();
   return {
     prog: p,
     vao,
-    u: (n) => gl.getUniformLocation(p, n),
+    u: (n) => {
+      if (!places.has(n)) places.set(n, gl.getUniformLocation(p, n));
+      return places.get(n);
+    },
     draw() {
       gl.useProgram(p);
       gl.bindVertexArray(vao);

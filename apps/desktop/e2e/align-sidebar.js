@@ -14,12 +14,11 @@ const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "align-sidebar");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -775,12 +774,37 @@ function checkSettings(theme, page, s) {
   await page.evaluate(install);
   const scale = await page.evaluate(() => devicePixelRatio);
   const until = async (fn, ms = 10000) => {
-    for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) {
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(25)) {
       const got = await fn().catch(() => null);
       if (got) return got;
     }
     return fn();
   };
+  /**
+   * Once what's measured next (`selector`'s elements) has stopped moving: fonts loaded, no popup waiting to be placed (Radix
+   * holds one off the page till it is), no animation or transition that ends running on them or around them, and their boxes
+   * the same two frames running (5 s at most).
+   */
+  const settled = (selector) =>
+    page.evaluate(async (selector) => {
+      await document.fonts.ready;
+      const frame = () => new Promise((r) => requestAnimationFrame(r));
+      const els = () => [...document.querySelectorAll(selector)];
+      const moving = () =>
+        [...document.querySelectorAll("[data-radix-popper-content-wrapper]")].some((w) => w.style.transform.includes("-200%")) ||
+        document.getAnimations().some((a) => {
+          const target = a.effect?.target;
+          return a.playState === "running" && a.timeline === document.timeline && a.effect.getComputedTiming().endTime !== Infinity && els().some((el) => el.contains(target) || target?.contains(el));
+        });
+      const boxes = () => JSON.stringify(els().map((el) => el.getBoundingClientRect().toJSON()));
+      let last = null;
+      for (let still = 0, end = performance.now() + 5000; still < 2 && performance.now() < end; ) {
+        await frame();
+        const now = boxes();
+        still = !moving() && now === last ? still + 1 : 0;
+        last = now;
+      }
+    }, selector);
   /** A project's row in the sidebar (the No project row too), by its name. */
   const projectRow = (name) => page.locator(".tree .row", { has: page.locator(`.row-main > .label:text-is("${name}")`) });
   /** A task's row on the Kanban shown, by its name: its first chat's. */
@@ -811,18 +835,19 @@ function checkSettings(theme, page, s) {
   const tip = async (locator, within) => {
     for (let i = 0; i < 4; i++) {
       await away();
-      await sleep(400);
+      // The one shown before gone (the pointer away closes it), so the one waited for is this one.
+      await page.locator(".tooltip").first().waitFor({ state: "detached", timeout: 3000 }).catch(() => {});
       if (within) await within.hover({ force: true });
       await locator.hover({ force: true });
       if (await page.locator(".tooltip").first().waitFor({ timeout: 3000 }).then(() => true, () => false)) break;
     }
-    await sleep(200);
+    await settled(".tooltip");
     return page.evaluate(tooltips);
   };
   const menu = async (open, closed = ".menu") => {
     await open();
     await page.locator(".menu .menu-item").first().waitFor();
-    await sleep(200);
+    await settled(".menu");
     const got = await page.evaluate(menus);
     await page.keyboard.press("Escape");
     await page.locator(closed).waitFor({ state: "detached" });
@@ -848,25 +873,28 @@ function checkSettings(theme, page, s) {
   for (const theme of ["light", "dark"]) {
     await page.evaluate((t) => window.api.setTheme(t), theme);
     await page.waitForFunction((dark) => matchMedia("(prefers-color-scheme: dark)").matches === dark, theme === "dark");
-    await sleep(300);
     await away();
+    await settled(".sidebar .row, .sidebar-head, .sidebar-bottom");
 
     // ---- the sidebar
     checkSidebar(theme, await page.evaluate(sidebarRows));
 
     // ---- the Kanban's task rows, its project's row clicked; then the task's chat again
     await openKanban("demo");
-    await until(async () => (await page.evaluate((title) => document.querySelector(`.kanban .task-row[data-title="${title}"]`)?.closest(".kanban-group")?.dataset.group, T.plan.title)) === "working");
+    // Its agents' replies going: the task's row Working (its dot the void's static), in In progress.
+    await until(async () => (await page.evaluate((title) => document.querySelector(`.kanban .task-row[data-title="${title}"]`)?.dataset.status, T.plan.title)) === "working");
     await away();
-    await sleep(200);
+    await settled(".kanban .task-row, .kanban .kanban-heading");
     checkKanban(theme, await page.evaluate(kanbanRows));
     await show(T.plan);
 
     // ---- the header, with the column beside the chat open and closed
     for (let i = 0; i < 2; i++) {
-      checkBars(theme, await page.evaluate(bars), (await page.locator(".side-tabs").count()) > 0);
+      const open = (await page.locator(".side-tabs").count()) > 0;
+      checkBars(theme, await page.evaluate(bars), open);
       await page.locator('button[aria-label="Side panel"]').click();
-      await sleep(400);
+      await page.locator(".side-tabs").waitFor({ state: open ? "detached" : "attached", timeout: 5000 }).catch(() => {});
+      await settled(".page-title, .main-header, .side-tabs");
     }
 
     // ---- tooltips: a button's (the update button's), a toggle's keys (the side panel's)
@@ -912,10 +940,12 @@ function checkSettings(theme, page, s) {
       await page.keyboard.press("r");
       const input = page.locator(".row-input");
       await input.waitFor();
-      await sleep(300);
       // Its text is selected as it opens: unselected, only the letters are ink.
+      const selected = (all) => input.evaluate((el, all) => el === document.activeElement && el.selectionEnd === el.value.length && el.selectionStart === (all ? 0 : el.value.length), all);
+      await until(() => selected(true), 3000);
       await page.keyboard.press("End");
-      await sleep(100);
+      await until(() => selected(false), 3000);
+      await settled(".row-input");
       const textLeft = await input.evaluate((el) => el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).borderLeftWidth) + parseFloat(getComputedStyle(el).paddingLeft));
       const inkDuring = await inkOf(strip);
       // On the same screen pixels.
@@ -936,7 +966,7 @@ function checkSettings(theme, page, s) {
     await page.click('.kanban .new-chat button[aria-label="Worktree"]');
     await page.getByRole("option", { name: "task", exact: true }).click();
     await page.locator(".new-chat-agent").first().waitFor({ timeout: 15000 });
-    await sleep(200);
+    await settled(".new-chat-agents, .new-chat .composer");
     checkNewChat(theme, await page.evaluate(newChat));
     await show(T.plan);
 
@@ -946,7 +976,7 @@ function checkSettings(theme, page, s) {
     await page.locator(".menu .menu-item").first().waitFor();
     await page.keyboard.press("d");
     await page.locator(".alert").waitFor();
-    await sleep(300);
+    await settled(".alert");
     const { alert: confirm } = await page.evaluate(dialogs);
     const border = await crispTop(confirm.buttons[0], scale);
     check(offPixels([["dialog", confirm.box], ...confirm.buttons.map((b, i) => [`button ${i}`, b, "yh"])]).length === 0 && border.crisp, `${theme}: a confirmation is on whole pixels, its buttons' borders crisp`, { box: confirm.box, border });
@@ -958,12 +988,12 @@ function checkSettings(theme, page, s) {
     await page.locator(".page.settings").waitFor();
     // It opens where it was left: Providers first.
     await page.locator(".settings-nav-item", { hasText: "Providers" }).click();
-    await sleep(300);
+    await settled(".page.settings, .settings-nav-item, .settings-section");
     checkSettings(theme, "providers", (await page.evaluate(dialogs)).settings);
     await page.locator(".connect-another").click();
     await page.locator(".connect-list .menu-item", { hasText: "Amazon Bedrock" }).click();
     await page.locator(".connect-method").first().waitFor();
-    await sleep(200);
+    await settled(".page.settings, .connect-head, .connect-method");
     checkSettings(theme, "signing in to a provider", (await page.evaluate(dialogs)).settings);
     await page.locator('.connect-head button[aria-label="Back to providers"]').click();
     await page.locator('.connect-list .command-search button[aria-label="Cancel"]').click();
@@ -983,14 +1013,17 @@ function checkSettings(theme, page, s) {
   }
 
   // ---- at an odd window size, dialogs are still on whole pixels, their edges crisp
+  // The page its new size once the window is.
+  const size = () => page.evaluate(() => `${innerWidth}×${innerHeight}`);
+  const before = await size();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1401, 901));
-  await sleep(500);
+  await until(async () => (await size()) !== before, 5000);
   await openKanban("demo");
   await taskRow(T.fresh.title).click({ button: "right" });
   await page.locator(".menu .menu-item").first().waitFor();
   await page.keyboard.press("d");
   await page.locator(".alert").waitFor();
-  await sleep(300);
+  await settled(".alert");
   const { alert: odd } = await page.evaluate(dialogs);
   const oddBorder = await crispTop(odd.buttons[0], scale);
   check(offPixels([["dialog", odd.box]]).length === 0 && oddBorder.crisp, "a confirmation in a window of odd size is on whole pixels, its buttons' borders crisp", { box: odd.box, oddBorder });
@@ -998,7 +1031,7 @@ function checkSettings(theme, page, s) {
   await page.locator(".alert").waitFor({ state: "detached" });
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".page.settings").waitFor();
-  await sleep(300);
+  await settled(".page.settings");
   const { settings: oddSettings } = await page.evaluate(dialogs);
   check(offPixels([["page", oddSettings.box]]).length === 0, "so is Settings", oddSettings.box);
   await page.keyboard.press("Escape");

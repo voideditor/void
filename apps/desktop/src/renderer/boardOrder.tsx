@@ -207,8 +207,8 @@ export function Group<R extends Ordered>({ id, label, icon, rows, folded, order,
               ))}
             </div>
           </SortableContext>
-          {/* In its board, over its scroll (which clips nothing of it), so it's laid out as its rows are there (a side column's
-              fewer columns too): it goes with the pointer, what it's over making way. */}
+          {/* In its board, over its scroll (which clips nothing of it), so it's laid out as its rows are there (the board
+              panel's fewer columns too): it goes with the pointer, what it's over making way. */}
           {layer && createPortal(<DragOverlay dropAnimation={null}>{held && <DragRow task={held} count={1 + along.length} row={row} />}</DragOverlay>, layer)}
         </DndContext>
       )}

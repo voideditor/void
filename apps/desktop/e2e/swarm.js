@@ -10,12 +10,12 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "swarm");
+const { TMP } = require("./lib/scratch");
+const WORK = path.join(TMP, "swarm");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const REPO = path.join(WORK, "demo");
@@ -105,7 +105,7 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
     while (Date.now() < end) {
       got = await fn();
       if (got) return got;
-      await sleep(50);
+      await sleep(25);
     }
     return got;
   };
@@ -135,7 +135,17 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
   await seen();
 
   // ---- +: an agent, a plain chat on a branch of its own, its tab there and shown at once (in the task's worktree till its own
-  // is made); no spec, nothing swapped in
+  // is made); no spec, nothing swapped in. Its green button there throughout, watched from + till its branch's status is read
+  // (its tab's lines): its chat moved to its branch before that, the task's changes, copied, stand in (never gone meanwhile).
+  await page.locator(".composer-suggestion .ship-button").waitFor({ timeout: 10000 });
+  await page.evaluate(() => {
+    const seen = (window.__shipSeen = { commits: 0, gone: 0 });
+    window.__shipWatch = new MutationObserver(() => {
+      seen.commits++;
+      if (!document.querySelector(".composer-suggestion .ship-button")) seen.gone++;
+    });
+    window.__shipWatch.observe(document.body, { childList: true, subtree: true });
+  });
   const started = Date.now();
   await page.locator('.main-header button[aria-label="New agent"]').click();
   await until(async () => (await shownTab()) === "Agent 1", 3000);
@@ -156,6 +166,9 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
     agent && { agent: status(agent.worktreePath), task: status(TASK) },
   );
   check(same(await tabs(), ["Swarm Manager", "Agent 1"]) && (await shownTab()) === "Agent 1", "once it's made, its tab as it was, still shown", await tabs());
+  const linesRead = await until(async () => (await page.locator(".main-header .main-tab-item", { hasText: "Agent 1" }).locator(".main-tab-lines").count()) === 1, 15000);
+  const shipSeen = await page.evaluate(() => (window.__shipWatch.disconnect(), window.__shipSeen));
+  check(linesRead && shipSeen.commits > 0 && shipSeen.gone === 0, "its green button there throughout, till its branch's status is read (its tab's lines): never gone meanwhile", { linesRead, ...shipSeen });
   check(!!agent && agent.mode === "legacy" && !fs.existsSync(path.join(DATA, "specs", agent.id)), "a plain chat, with no spec of its own", agent && { mode: agent.mode });
   await page.locator(".messages:not([hidden])").waitFor();
   check((await page.locator(".messages:not([hidden]) .spec-note").count()) === 0, "its chat has no spec at its top (the Swarm Manager's has)");

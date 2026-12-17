@@ -3,8 +3,9 @@ import type { WorktreeStatus } from "./types";
 /**
  * What a task's green button does with its work once it's done (docs/design.md, Ship button): reviewed, then pushed or made
  * a pull request of and merged, by your click or by itself once its turn's over, as the mode says. Review is the app's: a
- * round of all its reviewers (main/reviewLoop.ts), what fails sent back to its swarm, round after round as Fix failures says.
- * The rest's asked of its Swarm Manager in its chat, as your click would: the swarm pushes, opens and merges, as asked.
+ * round of its project's PR reviewers (main/reviewLoop.ts), what fails sent back to its swarm, round after round as Fix
+ * failures says. The rest's asked of its Swarm Manager in its chat, as your click would: the swarm pushes, opens and merges,
+ * as asked.
  */
 export const SHIP_MODES = ["push", "auto-review", "auto-push", "pr", "auto-pr", "auto-merge"] as const;
 export type ShipMode = (typeof SHIP_MODES)[number];
@@ -95,9 +96,8 @@ export function flowOf(mode: ShipMode, settings: ShipSettings): ShipFlow {
 
 /**
  * A task's Review as its button last had it (main/reviewLoop.ts), for the work it saw (`sign`, signOf) and its commit: a
- * round going (its number, counting rounds failed in a row; its project's PR reviewers asked; whether
- * what fails goes back to be fixed, and whether it's its mode's last); a round done (who failed it: none, it passed); or
- * Review skipped by you.
+ * round going (its number, counting rounds failed in a row; its project's reviewers asked, by name; whether what fails goes
+ * back to be fixed, and whether it's its mode's last); a round done (who failed it: none, it passed); or Review skipped by you.
  */
 export type ReviewMark =
   | { state: "going"; n: number; sign: string; head: string; at: number; bots: string[]; fix: boolean; last?: true }

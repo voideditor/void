@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { ListToolsResult, MCPClient, MCPTransport } from "@ai-sdk/mcp";
 import type { Tool, ToolSet } from "ai";
+import { SAID_NO } from "../../shared/saidNo";
 import type { PluginInfo, PluginStatus, ToolPermission } from "../../shared/types";
 import { emit } from "../ipc";
 import { shellEnv } from "../shellEnv";
@@ -306,21 +307,25 @@ export class PluginHub {
       return !conn || conn.state === "connected" || conn.state === "connecting" || (conn.state === "failed" && Date.now() - conn.at > RETRY_FAILED_AFTER);
     });
     const used: [string, Live][] = [];
-    const tools: ToolSet = {};
+    // Each plugin's tools in its place among the plugins, by name, not in the order they connected: the same tools go in the
+    // same order each reply, so a model's cache of its requests' start (which its tools begin) is read back.
+    const each = new Map<number, ToolSet>();
     await Promise.all(
-      plugins.map(async (plugin) => {
+      plugins.map(async (plugin, i) => {
         const live = await Promise.race([this.connect(plugin), sleep(REPLY_WAITS, null)]).catch(() => null);
         if (!live || signal.aborted) return;
         live.users++;
         clearTimeout(live.idle);
         used.push([plugin.id, live]);
-        for (const definition of live.definitions) {
+        const own: ToolSet = {};
+        each.set(i, own);
+        for (const definition of [...live.definitions].sort((a, b) => Number(a.name > b.name) - Number(a.name < b.name))) {
           const original = live.tools[definition.name];
           if (!original) continue;
           const title = `${plugin.title}: ${titleOf(definition)}`;
           const name = modelName(plugin.id, definition.name);
           // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- @ai-sdk/mcp types its tools with its own copy of ai's provider-utils
-          tools[name] = {
+          own[name] = {
             ...original,
             title,
             execute: async (input, options) => {
@@ -328,7 +333,7 @@ export class PluginHub {
               if (!now) throw new Error(`The ${plugin.title} plugin was taken out.`);
               if ((now.tools[definition.name] ?? defaultPermission(definition)) === "ask") {
                 const answer = await approve(options.toolCallId, name, `${title} ${JSON.stringify(input ?? {}).slice(0, 300)}`);
-                if (!answer) throw new Error("The user declined this.");
+                if (!answer) throw new Error(SAID_NO.declined);
                 if (answer === "always") await this.setPermission(plugin.id, definition.name, "allow");
               }
               try {
@@ -343,6 +348,8 @@ export class PluginHub {
         }
       }),
     );
+    const tools: ToolSet = {};
+    for (let i = 0; i < plugins.length; i++) Object.assign(tools, each.get(i));
     return { tools, release: () => used.forEach(([id, live]) => this.release(id, live)) };
   }
 

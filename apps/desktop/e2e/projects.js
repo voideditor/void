@@ -2,18 +2,18 @@
 // its own (a git repository; New GitHub Repo's on GitHub too, as github.js checks); its Existing GitHub Repo, the
 // repositories suggested in its menu's place; its settings (name, folder), the ⋯ on its row, and chats with no folder, in a
 // project without one (from before new projects had folders), its Kanban's tasks. No project, a project as any other (its
-// own repository, in the app's folder), the chats saved in none its. Replies come from the mock model (--mock-ai).
+// own repository, in the app's folder), the chats saved in none its; its box's project picker opens the project picked, or
+// made (its page at once), what's typed going with it. Replies come from the mock model (--mock-ai).
 // Usage: node e2e/projects.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "projects");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -277,7 +277,7 @@ const threads = () =>
   await settings.waitFor();
   const nav = await page.locator(".settings-nav-item").evaluateAll((items) => items.map((el) => `${el.textContent}${el.querySelector("svg") ? " +icon" : ""}`));
   check(
-    same(nav, ["Account", "Team", "Providers", "Plugins", "Configurations", "Skills", "Closed chats", "Archived worktrees", "New projects"]),
+    same(nav, ["Account", "Team", "Providers", "Plugins", "Toggles", "Skills", "Closed chats", "Archived worktrees", "New projects"]),
     "in Settings, the app's own sections alone, no project's (its Settings… has those) and no icons",
     nav,
   );
@@ -317,17 +317,20 @@ const threads = () =>
   await page.locator(".page-title .crumb").click();
   await kanbanOf("No project");
   check(same((await kanbanTasks()).sort(), ["hello plain", OLD].sort()) && (await selected("No project")), "Back: No project's board, each of its tasks there", await kanbanTasks());
-  // Its project picker, as every project's board's: demo picked, the board stays No project's (picked out in the sidebar),
-  // what's sent going in demo.
+  // Its project picker: demo picked, demo's board shows in its place (picked out in the sidebar), what's typed going with it,
+  // and sent there, it's demo's.
+  await page.fill(".kanban .composer textarea", "hello from no project");
   await projectPicker.click();
   await page.locator(".menu .menu-item", { hasText: /^demo$/ }).click();
   await page.locator(".menu").waitFor({ state: "detached" });
-  const pickedDemo = { picker: (await projectPicker.innerText()).trim(), board: await page.locator(".kanban .board-title").textContent(), selected: await selected("No project") };
+  await kanbanOf("demo");
+  const pickedDemo = { picker: await projectPicker.count(), selected: await selected("demo"), typed: await page.locator(".kanban .composer textarea").inputValue() };
+  // Sent as it was typed (the same words).
   await send("hello from no project");
   const sentToDemo = threads().find((t) => t.title === "hello from no project");
   check(
-    pickedDemo.picker === "demo" && pickedDemo.board === "No project" && pickedDemo.selected && sentToDemo?.projectId === "p-demo",
-    "No project's project picker, as every project's board's: demo picked, the board stays No project's; what's sent goes in demo",
+    same(pickedDemo, { picker: 0, selected: true, typed: "hello from no project" }) && sentToDemo?.projectId === "p-demo",
+    "No project's project picker: demo picked, demo's board shows instead (its row picked out), what's typed going with it; sent, it's demo's",
     { pickedDemo, projectId: sentToDemo?.projectId },
   );
 
@@ -338,7 +341,7 @@ const threads = () =>
   await send("plan the launch");
   const planned = threads().find((t) => t.title === "plan the launch");
   check(planned?.projectId === saved.id && planned.worktreePath === null, "saved in the project, with no folder", planned && { projectId: planned.projectId, worktreePath: planned.worktreePath });
-  check(same(await toggles(), ["Side panel"]), "the side panel's button alone, as every chat's", await toggles());
+  check(same(await toggles(), ["Side panel"]), "the side panel's button alone (no board panel's), as every chat's", await toggles());
   // No folder, no tools that need one.
   const toolMessage = `/tool bash {"command": "touch ${TOUCHED}"}`;
   await page.locator(".page-title .crumb").click();
@@ -347,7 +350,7 @@ const threads = () =>
   await sleep(500);
   const toolReply = await page.locator(".messages-inner > .reply").last().textContent();
   check(
-    !fs.existsSync(TOUCHED) && (await page.locator(".approval").count()) === 0 && /bash/.test(toolReply),
+    !fs.existsSync(TOUCHED) && (await page.locator(".asks").count()) === 0 && /bash/.test(toolReply),
     "it can't run commands: its model has no shell, and is told so",
     { touched: fs.existsSync(TOUCHED), toolReply },
   );
@@ -453,8 +456,12 @@ const threads = () =>
   const worktreesOf = (dir) => execFileSync("git", ["worktree", "list", "--porcelain"], { cwd: dir, env }).toString().split("\n").filter((l) => l.startsWith("worktree ")).length;
   await page.getByRole("menuitem", { name: "Existing GitHub Repo" }).click();
   await page.getByRole("menuitem", { name: "sketches" }).click({ timeout: 5000 });
+  // Its page at once, its folder's name over it, as a project made's: never waiting on the folder to be added (a page that
+  // waited would show none of its own).
+  const addedAtOnce = await page.waitForFunction(() => document.querySelector(".page-pending .bar-title")?.textContent === "sketches", null, { polling: "raf", timeout: 3000 }).then(() => true, () => false);
   await projectRow("sketches").waitFor({ timeout: 5000 });
-  check((await page.locator(".menu").count()) === 0, "chosen, the suggestion's a project, the menu closed");
+  await kanbanOf("sketches");
+  check(addedAtOnce && (await page.locator(".menu").count()) === 0, "chosen, the suggestion's page shows at once (its folder's name, quiet), then it's a project, its board, the menu closed", addedAtOnce);
   /** Its Kanban, to start a task in a new worktree. */
   const newWorktree = async () => {
     await projectRow("sketches").hover();
@@ -467,7 +474,7 @@ const threads = () =>
   const sketch = threads().find((t) => t.title === view);
   check(
     sketch?.worktreePath === EMPTY && sketch.worktreeLabel === "main" && worktreesOf(EMPTY) === 1,
-    "New worktree in a folder with no commits: the chat works in the folder itself, with no worktree made",
+    "a new worktree's chat in a folder with no commits works in the folder itself, with no worktree made",
     sketch && { worktreePath: sketch.worktreePath, label: sketch.worktreeLabel, worktrees: worktreesOf(EMPTY) },
   );
   const readReply = await page.locator(".messages-inner > .reply").last().textContent();
@@ -495,7 +502,7 @@ const threads = () =>
     await openByHand(page);
     await page.click('.side-new-option:has-text("Changes")');
   } else await changesTab.locator(".side-tab-main").click();
-  // The body of the half its Changes tab is in (the column's split, its board in the other).
+  // The body of the half its Changes tab is in (the column's, or its half's if it's split).
   const changesPlace = await changesTab.evaluate((el) => el.closest(".side-tabs").dataset.place);
   const listed = await page.locator(`.side-body[data-place="${changesPlace}"]`, { hasText: "notes.txt" }).waitFor({ timeout: 10000 }).then(() => true, () => false);
   check(
@@ -597,6 +604,29 @@ const threads = () =>
   await projectRow("plain-notes").waitFor({ timeout: 5000 }).catch(() => {});
   const plainAdded = { row: await projectRow("plain-notes").count(), saved: readJson("projects.json").some((p) => p.path === plainFolder) };
   check(plainAdded.row === 1 && plainAdded.saved, "Existing folder: the system's folder picker; the folder picked (one with no repository too) a project at once", plainAdded);
+  // ---- No project's board: New project from its box's project picker (Local, named in the sidebar): its page at once, its
+  // name over it, quiet, then its board, what was typed in No project's box going with it
+  await projectRow("No project").locator(".row-main").click();
+  await kanbanOf("No project");
+  await page.fill(".kanban .composer textarea", "Draw the logo");
+  await projectPicker.click();
+  await page.getByRole("menuitem", { name: "New project" }).hover();
+  await page.getByRole("menuitem", { name: "Local" }).click();
+  const naming = page.locator(".tree .row-input");
+  await naming.waitFor({ timeout: 5000 });
+  await naming.fill("Logo");
+  await naming.press("Enter");
+  const madeAtOnce = await page.waitForFunction(() => document.querySelector(".page-pending .bar-title")?.textContent === "Logo", null, { polling: "raf", timeout: 3000 }).then(() => true, () => false);
+  await kanbanOf("Logo");
+  const madeFrom = { typed: await page.locator(".kanban .composer textarea").inputValue(), selected: await selected("Logo") };
+  await projectRow("No project").locator(".row-main").click();
+  await kanbanOf("No project");
+  const leftThere = await page.locator(".kanban .composer textarea").inputValue();
+  check(
+    madeAtOnce && same(madeFrom, { typed: "Draw the logo", selected: true }) && leftThere === "",
+    "a project made from No project's box: its page at once, then its board, what was typed going with it (No project's box empty)",
+    { madeAtOnce, madeFrom, leftThere },
+  );
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

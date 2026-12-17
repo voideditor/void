@@ -11,8 +11,9 @@
 // - Linux: for the chip of the machine this runs on, node-pty compiled for it as it installed (it brings no Linux builds).
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
-// Each chip's Claude Code, where electron-builder.yml takes the app's own from.
+// Each chip's Claude Code and Codex, where electron-builder.yml takes the app's own from.
 import "./claude-code.mjs";
+import "./codex.mjs";
 
 const platform = { darwin: "--mac", win32: "--win", linux: "--linux" }[process.platform];
 if (!platform) throw new Error(`Void isn't built for ${process.platform}.`);

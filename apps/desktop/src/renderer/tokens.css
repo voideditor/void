@@ -7,13 +7,15 @@
   color-scheme: light dark;
 
   /* Colors, neutral: warm grays, and an accent that's the text's own color, so only what means something is in color. The
-     page and the sidebar; what floats over the page (--input) and blocks in it (--bubble); pointed at and chosen; lines;
+     page and the sidebar; what floats over the page (--input), blocks in it (--bubble) and what sits on a block (--raised, a
+     step lighter than it, so nothing in a block is a hole in it); pointed at and chosen; lines;
      text, secondary and hints; then the colors that mean something. */
   --bg: #ffffff;
   --sidebar: #f6f5f3;
   --hover: rgb(0 0 0 / 0.045);
   --selected: rgb(0 0 0 / 0.08);
-  /* Over a row that's just moved, fading away (docs/design.md, Moved rows): a soft blue (--unread's), not a hover's gray. */
+  /* What the eye's sent to, fading away: a row that's just moved, what a link points at (docs/design.md, Moved rows; Lit): a soft
+     blue (--unread's), not a hover's gray. */
   --flash: rgb(9 105 218 / 0.14);
   --text: #1b1a18;
   --muted: #6f6962;
@@ -23,6 +25,7 @@
   /* Something raised on a card (the ship diagram's boxes): on a light page the card's own white, lifted by its outline. */
   --raised: var(--input);
   --bubble: #f2f0ec;
+  --raised: #ffffff;
   --accent: #1b1a18;
   --on-accent: #ffffff;
   --danger: #b42318;
@@ -121,6 +124,10 @@
   --shadow-md: 0 8px 24px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.06);
   --shadow-lg: 0 24px 64px rgb(0 0 0 / 0.22);
 
+  /* Dimmed: what's not (or no longer) in a chat's conversation, still to read: a message waiting to be steered in, what an edit
+     takes away. */
+  --dimmed: 0.5;
+
   font-family: var(--ui-font);
   font-size: var(--text-md);
   /* One line of text centered in a row: with Chromium's whole-pixel leading, 1.45 puts its lowercase letters on the row's
@@ -143,6 +150,8 @@
     /* On a dark page a step lighter than the card: dark surfaces lift by getting lighter. */
     --raised: color-mix(in srgb, var(--input), #fff 5%);
     --bubble: #2a2826;
+    /* --bubble with --hover over it. */
+    --raised: #353331;
     --accent: #efede9;
     --on-accent: #191817;
     --danger: #f97066;
@@ -186,8 +195,8 @@
 }
 
 /* Syntax colors, by CodeMirror's token classes (tok-…): GitHub's, light and dark. The Files tab's
-   editor and the diffs in Changes and pull requests use them alike. */
-:is(.code-editor, .changes) {
+   editor, the diffs in Changes and pull requests, and a reply's code blocks use them alike. */
+:is(.code-editor, .changes, .code-block) {
   --tok-keyword: #cf222e;
   --tok-string: #0a3069;
   --tok-string2: #116329;
@@ -200,7 +209,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :is(.code-editor, .changes) {
+  :is(.code-editor, .changes, .code-block) {
     --tok-keyword: #ff7b72;
     --tok-string: #a5d6ff;
     --tok-string2: #7ee787;
@@ -213,66 +222,66 @@
   }
 }
 
-:is(.code-editor, .changes) .tok-keyword {
+:is(.code-editor, .changes, .code-block) .tok-keyword {
   color: var(--tok-keyword);
 }
 
-:is(.code-editor, .changes) .tok-string,
-:is(.code-editor, .changes) .tok-url,
-:is(.code-editor, .changes) .tok-link {
+:is(.code-editor, .changes, .code-block) .tok-string,
+:is(.code-editor, .changes, .code-block) .tok-url,
+:is(.code-editor, .changes, .code-block) .tok-link {
   color: var(--tok-string);
 }
 
-:is(.code-editor, .changes) .tok-string2 {
+:is(.code-editor, .changes, .code-block) .tok-string2 {
   color: var(--tok-string2);
 }
 
-:is(.code-editor, .changes) .tok-number,
-:is(.code-editor, .changes) .tok-bool,
-:is(.code-editor, .changes) .tok-atom,
-:is(.code-editor, .changes) .tok-literal {
+:is(.code-editor, .changes, .code-block) .tok-number,
+:is(.code-editor, .changes, .code-block) .tok-bool,
+:is(.code-editor, .changes, .code-block) .tok-atom,
+:is(.code-editor, .changes, .code-block) .tok-literal {
   color: var(--tok-number);
 }
 
-:is(.code-editor, .changes) .tok-comment {
+:is(.code-editor, .changes, .code-block) .tok-comment {
   color: var(--tok-comment);
   font-style: italic;
 }
 
-:is(.code-editor, .changes) .tok-typeName,
-:is(.code-editor, .changes) .tok-className,
-:is(.code-editor, .changes) .tok-namespace {
+:is(.code-editor, .changes, .code-block) .tok-typeName,
+:is(.code-editor, .changes, .code-block) .tok-className,
+:is(.code-editor, .changes, .code-block) .tok-namespace {
   color: var(--tok-type);
 }
 
-:is(.code-editor, .changes) .tok-definition,
-:is(.code-editor, .changes) .tok-macroName {
+:is(.code-editor, .changes, .code-block) .tok-definition,
+:is(.code-editor, .changes, .code-block) .tok-macroName {
   color: var(--tok-definition);
 }
 
-:is(.code-editor, .changes) .tok-propertyName {
+:is(.code-editor, .changes, .code-block) .tok-propertyName {
   color: var(--tok-property);
 }
 
-:is(.code-editor, .changes) .tok-meta {
+:is(.code-editor, .changes, .code-block) .tok-meta {
   color: var(--tok-meta);
 }
 
-:is(.code-editor, .changes) .tok-heading,
-:is(.code-editor, .changes) .tok-strong {
+:is(.code-editor, .changes, .code-block) .tok-heading,
+:is(.code-editor, .changes, .code-block) .tok-strong {
   font-weight: 600;
 }
 
-:is(.code-editor, .changes) .tok-emphasis {
+:is(.code-editor, .changes, .code-block) .tok-emphasis {
   font-style: italic;
 }
 
-:is(.code-editor, .changes) .tok-inserted {
+:is(.code-editor, .changes, .code-block) .tok-inserted {
   color: var(--added);
 }
 
-:is(.code-editor, .changes) .tok-deleted,
-:is(.code-editor, .changes) .tok-invalid {
+:is(.code-editor, .changes, .code-block) .tok-deleted,
+:is(.code-editor, .changes, .code-block) .tok-invalid {
   color: var(--removed);
 }
 
@@ -286,6 +295,7 @@
   --sidebar: #ece8f7;
   --input: #fdfcff;
   --bubble: #e9e5f5;
+  --raised: #fdfcff;
   --border: #ddd7ee;
   --hover: rgb(70 50 140 / 0.06);
   --selected: rgb(70 50 140 / 0.11);
@@ -297,6 +307,7 @@
     --sidebar: #16141f;
     --input: #25212f;
     --bubble: #2c2839;
+    --raised: #353045;
     --border: #342e44;
     --hover: rgb(200 180 255 / 0.06);
     --selected: rgb(200 180 255 / 0.11);

@@ -6,13 +6,12 @@ const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "tab-flash");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -97,14 +96,11 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
   await taskRow("Plan the store").click();
   // Its row is its first chat's, named for it; its others are its agents, a tab each over its chat (Claude Code's isn't one).
   await page.locator(".main-header .main-tab", { hasText: "Agent 2" }).waitFor({ timeout: 15000 });
-  // The column beside the chat starts shown, as each task's tab's does: a new tab (its board is the sidebar's). Each tab's
-  // is left as it starts, so the chat's as wide on each: these checks are about the chat.
-  await page.locator('.side .side-tab[data-side-tab="new"]').waitFor({ timeout: 5000 }).catch(() => {});
-  const column = await page.evaluate(() => {
-    const tabs = (place) => [...document.querySelectorAll(`.side .side-tabs[data-place="${place}"] .side-tab`)].map((t) => `${t.dataset.sideTab}${t.classList.contains("selected") ? "*" : ""}`).join(" ");
-    return { top: tabs("top"), low: tabs("low"), board: !!document.querySelector(".side .side-board"), choices: document.querySelectorAll('.side-body[data-place="top"] .side-new-option').length };
-  });
-  check(column.top === "new*" && column.low === "" && !column.board && column.choices > 0, "the chat's column starts shown: a new tab, no board in it (the sidebar has it)", column);
+  // The column beside the chat starts closed, as each chat's does, nothing beside the chat (no board panel). Each tab's are left
+  // as they start, so the chat's as wide on each: these checks are about the chat.
+  await page.locator(".thread-composer textarea").waitFor({ timeout: 5000 }).catch(() => {});
+  const column = await page.evaluate(() => ({ side: !!document.querySelector(".side"), board: document.querySelectorAll(".board-pane").length }));
+  check(!column.side && column.board === 0, "the chat's column starts closed, nothing beside the chat", column);
   await sleep(1500);
 
   // Each frame, what's shown, kept when it changes.

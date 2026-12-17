@@ -1,5 +1,5 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
-import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, ChatRole, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, Skill, SkillId, SortableKind, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
+import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, ChatRole, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, Skill, SkillId, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { WorkState } from "./kanban";
 import type { ShipMode, ShipSettings, TakenStep } from "./ship";
 import type { WorktreeMode } from "./worktreeMode";
@@ -11,6 +11,8 @@ import type { WorktreeMode } from "./worktreeMode";
 export interface Api {
   getState: () => Promise<AppState>;
   suggestProjects: () => Promise<Suggestion[]>;
+  /** A folder the user picks (the system's picker); null, none (canceled). */
+  pickFolder: () => Promise<string | null>;
   /** Adds the repo at `path`, or asks for a folder with none; `error` says why the folder can't be a project. */
   addProject: (path?: string) => Promise<{ state: AppState; projectId: string | null; error?: string }>;
   /** Takes the project out of the app; adding it again brings its chats back. */
@@ -95,13 +97,20 @@ export interface Api {
   addRepoReviewer: (reviewer: { projectId: string; name: string; instructions: string; runs: "local" | "pr" }) => Promise<AppState>;
   /** What it checks, its page's Instructions (a document, markdown), changed as it's written. */
   setRepoReviewerInstructions: (id: string, instructions: string) => Promise<AppState>;
-  /** Its reviews stay its tasks' (Past Reviews). */
+  /** Its reviews stay its tasks' (their Background tabs). */
   deleteRepoReviewer: (id: string) => Promise<AppState>;
-  /** A PR reviewer's review's chat, by its run, only to read (Past Reviews). */
+  /** Its name, as its row's Rename on the board leaves it (trimmed; empty, as it was). */
+  renameRepoReviewer: (id: string, name: string) => Promise<AppState>;
+  /** Its priority, as a task's is set (null, none). */
+  setRepoReviewerPriority: (id: string, priority: Priority | null) => Promise<AppState>;
+  /** A PR reviewer's review's chat, by its run, only to read (Past Reviews, its run's page). */
   reviewChat: (runId: string) => Promise<Message[]>;
-  /** Whether a PR review is canceled once its branch has a newer commit than the one it reviews (Settings › Configurations): on at first. */
+  /** Whether a PR review is canceled once its branch has a newer commit than the one it reviews (Settings › Toggles): on at first. */
   getCancelStaleReviews: () => Promise<boolean>;
   setCancelStaleReviews: (on: boolean) => Promise<boolean>;
+  /** Whether the computer's kept awake while an agent's at work (Settings › Toggles, main/caffeinate.ts): on at first. */
+  getCaffeinate: () => Promise<boolean>;
+  setCaffeinate: (on: boolean) => Promise<boolean>;
   setThreadModel: (threadId: string, model: string) => Promise<AppState>;
   /** The chat's own mode from now on; new chats start in the one picked last (setChatMode). */
   setThreadMode: (threadId: string, mode: ChatMode) => Promise<AppState>;
@@ -128,6 +137,15 @@ export interface Api {
   saveApiKey: (provider: string, key: string) => Promise<AiSettings>;
   providerChoices: () => Promise<ProviderChoice[]>;
   connectProvider: (id: string, method: ConnectMethod, values: Record<string, string>) => Promise<AiSettings>;
+  /**
+   * Connects a coding agent: at once if it's signed in on this computer already, else once its own sign-in's done, run by the
+   * app (in the browser, or in a terminal Settings shows: "provider:sign-in" says which). Rejects with an AbortError, cancelled.
+   */
+  signInProvider: (id: string) => Promise<AiSettings>;
+  cancelProviderSignIn: () => Promise<void>;
+  /** Keys typed in the sign-in's terminal, and its size. */
+  providerSignInInput: (data: string) => Promise<void>;
+  providerSignInResize: (cols: number, rows: number) => Promise<void>;
   disconnectProvider: (id: string) => Promise<AiSettings>;
   setModel: (modelId: string) => Promise<AiSettings>;
   /** Starts a reply to the thread as saved, streamed as "ai:chunk". */
@@ -135,20 +153,36 @@ export interface Api {
   stopReply: (threadId: string) => Promise<void>;
   /** A chat's background agent's steps or background command's output so far, for its tab (docs/design.md, A run); null once it's gone (the app restarted since). */
   taskLog: (threadId: string, id: string) => Promise<WorkLog | null>;
-  /** Stops a chat's background agent or background command, as task_stop does: the user's Stop, which its agent isn't told of. */
+  /** Stops a chat's background agent or background command, as stop_background does: the user's Stop, which its agent isn't told of. */
   stopTask: (threadId: string, id: string) => Promise<void>;
   /** The user's /compact: the chat's summary saved as a message, which later replies go on from. */
   compactChat: (threadId: string) => Promise<Message>;
+  /** Whether the chat's worktree's files are other than when the user's message was sent: if so, an edit asks whether to put them back. */
+  editChanged: (threadId: string, messageId: string) => Promise<boolean>;
+  /**
+   * The chat rewound to before the user's message, and it sent again as `edited`: its words, and its files where given (data URLs
+   * only), else those it was sent with; the worktree's files put back as they were then if `files`; its reply's asked for.
+   */
+  editMessage: (threadId: string, messageId: string, edited: { text: string; files?: FileUIPart[] }, files: boolean) => Promise<AppState>;
+  /** The chat the edit made from the message replaced, back as it was, and its files too if the edit put them back. */
+  undoEdit: (threadId: string, messageId: string) => Promise<AppState>;
   /** Turning it on allows the tool calls waiting. */
   setAutoApprove: (on: boolean) => Promise<AiSettings>;
   setEffort: (model: string, effort: Effort) => Promise<AiSettings>;
   /** Turns a model's fast mode on or off (`ModelOption.fast`). */
   setFast: (model: string, on: boolean) => Promise<AiSettings>;
   setChatMode: (mode: ChatMode) => Promise<AiSettings>;
-  /** Whether new chats of `role` (Swarm Managers, agents or reviewers) start in Spec mode. */
+  /** Whether new chats of `role` (Swarm Managers or agents) start in Spec mode. */
   setStartInSpec: (role: ChatRole, on: boolean) => Promise<AiSettings>;
-  /** Spec mode: an item, more text on one, or an action ("[text 3] …", "[revoke 3]", "[done 3]"); the agent gets it as soon as it can. */
+  /**
+   * Spec mode: an item, more text on one, or an action ("[text 3] …", "[revoke 3]", "[done 3]"); the agent gets it as soon as it
+   * can. A chat's message while its reply goes: one of its steers (`Thread.steers`), till the reply takes it in.
+   */
   sendSpec: (threadId: string, text: string, files: FileUIPart[]) => Promise<AppState>;
+  /** A steer taken back, unless the reply's taken it in meanwhile: it (`steer`, to put back in the input box), or null. */
+  unsteer: (threadId: string, id: string) => Promise<{ state: AppState; steer: Steer | null }>;
+  /** The chat's steers put in the order of `ids`. */
+  moveSteers: (threadId: string, ids: string[]) => Promise<AppState>;
   /** Answers a tool call waiting (`AppState.requests`); null skips it. */
   answerRequest: (id: string, answer: RequestAnswer) => Promise<void>;
   /** The names (never the values) of the environment variables given to a project's agents. */
@@ -325,6 +359,10 @@ export interface Events {
   "app:command": [command: AppCommand, inBrowser: boolean];
   /** The one-time code to enter on GitHub's page, while signing in. */
   "github:code": [code: string, url: string];
+  /** How a coding agent's sign-in goes on (signInProvider): in the browser, or in a terminal shown in Settings. */
+  "provider:sign-in": [id: string, way: SignInWay];
+  /** What the sign-in's terminal shows. */
+  "provider:sign-in-data": [data: string];
   "plugins:changed": [];
   "cloud:task-changed": [taskId: string];
   /** A PR reviewer's run started or ended, or a bot changed. */
@@ -334,6 +372,10 @@ export interface Events {
 /** What the preload script gives the page (`window.bridge`): calls by name (from which page), and events. */
 export interface Bridge {
   platform: string;
+  /** The home folder, shown as ~ in a path. */
+  home: string;
+  /** Where a file given to the page (dropped, say) is on disk; "" for one that isn't (made in the page, dragged from a page). */
+  pathOf: (file: File) => string;
   invoke: (method: string, args: unknown[], page: string) => Promise<unknown>;
   on: <E extends keyof Events>(event: E, listener: (...args: Events[E]) => void) => () => void;
 }

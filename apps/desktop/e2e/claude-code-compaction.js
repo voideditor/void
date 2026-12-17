@@ -12,12 +12,11 @@
 // Usage: node e2e/claude-code-compaction.js   (after a build)
 const http = require("node:http");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const { createRequire } = require("node:module");
 
 const APP = path.join(__dirname, "..");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "claude-code-compaction");
 const HOME = path.join(WORK, "home");
 const CWD = path.join(WORK, "project");

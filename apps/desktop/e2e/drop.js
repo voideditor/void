@@ -1,18 +1,19 @@
-// Files dropped anywhere on the shown chat go into its reply box and are sent with the message:
-// text (whatever its type says) as text, images and PDFs as they are; anything else is turned away.
-// Text dragged into the reply box still drops in.
+// Files dropped anywhere on the window go to the box they're for (here, the shown chat's reply box, or the new task's) and are
+// sent with the message: text (whatever its type says) as text, images and PDFs as they are; anything else is turned away.
+// Each shows as a card (an image, itself alone); a text file opens in the Files tab, an image over the window. Text dragged
+// into the reply box still drops in. attachments.js checks which box they go to, edit boxes, the image viewer, and more.
 // Usage: node e2e/drop.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
+const { savedChats } = require("./lib/saved");
 const WORK = path.join(TMP, "drop");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -50,8 +51,7 @@ const DOT = { name: "dot.png", type: "image/png", base64: PNG };
 const BINARY = { name: "data.bin", type: "application/octet-stream", bytes: [0x7f, 0x45, 0x4c, 0x46, 0x00, 0x01, 0xff, 0xfe] };
 const NOTES = { name: "notes.txt", type: "text/plain", text: "remember the cart" };
 const PLAN = { name: "plan.md", type: "", text: "# Plan\n\n- shelves\n" };
-const savedThreads = () =>
-  fs.readdirSync(path.join(DATA, "threads")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
+const savedThreads = () => savedChats(DATA);
 const decoded = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64").toString("utf8");
 const partsOf = (message) =>
   (message.parts ?? []).map((p) => (p.type === "file" ? `${p.type} ${p.mediaType} ${p.filename}` : `${p.type} ${p.text}`));
@@ -106,12 +106,12 @@ const partsOf = (message) =>
       { selector, files, types },
     );
   const drop = (selector, files) => drag(selector, files, ["dragenter", "dragover", "drop"]);
-  /** The reply box's file chips under `scope`, once there are `n`. */
+  /** The reply box's file cards under `scope`, once there are `n`: their names (an image's card shows none: its own). */
   const chips = async (scope, n) => {
     await page
-      .waitForFunction(({ scope, n }) => document.querySelectorAll(`${scope} .composer-files .file-chip`).length === n, { scope, n }, { timeout: 5000 })
+      .waitForFunction(({ scope, n }) => document.querySelectorAll(`${scope} .composer-files .file-card`).length === n, { scope, n }, { timeout: 5000 })
       .catch(() => {});
-    return page.locator(`${scope} .composer-files .file-chip-name`).allTextContents();
+    return page.locator(`${scope} .composer-files .file-card`).evaluateAll((cards) => cards.map((c) => c.dataset.name));
   };
   const dropping = (scope) => page.locator(`${scope} .composer-box.dropping`).count();
   /** What the input box says went wrong, in its popup ("Couldn’t send"; docs/design.md, Error popup): once there are `n`, their words. */
@@ -169,23 +169,22 @@ const partsOf = (message) =>
   const cancelled = await drop(".thread .messages", [TS, DOT, BINARY]);
   check(cancelled.every(Boolean), "chat: a file drop is taken, so nothing else opens it", cancelled);
   check(same(await chips(".thread", 2), ["total.ts", "dot.png"]), "chat: text and images are attached, other files not", await chips(".thread", 2));
-  // An image shows a small preview over its chip; other files don't.
-  const previews = await page.locator(".thread .composer-files .file-preview").evaluateAll((imgs) =>
-    imgs.map((img) => {
-      const chip = img.parentElement.querySelector(".file-chip").getBoundingClientRect();
-      const box = img.getBoundingClientRect();
-      return { src: img.getAttribute("src").slice(0, 22), height: Math.round(box.height), above: box.bottom <= chip.top + 1, name: img.parentElement.querySelector(".file-chip-name").textContent };
-    }),
+  // An image is a card of itself alone, nothing of its name or where it's from; a text file's card, its name over Local file
+  // here: made in the page, as one dragged from a page is, it wasn't on disk, so where it came from isn't known
+  // (attachments.js checks files that were).
+  const cards = await page.locator(".thread .composer-files .file-card").evaluateAll((els) =>
+    els.map((el) => ({ name: el.dataset.name, image: el.classList.contains("image"), words: el.innerText.trim(), src: el.querySelector("img")?.getAttribute("src").slice(0, 22) ?? null, height: Math.round(el.getBoundingClientRect().height) })),
   );
   check(
-    previews.length === 1 && previews[0].name === "dot.png" && previews[0].src === "data:image/png;base64," && previews[0].above && previews[0].height <= 60,
-    "chat: an attached image shows a tiny preview above its name and ×; a text file doesn't",
-    previews,
+    same(cards, [{ name: "total.ts", image: false, words: "total.ts\nLocal file", src: null, height: 56 }, { name: "dot.png", image: true, words: "", src: "data:image/png;base64,", height: 56 }]),
+    "chat: an attached image is a card of itself alone; a text file's card has its name over Local file (on no disk), both 56 tall",
+    cards,
   );
   check(same(await errorText(1), [TURNED_AWAY]), "chat: a popup says what can be attached", await errorText(1));
   check((await dropping(".thread")) === 0, "chat: the mark goes after the drop");
   await shot("chat-attached");
-  await page.locator(".thread .composer-files .file-chip", { hasText: "dot.png" }).locator(".file-chip-remove").click();
+  await page.locator('.thread .composer-files .file-card[data-name="dot.png"]').hover();
+  await page.locator('.thread .composer-files .file-card[data-name="dot.png"] .file-card-remove').click();
   check(same(await chips(".thread", 1), ["total.ts"]), "chat: × takes a file off", await chips(".thread", 1));
   await drop(".thread .composer", [DOT]);
   check(same(await chips(".thread", 2), ["total.ts", "dot.png"]), "chat: dropping on the reply box itself attaches too", await chips(".thread", 2));
@@ -195,9 +194,9 @@ const partsOf = (message) =>
   await page.locator(".thread .composer textarea").press("Enter");
   const second = await replied(2);
   check(same(await chips(".thread", 0), []), "chat: sending takes the files off the reply box");
-  const sentChips = await page.locator(".thread .message-files").last().locator(".file-chip-name").allTextContents();
+  const sentChips = await page.locator(".thread .message .message-attachments").last().locator(".file-card").evaluateAll((cards) => cards.map((c) => c.dataset.name));
   check(same(sentChips, ["total.ts", "dot.png"]), "chat: the message shows its files", sentChips);
-  check((await page.locator(".thread .message-files").last().locator(".file-preview").count()) === 1, "chat: and the sent image keeps its preview");
+  check((await page.locator(".thread .message .message-attachments").last().locator(".file-card.image img").count()) === 1, "chat: and the sent image shows as itself");
   check(second.includes("export const total = 42;"), "chat: the model gets the .ts file as text", second.slice(0, 400));
   let thread = savedThreads().find((t) => t.id === created?.id);
   let message = thread?.messages.findLast((m) => m.role === "user");
@@ -211,9 +210,9 @@ const partsOf = (message) =>
   await shot("chat-sent");
 
   // Clicking an attachment opens it in the Files tab beside the chat, read-only.
-  const sent = page.locator(".thread .message-files").last();
+  const sent = page.locator(".thread .message .message-attachments").last();
   const fileTabs = () => page.locator(".file-tab").evaluateAll((els) => els.map((el) => `${el.querySelector(".label").textContent}${el.classList.contains("selected") ? " *" : ""}`));
-  await sent.locator(".file-chip", { hasText: "total.ts" }).locator(".file-chip-open").click();
+  await sent.locator('.file-card[data-name="total.ts"] .file-card-open').click();
   const editor = page.locator(".side .code-editor .cm-content");
   await editor.waitFor({ timeout: 10000 });
   // The column's own tabs are its top half's (under them, split, the new tab its task's column starts with).
@@ -229,16 +228,19 @@ const partsOf = (message) =>
     .waitFor({ timeout: 5000 })
     .then(() => true, () => false);
   check(colored, "chat: with its language's syntax colored");
-  await sent.locator(".file-preview").click();
-  await page.locator(".side .file-image img").waitFor({ timeout: 5000 });
+  await sent.locator('.file-card[data-name="dot.png"] .file-card-open').click();
+  const viewer = page.locator(".image-viewer-image");
+  await viewer.waitFor({ timeout: 5000 });
   check(
-    same(await fileTabs(), ["total.ts", "dot.png *"]) && (await page.locator(".side .file-image img").getAttribute("src")) === `data:image/png;base64,${PNG}`,
-    "chat: an image opens as itself, in a tab beside it",
+    (await viewer.getAttribute("src")) === `data:image/png;base64,${PNG}` && same(await fileTabs(), ["total.ts *"]),
+    "chat: an image opens over the window, as itself, not in a tab",
     await fileTabs(),
   );
-  await sent.locator(".file-chip", { hasText: "total.ts" }).locator(".file-chip-open").click();
+  await page.keyboard.press("Escape");
+  await viewer.waitFor({ state: "detached", timeout: 5000 });
+  await sent.locator('.file-card[data-name="total.ts"] .file-card-open').click();
   await editor.waitFor({ timeout: 5000 });
-  check(same(await fileTabs(), ["total.ts *", "dot.png"]), "chat: clicking one again shows its tab", await fileTabs());
+  check(same(await fileTabs(), ["total.ts *"]), "chat: clicking one again shows its tab", await fileTabs());
   await shot("attachment-open");
 
   // A file alone can be sent.

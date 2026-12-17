@@ -7,14 +7,13 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "prs");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
 const HOME = path.join(WORK, "home");
@@ -239,7 +238,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     while (Date.now() < end) {
       got = await fn();
       if (got) return got;
-      await sleep(100);
+      await sleep(25);
     }
     return got;
   };
@@ -328,7 +327,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     .waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Port from env" && !document.querySelector(".new-chat"), null, { timeout: 5000 })
     .then(() => true, () => false);
   check(featureShown, "the task's row on the Kanban opens its chat");
-  // Its column starts with its changes (its branch has some), in its new tab's place: its changes are the column, as these checks have it.
+  // Its column, hidden at first, opens on its changes (its branch has some): they're the column, as these checks have it.
   await page.locator('.side .side-tab[data-side-tab="changes"]').waitFor({ timeout: 10000 });
   await pastPrs();
   await until(async () => (await pastRows.count()) > 0);
@@ -344,13 +343,21 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await shot("light-past-prs");
   await pastRows.first().click();
 
-  // ---- clicking one opens it beside the chat
+  // ---- clicking one opens it beside the chat (once it's read, so it shows whole)
+  await until(async () => JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7"]), 3000);
   check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7"]) && (await shownSideTab()) === "PR 7", "beside it, after the Changes tab, a tab for the pull request, in front", await sideTabs());
   await page.locator(".pr-title").waitFor();
   check((await page.locator(".pr-title").innerText()).startsWith("Read the port from the environment") && (await page.locator(".pr-number").innerText()) === "#7", "it shows the pull request's title and number");
   check((await page.locator(".pr-state").innerText()) === "Open", "that it's open", await page.locator(".pr-state").innerText());
   check((await page.locator(".pr-branches").innerText()).includes("feature → main"), "its branches", await page.locator(".pr-branches").innerText());
-  check((await page.locator(".pr-github").getAttribute("href")) === "https://github.com/acme/demo/pull/7", "and links to it on GitHub");
+  // Its link, pointed at: View on GitHub, a command that can't be read as its state (Open, beside it).
+  await page.locator(".pr-github").hover();
+  const githubTip = await until(async () => {
+    const tips = await page.locator(".tooltip").allInnerTexts();
+    return tips.length === 1 && tips[0];
+  }, 3000);
+  check((await page.locator(".pr-github").getAttribute("href")) === "https://github.com/acme/demo/pull/7" && githubTip === "View on GitHub", "and links to it on GitHub, its tooltip View on GitHub", githubTip);
+  await page.locator(".pr-title").hover();
   const files = await page.locator(".pr-files .changed-file-toggle").evaluateAll((els) => els.map((el) => [el.querySelector(".changed-file-name").textContent, el.querySelector(".changed-file-folder")?.textContent ?? ""]));
   check(JSON.stringify(files) === JSON.stringify([["app.ts", "src"], ["README.md", ""]]), "Files changed shows first, file by file: each one's name, then its folder", files);
   check((await page.locator(".pr-tab", { hasText: "Files changed" }).innerText()).includes("2"), "with their count on its tab");
@@ -407,10 +414,49 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     next,
   );
 
-  // ---- a comment on a line stays pending, as the files' review bar then says
-  await rowOf('const host = "localhost"').locator("td.diff-gutter").nth(1).click();
+  // ---- a line pointed at anywhere along it: a + at its gutter's end (docs/design.md, Add a comment), in a lane of its own
+  // (clear of its number and its code), on no other line; clicked, a comment box under the line
+  const host = 'const host = "localhost"';
+  await rowOf(host).locator("td.diff-code").hover({ position: { x: 200, y: 9 } });
+  const plus = await rowOf(host).evaluate((tr) => {
+    const cell = tr.querySelectorAll("td.diff-gutter")[1];
+    const style = getComputedStyle(cell, "::before");
+    const box = cell.getBoundingClientRect();
+    const textOf = (el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getBoundingClientRect();
+    };
+    const left = box.right - parseFloat(style.right) - parseFloat(style.width);
+    const others = [...document.querySelectorAll(".pr-files tr.diff-line")].filter((row) => row !== tr && getComputedStyle(row.querySelectorAll("td.diff-gutter")[1], "::before").content !== "none").length;
+    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+    const probe = Object.assign(document.createElement("i"), { style: `color: ${accent}` });
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return {
+      shown: style.content !== "none",
+      size: [style.width, style.height],
+      accent: style.backgroundColor === color,
+      corner: style.borderRadius,
+      clear: Math.round(left - textOf(cell).right) >= 4 && Math.round(textOf(tr.querySelector("td.diff-code")).left - (left + parseFloat(style.width))) >= 4,
+      within: parseFloat(style.top) >= 0 && parseFloat(style.top) + parseFloat(style.height) <= box.height,
+      cursor: getComputedStyle(cell).cursor,
+      others,
+      at: { x: Math.round(left + parseFloat(style.width) / 2), y: Math.round(box.top + parseFloat(style.top) + parseFloat(style.height) / 2) },
+    };
+  });
+  check(
+    plus.shown && same(plus.size, ["16px", "16px"]) && plus.accent && plus.corner === "4px" && plus.clear && plus.within && plus.cursor === "pointer" && plus.others === 0,
+    "a line pointed at shows a + at its gutter's end (16 square, the accent, 4's corners), clear of its number and its code, on it alone; its numbers show the pointing hand",
+    plus,
+  );
+  await page.mouse.move(plus.at.x, plus.at.y);
+  await page.mouse.click(plus.at.x, plus.at.y);
   await page.locator(".pr-comment-editor textarea").waitFor();
-  check((await widgetAfter('const host = "localhost"'))?.includes("Add comment"), "clicking a line's number opens a comment box under it");
+  check((await widgetAfter(host))?.includes("Add comment"), "clicking the + opens a comment box under its line");
+
+  // ---- a comment on a line stays pending, as the files' review bar then says
   // As tall as its text, three lines at least, however wide the column beside the chat is made.
   {
     const tallness = () =>
@@ -444,6 +490,8 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   check(saved?.length === 1 && saved[0].path === "src/app.ts" && saved[0].line === 3 && saved[0].side === "RIGHT", "it's kept on this computer, on line 3 of the new file", saved);
   check(!ghCalls().some((c) => c.args.includes("POST")), "and nothing is posted yet");
   check((await page.locator(".pr-review-bar").innerText()).includes("1 pending comment"), "the files say one comment is pending, with Submit review");
+  const reviewBarFill = await page.locator(".pr-review-bar").evaluate((el) => getComputedStyle(el).backgroundColor);
+  check(reviewBarFill === "rgba(0, 0, 0, 0)", "its bar on the page, as the Changes pane's is, no gray strip of its own", reviewBarFill);
   await shot("light-pr-pending");
 
   // A comment on a removed line is on its old side.
@@ -505,6 +553,15 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   const said = (message) => message?.text.replace(/^\[text \d+\] /, "");
   check(sent?.role === "user" && said(sent) === "Merge PR #7" && (threads().find((t) => t.id === chat.id)?.mode ?? "legacy") === "legacy", "Merge PR sends the agent a message in the shown chat, which shows; the chat stays a conversation", sent);
   check(attached(sent, "merge-pr.md") === "Push any commits GitHub doesn't have yet with git, then merge the pull request with gh.\n", "with the Merge PR skill as a file", sent?.parts);
+  const skillCard = page.locator('.messages:not([hidden]) .message-attachments .file-card[data-name="merge-pr.md"]').last();
+  await skillCard.waitFor({ timeout: 5000 }).catch(() => {});
+  const skillWords = (await skillCard.count()) === 1 ? (await skillCard.innerText()).trim() : null;
+  check(
+    sent?.parts?.find((p) => p.filename === "merge-pr.md")?.from === "Settings › Skills" && skillWords === "merge-pr.md\nSettings › Skills",
+    "its card says where the skill came from: Settings › Skills (no MD)",
+    { skillWords, parts: sent?.parts?.map((p) => ({ ...p, url: p.url?.slice(0, 30) })) },
+  );
+  await shot("merge-pr-skill");
   const replied = await until(() => threads().find((t) => t.id === chat.id)?.messages.at(-1)?.text?.includes("(mock) got:"), 10000);
   check(!!replied, "and its reply comes");
 
@@ -574,8 +631,15 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     "clicking a tab shows it: Changes again, all the worktree's changes shown",
     await sideTabs(),
   );
+  // Changes' lines take no comment: pointed at, no + (Add a comment).
+  const changedLine = page.locator(".side .review .changes tr.diff-line").first();
+  await changedLine.locator("td.diff-code").hover();
+  check(
+    (await changedLine.evaluate((tr) => getComputedStyle(tr.querySelectorAll("td.diff-gutter")[1], "::before").content)) === "none",
+    "a line in Changes, pointed at, has no + (its lines take no comments)",
+  );
   const headerButtons = await page.locator(".panel-toggles button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-  check(JSON.stringify(headerButtons) === '["Side panel"]', "the header has the side panel's button only: no Terminal, Changes or Browser", headerButtons);
+  check(JSON.stringify(headerButtons) === '["Side panel"]', "the header has the side panel's button only (no board panel's): no Terminal, Changes or Browser", headerButtons);
   const togglesBox = () => page.locator(".panel-toggles").evaluate((el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; });
   // The bar under the title bar: from the title bar's bottom to the chat's header's.
   const bar = await page.evaluate(() => ({ top: Math.round(document.querySelector(".page-title").getBoundingClientRect().bottom), bottom: Math.round(document.querySelector(".main-header").getBoundingClientRect().bottom) }));
@@ -599,6 +663,8 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await page.click('.side-tabs button[aria-label="New tab"]');
   await openByHand(page);
   await page.click('.side-new-option:has-text("PR")');
+  // It shows once its list is read (a moment more, the app's list forgotten as a reply ends), drawn whole.
+  await until(async () => (await shownSideTab()) === "PR");
   check((await shownSideTab()) === "PR", "PR opens a tab to choose one in");
   await page.locator(".pr-list-item").first().waitFor();
   const listed = await page.locator(".pr-list-item").allInnerTexts();
@@ -686,8 +752,8 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   // Its branch has no pull request yet: Changes' picker says so, under Pull requests.
   await pastPrs();
   await until(async () => (await pastRows.count()) === 1);
-  const none = { rows: await pastRows.allInnerTexts(), off: await pastRows.first().getAttribute("data-disabled") };
-  check(same(none.rows, ["No pull requests"]) && none.off !== null && (await pastCount()) === "0", "a branch without pull requests: Changes' picker says so, under Pull requests", none);
+  const none = { rows: await pastRows.allInnerTexts(), line: await pastRows.first().evaluate((el) => ({ role: el.getAttribute("role"), disabled: el.hasAttribute("data-disabled"), empty: el.classList.contains("empty"), opacity: getComputedStyle(el).opacity })) };
+  check(same(none.rows, ["No pull requests"]) && same(none.line, { role: null, disabled: false, empty: true, opacity: "1" }) && (await pastCount()) === "0", "a branch without pull requests: Changes' picker says so under Pull requests, in an entry's place but no entry (Empty: not disabled, not faded)", none);
   await page.keyboard.press("Escape");
 
   // Reset in Settings: the built-in one again.

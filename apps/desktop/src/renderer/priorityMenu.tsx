@@ -1,4 +1,4 @@
-import { NO_PROJECT, PRIORITIES, type AppState, type Priority, type Recurring, type Schedule, type Thread } from "../shared/types";
+import { NO_PROJECT, PRIORITIES, type AppState, type Priority, type Recurring, type RepoReviewer, type Schedule, type Thread } from "../shared/types";
 import { api } from "./api";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { removeRecurring, updateState } from "./queries";
@@ -19,10 +19,26 @@ function setPriority(threadId: string, priority: Priority | null) {
   ).catch((err: unknown) => showError("Couldn’t set the priority", err));
 }
 
+function setBotPriority(id: string, priority: Priority | null) {
+  const set = (r: RepoReviewer): RepoReviewer => {
+    const { priority: _, ...rest } = r;
+    return priority ? { ...rest, priority } : rest;
+  };
+  void updateState(
+    () => api.setRepoReviewerPriority(id, priority),
+    (s) => ({ ...s, repoReviewers: s.repoReviewers.map((r) => (r.id === id ? set(r) : r)) }),
+  ).catch((err: unknown) => showError("Couldn’t set the priority", err));
+}
+
+/** Each priority, the one picked checked; picked, `set`. Linear's keys: 0 none, 1 urgent to 4 low. */
+const priorityEntries = (picked: Priority | null, set: (priority: Priority | null) => void): MenuEntry[] =>
+  [null, ...PRIORITIES].map((p, i) => ({ label: p ? PRIORITY_LABEL[p] : "No priority", key: String(i), icon: <PriorityIcon priority={p ?? undefined} />, checked: picked === p, run: () => set(p) }));
+
 /** A task's priority menu, as its row and its title bar have it: each priority, its own checked; picked, set at once, then saved. */
-export const priorityMenu = (chat: Thread): MenuEntry[] =>
-  // Linear's keys: 0 none, 1 urgent to 4 low.
-  [null, ...PRIORITIES].map((p, i) => ({ label: p ? PRIORITY_LABEL[p] : "No priority", key: String(i), icon: <PriorityIcon priority={p ?? undefined} />, checked: (chat.priority ?? null) === p, run: () => setPriority(chat.id, p) }));
+export const priorityMenu = (chat: Thread): MenuEntry[] => priorityEntries(chat.priority ?? null, (p) => setPriority(chat.id, p));
+
+/** A bot's, as a task's is (its row on the board). */
+export const botPriorityMenu = (bot: RepoReviewer): MenuEntry[] => priorityEntries(bot.priority ?? null, (p) => setBotPriority(bot.id, p));
 
 /** Repeating on `schedule`, at once: its recurring task's schedule changed, or one made for it (a placeholder till it's saved). */
 function repeating(s: AppState, chat: Thread, schedule: Schedule): AppState {

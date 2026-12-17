@@ -1,6 +1,7 @@
 // A tour of the app, to look a design change over (docs/design.md): seeds a repository with worktrees, chats, tests and
 // changes, then opens each screen of the built app (hidden, --mock-ai, scratch data) and captures it, light and dark; then
-// the first run's Welcome screen, with nothing set up, once (it's always dark), and the Log in and Sign up forms it opens.
+// Settings › Team, signed in to the checks' stand-in for Void's cloud (teamScreens); then the first run's Welcome screen,
+// with nothing set up, once (it's always dark), and the Log in and Sign up forms it opens.
 // Usage: node scripts/tour.js <out-dir> [screen ...]   (all of them without names)
 const path = require("node:path");
 const fs = require("node:fs");
@@ -12,7 +13,8 @@ const { _electron: electron } = require("playwright-core");
 const ELECTRON = require("electron");
 const OUT = path.resolve(process.argv[2] ?? "tour-out");
 const ONLY = process.argv.slice(3);
-const WORK = path.join(fs.realpathSync(require("node:os").tmpdir()), "void-tour");
+// Its scratch repos and data where the checks' go (e2e/lib/scratch.js): this checkout's own, so two checkouts' tours don't share one.
+const WORK = path.join(require("../e2e/lib/scratch").TMP, "tour");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const MAIN = path.join(WORK, "shop");
@@ -79,19 +81,42 @@ const CHAT = randomUUID();
 const SPEC = randomUUID();
 // Its agent done since it was last shown: new to you, its row's blue dot.
 thread(CHAT, WT, "checkout-flow", "Add the checkout flow", { finishedAt: at + 60_000, seenAt: at });
-thread(SPEC, WT2, "fix-totals", "Fix totals", { mode: "spec" });
+// A spec as a chat: its first message's followups (a question its agent asked, the user's answer, what it told them), and a
+// question it asks about its second.
+let calls = 0;
+const said = (type, id, input, output = "Shown to the user.") => ({ type: `tool-${type}`, toolCallId: `call-${type}-${++calls}`, state: "output-available", input: { id, ...input }, output });
+thread(SPEC, WT2, "fix-totals", "Fix totals", {
+  mode: "spec",
+  messages: [
+    { id: randomUUID(), role: "user", text: "[text 1] Totals should round to cents, half up.", createdAt: at },
+    { id: randomUUID(), role: "user", text: "[text 2] Round refunds the same way", createdAt: at + 1 },
+    {
+      id: randomUUID(), role: "assistant", text: "", createdAt: at + 2, finished: true,
+      parts: [
+        said("item_status", 1, { status: "in_progress" }),
+        said("ask_user_options", 1, { questions: [{ question: "Should totals already saved round too?", header: "Saved", options: [{ label: "Only new ones" }, { label: "Round them all" }] }] }, { asked: true }),
+        said("ask_user_options", 2, { questions: [{ question: "How should refunds round?", header: "Refunds", options: [{ label: "Half up", description: "As totals do" }, { label: "Banker's", description: "Half to even" }] }] }, { asked: true }),
+      ],
+    },
+    { id: randomUUID(), role: "user", text: "[text 1] Should totals already saved round too? Only new ones", createdAt: at + 3 },
+    {
+      id: randomUUID(), role: "assistant", text: "", createdAt: at + 4, finished: true,
+      parts: [said("tell_user", 1, { text: "Totals round half up to cents now: **$10.005** is **$10.01**." }), said("item_status", 1, { status: "done" })],
+    },
+  ],
+});
 thread(randomUUID(), WT2, "fix-totals", "Round to cents", { createdAt: at + 5 });
 // A chat in no project, from before every chat was a project's: No project's row, and its Kanban.
 thread(randomUUID(), null, null, "Plan the launch", { projectId: null });
-// Shop's PR reviewers (its board's Bots, each opening a bot's page), the three every new project starts with; and their
-// reviews of the checkout's commit (Past Reviews; a bot's Runs): two passed it, Code quality failed it; each its chat (told
+// Shop's PR reviewers (its board's Bots, each opening a bot's page), three made for it; and their
+// reviews of the checkout's commit (its Running tab; a bot's Runs): two passed it, Code quality failed it; each its chat (told
 // the commit and its files, it read the changes), kept out of the app's chats, its worktree gone once it was done. Before
 // them, UI quality's of the checkout's first try, canceled as the commit came; and Code quality passed the totals' earlier
 // (commits since rebased away, so nothing's reviewed again while the tour runs).
 const BOTS = {
-  "Code quality": "Ensure tests exist (and relevant ones were run) to cover each change, and that the code is simple: no duplicated logic, dead code or needless complexity.",
-  "UI quality": "Ensure tests exist (and relevant ones were run) to check that every screen it changes looks right in light and dark: aligned, consistent with the app's style guide, nothing cut off or overlapping.",
-  Flash: "Ensure tests exist (and relevant ones were run) to show that nothing flashes, flickers or jumps as it loads: each screen it changes appears whole, at once, with nothing arriving late.",
+  "Code quality": "Check that tests cover each change, and that the code is simple: no duplicated logic, dead code or needless complexity.",
+  "UI quality": "Check that every screen it changes looks right in light and dark: aligned, consistent with the style guide, nothing cut off or overlapping.",
+  Flash: "Check that nothing flashes, flickers or jumps as it loads: each screen it changes appears whole, at once, with nothing arriving late.",
 };
 const BOT_IDS = Object.fromEntries(Object.keys(BOTS).map((name) => [name, randomUUID()]));
 fs.writeFileSync(path.join(DATA, "repo-reviewers.json"), JSON.stringify(Object.entries(BOTS).map(([name, instructions]) => ({ id: BOT_IDS[name], projectId: "p-shop", name, instructions, runs: { kind: "local" } }))));
@@ -213,6 +238,82 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   res.writeHead(404).end();
 });
 
+/**
+ * Settings › Team, signed in (to the checks' stand-in for Void's cloud, e2e/fakes/cloud.js), on a data folder of its own: a
+ * team it owns, its members, and one it was invited to; its name typed over (Edit); Add a member, the team's invite link lit
+ * (held on for the picture); New team's field, a name typed, and Create team. Then Invite people…, the team's settings in a
+ * dialog.
+ */
+async function teamScreens() {
+  const { fakeCloud } = require("../e2e/fakes/cloud");
+  const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const [ME, LEE, ACME, SIDE] = [id(1), id(2), id(100), id(101)];
+  const people = [["Sam Rivera", "samr"], ["Priya Shah", "priya"], ["Ana Lopez", null]].map(([name, login], i) => ({ id: id(10 + i), display_name: name, github_login: login }));
+  const cloud = await fakeCloud({
+    profiles: [{ id: ME, display_name: "Andrew", email: "me@example.com" }, { id: LEE, display_name: "Lee Park", github_login: "leep" }, ...people],
+    orgs: [{ id: ACME, name: "Acme" }, { id: SIDE, name: "Side project" }],
+    org_members: [{ org_id: ACME, user_id: ME, role: "owner" }, ...people.map((p) => ({ org_id: ACME, user_id: p.id, role: "member" })), { org_id: SIDE, user_id: LEE, role: "owner" }, { org_id: SIDE, user_id: ME, role: "member" }],
+  });
+  const data = path.join(WORK, "team");
+  fs.mkdirSync(path.join(data, "threads"), { recursive: true });
+  cloud.signIn(data, ME);
+  fs.writeFileSync(path.join(data, "team.json"), JSON.stringify({ current: ACME }));
+  const app = await electron.launch({
+    executablePath: ELECTRON,
+    args: [APP, "--hidden", "--mock-ai"],
+    env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: data, VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" },
+    timeout: 30000,
+  });
+  const page = await app.firstWindow();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1280, 800));
+  await page.waitForSelector(".team-switcher", { timeout: 20000 });
+  const shot = async (name) => {
+    if (ONLY.length && !ONLY.includes(name)) return;
+    for (const mode of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme: mode });
+      await app.evaluate(({ nativeTheme }, mode) => (nativeTheme.themeSource = mode), mode);
+      await sleep(350);
+      const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString("base64"));
+      fs.writeFileSync(path.join(OUT, `${name}-${mode}.png`), Buffer.from(png, "base64"));
+    }
+    console.log("shot", name);
+  };
+  await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
+  await page.locator(".settings-nav").getByRole("button", { name: "Team", exact: true }).click();
+  await page.waitForFunction(() => [...document.querySelectorAll(".team-settings .copy-field input")].every((el) => el.value.includes("/join/")) && document.querySelectorAll(".share-person").length > 4);
+  await page.mouse.move(0, 0);
+  await sleep(500);
+  await shot("settings-team");
+  const acme = page.locator(`.team-settings[data-team="${ACME}"]`);
+  await acme.getByRole("button", { name: "Edit" }).click();
+  await page.waitForFunction(() => document.activeElement?.matches(".setting-rename"));
+  await page.mouse.move(0, 0);
+  await shot("settings-team-rename");
+  await page.keyboard.press("Escape");
+  await acme.locator(".share-add .button").click();
+  await page.locator("[data-linked]").waitFor();
+  await page.mouse.move(0, 0);
+  // Its ring held on for the picture: it flashes three times, 2.4 s in all, and a shot's two schemes take longer.
+  await page.evaluate(() => document.querySelector("[data-linked]")?.getAnimations().forEach((a) => ((a.currentTime = 300), a.pause())));
+  await shot("settings-team-invite-lit");
+  await page.evaluate(() => document.querySelector("[data-linked]")?.getAnimations().forEach((a) => a.finish()));
+  await page.locator(".share-new .button").click();
+  await page.keyboard.type("Design");
+  await page.mouse.move(0, 0);
+  await shot("settings-team-new");
+  // Invite people… (the team switcher's): the team's settings in a dialog, Edit by its name.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.locator(".page.settings").waitFor({ state: "detached" });
+  await page.locator(".team-switcher").click();
+  await page.locator(".team-menu .menu-item", { hasText: "Invite people…" }).click();
+  await page.waitForFunction(() => document.querySelector(".alert.invite .copy-field input")?.value.includes("/join/"));
+  await page.mouse.move(0, 0);
+  await shot("invite-people");
+  await app.close();
+  cloud.close();
+}
+
 (async () => {
   await new Promise((r) => pluginServer.listen(0, "127.0.0.1", r));
   const pluginBase = `http://127.0.0.1:${pluginServer.address().port}`;
@@ -277,6 +378,8 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     for (const close of await page.locator('.side-tab[data-side-tab="running"] .side-tab-close').all()) await close.click();
     if (await page.locator(".side-body").count()) await page.locator('button[aria-label="Side panel"]').first().click();
   };
+  /** What a link lit (Lit), its ring held on for the picture: it flashes three times, 2.4 s in all, and a shot's two schemes take longer. */
+  const holdLit = () => page.evaluate(() => document.querySelector("[data-linked]")?.getAnimations().forEach((a) => ((a.currentTime = 300), a.pause())));
   /** The New tab's choices shown (all at once: nothing's folded). */
   const openByHand = async () => {
     await page.locator(".side-body .side-new-option").first().waitFor();
@@ -307,6 +410,33 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await shot("kanban-prs");
     await page.keyboard.press("Escape");
     await page.mouse.move(0, 400);
+  }
+  // The board right-clicked where it has nothing (under its groups): its own menu, New ›, what its box makes, Backlog item
+  // pointed at; picked, the box opened out (as ⇧↩ opens it) making that. Then Start again, folded, for the screens after.
+  if (!ONLY.length || ["kanban-new", "kanban-new-box"].some((name) => ONLY.includes(name))) {
+    const at = await page.evaluate(() => {
+      const scroll = document.querySelector(".kanban .kanban-scroll").getBoundingClientRect();
+      const tasks = document.querySelector(".kanban .kanban-tasks").getBoundingClientRect();
+      return scroll.bottom - tasks.bottom > 160 ? { x: tasks.left + tasks.width / 2, y: tasks.bottom + 24 } : { x: scroll.left + 8, y: scroll.top + scroll.height / 2 };
+    });
+    await page.mouse.click(at.x, at.y, { button: "right" });
+    await page.getByRole("menuitem", { name: "New", exact: true }).hover();
+    const backlog = page.getByRole("menuitem", { name: "Backlog item", exact: true });
+    await backlog.waitFor();
+    // Into its submenu as a hand goes (a jump straight there shuts a submenu, as Radix reads it).
+    const to = await backlog.boundingBox();
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+    await sleep(300);
+    await shot("kanban-new");
+    await backlog.click();
+    await page.locator(".kanban .composer-props").waitFor();
+    await page.mouse.move(0, 400);
+    await sleep(300);
+    await shot("kanban-new-box");
+    await page.click('.kanban .composer button[aria-label="Makes"]');
+    await page.locator("[role=option]", { hasText: "Swarm" }).click();
+    await page.click('.kanban .composer button[aria-label="Collapse"]');
+    await page.locator(".kanban .composer-props").waitFor({ state: "detached" });
   }
   // A task's Repeats (its menu's): its kinds down the left, Never picked; Weekly picked, Every 1 week, its days, its time.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("repeats"))) {
@@ -360,6 +490,10 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   }
   // A worktree picked in the Kanban's box: the Kanban still, its box for a chat in that worktree.
   await page.click('.kanban .new-chat button[aria-label="Worktree"]');
+  // Its list: the worktrees, then a new one's, named by the branch it comes off.
+  await page.getByRole("option", { name: "checkout-flow", exact: true }).waitFor();
+  await sleep(300);
+  await shot("kanban-worktrees");
   await page.getByRole("option", { name: "checkout-flow", exact: true }).click();
   await page.locator('.kanban .new-chat button[aria-label="Worktree"]', { hasText: "checkout-flow" }).waitFor();
   await sleep(300);
@@ -368,13 +502,34 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   if (!ONLY.length || ONLY.some((name) => name.startsWith("bot"))) {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
     await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
-    await page.locator(".bot-page .doc").waitFor();
+    await page.locator(".bot-page .message").waitFor();
     await page.mouse.move(0, 400);
     await shot("bot");
+    // Its Runs, as the Running tab lists them; one opened in its Transcript beside them: what it found, then its review chat.
     await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
-    await page.locator(".bot-page .bot-run").first().waitFor();
+    await page.locator(".bot-page .running-card").first().waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-runs");
+    await page.locator(".bot-page .running-card").first().click();
+    await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor();
+    await page.mouse.move(0, 400);
+    await shot("bot-run");
+    // The Transcript stays as the tabs change, as a task's column does: Instructions beside it.
+    await page.locator(".bot-page .main-header .main-tab", { hasText: "Instructions" }).click();
+    await page.locator(".bot-page .bot-main .message").waitFor();
+    await page.mouse.move(0, 400);
+    await shot("bot-run-instructions");
+    // Go to its task: its page, the run open in its column's Running tab. Then that column as the task first opens it
+    // (Changes alone), for the screens after.
+    await page.locator(".bot-page .bot-transcript .go-to").click();
+    await page.locator(".side-body .running-item .run-view .message").first().waitFor();
+    await page.mouse.move(0, 400);
+    await shot("bot-run-task");
+    await page.click('.side-tabs button[aria-label="New tab"]');
+    await page.locator(".side-body .side-new-option", { hasText: "Changes" }).click();
+    // Changes, chosen, shows once its diff is read: then Running closed.
+    await page.locator('.side .side-tab.selected[data-side-tab="changes"]').waitFor();
+    await page.locator('.side-tab[data-side-tab="running"] .side-tab-close').click();
   }
 
   await openTask("Add the checkout flow");
@@ -382,24 +537,23 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await send(CHAT, '/tool read_file {"path":"src/cart.ts"}\n/tool bash {"command":"git status --short"}');
   await send(CHAT, "Add a checkout page that shows the cart's total, and a receipt after paying.");
   await shot("chat");
-  // The task's Past Reviews: its PR reviewers' reviews, newest first; one opened, what it found, then its review chat.
-  if (!ONLY.length || ONLY.some((name) => name.startsWith("past-review"))) {
-    await page.locator(".main-header .main-tab", { hasText: "Past Reviews" }).click();
-    await page.locator(".past-reviews .past-review").first().waitFor();
-    await shot("past-reviews");
-    await page.locator(".past-reviews .past-review").first().click();
-    await page.locator(".side-body .running-item .run-view .message").first().waitFor();
-    await shot("past-review");
-    await closeColumn();
-    await page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).click();
-    await page.locator(".thread-composer textarea").waitFor();
+  // The last message edited (Editing a message): its edit box as wide as its bubble was, Send and Cancel under it at its left.
+  if (!ONLY.length || ONLY.includes("chat-edit")) {
+    const asked = page.locator(".messages:not([hidden]) .messages-inner > .user-message").last();
+    await asked.locator(".message").hover();
+    await asked.locator(".message-edit").click();
+    await page.locator(".messages:not([hidden]) .message.editing textarea").waitFor();
+    await page.mouse.move(0, 0);
+    await shot("chat-edit");
+    await page.keyboard.press("Escape");
+    await page.locator(".messages:not([hidden]) .message.editing").waitFor({ state: "detached" });
   }
   // What's running, over the input box (Running): a background command and a background agent, one line; clicked, the side
   // column's Running tab (Running now, Past opened, the task's reviews in it); the agent's card, its page, its steps as they
   // come; the command's, its terminal; both stopped.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("running"))) {
     await send(CHAT, '/tool bash {"command":"for i in 1 2 3; do echo built $i; sleep 1; done; sleep 90","run_in_background":true}');
-    await send(CHAT, `/tool agent ${JSON.stringify({ description: "Check the cart's totals", prompt: '/tool str_replace_based_edit_tool {"command":"view","path":"src/cart.ts"}\n/tool bash {"command":"sleep 90"}', run_in_background: true })}`);
+    await send(CHAT, `/tool start_background_agent ${JSON.stringify({ title: "Check the cart's totals", prompt: '/tool str_replace_based_edit_tool {"command":"view","path":"src/cart.ts"}\n/tool bash {"command":"sleep 90"}' })}`);
     await page.locator(".thread:not([hidden]) .running .running-line").waitFor();
     await shot("running");
     await page.locator(".thread:not([hidden]) .running .running-line").click();
@@ -584,7 +738,10 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".side-new-option", { hasText: "Files" }).click();
     await sleep(900);
   } else {
-    await page.locator(".side-new-option", { hasText: "Changes" }).click();
+    // Files from the new tab, then Changes shown again.
+    await page.locator(".side-new-option", { hasText: "Files" }).click();
+    await page.locator('.side .side-tab.selected[data-side-tab="files"]').waitFor();
+    await page.locator('.side-tab[data-side-tab="changes"] .side-tab-main').click();
     await sleep(1200);
     await shot("side-changes");
     // Its tab dragged to the column's bottom: its bottom half lit as it's over it; let go, the column's split there.
@@ -644,11 +801,33 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.click('.panel-toggles button[aria-label="Side panel"]');
   }
 
+  // What a chat's agent asks it waits on, over its input box, a step at a time: two questions, the first shown.
+  if (!ONLY.length || ONLY.includes("chat-asks")) {
+    await openTask("Add the checkout flow");
+    await page.locator(".thread-composer textarea").waitFor();
+    const questions = [
+      { question: "Where should the receipt go?", header: "Receipt", options: [{ label: "Email", description: "Sent once paid" }, { label: "On the page", description: "Shown after checkout" }] },
+      { question: "Which payments should checkout take?", header: "Payments", multiSelect: true, options: [{ label: "Cards" }, { label: "Apple Pay" }, { label: "PayPal" }] },
+    ];
+    await page.fill(".thread-composer textarea", `/tool ask_user_options ${JSON.stringify({ questions })}`);
+    await page.press(".thread-composer textarea", "Enter");
+    const chatAsks = page.locator(".asks-dock:not([hidden]) .asks:visible");
+    await chatAsks.locator(".question-option").first().waitFor();
+    await shot("chat-asks");
+    await chatAsks.getByRole("button", { name: "Skip" }).click();
+    await until(async () => !(await replying(CHAT)), 30000);
+  }
+
   await openTask("Fix totals");
   await page.locator(".thread-composer textarea").waitFor();
-  await send(SPEC, "Totals should round to cents, half up.");
-  await send(SPEC, '/tool ask_user_options {"question":"Which rounding?","options":["Half up","Banker\'s"]}');
+  await page.locator(".messages:not([hidden]) .spec-view .asks").waitFor();
   await shot("spec");
+  // Its first message's followups opened: the question asked, the answer under it, what the agent told them.
+  const followups = page.locator(".messages:not([hidden]) .spec-followups").first();
+  await followups.locator(":scope > .tool-call-head").click();
+  await page.mouse.move(0, 0);
+  await shot("spec-followups");
+  await followups.locator(":scope > .tool-call-head").click();
 
   await openTask("Add the checkout flow", { button: "right" });
   await page.getByRole("menu").waitFor();
@@ -663,7 +842,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.locator('.kanban .task-row[data-title="Plan the launch"]').waitFor();
   await sleep(300);
   await shot("no-project");
-  // Its settings (the board's ⋯ › Settings…): its PR reviewers, the three every new project starts with.
+  // Its settings (the board's ⋯ › Settings…): its PR reviewers, none (a project starts with none).
   if (!ONLY.length || ONLY.includes("project-settings")) {
     await page.locator(".board-more").click();
     await page.locator(".menu .menu-item", { hasText: "Settings…" }).click();
@@ -694,7 +873,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   }
 
   // Plugins, in Settings: the page (added, from other apps, the curated ones, their logos), a plugin's tools; searched, the
-  // registry's, Install's and a key's dialogs; then a plugin's tool asking in a chat.
+  // registry's, a package's Add and a key's dialogs; then a plugin's tool asking in a chat.
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".settings-nav").getByRole("button", { name: "Plugins", exact: true }).click();
   await page.locator('.plugin-row[data-plugin="app.linear/linear"]').waitFor();
@@ -708,11 +887,11 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.locator('.plugin-row[data-plugin="io.example/files"]').waitFor();
   await sleep(600);
   await shot("plugins-search");
-  await page.locator('.plugin-row[data-plugin="io.example/files"]').getByRole("button", { name: "Install" }).click();
+  await page.locator('.plugin-row[data-plugin="io.example/files"]').getByRole("button", { name: "Add" }).click();
   await page.locator(".alert").waitFor();
   await shot("plugins-install");
   await page.locator(".alert").getByRole("button", { name: "Cancel" }).click();
-  await page.locator('.plugin-row[data-plugin="io.example/weather"]').getByRole("button", { name: "Connect" }).click();
+  await page.locator('.plugin-row[data-plugin="io.example/weather"]').getByRole("button", { name: "Add" }).click();
   await page.locator(".alert").waitFor();
   await shot("plugins-key");
   await page.locator(".alert").getByRole("button", { name: "Cancel" }).click();
@@ -724,10 +903,11 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.locator(".thread-composer textarea").waitFor();
   await page.fill(".thread-composer textarea", '/tool mcp__notes__delete_note {"id":2}');
   await page.press(".thread-composer textarea", "Enter");
-  // The shown chat's: a chat kept drawn keeps its Tests view too, hidden, which shows the same request.
-  await page.locator(".messages:not([hidden]) .approval").waitFor();
+  // The shown chat's sequence over its input box (a chat kept drawn has its own, hidden).
+  const asks = page.locator(".asks-dock:not([hidden]) .asks:visible");
+  await asks.getByRole("button", { name: "Allow", exact: true }).waitFor();
   await shot("plugins-approval");
-  await page.locator(".messages:not([hidden]) .approval").getByRole("button", { name: "Deny" }).click();
+  await asks.getByRole("button", { name: "Deny" }).click();
   await until(async () => !(await replying(CHAT)), 30000);
   await page.evaluate(() => window.api.setAutoApprove(true));
 
@@ -735,10 +915,20 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.locator(".page.settings").waitFor();
   await sleep(400);
   await shot("settings");
-  await page.locator(".settings-nav").getByRole("button", { name: "Configurations", exact: true }).click();
+  // Providers' list of those to add (Add a provider's; with none connected, it's there already): the coding agents
+  // first, Claude Code and Codex Recommended; then Popular and All providers. Its × back to those connected.
+  await page.locator(".settings-nav").getByRole("button", { name: "Providers", exact: true }).click();
+  const addProvider = page.getByRole("button", { name: "Add a provider", exact: true });
+  if (await addProvider.isVisible()) await addProvider.click();
+  await page.locator(".connect-list [cmdk-item]").first().waitFor();
+  await page.mouse.move(0, 0);
+  await shot("settings-providers-add");
+  const backToProviders = page.locator('.connect-list .command-search button[aria-label="Cancel"]');
+  if (await backToProviders.isVisible()) await backToProviders.click();
+  await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
   await sleep(500);
   await shot("settings-config");
-  // New projects, the last section: its folders, and Worktree mode's switch.
+  // New projects, the last section: its folders, and Worktree mode's dropdown.
   await page.locator(".settings-nav").getByRole("button", { name: "New projects", exact: true }).click();
   await sleep(500);
   await shot("settings-projects");
@@ -751,11 +941,40 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   // Settings' Version, with it known: Update in Check for updates' place.
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".page.settings").waitFor();
-  await page.locator(".settings-nav").getByRole("button", { name: "Configurations", exact: true }).click();
+  await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
   await page.locator(".setting", { has: page.locator('.setting-label:text-is("Version")') }).scrollIntoViewIfNeeded();
   await sleep(500);
   await shot("settings-update");
   await page.keyboard.press("Escape");
+  await page.locator(".page.settings").waitFor({ state: "detached" });
+
+  // A link into Settings (docs/design.md, Lit): what it points at in the middle of the page, lit 5 s. The model menu's + ›
+  // Add provider, Providers' Add a provider; a coding agent signed out, its reply's popup's Settings › Providers a link to
+  // the agent's Sign in, its form opened.
+  await openTask("Add the checkout flow");
+  await page.click('.thread-composer button[aria-label="Model"]');
+  await page.locator('.model-menu-rail button[aria-label="Add provider"]').click();
+  await page.locator(".menu .menu-item", { hasText: "Add provider" }).click();
+  await page.locator(".page.settings .connect-another[data-linked]").waitFor();
+  await page.mouse.move(0, 0);
+  await holdLit();
+  await shot("settings-linked");
+  await page.keyboard.press("Escape");
+  await page.locator(".page.settings").waitFor({ state: "detached" });
+  await page.fill(".thread-composer textarea", "fail signed out");
+  await page.press(".thread-composer textarea", "Enter");
+  const signedOut = page.locator('.error-popup[data-state="open"]', { hasText: "isn't signed in" });
+  await signedOut.waitFor();
+  await sleep(400);
+  await shot("error-popup-settings-link");
+  await signedOut.getByRole("button", { name: "Settings › Providers" }).click();
+  await page.locator('.page.settings form[aria-label="Connect Claude Code"] [data-linked]').waitFor();
+  await page.mouse.move(0, 0);
+  await holdLit();
+  await shot("settings-linked-sign-in");
+  await page.locator(".page-back").click();
+  await page.locator(".page.settings").waitFor({ state: "detached" });
+  await signedOut.getByRole("button", { name: "Close" }).click();
 
   // Signed out of GitHub, the account not linked: the app as it is. New GitHub Repo, named, asks first (Connect GitHub, saying
   // why); then its steps: 1 of 2, the GitHub CLI's code; 2 of 2, Void authorized on GitHub. Settings › Account's GitHub row,
@@ -808,10 +1027,22 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await gitHubRow.locator(".setting-value", { hasText: "@octo" }).waitFor();
   await shot("settings-github-connected");
   await page.keyboard.press("Escape");
+  // What went wrong, an error popup at the window's top right (last, as it stays till it's closed): a reply that failed, why
+  // under it (a long error, a host in it), and Retry.
+  if (!ONLY.length || ONLY.includes("error")) {
+    await openTask("Add the checkout flow");
+    await page.locator(".thread-composer textarea").waitFor();
+    await send(CHAT, "fail long");
+    await page.locator('.error-popup[data-state="open"]').waitFor();
+    await page.mouse.move(0, 0);
+    await shot("error");
+  }
 
   if (errors.length) console.log(errors.join("\n"));
   await app.close();
   pluginServer.close();
+
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("settings-team") || name === "invite-people")) await teamScreens();
 
   // The first run, with nothing set up: the Welcome screen. It's dark whatever the theme (the app asks for the dark one while
   // it shows), so it's captured once, as the app's theme draws it (Playwright pins a page to light otherwise).

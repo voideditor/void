@@ -1,6 +1,6 @@
 import { CirclePause, Play } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
-import { interrupted, open as workLeft, savedLog, specOf } from "../shared/specState";
+import { interrupted, open as workLeft, savedLog, specOf, waitingFor } from "../shared/specState";
 import type { Thread } from "../shared/types";
 import { retryReply } from "./chat";
 
@@ -9,7 +9,11 @@ import { retryReply } from "./chat";
  * ([keep going]); a reply that ran out of steps (Message.ranOut) goes on with itself, in Chat view too. Neither, null.
  */
 export function useResume(thread: Thread, { spec, replying, busy, keepGoing }: { spec: boolean; replying: boolean; busy: boolean; keepGoing: () => void }): ReactNode {
-  const resumable = useMemo(() => spec && !replying && interrupted(thread.messages) && specOf(savedLog(thread.messages), false).some(workLeft), [spec, replying, thread.messages]);
+  // Not one that ended waiting on the user (ask_user_text, in chat mode): it's theirs to answer.
+  const resumable = useMemo(() => {
+    const log = savedLog(thread.messages);
+    return spec && !replying && interrupted(thread.messages) && !waitingFor(log) && specOf(log, false).some(workLeft);
+  }, [spec, replying, thread.messages]);
   const ranOut = !spec && !replying && thread.messages.at(-1)?.ranOut === true;
   if (!resumable && !ranOut) return null;
   return (

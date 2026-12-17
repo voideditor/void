@@ -1,10 +1,9 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
-import type { IconType } from "react-icons";
+import { GenIcon, type IconType } from "react-icons";
 import {
   LuArrowUp,
-  LuBot,
   LuChevronDown,
   LuChevronRight,
   LuChevronsUpDown,
@@ -26,6 +25,7 @@ import {
   LuSquarePen,
   LuTimer,
   LuUsers,
+  LuX,
 } from "react-icons/lu";
 
 /*
@@ -51,8 +51,8 @@ function Lights() {
 }
 
 /**
- * The sidebar: the team picked, New task, then Projects (its +) over a row per project, the one whose board shows picked
- * out (none in a task: its title bar says which); Settings at its foot.
+ * The sidebar, as the app's: the team picked, New task, then Projects (its + shown while it's pointed at) over a row per
+ * project, the one whose board shows picked out (none in a task: its title bar says which); Settings at its foot.
  */
 export function Sidebar({ projects, board }: { projects: string[]; board: string | null }) {
   return (
@@ -104,7 +104,19 @@ export function TitleBar({ project, title }: { project: string; title?: string }
 export function Avatar({ name }: { name: string }) {
   return (
     <span className={`aw-avatar${name === ME ? " me" : ""}`} aria-hidden="true">
-      {name.charAt(0).toUpperCase()}
+      <span>{name.charAt(0).toUpperCase()}</span>
+    </span>
+  );
+}
+
+/**
+ * A tab's ×, as the app's (docs/design.md, Tabs): shown only while its tab's pointed at, its room kept. It closes nothing here,
+ * and its click goes no further, so it doesn't pick the tab it's on either.
+ */
+export function TabClose() {
+  return (
+    <span className="aw-tab-close" onClick={(e) => e.stopPropagation()}>
+      <LuX />
     </span>
   );
 }
@@ -117,24 +129,42 @@ export function Spinner({ className }: { className?: string }) {
 export type Status = "working" | "needs_you" | "ready" | "backlog";
 
 /** A board's groups, in its order: In progress, every started task; Backlog, those not started yet; then Bots, its PR reviewers. */
-export type Group = "in_progress" | "backlog" | "bots";
+export type Group = "in_progress" | "backlog";
+
+/** A bot's color, as the app gives a project's PR reviewers theirs by their place among them: its first three's. */
+export type BotColor = "blue" | "purple" | "teal";
+
+/**
+ * A bot's robot, as the app draws every bot (its own, not lucide's: stateIcons.tsx BotIcon); in its color with `aw-bot` and
+ * `data-color` (app-window.css).
+ */
+export const BotRobot: IconType = GenIcon({
+  tag: "svg",
+  attr: { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round" },
+  child: [
+    { tag: "rect", attr: { x: "3.5", y: "8", width: "17", height: "12", rx: "5" }, child: [] },
+    { tag: "path", attr: { d: "M12 8V5.25" }, child: [] },
+    { tag: "circle", attr: { cx: "12", cy: "3.75", r: "1.5", fill: "currentColor", stroke: "none" }, child: [] },
+    { tag: "path", attr: { d: "M9.25 13.25v1.5M14.75 13.25v1.5" }, child: [] },
+  ],
+});
 
 /**
  * Each status's icon, and each group's, in its color (app-window.css): what's working a timer, gray and still; what needs you
- * an alert; Ready a check; Backlog a dashed ring; In progress a ring with a dot; Bots a robot.
+ * an alert; Ready a check; Backlog a dashed ring; In progress a ring with a dot.
  */
-const ICON: Record<Status | Group, IconType> = { working: LuTimer, needs_you: LuCircleAlert, ready: LuCircleCheck, backlog: LuCircleDashed, in_progress: LuCircle, bots: LuBot };
+const ICON: Record<Status | Group, IconType> = { working: LuTimer, needs_you: LuCircleAlert, ready: LuCircleCheck, backlog: LuCircleDashed, in_progress: LuCircle };
 
 export function StatusIcon({ status, className }: { status: Status | Group; className?: string }) {
   const Icon = ICON[status];
   return <Icon className={`aw-status ${status}${className ? ` ${className}` : ""}`} />;
 }
 
-/** A group's heading: its caret (folded or open), its icon, its name and how many are in it. */
-export function GroupHeading({ group, label, count, folded }: { group: Group; label: string; count: number; folded?: boolean }) {
+/** A group's heading: its caret (open), its icon, its name and how many are in it. */
+export function GroupHeading({ group, label, count }: { group: Group; label: string; count: number }) {
   return (
     <div className="aw-heading">
-      <LuChevronDown className={`aw-caret${folded ? " folded" : ""}`} />
+      <LuChevronDown className="aw-caret" />
       <StatusIcon status={group} />
       <span>{label}</span>
       <span className="aw-count">{count}</span>

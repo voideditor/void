@@ -1,19 +1,18 @@
-// The column beside the chat: shown to start (the chat's changes in its new tab's place), its tabs closed, opened
-// again on a new tab (+ adding more at the end), the terminal as a tab, and the Files tab: the worktree's files (not
-// ignored ones), each opened as a tab over an editor with syntax colors, edited and saved with ⌘S (its task's line
-// counts on the Kanban following at once); a file's menu in the tree and on its tab (Open in an editor); and Changes:
-// each file's row (icon, name, folder, counts, ↗ and ⋯), its lines in syntax colors, and right-click Edit file, at its line.
+// The column beside the chat: shown to start on the chat's changes, its tab closed, opened again on a new tab (+ adding
+// more at the end), the terminal as a tab, and the Files tab: the worktree's files (not ignored ones), each opened as a tab
+// over an editor with syntax colors, edited and saved with ⌘S (its task's line counts on the Kanban following at once); a
+// file's menu in the tree and on its tab (Open in an editor); and Changes: each file's row (icon, name, folder, counts, ↗
+// and ⋯), its lines in syntax colors, and right-click Edit file, at its line.
 // Usage: node e2e/files.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "files");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
 const HOME = path.join(WORK, "home");
@@ -102,7 +101,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
     while (Date.now() < end) {
       got = await fn();
       if (got) return got;
-      await sleep(100);
+      await sleep(25);
     }
     return got;
   };
@@ -130,14 +129,14 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await openTask();
   await page.locator(".thread-composer textarea").waitFor();
 
-  // ---- a chat with changes starts with them beside it: its column shown, Changes in its new tab's place, in front, its button
-  // pressed; their tab closed, a new tab in its place; its button closes the column, and opens it again on that new tab; + adds another, at the end
+  // ---- a chat with changes starts with them beside it: its column shown, Changes alone in it, its button pressed; their tab
+  // closed, a new tab in its place; its button closes the column, and opens it again on that new tab; + adds another, at the end
   const sideButton = page.locator('.panel-toggles button[aria-label="Side panel"]');
   /** Each half's tabs, its top's then its bottom's ("name *" the one in front). */
   const halves = () => page.locator(".side-tabs").evaluateAll((bars) => bars.map((bar) => [...bar.querySelectorAll(".side-tab")].map((el) => `${el.innerText.trim()}${el.classList.contains("selected") ? " *" : ""}`)));
   await page.locator('.side .side-tab[data-side-tab="changes"]').waitFor({ timeout: 5000 }).catch(() => {});
   const first = { halves: await halves(), pressed: await sideButton.getAttribute("aria-pressed") };
-  check(same(first, { halves: [["Changes *"]], pressed: "true" }), "a chat with changes starts with them beside it: its column shown, Changes in its new tab's place", first);
+  check(same(first, { halves: [["Changes *"]], pressed: "true" }), "a chat with changes starts with them beside it: its column shown, Changes alone in it", first);
   await page.locator('.side .side-tab[data-side-tab="changes"]').hover();
   await page.locator('.side button[aria-label="Close Changes"]').click();
   check(same(await sideTabs(), ["New tab"]), "their tab closed: a new tab in its place", await sideTabs());
@@ -164,7 +163,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await choose("Terminal");
   await page.locator(".side-body .xterm").waitFor({ timeout: 10000 });
   check(same(await sideTabs(), ["Changes", "Terminal"]) && (await page.locator(".terminal-pane, #terminal").count()) === 0, "the terminal is a tab in the column, with none under the chat", await sideTabs());
-  check(same(await page.locator(".panel-toggles button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label"))), ["Side panel"]), "the header's one button is the side panel's");
+  check(same(await page.locator(".panel-toggles button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label"))), ["Side panel"]), "the header's button is the side panel's alone (no board panel's)");
   await shot("terminal");
 
   // ---- Files: the worktree's files, not ignored ones
@@ -214,11 +213,11 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await page.keyboard.press("Escape");
   await until(async () => (await page.locator(".menu").count()) === 0, 2000);
 
-  // ---- no setting picks a default to open in: Settings › Configurations has no Editor
+  // ---- no setting picks a default to open in: Settings › Toggles has no Editor
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
-  await page.locator(".settings-nav-item", { hasText: /^Configurations$/ }).click();
+  await page.locator(".settings-nav-item", { hasText: /^Toggles$/ }).click();
   await page.locator(".settings-page .setting").first().waitFor();
-  check((await page.locator('.settings-page button[aria-label="Editor"]').count()) === 0, "Settings › Configurations has no Editor to pick a default from");
+  check((await page.locator('.settings-page button[aria-label="Editor"]').count()) === 0, "Settings › Toggles has no Editor to pick a default from");
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });
 
@@ -440,6 +439,47 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   );
   const files = await menuOf("Files");
   check(same(files.map((f) => f.replace(/ · .*$/, "")), await listed()) && same(await listed(), [".gitkeep", "app.ts", "big.txt", "notes.txt"]), "its files' picker lists the files changed, as below, each with its folder and lines", files);
+  // A file deep in folders: the picker never wider than it (never scrolled sideways); its folder cut short first, at its
+  // start (the folder it's in shows), its name and its lines whole (docs/design.md, Menu).
+  const DEEP = path.join(FEATURE, "deep", "AppStore", "screenshots", "iphone-duo-inner", "landscape", "dark-mode", "full-size");
+  fs.mkdirSync(DEEP, { recursive: true });
+  fs.writeFileSync(path.join(DEEP, "shot-01.txt"), "deep\n");
+  await until(async () => (await listed()).includes("shot-01.txt"), 8000);
+  await page.locator('.side .review-bar button[aria-label="Files"]').click();
+  await page.locator(".menu").waitFor();
+  const deepEntry = await page.locator(".menu").evaluate((m) => {
+    const row = [...m.querySelectorAll(".menu-item")].find((el) => el.querySelector(".label")?.textContent === "shot-01.txt");
+    const at = (el) => el.getBoundingClientRect();
+    const [label, folder, lines] = [row.querySelector(".label"), row.querySelector(".review-bar-folder"), row.querySelector(".review-bar-lines")];
+    const text = folder.querySelector("bdi").firstChild;
+    const range = document.createRange();
+    range.setStart(text, text.length - 1);
+    range.setEnd(text, text.length);
+    const last = range.getBoundingClientRect();
+    return {
+      sideways: m.scrollWidth - m.clientWidth,
+      wider: [...m.querySelectorAll(".menu-item")].filter((el) => el.scrollWidth > el.clientWidth + 1).length,
+      // Its words' own width, not its box's rounded: cut by a hair, an ellipsis shows.
+      name: (() => {
+        const words = document.createRange();
+        words.selectNodeContents(label);
+        return words.getBoundingClientRect().width <= at(label).width + 0.01;
+      })(),
+      folderCut: folder.scrollWidth > folder.clientWidth,
+      folderEnd: last.right <= at(folder).right + 0.5 && last.left >= at(folder).left - 0.5,
+      lines: at(lines).right <= at(row).right + 0.5 && lines.textContent.replace(/\s+/g, " ") === "+1 −0",
+    };
+  });
+  await shot("files-deep");
+  await page.keyboard.press("Escape");
+  await page.locator(".menu").waitFor({ state: "detached" });
+  fs.rmSync(path.join(FEATURE, "deep"), { recursive: true, force: true });
+  await until(async () => !(await listed()).includes("shot-01.txt"), 8000);
+  check(
+    same(deepEntry, { sideways: 0, wider: 0, name: true, folderCut: true, folderEnd: true, lines: true }),
+    "a file deep in folders: the files' picker never scrolls sideways, nothing in it wider than it; its folder cut short at its start (the folder it's in shows), its name and lines whole",
+    deepEntry,
+  );
   check(same(await scopes(), ["All changes *", "Uncommitted"]), "which changes show: all of them at first, or those not committed; no commits yet", await scopes());
   // Picking a file goes to its lines, opening them (the last can only go as far as the end).
   const bigRow = page.locator(".changes .changed-file", { has: page.locator(".changed-file-name", { hasText: /^big\.txt$/ }) });
@@ -519,7 +559,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   const newAt = () =>
     page.evaluate(() => ({ worktree: document.querySelector('button[aria-label="Worktree"]')?.textContent?.trim(), selected: document.querySelector(".tree .row.selected .label")?.textContent }));
   const kanban = { title: await page.locator(".kanban .board-title").textContent(), ...(await newAt()) };
-  check(same(kanban, { title: "demo", worktree: "New worktree", selected: "demo" }), "the project's row opens its Kanban, to start a task in a new worktree", kanban);
+  check(same(kanban, { title: "demo", worktree: "main", selected: "demo" }), "the project's row opens its Kanban, to start a task in a new worktree (off main)", kanban);
   await page.click('.kanban .new-chat button[aria-label="Worktree"]');
   await page.getByRole("option", { name: "feature", exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.kanban .new-chat button[aria-label="Worktree"]')?.textContent.includes("feature"), null, { timeout: 5000 });

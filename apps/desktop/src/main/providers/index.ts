@@ -1,10 +1,12 @@
 import path from "node:path";
 import type { LanguageModel, LanguageModelMiddleware } from "ai";
+import { PROVIDER_WANTED } from "../../shared/settingsWords";
 import type { ConnectMethod, Effort, ModelOption, ProviderChoice, ProviderStatus } from "../../shared/types";
-import { AGENTS, type Agent, type CliAgents, type Found } from "../cli-agents";
+import { AGENTS, type Agent, type CliAgents, type Found, type SignIn } from "../cli-agents";
 import type { Levels } from "../cli-agents/types";
 import type { Secrets } from "../secrets";
 import { readJson, writeJson } from "../store";
+import { caching } from "./caching";
 import { ModelCatalog, type Catalog } from "./catalog";
 import { awsProfiles, hasAzureCli, vertexProject, type Env } from "./cloud";
 import { callSettings, custom, fromAgent, fromLocal, KEY, kindOf, make, own, PACKAGE_NAMES, type Connected, type Entry, type ProviderModel } from "./connections";
@@ -76,7 +78,7 @@ export class Providers {
 
   private secret = async (name: string): Promise<string> => {
     const value = await this.secrets.get(name).catch(() => null);
-    if (!value) throw new Error("Couldn't read a saved key. Connect the provider again in Settings.");
+    if (!value) throw new Error(PROVIDER_WANTED.keyUnread);
     return value;
   };
 
@@ -86,7 +88,7 @@ export class Providers {
     const prefill = { env, profiles, project, azureCli };
     const providers = Object.values({ ...BUILT_IN, ...catalog }).sort((a, b) => rank(POPULAR, a.id) - rank(POPULAR, b.id) || a.name.localeCompare(b.name));
     return [
-      ...AGENTS.map((agent): ProviderChoice => ({ id: agent.id, name: agent.name, agent: true, methods: [{ method: "cli", label: `Your ${agent.name} sign-in`, fields: [], note: agent.signIn }] })),
+      ...AGENTS.map((agent): ProviderChoice => ({ id: agent.id, name: agent.name, agent: true, ...(agent.recommended && { recommended: true }), methods: [{ method: "cli", label: `Your ${agent.name} sign-in`, fields: [] }] })),
       ...providers.map((p): ProviderChoice => ({ id: p.id, name: p.name, ...(POPULAR.includes(p.id) && { popular: true }), methods: kindOf(p.id).methods(p, prefill) })),
       CUSTOM,
     ];
@@ -113,7 +115,18 @@ export class Providers {
   private async connectAgent(id: string): Promise<void> {
     const agent = AGENTS.find((a) => a.id === id);
     if (!agent) throw new Error("Unknown provider.");
-    if (!(await this.options.agents.lookAgain(id))) throw new Error(`${agent.name} isn't installed or signed in on this computer. ${agent.signIn}`);
+    if (!(await this.options.agents.lookAgain(id))) throw new Error(`${agent.name} isn't signed in on this computer.`);
+    await this.saveAgent(id);
+  }
+
+  /** Connects a coding agent once it's signed in: at once if it is on this computer, else once its own sign-in's done (`signIn`). */
+  async signInAgent(id: string, signIn: Omit<SignIn, "env">): Promise<void> {
+    await this.options.agents.signIn(id, signIn);
+    await this.saveAgent(id);
+  }
+
+  /** Saved as connected, by its own sign-in. */
+  private async saveAgent(id: string): Promise<void> {
     await writeJson(this.file, { ...(await this.saved()), [id]: { method: "cli", settings: {} } });
   }
 
@@ -155,20 +168,22 @@ export class Providers {
 
   /**
    * The model, signed in, sending with each call (its subagents' too) the effort picked for it (with none, its provider's
-   * default applies) and, `fast`, its fast mode. `mock` (for checks) makes it instead.
+   * default applies) and, `fast`, its fast mode; its calls marked to be cached, where its provider caches only where told
+   * (caching.ts). `mock` (for checks) makes it instead.
    */
   async languageModel(option: ModelOption, effort: Effort | null, fast: boolean, mock?: (option: ModelOption) => Promise<ProviderModel>): Promise<LanguageModel> {
     const found = await this.find(option);
-    if (!found) throw new Error("Its provider isn't connected. Connect it in Settings.");
+    if (!found) throw new Error(PROVIDER_WANTED.notConnected);
     const { provider, entry } = found;
     if ("agent" in provider) throw new Error(`${provider.agent.name} runs as its own program, not as a model.`);
     const model = mock ? await mock(option) : await make(provider, entry);
     const { settings, reasoning } = callSettings(entry, effort, fast);
-    if (Object.keys(settings).length === 0 && !reasoning) return model;
+    const cached = caching(entry);
+    if (Object.keys(settings).length === 0 && !reasoning && !cached) return model;
     const { defaultSettingsMiddleware, wrapLanguageModel } = await import("ai");
     // defaultSettingsMiddleware doesn't take `reasoning`: a call's own wins over it here too.
     const withReasoning: LanguageModelMiddleware[] = reasoning ? [{ transformParams: async ({ params }) => ({ ...params, reasoning: params.reasoning ?? reasoning }) }] : [];
-    return wrapLanguageModel({ model, middleware: [defaultSettingsMiddleware({ settings }), ...withReasoning] });
+    return wrapLanguageModel({ model, middleware: [defaultSettingsMiddleware({ settings }), ...withReasoning, ...(cached ? [cached] : [])] });
   }
 
   /** Saved in Settings, running here, found in the environment, or a coding agent here; not those disconnected. */

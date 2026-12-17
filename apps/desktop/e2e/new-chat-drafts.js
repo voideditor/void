@@ -6,12 +6,11 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "new-chat-drafts");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -60,13 +59,13 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
   const box = page.locator(".new-chat .composer textarea");
   const typed = () => box.inputValue();
   const project = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') });
-  /** The Kanban's box is for `label`'s place (a worktree, or "New worktree"), as its Worktree picker says. */
+  /** The Kanban's box is for `label`'s place (a worktree, or main: a new worktree off it), as its Worktree picker says. */
   const showing = (label) =>
     page.waitForFunction((label) => document.querySelector('.new-chat button[aria-label="Worktree"]')?.textContent === label, label, { timeout: 10000 });
   /** The project's Kanban, from its row in the sidebar: its box, for a new worktree. */
   const openNewWorktree = async () => {
     await project.locator(".row-main").click();
-    await showing("New worktree");
+    await showing("main");
   };
   /**
    * The Kanban's box for a worktree (it has no chat yet, so no task on the Kanban): picked in its Worktree picker, from a new
@@ -124,9 +123,9 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
   // ---- the box's Worktree picker takes what's typed with it, not leaving it where it was
   await openWorktree("alpha");
   await page.click('.new-chat button[aria-label="Worktree"]');
-  await page.getByRole("option", { name: "New worktree", exact: true }).click();
-  await showing("New worktree");
-  check((await typed()) === "alpha's task" && (await page.locator(".kanban").count()) === 1, "a place picked in the box has what's typed: New worktree, on the project's Kanban", await typed());
+  await page.getByRole("option", { name: "main", exact: true }).click();
+  await showing("main");
+  check((await typed()) === "alpha's task" && (await page.locator(".kanban").count()) === 1, "a place picked in the box has what's typed: a new worktree's (main), on the project's Kanban", await typed());
   // Another page between: beta's task.
   await page.locator(`.kanban .task-row[data-title="beta's task"]`).click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "beta's task");

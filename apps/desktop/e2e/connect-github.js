@@ -9,13 +9,12 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "connect-github");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -42,7 +41,7 @@ const until = async (test, ms = 10000) => {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     if (await test()) return true;
-    await sleep(100);
+    await sleep(25);
   }
   return false;
 };
@@ -155,8 +154,8 @@ const fake = () => JSON.parse(fs.readFileSync(path.join(DATA, "fake-account.json
     const file = path.join(DATA, "repo-reviewers.json");
     return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : [];
   };
-  await until(() => reviewers().some((r) => r.instructions === "# Instructions\n\nCheck the cart's totals"));
-  const madeHere = reviewers().find((r) => r.instructions === "# Instructions\n\nCheck the cart's totals");
+  await until(() => reviewers().some((r) => r.instructions === "Check the cart's totals"));
+  const madeHere = reviewers().find((r) => r.instructions === "Check the cart's totals");
   // Its page opens once it's made (docs/design.md, A bot): Back, to the board.
   await until(async () => (await page.locator(".bot-page").count()) > 0);
   const itsPage = await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null);

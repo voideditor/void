@@ -1,18 +1,77 @@
-import { useLayoutEffect, useMemo, type RefObject } from "react";
-import type { GroupImperativeHandle } from "react-resizable-panels";
-import type { AppState, Thread, UserRequest, WorkItem } from "../shared/types";
+import { Suspense, useMemo } from "react";
+import { lazyWithPreload } from "react-lazy-with-preload";
+import type { AppState, ReviewRun, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
+import { useKept } from "./kept";
 import { KeptChats, type useKeptChats } from "./KeptChats";
 import { sideChatBeingMade, startMaking } from "./making";
 import { answer, chatOriginQuery, editThread, queryClient, stateKey, updateState } from "./queries";
 import type { Shell } from "./shell";
-import type { ShellActions } from "./shellActions";
-import { chooseChat, openRunning, shownTabs, unchooseChat } from "./sideTabs";
+import type { ShellActions, SideActions } from "./shellActions";
+import { chooseChat, isKept, openRunning, shownTabs, tabsOf, unchooseChat } from "./sideTabs";
+import { agentsAtWork } from "./taskTabs";
 import { ThreadView } from "./ThreadView";
 import { report } from "./ui/ErrorPopups";
 
-// Side chats (docs/design.md, A side chat): chats in the column beside a chat, its tabs; and the column's width, its tab's own.
+// Side chats (docs/design.md, A side chat): chats in the column beside a chat, its tabs; the column's width, its tab's own;
+// and its other tabs kept as they were left (As it was left).
+
+const KeptTabViews = lazyWithPreload(() => import("./Panes").then((m) => ({ default: m.KeptTabViews })));
+requestIdleCallback(() => void KeptTabViews.preload());
+
+/** How many of the tabs beside chats stay drawn once shown (Changes, Files, PR, CI, Running: isKept), all columns' together. */
+const KEPT_TABS = 8;
+
+/** A tab kept drawn: its column's key (its chat's) and its own. */
+export const keptTabId = (column: string, tab: string) => `${column}\n${tab}`;
+
+const noRuns: ReviewRun[] = [];
+
+/**
+ * What the column shown has for its tabs: its folder (its chat's), its project, its chat, whose Background tab it has, and its
+ * task's reviews if it's the task's own chat's.
+ */
+export function columnOf(shell: Shell, actions: SideActions) {
+  const owner = shell.thread?.id ?? null;
+  return { column: shell.sideKey, cwd: shell.cwd, projectId: shell.at?.projectId ?? null, actions, owner, runs: shell.taskRoot?.id === owner ? shell.reviewRuns : noRuns };
+}
+export type Column = ReturnType<typeof columnOf>;
+
+/**
+ * The tabs beside chats shown last, each kept drawn as it was left while it's in its column (isKept): those in front of the
+ * column shown (one in each half, split), the chat's page showing it, first.
+ */
+export function useKeptTabs({ view, sideShown, sideKey, panes, sides }: Shell) {
+  const page = (view.kind === "thread" || view.kind === "agent") && sideShown;
+  const shown = page ? shownTabs(panes).flatMap((t) => (isKept(t) ? [keptTabId(sideKey, t.key)] : [])) : [];
+  /** A kept tab, as its column has it now (in either half). */
+  const tabOf = (id: string) => {
+    const at = id.indexOf("\n");
+    const column = id.slice(0, at);
+    const its = column === sideKey ? panes : sides[column]?.panes;
+    return its && tabsOf(its).find((t) => t.key === id.slice(at + 1));
+  };
+  const exists = (id: string) => {
+    const tab = tabOf(id);
+    return !!tab && isKept(tab);
+  };
+  return { ...useKept(shown, exists, KEPT_TABS), shown, tabOf };
+}
+export type KeptTabs = ReturnType<typeof useKeptTabs>;
+
+/** The tabs kept drawn (useKeptTabs), each into its box; the one in front put in its column (SidePanel). */
+export function KeptSideTabs({ shell, actions, sideActions, kept }: { shell: Shell; actions: ShellActions; sideActions: SideActions; kept: KeptTabs }) {
+  return (
+    kept.kept.length > 0 && (
+      <OpenAttachment.Provider value={actions.openAttachment}>
+        <Suspense fallback={null}>
+          <KeptTabViews kept={kept} at={columnOf(shell, sideActions)} />
+        </Suspense>
+      </OpenAttachment.Provider>
+    )
+  );
+}
 
 /** The column's width till it's dragged, a percent of the chat's row. */
 export const SIDE_WIDTH = 45;
@@ -47,20 +106,6 @@ export function newSideChat(s: Shell, key: string) {
       report(err);
     },
   );
-}
-
-/**
- * The column's width, its tab's own: as another tab shows, its column's (as it was dragged there; else at first), before the
- * frame; dragged, it's kept for that tab.
- */
-export function useSideWidth(group: RefObject<GroupImperativeHandle | null>, { sideKey, sideShown, sideSize }: Shell) {
-  useLayoutEffect(() => {
-    const handle = group.current;
-    if (!handle || !sideShown) return;
-    const size = sideSize ?? SIDE_WIDTH;
-    const now = handle.getLayout().side;
-    if (now !== undefined && Math.abs(now - size) > 0.1) handle.setLayout({ chat: 100 - size, side: size });
-  }, [group, sideKey, sideShown, sideSize]);
 }
 
 const noRequests: UserRequest[] = [];
@@ -98,6 +143,8 @@ function SideChat({ chat, state, actions }: { chat: Thread; state: AppState; act
       onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { kind: "work", chat: chat.id, id }))}
       onOpenRunning={() => actions.openBesideChat(chat.id, (p) => openRunning(p, null))}
       since={state.replyingSince[chat.id]}
+      going={state.replying.includes(chat.id)}
+      working={agentsAtWork(state, chat.id)}
       onAnswer={answer}
       onRun={actions.runCommand}
       onOpenFile={actions.openFile}

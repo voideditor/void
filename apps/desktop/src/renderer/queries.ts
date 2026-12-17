@@ -1,8 +1,9 @@
 import { hashKey, QueryClient, queryOptions, replaceEqualDeep, skipToken, useMutation, useQuery, type QueryKey } from "@tanstack/react-query";
 import { useEffect, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useState } from "react";
 import { flushSync } from "react-dom";
-import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, ChatMode, Effort, PendingComment, RequestAnswer, Suggestion, Thread, WorktreeStatus } from "../shared/types";
+import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, ChatMode, ChatRole, Effort, PendingComment, RequestAnswer, Suggestion, Thread, WorktreeStatus } from "../shared/types";
 import { api, errorMessage, on } from "./api";
+import type * as CodeEditor from "./CodeEditor";
 import { useMaking, withMaking } from "./making";
 import { report, showError } from "./ui/ErrorPopups";
 
@@ -57,15 +58,29 @@ export function useAiSettings(): AiSettings | undefined {
   return useQuery(aiSettingsQuery).data;
 }
 
+/** AI settings changes made so far: an earlier one's answer, coming once a later one's shown, would undo the later one a moment. */
+let aiChanges = 0;
+
+/**
+ * An AI setting changed: shown at once (useAiSettings draws it with the click), then saved, and the answer shown, unless a
+ * later change has been shown since (its answer, after, has this one in it too: saves go one at a time). Failed, it says
+ * so, and the settings are read again.
+ */
 const aiSetting =
   <A extends unknown[]>(save: (...args: A) => Promise<AiSettings>, change: (settings: AiSettings, ...args: A) => AiSettings) =>
   (...args: A) => {
+    const made = ++aiChanges;
     // A read already on its way has the settings from before this change.
     void queryClient.cancelQueries({ queryKey: aiSettingsKey }, { revert: false });
     queryClient.setQueryData(aiSettingsKey, (settings) => settings && change(settings, ...args));
     save(...args).then(
-      (next) => queryClient.setQueryData(aiSettingsKey, next),
-      () => void queryClient.invalidateQueries({ queryKey: aiSettingsKey }),
+      (next) => {
+        if (made === aiChanges) queryClient.setQueryData(aiSettingsKey, next);
+      },
+      (err: unknown) => {
+        showError("Couldn’t save the change", err);
+        void queryClient.invalidateQueries({ queryKey: aiSettingsKey });
+      },
     );
   };
 
@@ -74,6 +89,7 @@ export const setEffort = aiSetting(api.setEffort, (s, model: string, effort: Eff
 export const setFast = aiSetting(api.setFast, (s, model: string, on: boolean) => ({ ...s, fast: { ...s.fast, [model]: on } }));
 export const setChatMode = aiSetting(api.setChatMode, (s, mode: ChatMode) => ({ ...s, mode }));
 export const setAutoApprove = aiSetting(api.setAutoApprove, (s, autoApprove: boolean) => ({ ...s, autoApprove }));
+export const setStartInSpec = aiSetting(api.setStartInSpec, (s, role: ChatRole, on: boolean) => ({ ...s, startInSpec: { ...s.startInSpec, [role]: on } }));
 
 export function refreshWorktree(client: QueryClient, worktree: string): void {
   const has = (data: unknown) => typeof data === "object" && data !== null && worktree in data;
@@ -84,11 +100,42 @@ export function refreshWorktree(client: QueryClient, worktree: string): void {
 
 export const fileQuery = (file: string) => queryOptions({ queryKey: ["file", file], queryFn: () => api.fileContents(file) });
 
-// Shown once the file and its language are read, drawn at once (CodeMirror makes its view in an effect, which a sync render
-// runs before the frame): no blank frame, no plain text turning colored.
-export function openWhenRead(client: QueryClient, file: string, open: () => void): void {
-  const language = import("./CodeEditor").then((editor) => editor.loadLanguage(file));
-  void Promise.allSettled([client.prefetchQuery(fileQuery(file)), language]).finally(() => flushSync(open));
+/** A worktree's files, as the Files tab's tree lists them. */
+export const filesQuery = (cwd: string) => queryOptions({ queryKey: ["files", cwd], queryFn: () => api.listFiles(cwd) });
+
+/** A pull request's page, as its tab shows it. */
+export const prQuery = (url: string, projectId: string | null) => queryOptions({ queryKey: ["pr", url], queryFn: () => api.getPullRequest(url, projectId), staleTime: 30_000 });
+/** A pull request read as what opens it is reached (pointed at, or by the keyboard). */
+export const readPr = (url: string, projectId: string | null) => void queryClient.prefetchQuery(prQuery(url, projectId));
+/**
+ * `open` (its tab shown) once the pull request's read, as it mostly is by then (readPr): its page whole from its first frame,
+ * never its spinner first; not waiting long for a slow read (it comes in after).
+ */
+export function whenPrRead(url: string, projectId: string | null, open: () => void): void {
+  void Promise.race([queryClient.ensureQueryData(prQuery(url, projectId)).catch(() => {}), new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(open));
+}
+
+/**
+ * The editor's module (CodeMirror, its languages), once it's loaded kept here: what's read already is then there at once, in
+ * the click that opens a file (an import's answer, even of a module loaded, comes a task or two after: a frame late).
+ */
+let editorModule: typeof CodeEditor | null = null;
+const codeEditor = async () => (editorModule ??= await import("./CodeEditor"));
+
+/**
+ * What a file opened shows: the file, its language, and the files of the worktree whose Files tab it opens in (`cwd`, its tree
+ * beside it). Read as what opens it is reached (pointed at, or by the keyboard), it opens in the frame it's clicked in.
+ */
+export function readFile(client: QueryClient, file: string, cwd: string | null = null): Promise<unknown> {
+  const language = codeEditor().then((editor) => editor.loadLanguage(file));
+  const tree = cwd === null ? [] : [client.prefetchQuery(filesQuery(cwd))];
+  return Promise.allSettled([client.prefetchQuery(fileQuery(file)), language, ...tree]);
+}
+
+// Shown once it's read (readFile), drawn at once (CodeMirror makes its view in an effect, which a sync render runs before the
+// frame): no blank frame, no plain text turning colored, no tree coming in after.
+export function openWhenRead(client: QueryClient, file: string, open: () => void, cwd: string | null = null): void {
+  void readFile(client, file, cwd).finally(() => flushSync(open));
 }
 
 export const accountQuery = queryOptions({ queryKey: ["github-account"], queryFn: () => api.gitHubAccount() });
@@ -108,6 +155,14 @@ export const agentThreadQuery = (thread: Pick<AgentThread, "agent" | "id">) =>
     queryFn: async () => ({ readAt: Date.now(), messages: await api.readAgentThread(thread.agent, thread.id) }),
     staleTime: Infinity,
   });
+
+/**
+ * An agent's branch's status as it'll be, while it's made and till it's read: a copy of its task's worktree (`task`),
+ * uncommitted changes too (main/agent/agentTools.ts), so its lines are what the task hasn't committed, no commits of its
+ * own (its branch at the task's commit).
+ */
+export const copiedStatus = (task: WorktreeStatus | undefined): WorktreeStatus | undefined =>
+  task && { added: task.added, removed: task.removed, total: { added: task.added, removed: task.removed }, merge: "none", pushed: false, pushes: [], prs: [], activeAt: task.activeAt, head: task.head, changedAt: task.changedAt };
 
 export function useProjectStatus(projectId: string | null): Record<string, WorktreeStatus> | undefined {
   return useQuery({ ...statusQuery(projectId ?? ""), enabled: projectId !== null, refetchInterval: STATUS_EVERY, refetchOnWindowFocus: true }).data;

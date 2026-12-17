@@ -7,14 +7,13 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const http = require("node:http");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "newtools");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
 const HOME = path.join(WORK, "home");
@@ -187,10 +186,25 @@ const server = http.createServer((req, res) => {
     while (Date.now() < end) {
       got = await fn();
       if (got) return got;
-      await sleep(100);
+      await sleep(25);
     }
     return got;
   };
+  /** The frames the page draws next, `n` of them. */
+  const frames = (n) => page.evaluate((n) => new Promise((r) => { const next = (left) => (left ? requestAnimationFrame(() => next(left - 1)) : r()); next(n); }), n);
+  /** What `read` measures, once the page has drawn it: the same two frames running (3 s at most). */
+  const steady = async (read) => {
+    let last = await read();
+    for (let still = 0, end = Date.now() + 3000; still < 2 && Date.now() < end; ) {
+      await frames(1);
+      const now = await read();
+      still = JSON.stringify(now) === JSON.stringify(last) ? still + 1 : 0;
+      last = now;
+    }
+    return last;
+  };
+  /** Chat `t` drawn, open: its first message there. */
+  const drawn = (t) => page.locator(`.thread[data-chat="${t.id}"] .messages:not([hidden]) .message`).first().waitFor({ timeout: 10000 }).catch(() => {});
   // A worktree's task, on the project's Kanban, by its row's name: its first chat's. Its other chats, its agents, have no rows:
   // they're its tabs over the chat, Agent 1 and on, oldest first.
   const NAMES = { feature: "Read the docs", other: "Searched before" };
@@ -217,7 +231,8 @@ const server = http.createServer((req, res) => {
     await during?.();
     const done = await until(async () => saved(t).messages.length >= before + 2 && saved(t).messages.at(-1).role === "assistant" && !(await replying(t)), 20000);
     if (!done) throw new Error(`No reply to ${text.slice(0, 80)}`);
-    await page.waitForTimeout(200);
+    // And in the page: its reply ended there (Send again, not Stop), drawn with all it said.
+    await page.locator(`.thread[data-chat="${t.id}"] .thread-composer .send[aria-label="Send"]`).waitFor({ timeout: 15000 }).catch(() => {});
     return { message: saved(t).messages.at(-1), reply: page.locator(".reply:visible").last() };
   };
   const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
@@ -225,14 +240,14 @@ const server = http.createServer((req, res) => {
   const partOf = (message, type) => message.parts?.find((p) => p.type === type || (p.type === "dynamic-tool" && `tool-${p.toolName}` === type));
   const short = (output) => output && { ...output, data: output.data?.slice(0, 16) };
   const answer = (button) => async () => {
-    await page.locator(".approval").last().waitFor({ timeout: 15000 });
-    await page.locator(`.approval button:text-is("${button}")`).last().click();
+    await page.locator('.asks button:text-is("Allow")').last().waitFor({ timeout: 15000 });
+    await page.locator(`.asks button:text-is("${button}")`).last().click();
   };
 
   // ---- AGENTS.md and CLAUDE.md: the model is told to follow them (the system prompt isn't shown atop the chat: it's in
   // Settings › Skills)
   await open("feature", "Read the docs");
-  await sleep(500);
+  await drawn(A);
   check((await page.locator(".messages:not([hidden]) :is(.instructions, .system-prompt-card)").count()) === 0, "atop the chat, no instructions or system prompt");
   let { message } = await ask(A, "/system");
   check(message.text.includes("The project's instructions for agents, from its AGENTS.md and CLAUDE.md; follow them:"), "the model is told to follow them", message.text.slice(-600));
@@ -243,7 +258,7 @@ const server = http.createServer((req, res) => {
   );
   check(message.text.includes("keep a checklist with todo_write"), "and about the checklist");
   await open("other", "Other work");
-  await sleep(500);
+  await drawn(B);
   ({ message } = await ask(B, "/system"));
   check(!message.text.includes("instructions for agents"), "and tells the model of none", message.text.slice(-300));
   // They're read for each reply, so one added now applies to the next.
@@ -372,10 +387,9 @@ const server = http.createServer((req, res) => {
       const box = document.querySelector(".thread-composer").getBoundingClientRect();
       return { under: Math.round(plan.top - scroll.getBoundingClientRect().bottom), over: Math.round(box.top - plan.bottom), atBottom: scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight <= 1 };
     });
-  const atFirst = await stuck();
+  const atFirst = await steady(stuck);
   await page.evaluate(() => (document.querySelector(".messages:not([hidden])").scrollTop = 0));
-  await page.waitForTimeout(100);
-  const scrolledUp = await stuck();
+  const scrolledUp = await steady(stuck);
   check(
     atFirst.under === 0 && atFirst.over >= 0 && atFirst.over <= 8 && atFirst.atBottom && scrolledUp.under === 0 && scrolledUp.over === atFirst.over,
     "it's stuck to the bottom of the chat, over the input box, scrolled up too; the chat at its bottom as the plan came",
@@ -413,8 +427,8 @@ const server = http.createServer((req, res) => {
   check(JSON.stringify((await notes())[1]) === JSON.stringify({ title: "Read the docs", body: "Allow a command: echo notified" }), "so does a command waiting to be allowed", await notes());
   await ask(A, tool("ask_user_options", { questions: [{ question: "Which one?", header: "Pick", options: [{ label: "This" }, { label: "That" }] }] }), {
     during: async () => {
-      await page.locator(".questions").waitFor({ timeout: 15000 });
-      await page.click('.questions button:has-text("Skip")');
+      await page.locator(".asks .question-option").first().waitFor({ timeout: 15000 });
+      await page.click('.asks button:text-is("Skip")');
     },
   });
   check(JSON.stringify((await notes())[2]) === JSON.stringify({ title: "Read the docs", body: "Answer a question" }), "and a question", await notes());

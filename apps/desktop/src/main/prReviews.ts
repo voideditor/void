@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { isSideChat, type RepoReviewer, type Review, type ReviewRun, type Thread, type Worktree } from "../shared/types";
+import { isAside, isHiddenChat, type RepoReviewer, type Review, type ReviewRun, type Thread, type Worktree } from "../shared/types";
 import { reply } from "./ai";
 import { dataFile, store } from "./data";
 import { createWorktree, deleteWorktree, git } from "./git";
@@ -12,16 +12,19 @@ import { shownWorktrees, stopChat } from "./state";
 import { branchRefs, commitFiles, defaultBranchOf } from "./status";
 import type { StoredProject } from "./store";
 
+const checks = process.argv.includes("--mock-ai");
+
 /**
  * PR reviews here (docs/design.md, PR reviewers): a task's commits asked to be reviewed (its Review's round, or its swarm's
  * run_reviewers) are each reviewed by each of its project's reviewers that run here, once (reviewRuns.reviewed): newest
  * first, two at a time across the app. A task's commits are its chats' branches' own (those each one's branch has and the
- * branch it came from hasn't, merges aside); with Cancel stale PR reviewers on (Settings › Configurations; on at first),
- * only each branch's newest is asked, and a review whose branch has moved on is stopped, canceled. A review: in a worktree
- * of its own at the commit, a review chat there, told the commit and the files it changed, the app's own reply; its verdict
- * its run's (reviewRuns.ts); its worktree goes once it's done.
+ * branch it came from hasn't, merges aside); with Interrupt PR reviewers at Cancel (Settings › Toggles; so at first), only
+ * each branch's newest is asked, a review whose branch has moved on is stopped, canceled, and one asked whose branch moved
+ * on before it began is canceled, never started. A review: in a worktree of its own at the commit, a review chat there,
+ * told the commit and the files it changed, the app's own reply; its verdict its run's (reviewRuns.ts); its worktree goes
+ * once it's done.
  */
-const EVERY = 5000;
+const EVERY = (checks && Number(process.env.VOID_REVIEW_EVERY_MS)) || 5000;
 const AT_ONCE = 2;
 
 type Commit = ReviewRun["commit"] & { at: number };
@@ -43,7 +46,7 @@ function claim(run: ReviewRun): boolean {
   return true;
 }
 
-/** Settings › Configurations' Cancel stale PR reviewers (pr-reviews.json): on unless it's turned off. */
+/** Settings › Toggles' Interrupt PR reviewers, Cancel or Don’t cancel (pr-reviews.json): Cancel unless it's set otherwise. */
 const settings = dataFile<{ cancelStale?: boolean }>("pr-reviews.json", () => ({}));
 const cancelsStale = async (): Promise<boolean> => (await settings.read()).cancelStale !== false;
 
@@ -56,12 +59,12 @@ export const prReviewHandlers = {
 const verdictListeners: ((task: string) => void)[] = [];
 export const onVerdict = (listener: (task: string) => void): void => void verdictListeners.push(listener);
 
-/** A project's chats' worktrees on a branch (not a review's, nor a side chat's), each with its task and the refs whose commits aren't its. */
+/** A project's chats' worktrees on a branch (not a review's, nor a side chat's or a background agent's), each with its task and the refs whose commits aren't its. */
 async function placesOf(project: StoredProject, repo: string): Promise<{ worktree: string; branch: string; task: string; bases: string[] }[]> {
   const defaultBranch = await defaultBranchOf(repo);
   if (!defaultBranch) return [];
   const [worktrees, threads] = await Promise.all([shownWorktrees(project), store.threads()]);
-  const withChats = new Set(threads.flatMap((t) => (t.worktreePath && !t.reviewRun && !t.archivedAt && !isSideChat(t) ? [t.worktreePath] : [])));
+  const withChats = new Set(threads.flatMap((t) => (t.worktreePath && !isHiddenChat(t) && !t.archivedAt && !isAside(t) ? [t.worktreePath] : [])));
   return worktrees.flatMap((w) => {
     if (!withChats.has(w.path) || !w.branch) return [];
     const task = worktrees.find((t) => t.path === w.task);
@@ -118,6 +121,11 @@ export function startPrReviews(): void {
 /** What's due started, as there's room (lookOnce); asked for again while it looks, it looks again once it's done. */
 let asked = 0;
 let looking = false;
+// For the checks (--mock-ai): how often it looks (VOID_REVIEW_EVERY_MS), and the looks done so far, so one can wait for a
+// whole look after what it changed (nothing else says a look that found nothing due is done).
+declare global {
+  var reviewLooks: number | undefined;
+}
 async function look(): Promise<void> {
   asked++;
   if (looking) return;
@@ -125,6 +133,7 @@ async function look(): Promise<void> {
   for (let done = 0; done < asked; ) {
     done = asked;
     await lookOnce().catch((err: unknown) => console.error("couldn't look for commits to review:", err));
+    if (checks) globalThis.reviewLooks = (globalThis.reviewLooks ?? 0) + 1;
   }
   looking = false;
 }
@@ -139,8 +148,11 @@ const isStale = async (run: ReviewRun): Promise<boolean> => {
   return newest !== undefined && newest !== run.commit.sha;
 };
 
-/** The commits asked that are due now: on a branch a chat's still on, and (Cancel stale on) each its branch's newest own commit. */
-async function dueNow(newestOnly: boolean): Promise<Asked[]> {
+/**
+ * The commits asked, on a branch a chat's still on: those due now, newest first (Cancel stale on, each its branch's newest
+ * own commit), and those whose branch has gone on past them (`passed`).
+ */
+async function dueNow(newestOnly: boolean): Promise<{ due: Asked[]; passed: Asked[] }> {
   const live = new Set((await store.threads()).flatMap((t) => (t.worktreePath && !t.archivedAt && !t.reviewRun ? [t.worktreePath] : [])));
   // Each branch's newest read once a look.
   const newest = new Map<string, Promise<string | undefined>>();
@@ -150,18 +162,25 @@ async function dueNow(newestOnly: boolean): Promise<Asked[]> {
     return newest.get(key);
   };
   const shown = [...wanted.values()].filter((a) => live.has(a.worktree));
-  const fresh = await Promise.all(shown.map(async (a) => !newestOnly || (await newestOnce(a)) === a.commit.sha));
-  return shown.filter((_, i) => fresh[i]).sort((a, b) => b.commit.at - a.commit.at);
+  // Each one's branch's newest own commit (Cancel stale on): it, another (its branch gone on past it), or none.
+  const tops = await Promise.all(shown.map(async (a) => (newestOnly ? newestOnce(a) : a.commit.sha)));
+  const due = shown.filter((a, i) => tops[i] === a.commit.sha).sort((a, b) => b.commit.at - a.commit.at);
+  return { due, passed: shown.filter((a, i) => tops[i] !== undefined && tops[i] !== a.commit.sha) };
 }
 
-/** Stale reviews stopped first; then each due commit's reviewers that haven't, newest first, as many as there's room for (each run made first). */
+/**
+ * Stale reviews stopped first, and those of the commits passed over before they began canceled; then each due commit's
+ * reviewers that haven't, newest first, as many as there's room for (each run made first).
+ */
 async function lookOnce(): Promise<void> {
   const newestOnly = await cancelsStale();
   const going = async () => (await reviewRuns.list()).filter((r) => r.review.state === "running");
   if (newestOnly) for (const run of await going()) if (await isStale(run)) await stop(run, { state: "canceled" });
   const taken = await reviewRuns.reviewed(await reviewRuns.list());
+  const { due, passed } = await dueNow(newestOnly);
+  for (const asked of passed) await cancelUnbegun(asked, taken);
   let room = AT_ONCE - (await going()).length;
-  for (const asked of await dueNow(newestOnly)) {
+  for (const asked of due) {
     for (const reviewer of await repoReviewers.localOf(asked.projectId)) {
       const key = reviewRuns.keyOf(reviewer.id, asked.commit.sha);
       if (room <= 0 || taken.has(key)) continue;
@@ -172,10 +191,25 @@ async function lookOnce(): Promise<void> {
   }
 }
 
+/**
+ * A commit asked whose branch went on past it before its reviewers began: each one's run canceled, never started (no chat),
+ * and its task told, as of a review done: its Review's round would otherwise wait on it (reviewLoop.ts).
+ */
+async function cancelUnbegun(asked: Asked, taken: Set<string>): Promise<void> {
+  const left = (await repoReviewers.localOf(asked.projectId)).filter((r) => !taken.has(reviewRuns.keyOf(r.id, asked.commit.sha)));
+  if (left.length === 0) return;
+  await reviewRuns.add(...left.map((reviewer) => runOf(asked, reviewer, { state: "canceled" })));
+  emit("state:changed");
+  for (const listener of verdictListeners) listener(asked.task);
+}
+
+/** A reviewer's run of an asked commit, as it starts (going), or as it's canceled before it began. */
+const runOf = ({ projectId, task, commit }: Asked, reviewer: RepoReviewer, review: Review): ReviewRun => ({ id: randomUUID(), reviewerId: reviewer.id, reviewer: reviewer.name, projectId, task, commit: { sha: commit.sha, subject: commit.subject }, review, at: Date.now(), chat: randomUUID() });
+
 /** Its run made at once (so it's never started twice), then the rest of it as it can be. */
 async function start(asked: Asked, reviewer: RepoReviewer): Promise<void> {
-  const { projectId, repo, task, commit } = asked;
-  const run: ReviewRun = { id: randomUUID(), reviewerId: reviewer.id, reviewer: reviewer.name, projectId, task, commit: { sha: commit.sha, subject: commit.subject }, review: { state: "running" }, at: Date.now(), chat: randomUUID() };
+  const { repo, commit } = asked;
+  const run = runOf(asked, reviewer, { state: "running" });
   await reviewRuns.add(run);
   placeOf.set(run.id, asked);
   // Not stateChanged: a review opens or merges no pull request, so the ones known stay so.

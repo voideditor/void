@@ -14,9 +14,25 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A file's folder in the files' menu, before its lines (+N −M). */
+/*
+ * A file's folder in the files' menu, before its lines (+N −M): the first thing in its entry cut short, at its start, so the
+ * folder it's in shows (…/screenshots/iphone-6.3); its name then, never its lines (docs/design.md, Menu). Its words laid
+ * right to left, as words cut at their start are; the path itself, in its <bdi>, left to right still.
+ */
 .review-bar-folder {
-  margin-right: 10px;
+  justify-self: end;
+  min-width: 0;
+  max-width: 100%;
+  margin-right: 2px;
+  padding-left: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+}
+
+.review-bar-lines {
+  flex: none;
 }
 
 /* react-diff-view's tables, in the app's colors: a line added or removed has one across its numbers and code, translucent to read on light and dark alike. */
@@ -155,6 +171,51 @@
 
 .changes .diff-gutter-delete:first-child {
   box-shadow: inset 3px 0 var(--removed);
+}
+
+/*
+ * A line that takes a comment (a pull request's files), pointed at anywhere along it: a + at its gutter's end, by its code,
+ * as GitHub's is (docs/design.md, Add a comment), in a lane of its own there (its new number's cell 20 wider) so it covers
+ * neither the number nor the code: 16 square, --radius-xs, --accent with its + (14) in --on-accent, a primary button's;
+ * its numbers or it clicked, a comment's written under the line. Pointed at itself (or its numbers), the film a filled
+ * button has. Drawn by the line's new number's cell, so a click on it is that cell's.
+ */
+.changes .commentable .diff-gutter {
+  cursor: pointer;
+}
+
+.changes .commentable .diff-gutter-col + .diff-gutter-col {
+  width: calc(6ch + 20px);
+}
+
+.changes .commentable .diff-line > .diff-gutter + .diff-gutter {
+  position: relative;
+  padding-right: calc(1ch + 20px);
+}
+
+.changes .commentable .diff-line:hover > .diff-gutter + .diff-gutter::before,
+.changes .commentable .diff-line:hover > .diff-gutter + .diff-gutter::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  width: 16px;
+  height: 16px;
+}
+
+.changes .commentable .diff-line:hover > .diff-gutter + .diff-gutter::before {
+  border-radius: var(--radius-xs);
+  background: var(--accent);
+}
+
+.changes .commentable .diff-line > .diff-gutter + .diff-gutter:hover::before {
+  background-image: linear-gradient(color-mix(in srgb, var(--on-accent) 12%, transparent) 0 0);
+}
+
+/* Lucide's Plus, as the app's icons are drawn (1.75 wide). */
+.changes .commentable .diff-line:hover > .diff-gutter + .diff-gutter::after {
+  background: var(--on-accent);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round'%3E%3Cpath d='M5 12h14M12 5v14'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
 }
 
 .changes .diff-widget-content {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SAID_NO } from "../../shared/saidNo";
 import { ENV_NAME } from "../envVars";
 import { tool, type ToolContext } from "./context";
 
@@ -26,7 +27,7 @@ export function userTools(ctx: ToolContext) {
     ...envTool(ctx),
     show_widget: tool({
       description: spec
-        ? "Show the user a visual under an item of their spec, when a picture says it better than words: a diagram, a chart, a mockup, options side by side. It's HTML or SVG, drawn in a sandboxed frame as tall as it is, and it waits on them as tell_user's notes do: they reply to it ([text <id>]) or mark it done ([done <id>])."
+        ? "Show the user a visual under an item of their spec, when a picture says it better than words: a diagram, a chart, a mockup, options side by side. It's HTML or SVG, drawn in a sandboxed frame as tall as it is, under the item, as tell_user's notes are."
         : "Show the user a visual in the chat, when a picture says it better than words: a diagram, a chart, a mockup, options side by side. It's HTML or SVG, drawn in a sandboxed frame as tall as it is, where the call is.",
       inputSchema: z.object({
         ...(spec && { id: itemId }),
@@ -103,7 +104,7 @@ function askTools(ctx: ToolContext) {
           return { asked: true, note: "Their answers will come as a [text <id>] message." };
         }
         const answers = await ctx.ask(toolCallId, { kind: "questions", questions });
-        if (typeof answers !== "object" || answers === null) throw new Error("The user skipped these questions.");
+        if (typeof answers !== "object" || answers === null) throw new Error(SAID_NO.skipped);
         return { answers };
       },
     }),
@@ -131,7 +132,7 @@ function envTool(ctx: ToolContext) {
         if (!replace && (await env.names()).includes(name)) return { name, set: true, note: "It was already set." };
         const answer = await ctx.ask(toolCallId, { kind: "env", name, reason });
         const value = typeof answer === "object" && answer !== null && "value" in answer ? answer.value : undefined;
-        if (!value) throw new Error(`The user didn't give ${name}.`);
+        if (!value) throw new Error(SAID_NO.notGiven(name));
         await env.set(name, value);
         return { name, set: true };
       },
@@ -144,13 +145,13 @@ function specTools(ctx: ToolContext, shown: (input: object) => Promise<string>) 
   return {
     tell_user: tool({
       description:
-        "Show the user what they should see about an item of their spec: the answer to what they asked, a decision they'd want to know of, a problem you hit, or something only they can do. They work from a spec and don't read your replies' text; this shows under the item, and waits on them until they reply to it ([text <id>]) or mark it done ([done <id>]). Never a question: ask with ask_user_options or ask_user_text. Briefly, and never a summary of routine work.",
+        "Show the user what they should see about an item of their spec: the answer to what they asked, a decision they'd want to know of, a problem you hit, or something only they can do. They work from a spec and don't read your replies' text; this shows under the item, as your reply to it. Never a question: ask with ask_user_options or ask_user_text. Briefly, and never a summary of routine work.",
       inputSchema: z.object({ id: itemId, text: z.string().describe("Markdown, shown to the user under the item") }),
       execute: shown,
     }),
     list_items: tool({
       description:
-        'List the items of the user\'s spec as they see them: each one\'s number, its words, and where it stands: queued (not started, or opened again by more from them), in_progress (you said you\'re on it), done (as you said, or as they marked it), or revoked (they dropped it); and waiting, when what you put to them about it waits on them. With states, only those in them, as ["queued", "in_progress"] for what\'s left to do.',
+        'List the items of the user\'s spec as they see them: each one\'s number, its words, and where it stands: queued (not started, or opened again by more from them), in_progress (you said you\'re on it), done (as you said, or as they marked it), or revoked (they dropped it); and waiting, when what you asked them about it waits for their answer. With states, only those in them, as ["queued", "in_progress"] for what\'s left to do.',
       inputSchema: z.object({ states: z.array(z.enum(["queued", "in_progress", "done", "revoked"])).optional().describe("Only items in these states; all of them if none") }),
       execute: async ({ states }) => {
         const only = states && new Set<string>(states);
@@ -160,7 +161,7 @@ function specTools(ctx: ToolContext, shown: (input: object) => Promise<string>) 
     }),
     item_status: tool({
       description:
-        "Show the user what you're doing with an item of their spec: in_progress when you start on it or go back to it (after [text <id>], say), done as soon as it's finished (each time, not once all are), and done too when it no longer needs doing (what came after it replaced or undid it, say) or was a question you've answered (with tell_user). It shows as done only once you say so, and more from them about it ([text <id>]) opens it again.",
+        "Show the user what you're doing with an item of their spec: in_progress when you start on it, hand it off, or go back to it (after [text <id>], say), done as soon as it's finished (each time, not once all are), and done too when it no longer needs doing (what came after it replaced or undid it, say) or wanted only a word from you (a question you've answered with tell_user, a greeting). It shows as done only once you say so, whatever you tell_user or show_widget about it, and more from them about it ([text <id>]) opens it again.",
       inputSchema: z.object({ id: z.number().int().positive().describe("The item's number"), status: z.enum(["in_progress", "done"]) }),
       execute: shown,
     }),

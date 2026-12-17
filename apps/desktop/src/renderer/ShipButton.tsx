@@ -1,10 +1,10 @@
 import { ArrowUp, GitMerge, GitPullRequestArrow, Search } from "lucide-react";
 import { useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type AnimationEvent } from "react";
 import { SHIP_ASKS, workOf, type ShipMode, type ShipState, type ShipWork, type TakenStep } from "../shared/ship";
-import type { AppState, Worktree } from "../shared/types";
+import type { AppState, Worktree, WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { WHY } from "./ConnectGitHub";
-import { updateState, useAppState, useProjectStatus } from "./queries";
+import { copiedStatus, updateState, useAppState, useProjectStatus } from "./queries";
 import type { Ask, ShellActions } from "./shellActions";
 import { beginsFor, clickable, reviewing, ShipHeld, skipping, tagOf, viewOf, withMarks, workKey, type ShipAction, type ShipView } from "./shipView";
 import { ShipMenu } from "./ShipMenu";
@@ -36,13 +36,14 @@ export interface PrPlace {
 
 /**
  * The task's tab shown, for its green button: the worktree its agent works in; the worktrees whose work it ships (the Swarm
- * Manager's: the task's and every agent's branch; an agent's, its own); its agent's name (none for the Swarm Manager); and
- * whether it's idle, neither at work nor waiting on you.
+ * Manager's: the task's and every agent's branch; an agent's, its own); the task's worktree; its agent's name (none for the
+ * Swarm Manager); and whether it's idle, neither at work nor waiting on you.
  */
 export interface PrTab {
   key: string;
   worktree: string;
   paths: string[];
+  task: string;
   agent: string | null;
   idle: boolean;
 }
@@ -50,6 +51,16 @@ export interface PrTab {
 const ICONS = { push: ArrowUp, pr: GitPullRequestArrow, merge: GitMerge, review: Search };
 
 type Actions = Pick<ShellActions, "askWithSkill">;
+
+/**
+ * The statuses its button goes by: a new agent's worktree's as it'll be till it's read (its task's changes, copied: queries.ts
+ * copiedStatus). Made, its chat moves there from the task's before its status is read, and its button stays meanwhile, rather
+ * than going till then.
+ */
+function asItllBe(statuses: Record<string, WorktreeStatus> | undefined, { worktree, task }: PrTab): Record<string, WorktreeStatus> | undefined {
+  const copy = statuses && worktree !== task && !(worktree in statuses) ? copiedStatus(statuses[task]) : undefined;
+  return copy ? { ...statuses, [worktree]: copy } : statuses;
+}
 
 /**
  * What a click does: Review, a round of the task's reviewers (main/ship.ts), its tag drawn at once; another step asked of
@@ -172,8 +183,8 @@ function ShootingStars({ landed }: { landed: () => void }) {
   );
 }
 
-/** Someone for Review to ask: its project's PR reviewers that review here. */
-const reviewersFor = (state: AppState | undefined, projectId: string): boolean => !!state?.repoReviewers.some((r) => r.projectId === projectId && !r.when && r.runs.kind === "local");
+/** Someone for Review to ask: its project's PR reviewers that review here (the state has only those). */
+const reviewersFor = (state: AppState | undefined, projectId: string): boolean => !!state?.repoReviewers.some((r) => r.projectId === projectId);
 
 /**
  * Over the task's input box, centered (docs/design.md, Ship button): for the mode picked, while its agents work (or with
@@ -184,7 +195,7 @@ const reviewersFor = (state: AppState | undefined, projectId: string): boolean =
  * not over: on the box.
  */
 export function ShipButton({ projectId, tab, ship, actions }: { projectId: string; tab: PrTab; ship: ShipState; actions: Actions }) {
-  const statuses = useProjectStatus(projectId);
+  const statuses = asItllBe(useProjectStatus(projectId), tab);
   const state = useAppState();
   const held = useContext(ShipHeld);
   // Where its pull request goes: its project's Merge into.
@@ -207,8 +218,8 @@ export function ShipButton({ projectId, tab, ship, actions }: { projectId: strin
 }
 
 /**
- * The mode's tag alone, on the input box of a task's tab with no work of its own to ship: a reviewer's, an agent's whose
- * worktree isn't made yet, a task not started (Backlog's). Its menu there all the same.
+ * The mode's tag alone, on the input box of a task's tab with no work of its own to ship: an agent's whose worktree isn't
+ * made yet, a task not started (Backlog's). Its menu there all the same.
  */
 export const ShipTag = ({ ship }: { ship: ShipState }) => <ShipFace ship={ship} view={tagOf(ship.mode)} />;
 

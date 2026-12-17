@@ -1,22 +1,22 @@
 // Settings as one page, in the built app, hidden, with a mock model (--mock-ai): every section one under the other, 24
 // apart, each its name in a divider over its rows; the one at the page's top chosen in its sidebar as it
 // scrolls (and at its end, the last), and one chosen there scrolled to and kept
-// chosen, then shown again as Settings opens again. Configurations' last row, the app's Version, with Check for updates
+// chosen, then shown again as Settings opens again. Toggles' last row, the app's Version, with Check for updates
 // (Update once one's known). Skills'
 // read-only System prompt, the app's own part of each agent's. The lists of closed chats and archived worktrees naming
 // their projects only when there's more than one. Each setting a click changes shown changed by the click itself, not a
-// task later. And no system prompt atop a spec or a chat: Settings has it; the model still gets the whole of it.
+// task later or once it's saved. And no system prompt atop a spec or a chat: Settings has it; the model still gets the
+// whole of it.
 // Usage: node e2e/settings.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "settings");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
 const HOME = path.join(WORK, "home");
@@ -36,7 +36,7 @@ async function until(fn, ms = 10000) {
   while (Date.now() < end) {
     got = await fn();
     if (got) return got;
-    await sleep(100);
+    await sleep(25);
   }
   return got;
 }
@@ -231,8 +231,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await shot("providers");
 
   // ---- chosen in the sidebar: scrolled to its top, and chosen
-  await page.locator(".page.settings .settings-nav-item", { hasText: /^Configurations$/ }).click();
-  got = await atTop("configurations", "Configurations");
+  await page.locator(".page.settings .settings-nav-item", { hasText: /^Toggles$/ }).click();
+  got = await atTop("configurations", "Toggles");
   check(!!got, "choosing a section in the sidebar scrolls it to the page's top, and chooses it", got || (await layout()));
   // The fade follows the scroll a frame later: once it has, all of it over the section's divider.
   const faded = await until(async () => {
@@ -245,8 +245,30 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     faded && { padding: faded.padding, fade: faded.fade, top: sectionOf(faded, "configurations").top },
   );
   await shot("configurations");
+  // Every choice in it a dropdown, each in words (docs/design.md, On or off), none a switch anywhere in Settings: each row's
+  // label, and what it's set to. Each at its row's right; each's arrow in its middle, its words a pixel up beside it, as words
+  // beside icons are.
+  const pickers = await page.evaluate(() => {
+    const section = document.querySelector('.settings-page [data-section="configurations"]');
+    const right = (el) => Math.round(el.getBoundingClientRect().right);
+    return [...section.querySelectorAll(".setting > .pill")].map((pill) => {
+      const [box, arrow] = [pill.getBoundingClientRect(), pill.querySelector(".pill-chevron svg").getBoundingClientRect()];
+      const words = pill.querySelector(".pill-label");
+      return [pill.parentElement.firstElementChild.textContent, words.textContent, right(pill) === right(pill.parentElement), Math.abs(arrow.top + arrow.height / 2 - (box.top + box.height / 2)) < 0.6, getComputedStyle(words).top];
+    });
+  });
+  const switches = await page.locator(".page.settings :is([role=switch], .switch, .segmented)").count();
+  const setTo = Object.fromEntries(pickers.map(([label, value]) => [label, value]));
+  check(
+    switches === 0 &&
+      same(pickers.map(([label]) => label), ["Default model", "Permissions", "Swarm Manager default", "Agent default", "Interrupt review bots", "While agents are running", "Theme", "Search engine", "Analytics"]) &&
+      same([setTo.Permissions, setTo["Interrupt review bots"], setTo["While agents are running"], setTo.Analytics], ["Full access", "Cancel", "Caffeinate", "Share"]),
+    "every choice in Toggles a dropdown in words, none a switch: Permissions Full access (as saved here), Interrupt review bots Cancel, While agents are running Caffeinate, Analytics Share",
+    { switches, pickers },
+  );
+  check(pickers.every(([, , atRight, centered, up]) => atRight && centered && up === "-1px"), "each at its row's right; each's arrow in its middle, its words a pixel up", pickers);
 
-  // ---- Configurations' last row, Version: the app's, and Check for updates (run from source, it finds none: Up to date); once
+  // ---- Toggles' last row, Version: the app's, and Check for updates (run from source, it finds none: Up to date); once
   // one's known, that it's ready, with Update (which puts it in: never clicked here) in Check for updates' place
   const VERSION = JSON.parse(fs.readFileSync(path.join(APP, "package.json"), "utf8")).version;
   const versionRow = page.locator('.page.settings [data-section="configurations"] .setting').last();
@@ -260,7 +282,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   let shownVersion = await version();
   check(
     shownVersion.label === "Version" && shownVersion.last && shownVersion.value === VERSION && same(shownVersion.buttons, ["Check for updates"]),
-    "Configurations ends with Version: the app's, and Check for updates",
+    "Toggles ends with Version: the app's, and Check for updates",
     { ...shownVersion, VERSION },
   );
   await versionRow.getByRole("button", { name: "Check for updates" }).click();
@@ -288,19 +310,19 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   const chosen = async (label) => until(async () => same((await layout()).chosen, [label]), 3000);
   check(await chosen("Plugins"), "scrolled to where a section's top is just below the line: the one above it's chosen", await layout());
   await scrollTo("configurations", -0.9);
-  check(await chosen("Configurations"), "and where it's just above it: that one", await layout());
+  check(await chosen("Toggles"), "and where it's just above it: that one", await layout());
   await page.mouse.move(900, 500);
   await page.evaluate(() => (document.querySelector(".page.settings .settings-page").scrollTop = 0));
   check(await chosen("Account"), "scrolled back to the page's top: the first", await layout());
   await scrollTo("configurations", 0);
-  check(await chosen("Configurations"), "scrolled onto the next: chosen", await layout());
+  check(await chosen("Toggles"), "scrolled onto the next: chosen", await layout());
 
   // ---- shown again as it opens again
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });
   await page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
   await modal.waitFor();
-  check(!!(await atTop("configurations", "Configurations")), "opened again, it's at the section last in view", await layout());
+  check(!!(await atTop("configurations", "Toggles")), "opened again, it's at the section last in view", await layout());
 
   // ---- at the page's end: the last chosen, though it can't reach the page's top; one of the last few chosen there stays so.
   // A window a little taller here: the last skill's in view at the page's end, over the last few sections (Closed chats on).
@@ -372,8 +394,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await until(async () => (await where("worktrees")).length === 3, 5000);
   check(same(await where("worktrees"), [["checkout", "shop"], ["search", "shop"], ["drafts", "blog"]]), "one of another project's archived too: each with its project", await where("worktrees"));
 
-  // ---- each setting a click changes (useSetting's, in Configurations and New projects): shown changed by the click itself,
-  // not a task later (read as soon as the click's done, nothing waited for), then put back the same way
+  // ---- each setting a click changes (in Toggles and New projects): shown changed by the click itself, not a task later
+  // or once it's saved (read as soon as the click's done, nothing waited for), then put back the same way
   /** What `shown` reads before `change`, as soon as it's done, and as soon as `back` is. */
   const clicked = async (shown, change, back) => {
     const was = await shown();
@@ -382,39 +404,66 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     await back();
     return { was, now, back: await shown() };
   };
-  for (const label of ["Cancel stale review bots", "Share analytics"]) {
-    const toggle = page.locator(".page.settings .setting-switch", { hasText: label }).getByRole("switch");
-    const seen = await clicked(() => toggle.getAttribute("aria-checked"), () => toggle.click(), () => toggle.click());
-    check(seen.now !== seen.was && seen.back === seen.was, `${label}, clicked: switched as it's clicked, and back again`, seen);
-  }
-  for (const [label, other] of [["Theme", "Light"], ["Search engine", "Bing"]]) {
+  const PICKERS = ["Default model", "Permissions", "Swarm Manager default", "Agent default", "Interrupt review bots", "While agents are running", "Theme", "Search engine", "Analytics", "Worktree mode"];
+  /** Each one's icons, in its pill (its arrow aside) and its list: Settings' are words alone (docs/design.md, On or off). */
+  const icons = {};
+  /** What each is at first, and the options its list says Default by. */
+  const atFirst = {};
+  const marked = {};
+  for (const label of PICKERS) {
     const picker = page.locator(`.page.settings button.pill[aria-label="${label}"]`);
     const shown = () => picker.locator(".pill-label").innerText();
+    const first = await shown();
+    atFirst[label] = first;
+    let other;
+    // Its list opened, `name` picked; at first, the first one listed that isn't picked.
     const pick = async (name) => {
       await picker.click();
-      await page.getByRole("option", { name, exact: true }).click();
+      await page.getByRole("option").first().waitFor();
+      icons[label] ??= (await picker.locator("svg").count()) - 1 + (await page.locator('[role="option"] svg').count());
+      marked[label] ??= await page.locator('[role="option"]:has(.menu-default) .label').allInnerTexts();
+      other ??= (await page.locator('[role="option"] .label').allInnerTexts()).find((option) => option !== first);
+      await page.getByRole("option", { name: name ?? other, exact: true }).click();
     };
-    const first = await shown();
-    const seen = await clicked(shown, () => pick(other), () => pick(first));
-    check(seen.was !== other && seen.now === other && seen.back === seen.was, `${label}, ${other} picked: shown as it's picked, and ${first} again`, seen);
+    const seen = await clicked(shown, () => pick(), () => pick(first));
+    check(!!other && seen.now === other && seen.back === first, `${label}, ${other} picked: shown as it's picked, and ${first} again`, seen);
   }
-  const modeRow = page.locator(".page.settings .setting", { has: page.locator('.setting-label:text-is("Worktree mode")') });
-  const picked = () => modeRow.locator('.segmented-item[data-state="on"]').getAttribute("aria-label");
-  const firstMode = await picked();
-  const seenMode = await clicked(picked, () => modeRow.locator('.segmented-item[data-state="off"]').click(), () => modeRow.locator(`.segmented-item[aria-label="${firstMode}"]`).click());
-  check(seenMode.now !== seenMode.was && seenMode.back === seenMode.was, "Worktree mode, the other clicked: picked as it's clicked, and back again", seenMode);
+  check(Object.keys(icons).length === PICKERS.length && Object.values(icons).every((n) => n === 0), "no icon in any of Settings' dropdowns, in its pill or its list: words alone", icons);
+  // Each list says Default by the one the app has at first (none for the model): nothing's saved here for any but Permissions
+  // (Full access), so each other is at it, and the Default said is the app's own.
+  const DEFAULTS = { Permissions: "Ask", "Swarm Manager default": "Spec view", "Agent default": "Chat view", "Interrupt review bots": "Cancel", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", Analytics: "Share", "Worktree mode": "Fast copy" };
+  check(same(marked, Object.fromEntries(PICKERS.map((label) => [label, DEFAULTS[label] ? [DEFAULTS[label]] : []]))), "each Settings dropdown's list says Default by the one it has at first (the model's, none)", marked);
+  check(Object.entries(DEFAULTS).every(([label, value]) => label === "Permissions" || atFirst[label] === value), "and each, nothing saved for it here, is at that one: the app's own default", atFirst);
+  // Default at its option's right, in --faint, as a menu's key is; never in the pill.
+  await page.locator('.page.settings button.pill[aria-label="While agents are running"]').click();
+  const look = await page.locator('[role="option"] .menu-default').evaluate((el) => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--faint)";
+    document.body.append(probe);
+    const faint = getComputedStyle(probe).color;
+    probe.remove();
+    const option = el.closest('[role="option"]');
+    const right = option.getBoundingClientRect().right - parseFloat(getComputedStyle(option).paddingRight);
+    return { words: el.textContent, faint: getComputedStyle(el).color === faint, atRight: Math.abs(right - el.getBoundingClientRect().right) < 1 };
+  });
+  await page.keyboard.press("Escape");
+  const pillSays = await page.locator('.page.settings button.pill[aria-label="While agents are running"]').innerText();
+  check(look.words === "Default" && look.faint && look.atRight && pillSays === "Caffeinate", "Default at its option's right, in --faint, as a key is; the pill just Caffeinate", { look, pillSays });
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });
 
   // ---- no system prompt atop a spec or a chat (it's in Settings › Skills); the model still gets the whole of it
   await openTask("shop", "Plan");
-  await page.locator(".spec .spec-item").first().waitFor({ timeout: 10000 });
+  await page.locator(".spec-view .spec-item").first().waitFor({ timeout: 10000 });
   await sleep(500);
   check((await page.locator(".messages:not([hidden]) :is(.instructions, .system-prompt-card)").count()) === 0, "atop a spec: no system prompt, no instruction files");
   await shot("spec");
   await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
   await sleep(500);
   check((await page.locator(".messages:not([hidden]) :is(.instructions, .system-prompt-card)").count()) === 0, "atop a chat: none either");
+  // A chat's own view picker keeps its icon: only Settings' dropdowns are words alone.
+  const modeIcons = await page.locator('.thread-composer .pill[aria-label="Mode"]:visible').first().locator("svg").count();
+  check(modeIcons === 2, "a chat's own Mode pill still has its view's icon, beside its name and its arrow", modeIcons);
   const TALK = "aaaaaaaa-0000-4000-8000-000000000002";
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), TALK);
   const talk = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${TALK}.json`), "utf8"));

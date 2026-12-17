@@ -4,7 +4,7 @@ import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef } from "react-resizable-panels";
 import { atWork } from "../shared/kanban";
-import { isSideChat, type AppState, type ChatMode, type ReviewRun, type Thread, type UserRequest, type WorkItem } from "../shared/types";
+import { isSideChat, type AppState, type ChatMode, type Project, type ReviewRun, type Thread, type UserRequest, type WorkItem } from "../shared/types";
 import { api, platform } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { BotPage } from "./BotPage";
@@ -103,7 +103,7 @@ function Shell({ state }: { state: AppState }) {
     <>
       <Group orientation="horizontal" className={clsx("app", incognito && "incognito")} defaultLayout={sidebarLayout.defaultLayout} onLayoutChanged={sidebarLayout.onLayoutChanged}>
         <Panel id="sidebar" defaultSize="264px" minSize="200px" maxSize="480px" groupResizeBehavior="preserve-pixel-size">
-          <Sidebar state={state} shown={shell.here} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming} actions={actions} />
+          <Sidebar state={state} shown={shell.here} board={sidebarBoard(shell, actions)} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming} actions={actions} />
         </Panel>
         <Separator className="split-handle" />
         <Panel id="main" minSize="400px">
@@ -307,21 +307,30 @@ function ChatPage({ shell, actions, suggestion, sideActions, kept, sideKept, cha
 }
 
 /**
- * The column's Board (docs/design.md, The side column): the task's project's board as its page has it (its name, filter and
- * ⋯, its groups and rows), condensed, and no box under it: the task's own input box is beside it.
+ * A project's board, condensed (docs/design.md, The side column): as its page has it (its groups and rows), and no box under
+ * it: the task's own input box is beside it. The column's Board (the task's project's), and the sidebar's (the project picked's).
  */
-function SideBoard({ shell, actions }: { shell: ShellModel; actions: ShellActions }) {
-  const project = shell.state.projects.find((p) => p.id === shell.at?.projectId);
+function SideBoard({ shell, actions, project }: { shell: ShellModel; actions: ShellActions; project: Project | undefined }) {
   // The task it's beside is seen (it's being looked at): its row never blue for the frames till that's saved.
   const boards = useMemo(() => seenBeside(boardState(shell.state), shell.thread), [shell.state, shell.thread]);
   const scope = useMemo((): Scope | null => (project ? { kind: "project", project } : null), [project]);
   return scope && <Kanban state={boards} scope={scope} justMeFor={shell.justMeFor} actions={actions} composer={null} condensed current={shell.thread?.id ?? null} />;
 }
 
+/**
+ * The sidebar's board (docs/design.md, The sidebar; a try): the project picked's tasks, as the column's Board has them, under
+ * the projects, while a page of the project's shows (a task's, a bot's); none on its own board (the page then) or All projects.
+ */
+function sidebarBoard(shell: ShellModel, actions: ShellActions): ReactNode {
+  const project = shell.here?.kind === "project" && !shell.board ? shell.here.project : undefined;
+  return project ? <SideBoard shell={shell} actions={actions} project={project} /> : null;
+}
+
 function SideColumn({ shell, toggles, actions, kept, boardActions }: { shell: ShellModel; toggles: ReactNode; actions: SideActions; kept: ReturnType<typeof useKeptChats>; boardActions: ShellActions }) {
   const asking = useConfirming();
   // Its project's board, in a project.
-  const board = shell.state.projects.some((p) => p.id === shell.at?.projectId) ? <SideBoard shell={shell} actions={boardActions} /> : null;
+  const project = shell.state.projects.find((p) => p.id === shell.at?.projectId);
+  const board = project ? <SideBoard shell={shell} actions={boardActions} project={project} /> : null;
   const connecting = useConnectingGitHub();
   const { thread } = shell;
   // A side chat goes beside a chat with a worktree, once it's made (docs/design.md, A side chat).

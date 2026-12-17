@@ -6,7 +6,7 @@ const mod = process.platform === "darwin" ? "meta" : "ctrl";
 
 /**
  * Claude's desktop shortcuts, for what this app has, and ⌘J for the terminal as in VS Code; ⌥⌘B shows the column beside the
- * chat, as VS Code's secondary side bar, and ⌘B the board's panel at its left, as its primary one. By physical key, so they
+ * chat, as VS Code's secondary side bar, and ⌘B the board's panel before it, as its primary one. By physical key, so they
  * work on any keyboard layout; "mod" is ⌘ on macOS, Ctrl elsewhere; modifiers in the order ctrl, meta, alt, shift.
  */
 const SHORTCUTS = new Map<string, AppCommand>(

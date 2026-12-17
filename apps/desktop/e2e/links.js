@@ -186,9 +186,9 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   await shot("links");
 
   // ---- clicking one opens it in the Files tab beside the chat, at its line: the column, hidden till then (its project's
-  // board is the board panel's, at the chat's left), with just that tab
+  // board is the board panel's, at the chat's right), with just that tab
   const fileTabs = () => page.locator(".file-tab").evaluateAll((els) => els.map((el) => `${el.querySelector(".label").textContent}${el.classList.contains("selected") ? " *" : ""}`));
-  check((await page.locator(".side").count()) === 0 && (await page.locator(".board-pane").count()) === 1, "the column beside the chat starts hidden, the board panel at the chat's left", await sideTabs());
+  check((await page.locator(".side").count()) === 0 && (await page.locator(".board-pane").count()) === 1, "the column beside the chat starts hidden, the board panel at the chat's right", await sideTabs());
   await links.first().click();
   const target = page.locator(".code-editor .cm-marked-line");
   await target.waitFor({ timeout: 10000 });

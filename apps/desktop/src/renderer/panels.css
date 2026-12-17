@@ -183,8 +183,7 @@
   margin-left: 2px;
 }
 
-/* What fills the rest of a column: the splits under the chat's title bar, a pane's body, Files' split, Plugins' list. */
-.board-split,
+/* What fills the rest of a column: the split under the chat's title bar, a pane's body, Files' split, Plugins' list. */
 .main-split,
 .side-body,
 .files-split,
@@ -211,7 +210,9 @@
   height: 100%;
 }
 
-.split-handle {
+/* The lines between panes (the board panel's at its left too), dragged to size them. */
+.split-handle,
+.board-handle {
   position: relative;
   width: 1px;
   background: var(--border);
@@ -225,6 +226,7 @@
 
 /* Easier to grab than the 1px lines. */
 .split-handle::after,
+.board-handle::after,
 .split-handle-row::after {
   position: absolute;
   inset: 0 -4px;

@@ -982,8 +982,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **The window**: the sidebar at the left; the chat, with its bar; the panes beside and under it, each with its bar. The
   bars line up across the window.
 - **The sidebar**: at its top, the team picked (its letter on a square in `--text`, then its name; its menu: the teams,
-  Invite people…) and New task (⌘N, shown on hover at its right, before the board panel's button there on a chat's page,
-  The board panel: the board of the project shown, else the first, else,
+  Invite people…) and New task (⌘N, shown on hover at its right: the board of the project shown, else the first, else,
   with no projects yet, every project's (All projects, as the app opens then too), its box ready to type in). Then
   Projects, a heading that's a row of its own, as tall as a project's (its word in a row's words, their size and weight,
   `--text`, as dark as the rows, where the projects' names start; the whole row a button but its +, no tooltip (it says
@@ -1022,11 +1021,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   title bar as a task's (`.page-title`, 40 over its line, its words level with the window's buttons, 13 down): its name
   (All projects': "All projects", `--text-md` 500) where a task's title bar has its project's, as big; double-clicked, typed in
   place; while Just me's on, the window violet (the task box says it; nothing up here does); nothing at its right; that
-  bar moves the window. Under it, its bar (`BoardTabs`, 32 over its line, as a task's page has under its title bar), every
-  board's, with tasks or none: its one tab, Board, in front, where the board panel has it, the same, so going between a
-  task's page with its board panel and its board, nothing of it moves; at its right, 6 in, kept there as its tasks scroll,
-  its filter, quiet, then ⋯ (Settings…: its project's, else the app's; Just me, picked out while it's on, every board's
-  own). Its filter: Filter by creator (Facepile, Everyone's E at least; its menu,
+  bar moves the window. Under it, its bar (`BoardTabs`, 32 over its line, as a task's page has under its title bar, the
+  board panel's too), every board's, with tasks or none: its one tab, Board, in front, at its left, 4 in, as a side
+  column's first tab is; at its right, 6 in, kept there as its tasks scroll, its filter, quiet, then ⋯ (Settings…: its
+  project's, else the app's; Just me, picked out while it's on, every board's own). Its filter: Filter by creator (Facepile, Everyone's E at least; its menu,
   Everyone and each one who made a task there); none of who sees them. With none, "Send a task to get started" in its middle
   (Empty); with none left by its filter, "No tasks match" in its first heading's place, its words where that heading's
   name would be (`.empty`). Under it,
@@ -1282,17 +1280,19 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   (side chats, Browser, Background, Changes, Files, Terminal, PR, CI, a new tab), + for a new tab (the task tabs' own +: a small icon button,
   `Plus` 14, looking and pointed at the same), and at its right the button that shows or hides it (Side panel,
   `PanelRight`, ⌥⌘B, as VS Code's secondary side bar; Ctrl+Alt+B off a Mac), kept in the window's top right corner: in the
-  chat's header, at its right, while the column's hidden, else in the column's bar, 6 in from its right; pressed
-  (`--selected`) while it's shown. The board panel's is the sidebar's (The board panel). Every
-  tab of a task's (Swarm Manager, each agent, each reviewer) has its own, as every chat outside a task does
-  (`sideKey`, the tab's chat), all of it its own: shown or hidden; its tabs and the one in front; its files open, its
-  terminal and browser tabs; its width (dragged, kept for that tab; at first 45%; 220 at the least); and its folder, that tab's worktree (an
-  agent's, its branch's), whose changes, files, CI and shell it shows (a worktree's shell is one, whichever tab shows it).
+  column's bar, 6 in from its right, while it's shown, else in the board panel's while that is, else in the chat's header;
+  pressed (`--selected`) while it's shown. The board panel's button is just left of it, 2 apart, the two kept there
+  together, so neither ever moves as either panel opens or closes (The board panel). Every tab of a task's (Swarm
+  Manager, each agent, each reviewer) has its own, as every chat outside a task does (`sideKey`, the tab's chat), all of
+  it its own: shown or hidden; its tabs and the one in front; its files open, its terminal and browser tabs; its width
+  (dragged, kept for that tab: its share of the room the chat and it have; at first 45%; 220 at the least); and its folder,
+  that tab's worktree (an agent's, its branch's), whose changes, files, CI and shell it shows (a worktree's shell is one,
+  whichever tab shows it).
   Another tab shown shows its column as it was left there, in the frame it's clicked, never another's, and each of its tabs as
   it was left (As it was left: Changes, Files, PR, CI and Background kept drawn, the last 8 shown of every column's, one in
   each half when it's split; a terminal and a browser tab keep themselves, a side chat as chats are; a pull request's tab its
   part in front too). Every chat's column starts hidden, with no tabs (its project's board is the board panel's, at the
-  chat's left); once a task's chat's branch has changes
+  chat's right); once a task's chat's branch has changes
   (its lines since it left its base; what an agent's made with, its task's changes copied, doesn't count), Changes in it,
   shown, as it's shown or as they come, with them read first, never "0 files" first; from then on, as it's
   left. That's so however it's first changed, on screen or not: what opened it off screen first (an agent's page, a pull
@@ -1338,22 +1338,25 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   tab has the words' own size and an × as gray as every tab's. What a chat's agent opens beside it (a terminal, a page) opens in its own
   tab's column, wherever the user is. Its side chats are always among its tabs: after a restart, or reopened from Settings ›
   Closed chats, they're back in it.
-- **The board panel** (`BoardColumn`, `boardPanel.ts`): at a chat's left, between the sidebar and the chat, under the title
-  bar, its project's board (Kanban `condensed`, `.board-pane`): its bar, its one tab, Board, as the board's page has it
-  and where it has it (The board), nothing else in it; then the board's groups and rows as its page has them, neither its
-  name nor its filter and ⋯ (the task's bar says where it is), condensed: 12 in from its sides; the
+- **The board panel** (`BoardColumn`, `boardPanel.ts`): at a chat's right, under the title bar, between the chat and the
+  column beside it, or at the window's right edge while that's hidden, the line between it and the chat its edge to drag;
+  its project's board (Kanban `condensed`, `.board-pane`): its bar, its one tab, Board, at its left, as the board's page has
+  its (The board), and the panels' buttons at its right while they're in it; then the board's groups and rows as its page
+  has them, neither its name nor its filter and ⋯ (the task's bar says where it is), condensed: 12 in from its sides; the
   task it's beside marked (`--selected`, as a row shown is) and in view as it comes (as little scrolled as brings it in,
   its group opened if it was folded); and as it narrows its columns go, least needed first, keeping what Linear's list
   keeps, its state, title, priority, people and when: See history under 560 wide, then its lines under 480, then under 380
   who sees it and when it last changed, its title's room (a cell gone, a title's end is past it as past an empty one); no
   box under it, the task's own input box being beside it; a row clicked opens its task, as on the board. Its button,
-  Board panel (`PanelLeft`, an icon button as the side panel's, ⌘B, as VS Code's primary side bar; Ctrl+B off a Mac), at
-  the right of the sidebar's New task row, by the rule a row's last button is placed by (2 in: its middle on the ⋯'
-  column), on a chat's page only (on a board's own, none); pressed (`--selected`) while the panel's shown. One for the
-  window, as the sidebar is, not each tab's: shown or hidden, and its width (the line between it and the chat dragged; at
-  first 280; 220 at the least), beside every chat alike, from then on, after a restart too; at first, shown. In whole
-  pixels, so the chat's on them, and kept as the window's resized, as the sidebar's is. Shown, it takes its room from the
-  chat and the column beside it together, which keep their sizes among themselves.
+  Board panel (`PanelLeft`, an icon button as the side panel's, ⌘B beside its ⌥⌘B, as VS Code's two side bars' keys;
+  Ctrl+B off a Mac), just left of the side panel's, 2 apart (`.panel-toggles`), the two together in the window's top
+  right corner: in the column's bar while that's shown, else in the board panel's while it is, else in the chat's header,
+  6 in from the right each time, so neither ever moves as either panel opens or closes; on a chat's page only (on a board's own, none);
+  pressed (`--selected`) while the panel's shown. One for the window, as the sidebar is, not each tab's: shown or hidden,
+  and its width (its edge dragged; at first 280; 220 at the least), beside every chat alike, from then on, after a
+  restart too; at first, shown. In whole pixels, and kept as the window's resized, as the sidebar's is. Shown, it takes its
+  room from the chat and the column beside it together, which keep their sizes among themselves (the column's width, its
+  tab's share of the room they have).
 - **A preview** (`main/previews.ts`, an agent's start_preview): what an agent made for the user to look at, a page they open
   from its link (Link), which opens the chat whose agent made it at once, its page coming in front in that chat's column: a page of its own (its HTML, kept in the app's folder,
   `previews/<id>.html`, never in the repository) or an HTML file of the work's (with what's in its folder), served by the app

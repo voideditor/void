@@ -187,7 +187,7 @@ function installRecorder() {
   };
   const toolOutput = (id) => JSON.stringify(byId(id)?.messages.flatMap((m) => m.parts ?? []).filter((p) => p.type === "tool-bash").map((p) => p.output) ?? []);
 
-  // ---- the Swarm Manager's column: hidden (its project's board is in the board panel at the chat's left); opened on a new
+  // ---- the Swarm Manager's column: hidden (its project's board is in the board panel at the chat's right); opened on a new
   // tab, a Terminal in it (the task's worktree's)
   await openTask();
   await page.locator(".board-pane").waitFor({ timeout: 5000 }).catch(() => {});

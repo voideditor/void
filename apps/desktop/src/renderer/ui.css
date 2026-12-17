@@ -513,16 +513,6 @@
 }
 
 /*
- * The board panel's toggle, at the right of the sidebar's New task row: as far in from its end as from the top and bottom
- * of its background (32 tall, it 28: 2), as a row's last button is, its middle on their column.
- */
-.board-toggle {
-  display: flex;
-  flex: none;
-  margin-right: calc((var(--row-bg) - var(--control-md)) / 2);
-}
-
-/*
  * A page's project before its title (void › Fix the login), as Linear has it: its name just as its board's title bar
  * has it, in the same place, the same size and color; pointed at, a rounded --hover behind it, as it goes back to its
  * board. Then a chevron (16, --faint), as far from each.

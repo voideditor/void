@@ -383,7 +383,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await until(async () => (await board()).shown, 3000);
   check(
     JSON.stringify(await side()) === JSON.stringify({ shown: false, tabs: 0, pressed: "false" }) && JSON.stringify(await board()) === JSON.stringify({ shown: true, pressed: "true" }),
-    "its column starts hidden, with no tabs; its board panel, its project's board, shown at the chat's left",
+    "its column starts hidden, with no tabs; its board panel, its project's board, shown at the chat's right",
     { side: await side(), board: await board() },
   );
   await page.locator('button[aria-label="Board panel"]').click();

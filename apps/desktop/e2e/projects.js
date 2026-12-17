@@ -341,7 +341,7 @@ const threads = () =>
   await send("plan the launch");
   const planned = threads().find((t) => t.title === "plan the launch");
   check(planned?.projectId === saved.id && planned.worktreePath === null, "saved in the project, with no folder", planned && { projectId: planned.projectId, worktreePath: planned.worktreePath });
-  check(same(await toggles(), ["Side panel"]), "the side panel's button alone, as every chat's (the board panel's is the sidebar's)", await toggles());
+  check(same(await toggles(), ["Board panel", "Side panel"]), "the panels' buttons alone, the board panel's then the side panel's, as every chat's", await toggles());
   // No folder, no tools that need one.
   const toolMessage = `/tool bash {"command": "touch ${TOUCHED}"}`;
   await page.locator(".page-title .crumb").click();

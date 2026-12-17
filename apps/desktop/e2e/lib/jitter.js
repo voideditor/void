@@ -94,7 +94,7 @@ async function sweep(part, names, only = []) {
     if ((await page.locator(".side").count()) > 0 !== open) await page.click('.panel-toggles button[aria-label="Side panel"]');
     await page.waitForFunction((open) => !!document.querySelector(".side") === open, open);
   };
-  /** The board panel at the chat's left (docs/design.md, The board panel), shown or hidden. */
+  /** The board panel at the chat's right (docs/design.md, The board panel), shown or hidden. */
   const boardPanel = async (open) => {
     if ((await page.locator(".board-pane").count()) > 0 !== open) await page.click('button[aria-label="Board panel"]');
     await page.waitForFunction((open) => !!document.querySelector(".board-pane") === open, open);
@@ -159,12 +159,12 @@ async function sweep(part, names, only = []) {
       await side(false);
       await boardPanel(false);
     }, [() => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === "Agent 1" && !document.querySelector(".side") && !document.querySelector(".board-pane") && !document.querySelector(".page.settings"), null], ["main"], { group: "a task's chats" }),
-    // A task's board panel, at its chat's left: its Board tab, its rows; and its button, at the right of the sidebar's New task.
+    // A task's board panel, at its chat's right: its Board tab, its rows; and its button, just left of the side panel's.
     screen("board panel", async () => {
       await task("Add the checkout flow");
       await side(false);
       await boardPanel(true);
-    }, [() => !!document.querySelector(".board-pane .task-row[data-current]") && !document.querySelector(".side") && !document.querySelector(".page.settings"), null], [".board-pane", ".sidebar .board-toggle"], { group: "the boards" }),
+    }, [() => !!document.querySelector(".board-pane .task-row[data-current]") && !document.querySelector(".side") && !document.querySelector(".page.settings"), null], [".board-pane", 'button[aria-label="Board panel"]'], { group: "the boards" }),
     // The column beside the chat, each kind of tab.
     ...[["new", "New tab"], ["changes", "Changes"], ["files", "Files"], ["terminal", "Terminal"], ["browser", "Browser"], ["pr", "PR"], ["ci", "CI"], ["chat", "Side Chat"], ["running", "Background"]].map(([kind, choice]) =>
       screen(`side: ${choice}`, () => sideTab(kind, choice), onTask("Add the checkout flow", kind), [".side"], { group: "the column beside the chat" }),
@@ -250,11 +250,11 @@ async function sweep(part, names, only = []) {
   const drags = async () => {
     await task("Add the checkout flow");
     await side(true);
-    // The sidebar's edge over the chat (the board panel hidden), then the board panel's over it, then the column's.
+    // The sidebar's edge (the board panel hidden), then the board panel's (between the chat and it), then the column's.
     await boardPanel(false);
     await drag("the sidebar's edge", page.locator(".split-handle").first(), 60);
     await boardPanel(true);
-    await drag("the board panel's edge", page.locator(".board-split > .split-handle"), 60);
+    await drag("the board panel's edge", page.locator(".main-split > .board-handle"), 60);
     await drag("the column beside the chat's edge", page.locator(".main-split > .split-handle"), -60);
     await sideTab("files", "Files");
     await page.locator('.file-node[data-path="src"]').click();

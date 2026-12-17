@@ -1,9 +1,4 @@
-/*
- * Organized swarms (previews-demo.tsx): a task's window as the app draws it. Each tab has its own column beside its chat: the
- * Swarm Manager's is closed (it opened none); an agent's is the browser its preview opened in, wider than spec-demo's
- * Changes so a page reads in it, there in the frame its tab is picked, as the app shows a tab's column. On a phone, it's
- * under the chat instead.
- */
+/* Organized swarms shows the Swarm Manager’s chat with a live browser beside it. */
 .aw.pv {
   --pv-side: 380px;
   grid-template-columns: 220px minmax(0, 1fr) 0px;
@@ -13,16 +8,130 @@
   grid-template-columns: 220px minmax(0, 1fr) var(--pv-side);
 }
 
-/* The chat's tabs cut at its edge where they don't fit, the column beside them. */
+/* Keep the task tabs in the chat column while the preview opens. */
 .aw.pv .aw-main > .aw-tabs {
   overflow: hidden;
 }
 
-/* The item's words, all of them, on as many lines as they take, as the app has an item's (and on a phone too). */
-.aw.pv .aw-text {
+/* Match the app's Chat view. The conversation and composer share a column. */
+.aw.pv .aw-main {
+  container-type: inline-size;
+}
+
+.pv-chat,
+.aw.pv .aw-composer {
+  width: min(720px, calc(100% - clamp(24px, 12cqw, 64px)));
+  margin: 0 auto;
+  font-size: 14px;
+}
+
+.pv-chat {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 8px 0 24px;
+  line-height: 22px;
+}
+
+.pv-outgoing {
+  width: fit-content;
+  max-width: 85%;
+  margin: 0 0 12px auto;
+}
+
+.pv-message {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--a-bubble);
+  line-height: 21px;
+}
+
+.pv-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+  margin-top: 4px;
+  padding: 6px;
+  color: var(--a-muted);
+  opacity: 0;
+}
+
+.pv-outgoing:hover .pv-actions {
+  opacity: 1;
+}
+
+.aw .pv-actions svg {
+  width: 12px;
+  height: 12px;
+}
+
+.pv-reply {
+  display: grid;
+  gap: 8px;
+}
+
+.aw.live .pv-reply,
+.aw.live .pv-note {
+  animation: aw-rise 320ms ease-out both;
+}
+
+.pv-tools {
+  color: var(--a-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.pv-tools summary,
+.pv-tools > div > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-block: 1px;
+}
+
+.pv-tools summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.pv-tools summary::-webkit-details-marker {
+  display: none;
+}
+
+.pv-tools summary:hover {
+  color: var(--a-text);
+}
+
+.pv-tools[open] summary svg:last-child {
+  transform: rotate(90deg);
+}
+
+.pv-tools > div {
+  margin: 6px 0 2px 6px;
+  padding-left: 13px;
+  border-left: 1px solid var(--a-border);
+}
+
+.pv-chat:has(details[open]) {
+  overflow-y: auto;
+}
+
+.aw.pv .aw-pills {
+  gap: 10px;
+  color: var(--a-text);
+  font-size: 13px;
+}
+
+.aw.pv .aw-pills > span:nth-last-child(2) {
+  min-width: 0;
   display: block;
-  white-space: normal;
-  -webkit-line-clamp: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aw.pv .pv-stop {
+  width: 12px;
+  height: 12px;
+  margin-inline: 6px;
 }
 
 /* Its line at its left only while it's open. */
@@ -33,6 +142,7 @@
 }
 
 .pv-panel {
+  container-type: inline-size;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -65,6 +175,43 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Keep all three agent and preview names readable in narrow panes. */
+@container (max-width: 420px) {
+  .aw.pv .aw-main > .aw-tabs {
+    padding-inline: 4px;
+  }
+
+  .aw.pv .aw-main > .aw-tabs .aw-tab {
+    padding-inline: 6px;
+  }
+
+  .aw.pv .aw-main > .aw-tabs .aw-bar-icon {
+    display: none;
+  }
+}
+
+@container (max-width: 360px) {
+  .aw.pv .aw-main > .aw-tabs :is(.aw-back, .aw-tab-add),
+  .pv-tabs .aw-tab-close {
+    display: none;
+  }
+
+  .aw.pv .aw-tabs {
+    font-size: 12px;
+  }
+
+  .aw.pv .aw-main > .aw-tabs .aw-tab,
+  .pv-tabs .aw-tab {
+    padding-inline: 4px;
+  }
+
+  .aw.pv .aw-pills {
+    gap: 6px;
+    padding-inline: 6px;
+    font-size: 12px;
+  }
 }
 
 /* The browser's bar, as the app's: Back and Forward (off: nothing to go back or forward to), Reload, then the address. */
@@ -124,14 +271,15 @@
   height: 100%;
 }
 
-/* A link to an agent's preview, as the app draws one: in the Swarm Manager's notes, the agent's chat, a faint › (4 each side),
-   then its preview, each its icon (12, 4 before its words); in the agent's own chat, its preview alone. One link: its words
-   and icons in their colors, one faint line under all of it where a link's underline is (3 under the words), in the text's
-   color while it's pointed at. The visitor can click it, to show its preview. */
+/* A preview link includes the agent tab and the simulation title. */
 .pv-crumb {
-  padding-bottom: 0.5px;
+  padding: 0;
+  border: 0;
   border-bottom: 1px solid var(--a-faint);
+  background: none;
   color: var(--a-text);
+  font: inherit;
+  line-height: 18px;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -155,7 +303,7 @@
 }
 
 .pv-note {
-  padding-bottom: 3px;
+  margin-top: 4px;
 }
 
 /* ---- An agent's page: its simulation across the whole of it (previews-sims.ts), and over it, small, as a page's words are in
@@ -230,7 +378,7 @@
   flex-direction: column;
   gap: 6px;
   width: 72px;
-  padding-bottom: 3px;
+  margin-top: 4px;
   color: var(--muted);
 }
 

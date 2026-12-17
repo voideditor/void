@@ -1,21 +1,22 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import {
   LuAppWindow,
   LuArrowLeft,
   LuArrowRight,
-  LuCheck,
-  LuChevronDown,
   LuChevronRight,
+  LuCopy,
+  LuGitBranch,
   LuGlobe,
-  LuInfo,
   LuPanelRight,
   LuPause,
+  LuPencil,
   LuPlus,
   LuRocket,
   LuRotateCcw,
   LuRotateCw,
+  LuWrench,
 } from "react-icons/lu";
 import { Composer, Pointer, Replay, Sidebar, Spinner, TabClose, TitleBar, movePointer, pressPointer } from "./app-window";
 import { runSim, type SimKind } from "./previews-sims";
@@ -23,20 +24,34 @@ import { Script, ending, rise, useWalkthrough, within } from "./walkthrough";
 import "./previews-demo.css";
 import "./worlds.css";
 
-/** What's asked: one spec item, which the Swarm Manager hands to three agents. */
-const ITEM = "Generate a few physics simulations to showcase the physics engine";
+const PROMPT = "Generate a few physics simulations to showcase the physics engine";
 
-/**
- * Each agent's simulation (Agent 1, 2, 3): its page's title, what it is (the page's line under it), the simulation it runs
- * (previews-sims.ts), and the port its server got (a free one, picked by the app).
- */
-const DESIGNS: { title: string; line: string; sim: SimKind; port: number }[] = [
-  { title: "Near-orbit", line: "A probe taking a planet's speed", sim: "slingshot", port: 53121 },
-  { title: "Rings", line: "A moon torn into a ring by its planet", sim: "rings", port: 53104 },
-  { title: "Orbits", line: "A star, four planets, a moon and a comet", sim: "orbits", port: 53187 },
+/** Each agent's preview and the Swarm Manager's description of what to try in it. */
+const DESIGNS: { title: string; line: string; sim: SimKind; port: number; reply: string }[] = [
+  {
+    title: "Near-orbit",
+    line: "A probe taking a planet's speed",
+    sim: "slingshot",
+    port: 53121,
+    reply: "Watch a probe gain speed as it flies past a planet.",
+  },
+  {
+    title: "Rings",
+    line: "A moon torn into a ring by its planet",
+    sim: "rings",
+    port: 53104,
+    reply: "Move the moon closer to see it form a ring.",
+  },
+  {
+    title: "Orbits",
+    line: "A star, four planets, a moon and a comet",
+    sim: "orbits",
+    port: 53187,
+    reply: "Follow the comet as it crosses the planets’ orbits.",
+  },
 ];
 
-/** The order the agents finish in: Agent 2's (Rings), then 3's (Orbits), then 1's (Near-orbit). A note under the item each, in that order. */
+/** The order the agents finish in: Agent 2's (Rings), then 3's (Orbits), then 1's (Near-orbit). */
 const FINISHED = [1, 2, 0];
 
 /** Where the pointer goes: a note's link, by its place among the notes. */
@@ -47,13 +62,13 @@ interface Frame {
   /** What's in the input box, to be sent; and the send button, pressed. */
   typed: string;
   pressed: boolean;
-  /** The item: not sent yet, being worked on, or done. */
-  item: "none" | "working" | "done";
+  /** The conversation starts when the prompt is sent. */
+  message: "none" | "working" | "done";
   /** The agents the Swarm Manager has started, a tab each. */
   agents: number;
-  /** How many have finished (FINISHED's order): the Swarm Manager's note under the item for each, a link to its preview. */
+  /** How many have finished (FINISHED's order): one preview link per reply. */
   notes: number;
-  /** The preview shown beside the spec, in the Swarm Manager's column, by its design; none while it's closed. */
+  /** The preview shown beside the chat, in the Swarm Manager's column, by its design; none while it's closed. */
   preview: number | null;
   /** The previews opened there, each in a tab of its own, by their designs. */
   tabs: number[];
@@ -63,33 +78,29 @@ interface Frame {
   pointer: { to: Target; press: boolean } | "out" | null;
 }
 
-const START: Frame = { typed: "", pressed: false, item: "none", agents: 0, notes: 0, preview: null, tabs: [], over: null, pointer: null };
+const START: Frame = { typed: "", pressed: false, message: "none", agents: 0, notes: 0, preview: null, tabs: [], over: null, pointer: null };
 
 const copy = (frame: Frame): Frame => ({ ...frame, tabs: [...frame.tabs], pointer: frame.pointer && (frame.pointer === "out" ? "out" : { ...frame.pointer }) });
 
 /**
- * The walkthrough, in milliseconds from its start (about 24s). The item's in the input box at once, whole, and is sent; the
- * Swarm Manager starts three agents (a tab each), and the first is done almost at once. They finish out of order (2, 3, then 1), each with a preview of its
- * simulation running, and as each does, the Swarm Manager's note comes in under the item: a link to its preview, named by its
- * agent's tab. The user clicks each in turn, as it comes: its page opens beside the spec at once, in the Swarm Manager's column,
- * its simulation already running (each page made in the background, Browser); the user stays on the spec, where the others
- * come in and the item's done. Agent 1's page, the last, stays.
+ * The manager delegates the prompt to three agents. Each time one finishes, its
+ * preview link arrives in chat. Open the previews in the order they arrive.
  */
 function script() {
   const s = new Script<Frame>();
-  s.at(0, (f) => void (f.typed = ITEM));
+  s.at(0, (f) => void (f.typed = PROMPT));
   s.after(800, (f) => void (f.pressed = true));
   const sent = s.after(120, (f) => {
     f.typed = "";
     f.pressed = false;
-    f.item = "working";
+    f.message = "working";
   });
   const at = (ms: number, apply: (f: Frame) => void) => s.at(sent + ms, apply);
   for (const n of [1, 2, 3]) at(1000 + (n - 1) * 400, (f) => void (f.agents = n));
-  for (const ms of [2000, 6200, 10400]) at(ms, (f) => void f.notes++);
-  at(11000, (f) => void (f.item = "done"));
+  for (const ms of [2400, 6200, 10400]) at(ms, (f) => void f.notes++);
+  at(11000, (f) => void (f.message = "done"));
   /**
-   * A note's link: the pointer to it (pointing at it once there), pressed, `ms` on; its preview opens beside the spec at once,
+   * A note's link: the pointer to it (pointing at it once there), pressed, `ms` on; its preview opens beside the chat at once,
    * in the Swarm Manager's column, its simulation there and running.
    */
   const preview = (note: number, ms: number) => {
@@ -107,7 +118,7 @@ function script() {
   preview(2, 13400);
   at(17000, (f) => void (f.pointer = "out"));
   at(17900, (f) => void (f.pointer = null));
-  // A while on the spec and Agent 1's page (Near-orbit) beside it before it ends.
+  // A while on the chat and Agent 1's page (Near-orbit) beside it before it ends.
   at(23300, () => {});
   return s.sorted();
 }
@@ -119,17 +130,11 @@ function find(win: HTMLElement, to: Target): Element | null {
   return win.querySelectorAll(".pv-note")[to.note]?.querySelector(".pv-crumb") ?? null;
 }
 
-/**
- * Previews, as the app has them: a task's spec item, its Swarm Manager's agents (a tab each) each making a simulation and
- * starting a preview of it, finishing out of order; the Swarm Manager's note under the item for each, a link to its preview,
- * named by its agent's tab (Agent 2 › Rings); clicked, its page opens beside the spec, in the Swarm Manager's own
- * column, running at its own address, the user staying where they are. The visitor can click the links too, to switch
- * between the pages: their pick shows at once, its server running already, till the walkthrough's pointer clicks another.
- */
+/** Visitors can also switch previews from the chat or the browser tabs. */
 export default function PreviewsDemo() {
   const windowRef = useRef<HTMLDivElement>(null);
   const typedRef = useRef<HTMLSpanElement>(null);
-  /** Where what was in the input box was, as it was sent: the item moves up from there. */
+  /** Where what was in the input box was, as it was sent: the message rises from there. */
   const from = useRef<DOMRect | null>(null);
   const pointerRef = useRef<HTMLSpanElement>(null);
   /** Where the pointer points (none while it's off the window). */
@@ -141,20 +146,19 @@ export default function PreviewsDemo() {
     copy,
     keepHeight: true,
     before: (next, shown) => {
-      if (next.item !== "none" && shown.item === "none") from.current = typedRef.current?.querySelector(".aw-said")?.getBoundingClientRect() ?? null;
+      if (next.message !== "none" && shown.message === "none") from.current = typedRef.current?.querySelector(".aw-said")?.getBoundingClientRect() ?? null;
     },
   });
 
-  // The item, sent: from where it was in the input box, up into its place; its number, state and chevron show as it gets there.
-  const sent = frame.item !== "none";
+  // Move the entire outgoing bubble from the composer to its place in the conversation.
+  const sent = frame.message !== "none";
   useLayoutEffect(() => {
     const win = windowRef.current;
     const start = from.current;
     from.current = null;
-    const item = win?.querySelector<HTMLElement>(".aw-spec .aw-item");
-    const text = item?.querySelector<HTMLElement>(".aw-text");
-    if (!win || !start || !item || !text) return;
-    rise(win, start, text, item.querySelectorAll(".aw-id, .aw-state, .aw-chevron"));
+    const bubble = win?.querySelector<HTMLElement>(".pv-message");
+    const text = bubble?.querySelector<HTMLElement>(".pv-prompt");
+    if (win && start && bubble && text) rise(win, start, text, [], bubble);
   }, [sent]);
 
   // The pointer: in from the window's foot to the first note's link, a click; to each next note's link, a click; then off.
@@ -203,13 +207,13 @@ export default function PreviewsDemo() {
       <div
         ref={windowRef}
         className={`aw pv${live ? " live" : ""}${shown === null ? "" : " open"}`}
-        role="img"
-        aria-label="Void: a task's Swarm Manager hands a few physics simulations, to show off a physics engine, to three agents, which finish out of order, each with a preview running; under the item, a link to each preview, named by its agent's tab, which the user opens in turn beside the spec, its simulation running"
+        role="group"
+        aria-label="Void Chat view. The Swarm Manager asks three agents for physics simulations and shares each interactive preview in the conversation."
       >
         <Sidebar projects={["sim"]} board={null} />
         <TitleBar project="sim" title="Showcase" />
 
-        <main className="aw-main">
+        <div className="aw-main">
           <div className="aw-tabs">
             <LuArrowLeft className="aw-back" />
             <span className="aw-tab selected">Swarm Manager</span>
@@ -222,9 +226,9 @@ export default function PreviewsDemo() {
             <span className="aw-grow" />
             <LuPanelRight className="aw-dim aw-bar-icon" />
           </div>
-          <Spec frame={frame} sent={sent} onPick={choose} />
-          <Composer typed={frame.typed} pressed={frame.pressed} typedRef={typedRef} placeholder="Add to the spec" />
-        </main>
+          <Chat frame={frame} onPick={choose} />
+          <Composer typed={frame.typed} pressed={frame.pressed} typedRef={typedRef} chat={frame.message === "working" ? "working" : "idle"} />
+        </div>
 
         <aside className="aw-side">{shown !== null && <Browser tabs={tabs} shown={shown} play={live} onPick={choose} />}</aside>
 
@@ -242,50 +246,54 @@ export default function PreviewsDemo() {
   );
 }
 
-/** The Swarm Manager's tab: the spec, its one item, and under it a note for each agent that's finished, its link clickable. */
-function Spec({ frame, sent, onPick }: { frame: Frame; sent: boolean; onPick: (design: number) => void }) {
+function Chat({ frame, onPick }: { frame: Frame; onPick: (design: number) => void }) {
+  const starting = frame.agents < DESIGNS.length;
   return (
-    <div className="aw-spec">
-      {sent && (
-        <div className={`aw-item ${frame.item === "done" ? "done" : "working"}`}>
-          <div className="aw-line">
-            <span className="aw-id">1</span>
-            <span key={frame.item} className="aw-state">
-              {frame.item === "done" ? <LuCheck /> : <Spinner />}
-            </span>
-            <span className="aw-text">{ITEM}</span>
-            <LuChevronDown className="aw-chevron" />
-          </div>
-          {FINISHED.map((design, i) => (
-            <div key={design} className={`aw-more${i < frame.notes ? "" : " shut"}`}>
-              <div>
-                <div className="aw-told pv-note">
-                  <LuInfo />
-                  <span>
-                    <Crumb design={design} over={frame.over === i} onClick={() => onPick(design)} />
-                  </span>
-                </div>
-              </div>
+    <div className="pv-chat">
+      {frame.message !== "none" && (
+        <div className="pv-outgoing">
+          <div className="pv-message"><div className="pv-prompt">{PROMPT}</div></div>
+          <div className="pv-actions" aria-hidden="true"><LuCopy /><LuPencil /></div>
+        </div>
+      )}
+      {frame.agents > 0 && (
+        <div className="pv-reply">
+          <div>I’ll have three agents build the simulations in parallel.</div>
+          <details className="pv-tools">
+            <summary>
+              {starting ? <Spinner /> : <LuWrench />}
+              {starting ? "Running tools" : "Ran tools"}
+              <LuChevronRight />
+            </summary>
+            <div>
+              {DESIGNS.slice(0, frame.agents).map(({ title }) => (
+                <div key={title}><LuGitBranch /> Agent: {title}</div>
+              ))}
             </div>
-          ))}
+          </details>
+          {FINISHED.slice(0, frame.notes).map((design, i) => {
+            const page = DESIGNS[design];
+            if (!page) return null;
+            return (
+              <div key={design} className="pv-note">
+                <button
+                  type="button"
+                  className={frame.over === i ? "pv-crumb over" : "pv-crumb"}
+                  aria-label={`Agent ${design + 1}, open ${page.title} preview`}
+                  onClick={() => onPick(design)}
+                >
+                  Agent {design + 1}
+                  <LuChevronRight className="pv-crumb-sep" />
+                  <LuAppWindow />
+                  {page.title}
+                </button>
+                <div>{page.reply}</div>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
-  );
-}
-
-/**
- * The Swarm Manager's link to an agent's preview, as the app draws one: the agent, named as its tab is, then its preview, a ›
- * between, one link (one line under all of it, in the text's color while it's pointed at: `over`). Clicked, its preview shows.
- */
-function Crumb({ design, over, onClick }: { design: number; over: boolean; onClick: () => void }) {
-  return (
-    <span className={`pv-crumb${over ? " over" : ""}`} onClick={onClick}>
-      Agent {design + 1}
-      <LuChevronRight className="pv-crumb-sep" />
-      <LuAppWindow />
-      {DESIGNS[design]?.title}
-    </span>
   );
 }
 

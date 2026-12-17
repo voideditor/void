@@ -1272,6 +1272,11 @@ svg {
   flex-basis: auto;
 }
 
+/* Round up to avoid clipping the last letter as the options fold. */
+.new-chat .composer-footer .pill-label {
+  width: calc-size(max-content, round(up, size, 1px));
+}
+
 /* Both labels fit without moving the worktree picker when the options change. */
 .composer-more {
   flex: none;

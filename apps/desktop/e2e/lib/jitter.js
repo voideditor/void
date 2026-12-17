@@ -9,9 +9,23 @@
 // control is done once, wherever it shows first; a menu's items too. Screens whose controls are in the same place (each
 // board's, a task's chats', each tab beside the chat's, Settings' sections', a bot's) are one group, gone over in turn, as
 // that's what makes a kind's first screen the same every time; groups share no control, so each can run apart (--parts).
+// Settings › Team is signed in (to the checks' stand-in for Void's cloud, fakes/cloud.js), so its teams are there to go over.
+const fs = require("node:fs");
+const path = require("node:path");
 const { seed, launch, registry } = require("./world");
 const { selfTest, describe, watch } = require("./frames");
 const { crawl } = require("./crawl");
+const { fakeCloud } = require("../fakes/cloud");
+
+// Signed in, the account's teams: one it owns, others in it, and one it was invited to.
+const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const [ME, LEE, ACME, SIDE] = [id(1), id(2), id(100), id(101)];
+const PEOPLE = ["Sam Rivera", "Priya Shah"].map((name, i) => ({ id: id(10 + i), display_name: name }));
+const TEAMS = {
+  profiles: [{ id: ME, display_name: "Andrew", email: "me@example.com" }, { id: LEE, display_name: "Lee Park", github_login: "leep" }, ...PEOPLE],
+  orgs: [{ id: ACME, name: "Acme" }, { id: SIDE, name: "Side project" }],
+  org_members: [{ org_id: ACME, user_id: ME, role: "owner" }, ...PEOPLE.map((p) => ({ org_id: ACME, user_id: p.id, role: "member" })), { org_id: SIDE, user_id: LEE, role: "owner" }, { org_id: SIDE, user_id: ME, role: "member" }],
+};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // What isn't done anywhere: what can't be undone, or starts an agent's work.
@@ -40,10 +54,21 @@ async function sweep(part, names, only = []) {
   let page = null;
   // Each launch's errors in its page.
   const logs = [];
-  const boot = async (empty = false) => {
+  // The stand-in cloud a screen that's signed in (`teams`) is launched on.
+  let cloud = null;
+  const boot = async ({ empty = false, teams = false } = {}) => {
     await app?.close();
+    cloud?.close();
+    cloud = null;
     const world = seed(`jitter-${part}`);
-    const launched = await launch(world, { registryUrl: plugins.url, empty });
+    let extra = {};
+    if (teams) {
+      cloud = await fakeCloud(TEAMS);
+      cloud.signIn(world.DATA, ME);
+      fs.writeFileSync(path.join(world.DATA, "team.json"), JSON.stringify({ current: ACME }));
+      extra = { VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" };
+    }
+    const launched = await launch(world, { registryUrl: plugins.url, empty, extra });
     ({ app, page } = launched);
     logs.push(launched.errors);
   };
@@ -130,7 +155,7 @@ async function sweep(part, names, only = []) {
     // Settings, each section.
     // Settings, each section. A theme picked: the system recolors the window a frame or two after its name shows (it's main's).
     ...Object.entries(SECTIONS).map(([id, label]) =>
-      screen(`Settings › ${label}`, () => settings(label), [(id) => !!document.querySelector(`.page.settings [data-section="${id}"]`) && document.querySelector(".settings-nav-item[aria-current]")?.textContent === document.querySelector(`.page.settings [data-section="${id}"]`)?.getAttribute("aria-label"), id], [`.page.settings [data-section="${id}"]`, ".page.settings .settings-nav", ".page.settings > .bar, .page.settings .page-back"], { slow: { Theme: true }, group: "Settings", ...(id === "plugins" && { deny: PLUGINS_DENY }) }),
+      screen(`Settings › ${label}`, () => settings(label), [(id) => !!document.querySelector(`.page.settings [data-section="${id}"]`) && document.querySelector(".settings-nav-item[aria-current]")?.textContent === document.querySelector(`.page.settings [data-section="${id}"]`)?.getAttribute("aria-label"), id], [`.page.settings [data-section="${id}"]`, ".page.settings .settings-nav", ".page.settings > .bar, .page.settings .page-back"], { slow: { Theme: true }, group: "Settings", ...(id === "plugins" && { deny: PLUGINS_DENY }), ...(id === "share" && { teams: true }) }),
     ),
     // The first run's Welcome screen (on a data folder with nothing in it): its account step, signing up and logging in, a
     // password forgotten; nothing's sent (the account's calls are stubbed), Google's sign-in isn't started.
@@ -264,7 +289,7 @@ async function sweep(part, names, only = []) {
   // The watcher's check leaves the world as it was made: the screen after it goes on in its app.
   let fresh = false;
   for (const s of picked) {
-    if (!fresh || s.empty) await boot(!!s.empty);
+    if (!fresh || s.empty || s.teams) await boot({ empty: !!s.empty, teams: !!s.teams });
     fresh = s.run === watcher;
     const t = Date.now();
     try {
@@ -285,6 +310,7 @@ async function sweep(part, names, only = []) {
   check(errors.length === 0, "no errors in the page", errors.slice(0, 10));
   await app.close();
   plugins.close();
+  cloud?.close();
   console.log(failures ? `\n${failures} of ${checks} failed` : `\nall ${checks} passed`);
   return failures;
 }

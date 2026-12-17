@@ -1,6 +1,7 @@
 // A tour of the app, to look a design change over (docs/design.md): seeds a repository with worktrees, chats, tests and
 // changes, then opens each screen of the built app (hidden, --mock-ai, scratch data) and captures it, light and dark; then
-// the first run's Welcome screen, with nothing set up, once (it's always dark), and the Log in and Sign up forms it opens.
+// Settings › Team, signed in to the checks' stand-in for Void's cloud (teamScreens); then the first run's Welcome screen,
+// with nothing set up, once (it's always dark), and the Log in and Sign up forms it opens.
 // Usage: node scripts/tour.js <out-dir> [screen ...]   (all of them without names)
 const path = require("node:path");
 const fs = require("node:fs");
@@ -236,6 +237,82 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   }
   res.writeHead(404).end();
 });
+
+/**
+ * Settings › Team, signed in (to the checks' stand-in for Void's cloud, e2e/fakes/cloud.js), on a data folder of its own: a
+ * team it owns, its members, and one it was invited to; its name typed over (Edit); Add a member, the team's invite link lit
+ * (held on for the picture); New team's field, a name typed, and Create team. Then Invite people…, the team's settings in a
+ * dialog.
+ */
+async function teamScreens() {
+  const { fakeCloud } = require("../e2e/fakes/cloud");
+  const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const [ME, LEE, ACME, SIDE] = [id(1), id(2), id(100), id(101)];
+  const people = [["Sam Rivera", "samr"], ["Priya Shah", "priya"], ["Ana Lopez", null]].map(([name, login], i) => ({ id: id(10 + i), display_name: name, github_login: login }));
+  const cloud = await fakeCloud({
+    profiles: [{ id: ME, display_name: "Andrew", email: "me@example.com" }, { id: LEE, display_name: "Lee Park", github_login: "leep" }, ...people],
+    orgs: [{ id: ACME, name: "Acme" }, { id: SIDE, name: "Side project" }],
+    org_members: [{ org_id: ACME, user_id: ME, role: "owner" }, ...people.map((p) => ({ org_id: ACME, user_id: p.id, role: "member" })), { org_id: SIDE, user_id: LEE, role: "owner" }, { org_id: SIDE, user_id: ME, role: "member" }],
+  });
+  const data = path.join(WORK, "team");
+  fs.mkdirSync(path.join(data, "threads"), { recursive: true });
+  cloud.signIn(data, ME);
+  fs.writeFileSync(path.join(data, "team.json"), JSON.stringify({ current: ACME }));
+  const app = await electron.launch({
+    executablePath: ELECTRON,
+    args: [APP, "--hidden", "--mock-ai"],
+    env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: data, VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" },
+    timeout: 30000,
+  });
+  const page = await app.firstWindow();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1280, 800));
+  await page.waitForSelector(".team-switcher", { timeout: 20000 });
+  const shot = async (name) => {
+    if (ONLY.length && !ONLY.includes(name)) return;
+    for (const mode of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme: mode });
+      await app.evaluate(({ nativeTheme }, mode) => (nativeTheme.themeSource = mode), mode);
+      await sleep(350);
+      const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString("base64"));
+      fs.writeFileSync(path.join(OUT, `${name}-${mode}.png`), Buffer.from(png, "base64"));
+    }
+    console.log("shot", name);
+  };
+  await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
+  await page.locator(".settings-nav").getByRole("button", { name: "Team", exact: true }).click();
+  await page.waitForFunction(() => [...document.querySelectorAll(".team-settings .copy-field input")].every((el) => el.value.includes("/join/")) && document.querySelectorAll(".share-person").length > 4);
+  await page.mouse.move(0, 0);
+  await sleep(500);
+  await shot("settings-team");
+  const acme = page.locator(`.team-settings[data-team="${ACME}"]`);
+  await acme.getByRole("button", { name: "Edit" }).click();
+  await page.waitForFunction(() => document.activeElement?.matches(".setting-rename"));
+  await page.mouse.move(0, 0);
+  await shot("settings-team-rename");
+  await page.keyboard.press("Escape");
+  await acme.locator(".share-add .button").click();
+  await page.locator("[data-linked]").waitFor();
+  await page.mouse.move(0, 0);
+  // Its ring held on for the picture: it flashes three times, 2.4 s in all, and a shot's two schemes take longer.
+  await page.evaluate(() => document.querySelector("[data-linked]")?.getAnimations().forEach((a) => ((a.currentTime = 300), a.pause())));
+  await shot("settings-team-invite-lit");
+  await page.evaluate(() => document.querySelector("[data-linked]")?.getAnimations().forEach((a) => a.finish()));
+  await page.locator(".share-new .button").click();
+  await page.keyboard.type("Design");
+  await page.mouse.move(0, 0);
+  await shot("settings-team-new");
+  // Invite people… (the team switcher's): the team's settings in a dialog, Edit by its name.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.locator(".page.settings").waitFor({ state: "detached" });
+  await page.locator(".team-switcher").click();
+  await page.locator(".team-menu .menu-item", { hasText: "Invite people…" }).click();
+  await page.waitForFunction(() => document.querySelector(".alert.invite .copy-field input")?.value.includes("/join/"));
+  await page.mouse.move(0, 0);
+  await shot("invite-people");
+  await app.close();
+  cloud.close();
+}
 
 (async () => {
   await new Promise((r) => pluginServer.listen(0, "127.0.0.1", r));
@@ -931,6 +1008,8 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   if (errors.length) console.log(errors.join("\n"));
   await app.close();
   pluginServer.close();
+
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("settings-team") || name === "invite-people")) await teamScreens();
 
   // The first run, with nothing set up: the Welcome screen. It's dark whatever the theme (the app asks for the dark one while
   // it shows), so it's captured once, as the app's theme draws it (Playwright pins a page to light otherwise).

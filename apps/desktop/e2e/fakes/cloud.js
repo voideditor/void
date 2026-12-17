@@ -271,6 +271,17 @@ async function fakeCloud(seed) {
       if (!member(who, org)) throw Object.assign(new Error("You’re not in that team."), { code: "42501", status: 403 });
       return `invite-${org.slice(-4)}`;
     },
+    // As supabase/migrations' create_team and rename_org: a team made, its maker its owner; renamed by its owners alone.
+    create_team: (who, { name }) => {
+      const team = randomUUID();
+      db.orgs.push({ id: team, name: name.trim(), created_by: who });
+      db.org_members.push({ org_id: team, user_id: who, role: "owner" });
+      return team;
+    },
+    rename_org: (who, { org, name }) => {
+      if (!db.org_members.some((m) => m.org_id === org && m.user_id === who && m.role === "owner")) throw Object.assign(new Error("Only the team’s owners can rename it."), { code: "42501", status: 403 });
+      db.orgs.find((o) => o.id === org).name = name.trim();
+    },
     // As supabase/migrations' delete_org: its owners', not the account's only team; everything of it goes with it.
     delete_org: (who, { org }) => {
       if (!db.org_members.some((m) => m.org_id === org && m.user_id === who && m.role === "owner")) throw Object.assign(new Error("Only the team’s owners can delete it."), { code: "42501", status: 403 });

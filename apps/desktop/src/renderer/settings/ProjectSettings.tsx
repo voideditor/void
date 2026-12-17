@@ -67,8 +67,8 @@ export function ProjectSettingsModal({ project, onClose, ...props }: ProjectSett
 
 const removing = (what: string, call: () => Promise<unknown>) => () => void call().catch((err: unknown) => showError(`Couldn’t remove ${what}`, err));
 
-/** Saved as it loses focus (Enter); empty or the same, put back. `children`, after it (a team's Delete). */
-export function NameSetting({ name, onRename, children }: { name: string; onRename: (name: string) => void; children?: ReactNode }) {
+/** A project's: saved as it loses focus (Enter); empty or the same, put back. (A team's is its words and Edit: TeamName.) */
+function NameSetting({ name, onRename }: { name: string; onRename: (name: string) => void }) {
   const done = (input: HTMLInputElement) => {
     const typed = input.value.replace(/\s+/g, " ").trim();
     if (typed && typed !== name) onRename(typed);
@@ -78,7 +78,6 @@ export function NameSetting({ name, onRename, children }: { name: string; onRena
     <label className="setting">
       <span className="setting-label">Name</span>
       <input defaultValue={name} onBlur={(e) => done(e.currentTarget)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
-      {children}
     </label>
   );
 }

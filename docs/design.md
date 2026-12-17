@@ -181,9 +181,9 @@ then "Copied" (`--text-sm`, 4 apart, 6 in) in `--added` for 1.5s, over the field
 
 Invite people… (the team switcher's) opens a dialog, as an alert is (560 wide, centered, on the dimmed app): "Invite people
 to" the team's name, "Anyone with the invite link can join.", then the team's settings, every one Settings › Team has
-for it (its name, typed over in place by its owners, else Leave; its invite link, a Copy field, and Reset link (`RotateCcw`) for its
+for it but Add a member, which the dialog is (its name, and Edit for its owners, else Leave; its invite link, a Copy field, and Reset link (`RotateCcw`) for its
 owners; its members, Remove by each for its owners), and Done (the focus on it as it opens, so no field has a ring till
-it's clicked; Enter, Escape or a click outside closes it). At the buttons' left, on their line, a link (`.link`,
+it's clicked; Enter, Escape or a click outside closes it, but Escape in its name being typed puts the name back alone). At the buttons' left, on their line, a link (`.link`,
 `.alert-aside`): New team, which closes it and shows Settings › Team as far down as its New team.
 
 ### Labeled field — `.field`
@@ -298,7 +298,9 @@ light starts over; another lit, the one before is out at once. The links: the mo
 input box's Add provider, Providers' Add a provider (with none connected, its list's search); Invite people…'s New team,
 Team's New team; an error popup's words that say where in Settings (Error popup): a coding agent signed out, its
 "Settings › Providers", its Sign in, its form opened; a provider asked for ("Add a provider in Settings to get
-replies."), its "Settings", Add a provider. Checks follow each (`e2e/settings-links.js`).
+replies."), its "Settings", Add a provider. Checks follow each (`e2e/settings-links.js`). In Settings itself, Team's Add a
+member lights its team's invite link (the field) the same way: out of sight (under a fade too), brought to the page's
+middle first, at once; in sight, lit where it is (`e2e/teams.js`).
 
 ### Ship button — `ShipButton`, `ShipMenu`, `ShipDiagram`, `.ship-button`
 
@@ -1573,11 +1575,19 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   invite link joins.
 - **Settings › Team**: every team the account's in (that it owns or was invited to), in the team switcher's order, each
   16 under the one before it; each its rows as every setting's, what only its owners can do there for its owners alone:
-  Name (an input for its owners, saved on Enter or leaving it; else its name, and Leave, which asks first), Invite link (a
+  Name (its name; for its owners, Edit (a ghost button, `Pencil`) at the row's right: renaming's rare, so the name's typed
+  over only once that's pressed, in place, as every name is (no box or background, its text where it was, all of it picked
+  out), Edit gone meanwhile; Enter or leaving it saves it, shown as saved at once; Escape (Settings staying open), or
+  emptied or the same, it's as it was; else Leave, which asks first), Invite link (a
   Copy field, and for its owners Reset link (`RotateCcw`), which asks first: "Reset the invite link?", "The current link stops working."), then a row per member, Members the first one's label (their
-  Avatar and name, then their GitHub login and Owner, `--faint`; Remove, for its owners, which asks first). Every team's
+  Avatar and name, then their GitHub login and Owner, `--faint`; Remove, for its owners, which asks first); 4 under them,
+  at their left, as Providers' Add a provider is under those, Add a member (a Button, for everyone in it), which shows the
+  team's invite link lit (Lit). Every team's
   members and link are read as its teams are known, so the page opens whole. Last, a little apart (16), under them at
-  their left, New team (a Button), which becomes an input for its name: Enter makes it, theirs, and shows it. Void's servers out of reach (no teams read): a line, `.empty`, Teams
+  their left, New team (a Button), which becomes a field for its name (Field, focused) and Create team (primary) 8 beside
+  it: Enter or Create team makes it, theirs, and shows it. Create team's never off: with nothing typed, nothing's made and
+  New team's back, as on Escape (Settings staying open) or a click away; a click away with a name typed leaves it as it
+  is. Void's servers out of reach (no teams read): a line, `.empty`, Teams
   aren’t available right now.
 - **Someone else's task**: what its row on the Kanban opens, only to read: its title bar (its project › its title), then a bar
   with Swarm Manager and its agents' tabs (no ×,

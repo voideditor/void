@@ -411,6 +411,33 @@ async function teamScreens() {
     await page.keyboard.press("Escape");
     await page.mouse.move(0, 400);
   }
+  // The board right-clicked where it has nothing (under its groups): its own menu, New ›, what its box makes, Backlog item
+  // pointed at; picked, the box opened out (as ⇧↩ opens it) making that. Then Start again, folded, for the screens after.
+  if (!ONLY.length || ["kanban-new", "kanban-new-box"].some((name) => ONLY.includes(name))) {
+    const at = await page.evaluate(() => {
+      const scroll = document.querySelector(".kanban .kanban-scroll").getBoundingClientRect();
+      const tasks = document.querySelector(".kanban .kanban-tasks").getBoundingClientRect();
+      return scroll.bottom - tasks.bottom > 160 ? { x: tasks.left + tasks.width / 2, y: tasks.bottom + 24 } : { x: scroll.left + 8, y: scroll.top + scroll.height / 2 };
+    });
+    await page.mouse.click(at.x, at.y, { button: "right" });
+    await page.getByRole("menuitem", { name: "New", exact: true }).hover();
+    const backlog = page.getByRole("menuitem", { name: "Backlog item", exact: true });
+    await backlog.waitFor();
+    // Into its submenu as a hand goes (a jump straight there shuts a submenu, as Radix reads it).
+    const to = await backlog.boundingBox();
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+    await sleep(300);
+    await shot("kanban-new");
+    await backlog.click();
+    await page.locator(".kanban .composer-props").waitFor();
+    await page.mouse.move(0, 400);
+    await sleep(300);
+    await shot("kanban-new-box");
+    await page.click('.kanban .composer button[aria-label="Makes"]');
+    await page.locator("[role=option]", { hasText: "Start" }).click();
+    await page.click('.kanban .composer button[aria-label="Collapse"]');
+    await page.locator(".kanban .composer-props").waitFor({ state: "detached" });
+  }
   // A task's Repeats (its menu's): its kinds down the left, Never picked; Weekly picked, Every 1 week, its days, its time.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("repeats"))) {
     await page.locator('.kanban .task-row[data-title="Fix totals"]').click({ button: "right" });

@@ -48,6 +48,8 @@ export interface Api {
   setStatus: (threadId: string, status: WorkState) => Promise<AppState>;
   /** A chat shown: its task's agents finishing before now aren't new to you (its row's blue dot gone). */
   setSeen: (threadId: string) => Promise<AppState>;
+  /** Mark as unread: a task's chats (`threadIds`, all of them) as if never shown, its agents' last finish new to you again. */
+  setUnseen: (threadIds: string[]) => Promise<AppState>;
   /** A chat about to be written to, its task's pull request merged: its task goes on on a new branch (main/taskLife.ts). */
   goOnPastMerge: (threadId: string) => Promise<AppState>;
   /** Where tasks are on their boards, as they were dragged (by a chat's id, or a shared task's): theirs here, and the team's in the cloud. */

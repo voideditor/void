@@ -990,10 +990,12 @@ const savedThreads = () =>
   });
   await dbRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();
+  // Its agent's finished a reply: Mark as unread after Repeats (Mark as read, if it finished while the task wasn't shown).
+  const dbMenu = await menuItems();
   check(
-    JSON.stringify(await menuItems()) === JSON.stringify(["Priority", "Status", "Repeats", "Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]),
-    "a task's menu, on its row: Priority, Open in, Copy worktree name, Rename, Archive, Delete…",
-    await menuItems(),
+    /^Mark as (un)?read U$/.test(dbMenu[3] ?? "") && JSON.stringify(dbMenu.filter((_, i) => i !== 3)) === JSON.stringify(["Priority", "Status", "Repeats", "Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]),
+    "a task's menu, on its row: Priority, Status, Repeats, Mark as unread, Open in, Copy worktree name, Rename, Archive, Delete…",
+    dbMenu,
   );
   const worktreeLook = await dbRow.evaluate((el) => ({ background: getComputedStyle(el, "::before").backgroundColor, buttons: getComputedStyle(el.querySelector(".row-buttons")).visibility }));
   check(worktreeLook.background !== "rgba(0, 0, 0, 0)" && worktreeLook.buttons === "visible", "the task keeps its hover look while its menu is open", worktreeLook);

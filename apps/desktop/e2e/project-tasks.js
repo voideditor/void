@@ -1,8 +1,10 @@
 // A project's tasks in the sidebar (docs/design.md, The sidebar): its arrow right after its name opens it out; its tasks
 // under it, flat, In progress first (a dot, or none, before each), then the rest by group, the board's folded ones (Done,
 // Archived) last, each its group's icon; ten at a time, See more for ten more; a task's ⋯ while it's pointed at, its board
-// row's menu; clicked, its page, its row marked (the project's not, while it's open); one shown from elsewhere past the
-// ten, the list goes as far as it, scrolled to it; open kept over a restart. The pointing hand over the sidebar's buttons.
+// row's menu cut short (Edit in project board first: its board, its row shown there; then Mark as unread, Rename, Archive,
+// Delete…); Mark as unread on the board's menus too; clicked, its page, its row marked (the project's not, while it's
+// open); one shown from elsewhere past the ten, the list goes as far as it, scrolled to it; open kept over a restart. The
+// pointing hand over the sidebar's buttons.
 // Driven through the built app, hidden, --mock-ai.
 // Usage: node e2e/project-tasks.js
 const { _electron: electron } = require("playwright-core");
@@ -123,18 +125,67 @@ const launch = async () => {
   const all = await listed();
   check(all.length === 29 && all.slice(-6).every((l) => l.startsWith("archived Archived")) && (await seeMore()) === 0, "again: the rest, the archived last, and no See more", all.slice(18));
 
-  // ---- a task's ⋯: there while it's pointed at, its board row's menu
-  const toDo = page.locator(".project-tasks .row", { has: page.locator('.label:text-is("To do 3")') });
+  // ---- a task's ⋯: there while it's pointed at, short: Edit in project board (its go-to icon) first, then Mark as unread,
+  // Rename, Archive, Delete…; on the board, its row's menu has Mark as unread too, after Repeats
+  const sideRow = (title) => page.locator(".project-tasks .row", { has: page.locator(`.label:text-is("${title}")`) });
+  const toDo = sideRow("To do 3");
+  /** The menu of the sidebar's row `title`, from its ⋯: its entries' words, and whether the first has an icon. */
+  const sideMenu = async (title) => {
+    await sideRow(title).hover();
+    await sideRow(title).locator('.row-buttons button[aria-label="More"]').click();
+    const got = { labels: await page.locator(".menu .menu-item > .label").allTextContents(), icon: (await page.locator(".menu .menu-item").first().locator("svg").count()) === 1 };
+    return got;
+  };
   await toDo.hover();
   const shown = await toDo.locator(".row-buttons").evaluate((el) => getComputedStyle(el).visibility);
-  await toDo.locator('.row-buttons button[aria-label="More"]').click();
-  const sideMenu = await page.locator(".menu .menu-item > .label").allTextContents();
+  const short = await sideMenu("To do 3");
   await page.keyboard.press("Escape");
+  check(shown === "visible" && same(short.labels, ["Edit in project board", "Mark as unread", "Rename", "Archive", "Delete…"]) && short.icon, "a task's ⋯ while it's pointed at: Edit in project board (its icon) first, then Mark as unread, Rename, Archive, Delete…", { shown, short });
   await page.locator(".kanban .task-row", { hasText: "To do 3" }).hover();
   await page.locator('.kanban .task-row[data-title="To do 3"] .row-buttons button[aria-label="More"]').click();
   const boardMenu = await page.locator(".menu .menu-item > .label").allTextContents();
   await page.keyboard.press("Escape");
-  check(shown === "visible" && sideMenu.length > 0 && same(sideMenu, boardMenu), "a task's ⋯ while it's pointed at: the menu its row has on the board", { shown, sideMenu, boardMenu });
+  check(same(boardMenu, ["Priority", "Status", "Repeats", "Mark as unread", "Rename", "Delete…"]), "its board row's menu: Mark as unread after Repeats", boardMenu);
+
+  // ---- Mark as unread: its blue dot, on its board row and in the sidebar; then Mark as read, gone
+  const dots = (title) =>
+    page.evaluate((t) => ({
+      side: [...document.querySelectorAll(".project-tasks .row")].find((r) => r.querySelector(".label")?.textContent === t)?.querySelector(".activity-dot")?.dataset.activity ?? null,
+      board: document.querySelector(`.kanban .task-row[data-title="${t}"] .activity-dot`)?.dataset.activity ?? null,
+    }), title);
+  await sideMenu("Started one");
+  await page.locator(".menu .menu-item", { hasText: "Mark as unread" }).click();
+  const unread = await until(async () => {
+    const got = await dots("Started one");
+    return got.side === "new" && got.board === "new" ? got : null;
+  }, 3000);
+  const again = await sideMenu("Started one");
+  await page.locator(".menu .menu-item", { hasText: "Mark as read" }).click();
+  const read = await until(async () => {
+    const got = await dots("Started one");
+    return got.side === null && got.board === null ? got : null;
+  }, 3000);
+  check(!!unread && again.labels[1] === "Mark as read" && !!read, "Mark as unread: its blue dot in the sidebar and on its board; its menu then Mark as read, which takes it off", { unread, again: again.labels, read: read ?? (await dots("Started one")) });
+
+  // ---- Edit in project board, from a task's page: its board, its row scrolled to and flashing; an archived one's, its
+  // folded group opened
+  await sideRow("Started three").locator(".row-main").click();
+  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Started three");
+  await sideMenu("Archived 3");
+  await page.locator(".menu .menu-item", { hasText: "Edit in project board" }).click();
+  const revealed = await until(
+    () =>
+      page.evaluate(() => {
+        const row = document.querySelector('.kanban .task-row[data-title="Archived 3"]');
+        if (!row) return null;
+        const scroller = row.closest(".kanban-scroll").getBoundingClientRect();
+        const box = row.getBoundingClientRect();
+        const flashing = document.getAnimations().some((a) => a.effect?.target === row && a.effect?.pseudoElement === "::before");
+        return { inView: box.top >= scroller.top && box.bottom <= scroller.bottom, flashing };
+      }),
+    3000,
+  );
+  check(!!revealed && revealed.inView && revealed.flashing && (await page.locator(".kanban").count()) === 1, "Edit in project board: its board, its row (Archived, folded, opened) in view and flashing", revealed);
 
   // ---- clicked: its page, its row marked, the project's not; closed, the project's
   await toDo.locator(".row-main").click();

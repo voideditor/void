@@ -4,14 +4,15 @@ import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } 
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, ChevronsUpDown, Download, LoaderCircle, Plus, Settings, SquarePen } from "lucide-react";
+import { ArrowUpRight, ChevronRight, ChevronsUpDown, Download, LoaderCircle, Plus, Settings, SquarePen } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { NO_PROJECT, type AppState, type CloudState, type NewProjectKind, type Project, type Thread } from "../shared/types";
 import { api } from "./api";
-import { FOLDED, GROUPS, type GroupId } from "./boardStatus";
+import { archivedMenu, FOLDED, GROUPS, type GroupId } from "./boardStatus";
 import { useOpenIn } from "./fileMenu";
-import { menuOf, openRow, rowsOf, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
+import { awayOf, boardState, openRow, readOf, rowsOf, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
+import { revealOnBoard } from "./moved";
 import { NameInput } from "./NameInput";
 import { useNewProjectMenu } from "./newProject";
 import { usePopupBounds } from "./popups";
@@ -262,14 +263,15 @@ const NO_STATUSES: Statuses = {};
 
 /**
  * A project's tasks, under its row while it's opened out: one flat list, In progress first, then the rest (ORDER); each its
- * title, before it (In progress) its dot or (any other) its group's icon, and its ⋯ while it's pointed at, the menu its row
- * has on the board. PAGE at a time, See more for the next. The task shown (`current`) marked, and in view: the list goes as
+ * title, before it (In progress) its dot or (any other) its group's icon, and its ⋯ while it's pointed at (menuIn). PAGE at
+ * a time, See more for the next. The task shown (`current`) marked, and in view: the list goes as
  * far as it, and is scrolled to it as it's shown.
  */
-function ProjectTasks({ state, project, thread, current, actions }: { state: AppState; project: Project; thread: Thread | null; current: string | null; actions: BoardActions }) {
+function ProjectTasks({ state, project, thread, current, actions }: { state: AppState; project: Project; thread: Thread | null; current: string | null; actions: SidebarActions }) {
   const statuses = useQuery(statusQuery(project.id)).data ?? NO_STATUSES;
-  // The task shown is seen: its dot never blue for the frames till that's saved (as on its board).
-  const seen = useMemo(() => seenBeside(state, thread), [state, thread]);
+  // Its board's (no side chats); the task shown seen, its dot never blue for the frames till that's saved (as on its board).
+  const board = useMemo(() => boardState(state), [state]);
+  const seen = useMemo(() => seenBeside(board, thread), [board, thread]);
   const rows = useMemo(() => {
     const all = rowsOf(seen, "project", [project], statuses);
     return ORDER.flatMap((group) => all.filter((row) => row.group === group));
@@ -278,7 +280,7 @@ function ProjectTasks({ state, project, thread, current, actions }: { state: App
   const at = rows.findIndex((row) => row.key === current);
   if (at >= pages * PAGE) setPages(Math.floor(at / PAGE) + 1);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const context: MenuContext = { projects: [project], statuses, actions, openIn: useOpenIn(), rename: setRenaming };
+  const context: MenuContext = { state: board, projects: [project], statuses, actions, openIn: useOpenIn(), rename: setRenaming };
   const list = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (current) list.current?.querySelector(".row.selected")?.scrollIntoView({ block: "nearest" });
@@ -291,7 +293,7 @@ function ProjectTasks({ state, project, thread, current, actions }: { state: App
           key={row.key}
           row={row}
           selected={row.key === current}
-          menu={menuOf(row, context)}
+          menu={menuIn(row, () => actions.openKanban(project.id), context)}
           renaming={renaming === row.key}
           onRenamed={(title) => {
             setRenaming(null);
@@ -303,6 +305,19 @@ function ProjectTasks({ state, project, thread, current, actions }: { state: App
       {rows.length > pages * PAGE && <Row icon={<span className="row-mark" />} label="See more" className="see-more" onClick={() => setPages(pages + 1)} />}
     </div>
   );
+}
+
+/**
+ * A task's menu in the sidebar, short: first Edit in project board (its board opened, `board`, its row shown there:
+ * revealOnBoard), then Mark as unread, Rename, Archive and Delete… (an archived one's, its own); none of what only its board
+ * shows (Priority, Status, Repeats). A teammate's, none: it's theirs.
+ */
+function menuIn(row: TaskRowData, board: () => void, context: MenuContext): MenuEntry[] | null {
+  if (row.kind === "remote") return null;
+  const edit: MenuEntry = { label: "Edit in project board", key: "e", icon: <ArrowUpRight size={14} />, run: () => revealOnBoard(row.key, board) };
+  if (row.group === "archived") return [edit, "separator", ...archivedMenu(row, context.actions)];
+  const rename: MenuEntry = { label: "Rename", key: "r", run: () => context.rename(row.chat.id) };
+  return [edit, "separator", ...readOf(row, context), rename, "separator", ...awayOf(row, context)];
 }
 
 /** A task in its project's list: its dot or its group's icon, its title, its ⋯ while it's pointed at (and on a right-click). */

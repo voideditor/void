@@ -569,9 +569,11 @@ copy is its row alone, with how many go (a Count where its title's in from). Esc
 them go. A click with neither opens the task; right-clicking it, or its ⋯, gives its menu: Priority (its menu, as the
 icon's), Status (any to any, as Linear's, its keys 0 to 4: Backlog, Todo, In progress, Done, Archived; no Archived on
 one that can't be archived, a chat on its project's own folder, rather than one there and dimmed), Repeats (its schedule,
-Schedule), Merge branches (while its agents' branches have work it hasn't), Open in (the editors installed, then Finder;
-never the system's default app), Copy worktree name, then Rename (its name typed in place), then Archive, Delete…; a
-chat's with no worktree: Priority, Status, Repeats, Rename, Delete…. Start makes a backlog task a task of its own, in a new worktree
+Schedule), Mark as unread (U; one with something finished to read: its agents' last finish new to you again, its blue dot
+back, every chat of its as if never shown; while it's unread, Mark as read; none on one with nothing finished yet), Merge
+branches (while its agents' branches have work it hasn't), Open in (the editors installed, then Finder; never the
+system's default app), Copy worktree name, then Rename (its name typed in place), then Archive, Delete…; a chat's with no
+worktree: Priority, Status, Repeats, Mark as unread, Rename, Delete…. Start makes a backlog task a task of its own, in a new worktree
 (in a repository), and its agent starts on it; it's never put in another task's swarm.
 
 A task goes on as long as it's written to. Written to once it's Done, it's not Done any more (back in In progress).
@@ -685,7 +687,7 @@ Radix's menus, selects and context menus, and cmdk's lists: on `--input`, outlin
 `--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too), as Keys draws it. Every menu, select and list
 alike: the item pointed at (or come to by the keys) on `--hover`; the one picked, or on, on `--selected`, darker, never
 a check; and as wide as what's in it, never narrowed to what opened it; taller than the room there is (Radix's available
-height), it scrolls inside its border, never past the window's edge. A submenu opens the moment its entry's pointed at, and the entry pointed at is the one lit, always: moving on, the next lights at once (only a pointer heading for an open submenu, its line of travel meeting the submenu's near edge, as Amazon's menus judge it, leaves the entries it crosses dark, 300ms at most, so it gets there; one moving down or up the menu never is, however near the submenu it passes; stopped on an entry, 60ms without a move, it lights it). One from a button lines up with the button's edge
+height), it scrolls inside its border, never past the window's edge. A submenu opens the moment its entry's pointed at, and the entry pointed at is the one lit, always: moving on, the next lights at once (only a pointer heading for an open submenu, its line of travel meeting the submenu's near edge, as Amazon's menus judge it, leaves the entries it crosses dark, 300ms at most, so it gets there; one moving down or up the menu never is, however near the submenu it passes; stopped on an entry, 150ms without a move, it lights it). One from a button lines up with the button's edge
 on the side of what it's in the button is at: at its right (a sidebar row's ⋯, a task row's priority and See history,
 Projects' +, the board's ⋯ and filter, a task's title bar's priority, the task box's model, permissions, schedule and what
 it makes, a task row's ⋯), the button's right edge, the menu opening leftward; at its left (the team
@@ -927,8 +929,11 @@ last change, as it's left, and as it closes; no Save button.
   which opens it out: its tasks under it, one flat list, all of In progress first, then the rest by their group as the
   board orders them, the groups it folds (Done, Archived) last; each a sidebar row, its title, before it in a row icon's
   place (20 with its room, so every title starts at one edge) its dot while it's In progress (Board, a row's dot: none,
-  nothing) or else its group's icon; its ⋯ while it's pointed at (the menu its row has on the board, on a right-click
-  too); clicked, its task's page. Ten at a time, See more (in --muted, where a title starts) for ten more; open with none,
+  nothing) or else its group's icon; its ⋯ while it's pointed at (on a right-click too), short: first Edit in project
+  board (`ArrowUpRight` before it, E): its board, the task's row there scrolled to and flashing, as a moved row does (its
+  group opened if it was folded, let through the board's filter); then Mark as unread (as on its board), Rename, Archive
+  (wherever it can be archived) and Delete…; an archived one's, its own (Restore…); a teammate's, none; nothing that only
+  its board shows (Priority, Status, Repeats). Clicked, its task's page. Ten at a time, See more (in --muted, where a title starts) for ten more; open with none,
   No tasks there. The task shown is marked (--selected) in its project's list while that's open, the project's row then
   not (it is while it's closed), and the list goes as far as it and is scrolled to show it, as it's shown from anywhere.
   Which projects are open is kept as they're left. At the bottom, Settings. Plugins is in Settings.

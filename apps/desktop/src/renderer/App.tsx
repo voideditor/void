@@ -4,7 +4,7 @@ import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef } from "react-resizable-panels";
 import { atWork } from "../shared/kanban";
-import { isSideChat, type AppState, type ChatMode, type ReviewRun, type Thread, type UserRequest, type WorkItem } from "../shared/types";
+import { type AppState, type ChatMode, type ReviewRun, type Thread, type UserRequest, type WorkItem } from "../shared/types";
 import { api, platform } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { BotPage } from "./BotPage";
@@ -13,7 +13,7 @@ import { agentTabs, linesOf } from "./taskTabs";
 import { useConfirming } from "./ConfirmDialog";
 import { useConnectingGitHub } from "./ConnectGitHub";
 import { useIncognito } from "./incognito";
-import { Kanban, TaskFacts, type Scope } from "./Kanban";
+import { boardState, Kanban, TaskFacts, type Scope } from "./Kanban";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { NewChat } from "./NewChat";
 import { PastReviews } from "./PastReviews";
@@ -123,9 +123,6 @@ function Shell({ state }: { state: AppState }) {
     </>
   );
 }
-
-/** The board's state: no side chats, which are no task's rows (docs/design.md, A side chat). */
-const boardState = (state: AppState): AppState => (state.threads.some(isSideChat) ? { ...state, threads: state.threads.filter((t) => !isSideChat(t)) } : state);
 
 function Page(props: PageProps & ChatProps) {
   const { shell, actions } = props;

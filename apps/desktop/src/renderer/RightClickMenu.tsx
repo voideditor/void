@@ -54,8 +54,11 @@ type Way = { current: Heading | null; trail: Spot[]; again?: number };
 
 /** How long the pointer may take getting to a submenu it's heading for, the entries it crosses on the way staying dark. */
 const HEADING_MS = 300;
-/** How long the pointer may rest on the way before the entry it's over lights: it's stopped, not heading on. */
-const STOP_MS = 60;
+/**
+ * How long the pointer may rest on the way before the entry it's over lights: it's stopped, not heading on (a hand's moves
+ * come every 8 to 16ms; a busy page's later, so not much less).
+ */
+const STOP_MS = 150;
 /** How far back its line of travel is read: enough to even out a hand's jitter, never a spot from before it rested. */
 const TRAIL_MS = 80;
 

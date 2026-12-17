@@ -1439,11 +1439,12 @@
 }
 
 /*
- * A menu taller than the room there is scrolls inside its border, never past the window's edge (docs/design.md, Menu). Not
- * the model menu: it sizes itself to the room, and its providers float outside it.
+ * A menu longer than 420 (one of a list of any length: history, branches, editors, people, projects) or than the room there
+ * is scrolls inside its border, never past the window's edge nor over most of it (docs/design.md, Menu). Not the model
+ * menu: it sizes itself to the room, and its providers float outside it.
  */
 .menu[data-radix-menu-content]:not(.model-menu) {
-  max-height: var(--radix-dropdown-menu-content-available-height, var(--radix-context-menu-content-available-height, none));
+  max-height: min(420px, var(--radix-dropdown-menu-content-available-height, var(--radix-context-menu-content-available-height, 100vh)));
   overflow-y: auto;
 }
 
@@ -1463,13 +1464,13 @@
 .select-menu {
   min-width: var(--radix-select-trigger-width);
   max-width: min(360px, var(--radix-select-content-available-width));
-  max-height: var(--radix-select-content-available-height);
+  max-height: min(420px, var(--radix-select-content-available-height));
 }
 
-/* A pill's list that's a menu (PillMenu), as a select's is: at least as wide as its pill, scrolled where it's long. */
+/* A pill's list that's a menu (PillMenu), as a select's is: at least as wide as its pill, scrolled where it's long (420 at most). */
 .pill-menu {
   min-width: var(--radix-dropdown-menu-trigger-width);
-  max-height: var(--radix-dropdown-menu-content-available-height);
+  max-height: min(420px, var(--radix-dropdown-menu-content-available-height));
   overflow-y: auto;
 }
 

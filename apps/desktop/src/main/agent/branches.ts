@@ -217,7 +217,7 @@ function reviewerTools(ctx: ToolContext, task: string) {
   return {
     run_reviewers: tool({
       description:
-        "Have this task's reviewers review the work now, as often as you like (not only in its Review's rounds): its project's PR reviewers that review here (its settings' Reviewers), each given this branch's newest commit (they review nothing unasked); you get each one's verdict once it's given (passed, or failed with what it found).",
+        "Have this task's reviewers review the work now, as often as you like (not only in its Review's rounds): its project's review bots that review here (its settings' Review bots), each given this branch's newest commit (they review nothing unasked); you get each one's verdict once it's given (passed, or failed with what it found).",
       inputSchema: z.object({
         timeout_seconds: z.number().int().min(30).max(1800).optional().describe("How long to wait at most (default 900)"),
       }),

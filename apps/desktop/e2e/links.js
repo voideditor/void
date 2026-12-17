@@ -305,11 +305,14 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   const openIn = async () => {
     await menuOn(links.first());
     await page.locator(".menu .menu-item", { hasText: /^Open in$/ }).hover();
-    await page.locator(".menu .menu-item", { hasText: /^Finder$/ }).waitFor();
+    await item("Finder").waitFor();
   };
   await openIn();
-  const submenu = page.locator(".menu").filter({ has: page.locator(".menu-item", { hasText: /^Finder$/ }) });
+  const submenu = page.locator(".menu").filter({ has: page.locator('.menu-item .label:text-is("Finder")') });
   const beside = await submenu.locator(".menu-item .label").allInnerTexts();
+  // Each by its number's key, in order, Finder's after the editors'.
+  const numbers = await submenu.locator(".menu-item").evaluateAll((els) => els.map((el) => el.getAttribute("aria-keyshortcuts")));
+  check(JSON.stringify(numbers) === JSON.stringify([...editors.map((_, i) => String(i + 1)), String(editors.length + 1)]), "each with its number's key: 1, 2… in order, Finder the next", numbers);
   check(
     JSON.stringify(beside) === JSON.stringify([...editors.map((e) => e.name), "Finder"]) && editors.every((e) => known.includes(e.name)),
     "hovering Open in shows the editors installed, then Finder",

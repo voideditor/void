@@ -13,8 +13,8 @@
   --sidebar: #f6f5f3;
   --hover: rgb(0 0 0 / 0.045);
   --selected: rgb(0 0 0 / 0.08);
-  /* Over a row that's just moved, fading away (docs/design.md, Moved rows). */
-  --flash: rgb(0 0 0 / 0.1);
+  /* Over a row that's just moved, fading away (docs/design.md, Moved rows): a soft blue (--unread's), not a hover's gray. */
+  --flash: rgb(9 105 218 / 0.14);
   --text: #1b1a18;
   --muted: #6f6962;
   --faint: #9a948c;
@@ -134,7 +134,7 @@
     --sidebar: #131211;
     --hover: rgb(255 255 255 / 0.05);
     --selected: rgb(255 255 255 / 0.09);
-    --flash: rgb(255 255 255 / 0.12);
+    --flash: rgb(68 147 248 / 0.2);
     --text: #efede9;
     --muted: #a19b93;
     --faint: #6f6a63;
@@ -289,7 +289,6 @@
   --border: #ddd7ee;
   --hover: rgb(70 50 140 / 0.06);
   --selected: rgb(70 50 140 / 0.11);
-  --flash: rgb(70 50 140 / 0.14);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -301,6 +300,5 @@
     --border: #342e44;
     --hover: rgb(200 180 255 / 0.06);
     --selected: rgb(200 180 255 / 0.11);
-    --flash: rgb(200 180 255 / 0.14);
   }
 }

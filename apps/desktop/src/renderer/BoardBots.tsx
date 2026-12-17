@@ -44,7 +44,8 @@ export function BoardBots({ bots, me, placeOf, folded, onFold, onOpen }: {
 /** A bot, a row as a task's is (its robot where a task's status is, its name where its title is): where it runs where a task's priority is; then shared and who made it, where a task's are. */
 function BotRow({ bot, color, place, me, onOpen }: { bot: RepoReviewer; color: string | undefined; place: string | null; me: string | null; onOpen: () => void }) {
   const local = bot.runs.kind === "local";
-  const where = local ? "Run locally" : "Run in cloud";
+  // What it does, not a command (docs/design.md, Tooltip): Runs locally, as Andrew's has it.
+  const where = local ? "Runs locally" : "Runs in cloud";
   return (
     <div
       className="list-item bot-row"

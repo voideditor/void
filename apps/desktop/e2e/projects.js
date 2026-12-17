@@ -109,8 +109,8 @@ const threads = () =>
     app.evaluate(({ dialog }, dir) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
     }, dir);
-  /** A project's row in the sidebar (the No project row too), by its name. */
-  const projectRow = (name) => page.locator(".tree .row", { has: page.locator(`.row-main .label:text-is("${name}")`) });
+  /** A project's row in the sidebar (the No project row too), by its name: not a task's, in a project's list opened out. */
+  const projectRow = (name) => page.locator(".tree .row:not(.project-tasks .row)", { has: page.locator(`.row-main .label:text-is("${name}")`) });
   const selected = (name) => projectRow(name).evaluate((el) => el.classList.contains("selected"));
   /** A project's settings, from its ⋯: Settings…, a modal of their own. */
   const repoModal = page.locator(".project-settings-modal");
@@ -124,7 +124,7 @@ const threads = () =>
     await page.keyboard.press("Escape");
     await repoModal.waitFor({ state: "detached" });
   };
-  const projectNames = () => page.locator(".tree .row .label").allTextContents();
+  const projectNames = () => page.locator(".tree .row:not(.project-tasks .row) .label").allTextContents();
   /** The Kanban shown's tasks' rows, by title, as they're listed. */
   const kanbanTasks = () => page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => r.dataset.title));
   // Its title in a CSS string: a tool call's has quotes.
@@ -360,7 +360,11 @@ const threads = () =>
   await taskRow("plan the launch").click();
   await titled("plan the launch");
   const plannedPage = await shown();
-  check(same(plannedPage, { title: "plan the launch", tab: "Swarm Manager", back: "Research" }) && (await selected("Research")), "its task's row opens it, its project in its title (its row in the sidebar still picked out)", plannedPage);
+  check(
+    same(plannedPage, { title: "plan the launch", tab: "Swarm Manager", back: "Research" }) && same(await page.locator(".tree .row.selected .label").allTextContents(), ["plan the launch"]),
+    "its task's row opens it, its project in its title (its project opened out in the sidebar, its row there picked out)",
+    plannedPage,
+  );
 
   // ---- giving it a folder later: its chats from before stay, its Kanban's tasks
   await projectSettings("Research");

@@ -63,7 +63,7 @@ const agentPrompt = (review: ReviewAccess): string[] => [
 
 /** A PR reviewer's: its instructions are what it checks, of one commit, in a worktree checked out at it. */
 const commitPrompt = (review: ReviewAccess, commit: { sha: string; subject: string }): string[] => [
-  "You are a PR reviewer in Void: an agent that only reads. You can't change files or run commands: your tools read the repository as of the commit you review, show what the commit changed, and give your verdict.",
+  "You are a review bot in Void, a PR reviewer: an agent that only reads. You can't change files or run commands: your tools read the repository as of the commit you review, show what the commit changed, and give your verdict.",
   `You review one commit on a task's branch, ${commit.sha.slice(0, 7)} (“${commit.subject}”), in a worktree of your own checked out at it (${review.cwd}). The message lists the files it changed; commit_diff shows its changes, and the other tools read the files as they are at the commit. Review it against your instructions. Pass a commit that does what they ask, though you'd have done it differently; fail it only for what's wrong or missing, saying exactly what, where, and why. End with finish_review.`,
   `Your instructions:\n\n${review.instructions || "(none: review it for what's wrong)"}`,
 ];

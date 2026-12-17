@@ -265,7 +265,7 @@ async function botsOf(task: string): Promise<{ bots: RepoReviewer[]; head: strin
  */
 export async function reviewTask(task: string, signal: AbortSignal, timeoutMs: number): Promise<{ name: string; verdict: Review }[]> {
   const { bots, head } = await botsOf(task);
-  if (bots.length === 0) throw new Error("No reviewer to ask: this task's project has no PR reviewers (one's made in its board's box, its Makes PR reviewer).");
+  if (bots.length === 0) throw new Error("No reviewer to ask: this task's project has no review bots (one's made in its board's box: Makes, Review bot).");
   const end = Date.now() + timeoutMs;
   for (;;) {
     const runs = await reviewRuns.list();

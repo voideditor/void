@@ -58,7 +58,7 @@ export function ReviewSettings() {
   return (
     <label className="setting setting-switch">
       <Tip label="Cancel when a newer commit lands">
-        <span>Cancel stale PR reviewers</span>
+        <span>Cancel stale review bots</span>
       </Tip>
       <Switch.Root className="switch" checked={cancel === true} disabled={cancel === undefined} onCheckedChange={change}>
         <Switch.Thumb className="switch-thumb" />

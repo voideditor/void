@@ -17,6 +17,7 @@ import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu, repeatMenu } from "./priorityMenu";
 import { usePopupBounds } from "./popups";
 import { useRevealing } from "./moved";
+import { openProject } from "./openProjects";
 import { editThread, markRead, markUnread, renameProject, renameThread, STATUS_EVERY, statusQuery, updateState } from "./queries";
 import { MoreMenu, type MenuEntry } from "./RightClickMenu";
 import type { ShellActions } from "./shellActions";
@@ -201,6 +202,9 @@ function linesOfRow(row: Row, { projects, statuses }: MenuContext): ReactNode {
  * read, as it is: its page's Restore (or Reopen) brings it back.
  */
 export function openRow(row: Row, actions: Pick<BoardActions, "openChat" | "viewChat" | "openRemote">) {
+  // Its project opened out in the sidebar, so it's shown there too, marked (openProjects.ts).
+  const projectId = row.kind === "remote" ? row.task.projectId : row.chat.projectId;
+  if (projectId) openProject(projectId);
   if (row.kind === "remote") actions.openRemote(row.task.id);
   else if (row.group === "archived") actions.viewChat(row.chat.id);
   else actions.openChat(row.chat.id);

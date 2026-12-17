@@ -141,13 +141,16 @@ const byId = (id) => saved().find((t) => t.id === id);
     }),
   );
   const GROUPS = { Done: "done", "In progress": "in_progress", Todo: "todo", Backlog: "backlog", Recurring: "recurring", Archived: "archived", Bots: "bots" };
-  // Light or dark: Todo's, In progress's and Bots' --muted; Done the check, --added (green). A row's dot: one asking you
+  // Light or dark: every heading's but Done's the one shade, --muted (Backlog's and Archived's, Bots' too); Done the check,
+  // --added (green). A row's dot: one asking you
   // --busy (orange), one new to you --unread (blue), one at work the void's static on --faint.
   const COLOR = {
     todo: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     in_progress: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     bots: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     recurring: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
+    backlog: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
+    archived: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     done: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
     asking: ["rgb(234, 122, 12)", "rgb(245, 154, 60)"],
     new: ["rgb(9, 105, 218)", "rgb(68, 147, 248)"],
@@ -250,7 +253,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     ts: await page.locator('.kanban .composer-props button[aria-label="Title"]').count(),
     pills: await page.locator(".kanban .composer-props .pill .pill-label").allInnerTexts(),
   });
-  check(!!box && box.titles === 1 && box.placeholder === "Title" && box.ts === 0 && same(box.pills.map((p) => p.trim()), ["No priority", "You", "Start"]), "11. The task box, ⇧↩: a title (“Title”), a description, a priority, You, and what it makes (Run)", box);
+  check(!!box && box.titles === 1 && box.placeholder === "Title" && box.ts === 0 && same(box.pills.map((p) => p.trim()), ["No priority", "You", "Task"]), "11. The task box, ⇧↩: a title (“Title”), a description, a priority, You, and what it makes (Run)", box);
   const arrow = await page.evaluate(() => {
     const first = document.querySelector(".kanban .composer-footer .composer-options")?.firstElementChild;
     return { arrow: first?.classList.contains("composer-more") ?? false, open: first?.querySelector("svg")?.getAttribute("class") ?? null };
@@ -353,8 +356,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     { keptFocus, ...openedEmpty, lineIn, stayedOut, keptByName, foldedEmpty, closedWords, openWords },
   );
   check(
-    makes === "Start" && arrow.makesClosed === 0 && same(kinds, [["Start", "↩"], ["Backlog", "⌘↩"], ["PR reviewer", null], ["Recurring", null]]),
-    "13. What it makes, in the box opened out (not under it; Start till then): Start, Backlog, PR reviewer, Recurring, on every board; its menu shows their keys: ↩, ⌘↩",
+    makes === "Task" && arrow.makesClosed === 0 && same(kinds, [["Task", "↩"], ["Backlog", "⌘↩"], ["Review bot", null], ["Recurring", null]]),
+    "13. What it makes, in the box opened out (not under it; Task till then): Task, Backlog, Review bot, Recurring, on every board; its menu shows their keys: ↩, ⌘↩",
     { makes, makesClosed: arrow.makesClosed, kinds },
   );
   check(
@@ -504,7 +507,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   const soon = await page.locator('.project-settings-modal [data-setting="Memories"], .project-settings-modal [data-setting="Skills"]').allInnerTexts();
   check(
-    same(repo, ["Name", "Folder", "Merge into", "Reviewers", "Recurring"]) && soon.length === 0 && (await page.locator(".page.settings").count()) === 0 && chevrons.length > 0 && chevrons.every((off) => off < 0.6),
+    same(repo, ["Name", "Folder", "Merge into", "Review bots", "Recurring"]) && soon.length === 0 && (await page.locator(".page.settings").count()) === 0 && chevrons.length > 0 && chevrons.every((off) => off < 0.6),
     "16. The project's ⋯ › Settings…: the repo's own, in a modal: where it merges, its reviewers, recurring tasks; no Coming soon rows; each pill's chevron in its middle",
     { repo, soon, chevrons },
   );
@@ -653,8 +656,20 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".page-title .crumb").hover();
   const crumbHover = (await style(".page-title .crumb", "backgroundColor")).backgroundColor;
   check(crumb.fontSize === sizes.title.fontSize && crumb.borderTopLeftRadius !== "0px" && crumbHover !== "rgba(0, 0, 0, 0)", "20. Its project's name as big as on its board, a rounded background pointed at (Linear's breadcrumb)", { crumb, crumbHover });
-  const inTask = { crumb: (await page.locator(".page-title .crumb").textContent())?.trim() ?? null, selected: await page.locator(".tree .row.selected .label").allTextContents() };
-  check(!!inTask.crumb && same(inTask.selected, [inTask.crumb]), "21. In a task, its project's row picked out in the sidebar (the one its title says)", inTask);
+  const inTask = await page.evaluate(() => {
+    const marked = [...document.querySelectorAll(".tree .row.selected")];
+    return {
+      crumb: document.querySelector(".page-title .crumb")?.textContent?.trim() ?? null,
+      title: document.querySelector(".page-title .bar-title")?.textContent ?? null,
+      selected: marked.map((r) => r.querySelector(".label")?.textContent ?? null),
+      under: marked[0]?.closest(".group")?.querySelector(":scope > .row .label")?.textContent ?? null,
+    };
+  });
+  check(
+    !!inTask.crumb && same(inTask.selected, [inTask.title]) && inTask.under === inTask.crumb,
+    "21. In a task opened from its board, its project opened out in the sidebar, the task's row there picked out (under the project its title says)",
+    inTask,
+  );
   const hidden = await page.evaluate((id) => window.api.getState().then((s) => !s.threads.some((t) => t.id === id)), REVIEWER.id);
   check(same(await tabs(), ["Swarm Manager", "Agent 1"]) && hidden && !!byId(REVIEWER.id), "22. Spec Manager is the Swarm Manager; its agents as tabs (a reviewer agent's chat from before: no tab, nor among the app's chats, kept on disk)", { tabs: await tabs(), hidden });
   check(!/Spec Manager|\bTests\b/.test(await page.locator(".main-header").innerText()), "23. No Tests tab");

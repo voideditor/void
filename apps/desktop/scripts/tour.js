@@ -348,13 +348,13 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await sleep(300);
     await shot("kanban-makes");
     // A PR reviewer picked; then Run again.
-    await page.locator("[role=option]", { hasText: "PR reviewer" }).click();
-    await page.locator('.kanban .composer button[aria-label="Makes"]', { hasText: "PR reviewer" }).waitFor();
+    await page.locator("[role=option]", { hasText: "Review bot" }).click();
+    await page.locator('.kanban .composer button[aria-label="Makes"]', { hasText: "Review bot" }).waitFor();
     await page.mouse.move(0, 400);
     await sleep(300);
     await shot("kanban-reviewer");
     await page.click('.kanban .composer button[aria-label="Makes"]');
-    await page.locator("[role=option]", { hasText: "Start" }).click();
+    await page.locator("[role=option]", { hasText: "Task" }).click();
     // Emptied, it's one line again (its arrows don't fold it while it's more than a line).
     await page.fill(".kanban .composer textarea", "");
   }

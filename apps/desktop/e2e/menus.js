@@ -160,6 +160,9 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const frontRight = await rightClickMenu(task("Plan the store"));
   await closeMenu();
   const frontMore = await moreMenu(task("Plan the store"));
+  // Any menu, a list's of any length too: 420 at most (less if there's less room), scrolled inside its border past that.
+  const capped = await page.evaluate(() => ((m) => m && { max: getComputedStyle(m).maxHeight, scroll: getComputedStyle(m).overflowY })(document.querySelector(".menu")));
+  check(capped?.max === "420px" && capped.scroll === "auto", "a menu's at most 420 tall, scrolled inside past that", capped);
   check(
     same(frontMore, ["Priority", "Status", "Repeats", "Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]) && same(frontMore, frontRight),
     "⋯ and right-click give the same menu: Priority, Open in, Copy worktree name, Rename, Archive, Delete…, each with its key",
@@ -250,8 +253,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const shopMore = await moreMenu(project("shop"));
   await rows("opened project ⋯");
   check(
-    same(shopMore, ["New swarm N", "Rename R", "Settings… S", "Remove…"]) && same(shopMore, shopRight),
-    "its ⋯ and right-click menus: New swarm, then Rename, Settings… and Remove…",
+    same(shopMore, ["New swarm N", "New review bot B", "Rename R", "Settings… S", "Remove…"]) && same(shopMore, shopRight),
+    "its ⋯ and right-click menus: New swarm, New review bot, then Rename, Settings… and Remove…",
     { shopMore, shopRight },
   );
   await shot("project-menu");

@@ -1,5 +1,5 @@
 import { CircleDashed, CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Play, Plus, RotateCw, User, X } from "lucide-react";
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useState, type KeyboardEvent, type ReactNode } from "react";
 import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, type Schedule, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage, platform } from "./api";
@@ -30,15 +30,15 @@ const NEW_WORKTREE = "__new_worktree__";
 type Kind = "run" | "backlog" | "reviewer" | "recurring";
 // Each its tooltip in Makes' menu: what it makes.
 const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
-  run: { label: "Start", icon: <Play size={14} />, tip: "Adds to In progress" },
-  backlog: { label: "Backlog", icon: <CircleDashed size={14} />, tip: "Queue for later" },
-  reviewer: { label: "PR reviewer", icon: <BotIcon size={14} />, tip: "Reviews new PRs" },
+  run: { label: "Task", icon: <Play size={14} />, tip: "Adds to In progress" },
+  backlog: { label: "Backlog", icon: <CircleDashed size={14} />, tip: "Queues for later" },
+  reviewer: { label: "Review bot", icon: <BotIcon size={14} />, tip: "Reviews new PRs" },
   recurring: { label: "Recurring", icon: <RotateCw size={14} />, tip: "Runs on a schedule" },
 };
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
 /** What ⌘↩ does, at the end of the box's placeholder (Ctrl+Enter off a Mac). */
 const TO_BACKLOG = `${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to backlog`;
-/** The box's placeholder, as what's picked has ↩ do: Start, ↩ runs it (Enter off a Mac); a PR reviewer, what to ask of it. */
+/** The box's placeholder, as what's picked has ↩ do: a Task, ↩ runs it (Enter off a Mac); a Review bot, what to ask of it. */
 const HINT: Record<Kind, string> = {
   run: `${platform === "darwin" ? "↩" : "Enter"} to run, ${TO_BACKLOG}`,
   backlog: TO_BACKLOG,
@@ -59,6 +59,35 @@ const NO_FIELDS: Fields = { title: "", priority: undefined, kind: "run" };
 
 export const firstLine = (text: string) => text.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
 
+/** The board's box shown, to ask (askBox), and its project; and what's asked of the one about to be drawn. */
+let asking: { projectId: string | null; ask: (kind: Kind) => void } | null = null;
+let waiting: Kind | null = null;
+
+/**
+ * A project's row's New review bot (Sidebar): its board's box opened out as ⇧↩ opens it, making `kind`, its description
+ * focused, what's typed in it kept. The box shown, if it's that project's (its board's, or All projects' with it picked);
+ * and the one drawn next, as its board shows, out at once (none drawn then, it's forgotten).
+ */
+export function askBox(kind: Kind, projectId: string): void {
+  waiting = kind;
+  window.setTimeout(() => {
+    waiting = null;
+  });
+  if (asking?.projectId === projectId) asking.ask(kind);
+}
+
+/** How the box shown is asked (askBox): `asked` told what's asked of it, while it's shown. */
+function useAsked(projectId: string | null, asked: (kind: Kind) => void) {
+  const latest = useEffectEvent(asked);
+  useEffect(() => {
+    const mine = { projectId, ask: (kind: Kind) => latest(kind) };
+    asking = mine;
+    return () => {
+      if (asking === mine) asking = null;
+    };
+  }, [projectId]);
+}
+
 /** The box's own fields, its description and title: not a picker's search, whose keys come up through the box (a portal). */
 const ownField = (target: EventTarget) => target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && target.matches(".composer-title"));
 
@@ -73,14 +102,15 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
   const key = send === null ? draftKey(target) : null;
   const [text, setText] = useState(() => send ?? (key ? draftOf(key) : ""));
   const [typedFor, setTypedFor] = useState(key);
-  const [fields, setFields] = useState(NO_FIELDS);
-  const [openedOut, setOpenedOut] = useState(false);
+  // Drawn as New review bot shows its board: out at once, making what was asked (askBox).
+  const [fields, setFields] = useState<Fields>(() => (waiting ? { ...NO_FIELDS, kind: waiting } : NO_FIELDS));
+  const [openedOut, setOpenedOut] = useState(() => waiting !== null);
   const [closing, setClosing] = useState(false);
   if (key !== typedFor) {
     setTypedFor(key);
     setText(key ? draftOf(key) : "");
-    setFields(NO_FIELDS);
-    setOpenedOut(false);
+    setFields(waiting ? { ...NO_FIELDS, kind: waiting } : NO_FIELDS);
+    setOpenedOut(waiting !== null);
     setClosing(false);
     onMoved();
   }
@@ -94,6 +124,13 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
     byUser();
     setOpenedOut(true);
   };
+  // New review bot on its board's project: out as ⇧↩ opens it (eased), making what was asked; focused once the menu's let
+  // the focus go.
+  useAsked(target.projectId, (kind) => {
+    if (!open) openOut();
+    setFields((was) => ({ ...was, kind }));
+    window.setTimeout(focus);
+  });
   /** Folded by the user: eased shut, as opening it eases it out. */
   const fold = () => {
     if (open) setClosing(true);

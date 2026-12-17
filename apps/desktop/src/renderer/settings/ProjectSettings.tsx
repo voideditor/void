@@ -140,8 +140,8 @@ function RepoSettings({ projectId }: { projectId: string }) {
   return (
     <>
       <ListSetting
-        label="Reviewers"
-        empty="No reviewers"
+        label="Review bots"
+        empty="No review bots"
         items={saved.map((r) => ({
           id: r.id,
           name: r.name,

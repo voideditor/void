@@ -590,7 +590,7 @@ const reviewers = () => {
   await desc.press("Shift+Enter");
   await page.locator(".kanban .composer-props").waitFor();
   await page.locator('.kanban .pill[aria-label="Makes"]').click();
-  await page.locator(".select-menu .menu-item", { hasText: "PR reviewer" }).click();
+  await page.locator(".select-menu .menu-item", { hasText: "Review bot" }).click();
   await page.locator(".select-menu").waitFor({ state: "detached" });
   await sleep(300);
   const opened = await page.evaluate(() => {
@@ -601,7 +601,7 @@ const reviewers = () => {
       cloud: [...kanban.querySelectorAll(".composer [aria-label]")].filter((el) => /cloud|coming soon/i.test(el.getAttribute("aria-label"))).length,
     };
   });
-  check(opened.makes === "PR reviewer" && opened.where === 0 && opened.cloud === 0, "the box making a PR reviewer: no choice of where it runs, no cloud", opened);
+  check(opened.makes === "Review bot" && opened.where === 0 && opened.cloud === 0, "the box making a Review bot: no choice of where it runs, no cloud", opened);
   await desc.click();
   // Made: a bot of the project's, local (named by its first line), no GitHub asked for: its page, once it's made; back (⌘←), in Bots.
   await page.keyboard.type("Check every change has a test");
@@ -617,16 +617,18 @@ const reviewers = () => {
     return {
       name: r?.querySelector(".label")?.textContent ?? null,
       shared: r?.querySelector(".task-share .task-share-icon")?.getAttribute("aria-label") ?? null,
-      // A task's columns, empty where it has nothing: nothing says where it runs (this computer).
+      // A task's columns, empty where it has nothing.
       columns: r ? [...r.children].map((c) => c.className) : null,
+      // Where it runs, where a task's priority is: what it does, "Runs locally" (a verb's -s form, not a command).
+      where: r?.querySelector(".task-priority .bot-where")?.getAttribute("aria-label") ?? null,
       // Who made it: the person cell a task's row has (empty here, signed out of the team).
       person: !!r?.querySelector(".task-share + .task-person"),
       count: document.querySelector('.kanban-group[data-group="bots"] .kanban-count')?.textContent,
     };
   });
   check(
-    made?.runs?.kind === "local" && itsPage === "Check every change has a test" && same(bot, { name: "Check every change has a test", shared: "Shared with team", columns: ["task-state", "task-title", "task-prs", "task-lines", "task-priority", "task-share", "task-person", "task-time"], person: true, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
-    "sent: a local PR reviewer of the project's, its page opened (its first line its name); back on its board, in Bots, in a task's columns (shared, and who made it), GitHub not asked for",
+    made?.runs?.kind === "local" && itsPage === "Check every change has a test" && same(bot, { name: "Check every change has a test", shared: "Shared with team", columns: ["task-state", "task-title", "task-prs", "task-lines", "task-priority", "task-share", "task-person", "task-time"], where: "Runs locally", person: true, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    "sent: a local review bot of the project's, its page opened (its first line its name); back on its board, in Bots, in a task's columns (Runs locally, shared, and who made it), GitHub not asked for",
     { made, itsPage, bot },
   );
   // Clicked, its page, not its project's settings.

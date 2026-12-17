@@ -1,4 +1,4 @@
-// Cancel stale PR reviewers (docs/design.md, PR reviewers; main/prReviews.ts), on as the app starts: only a branch's newest
+// Cancel stale review bots (docs/design.md, PR reviewers; main/prReviews.ts), on as the app starts: only a branch's newest
 // commit is reviewed, those under it never are; a review going whose branch gets a newer commit (one on top of its own, or
 // its own amended) is stopped and canceled, its worktree removed, what it read kept; the newer one's reviewed instead. Past
 // Reviews shows a canceled run's slashed magnifier, and opened, why. Settings › Configurations' switch (its tooltip saying
@@ -135,7 +135,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   }, 20);
 
   // ---- on as the app starts; three commits on feature, then a chat there: only the newest is reviewed, by each reviewer
-  check((await page.evaluate(() => window.api.getCancelStaleReviews())) === true && !fs.existsSync(path.join(DATA, "pr-reviews.json")), "Cancel stale PR reviewers is on at first (nothing saved)");
+  check((await page.evaluate(() => window.api.getCancelStaleReviews())) === true && !fs.existsSync(path.join(DATA, "pr-reviews.json")), "Cancel stale review bots is on at first (nothing saved)");
   const { projectId } = await page.evaluate((dir) => window.api.addProject(dir), REPO);
   await page.evaluate(({ projectId, TASK }) => window.api.createThread({ projectId, worktreePath: TASK, text: "Write the notes" }), { projectId, TASK });
   await askReviews();
@@ -151,15 +151,15 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".page.settings").waitFor();
   await page.locator(".settings-nav").getByRole("button", { name: "Configurations", exact: true }).click();
-  const row = page.locator(".setting-switch", { hasText: "Cancel stale PR reviewers" });
+  const row = page.locator(".setting-switch", { hasText: "Cancel stale review bots" });
   await row.waitFor();
   const toggle = row.getByRole("switch");
   await until(async () => (await toggle.getAttribute("aria-checked")) === "true", 5000);
-  check((await toggle.getAttribute("aria-checked")) === "true", "Settings › Configurations › Cancel stale PR reviewers: a switch, on");
+  check((await toggle.getAttribute("aria-checked")) === "true", "Settings › Configurations › Cancel stale review bots: a switch, on");
   const labels = await page.locator('.settings-page [data-section="configurations"] .setting > span:first-child').allInnerTexts();
-  check(labels.indexOf("Cancel stale PR reviewers") === labels.indexOf("Agent default") + 1, "its row right after Agent default", labels);
+  check(labels.indexOf("Cancel stale review bots") === labels.indexOf("Agent default") + 1, "its row right after Agent default", labels);
   await page.mouse.move(4, 300);
-  await row.locator("span", { hasText: "Cancel stale PR reviewers" }).hover();
+  await row.locator("span", { hasText: "Cancel stale review bots" }).hover();
   const tip = page.getByRole("tooltip").filter({ hasText: TOOLTIP });
   await tip.waitFor({ timeout: 5000 }).catch(() => {});
   check((await tip.count()) > 0 && (await tip.first().textContent()) === TOOLTIP, `pointed at, its tooltip: "${TOOLTIP}"`);

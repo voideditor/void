@@ -1,8 +1,11 @@
 import { useSyncExternalStore } from "react";
 
-/** How long a moved row's watched for its new place (the change made at once, then as it's saved), and how long it flashes. */
+/**
+ * How long a moved row's watched for its new place (the change made at once, then as it's saved), and how long it flashes:
+ * slowly, its blue held a moment, then fading over the rest.
+ */
 const WATCH = 2000;
-const FLASH = 1400;
+const FLASH = 3200;
 
 /** Where a task's row is in its board's list (not on the screen: scrolling doesn't move it), or null while it isn't drawn. */
 function placeOf(key: string): { el: HTMLElement; top: number } | null {
@@ -19,7 +22,7 @@ function flash(el: HTMLElement) {
   el.animate(
     [
       { backgroundColor: color, offset: 0 },
-      { backgroundColor: color, offset: 0.15 },
+      { backgroundColor: color, offset: 0.2 },
       { backgroundColor: "transparent", offset: 1 },
     ],
     { duration: FLASH, easing: "ease-out", pseudoElement: "::before" },

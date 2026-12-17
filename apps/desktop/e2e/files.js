@@ -200,7 +200,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   check(same(await menuItems(), FILE_MENU), "right-clicking a file in the tree: Open in, Copy path, Copy relative path", await menuItems());
   await page.locator(".menu .menu-item", { hasText: /^Open in$/ }).hover();
   // Into the submenu as a hand goes, across the menu toward it (a jump straight there closes it, as Radix reads it).
-  const finder = page.locator(".menu .menu-item", { hasText: /^Finder$/ });
+  const finder = page.locator(".menu .menu-item", { has: page.locator('.label:text-is("Finder")') });
   const box = await finder.boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
   await finder.click();

@@ -208,7 +208,7 @@ export async function shipLines(worktree: string | null): Promise<string[]> {
   return [
     `This task's work is shipped with the green button over the user's input box, in the mode they picked, ${SHIP[mode].name} (${SHIP[mode].description}): after your work, ${names(steps)}.`,
     itself.length > 0 ? `${names(itself)}: taken by the app as soon as your turn's over (your agents all done); the rest the user clicks.` : "The user clicks each step.",
-    "Review is the app's: a round of all your reviewers, the project's PR reviewers, each given your newest commit; what fails comes to you as a message. Commit your work before your turn ends: they review commits.",
+    "Review is the app's: a round of all your reviewers, the project's review bots, each given your newest commit; what fails comes to you as a message. Commit your work before your turn ends: they review commits.",
     SHIP[mode].auto && set.fix ? `Fix failures is on: fix what a round finds, and commit; once your turn's over it's reviewed again, ${roundsOf(set)} rounds at most.` : "What a round finds, say; don't fix it unless the user asks.",
     ...(gated(mode) ? [set.anyway ? `${last} is asked of you whatever the reviews say (anyway is on).` : `${last} is asked of you only once the reviews pass.`] : []),
     ...reviewLines(marks[worktree], await workSign(worktree)),

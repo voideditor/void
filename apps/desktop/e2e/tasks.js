@@ -248,14 +248,20 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
     "the task's row opens its chat, with no tabs over it",
     await shownChat(),
   );
-  check(await projectSelected(), "its project's row is the one picked out, as on its board");
+  // Opened from its board: its project opened out in the sidebar, the task's row there picked out, the project's not.
+  const marked = () => page.locator(".tree .row.selected .label").allTextContents();
+  check(
+    JSON.stringify(await marked()) === JSON.stringify(["Plan the work"]) && !(await projectSelected()),
+    "its project opened out in the sidebar, the task's row there the one picked out (its project's not)",
+    await marked(),
+  );
 
   // ---- the agent's tab (its branch's chat) opens its chat, with its reply; the page stays the task's
   await openAgent();
   await page.locator(".reply:visible", { hasText: "Write the page" }).first().waitFor({ timeout: 8000 });
   check(
-    (await shownChat()) === "Plan the work" && (await projectSelected()),
-    "the agent's tab opens its chat, on its branch; the page stays the task's (its project's row still picked out)",
+    (await shownChat()) === "Plan the work" && JSON.stringify(await marked()) === JSON.stringify(["Plan the work"]),
+    "the agent's tab opens its chat, on its branch; the page stays the task's (its row in the sidebar still picked out)",
     await shownChat(),
   );
   check(

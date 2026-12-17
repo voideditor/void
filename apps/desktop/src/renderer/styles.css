@@ -424,12 +424,12 @@ svg {
 
 /*
  * A project's arrow, right after its name (Sidebar): its tasks under it while it points down. Its name's button as wide as
- * its name then, the arrow's icon 5 from its words; the room after it still the row's (`.row-fill`: clicked, the project's
- * board; dragged, the project).
+ * its name and 4 more, so the arrow's box (its hover) is 4 from its words, never touching them, its chevron 14 from them;
+ * the room after it still the row's (`.row-fill`: clicked, the project's board; dragged, the project).
  */
 .row-main.fit {
   flex: 0 1 auto;
-  padding-right: 0;
+  padding-right: 4px;
 }
 
 .row-fill {
@@ -837,8 +837,8 @@ svg {
 
 /*
  * A board state's icon (StateIcon), the same on a group's heading and in a Status menu, never on a row: 14, lucide's (Bots'
- * our own), in its state's color: Backlog and Archived --faint; Todo, In progress, Recurring and Bots --muted; Done --added,
- * the check. In progress's and Recurring's have a dot in their ring, --muted. A row has its dot alone (.activity-dot); a task
+ * our own), in one shade, --muted, every heading's alike (Backlog's and Archived's too, Bots' as much as any); Done's
+ * --added, the check. In progress's and Recurring's have a dot in their ring, --muted. A row has its dot alone (.activity-dot); a task
  * not started, Run in its place on hover, as its ⋯ shows.
  */
 .state-icon {
@@ -853,10 +853,6 @@ svg {
 .state-icon > *,
 .task-state > * {
   grid-area: 1 / 1;
-}
-
-.state-icon:is([data-state="backlog"], [data-state="archived"]) {
-  color: var(--faint);
 }
 
 .state-icon[data-state="done"] {

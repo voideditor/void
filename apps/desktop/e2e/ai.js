@@ -72,6 +72,8 @@ async function shot(app, name) {
 
 async function send(page, text) {
   await page.fill(".composer textarea", text);
+  // The message before, shown at once, holds Send off till it's saved (chatDraft.ts): pressed once Send's back, as a hand would.
+  await page.waitForSelector('.composer button[aria-label="Send"]:not([disabled])', { timeout: 5000 });
   await page.press(".composer textarea", "Enter");
 }
 

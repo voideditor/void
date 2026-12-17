@@ -18,10 +18,12 @@ import {
   LuLoaderCircle,
   LuMaximize2,
   LuMerge,
+  LuMessageSquare,
   LuMousePointer2,
   LuPlus,
   LuRotateCcw,
   LuSettings,
+  LuSquare,
   LuSquarePen,
   LuTimer,
   LuUsers,
@@ -281,19 +283,23 @@ export function TaskBox({ typed, typedRef }: { typed: string; typedRef?: React.R
   );
 }
 
-/**
- * A task's input box, under its spec: what's sent is added to it. Over it, floating, what's next (`suggestion`). Under an
- * agent's chat, its placeholder's Reply.
- */
-export function Composer({ typed, pressed, typedRef, suggestion, placeholder = "Add to the spec" }: { typed: string; pressed: boolean; typedRef?: React.Ref<HTMLSpanElement>; suggestion?: ReactNode; placeholder?: string }) {
+/** A task's input box and model controls, shared by the spec and chat walkthroughs. */
+export function Composer({ typed, pressed, typedRef, suggestion, chat }: {
+  typed: string;
+  pressed: boolean;
+  typedRef?: React.Ref<HTMLSpanElement>;
+  suggestion?: ReactNode;
+  chat?: "idle" | "working";
+}) {
   return (
     <div className="aw-composer">
       {suggestion && <div className="aw-suggestion">{suggestion}</div>}
       <div className="aw-input">
-        <Typed typed={typed} placeholder={placeholder} typedRef={typedRef} />
-        <Send ready={!!typed} pressed={pressed} />
+        <Typed typed={typed} placeholder={chat ? "Reply" : "Add to the spec"} typedRef={typedRef} />
+        {chat === "working" ? <LuSquare className="pv-stop" fill="currentColor" strokeWidth={0} /> : <Send ready={!!typed} pressed={pressed} />}
       </div>
       <div className="aw-pills">
+        {chat && <span><LuMessageSquare /> Chat view</span>}
         <span className="aw-grow" />
         <span>Claude Opus 5.5</span>
         <span>Full</span>

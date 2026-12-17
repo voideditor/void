@@ -7,27 +7,27 @@ import { Script, ending, rise, useWalkthrough, within } from "./walkthrough";
 
 /** The spec, item by item, in the order they're added. */
 const ITEMS = [
-  "Build a 2D gravity engine that runs in the browser.",
-  "Let me pause the simulation and step through it.",
-  "Make it easy to see where each object is going.",
-  "Add a reset button to replay the same orbit.",
-  "Does gravity depend on the frame rate?",
-  "Use a fixed time step so orbits stay stable.",
-  "Test that fast objects stay on course.",
-  "Let me launch a planet by dragging on the canvas.",
-  "Make the controls work on phones too.",
+  "Can you make it so that users can get logged in by a magic link in their email, or with Google?",
+  "When a user's session expires, make sure browser security is respected: clear its cookies, and send them back to sign in.",
+  "Implement tokens in the keychain too",
+  "Make it so logout signs out on all devices now",
+  "Are we using supabase for this?",
+  "Migrate off of supabase to AWS",
+  "I tested this and noticed switching tabs is slow. Please add & run tests to ensure switches happen within 50ms, ideally faster.",
+  "The magic link email looks off in Gmail's dark mode, can you fix its colors?",
+  "Show which devices are signed in, in Settings, each with a button to sign it out",
 ];
 
 /** What the agents change, in the Changes pane's order. */
 const FILES: { name: string; counts: [number, number] }[] = [
-  { name: "gravity.ts", counts: [64, 12] },
-  { name: "simulation.ts", counts: [48, 0] },
-  { name: "trails.ts", counts: [31, 4] },
-  { name: "controls.ts", counts: [0, 7] },
-  { name: "simulation.test.ts", counts: [71, 0] },
-  { name: "gravity.test.ts", counts: [58, 0] },
-  { name: "launch.ts", counts: [14, 9] },
-  { name: "touch.ts", counts: [92, 3] },
+  { name: "refresh.ts", counts: [64, 12] },
+  { name: "rotate.ts", counts: [48, 0] },
+  { name: "keychain.ts", counts: [31, 4] },
+  { name: "session.ts", counts: [0, 7] },
+  { name: "rotate.test.ts", counts: [71, 0] },
+  { name: "tabs.test.ts", counts: [58, 0] },
+  { name: "email.ts", counts: [14, 9] },
+  { name: "devices.ts", counts: [92, 3] },
 ];
 
 /** The project's PR reviewers, the three every project starts with, each in its color. */
@@ -39,9 +39,9 @@ const BOTS: { name: string; color: BotColor }[] = [
 
 /** Its commits, oldest first; the pane lists them newest first. */
 const COMMITS = [
-  { title: "Simulate gravity in 2D", detail: "7be0d14 · 9m" },
-  { title: "Add pause and frame stepping", detail: "a3f9c21 · 4m" },
-  { title: "Reset the orbit to its starting position", detail: "e41c0b7 · 1m" },
+  { title: "Renew the refresh token before it expires", detail: "7be0d14 · 9m" },
+  { title: "Send an expired session to sign in", detail: "a3f9c21 · 4m" },
+  { title: "Sign out of every device on logout", detail: "e41c0b7 · 1m" },
 ];
 
 type ItemState = "done" | "working" | "asking";
@@ -205,8 +205,8 @@ export default function SpecDemo() {
   return (
     <>
       <div ref={windowRef} className={`aw${live ? " live" : ""}`} role="img" aria-label="Void: a task's spec sent item by item, its Swarm Manager's agents at all of them at once, finishing them out of order, its PR reviewers passing its last commit">
-        <Sidebar projects={["sim"]} board={null} />
-        <TitleBar project="sim" title="Gravity engine" />
+        <Sidebar projects={["desktop"]} board={null} />
+        <TitleBar project="desktop" title="Auth Improvements" />
 
         <main className={`aw-main${frame.pr ? " pr" : ""}`}>
           <div className="aw-tabs">
@@ -227,10 +227,10 @@ export default function SpecDemo() {
                 {i === 2 && (
                   <More open={more}>
                     <div className="aw-ask">
-                      <p>How should we show the paths?</p>
+                      <p>On Linux with no keyring, where should the tokens go?</p>
                       <div className="aw-ask-options">
-                        <span className={frame.chosen ? "chosen" : undefined}>Motion trails</span>
-                        <span>Velocity arrows</span>
+                        <span className={frame.chosen ? "chosen" : undefined}>An encrypted file</span>
+                        <span>Ask at each launch</span>
                       </div>
                     </div>
                   </More>
@@ -239,7 +239,7 @@ export default function SpecDemo() {
                   <More open={more} tucked>
                     <div className="aw-told">
                       <LuInfo />
-                      <span>Right now the engine takes one step per frame, so orbits run faster on a 120 Hz screen.</span>
+                      <span>Yes, we are: sign-in, magic links and Google both, already goes through Supabase Auth.</span>
                     </div>
                   </More>
                 )}

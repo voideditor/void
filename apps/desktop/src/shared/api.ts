@@ -92,7 +92,7 @@ export interface Api {
   bots: (projectId: string) => Promise<PrBot[]>;
   deleteBot: (botId: string) => Promise<void>;
   /** With files (as data URLs), the text can be empty. */
-  sendMessage: (threadId: string, text: string, files?: FileUIPart[]) => Promise<AppState>;
+  sendMessage: (threadId: string, text: string, files?: FileUIPart[], messageId?: string) => Promise<AppState>;
   renameThread: (threadId: string, title: string) => Promise<AppState>;
   archiveThread: (threadId: string, archived: boolean) => Promise<AppState>;
   /** A PR reviewer from words alone (the board's task box): one that runs here, whatever `runs` asks (the cloud's off for now). */
@@ -181,7 +181,7 @@ export interface Api {
    * Spec mode: an item, more text on one, or an action ("[text 3] …", "[revoke 3]", "[done 3]"); the agent gets it as soon as it
    * can. A chat's message while its reply goes: one of its steers (`Thread.steers`), till the reply takes it in.
    */
-  sendSpec: (threadId: string, text: string, files: FileUIPart[]) => Promise<AppState>;
+  sendSpec: (threadId: string, text: string, files: FileUIPart[], messageId?: string) => Promise<AppState>;
   /** A steer taken back, unless the reply's taken it in meanwhile: it (`steer`, to put back in the input box), or null. */
   unsteer: (threadId: string, id: string) => Promise<{ state: AppState; steer: Steer | null }>;
   /** The chat's steers put in the order of `ids`. */

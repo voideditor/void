@@ -3,13 +3,14 @@ import { getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
 import { Archive, LoaderCircle } from "lucide-react";
 import { memo, startTransition, useEffect, useMemo, useState, type ReactNode } from "react";
 import { compactionShown } from "../shared/compacting";
-import { callText, sentText, userCall } from "../shared/spec";
+import { callText, userCall } from "../shared/spec";
 import { logOf, specOf, toldText } from "../shared/specState";
 import type { ChatMode, Thread, UserRequest, WorkItem } from "../shared/types";
-import { api, errorMessage } from "./api";
+import { api } from "./api";
 import { AgentReport, Compacted, TerminalRan } from "./AppLines";
 import { AsksDock, requestAsk, specAsks, waitingAsk, type Ask } from "./Asks";
-import { chatFor, isReplying, retryReply, sentAsSaved } from "./chat";
+import { chatFor, isReplying, retryReply } from "./chat";
+import { useDraft } from "./chatDraft";
 import { useChatScroll } from "./chatScroll";
 import { useChatEditing } from "./chatEditing";
 import { FileCards } from "./FileCards";
@@ -31,7 +32,7 @@ import { useErrorPopup } from "./ui/ErrorPopups";
 import { EditingContext, UserBubble } from "./UserBubble";
 import { Widget } from "./Widget";
 
-type Send = (text: string, files: FileUIPart[]) => Promise<void>;
+type Send = (text: string, files: FileUIPart[], messageId?: string) => Promise<void>;
 
 interface ThreadViewProps {
   thread: Thread;
@@ -75,42 +76,40 @@ function Suggestion({ resume }: { resume: ReactNode }) {
   ) : null;
 }
 
-export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, work, onOpenWork, onOpenRunning, since, going, working, autoFocus = true, onModeChange, restore }: ThreadViewProps) {
+export function ThreadView({ thread: saved, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, work, onOpenWork, onOpenRunning, since, going, working, autoFocus = true, onModeChange, restore }: ThreadViewProps) {
   const spec = mode === "spec";
   // Once shown, the chat and its spec each stay drawn, hidden under the other: back on one, it shows at once, as it was.
   const [drawn, setDrawn] = useState<ReadonlySet<ChatMode>>(() => new Set([mode]));
   if (!drawn.has(mode)) setDrawn(new Set([...drawn, mode]));
-  const { messages, status, error: replyError, sendMessage, setMessages, stop } = useChat({ chat: chatFor(thread), throttle: 50 });
-  const draft = useDraft();
+  const { messages: received, status, error: replyError, sendMessage, setMessages, stop } = useChat({ chat: chatFor(saved), throttle: 50 });
+  const draft = useDraft(saved, received);
+  const { thread, messages } = draft.shown;
   const chatScroll = useChatScroll(true, spec);
   const specScroll = useChatScroll(true, !spec);
-  const replying = isReplying(status, going);
+  const active = isReplying(status, going);
+  const replying = active || draft.sendingSpec;
   const { reply } = useStableCallbacks({ reply: (said: string) => onSendSpec(said, []) });
   const pinned = useMemo(() => pinnedTodo(messages), [messages]);
   const last = messages.at(-1);
-  const answering = last?.role === "assistant" ? last : undefined;
-  const steers = useSteers(thread, messages, draft);
-  useErrorPopup(replyError, "Couldn’t finish the reply", () => retryReply(thread));
-  /** What the user typed, sent: a spec's to its agent; a chat's while its reply goes, a steer; else as a message, and a reply asked for. */
-  const send = async (typed: string, files: FileUIPart[]) => {
-    const steer = spec || replying;
-    // Numbered here as the main process numbers it, to show as it's saved until the reply's in.
-    const sent = steer ? typed : sentText(typed, thread.messages);
-    await (steer ? onSendSpec : onSend)(sent, files);
-    void (spec ? specScroll : chatScroll).scrollToBottom();
-    if (!steer) void sendMessage(sentAsSaved(thread.id, sent, files));
-  };
+  const answering = active && last?.role === "assistant" ? last : undefined;
+  const steers = useSteers(thread, messages, draft, draft.savingSteer);
+  useErrorPopup(replyError, "Couldn’t finish the reply", () => retryReply(saved));
   const submit = async (typed: string) => {
     if (!spec && typed.trim() === "/compact" && draft.files.length === 0) {
       await draft.sending(async () => {
         const made = await api.compactChat(thread.id);
         setMessages([...messages, { id: made.id, role: made.role, parts: made.parts ?? [] }]);
+        draft.setText("");
       });
       return void chatScroll.scrollToBottom();
     }
-    await draft.sending(() => send(typed, draft.files));
-    // Not files dropped while it was sending.
-    draft.setFiles((current) => current.filter((f) => !draft.files.includes(f)));
+    const kind = active ? "steer" : "chat";
+    await draft.submit(typed, spec ? "spec" : kind, async (id, sent) => {
+      void (spec ? specScroll : chatScroll).scrollToBottom("instant");
+      if (spec || active) return onSendSpec(sent, draft.files, id);
+      await onSend(sent, draft.files, id);
+      void sendMessage({ id, role: "user", parts: [...draft.files, { type: "text", text: sent }] });
+    });
   };
   const asks = useChatAsks({ thread, messages, replying, requests, onAnswer, reply });
   const keepGoing = () => void draft.sending(() => onSendSpec(callText({ name: "keep going" }), [])).catch(() => {});
@@ -120,7 +119,7 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
   const run = useMemo(() => onRun && ((command: string) => onRun(command, thread.id)), [onRun, thread.id]);
   const log = { thread, messages, onRun: run, pinned, thinking: replying && isThinking(answering), going: replying, onGitHub, steers };
   const links = useWorkLinks(work, onOpenWork);
-  const editing = useChatEditing(thread, !!restore);
+  const editing = useChatEditing(saved, !!restore);
   return (
     <WorkLinks.Provider value={links}>
       <EditingContext.Provider value={editing}>
@@ -142,7 +141,7 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
                 {...draft.composer}
                 placeholder={spec ? "Add to spec" : "Reply"}
                 // Its stream here stopped stops it there too (chat.ts); with none here (closing, or going there alone), there.
-                onStop={replying ? () => void (status === "ready" || status === "error" ? api.stopReply(thread.id) : stop()) : undefined}
+                onStop={active ? () => void (status === "ready" || status === "error" ? api.stopReply(thread.id) : stop()) : undefined}
                 autoFocus={autoFocus}
                 onSubmit={submit}
                 trailing={<><ModelPicker value={thread.model ?? ""} onChange={onModelChange} onOpenSettings={onOpenSettings} /><PermissionPicker /></>}
@@ -170,30 +169,6 @@ function InputOrArchived({ restore, children }: { restore: ThreadViewProps["rest
       </button>
     </div>
   );
-}
-
-/** The input box's text and files (dropped on the window while it's the box they're for: Attachments), and sending them: busy meanwhile, then why it failed, if it did. */
-function useDraft() {
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [files, setFiles] = useState<FileUIPart[]>([]);
-  const sending = async (send: () => Promise<void>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await send();
-    } catch (err) {
-      setError(errorMessage(err));
-      throw err;
-    } finally {
-      setBusy(false);
-    }
-  };
-  const remove = (file: FileUIPart) => setFiles((current) => current.filter((f) => f !== file));
-  const attach = (added: FileUIPart[]) => setFiles((current) => [...current, ...added]);
-  const composer = { text, onTextChange: setText, busy, error, onClearError: () => setError(null), files, onRemoveFile: remove, onAttach: attach, onError: setError };
-  return { composer, busy, files, setText, setFiles, sending };
 }
 
 interface ChatAsksOptions {

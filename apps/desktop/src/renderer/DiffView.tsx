@@ -219,13 +219,8 @@ export function DiffView({ cwd, projectId, onEdit, onOpenPr }: { cwd: string; pr
   useColoredWhileIdle(files);
   const read = (next: ChangesScope) => queryClient.ensureQueryData(diffQuery(cwd, next));
   const show = (next: ChangesScope) => {
-    const chosen = () => {
-      setScope(next);
-      setOpened({});
-    };
-    // Once its changes are read (as it was reached in the menu, mostly): the bar's scope and its files change in one frame; not
-    // waiting long for a slow read, which then comes in after (what was shown staying meanwhile).
-    void Promise.race([read(next), new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(chosen));
+    setScope(next);
+    setOpened({});
   };
   const goTo = (key: string) => {
     setOpen(key, true);
@@ -233,7 +228,7 @@ export function DiffView({ cwd, projectId, onEdit, onOpenPr }: { cwd: string; pr
   };
   return (
     <div className="review">
-      <ChangesBar files={listed} commits={commits} prs={prs} scope={scope} onShow={show} onRead={(next) => void read(next).catch(() => {})} onGoTo={goTo} onOpenPr={onOpenPr} onReadPr={(url) => readPr(url, projectId)} />
+      <ChangesBar files={listed} commits={commits} prs={prs} scope={scope} onShow={show} onRead={read} onGoTo={goTo} onOpenPr={onOpenPr} onReadPr={(url) => readPr(url, projectId)} />
       {files?.length === 0 && <EmptyState>{scope === "uncommitted" ? "No uncommitted changes" : "No changes"}</EmptyState>}
       {!!files?.length && (
         <div className="changes" ref={scroller}>

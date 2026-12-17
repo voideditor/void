@@ -13,10 +13,7 @@ export const reviewers: { name: string; color: BotColor }[] = [
   { name: "Flash", color: "teal" },
 ];
 
-/**
- * Its beats: the reviewers start (1); they pass, top to bottom (2, 3, 4), the last lighting its way on to the merge whole;
- * merged (5).
- */
+// Reviewers start, pass from top to bottom, then the change lights up as ready to merge.
 const BEATS = [250, 1400, 2100, 2800, 3300];
 
 const WORDS: [MarkState, string][] = [
@@ -24,24 +21,19 @@ const WORDS: [MarkState, string][] = [
   ["passed", "Passed"],
 ];
 
-/**
- * Reviewer agents: a commit, the project's three reviewers, and the merge. Alive (alive.ts), the lines out to the reviewers
- * light as they start; each passes in turn, top to bottom, its line on to the merge lit as it does; once all have, merged.
- * One light for every line; the bots in their colors, a pass green, the merge purple.
- */
 export default function ReviewDemo() {
   const ref = useRef<HTMLDivElement>(null);
   const { alive, beat } = useBeats(ref, BEATS);
   const passed = reviewers.map((_, i) => beat >= 2 + i);
   const joined = passed.every(Boolean);
-  const merged = beat >= 5;
+  const ready = beat >= 5;
   return (
     <div
       ref={ref}
       className={styles.panel}
       data-alive={alive || undefined}
       role="img"
-      aria-label="Three reviewer agents check commit f87db24, Stabilize orbits at high speeds. Code quality, UI quality and Flash pass in turn, and the change is merged."
+      aria-label="Three reviewer agents check commit f87db24, Stabilize orbits at high speeds. Code quality, UI quality and Flash pass in turn, and the change is ready to merge."
     >
       <div className={styles.diagram} aria-hidden="true">
         <div className={styles.commit}>
@@ -71,9 +63,9 @@ export default function ReviewDemo() {
           })}
         </div>
         <Branches lit={passed} trunk={joined} join />
-        <div className={styles.merge} data-on={merged || undefined} data-joined={joined || undefined}>
+        <div className={styles.merge} data-on={ready || undefined} data-joined={joined || undefined}>
           <LuGitMerge />
-          <span>Merged</span>
+          <span>Ready</span>
         </div>
       </div>
     </div>

@@ -148,8 +148,8 @@ function SideChat({ chat, state, actions }: { chat: Thread; state: AppState; act
       onAnswer={answer}
       onRun={actions.runCommand}
       onOpenFile={actions.openFile}
-      onSend={(text, files) => updateState(() => api.sendMessage(chat.id, text, files))}
-      onSendSpec={(text, files) => updateState(() => api.sendSpec(chat.id, text, files))}
+      onSend={(text, files, id) => updateState(() => api.sendMessage(chat.id, text, files, id))}
+      onSendSpec={(text, files, id) => updateState(() => api.sendSpec(chat.id, text, files, id))}
       onModelChange={(model) => editThread(chat.id, () => api.setThreadModel(chat.id, model), (t) => ({ ...t, model }))}
       onOpenSettings={actions.openApiKeys}
 

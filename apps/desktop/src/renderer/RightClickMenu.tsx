@@ -356,12 +356,13 @@ export function Dropdown({ entries, open, onOpenChange, trigger, align, picker =
  * A pill whose list is a menu, for a picker one of whose entries leads to more (the task box's project picker: New project's
  * menu, beside it): looks as Picker's does, `text` the one picked (its entry `checked`), its menu lined up as Picker's is.
  */
-export function PillMenu({ label, icon, text, entries, onOpenChange, align = "start" }: { label: string; icon: ReactNode; text: string; entries: MenuEntry[]; onOpenChange?: (open: boolean) => void; align?: Align }) {
+export function PillMenu({ label, icon, text, entries, open, onOpenChange, align = "start" }: { label: string; icon: ReactNode; text: string; entries: MenuEntry[]; open?: boolean; onOpenChange?: (open: boolean) => void; align?: Align }) {
   return (
     <Dropdown
       picker
       align={align}
       entries={entries}
+      {...(open !== undefined && { open })}
       {...(onOpenChange && { onOpenChange })}
       trigger={
         <button type="button" className="pill" aria-label={label}>

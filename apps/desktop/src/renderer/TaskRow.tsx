@@ -1,5 +1,5 @@
-import { ArrowUp, History, Play } from "lucide-react";
-import { useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { ArrowUp, History, LoaderCircle, Play } from "lucide-react";
+import { type MouseEvent, type ReactNode } from "react";
 import type { Priority, Project, PullRequestSummary, Recurring, RemoteTask, Thread } from "../shared/types";
 import type { Drag } from "./boardOrder";
 import { readChangesOf } from "./changesFirst";
@@ -11,7 +11,7 @@ import { NameInput } from "./NameInput";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu } from "./priorityMenu";
 import { PullRequestIcon } from "./PullRequestIcon";
-import { readPr, startTask, whenPrRead } from "./queries";
+import { readPr, startTask, useReadMenu } from "./queries";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { RowPeople } from "./RowPeople";
 import { ActivityDot, type Activity } from "./stateIcons";
@@ -187,30 +187,18 @@ const EventIcon = ({ event }: { event: RowEvent }) => (event.kind === "push" ? <
  * and its title, each opening it), newest first, how long ago at their right.
  */
 function RowHistory({ row, onOpen, onChanges }: { row: Row; onOpen: (url: string) => void; onChanges: () => void }) {
-  const [open, setOpen] = useState(false);
-  const pending = useRef<string | null>(null);
+  const { menu, entry, loading } = useReadMenu();
   const { history } = row;
   const [newest] = history;
   if (!newest) return <span className="task-prs" />;
-  const change = (next: boolean) => {
-    pending.current = null;
-    setOpen(next);
-  };
-  // Keep the menu over the board until the PR opens, so the row under the pointer never flashes in between.
-  const pick = (url: string) => {
-    if (row.kind === "remote") return onOpen(url);
-    pending.current = url;
-    whenPrRead(url, row.chat.projectId, () => {
-      if (pending.current !== url) return;
-      change(false);
-      onOpen(url);
-    });
-  };
-  const entries: MenuEntry[] = history.map((event) =>
-    event.kind === "push"
-      ? { id: `push ${event.at}`, label: "Pushed", icon: <EventIcon event={event} />, detail: since(event.at), run: onChanges }
-      : { id: event.pr.url, label: `#${event.pr.number} ${event.pr.title}`, icon: <EventIcon event={event} />, detail: since(event.at), keep: row.kind === "local", read: () => row.kind === "local" && readPr(event.pr.url, row.chat.projectId), run: () => pick(event.pr.url) },
-  );
+  const entries: MenuEntry[] = history.map((event) => {
+    if (event.kind === "push") return { id: `push ${event.at}`, label: "Pushed", icon: <EventIcon event={event} />, detail: since(event.at), run: onChanges };
+    const { url, number, title } = event.pr;
+    const show = () => onOpen(url);
+    const pick = row.kind === "remote" ? { run: show } : entry(url, () => readPr(url, row.chat.projectId), show);
+    const icon = loading === url ? <LoaderCircle size={14} className="spin" aria-label="Loading" /> : <EventIcon event={event} />;
+    return { id: url, label: `#${number} ${title}`, icon, detail: since(event.at), ...pick };
+  });
   const button = (
     <button type="button" className="row-button row-pr" aria-label="See history">
       {newest.kind === "push" ? <History size={14} className="history-icon" /> : <EventIcon event={newest} />}
@@ -218,7 +206,7 @@ function RowHistory({ row, onOpen, onChanges }: { row: Row; onOpen: (url: string
   );
   return (
     <span className="task-prs">
-      <Dropdown entries={entries} open={open} onOpenChange={change} trigger={button} align="end" />
+      <Dropdown entries={entries} {...menu} trigger={button} align="end" />
     </span>
   );
 }

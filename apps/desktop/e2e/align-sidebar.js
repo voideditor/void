@@ -708,7 +708,7 @@ function checkTips(theme, name, list) {
   check(list.length > 0 && off.length === 0, `${theme}: ${name}'s tooltip: whole pixels, its words in its middle`, off);
 }
 
-/** The new chat page's other agents' chats: logos on their words' lowercase letters, in line with the input box's text and pills. */
+/** The new chat page's other agents' chats: logos on their words' lowercase letters, in line with the input text and options icon. */
 function checkNewChat(theme, nc) {
   const off = nc
     ? [

@@ -8,7 +8,7 @@ description: "A few ideas regarding coding agent paradigms."
 
 
 
-This is a short blog about how we arrived at the Spec view that you can use in Void.
+This is a short blog about why we created Void's Spec view.
 
 To start, let's discuss the old coding agent paradigm from 2025, which was to work directly with one chat, or many chats, to build your app. The extreme version of this was to spin up 10+ agents at a time, each on its own worktree with an independent goal, and then merge them all together. There was a large speed advantage working with agents this way, but it came at a cost: context sharding. If two agents overlapped even slightly, or a design changed, syncing the agents had a lot of overhead.
 
@@ -23,8 +23,6 @@ To start, let's discuss the old coding agent paradigm from 2025, which was to wo
 
 
 Void was inspired by modifying this paradigm so that context sharding isn't a problem.
-
-It's important to keep in mind that every new coding paradigm we've seen has built on top of the previous one, so although PRs, CI, and even chats are clunky, we must create abstractions on top of them rather than attempting to replace them.
 
 
 
@@ -69,7 +67,7 @@ The spec idea requires this:
 
 Before the standardization of Tools existed (which specified `id`s and JSON grammars), developers would implement tools by simply asking the LLM to output in the shape of a given schema, and parsing the result. 
 
-The user-side implementation of Spec view in Void is done using the same idea. It looks like this:
+The implementation of Spec view in Void is done using the same idea. It looks like this:
 
 <Image
   src="/full-duplex/spec-mode.png"

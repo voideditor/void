@@ -29,7 +29,7 @@ interface ComposerProps {
   placeholder: string;
   text: string;
   onTextChange: (text: string) => void;
-  /** Resolves when sent; rejects to keep the text (the caller shows the error). */
+  /** The caller clears the draft on submit and restores it if saving fails. */
   onSubmit: (text: string) => Promise<void>;
   /** ⌘Enter (Ctrl+Enter off a Mac): the task box's adds the task to its Backlog. */
   onSubmitAlt?: ((text: string) => Promise<void>) | undefined;
@@ -38,6 +38,8 @@ interface ComposerProps {
   /** Takes the focus as it's drawn (unless told not to). */
   autoFocus?: boolean | undefined;
   busy: boolean;
+  /** A message already shown, still being saved. The next draft can be typed, but not sent yet. */
+  saving?: boolean;
   /** While a reply's going: Stop, in place of Send. */
   onStop?: (() => void) | undefined;
   /** Why what was sent (or dropped in) didn't go, until something's typed. */
@@ -63,10 +65,10 @@ export function Composer(composer: ComposerProps) {
   const input = useRef<HTMLTextAreaElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const dropping = useFileTarget(box, false, onAttach, onError);
-  const ready = !busy && (text.trim().length > 0 || files.length > 0);
+  const filled = text.trim().length > 0 || files.length > 0;
+  const ready = filled && !busy && !composer.saving;
   const submit = async (send = onSubmit) => {
-    // Rejected, the text stays, so nothing is lost.
-    if (ready) await send(text.trim()).then(() => onTextChange(""), () => {});
+    if (ready) await send(text.trim()).catch(() => {});
   };
   // Once: the ref stops StrictMode's second run sending it again.
   const autoSubmitted = useRef(false);
@@ -120,7 +122,7 @@ export function Composer(composer: ComposerProps) {
         />
         <Hint text={placeholder} empty={text === ""} />
         {beside}
-        <SendButton ready={ready} busy={busy} onStop={onStop} />
+        <SendButton ready={ready} busy={busy} onStop={filled ? undefined : onStop} />
       </div>
       <div className="composer-footer">
         <div className="composer-options">{children}</div>

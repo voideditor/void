@@ -1,7 +1,7 @@
 import { useQueries } from "@tanstack/react-query";
 import clsx from "clsx";
 import { DropdownMenu } from "radix-ui";
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { taskStatus } from "../shared/kanban";
 import { type AppState, type Project, type RemoteTask, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
@@ -13,11 +13,12 @@ import { setIncognito, useIncognito } from "./incognito";
 import { LineCounts } from "./LineCounts";
 import { linesOf } from "./taskTabs";
 import { NameInput } from "./NameInput";
+import { askBox, newEntries } from "./NewChat";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu, repeatMenu } from "./priorityMenu";
 import { usePopupBounds } from "./popups";
 import { editThread, renameProject, renameThread, STATUS_EVERY, statusQuery, updateState, whenPrRead } from "./queries";
-import { MoreMenu, type MenuEntry } from "./RightClickMenu";
+import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import type { ShellActions } from "./shellActions";
 import { openSide } from "./sideTabs";
 import { StateIcon } from "./stateIcons";
@@ -141,7 +142,7 @@ export function TaskFacts({ state, task }: { state: AppState; task: Thread }) {
   );
 }
 
-type BoardActions = Pick<ShellActions, "openChat" | "viewChat" | "openBesideChat" | "openRemote" | "openBot" | "removeBot" | "renameBot" | "openSettings" | "openProjectSettings" | "mergeBranches" | "archiveWorktree" | "deleteWorktree" | "remove" | "askWithSkill">;
+type BoardActions = Pick<ShellActions, "openChat" | "viewChat" | "openBesideChat" | "openRemote" | "openBot" | "removeBot" | "renameBot" | "openSettings" | "openProjectSettings" | "openKanban" | "mergeBranches" | "archiveWorktree" | "deleteWorktree" | "remove" | "askWithSkill">;
 
 type LocalRow = Extract<Row, { kind: "local" }>;
 
@@ -239,11 +240,32 @@ function menuOf(row: Row, context: MenuContext): MenuEntry[] | null {
 }
 
 /**
+ * The board's own right-click menu (docs/design.md, The board), on its tasks' scroll (`children`): New ›, what its box makes;
+ * one picked, its box asked for it (askBox). A narrow board's (beside a task's chat: no box) shows its board, whose box is
+ * drawn asked. None on a board with no box (a team's project not on this computer: Set up's in its place).
+ */
+function BoardMenu({ project, condensed, actions, children }: { project: Project | null; condensed: boolean; actions: BoardActions; children: ReactNode }) {
+  const kinds = newEntries((kind) => {
+    if (condensed && project) actions.openKanban(project.id);
+    askBox(kind);
+  });
+  return (
+    <RightClickMenu entries={[{ label: "New", submenu: kinds }]} disabled={project?.remote === true}>
+      {children}
+    </RightClickMenu>
+  );
+}
+
+/** A row right-clicked: its own menu (the innermost's, which opens first), or none (a teammate's task), never the board's. */
+const offRows = (e: MouseEvent) => e.target instanceof Element && e.target.closest(".task-row") && e.preventDefault();
+
+/**
  * A board, as Linear's: its name; its filters and ⋯ (its settings, and Just me, which keeps the next task sent from it off
  * the team: `justMeFor`, whose it is); its tasks in groups, in the order they were dragged into (those not dragged yet first,
- * newest first), those shared from elsewhere too (to read); then the box that makes another. `condensed`, in a task's side
- * column: only its tasks, closer in, its columns going as it narrows (ui.css), no header (the task's bar says where it is), no
- * box; the task it's beside (`current`) marked, in view as it comes (its group opened, if it was folded).
+ * newest first), those shared from elsewhere too (to read); then the box that makes another. Right-clicked anywhere but a row
+ * (its own menu, or none: a teammate's task) or the box, its own menu (BoardMenu). `condensed`, in a task's side column: only
+ * its tasks, closer in, its columns going as it narrows (ui.css), no header (the task's bar says where it is), no box; the task
+ * it's beside (`current`) marked, in view as it comes (its group opened, if it was folded).
  */
 export function Kanban({ state, scope, justMeFor, composer, actions, condensed = false, current = null }: { state: AppState; scope: Scope; justMeFor: string | null; composer: ReactNode; actions: BoardActions; condensed?: boolean; current?: string | null }) {
   const project = scope.kind === "project" ? scope.project : null;
@@ -273,50 +295,52 @@ export function Kanban({ state, scope, justMeFor, composer, actions, condensed =
   return (
     <div ref={root} className={clsx({ kanban: !condensed, "side-board": condensed, incognito })}>
       {!condensed && <BoardBar scope={scope} justMeFor={justMeFor} incognito={incognito} person={person} people={people} onFilter={(next) => setFilters((all) => ({ ...all, [scopeKey]: next }))} actions={actions} />}
-      <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()}>
-        <div className="kanban-tasks">
-          {groups.length === 0 && (rows.length > 0 ? <p className="empty kanban-empty">No tasks match</p> : <EmptyState>Send a task to get started</EmptyState>)}
-          {groups.map(({ id, label, rows: inGroup }) => (
-            <Group
-              key={id}
-              id={id}
-              label={label}
-              icon={<StateIcon state={id} />}
-              rows={inGroup}
-              folded={folded.has(id)}
-              order={order}
-              renaming={renaming}
-              row={(row: Row, drag?: Drag) => (
-                <TaskRow
-                  key={row.key}
-                  row={row}
-                  menu={menuOf(row, context)}
-                  renaming={renaming === row.key}
-                  selected={order.selected.has(row.key)}
-                  current={row.key === shown}
-                  {...(drag && { drag })}
-                  onRenamed={(title) => {
-                    setRenaming(null);
-                    renameThread(row.key, title);
-                  }}
-                  onOpen={(e) => {
-                    if (e && order.pick(inGroup, row.key, e)) return;
-                    if (row.kind === "remote") actions.openRemote(row.task.id);
-                    // An archived one's shown only to read, as it is: its page's Restore (or Reopen) brings it back.
-                    else if (row.group === "archived") actions.viewChat(row.chat.id);
-                    else actions.openChat(row.chat.id);
-                  }}
-                  onOpenPr={(url) => openPr(row, url, actions)}
-                  onOpenChanges={() => openChanges(row, actions)}
-                  lines={linesOfRow(row, context)}
-                />
-              )}
-              onFold={fold(id)}
-            />
-          ))}
-          {bots}
+      <BoardMenu project={project} condensed={condensed} actions={actions}>
+        <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()} onContextMenu={offRows}>
+          <div className="kanban-tasks">
+            {groups.length === 0 && (rows.length > 0 ? <p className="empty kanban-empty">No tasks match</p> : <EmptyState>Send a task to get started</EmptyState>)}
+            {groups.map(({ id, label, rows: inGroup }) => (
+              <Group
+                key={id}
+                id={id}
+                label={label}
+                icon={<StateIcon state={id} />}
+                rows={inGroup}
+                folded={folded.has(id)}
+                order={order}
+                renaming={renaming}
+                row={(row: Row, drag?: Drag) => (
+                  <TaskRow
+                    key={row.key}
+                    row={row}
+                    menu={menuOf(row, context)}
+                    renaming={renaming === row.key}
+                    selected={order.selected.has(row.key)}
+                    current={row.key === shown}
+                    {...(drag && { drag })}
+                    onRenamed={(title) => {
+                      setRenaming(null);
+                      renameThread(row.key, title);
+                    }}
+                    onOpen={(e) => {
+                      if (e && order.pick(inGroup, row.key, e)) return;
+                      if (row.kind === "remote") actions.openRemote(row.task.id);
+                      // An archived one's shown only to read, as it is: its page's Restore (or Reopen) brings it back.
+                      else if (row.group === "archived") actions.viewChat(row.chat.id);
+                      else actions.openChat(row.chat.id);
+                    }}
+                    onOpenPr={(url) => openPr(row, url, actions)}
+                    onOpenChanges={() => openChanges(row, actions)}
+                    lines={linesOfRow(row, context)}
+                  />
+                )}
+                onFold={fold(id)}
+              />
+            ))}
+            {bots}
+          </div>
         </div>
-      </div>
+      </BoardMenu>
       {composer}
     </div>
   );

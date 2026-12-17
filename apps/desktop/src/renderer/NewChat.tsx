@@ -1,5 +1,5 @@
 import { CircleDashed, CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Play, Plus, RotateCw, User, X } from "lucide-react";
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useState, type KeyboardEvent, type ReactNode } from "react";
 import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, type Schedule, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage, platform } from "./api";
@@ -35,6 +35,41 @@ const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
   recurring: { label: "Recurring", icon: <RotateCw size={14} />, tip: "Runs on a schedule" },
 };
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
+/** What the board's right-click menu's New › calls each: what it makes. */
+const NEW: Record<Kind, string> = { run: "Task", backlog: "Backlog item", reviewer: "PR reviewer", recurring: "Recurring" };
+
+/** New ›'s entries (docs/design.md, The board): what the box makes, in Makes' order, each with Makes' icon; one picked, `pick` told which. */
+export const newEntries = (pick: (kind: Kind) => void): MenuEntry[] => Object.keys(KIND).filter(isKind).map((kind) => ({ label: NEW[kind], icon: KIND[kind].icon, run: () => pick(kind) }));
+
+/** The board's box shown, to ask (`useAsked`); and what's asked of the one about to be drawn, with no box shown (askBox). */
+let asking: ((kind: Kind) => void) | null = null;
+let waiting: Kind | null = null;
+
+/**
+ * New › picked on a board: its box opened out as ⇧↩ opens it (unless it's out), making `kind`, its description focused, what's
+ * typed in it kept. With none shown (a narrow board's, beside a task's chat, which shows its own board), the box drawn with that
+ * board takes it as it's drawn, out at once; none drawn then, it's forgotten.
+ */
+export function askBox(kind: Kind) {
+  if (asking) return asking(kind);
+  waiting = kind;
+  window.setTimeout(() => {
+    waiting = null;
+  });
+}
+
+/** How the box shown is asked (askBox): `asked` told what's asked of it, while it's shown. */
+function useAsked(asked: (kind: Kind) => void) {
+  const latest = useEffectEvent(asked);
+  useEffect(() => {
+    const ask = (kind: Kind) => latest(kind);
+    asking = ask;
+    return () => {
+      if (asking === ask) asking = null;
+    };
+  }, []);
+}
+
 /** What ⌘↩ does, at the end of the box's placeholder (Ctrl+Enter off a Mac). */
 const TO_BACKLOG = `${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to backlog`;
 /** The box's placeholder, as what's picked has ↩ do: Start, ↩ runs it (Enter off a Mac); a PR reviewer, what to ask of it. */
@@ -64,16 +99,17 @@ const ownField = (target: EventTarget) => target instanceof HTMLTextAreaElement 
 /**
  * The box at its place (its project and worktree): what's typed, kept for it till it's sent, there again when it shows again
  * (not a message the page sends as it opens: that one wasn't typed); its fields; opened out by the user (its arrows, ⇧↩, a
- * second line typed), and out till folded (its arrows, unless what's typed is more than a line; ⌫ in it emptied; sent);
- * folded by the user, its title and choices still there, shrinking away, till it's eased shut. At another place, all as
- * it'll be at once (`onMoved`).
+ * second line typed, New › on its board), and out till folded (its arrows, unless what's typed is more than a line; ⌫ in it
+ * emptied; sent); folded by the user, its title and choices still there, shrinking away, till it's eased shut. At another
+ * place, all as it'll be at once (`onMoved`); drawn as a narrow board's New › shows its board, out at once, making what was
+ * picked (askBox).
  */
 function useEditor(target: Target, send: string | null, onMoved: () => void) {
   const key = send === null ? draftKey(target) : null;
   const [text, setText] = useState(() => send ?? (key ? draftOf(key) : ""));
   const [typedFor, setTypedFor] = useState(key);
-  const [fields, setFields] = useState(NO_FIELDS);
-  const [openedOut, setOpenedOut] = useState(false);
+  const [fields, setFields] = useState<Fields>(() => (waiting ? { ...NO_FIELDS, kind: waiting } : NO_FIELDS));
+  const [openedOut, setOpenedOut] = useState(() => waiting !== null);
   const [closing, setClosing] = useState(false);
   if (key !== typedFor) {
     setTypedFor(key);
@@ -103,6 +139,12 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
     setText(typed);
     if (key) setDraft(key, typed);
   };
+  // New › on its board: out as ⇧↩ opens it (eased), making what was picked; focused once the menu's let the focus go.
+  useAsked((kind) => {
+    if (!open) openOut();
+    setFields((was) => ({ ...was, kind }));
+    window.setTimeout(focus);
+  });
   return {
     area, text, fields, held, open, shown: open || closing, fold, write,
     change: (next: Partial<Fields>) => setFields((was) => ({ ...was, ...next })),

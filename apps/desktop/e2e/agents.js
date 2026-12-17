@@ -333,8 +333,8 @@ chatFile("s3.jsonl", JSON.stringify({ kind: 0, v: { version: 3, sessionId: "copi
   // ---- other agents' chats aren't rows: the Kanban's tasks are the app's chats' worktrees
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 10000 });
   check(
-    JSON.stringify(await tasks()) === JSON.stringify(["App chat"]) && JSON.stringify(await page.locator(".tree .row .label").allTextContents()) === JSON.stringify(["demo", "No project"]),
-    "other agents' chats have no rows: the project's Kanban lists the worktree with a chat of the app's, by its chat's name (not the repository's own checkout, nor worktrees with only theirs); the sidebar, just the projects (No project one)",
+    JSON.stringify(await tasks()) === JSON.stringify(["App chat"]) && JSON.stringify(await page.locator(".tree .row .label").allTextContents()) === JSON.stringify(["demo", "App chat", "No project"]),
+    "other agents' chats have no rows: the project's Kanban lists the worktree with a chat of the app's, by its chat's name (not the repository's own checkout, nor worktrees with only theirs); the sidebar, the projects (No project one) and the app's task under the one picked",
     { tasks: await tasks(), sidebar: await page.locator(".tree .row .label").allTextContents() },
   );
   await openTask("App chat");
@@ -344,7 +344,7 @@ chatFile("s3.jsonl", JSON.stringify({ kind: 0, v: { version: 3, sessionId: "copi
   await page.locator('.panel-toggles button[aria-label="Side panel"]').click();
   const hidden = await until(async () => (await page.locator(".side").count()) === 0, 5000);
   check(!!shownFirst && !!hidden, "the chat's column starts shown, its project's board in it; hidden by its toggle");
-  check(JSON.stringify(await selectedRows()) === JSON.stringify(["demo"]), "on a task's page, its project's row is the one picked out", await selectedRows());
+  check(JSON.stringify(await selectedRows()) === JSON.stringify(["App chat"]), "on a task's page, its row under its project is the one picked out", await selectedRows());
   const everything = await page.evaluate(() => window.api.getAgentThreads("p-demo"));
   const named = (title) => everything.filter((t) => t.agent === "claude" && t.title === title);
   check(named("Explain the parser").length === 1, "a Claude Code session resumed into a log of its own shows once", named("Explain the parser"));

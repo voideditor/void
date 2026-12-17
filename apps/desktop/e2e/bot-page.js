@@ -258,7 +258,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     "a run clicked: its task's page (Fix the totals), on Past Reviews, its row picked out, that run open in the side column's Background tab (Background › its bot: what it found, its review chat)",
     shown,
   );
-  check(same(await pickedOut(), ["demo"]), "its project still picked out in the sidebar", await pickedOut());
+  check(same(await pickedOut(), ["Fix the totals"]), "its task picked out in the sidebar, under its project", await pickedOut());
   // The same column as its task's Past Reviews' rows, as tall, with no column beside them (as the bot's page has none).
   await page.locator('button[aria-label="Side panel"]').first().click();
   await page.locator(".side-body").waitFor({ state: "detached", timeout: 3000 });

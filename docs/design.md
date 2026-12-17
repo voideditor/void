@@ -927,15 +927,15 @@ last change, as it's left, and as it closes; no Save button.
   any project is, and a task sent with no project picked brings it back. Right after a project's name, its arrow
   (`ChevronRight` 14 in --muted, 5 from the name's words, a row button's box and hover; pointing down while it's open),
   which opens it out: its tasks under it, one flat list, all of In progress first, then the rest by their group as the
-  board orders them, the groups it folds (Done, Archived) last; each a sidebar row, its title, before it in a row icon's
+  board orders them, Done (folded there) last; no archived ones (its board has them); each a sidebar row, its title, before it in a row icon's
   place (20 with its room, so every title starts at one edge) its dot while it's In progress (Board, a row's dot: none,
   nothing) or else its group's icon; its ⋯ while it's pointed at (on a right-click too), short: first Edit in project
   board (`ArrowUpRight` before it, E): its board, the task's row there scrolled to and flashing, as a moved row does (its
   group opened if it was folded, let through the board's filter); then Mark as unread (as on its board), Rename, Archive
-  (wherever it can be archived) and Delete…; an archived one's, its own (Restore…); a teammate's, none; nothing that only
-  its board shows (Priority, Status, Repeats). Clicked, its task's page. Ten at a time, See more (in --muted, where a title starts) for ten more; open with none,
+  (wherever it can be archived) and Delete…; a teammate's, none; nothing that only its board shows (Priority, Status,
+  Repeats). Clicked, its task's page. Ten at a time, See more (in --muted, where a title starts) for ten more; open with none,
   No tasks there. The task shown is marked (--selected) in its project's list while that's open, the project's row then
-  not (it is while it's closed), and the list goes as far as it and is scrolled to show it, as it's shown from anywhere.
+  not (it is while it's closed, and while the task shown is an archived one, not listed), and the list goes as far as it and is scrolled to show it, as it's shown from anywhere.
   Which projects are open is kept as they're left. At the bottom, Settings. Plugins is in Settings.
 - **A pane**: its bar, then its content inset 16, or a list inset 6 so its words line up with the bar's title.
 - **Nothing in a pane**: `EmptyState`, in its middle.

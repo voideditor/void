@@ -1,6 +1,6 @@
 // A project's tasks in the sidebar (docs/design.md, The sidebar): its arrow right after its name opens it out; its tasks
-// under it, flat, In progress first (a dot, or none, before each), then the rest by group, the board's folded ones (Done,
-// Archived) last, each its group's icon; ten at a time, See more for ten more; a task's ⋯ while it's pointed at, its board
+// under it, flat, In progress first (a dot, or none, before each), then the rest by group, Done last, none archived, each
+// its group's icon; ten at a time, See more for ten more; a task's ⋯ while it's pointed at, its board
 // row's menu cut short (Edit in project board first: its board, its row shown there; then Mark as unread, Rename, Archive,
 // Delete…); Mark as unread on the board's menus too; clicked, its page, its row marked (the project's not, while it's
 // open); one shown from elsewhere past the ten, the list goes as far as it, scrolled to it; open kept over a restart. The
@@ -48,12 +48,13 @@ const thread = (title, extra = {}) => {
   fs.writeFileSync(path.join(DATA, "threads", `${id}.json`), JSON.stringify({ id, projectId: "p-demo", worktreePath: null, worktreeLabel: "", title, createdAt: at - n * 60_000, updatedAt: at - n * 60_000, readAt: at, mode: "legacy", ...started, ...extra }));
 };
 // Three started (In progress), the second done since it was last seen (its blue dot); eight to do; twelve in the backlog;
-// six archived.
+// two marked done; six archived (never listed).
 thread("Started one");
 thread("Started two", { finishedAt: at + 5, seenAt: at });
 thread("Started three");
 for (let i = 1; i <= 8; i++) thread(`To do ${i}`, { messages: [], todo: true, unassigned: true });
 for (let i = 1; i <= 12; i++) thread(`Backlog ${i}`, { messages: [], unassigned: true });
+for (let i = 1; i <= 2; i++) thread(`Done ${i}`, { doneAt: at + 5 + i });
 for (let i = 1; i <= 6; i++) thread(`Archived ${i}`, { archivedAt: at + i });
 
 const launch = async () => {
@@ -123,7 +124,7 @@ const launch = async () => {
   check(second.length === 20 && same(second.slice(10, 12), ["todo To do 8", "backlog Backlog 1"]) && (await seeMore()) === 1, "See more: ten more, the backlog after the rest to do", second.slice(8, 20));
   await page.locator(".project-tasks .see-more").click();
   const all = await listed();
-  check(all.length === 29 && all.slice(-6).every((l) => l.startsWith("archived Archived")) && (await seeMore()) === 0, "again: the rest, the archived last, and no See more", all.slice(18));
+  check(all.length === 25 && same(all.slice(-2), ["done Done 1", "done Done 2"]) && !all.some((l) => l.includes("Archived")) && (await seeMore()) === 0, "again: the rest, Done last, none archived, and no See more", all.slice(18));
 
   // ---- a task's ⋯: there while it's pointed at, short: Edit in project board (its go-to icon) first, then Mark as unread,
   // Rename, Archive, Delete…; on the board, its row's menu has Mark as unread too, after Repeats
@@ -167,16 +168,16 @@ const launch = async () => {
   }, 3000);
   check(!!unread && again.labels[1] === "Mark as read" && !!read, "Mark as unread: its blue dot in the sidebar and on its board; its menu then Mark as read, which takes it off", { unread, again: again.labels, read: read ?? (await dots("Started one")) });
 
-  // ---- Edit in project board, from a task's page: its board, its row scrolled to and flashing; an archived one's, its
-  // folded group opened
+  // ---- Edit in project board, from a task's page: its board, its row scrolled to and flashing; a done one's, its folded
+  // group opened
   await sideRow("Started three").locator(".row-main").click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Started three");
-  await sideMenu("Archived 3");
+  await sideMenu("Done 2");
   await page.locator(".menu .menu-item", { hasText: "Edit in project board" }).click();
   const revealed = await until(
     () =>
       page.evaluate(() => {
-        const row = document.querySelector('.kanban .task-row[data-title="Archived 3"]');
+        const row = document.querySelector('.kanban .task-row[data-title="Done 2"]');
         if (!row) return null;
         const scroller = row.closest(".kanban-scroll").getBoundingClientRect();
         const box = row.getBoundingClientRect();
@@ -185,7 +186,14 @@ const launch = async () => {
       }),
     3000,
   );
-  check(!!revealed && revealed.inView && revealed.flashing && (await page.locator(".kanban").count()) === 1, "Edit in project board: its board, its row (Archived, folded, opened) in view and flashing", revealed);
+  check(!!revealed && revealed.inView && revealed.flashing && (await page.locator(".kanban").count()) === 1, "Edit in project board: its board, its row (Done, folded, opened) in view and flashing", revealed);
+
+  // ---- an archived task shown (from its board): not listed, so its project's row is marked
+  await page.locator('.kanban-group[data-group="archived"] .kanban-heading').click();
+  await page.locator('.kanban .task-row[data-title="Archived 2"]').click();
+  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Archived 2");
+  const archivedShown = { project: await project().locator(":scope > .row").evaluate((r) => r.classList.contains("selected")), marked: (await listed()).filter((l) => l.startsWith("*")) };
+  check(archivedShown.project && archivedShown.marked.length === 0, "an archived task shown: not in the list, its project's row marked", archivedShown);
 
   // ---- clicked: its page, its row marked, the project's not; closed, the project's
   await toDo.locator(".row-main").click();

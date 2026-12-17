@@ -9,7 +9,7 @@ import { DropdownMenu } from "radix-ui";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { NO_PROJECT, type AppState, type CloudState, type NewProjectKind, type Project, type Thread } from "../shared/types";
 import { api } from "./api";
-import { archivedMenu, FOLDED, GROUPS, type GroupId } from "./boardStatus";
+import { archivedOf, FOLDED, GROUPS, type GroupId } from "./boardStatus";
 import { useOpenIn } from "./fileMenu";
 import { awayOf, boardState, openRow, readOf, rowsOf, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
 import { revealOnBoard } from "./moved";
@@ -69,8 +69,10 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Sc
                 {state.projects.map((p) => {
                   const open = opened.has(p.id);
                   const here = shown?.kind === "project" && shown.project.id === p.id;
+                  // The task shown is marked in its list while it's open, the project then not; an archived one isn't listed.
+                  const listed = here && open && current !== null && !archivedOf(state, p).some((a) => a.chat.id === current);
                   return (
-                    <ProjectRow key={p.id} project={p} selected={here && !(open && current !== null)} removable={removable(state, p.id)} renaming={renaming === p.id} setRenaming={setRenaming} open={open} onToggle={() => toggle(p.id)} actions={actions}>
+                    <ProjectRow key={p.id} project={p} selected={here && !listed} removable={removable(state, p.id)} renaming={renaming === p.id} setRenaming={setRenaming} open={open} onToggle={() => toggle(p.id)} actions={actions}>
                       {open && <ProjectTasks state={state} project={p} thread={here ? thread : null} current={here ? current : null} actions={actions} />}
                     </ProjectRow>
                   );
@@ -257,12 +259,13 @@ function useOpenProjects(): [ReadonlySet<string>, (id: string) => void] {
 
 /** How many of a project's tasks show at a time; See more shows as many again. */
 const PAGE = 10;
-/** In progress first; then the board's other groups as it orders them, those it folds (Done, Archived) last. */
-const ORDER: readonly GroupId[] = ["in_progress", ...GROUPS.map(([id]) => id).filter((id) => id !== "in_progress" && !FOLDED.includes(id)), ...FOLDED];
+/** In progress first; then the board's other groups as it orders them, Done (folded there) last; archived tasks not at all. */
+const ORDER: readonly GroupId[] = ["in_progress", ...GROUPS.map(([id]) => id).filter((id) => id !== "in_progress" && !FOLDED.includes(id)), "done"];
 const NO_STATUSES: Statuses = {};
 
 /**
- * A project's tasks, under its row while it's opened out: one flat list, In progress first, then the rest (ORDER); each its
+ * A project's tasks, under its row while it's opened out: one flat list, In progress first, then the rest but the archived
+ * (ORDER); each its
  * title, before it (In progress) its dot or (any other) its group's icon, and its ⋯ while it's pointed at (menuIn). PAGE at
  * a time, See more for the next. The task shown (`current`) marked, and in view: the list goes as
  * far as it, and is scrolled to it as it's shown.
@@ -309,13 +312,12 @@ function ProjectTasks({ state, project, thread, current, actions }: { state: App
 
 /**
  * A task's menu in the sidebar, short: first Edit in project board (its board opened, `board`, its row shown there:
- * revealOnBoard), then Mark as unread, Rename, Archive and Delete… (an archived one's, its own); none of what only its board
- * shows (Priority, Status, Repeats). A teammate's, none: it's theirs.
+ * revealOnBoard), then Mark as unread, Rename, Archive and Delete…; none of what only its board shows (Priority, Status,
+ * Repeats). A teammate's, none: it's theirs. (An archived one isn't listed.)
  */
 function menuIn(row: TaskRowData, board: () => void, context: MenuContext): MenuEntry[] | null {
   if (row.kind === "remote") return null;
   const edit: MenuEntry = { label: "Edit in project board", key: "e", icon: <ArrowUpRight size={14} />, run: () => revealOnBoard(row.key, board) };
-  if (row.group === "archived") return [edit, "separator", ...archivedMenu(row, context.actions)];
   const rename: MenuEntry = { label: "Rename", key: "r", run: () => context.rename(row.chat.id) };
   return [edit, "separator", ...readOf(row, context), rename, "separator", ...awayOf(row, context)];
 }

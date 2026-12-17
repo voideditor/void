@@ -23,6 +23,8 @@ import { deliver } from "./reports";
 const AGENT = z.string().describe("Its id, its title, or its tab's name (Agent 1)");
 const FORK = z.boolean().optional().describe("It starts as a copy of this chat, then the prompt, so it knows all you do (else only its prompt)");
 const TITLE = z.string().describe('What it does, in a few words, e.g. "Add the settings page": its name');
+/** The spec's items handed to it, read back from the call by the page (shared/specState.ts): in progress while it works. */
+const ITEMS = z.array(z.number().int().positive()).optional().describe("The spec's items it's for, by their numbers (none, in a chat with no spec): they show in progress, as its, while it works");
 
 /** Its first messages: its prompt; forked, a copy of its parent's chat first (its tool calls too), so it knows all its parent does. */
 function firstMessages(parent: Thread, prompt: string, fork: boolean | undefined, now: number): Message[] {
@@ -71,6 +73,7 @@ export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
         prompt: z.string().describe("Everything it needs to do it, a preview to start if there's something to see (start_preview); it can't see this chat unless you fork it"),
         fork: FORK,
         model: z.string().optional().describe(`Its model, if not this chat's (${lead.model}): one of ${ctx.chatModels.map((m) => m.id).join(", ")}`),
+        items: ITEMS,
       }),
       execute: async ({ title, prompt, fork, model }) => {
         const me = await store.need(ctx.threadId);
@@ -105,6 +108,7 @@ export function backgroundTools(ctx: ToolContext, store: Store) {
         worktree: z.enum(["here", "new"]).optional().describe("Where it works: here (the default), in your worktree; or new, a git worktree of its own off your last commit, whose branch you merge"),
         read_only: z.boolean().optional().describe("It only reads and searches (files, the web, the user's chats), changing nothing: for research and reviews"),
         wait: z.boolean().optional().describe("Your turn waits for its report, this call's result: only for a quick answer you can't go on without"),
+        items: ITEMS,
       }),
       execute: async (input, { toolCallId, abortSignal }) => {
         const me = await store.need(ctx.threadId);
@@ -134,7 +138,7 @@ export function parentTools(ctx: ToolContext, store: Store) {
     message_agent: tool({
       description:
         "Message one of your agents or background agents: to steer it, answer what it asked you, ask more of it, or have it try again. If it's working, it takes it in at its next tool call; if not, it starts its turn, even if it was stopped. Its report comes to you once that turn ends.",
-      inputSchema: z.object({ agent: AGENT, message: z.string() }),
+      inputSchema: z.object({ agent: AGENT, message: z.string(), items: ITEMS.describe("The spec's items this hands it, by their numbers, if it hands it any: they show in progress, as its, while it works") }),
       execute: async ({ agent, message }) => {
         const me = await store.need(ctx.threadId);
         const child = await findChild(store, me, agent);
@@ -145,7 +149,7 @@ export function parentTools(ctx: ToolContext, store: Store) {
           delete t.recap;
         });
         await deliver(child.id, message, true);
-        return { sent: true, ...(busy && { note: "It's working: it takes this in at its next tool call." }) };
+        return { sent: true, id: child.id, ...(busy && { note: "It's working: it takes this in at its next tool call." }) };
       },
     }),
     stop_agent: tool({

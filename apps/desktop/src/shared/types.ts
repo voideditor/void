@@ -545,6 +545,11 @@ export interface AppState {
   replyingSince: Record<string, number>;
   /** Subagents working in the background (start_background_agent's run_in_background), by chat. */
   subagents: Record<string, number>;
+  /**
+   * Chats owing their parent a report (main/agent/agents.ts): on a turn it began, or done with it, their report not in its chat
+   * yet. At work, as their parent sees them: what it handed them (a spec's items, start_agent's) shows in progress till then.
+   */
+  owing: string[];
   /** Each chat's background agents and background commands since the app started, oldest first (main/tasks.ts). */
   work: Record<string, WorkItem[]>;
   /** Tool calls waiting for the user, oldest first. */

@@ -2,7 +2,7 @@ import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import type { FileUIPart } from "ai";
 import type { AppState, Message, Project, Thread, WorkItem, Worktree } from "../shared/types";
-import { backgroundWork } from "./agent/agents";
+import { backgroundWork, owing } from "./agent/agents";
 import { defaultChatMode, interrupt, isGoing, replyingThreads, replyStarts, replyTo, specSent } from "./ai";
 import { runningSubagents } from "./backgroundChats";
 import { isBackgroundWorktree } from "./backgroundWorktrees";
@@ -143,6 +143,7 @@ export function loadState(): Promise<AppState> {
       replying: replyingThreads(),
       replyingSince: replyStarts(),
       subagents: runningSubagents(),
+      owing: owing(allThreads),
       work: withBackground(workOf(), background),
       requests: pendingRequests(),
       cloud: cloudState(),

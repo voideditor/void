@@ -3,7 +3,7 @@
 }
 
 /*
- * 2 in from the bar's left, as its tabs are from its top and bottom (Back, when it's there, the same: ui.css .bar-back). As
+ * 2 in from the bar's left, as its tabs are from its top and bottom (no Back before them: the title bar's crumbs go back). As
  * wide as its tabs and their +, no wider, so what follows them (Create PR) is right after them, the bar's own room (moving
  * the window) after that; more tabs than fit, it narrows and they scroll.
  */

@@ -1,7 +1,5 @@
-import type { Thread } from "../shared/types";
-
 /** A kind of tab beside the chat that opens once: another of it shows that one instead. */
-type SingleKind = "changes" | "ci" | "terminal" | "board";
+type SingleKind = "changes" | "ci" | "terminal";
 
 /** The Files tab: the files open in it (absolute paths), and the one in front, shown at `line` again each time `at` changes. */
 export type FilesTab = { key: string; kind: "files"; open: string[]; active: string | null; line: number | null; at: number };
@@ -14,14 +12,13 @@ export type PrPart = "conversation" | "files";
 
 /**
  * A tab in the column beside the chat: a browser tab (`id` is its page's), a side chat (`id` is its chat's: docs/design.md, A
- * side chat), Running (what's open in it: Running), a pull request (null until one's chosen; and its part in front), its
- * project's board, or a new tab.
+ * side chat), Running (what's open in it: Running), a pull request (null until one's chosen; and its part in front), or a
+ * new tab.
  */
 export type SideTab = { key: string } & (
   | { kind: "changes" }
   | { kind: "ci" }
   | { kind: "terminal" }
-  | { kind: "board" }
   | { kind: "new" }
   | { kind: "browser"; id: string }
   | { kind: "chat"; id: string }
@@ -57,11 +54,7 @@ export type Place = "top" | "low";
 
 export const noPanes: Panes = { side: [], shown: null };
 const NEW: SideTab = { kind: "new", key: "new" };
-const BOARD: SideTab = { kind: "board", key: "board" };
 const NO_FILES: FilesTab = { kind: "files", key: "files", open: [], active: null, line: null, at: 0 };
-
-/** A task's column as it's first shown, open (docs/design.md, The side column): its project's board above, a new tab under it. */
-export const taskPanes: Panes = { side: [BOARD], shown: BOARD.key, low: { side: [NEW], shown: NEW.key } };
 
 let opened = 0;
 /** Pull requests' and new tabs repeat, so they're numbered; a kind that opens once is its own key. */
@@ -104,6 +97,13 @@ function show(panes: Panes, tab: SideTab): Panes {
 
 /** The tab `key` shown, in its half. */
 export const showKey = (panes: Panes, key: string): Panes => inHalf(panes, key, (half) => (half.shown === key ? half : { ...half, shown: key }));
+
+/** The tab of `kind` added at the end of the top half if there's none, behind the tab in front there (with none, in front). */
+export function addSide(panes: Panes, kind: SingleKind): Panes {
+  if (tabsOf(panes).some((t) => t.kind === kind)) return panes;
+  const tab = tabOf(kind);
+  return inHalf(panes, "top", (half) => ({ side: [...half.side, tab], shown: half.shown ?? tab.key }));
+}
 
 /** Shows the tab of `kind`, added at the end if there's none: for "pr", the one for `url` (with none, a new one to choose in). A new tab is always another. */
 export function openSide(panes: Panes, kind: SingleKind | "new" | "pr", url: string | null = null): Panes {
@@ -246,20 +246,12 @@ export function pickPrPart(panes: Panes, key: string, part: PrPart): Panes {
 /** A chat with no tabs left beside it gets a new tab when the column's shown. */
 export const withFirstTab = (panes: Panes): Panes => (tabsOf(panes).length > 0 ? panes : { side: [NEW], shown: NEW.key });
 
-/** Without a folder there are no changes, CI or terminal: only browser tabs, pull requests, files (attachments), the board and new tabs. */
+/** Without a folder there are no changes, CI or terminal: only browser tabs, pull requests, files (attachments) and new tabs. */
 export function withoutFolder(panes: Panes): Panes {
   const folder = (t: SideTab) => t.kind === "changes" || t.kind === "ci" || t.kind === "terminal";
   if (!tabsOf(panes).some(folder)) return panes;
   const low = panes.low && without(panes.low, folder);
   return joined(without({ side: panes.side, shown: panes.shown }, folder), low);
-}
-
-/** Without a project there's no board. */
-export function withoutBoard(panes: Panes): Panes {
-  const board = (t: SideTab) => t.kind === "board";
-  if (!tabsOf(panes).some(board)) return panes;
-  const low = panes.low && without(panes.low, board);
-  return joined(without({ side: panes.side, shown: panes.shown }, board), low);
 }
 
 /** A column beside a chat (docs/design.md, The side column): shown or not, its tabs, and its width once it's dragged (a percent). */
@@ -270,16 +262,5 @@ export interface Side {
   /** Changed only while its chat wasn't shown (an agent's terminal or page opened in it): as it's first shown, it's fresh still (changesFirst). */
   offScreen?: boolean;
 }
+/** A column till it's first changed: hidden, with no tabs (docs/design.md, The side column). */
 export const closedSide: Side = { open: false, panes: noPanes };
-/** A task's column till it's opened or closed: shown, its project's board above a new tab (docs/design.md, The side column). */
-const taskSide: Side = { open: true, panes: taskPanes };
-
-/**
- * A column as it is till it's first changed, by its key: a task's chat's in a project (its own, an agent's, one a box just
- * started), shown, its board above a new tab, whether it's changed on screen or not (an agent's page opened in it, say); any
- * other's, hidden with none.
- */
-export function firstSideOf(projects: readonly { id: string }[], threads: readonly Thread[], key: string): Side {
-  const chat = threads.find((t) => t.id === key);
-  return chat && !chat.sideOf && projects.some((p) => p.id === chat.projectId) ? taskSide : closedSide;
-}

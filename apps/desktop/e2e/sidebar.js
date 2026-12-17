@@ -621,15 +621,14 @@ const savedThreads = () => savedChats(DATA);
   await page.locator(".side .changed-file").nth(1).waitFor({ timeout: 10000 });
   const changesPane = () =>
     page.evaluate(() => ({
-      // The tab shown in each half of the column, top then bottom.
-      tabs: [...document.querySelectorAll(".side-tabs")].map((bar) => bar.querySelector(".side-tab.selected .label")?.textContent),
+      tab: document.querySelector(".side-tab.selected .label")?.textContent,
       pressed: document.querySelector('.panel-toggles button[aria-label="Side panel"]')?.getAttribute("aria-pressed"),
       files: [...document.querySelectorAll(".changed-file-header")].map((el) => el.textContent),
       added: [...document.querySelectorAll(".changes .diff-code-insert")].map((el) => el.textContent),
       removed: [...document.querySelectorAll(".changes .diff-code-delete")].map((el) => el.textContent),
     }));
   const shown = await changesPane();
-  check(same(shown.tabs, ["Board", "Changes"]) && shown.pressed === "true", "a worktree's Changes tab shows beside its chat, under its project's board", shown);
+  check(shown.tab === "Changes" && shown.pressed === "true", "a worktree's Changes tab shows beside its chat", shown);
   check(JSON.stringify(shown.files) === JSON.stringify(["docs.txt+1−1", "notes.txt+3"]), "it lists each changed file, untracked ones included, with only the counts it has", shown.files);
   check(shown.added.join("|") === "rewritten|a|b|c" && shown.removed.join("|") === "docs.txt", "with each file's added and removed lines", shown);
   await shot("changes.png", { x: 0, y: 0, width: 1200, height: 520 });
@@ -638,12 +637,9 @@ const savedThreads = () => savedChats(DATA);
     .waitForFunction(() => document.querySelectorAll(".changes .diff-code-insert").length === 5, null, { timeout: 15000 })
     .then(() => true, () => false);
   check(updated, "and it updates as files change");
-  // A tab's × shows while it's hovered. Changes closed, the bottom half goes; then the board, the column's last tab, gives way
-  // to a new tab.
+  // A tab's × shows while it's hovered. Changes, the column's last tab, closed: a new tab in its place.
   await page.locator('.side-tabs [data-side-tab="changes"]').hover();
   await page.click('button[aria-label="Close Changes"]');
-  await page.locator('.side-tabs [data-side-tab="board"]').hover();
-  await page.click('button[aria-label="Close Board"]');
   await page.locator('.side-tabs [data-side-tab="new"]').hover();
   check((await page.locator('button[aria-label="Close New tab"]').count()) === 1, "the column's last tab, a new one, has an × (it closes the column)");
   await page.click('button[aria-label="Close New tab"]');
@@ -721,33 +717,33 @@ const savedThreads = () => savedChats(DATA);
   const toFirst = await shows("Plan the shop", chatOrder[0]);
   check(stayed && toLast && toFirst, "⌃Tab on a board does nothing; in a task its tabs go around, past either end to the other, never out to the board's box", { stayed, toLast, toFirst });
 
-  // ---- each tab has its own column beside its chat, shown to start, split: its project's board above, a new tab below (its
-  // changes there, its branch having some); a task's agent's is its own, as another task's is (docs/design.md, The side
-  // column); a Kanban has none
-  // The terminal, and the kinds of tab open beside the chat.
+  // ---- each tab has its own column beside its chat, closed with no tabs to start (its project's board is the board panel's,
+  // at the chat's left): a task's agent's is its own, as another task's is (docs/design.md, The side column); a Kanban has none
+  // The terminal, and the kinds of tab open beside the chat (the board panel aside).
   const openPanes = () =>
     page.evaluate(() =>
-      [...document.querySelectorAll("[data-pane]")]
+      [...document.querySelectorAll('[data-pane]:not([data-pane="board"])')]
         .flatMap((el) => (el.dataset.pane === "side" ? [...el.querySelectorAll("[data-side-tab]")].map((t) => t.dataset.sideTab) : [el.dataset.pane]))
         .sort(),
     );
   const sideOf = async () => ({ panes: await openPanes(), pressed: await page.locator('.panel-toggles button[aria-label="Side panel"]').getAttribute("aria-pressed") });
-  /** The column's halves, top then bottom: each one's tabs, by kind, in order. */
-  const halves = () => page.evaluate(() => [...document.querySelectorAll('[data-pane="side"] .side-tabs')].map((bar) => [...bar.querySelectorAll("[data-side-tab]")].map((t) => t.dataset.sideTab)));
-  const atStart = { halves: await halves(), pressed: (await sideOf()).pressed };
-  // ⌘J: the terminal's tab, beside this chat, at the end of its top half.
+  /** The column's tabs, by kind, in order. */
+  const columnTabs = () => page.evaluate(() => [...document.querySelectorAll('[data-pane="side"] [data-side-tab]')].map((t) => t.dataset.sideTab));
+  const atStart = await sideOf();
+  // ⌘J: the terminal's tab, beside this chat.
   await shortcut("J", "meta");
   await page.locator('.side [data-side-tab="terminal"]').waitFor({ timeout: 5000 });
-  const withTerminal = await halves();
+  const withTerminal = await openPanes();
   check(
-    JSON.stringify(atStart) === '{"halves":[["board"],["new"]],"pressed":"true"}' && JSON.stringify(withTerminal) === '[["board","terminal"],["new"]]',
-    "a tab's column starts shown, split: its project's board above, a new tab below; ⌘J adds the terminal's, after the board",
+    JSON.stringify(atStart) === '{"panes":[],"pressed":"false"}' && JSON.stringify(withTerminal) === '["terminal"]',
+    "a tab's column starts closed, with no tabs; ⌘J opens it with just the terminal's",
     { atStart, withTerminal },
   );
-  // Its agent's chat (Pick a theme), on its tab: its own column, its board above a new tab (no terminal); CI chosen in that new tab.
+  // Its agent's chat (Pick a theme), on its tab: its own column, hidden; opened there, CI in its new tab.
   await showTab("Plan the shop", "Agent 1");
   await page.waitForTimeout(200);
   const otherChat = await sideOf();
+  await page.click('.panel-toggles button[aria-label="Side panel"]');
   await openByHand(page);
   await page.click('.side-new-option:has-text("CI")');
   await page.locator('.side [data-side-tab="ci"]').waitFor({ timeout: 5000 });
@@ -761,11 +757,11 @@ const savedThreads = () => savedChats(DATA);
   await page.locator('.side [data-side-tab="ci"]').waitFor({ timeout: 5000 });
   const backToSecond = await sideOf();
   check(
-    JSON.stringify(otherChat) === '{"panes":["board","new"],"pressed":"true"}' && JSON.stringify(backToFirst) === '{"panes":["board","new","terminal"],"pressed":"true"}' && JSON.stringify(backToSecond) === '{"panes":["board","ci"],"pressed":"true"}',
-    "each of the task's tabs has its own: its agent's its board and a new tab, no terminal, though its Swarm Manager's has one; switching between them shows each one's as it was left there",
+    JSON.stringify(otherChat) === '{"panes":[],"pressed":"false"}' && JSON.stringify(backToFirst) === '{"panes":["terminal"],"pressed":"true"}' && JSON.stringify(backToSecond) === '{"panes":["ci"],"pressed":"true"}',
+    "each of the task's tabs has its own: its agent's hidden, with no tabs, though its Swarm Manager's is open; switching between them shows each one's as it was left there",
     { otherChat, backToFirst, backToSecond },
   );
-  check(JSON.stringify(otherTask) === '{"panes":["board","changes"],"pressed":"true"}', "another task's column is its own: not this one's terminal, but its board and its own changes (its branch has some: they open beside it)", otherTask);
+  check(JSON.stringify(otherTask) === '{"panes":["changes"],"pressed":"true"}', "another task's column is its own: not this one's terminal, but its own changes (its branch has some: they open beside it)", otherTask);
   await openKanban("shop");
   await pickWorktree("storefront");
   await page.waitForTimeout(200);
@@ -781,19 +777,19 @@ const savedThreads = () => savedChats(DATA);
   const whileElsewhere = await openPanes();
   await showTab("Add login", "Agent 1");
   await page.locator('.side [data-side-tab="terminal"]').waitFor({ timeout: 5000 }).catch(() => {});
-  // Its column as a task's starts (its branch has changes: they're below its board), the terminal's tab after the board.
-  const opened = '[["board","terminal"],["changes"]]';
-  for (const end = Date.now() + 5000; Date.now() < end && JSON.stringify(await halves()) !== opened; ) await page.waitForTimeout(100);
+  // Its column, opened there with the terminal's tab, then its changes (its branch has some: shown, they open beside it).
+  const opened = '["terminal","changes"]';
+  for (const end = Date.now() + 5000; Date.now() < end && JSON.stringify(await columnTabs()) !== opened; ) await page.waitForTimeout(100);
   check(
-    JSON.stringify(whileElsewhere) === "[]" && JSON.stringify(await halves()) === opened,
-    "a chat's agent opening the terminal opens its tab beside that chat (its own tab's column, as it starts: the terminal's after its board, its changes below), not the one shown",
-    { whileElsewhere, then: await halves() },
+    JSON.stringify(whileElsewhere) === "[]" && JSON.stringify(await columnTabs()) === opened,
+    "a chat's agent opening the terminal opens its tab beside that chat (its own tab's column: the terminal's, then its changes as it's shown), not the one shown",
+    { whileElsewhere, then: await columnTabs() },
   );
   // Hidden, for what follows: the columns shown here (⌥⌘B).
   for (const [task, label] of [["Add login", "Agent 1"], ["Plan the shop", "Agent 1"], ["Plan the shop"]]) {
     await showTab(task, label);
-    if ((await page.locator("[data-pane]").count()) > 0) await shortcut("B", "meta", "alt");
-    await page.waitForFunction(() => document.querySelectorAll("[data-pane]").length === 0, null, { timeout: 5000 });
+    if ((await page.locator('[data-pane="side"]').count()) > 0) await shortcut("B", "meta", "alt");
+    await page.waitForFunction(() => !document.querySelector('[data-pane="side"]'), null, { timeout: 5000 });
   }
 
   // ---- renaming a task: Rename in its row's menu on the Kanban, the name typed in place. Here a chat in a project with no

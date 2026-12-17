@@ -510,6 +510,11 @@
   -webkit-app-region: no-drag;
 }
 
+/* The board panel's toggle, at a bar's left: as far in from its left as the side panel's is from its right (6). */
+.panel-toggles.start {
+  margin-left: -2px;
+}
+
 /*
  * A page's project before its title (void › Fix the login), as Linear has it: its name just as its board's title bar
  * has it, in the same place, the same size and color; pointed at, a rounded --hover behind it, as it goes back to its

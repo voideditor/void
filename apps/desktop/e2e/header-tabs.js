@@ -219,11 +219,13 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   );
 
   // ---- the column's +: the task tabs' own (a small icon button, Plus 14): as big, its icon as big, the same gray behind it
-  // pointed at. The task's column is shown from the start, split, its project's board above a new tab: its own tabs, and the +
-  // here, its top half's.
+  // pointed at. The task's column starts hidden (its project's board is the board panel's, at the chat's left): opened by its
+  // button, on a new tab, and the + here.
   const halves = () => page.locator(".side-tabs").evaluateAll((bars) => bars.map((bar) => [...bar.querySelectorAll(".side-tab")].map((t) => t.textContent)));
+  const startedHidden = (await page.locator(".side").count()) === 0 && (await page.locator(".board-pane .side-board").count()) === 1;
+  await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor({ timeout: 5000 }).catch(() => {});
-  check(same(await halves(), [["Board"], ["New tab"]]), "the task's column starts shown: its project's board above a new tab", await halves());
+  check(startedHidden && same(await halves(), [["New tab"]]), "the task's column starts hidden, its board at the chat's left (the board panel); its button opens it on a new tab", { startedHidden, halves: await halves() });
   const plus = page.locator('.side-tabs[data-place="top"] .tab-add');
   await plus.waitFor();
   const looks = () =>

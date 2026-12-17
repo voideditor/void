@@ -189,14 +189,14 @@ const status = (id, state) => ["item_status", { id, status: state }];
   };
   await openTask("Plan the app");
   await page.locator(".messages .message", { hasText: "Plan the app" }).waitFor();
-  // Its column starts shown (its project's board above a new tab): its tabs closed till it hides, as these checks are about the chat at full width.
-  const sideTab = page.locator(".side .side-tab");
-  await sideTab.first().waitFor({ timeout: 5000 });
-  for (let left = await sideTab.count(); left > 0; left = await sideTab.count()) {
-    await sideTab.first().hover();
-    await sideTab.first().locator(".side-tab-close").click();
-    await until(async () => (await sideTab.count()) < left, 3000);
-  }
+  // Its board panel (shown as a task's chat opens) and its column (shown if its changes opened it) hidden, as these checks are
+  // about the chat at full width.
+  const boardButton = page.locator('.panel-toggles button[aria-label="Board panel"]');
+  await page.locator(".board-pane").waitFor({ timeout: 5000 }).catch(() => {});
+  if ((await boardButton.getAttribute("aria-pressed")) === "true") await boardButton.click();
+  await page.locator(".board-pane").waitFor({ state: "detached", timeout: 5000 });
+  if ((await page.locator(".side").count()) > 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
+  await page.locator(".side").waitFor({ state: "detached", timeout: 5000 });
 
   // ---- the chat's header, at its left: Back, then its tabs side by side, its mode's (Chat, or Swarm Manager) and Tests, then +
   // (a new agent); Chat at first
@@ -225,13 +225,14 @@ const status = (id, state) => ["item_status", { id, status: state }];
       // Each against the one before it.
       // Side by side, 2 apart (as tabs are).
       inRow: items.every((r, i) => i < 1 || Math.abs(r.left - items[i - 1].right - 2) < 0.5),
-      // Its project › its title in the title bar; Back (to its board) first in the header under it, as asked for again.
-      back: !!document.querySelector(".page-title > .crumb:first-child") && document.querySelector(".main-header")?.firstElementChild?.matches(".bar-back") === true,
+      // Its project › its title in the title bar; Back (to its board) first in the header under it, as asked for again: after
+      // the board panel's button alone, while that's hidden.
+      back: !!document.querySelector(".page-title > .crumb:first-child") && document.querySelector(".main-header")?.firstElementChild?.matches(".panel-toggles.start") === true && document.querySelector(".main-header > .panel-toggles.start + .bar-back") !== null,
     };
   });
   check(
     (await onItem()) === "Swarm Manager" && (await onView()) === "chat" && same(placed.order, ["Swarm Manager", "+"]) && placed.allLeft && placed.inRow && placed.back,
-    "its project › its title in the title bar, Back first under it; the chat's header has its mode's tab and + side by side at its left, on Chat",
+    "its project › its title in the title bar, Back first under it (after the board panel's button); the chat's header has its mode's tab and + side by side at its left, on Chat",
     { on: await onItem(), placed },
   );
   await switchTo("Spec");

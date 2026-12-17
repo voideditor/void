@@ -341,7 +341,7 @@ const threads = () =>
   await send("plan the launch");
   const planned = threads().find((t) => t.title === "plan the launch");
   check(planned?.projectId === saved.id && planned.worktreePath === null, "saved in the project, with no folder", planned && { projectId: planned.projectId, worktreePath: planned.worktreePath });
-  check(same(await toggles(), ["Side panel"]), "the side panel's button alone, as every chat's", await toggles());
+  check(same(await toggles(), ["Board panel", "Side panel"]), "the panels' buttons alone (the board panel's and the side panel's), as every chat's", await toggles());
   // No folder, no tools that need one.
   const toolMessage = `/tool bash {"command": "touch ${TOUCHED}"}`;
   await page.locator(".page-title .crumb").click();
@@ -498,7 +498,7 @@ const threads = () =>
     await openByHand(page);
     await page.click('.side-new-option:has-text("Changes")');
   } else await changesTab.locator(".side-tab-main").click();
-  // The body of the half its Changes tab is in (the column's split, its board in the other).
+  // The body of the half its Changes tab is in (the column's, or its half's if it's split).
   const changesPlace = await changesTab.evaluate((el) => el.closest(".side-tabs").dataset.place);
   const listed = await page.locator(`.side-body[data-place="${changesPlace}"]`, { hasText: "notes.txt" }).waitFor({ timeout: 10000 }).then(() => true, () => false);
   check(

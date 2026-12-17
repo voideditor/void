@@ -185,18 +185,16 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   check((await tooltip(links.first())) === `${FEATURE}/src/app.ts`, "hovering shows its whole path", await tooltip(links.first()));
   await shot("links");
 
-  // ---- clicking one opens it in the Files tab beside the chat, at its line: the column, shown from the start (its project's
-  // board above a new tab), with that tab at the end of its top half
+  // ---- clicking one opens it in the Files tab beside the chat, at its line: the column, hidden till then (its project's
+  // board is the board panel's, at the chat's left), with just that tab
   const fileTabs = () => page.locator(".file-tab").evaluateAll((els) => els.map((el) => `${el.querySelector(".label").textContent}${el.classList.contains("selected") ? " *" : ""}`));
-  await page.locator(".side").waitFor({ timeout: 5000 }).catch(() => {});
-  const startsWith = { top: await sideTabs(), low: await lowTabs() };
-  check(JSON.stringify(startsWith) === JSON.stringify({ top: ["Board"], low: ["New tab"] }), "the column beside the chat starts shown: its project's board above a new tab", startsWith);
+  check((await page.locator(".side").count()) === 0 && (await page.locator(".board-pane").count()) === 1, "the column beside the chat starts hidden, the board panel at the chat's left", await sideTabs());
   await links.first().click();
   const target = page.locator(".code-editor .cm-marked-line");
   await target.waitFor({ timeout: 10000 });
   check(
-    JSON.stringify(await sideTabs()) === '["Board","Files"]' && (await shownSideTab()) === "Files" && JSON.stringify(await lowTabs()) === '["New tab"]' && JSON.stringify(await fileTabs()) === '["app.ts *"]',
-    "clicking opens the file in the Files tab beside the chat, in front at the end of the column's top half, the new tab under it as it was",
+    JSON.stringify(await sideTabs()) === '["Files"]' && (await shownSideTab()) === "Files" && JSON.stringify(await lowTabs()) === "[]" && JSON.stringify(await fileTabs()) === '["app.ts *"]',
+    "clicking opens the file in the Files tab beside the chat, the column's only tab",
     { side: await sideTabs(), low: await lowTabs(), files: await fileTabs() },
   );
   // Its path in a tooltip of the app's (no native title).
@@ -229,7 +227,7 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   await links.first().click();
   await until(async () => JSON.stringify(await fileTabs()) === '["app.ts *","README.md"]');
   await target.waitFor({ timeout: 5000 });
-  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Board", "Files"]) && JSON.stringify(await fileTabs()) === '["app.ts *","README.md"]', "opening a file again uses its tab", { side: await sideTabs(), files: await fileTabs() });
+  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Files"]) && JSON.stringify(await fileTabs()) === '["app.ts *","README.md"]', "opening a file again uses its tab", { side: await sideTabs(), files: await fileTabs() });
   check(await until(inView, 3000), "and goes back to its line");
   await links.nth(3).click();
   await until(async () => (await fileTabs()).includes("logo.png *"));
@@ -333,12 +331,12 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   // ---- + adds a new tab at the end (the top half's +, in that half)
   await page.click('.side-tabs[data-place="top"] button[aria-label="New tab"]');
   await page.locator('.side-body[data-place="top"] .side-new').waitFor();
-  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Board", "Files", "New tab"]) && (await shownSideTab()) === "New tab", "+ adds a new tab at the end", await sideTabs());
+  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Files", "New tab"]) && (await shownSideTab()) === "New tab", "+ adds a new tab at the end", await sideTabs());
   await shot("new-tab");
   await openByHand(page);
   await page.click('.side-body[data-place="top"] .side-new-option:has-text("CI")');
   await until(async () => (await shownSideTab()) === "CI");
-  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Board", "Files", "CI"]), "which becomes what's chosen where it is", await sideTabs());
+  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Files", "CI"]), "which becomes what's chosen where it is", await sideTabs());
 
   // ---- the agent is told to write files so
   await page.fill(".thread-composer textarea", "/system");

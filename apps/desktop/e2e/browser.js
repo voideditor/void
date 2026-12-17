@@ -180,12 +180,17 @@ const server = http.createServer((req, res) => {
 
   await call("browser_open", { url: `${site}/` });
   await page.locator(".side .browser-view").waitFor({ timeout: 5000 });
-  // The column's other tabs (its project's board, its changes) closed: these checks' points on the page need its whole height.
+  // The column's other tabs (its changes) closed, and the board panel at the chat's left hidden: these checks' points on the
+  // page need its whole height, and its width as the column has it beside the chat alone.
   const others = page.locator('.side .side-tab:not([data-side-tab="browser"])');
   for (let left = await others.count(); left > 0; left = await others.count()) {
     await others.first().hover();
     await others.first().locator(".side-tab-close").click();
     await until(async () => (await others.count()) < left, "the tab to close", 5000);
+  }
+  if ((await page.locator(".board-pane").count()) > 0) {
+    await page.locator('.panel-toggles button[aria-label="Board panel"]').click();
+    await page.locator(".board-pane").waitFor({ state: "detached", timeout: 5000 });
   }
 
   // ---- snapshot: the hidden file input has a ref too

@@ -157,7 +157,7 @@ still be pointed at.
 it was (pointing at a thing, or its tooltip showing, never darkens it: not a row's ⋯, nor a tab's or a chip's ×). Every ×
 shows what's behind it when pointed at: an icon button's, `--hover`; a tab's or a chip's, `--selected`, over the tab's own;
 `--selected` while pressed (`.on`) or its menu's open, its icon as it was (clicking never darkens a thing); off (disabled, or aria-disabled when its
-tooltip says why), its icon `--faint`, nothing behind it. Named by a tooltip (`Tip`) only where its icon doesn't say what it does: × and a bin don't need one, nor the browser's Back, Forward and Reload, nor a + by tabs. A tooltip in the bar under the title bar (Back's, New agent's, the side panel's) opens under its button, never over the title bar's words.
+tooltip says why), its icon `--faint`, nothing behind it. Named by a tooltip (`Tip`) only where its icon doesn't say what it does: × and a bin don't need one, nor the browser's Back, Forward and Reload, nor a + by tabs. A tooltip in the bar under the title bar (Back's, New agent's, the side and board panels') opens under its button, never over the title bar's words.
 
 ### Field — `.input`
 
@@ -464,7 +464,8 @@ window.
 ### Project › title — `.crumb`
 
 A page opened from another in the main area (a task from its project's board) has Back at the very left of the bar under
-its title bar (`.bar-back`): an icon button (`ArrowLeft`, 16), its tooltip naming where it goes ("Back to void"; one
+its title bar (`.bar-back`; on a chat's page, after the board panel's button while that panel's hidden: The board panel):
+an icon button (`ArrowLeft`, 16), its tooltip naming where it goes ("Back to void"; one
 opened from All projects, "Back to All projects"; one a link on another page opened, that page's title, "Back to Tests"). Its title bar starts
 with its project's name (`.crumb`) just as its board's title bar has it, in the same
 place, the same size and color (as Linear has a project's name over an issue), a rounded `--hover` behind it when pointed
@@ -1276,27 +1277,25 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   file it names opens beside its task's chat. With none yet, "No runs yet" in its
   middle (Empty). Its project's settings remove it; removed while it shows, its project's board shows.
 - **The side column** (`SidePanel`, `SideTabBar`, `sideTabs.ts`): beside a chat, its tabs in the bar under the title bar
-  (Board, side chats, Browser, Background, Changes, Files, Terminal, PR, CI, a new tab), + for a new tab (the task tabs' own +: a small icon button,
-  `Plus` 14, looking and pointed at the same), and at its right the button that shows or hides it
-  (⌥⌘B). Every tab of a task's (Swarm Manager, each agent, each reviewer) has its own, as every chat outside a task does
+  (side chats, Browser, Background, Changes, Files, Terminal, PR, CI, a new tab), + for a new tab (the task tabs' own +: a small icon button,
+  `Plus` 14, looking and pointed at the same), and at its right the button that shows or hides it (Side panel,
+  `PanelRight`, ⌥⌘B, as VS Code's secondary side bar; Ctrl+Alt+B off a Mac), kept in the window's top right corner: in the
+  chat's header, at its right, while the column's hidden, else in the column's bar, 6 in from its right; pressed
+  (`--selected`) while it's shown. The board panel's button is its mirror, at the chat's left (The board panel). Every
+  tab of a task's (Swarm Manager, each agent, each reviewer) has its own, as every chat outside a task does
   (`sideKey`, the tab's chat), all of it its own: shown or hidden; its tabs and the one in front; its files open, its
   terminal and browser tabs; its width (dragged, kept for that tab; at first 45%; 220 at the least); and its folder, that tab's worktree (an
   agent's, its branch's), whose changes, files, CI and shell it shows (a worktree's shell is one, whichever tab shows it).
   Another tab shown shows its column as it was left there, in the frame it's clicked, never another's, and each of its tabs as
   it was left (As it was left: Changes, Files, PR, CI and Background kept drawn, the last 8 shown of every column's, one in
   each half when it's split; a terminal and a browser tab keep themselves, a side chat as chats are; a pull request's tab its
-  part in front too). A task's chat in a project (its own, each agent's, a tab made with +, one a box just started) starts with its column shown, split: its project's
-  board above (Board: the board's groups and rows as its page has them, no header, neither its name nor its filter and ⋯
-  (the task's bar says where it is), condensed: 12 in from its sides; the task it's beside marked (`--selected`, as a row
-  shown is) and in view as it comes (as little scrolled as brings it in, its group opened if it was folded); and as it
-  narrows its columns go, least needed first, keeping what Linear's list
-  keeps, its state, title, priority, people and when: See history under 560 wide, then its lines under 480, then under 380
-  who sees it and when it last changed, its title's room (a cell gone, a title's end is past it as past an empty one); no box under it,
-  the task's own input box being beside it; a row clicked opens its task), a new tab under it; once its branch has changes
-  (its lines since it left its base; what an agent's made with, its task's changes copied, doesn't count), Changes in
-  that new tab's place, as it's shown or as they come, with them read first, never "0 files" first; from then on, as it's
-  left. That's so however it's first changed, on screen or not (an agent's page opened in it):
-  a task started from the board's box keeps the board's column only if it had tabs. A chat in no project starts with none. A new tab's choices have Board too (with a project, and none open in either half: one Board at a time).
+  part in front too). Every chat's column starts hidden, with no tabs (its project's board is the board panel's, at the
+  chat's left); once a task's chat's branch has changes
+  (its lines since it left its base; what an agent's made with, its task's changes copied, doesn't count), Changes in it,
+  shown, as it's shown or as they come, with them read first, never "0 files" first; from then on, as it's
+  left. That's so however it's first changed, on screen or not: what opened it off screen first (an agent's page, a pull
+  request from See history) stays in front, Changes behind it. A task started from the board's box keeps the board's
+  column only if it had tabs.
   Split, the column's two halves sit one over the other, each its own bar of tabs (its + making a new tab in that half; the
   header's buttons in the top one's) and its own tab shown, a line between them (dragged, it sizes them; 120 each at the
   least); the bottom bar doesn't move the window. The only split there is: a tab dragged (a few pixels first, so a click
@@ -1337,6 +1336,23 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   tab has the words' own size and an × as gray as every tab's. What a chat's agent opens beside it (a terminal, a page) opens in its own
   tab's column, wherever the user is. Its side chats are always among its tabs: after a restart, or reopened from Settings ›
   Closed chats, they're back in it.
+- **The board panel** (`BoardColumn`, `boardPanel.ts`): at a chat's left, between the sidebar and the chat, under the title
+  bar, its project's board (Kanban `condensed`, `.side-board`): the board's groups and rows as its page has them, no
+  header, neither its name nor its filter and ⋯ (the task's bar says where it is), condensed: 12 in from its sides; the
+  task it's beside marked (`--selected`, as a row shown is) and in view as it comes (as little scrolled as brings it in,
+  its group opened if it was folded); and as it narrows its columns go, least needed first, keeping what Linear's list
+  keeps, its state, title, priority, people and when: See history under 560 wide, then its lines under 480, then under 380
+  who sees it and when it last changed, its title's room (a cell gone, a title's end is past it as past an empty one); no
+  box under it, the task's own input box being beside it; a row clicked opens its task, as on the board. Over it, its
+  bar, level with the chat's header, its button alone at its left: Board panel (`PanelLeft`, ⌘B, as VS Code's primary
+  side bar; Ctrl+B off a Mac), the side panel's mirror, kept in the top left corner under the title bar as that is in the
+  top right: in the chat's header, before Back, while the panel's hidden, else in the panel's bar, 6 in from its left
+  either way, so it never moves; pressed (`--selected`) while it's shown. On a chat's page only, never on a board's own.
+  Each tab of a task's has its own, as its column beside it does (`sideKey`): shown or hidden, and its width (the line
+  between it and the chat dragged, kept for that tab; at first 280; 220 at the least), in whole pixels, so the chat's on
+  them, and kept as the window's resized, as the sidebar's is. A task's chat in a project (its own, each agent's, a tab
+  made with +, one a box just started) starts with it shown; any other, hidden. Shown, it takes its room from the chat and
+  the column beside it together, which keep their sizes among themselves.
 - **A preview** (`main/previews.ts`, an agent's start_preview): what an agent made for the user to look at, a page they open
   from its link (Link), which opens the chat whose agent made it at once, its page coming in front in that chat's column: a page of its own (its HTML, kept in the app's folder,
   `previews/<id>.html`, never in the repository) or an HTML file of the work's (with what's in its folder), served by the app
@@ -1374,9 +1390,8 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   the app restarted, it's gone (what its report said, or check_background gave, stays in the chat).
 - **The New tab**: its choices as large list items, 240 wide, 2 apart, all of them at once (nothing folded), together in
   the pane's middle, its groups 12 apart: Side Chat (`MessageSquare`, beside a chat with a worktree) and Background
-  (`Layers`, beside a chat; one open already shows, and the new tab goes); then Board (`LayoutList`, with a project: its
-  board, condensed); then in pairs Changes (with its branch's lines at its right, +N −M, as its task's tabs count them) and
-  Files, Terminal and Browser, PR and CI (without a folder, Browser and PR alone). In the middle when there's room, else
+  (`Layers`, beside a chat; one open already shows, and the new tab goes); then in pairs Changes (with its branch's lines
+  at its right, +N −M, as its task's tabs count them) and Files, Terminal and Browser, PR and CI (without a folder, Browser and PR alone). In the middle when there's room, else
   from the top, scrolled (a short half).
 - **A side chat** (Side Chat, from the New tab; `Thread.role` "side", `Thread.sideOf` the chat it's beside): a chat in the column, its
   tab in the New tab's place, named Side Chat 1, Side Chat 2… (numbered among its column's side chats, oldest first), `MessageSquare`

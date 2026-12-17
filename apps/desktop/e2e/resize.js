@@ -1,5 +1,5 @@
 // A box that's as tall as its text is so however wide it's made: typed in, then the window made
-// narrower and wider, the side panel hidden and shown and its edge dragged, the sidebar's edge
+// narrower and wider, the side and board panels hidden and shown and their edges dragged, the sidebar's edge
 // dragged. The chat's input box, the Kanban's, the field to reply on under what a spec's agent asked, and Settings' skill
 // editor: each as tall as its text needs (between its least and most), measured against its text
 // laid out at its width; at its most, it scrolls; emptied, it's one line again. And the chat's, in
@@ -132,11 +132,11 @@ const fits = (m) => Math.abs(m.has - m.wants) <= 1 && (m.capped || m.hidden <= 1
   await openTask("Talk");
   const box = ".thread-composer .composer textarea";
   await page.locator(box).waitFor();
-  // A task's side panel starts shown (its board above, a new tab below): hidden, so the box is first
+  // A task's board panel starts shown at the chat's left (its side panel hidden): hidden, so the box is first
   // measured at the chat's full width, as before.
-  await page.locator('.side .side-tab[data-side-tab="board"]').waitFor();
-  await page.click('.panel-toggles button[aria-label="Side panel"]');
-  await page.locator(".side").waitFor({ state: "detached" });
+  await page.locator(".board-pane").waitFor();
+  await page.click('.panel-toggles button[aria-label="Board panel"]');
+  await page.locator(".board-pane").waitFor({ state: "detached" });
   const empty = await measured(box);
   await page.fill(box, LONG);
   await sleep(100);
@@ -145,8 +145,9 @@ const fits = (m) => Math.abs(m.has - m.wants) <= 1 && (m.capped || m.hidden <= 1
   const sizes = await through("the chat's input box, the window made narrower and wider", box, windows);
   const [narrow, wide] = [sizes.find((m) => m.label === "900 wide"), sizes.find((m) => m.label === "1700 wide")];
   check(narrow.width < wide.width && narrow.has > wide.has, "narrower, it's taller; wider, shorter", { narrow, wide });
-  // The side panel, hidden: shown, hidden, and shown again, its edge to drag.
-  await through("the chat's input box, the side panel shown and hidden, its edge and the sidebar's dragged", box, [
+  // The side panel, hidden: shown, hidden, and shown again, its edge to drag; then the board panel, shown, its edge
+  // dragged, and hidden again.
+  await through("the chat's input box, the side and board panels shown and hidden, their edges and the sidebar's dragged", box, [
     ["side panel shown", () => page.click('.panel-toggles button[aria-label="Side panel"]').then(() => sleep(250))],
     ["side panel hidden", () => page.click('.panel-toggles button[aria-label="Side panel"]').then(() => sleep(250))],
     ["side panel shown again", () => page.click('.panel-toggles button[aria-label="Side panel"]').then(() => sleep(250))],
@@ -154,6 +155,9 @@ const fits = (m) => Math.abs(m.has - m.wants) <= 1 && (m.capped || m.hidden <= 1
     ["the chat's edge dragged right", () => drag(".main-split > .split-handle", 300)],
     ["the sidebar's edge dragged right", () => drag(".split-handle >> nth=0", 120)],
     ["the sidebar's edge dragged back", () => drag(".split-handle >> nth=0", -120)],
+    ["board panel shown", () => page.click('.panel-toggles button[aria-label="Board panel"]').then(() => sleep(250))],
+    ["the board panel's edge dragged right", () => drag(".board-split > .split-handle", 120)],
+    ["board panel hidden", () => page.click('.panel-toggles button[aria-label="Board panel"]').then(() => sleep(250))],
   ]);
   // In every frame of a resize, a step a frame: never a frame behind.
   {

@@ -326,7 +326,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   check(!!again, "its ×: the Transcript closed, the list as it was, nothing picked out");
 
   // ---- its bars as a task's: its project's name, Back and its first tab where a task's are, its robot where a task's title
-  // starts and its name after it (a task's page, from its board, with no column beside it, as the bot's page has none)
+  // starts and its name after it (a task's page, from its board, with no column beside it, as the bot's page has none; its
+  // header, past the board panel at its chat's left, from its own left)
   await page.locator(".bot-page .main-header .bar-back").click();
   await boardShown("demo");
   await page.locator('.kanban .task-row[data-title="Fix the totals"]').click();
@@ -335,12 +336,15 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     await page.locator('button[aria-label="Side panel"]').first().click();
     await page.locator(".side-body").waitFor({ state: "detached", timeout: 3000 });
   }
+  await page.locator(".board-pane").waitFor({ timeout: 3000 });
   const taskBars = await bars();
   // A bot's name has its robot before it (Bot icon): the robot where a task's title starts, its name 20 on (14, then 6).
   const { name: botName, robot, ...botRest } = botBars;
   const { name: taskName, robot: _none, ...taskRest } = taskBars;
+  // The header's parts from its left, its width aside (a task's is its chat's, the board panel beside it).
+  const inHeader = ({ tabs, back, first, ...rest }) => ({ ...rest, tabs: tabs && [tabs[1], tabs[3]], back: back && tabs && [back[0] - tabs[0], ...back.slice(1)], first: first && tabs && [first[0] - tabs[0], first[1]] });
   check(
-    same(botRest, taskRest) && robot?.[0] === taskName?.[0] && botName?.[0] === (taskName?.[0] ?? 0) + 20 && _none === null,
+    same(inHeader(botRest), inHeader(taskRest)) && robot?.[0] === taskName?.[0] && botName?.[0] === (taskName?.[0] ?? 0) + 20 && _none === null,
     "its bars as a task's: its project's name, Back and its first tab where a task's are, its robot where a task's title starts and its name after it",
     { botBars, taskBars },
   );

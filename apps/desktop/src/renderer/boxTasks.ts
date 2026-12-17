@@ -41,7 +41,7 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput) {
   const { chat, made } = newTask(s, input);
   const done = startMaking(chat);
   // Its task keeps the column its board had, if it had tabs (shown if it was), and the boards' is closed and empty again;
-  // with none, the task's is its own first one (shown, its board above a new tab: firstSideOf).
+  // with none, the task's is its own first one (hidden, till its changes come: changesFirst.ts).
   const owner = taskRootOf({ ...s.state, threads: [...s.state.threads, chat] }, chat).id;
   s.setSides((all) => {
     const boards = all[NEW_TAB];

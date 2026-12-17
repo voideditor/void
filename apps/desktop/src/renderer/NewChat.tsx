@@ -1,4 +1,4 @@
-import { CircleDashed, CornerDownRight, Folder, GitBranch, Play, Plus, RotateCw, User, X } from "lucide-react";
+import { CircleDashed, CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Play, Plus, RotateCw, User, X } from "lucide-react";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, type Schedule, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
@@ -20,6 +20,7 @@ import { newSchedule, SchedulePill } from "./Schedule";
 import type { Box, Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
 import { projectTarget, type Target } from "./target";
+import { Tip } from "./Tip";
 
 const NEW_WORKTREE = "__new_worktree__";
 
@@ -162,6 +163,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   const schedule = picked ?? newSchedule();
   const box = useEditor(target, send?.text ?? null, () => setError(null));
   const making = box.fields.kind;
+  const options = box.open ? "Fewer options" : "More options";
   /**
    * Another place picked for it (a worktree; a project, on every project's board, the board staying; on No project's, that
    * project's board instead): what's typed goes with it.
@@ -226,9 +228,11 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
           onSubmit={submit(making)}
           onSubmitAlt={submit("backlog")}
         >
-          <button type="button" className="pill composer-more" aria-expanded={box.open} onMouseDown={(e) => e.preventDefault()} onClick={box.toggle}>
-            <span className="pill-label">{box.open ? "Fewer options" : "More options"}</span>
-          </button>
+          <Tip label={options} side="left">
+            <button type="button" className="icon-button composer-more" aria-label={options} aria-expanded={box.open} onMouseDown={(e) => e.preventDefault()} onClick={box.toggle}>
+              {box.open ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            </button>
+          </Tip>
           <WorktreePicker target={target} project={project} onPick={move} />
           {/* On every project's board and No project's, the project it goes in, right of its worktree. */}
           {(view.kind === "all" || onNoProject) && <ProjectPicker projects={state.projects.filter((p) => !p.remote)} target={target} onPick={move} onAdd={add} onAsk={(what) => actions.askNewProject(what, here)} />}

@@ -13,11 +13,11 @@ import { userMessage } from "./messages";
  */
 
 /** A steer of what was typed, and its files (as data URLs only). */
-export function steerOf(value: string, given: FileUIPart[] = []): Steer {
+export function steerOf(value: string, given: FileUIPart[], id: string = randomUUID()): Steer {
   const files = savedFiles(given);
   const text = value.trim();
   if (!text && files.length === 0) throw new Error("Message is empty.");
-  return { id: randomUUID(), text, ...(files.length > 0 && { files }), createdAt: Date.now() };
+  return { id, text, ...(files.length > 0 && { files }), createdAt: Date.now() };
 }
 
 /**

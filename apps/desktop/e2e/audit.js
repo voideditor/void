@@ -295,7 +295,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   const props = page.locator(".kanban .composer-props");
   const makePicker = page.locator('.kanban .composer-footer [aria-label="Makes"]');
   const optionsState = async () => ({
-    label: (await toggle.innerText()).trim(),
+    label: await toggle.getAttribute("aria-label"),
     expanded: await toggle.getAttribute("aria-expanded"),
     fields: await props.count(),
     makes: await makePicker.isVisible(),

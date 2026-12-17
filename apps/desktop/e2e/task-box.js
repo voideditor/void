@@ -228,12 +228,22 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     (await page.inputValue(box)) === "Write the release notes\nKeep them short." && !(await props.count()) && !(await title.count()) && (await makes.innerText()).trim() === "Swarm",
     "Shift+Enter adds a line without opening options and Swarm remains available",
   );
+  const checkToggle = async (label) => {
+    await page.hover(box);
+    await toggle.hover();
+    const icon = await toggle.locator("svg").isVisible();
+    const words = (await toggle.innerText()).trim();
+    const tip = await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null);
+    check(icon && !words && tip === label, `${label} shows only its icon with its name in the tooltip`, { icon, words, tip });
+  };
+  await checkToggle("More options");
   await toggle.click();
   await props.waitFor({ timeout: 3000 });
+  await checkToggle("Fewer options");
   const opened = {
     placeholder: await title.getAttribute("placeholder"),
     props: (await props.locator(".pill .pill-label").allInnerTexts()).map((t) => t.trim()),
-    toggle: (await toggle.innerText()).trim(),
+    toggle: await toggle.getAttribute("aria-label"),
   };
   check(same(opened, { placeholder: "Title", props: ["No priority"], toggle: "Fewer options" }), "More options shows Title and Priority", opened);
   await title.fill("Release notes");

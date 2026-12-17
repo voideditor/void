@@ -251,7 +251,7 @@ function installRecorder() {
       sideBlank: view ? !view.textContent.trim() : null,
       sideFits: view?.classList.contains("terminal-view") ? view.querySelector(".xterm-screen").getBoundingClientRect().width <= view.getBoundingClientRect().width : null,
       // The Kanban's box: where it goes, what's typed, the other agents' chats it suggests.
-      page: page ? `${[...page.querySelectorAll(".pill .pill-label")].map((p) => p.textContent).join(" · ")} "${page.querySelector("textarea")?.value}" ${page.querySelectorAll(".new-chat-agent").length}` : null,
+      page: page ? `${[...page.querySelectorAll(".composer-more, .pill .pill-label")].map((p) => p.getAttribute("aria-label") ?? p.textContent).join(" · ")} "${page.querySelector("textarea")?.value}" ${page.querySelectorAll(".new-chat-agent").length}` : null,
       // What's being made's page (a project's), there at once, quiet until it's made: its title.
       pending: document.querySelector(".page-pending .bar-title")?.textContent ?? null,
       // A page's bars: the + for another agent, the column's toggle; its title bar's facts (priority, who made it).
@@ -1024,8 +1024,7 @@ function installRecorder() {
       () => !!document.querySelector(".error-popup") && document.querySelector(".new-chat .composer textarea")?.value === "Make it anyway",
     );
     // Its board as it was, but for its Worktree picker: the app finds the folder gone as it can't make the task, and says so
-    // there (No folder, its first pill's words), once it's back.
-    // (More options is the box's first pill; the Worktree picker's, the one after it.)
+    // there (No folder, right of the options icon), once it's back.
     const board = (f) => JSON.stringify([f.view, f.title, f.tasks, f.page?.replace(/^(More options · )[^·]*· /, "$1")]);
     const kinds = frames.map((f) => (board(f) === board(frames[0]) ? "board" : f.title === "Make it anyway" && f.view !== "kanban" ? `chat ${JSON.stringify(f)}` : "other"));
     const order = kinds.filter((k, i) => k !== kinds[i - 1]).map((k) => k.split(" ")[0]);

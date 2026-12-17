@@ -974,8 +974,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   restart too. Switching boards restores the draft immediately.
   Shift+Enter inserts a newline even in an empty description. The description grows with its contents. Typing, pasting,
   clearing text and restoring a multiline draft leave the optional fields alone.
-  **More options** opens the optional title and Priority. **Fewer options** hides them and keeps their values. This button
-  sits at the left under the box and keeps the same space for both labels (104px minimum). Clicking it keeps focus in
+  An icon button at the left under the box shows **More options** (`Maximize2`) or **Fewer options** (`Minimize2`)
+  in its tooltip. It shows or hides the optional title and Priority, keeps their values and leaves focus in
   the description. The box grows up or folds over 200ms (`ease`). The title appears above the description, the Priority
   pill below it, and Send stays at the bottom right. With options open the description uses the full width of the box
   and is at least a few lines tall. Priority shows its icon and name, starting at No priority. Its menu uses Linear's keys

@@ -199,17 +199,17 @@ export function stopChat(threadId: string): void {
  * to, if the reply's ended meanwhile. False for what's sent as any message is (Spec mode, or no reply going). The app's words
  * (`app`) stay the app's (Message.app).
  */
-export async function steered(threadId: string, value: string, files?: FileUIPart[], app = false): Promise<boolean> {
+export async function steered(threadId: string, value: string, files: FileUIPart[], options: { id?: string; app?: true }): Promise<boolean> {
   if (!isGoing(threadId) || ((await store.need(threadId)).mode ?? (await defaultChatMode())) === "spec") return false;
-  const steer = steerOf(value, files);
-  if (!(await addSteer(threadId, app ? { ...steer, app } : steer, () => isGoing(threadId)))) replyTo(threadId);
+  const steer = steerOf(value, files, options.id);
+  if (!(await addSteer(threadId, options.app ? { ...steer, app: true } : steer, () => isGoing(threadId)))) replyTo(threadId);
   stateChanged();
   return true;
 }
 
 /** Says `text` in the chat as the user (a review's round, a recurring task's words again), and has it replied to. */
 export async function say(threadId: string, text: string): Promise<void> {
-  if (await steered(threadId, text, [], true).catch(() => false)) return;
+  if (await steered(threadId, text, [], { app: true }).catch(() => false)) return;
   const sent = await store
     .update(threadId, (thread) => {
       const now = Date.now();

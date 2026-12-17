@@ -12,7 +12,7 @@ import { DiffView } from "./DiffView";
 import { FilesView } from "./FilesView";
 import { KeptViews } from "./kept";
 import { prsQuery, PullRequestView } from "./PullRequestView";
-import { filesQuery, openWhenRead, queryClient, useProjectStatus, whenPrRead } from "./queries";
+import { filesQuery, openWhenRead, queryClient, useProjectStatus } from "./queries";
 import { RunningTab } from "./RunningTab";
 import type { SideActions } from "./shellActions";
 import type { Column, KeptTabs } from "./SideChats";
@@ -120,7 +120,7 @@ function keptView(tab: KeptTab, { column, cwd, projectId, actions, owner, runs }
     case "changes":
       return (
         cwd !== null && (
-          <DiffView key={cwd} cwd={cwd} projectId={projectId} onEdit={(file, line) => open(file, (p) => openFile(p, file, line))} onOpenPr={(url) => whenPrRead(url, projectId, () => update((p) => openSide(p, "pr", url)))} />
+          <DiffView key={cwd} cwd={cwd} projectId={projectId} onEdit={(file, line) => open(file, (p) => openFile(p, file, line))} onOpenPr={(url) => update((p) => openSide(p, "pr", url))} />
         )
       );
     case "ci":

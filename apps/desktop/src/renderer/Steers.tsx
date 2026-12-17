@@ -55,7 +55,7 @@ interface Box {
 }
 
 /** The chat's steers waiting, at its end: each × puts it back atop what's in the input box (`box`); each drags to another place. */
-export function useSteers(thread: Thread, messages: UIMessage[], box: Box): ReactNode {
+export function useSteers(thread: Thread, messages: UIMessage[], box: Box, saving: string | null): ReactNode {
   const steers = useMemo(() => waiting(thread.steers, messages), [thread.steers, messages]);
   const takeBack = async (steer: Steer) => {
     const back = await api.unsteer(thread.id, steer.id);
@@ -69,11 +69,13 @@ export function useSteers(thread: Thread, messages: UIMessage[], box: Box): Reac
   const ordered = (ids: string[]) => (t: Thread): Thread => (t.id === thread.id ? { ...t, steers: ids.flatMap((id) => t.steers?.filter((s) => s.id === id) ?? []) } : t);
   const move = (ids: string[]) =>
     void updateState(() => api.moveSteers(thread.id, ids), (s) => ({ ...s, threads: s.threads.map(ordered(ids)) })).catch((err: unknown) => showError("Couldn’t move the message", err));
-  return <Steers steers={steers} onTakeBack={(steer) => void takeBack(steer).catch((err: unknown) => showError("Couldn’t take the message back", err))} onMove={move} />;
+  return <Steers steers={steers} saving={saving} onTakeBack={(steer) => void takeBack(steer).catch((err: unknown) => showError("Couldn’t take the message back", err))} onMove={move} />;
 }
 
 interface SteersProps {
   steers: Steer[];
+  /** A steer shown before it is saved cannot be moved or taken back yet. */
+  saving: string | null;
   /** Its ×: taken back, to the input box. */
   onTakeBack: (steer: Steer) => void;
   /** Dragged to another place: the steers' IDs in their new order. */
@@ -81,7 +83,7 @@ interface SteersProps {
 }
 
 /** The steers waiting, in order, at the chat's end. */
-function Steers({ steers, onTakeBack, onMove }: SteersProps) {
+function Steers({ steers, saving, onTakeBack, onMove }: SteersProps) {
   const sensors = useSensors(useSensor(PointerSensor, DRAG));
   const ids = steers.map((s) => s.id);
   if (steers.length === 0) return null;
@@ -101,7 +103,7 @@ function Steers({ steers, onTakeBack, onMove }: SteersProps) {
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <div className="steers">
           {steers.map((steer) => (
-            <SteerRow key={steer.id} steer={steer} onTakeBack={() => onTakeBack(steer)} />
+            <SteerRow key={steer.id} steer={steer} saving={steer.id === saving} onTakeBack={() => onTakeBack(steer)} />
           ))}
         </div>
       </SortableContext>
@@ -110,13 +112,13 @@ function Steers({ steers, onTakeBack, onMove }: SteersProps) {
 }
 
 /** A steer as the message it'll be, dimmed, its × under it where a sent one's pencil is; dragged by itself. */
-function SteerRow({ steer, onTakeBack }: { steer: Steer; onTakeBack: () => void }) {
-  const { setNodeRef, transform, transition, listeners, isDragging } = useSortable({ id: steer.id });
+function SteerRow({ steer, saving, onTakeBack }: { steer: Steer; saving: boolean; onTakeBack: () => void }) {
+  const { setNodeRef, transform, transition, listeners, isDragging } = useSortable({ id: steer.id, disabled: saving });
   return (
     <div ref={setNodeRef} className={clsx("steer", isDragging && "moving")} style={{ transform: CSS.Translate.toString(transform), transition }} {...listeners}>
       {steer.files && !steer.text && <FileCards className="message-files" files={steer.files} />}
       <div className="message-row">
-        <button type="button" className="icon-button small steer-remove" aria-label="Remove" onClick={onTakeBack}>
+        <button type="button" className="icon-button small steer-remove" aria-label="Remove" disabled={saving} onClick={onTakeBack}>
           <X size={14} />
         </button>
         {steer.text && <MessageText title={null} text={steer.text} files={steer.files} />}

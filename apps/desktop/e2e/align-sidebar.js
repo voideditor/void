@@ -401,7 +401,7 @@ function newChat() {
       head: text(list.querySelector(".new-chat-agents-head")),
       items: [...list.querySelectorAll(".new-chat-agent")].map((b) => ({ box: box(b), icon: box(b.querySelector(".agent-icon")), label: text(b.querySelector(".label")) })),
       textLeft: textarea.getBoundingClientRect().left + parseFloat(getComputedStyle(textarea).paddingLeft),
-      options: text(document.querySelector(".new-chat .composer-more .pill-label")),
+      options: box(document.querySelector(".new-chat .composer-more svg")),
     }
   );
 }
@@ -707,7 +707,7 @@ function checkTips(theme, name, list) {
   check(list.length > 0 && off.length === 0, `${theme}: ${name}'s tooltip: whole pixels, its words in its middle`, off);
 }
 
-/** The new chat page's other agents' chats: logos on their words' lowercase letters, in line with the input box's text and pills. */
+/** The new chat page's other agents' chats: logos on their words' lowercase letters, in line with the input text and options icon. */
 function checkNewChat(theme, nc) {
   const off = nc
     ? [
@@ -716,7 +716,7 @@ function checkNewChat(theme, nc) {
         ...offBy([
           ["heading's left − logos'", nc.head.left, nc.items[0].icon.x],
           ["logos' left − the input box's text's", nc.items[0].icon.x, nc.textLeft],
-          ["logos' left − More options' left", nc.items[0].icon.x, nc.options.left],
+          ["logos' left − the options icon's left", nc.items[0].icon.x, nc.options.x],
         ]),
       ]
     : ["no chats to go on with"];

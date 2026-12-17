@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { FileUIPart } from "ai";
 import { moveTo } from "../shared/kanban";
-import { chatTitle, givenOf, namedAfter, savedFiles } from "../shared/newChat";
+import { chatTitle, givenOf, namedAfter, savedFiles, userMessage } from "../shared/newChat";
 import { itemIds } from "../shared/spec";
 import { isAside, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
 import { branchOf } from "./agent/agentTools";
@@ -15,7 +15,7 @@ import { store } from "./data";
 import { createWorktree, filesTree, git, hasCommit, worktreesOf } from "./git";
 import type { Handlers } from "./ipc";
 import { oneAtATime } from "./layout";
-import { branchName, userMessage } from "./messages";
+import { branchName } from "./messages";
 import { origin } from "./origin";
 import { deleteTask, noProject } from "./projects";
 import * as recurring from "./recurring";
@@ -87,7 +87,7 @@ async function saveChat(id: string, input: CreateThreadInput) {
     ...givenOf(input, project !== null, backlog),
     ...(await origin()),
     // By the ID the page shows it by, so it's the message it edits (UserBubble).
-    messages: [{ ...userMessage(text, files, now, []), id: messageId, ...(names.given !== "" && { title: names.given }) }],
+    messages: [{ ...userMessage({ id: messageId, typed: text, files, createdAt: now }, []), ...(names.given !== "" && { title: names.given }) }],
   };
   await store.saveThread(thread);
   return { thread, worktree, given: names.given, text, files, fresh, backlog };
@@ -138,11 +138,11 @@ export async function makeRecurring(r: Recurring): Promise<void> {
 }
 
 /** The user's message, saved in the chat: it, the spec's items before it, and the chat's mode. */
-async function send(threadId: string, value: string, attached: FileUIPart[] | undefined) {
+async function send(threadId: string, value: string, attached: FileUIPart[] | undefined, id: string) {
   const { text, files } = message(value, attached);
   const sent = await store.update(threadId, (thread) => {
     thread.updatedAt = Date.now();
-    const said = { message: userMessage(text, files, thread.updatedAt, thread.messages), items: itemIds(thread.messages), mode: thread.mode };
+    const said = { message: userMessage({ id, typed: text, files, createdAt: thread.updatedAt }, thread.messages), items: itemIds(thread.messages), mode: thread.mode };
     thread.messages.push(said.message);
     return said;
   });
@@ -305,8 +305,8 @@ export const threadHandlers = {
     await saving;
     return { state: await loadState(), threadId: id };
   },
-  sendMessage: async (threadId, value, attached) => {
-    const { withFiles } = await send(threadId, value, attached);
+  sendMessage: async (threadId, value, attached, given) => {
+    const { withFiles } = await send(threadId, value, attached, newId(given, "message"));
     // Written to, its task's not done any more: after, so nothing it sends waits on it.
     void written(threadId).then(stateChanged, () => {});
     track("message_sent", { mode: "chat", kind: "message", with_files: withFiles });
@@ -314,13 +314,14 @@ export const threadHandlers = {
   },
   // Spec mode: an item, or an action on one or a reply to it, as typed: the agent gets it between the reply's steps, or in a
   // reply of its own. A chat's message while its reply goes: one of its steers, till the reply takes it in.
-  sendSpec: async (threadId, value, attached) => {
-    if (await steered(threadId, value, attached)) {
+  sendSpec: async (threadId, value, attached, given) => {
+    const id = newId(given, "message");
+    if (await steered(threadId, value, attached, { id })) {
       void written(threadId).then(stateChanged, () => {});
       track("message_sent", { mode: "chat", kind: "message", with_files: attached.length > 0 });
       return loadState();
     }
-    const { message: sent, items, mode, withFiles } = await send(threadId, value, attached);
+    const { message: sent, items, mode, withFiles } = await send(threadId, value, attached, id);
     void written(threadId).then(stateChanged, () => {});
     // Its reply asked for first: the page has it going as it has the message (chat.ts's waiting reply).
     await specSent(threadId, sent);

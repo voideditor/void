@@ -1,5 +1,5 @@
 import { hashKey, QueryClient, queryOptions, replaceEqualDeep, skipToken, useMutation, useQuery, type QueryKey } from "@tanstack/react-query";
-import { useEffect, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useState } from "react";
+import { useEffect, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, ChatMode, ChatRole, Effort, PendingComment, RequestAnswer, Suggestion, Thread, WorktreeStatus } from "../shared/types";
 import { api, errorMessage, on } from "./api";
@@ -106,15 +106,64 @@ export const filesQuery = (cwd: string) => queryOptions({ queryKey: ["files", cw
 /** A pull request's page, as its tab shows it. */
 export const prQuery = (url: string, projectId: string | null) => queryOptions({ queryKey: ["pr", url], queryFn: () => api.getPullRequest(url, projectId), staleTime: 30_000 });
 /** A pull request read as what opens it is reached (pointed at, or by the keyboard). */
-export const readPr = (url: string, projectId: string | null) => void queryClient.prefetchQuery(prQuery(url, projectId));
+export const readPr = (url: string, projectId: string | null) => queryClient.ensureQueryData({ ...prQuery(url, projectId), revalidateIfStale: true });
+
 /**
- * `open` (its tab shown) once the pull request's read, as it mostly is by then (readPr): its page whole from its first frame,
- * never its spinner first; not waiting long for a slow read (it comes in after).
+ * Keep the choice in place until we can draw the whole result. A slow read marks only the item picked. Picking
+ * something else or dismissing its menu leaves the read in the cache without opening it later.
  */
-export function whenPrRead(url: string, projectId: string | null, open: () => void): void {
-  const query = prQuery(url, projectId);
-  if (queryClient.getQueryData(query.queryKey) !== undefined) return open();
-  void Promise.race([queryClient.ensureQueryData(query).catch(() => {}), new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(open));
+export function useReadChoice() {
+  const [loading, setLoading] = useState<string | null>(null);
+  const current = useRef<number | null>(null);
+  const cancel = () => {
+    if (current.current === null) return;
+    window.clearTimeout(current.current);
+    current.current = null;
+    setLoading(null);
+  };
+  useLayoutEffect(() => () => {
+    if (current.current !== null) window.clearTimeout(current.current);
+    current.current = null;
+  }, []);
+  const pick = (key: string, reading: Promise<unknown>, open: () => void) => {
+    cancel();
+    const timer = window.setTimeout(() => setLoading(key), 400);
+    current.current = timer;
+    void reading.then(
+      () => {
+        if (current.current !== timer) return;
+        flushSync(() => {
+          cancel();
+          open();
+        });
+      },
+      (err: unknown) => {
+        if (current.current !== timer) return;
+        cancel();
+        report(err);
+      },
+    );
+  };
+  return { loading, pick, cancel };
+}
+
+/** A menu closes in the same frame as the chosen page appears. */
+export function useReadMenu() {
+  const [open, setOpen] = useState(false);
+  const choice = useReadChoice();
+  const onOpenChange = (next: boolean) => {
+    choice.cancel();
+    setOpen(next);
+  };
+  const entry = (key: string, read: () => Promise<unknown>, show: () => void) => ({
+    keep: true,
+    read: () => void read().catch(() => {}),
+    run: () => choice.pick(key, read(), () => {
+      setOpen(false);
+      show();
+    }),
+  });
+  return { menu: { open, onOpenChange }, entry, loading: choice.loading };
 }
 
 /**

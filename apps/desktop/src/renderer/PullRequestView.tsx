@@ -15,7 +15,7 @@ import type { PrPart } from "./sideTabs";
 import { ago } from "./time";
 import { Markdown } from "./Markdown";
 import { PullRequestIcon, pullRequestState } from "./PullRequestIcon";
-import { prQuery, readPr, usePendingComments, useSubmitReview, whenPrRead } from "./queries";
+import { prQuery, readPr, usePendingComments, useReadChoice, useSubmitReview } from "./queries";
 import { Tip } from "./Tip";
 import "./PullRequestView.css";
 
@@ -44,19 +44,23 @@ export function PullRequestView({ url, part, projectId, onChoose, onPart }: Pull
 /** The project's newest pull requests (none without a project), as the PR tab lists them: read before it's drawn (Panes.tsx). */
 export const prsQuery = (projectId: string | null) => queryOptions({ queryKey: ["prs", projectId], queryFn: () => (projectId === null ? [] : api.listPullRequests(projectId)) });
 
-
 /** A pull request by its number or URL, or one of the project's newest. */
 function ChoosePullRequest({ projectId, onChoose }: { projectId: string | null; onChoose: (url: string) => void }) {
   const client = useQueryClient();
   const prs = useQuery({ ...prsQuery(projectId), enabled: projectId !== null }).data;
   const [ref, setRef] = useState("");
-  const open = useMutation({
-    mutationFn: () => api.getPullRequest(ref, projectId),
-    onSuccess: (pr) => {
-      client.setQueryData(["pr", pr.url], pr);
-      onChoose(pr.url);
-    },
-  });
+  const choice = useReadChoice();
+  const prefetch = (url: string) => void readPr(url, projectId).catch(() => {});
+  const open = useMutation({ mutationFn: () => api.getPullRequest(ref, projectId) });
+  // A new choice supersedes both a typed lookup and a list pick, even if the first one finishes last.
+  const cancel = () => {
+    open.reset();
+    choice.cancel();
+  };
+  const choose = (pr: PullRequestDetails) => {
+    client.setQueryData(["pr", pr.url], pr);
+    onChoose(pr.url);
+  };
   useErrorPopup(open.error, "Couldn’t open that pull request");
   return (
     <div className="pr-choose">
@@ -64,18 +68,30 @@ function ChoosePullRequest({ projectId, onChoose }: { projectId: string | null; 
         className="pr-choose-form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (ref.trim()) open.mutate();
+          choice.cancel();
+          if (ref.trim() && !open.isPending) open.mutate(undefined, { onSuccess: choose });
         }}
       >
-        <input className="pr-choose-input" aria-label="Pull request" placeholder="PR number or URL" value={ref} spellCheck={false} autoFocus onChange={(e) => setRef(e.target.value)} />
+        <input className="pr-choose-input" aria-label="Pull request" placeholder="PR number or URL" value={ref} spellCheck={false} autoFocus onChange={(e) => { cancel(); setRef(e.target.value); }} />
         <button type="submit" className="button" disabled={!ref.trim() || open.isPending}>Open</button>
       </form>
       {!!prs?.length && (
         <ul className="pr-list" aria-label="Pull requests">
           {prs.map((pr) => (
             <li key={pr.url}>
-              <button type="button" className="pr-list-item" onPointerEnter={() => readPr(pr.url, projectId)} onFocus={() => readPr(pr.url, projectId)} onClick={() => whenPrRead(pr.url, projectId, () => onChoose(pr.url))}>
-                <PullRequestIcon pr={pr} />
+              <button
+                type="button"
+                className="pr-list-item"
+                onPointerEnter={() => prefetch(pr.url)}
+                onFocus={() => prefetch(pr.url)}
+                // Keep the input's focus border until the page replaces it.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  open.reset();
+                  choice.pick(pr.url, readPr(pr.url, projectId), () => onChoose(pr.url));
+                }}
+              >
+                {choice.loading === pr.url ? <LoaderCircle size={14} className="spin" aria-label="Loading" /> : <PullRequestIcon pr={pr} />}
                 <span className="pr-list-title">{pr.title}</span>
                 <span className="pr-list-number">#{pr.number}</span>
               </button>
@@ -94,7 +110,7 @@ function PullRequestPage({ url, part, projectId, onPart }: Omit<PullRequestViewP
   const files = useMemo(() => diffFiles(diff), [diff]);
   const parts = useDrawn(part);
   useErrorPopup(error, "Couldn’t load the pull request", () => void refetch());
-  if (!pr) return error ? null : <LoaderCircle size={16} className="spin pr-loading" />;
+  if (!pr) return error ? null : <div className="page-loading" role="status" aria-label="Reading pull request"><LoaderCircle size={14} className="spin" /></div>;
   const { state, label } = pullRequestState(pr);
   return (
     <div className="pr">

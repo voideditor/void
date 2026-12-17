@@ -29,7 +29,7 @@ export type SideTab = { key: string } & (
 
 /**
  * The kinds of tab kept drawn as they were left once shown (docs/design.md, As it was left): Changes, Files, PR, CI and
- * Background. A terminal and a browser tab keep themselves (their shell, their page), a side chat is kept as chats are, and a
+ * Running. A terminal and a browser tab keep themselves (their shell, their page), a side chat is kept as chats are, and a
  * new tab has nothing to keep.
  */
 const KEPT = ["changes", "files", "pr", "ci", "running"] as const;

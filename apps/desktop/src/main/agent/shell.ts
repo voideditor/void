@@ -35,7 +35,7 @@ function given<T extends { id: string; running: boolean }>(status: T): T {
   return status;
 }
 
-/** Following and stopping what works on in the background (the Background tab's): commands and background agents alike. */
+/** Following and stopping what works on in the background (the Running tab's): commands and background agents alike. */
 export function taskTools(ctx: ToolContext) {
   return {
     check_background: tool({

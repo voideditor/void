@@ -215,7 +215,7 @@ async function run(app, page) {
   if ((await page.locator(".side-body .side-new").count()) === 0) await page.click('.side-tabs button[aria-label="New tab"]');
   await page.locator(".side-body .side-new-option").first().waitFor();
   const choices = await page.locator(".side-body .side-new-option .label").allInnerTexts();
-  check(same(choices, ["Side Chat", "Background", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]), "the column's New tab: no Board among its choices", choices);
+  check(same(choices, ["Side Chat", "Running", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]), "the column's New tab: no Board among its choices", choices);
 
   // ---- left hidden, as wide as it was dragged: so after a restart
   await button.click();

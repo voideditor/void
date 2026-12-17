@@ -152,7 +152,7 @@ export interface Message {
   edit?: { previous: Message[]; files?: string };
   /** The user's, sent while its chat's reply went: a steer, taken in, or sent as the reply ended (Steer). */
   steered?: true;
-  /** Sent by the app (a review round, what reviewers found, the Swarm Manager's words to a reviewer), not typed by the user. */
+  /** Sent by the app (what a review round found, a recurring task's words again), not typed by the user. */
   app?: true;
   createdAt: number;
 }
@@ -359,7 +359,7 @@ export interface Thread {
   readOnly?: true;
   /** A background agent's: the call that started it, whose line in its parent's reply opens its page. */
   startCall?: string;
-  /** A background agent its parent's turn waited on (wait): a call in its parent's reply, no card on its Background tab's list. */
+  /** A background agent its parent's turn waited on (wait): a call in its parent's reply, no card on its Running tab's list. */
   waited?: true;
   /** Its conversation in the coding agent its replies last came from (Claude Code, Codex, an ACP agent), which the next goes on with. */
   agentSession?: { agent: string; id: string };
@@ -367,22 +367,9 @@ export interface Thread {
   role?: Role;
   /** A side chat's (role "side"): the chat it was made beside, whose column it's a tab of and whose worktree it works in. */
   sideOf?: string;
-  /** A reviewer's last verdict: reviewing, passed or failed (what it found, in a line; for a fail, in full), or none given. */
+  /** A PR review chat's verdict, as finish_review gives it, till its run has it (main/prReviews.ts). */
   review?: Review;
-  /** A reviewer that runs on every pull request (in the cloud), not here: its bot there (cloud.ts). */
-  cloudBot?: string;
-  /** A reviewer's: when it reviews (ReviewWhen); unset, once its task's other agents finish. */
-  reviewWhen?: "pr";
-  /** A task's first chat, while a review's going: the reviewers in it (only their verdicts count), and the commit its pull request's reviewers last had. */
-  reviewingWith?: string[];
-  prReviewedHead?: string;
-  /** A reviewer saved to its project's repo, as one of every swarm's there: that one (RepoReviewer). */
-  repoReviewer?: string;
-  /** A task's first chat: a review going, the work it was given last (a hash), and its rounds since the user last wrote. */
-  reviewing?: boolean;
-  reviewedWork?: string;
-  reviewRound?: number;
-  /** A PR reviewer's review chat (main/prReviews.ts): its run (ReviewRun's id). Never in the state's threads: its run's page shows it (the Background tab's, a bot's Runs'). */
+  /** A PR reviewer's review chat (main/prReviews.ts): its run (ReviewRun's id). Never in the state's threads: its run's page shows it (the Running tab's, a bot's Runs'). */
   reviewRun?: string;
   messages: Message[];
   /** What the user sent while its reply went, in order, not taken in yet (Steer). */
@@ -427,21 +414,19 @@ export interface Recurring extends Schedule {
 }
 
 /**
- * A chat's part in its task (Thread.role): an agent (a plain chat, on a branch of the task's, no spec); a reviewer (it only
- * reads, and reviews the task's work from its instructions once its other chats finish: main/reviewers.ts); a side chat (a
- * plain chat in the column beside another, `sideOf`, in its worktree: no agent, no tab or row of its own); a background agent
- * (a chat with no tab, its parent's helper: its card in its parent's Background tab, never among the state's chats).
+ * A chat's part in its task (Thread.role): an agent (a plain chat, on a branch of the task's); a side chat (a plain chat in
+ * the column beside another, `sideOf`, in its worktree: no agent, no tab or row of its own); a background agent (a chat with
+ * no tab, its parent's helper: its card in its parent's Running tab, never among the state's chats); a reviewer, a task's
+ * reviewer agent from while tasks had those (its project's PR reviewers are its reviewers now), kept as it was but never
+ * shown (isHiddenChat).
  */
 export type Role = "agent" | "reviewer" | "side" | "background";
 
 /** Who stopped an agent's turn: you (its Stop, its card's), its parent (stop_agent, kill_agent), or the app quitting. */
 export type StopBy = "you" | "parent" | "quit";
 
-/** Kept out of the state's chats: a PR review's (its task's Background tab shows it). */
-export const isHiddenChat = (thread: Pick<Thread, "reviewRun">): boolean => !!thread.reviewRun;
-
-/** Has a spec file in chat mode: only a reviewer, its instructions. A task's chat is plain messages, its first what it was asked. */
-export const hasSpec = (thread: Pick<Thread, "role">): boolean => thread.role === "reviewer";
+/** Kept out of the state's chats: a PR review's (its task's Running tab shows it), or a reviewer agent's from before (Role). */
+export const isHiddenChat = (thread: Pick<Thread, "reviewRun" | "role">): boolean => !!thread.reviewRun || thread.role === "reviewer";
 
 /** Kept aside from its task's chats: a side chat (a tab of another's column), or a background agent's (its parent's helper). */
 export const isAside = (thread: Pick<Thread, "role">): boolean => thread.role === "side" || thread.role === "background";
@@ -461,25 +446,17 @@ export interface RepoReviewer {
   instructions: string;
   runs: { kind: "local" } | { kind: "pr"; bot: string };
   /**
-   * One saved from a task's reviewers (its tab's Save to project): one of every task's reviewers in its project, reviewing
-   * when it says. None: a PR reviewer, reviewing every commit, in a worktree of its own (prReviews.ts).
+   * One saved from a task's reviewer agent (its Save to project, while tasks had those), when that reviewed: kept as it was,
+   * but never run (main/repoReviewers.ts localOf) nor shown (state.ts). None: a PR reviewer, reviewing every commit.
    */
-  when?: ReviewWhen;
-  /** The task's reviewer it was saved from: taken off the project, that one stays its task's, whether it ever ran or not. */
-  from?: string;
+  when?: "done" | "pr";
   /** Its priority, as a task's (its row's ⋯, on the board); none, none. */
   priority?: Priority;
-  /** The model its reviews reply with (its chat's, as saved); none, its task's. */
+  /** The model its reviews reply with; none, its task's. */
   model?: string;
 }
 
-/**
- * When a task's reviewer reviews its work (docs/design.md, A task): once its other agents finish (`done`), or once its pull
- * request's open and again on each new commit (`pr`).
- */
-export type ReviewWhen = "done" | "pr";
-
-/** A reviewer's verdict (Thread.review, ReviewRun.review); a PR review's, canceled too, once a newer commit made it stale. */
+/** A PR reviewer's verdict (Thread.review, ReviewRun.review): canceled too, once a newer commit made it stale. */
 export type Review = { state: "running" | "none" | "canceled" } | { state: "passed"; summary: string } | { state: "failed"; summary: string; critique?: string };
 
 
@@ -560,7 +537,7 @@ export interface AppState {
   remoteTasks: RemoteTask[];
   /** The projects' recurring tasks. */
   recurring: Recurring[];
-  /** The projects' reviewers saved to their repos. */
+  /** The projects' PR reviewers that run here. */
   repoReviewers: RepoReviewer[];
   /** The projects' PR reviewers' reviews of their tasks' commits, oldest first. */
   reviewRuns: ReviewRun[];
@@ -713,8 +690,8 @@ export interface AiSettings {
   startInSpec: Record<ChatRole, boolean>;
 }
 
-/** Who a new chat is, for the mode it starts in: a task's own (its Swarm Manager), one of its agents, one of its reviewers. */
-export type ChatRole = "manager" | "agent" | "reviewer";
+/** Who a new chat is, for the mode it starts in: a task's own (its Swarm Manager), or one of its agents. */
+export type ChatRole = "manager" | "agent";
 
 /** Something a plugin's server needs given before it's added: a key, or part of its address or command. */
 export interface PluginInput {

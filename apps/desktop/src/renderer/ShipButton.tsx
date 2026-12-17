@@ -183,12 +183,8 @@ function ShootingStars({ landed }: { landed: () => void }) {
   );
 }
 
-/** Someone for Review to ask: its project's reviewers that review here, or the task's own reviewer agents. */
-function reviewersFor(state: AppState | undefined, projectId: string, worktree: string, pr: boolean): boolean {
-  if (!state) return false;
-  const bots = state.repoReviewers.some((r) => r.projectId === projectId && !r.when && r.runs.kind === "local");
-  return bots || state.threads.some((t) => t.role === "reviewer" && !t.cloudBot && !t.archivedAt && t.worktreePath === worktree && (pr || t.reviewWhen !== "pr"));
-}
+/** Someone for Review to ask: its project's PR reviewers that review here (the state has only those). */
+const reviewersFor = (state: AppState | undefined, projectId: string): boolean => !!state?.repoReviewers.some((r) => r.projectId === projectId);
 
 /**
  * Over the task's input box, centered (docs/design.md, Ship button): for the mode picked, while its agents work (or with
@@ -204,7 +200,7 @@ export function ShipButton({ projectId, tab, ship, actions }: { projectId: strin
   const held = useContext(ShipHeld);
   // Where its pull request goes: its project's Merge into.
   const base = state?.projects.find((p) => p.id === projectId)?.defaultBranch ?? null;
-  const reviewers = reviewersFor(state, projectId, tab.worktree, statuses?.[tab.worktree]?.merge === "pr-open");
+  const reviewers = reviewersFor(state, projectId);
   const own = tab.agent === null;
   const idle = tab.idle && !held;
   const shipWork = workOf(statuses, tab.worktree, tab.paths, reviewers);
@@ -222,8 +218,8 @@ export function ShipButton({ projectId, tab, ship, actions }: { projectId: strin
 }
 
 /**
- * The mode's tag alone, on the input box of a task's tab with no work of its own to ship: a reviewer's, an agent's whose
- * worktree isn't made yet, a task not started (Backlog's). Its menu there all the same.
+ * The mode's tag alone, on the input box of a task's tab with no work of its own to ship: an agent's whose worktree isn't
+ * made yet, a task not started (Backlog's). Its menu there all the same.
  */
 export const ShipTag = ({ ship }: { ship: ShipState }) => <ShipFace ship={ship} view={tagOf(ship.mode)} />;
 

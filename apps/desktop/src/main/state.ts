@@ -1,7 +1,7 @@
 import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import type { FileUIPart } from "ai";
-import type { AppState, Message, Project, Thread, WorkItem, Worktree } from "../shared/types";
+import { isHiddenChat, type AppState, type Message, type Project, type Thread, type WorkItem, type Worktree } from "../shared/types";
 import { backgroundWork, owing } from "./agent/agents";
 import { defaultChatMode, interrupt, isGoing, replyingThreads, replyStarts, replyTo, specSent } from "./ai";
 import { runningSubagents } from "./backgroundChats";
@@ -25,7 +25,7 @@ import type { Layout, StoredProject } from "./store";
 import { stopTasksOf, workOf } from "./tasks";
 import { listedIn, teamProjects, type Listed } from "./teamProjects";
 
-/** Each chat's background commands and background agents, its commands first, as its Background tab lists them. */
+/** Each chat's background commands and background agents, its commands first, as its Running tab lists them. */
 function withBackground(commands: Record<string, WorkItem[]>, agents: Record<string, WorkItem[]>): Record<string, WorkItem[]> {
   const work = { ...commands };
   for (const [chat, items] of Object.entries(agents)) work[chat] = [...(work[chat] ?? []), ...items];
@@ -51,7 +51,7 @@ async function projectWorktrees(project: StoredProject, threads: Thread[], layou
     else w.path = from;
     away.add(w.path);
   }
-  const chats = threads.filter((t) => t.projectId === project.id && !t.reviewRun);
+  const chats = threads.filter((t) => t.projectId === project.id && !isHiddenChat(t));
   for (const t of chats) {
     if (t.worktreePath !== null && !worktrees.some((w) => w.path === t.worktreePath)) worktrees.push({ path: t.worktreePath, label: t.worktreeLabel, branch: null, isMain: false });
   }
@@ -131,8 +131,9 @@ export function loadState(): Promise<AppState> {
     const known = new Set([...shown, ...teamProjects().map((r) => r.id)]);
     layout.projects = inPlaces(placed.filter((id) => known.has(id)), ordered.order);
     const own = await ownWorktrees();
-    // A PR review's chat shows only on its run's page (Running, a bot's Runs); a background agent's, on its card's page (its parent's Background tab).
-    const threads = allThreads.filter((t) => (t.projectId === null || shown.has(t.projectId)) && !t.reviewRun && t.role !== "background").sort((a, b) => a.createdAt - b.createdAt);
+    // A PR review's chat shows only on its run's page (Running, a bot's Runs); a background agent's, on its card's page (its
+    // parent's Running tab); a reviewer agent's from before, nowhere.
+    const threads = allThreads.filter((t) => (t.projectId === null || shown.has(t.projectId)) && !isHiddenChat(t) && t.role !== "background").sort((a, b) => a.createdAt - b.createdAt);
     const projects = await Promise.all(ordered.items.map((l) => shownProject(l, threads, layout, own)));
     if (JSON.stringify([layout.projects, layout.worktrees]) !== before) await store.saveLayout(layout);
     const [recurrings, reviewers, runs, ship, background] = await Promise.all([recurring.list(), repoReviewers.list(), reviewRuns.list(), shipState(), backgroundWork(store)]);
@@ -149,8 +150,9 @@ export function loadState(): Promise<AppState> {
       cloud: cloudState(),
       remoteTasks: remoteTasks(),
       recurring: inShown(recurrings),
-      // Those that ran in the cloud (made before it was off) are kept, but out of the app for now: it shows its own.
-      repoReviewers: inShown(reviewers.filter((r) => r.runs.kind === "local")),
+      // Those that ran in the cloud (made before it was off) are kept, but out of the app for now: it shows its own. So are
+      // those saved from a task's reviewer agent, from while tasks had those (`when`).
+      repoReviewers: inShown(reviewers.filter((r) => r.runs.kind === "local" && !r.when)),
       reviewRuns: inShown(runs),
       ship,
     });
@@ -212,7 +214,7 @@ export async function say(threadId: string, text: string): Promise<void> {
   const sent = await store
     .update(threadId, (thread) => {
       const now = Date.now();
-      // The app's words, not the user's: no reviewer's memory (repoReviewers.ts).
+      // The app's words, not the user's (Message.app).
       const message: Message = { ...userMessage(text, [], now, thread.messages), app: true };
       thread.messages.push(message);
       thread.updatedAt = now;

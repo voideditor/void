@@ -171,17 +171,17 @@ function prPlaceOf({ atPlace, task, state }: ShellModel): PrPlace | null {
 
 /**
  * The tab shown, for its green button (ShipButton): the Swarm Manager's (the task's worktree, its changes and every agent's
- * branch's), or an agent's (its own worktree, its name as its tab says it); none for a reviewer's, or an agent with no
- * worktree (the mode's tag alone: ShipTag).
+ * branch's), or an agent's (its own worktree, its name as its tab says it); none for an agent with no worktree (the mode's
+ * tag alone: ShipTag).
  */
 function prTabOf(shell: ShellModel, place: PrPlace | null): PrTab | null {
   if (!place) return null;
   const { shownAgent } = headerOf(shell);
   if (!shownAgent) return { key: place.task, worktree: place.task, paths: [place.task, ...place.branches.map((b) => b.path)], task: place.task, agent: null, idle: place.done };
   const worktree = shownAgent.branch?.path ?? shownAgent.chat.worktreePath;
-  if (shownAgent.chat.role === "reviewer" || !worktree) return null;
+  if (!worktree) return null;
   const { id } = shownAgent.chat;
-  const agents = (shell.agentChats ?? []).filter((a) => a.chat.role !== "reviewer");
+  const agents = shell.agentChats ?? [];
   const idle = !shell.state.replying.includes(id) && !shell.state.requests.some((r) => r.threadId === id);
   return { key: id, worktree, paths: [worktree], task: place.task, agent: `Agent ${agents.indexOf(shownAgent) + 1}`, idle };
 }
@@ -191,7 +191,7 @@ const unstarted = ({ thread, state }: ShellModel): boolean => thread?.unassigned
 
 /**
  * The tab shown's green button, over the input box of a task in a repository (ShipButton), in its branches too; a tab with
- * no work of its own to ship (a reviewer's, an agent's whose worktree isn't made yet, a task not started), the mode's tag on
+ * no work of its own to ship (an agent's whose worktree isn't made yet, a task not started), the mode's tag on
  * its box all the same (ShipTag). Never over a board's box.
  */
 function shipSuggestion(shell: ShellModel, actions: ShellActions) {
@@ -352,7 +352,6 @@ function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel
   );
 }
 
-/** In a repository, a task's agents: a tab each (Agent 1, 2…), then its reviewers' (docs/design.md, A task). */
 /** A task's tab's lines before its branch's are read: none, its slot kept from the first frame (TabItem). */
 /** The header's chat (over a task with one of its agents shown, the task's own: its Swarm Manager), and the mode it shows. */
 function headerOf({ thread, taskRoot, agentChats, agentThread, aiSettings }: ShellModel) {

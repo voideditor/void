@@ -24,7 +24,6 @@ import { useStableCallbacks } from "./queries";
 import { RanOut, useResume } from "./Resume";
 import { RightClickMenus } from "./RightClickMenu";
 import { Running, useWorkLinks } from "./Running";
-import { ReviewerBar } from "./ReviewerBar";
 import { ShipHeld } from "./shipView";
 import { SpecView, Working } from "./SpecView";
 import { useSteers, withSent } from "./Steers";
@@ -136,8 +135,6 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
     <WorkLinks.Provider value={links}>
       <EditingContext.Provider value={editing}>
         <div className="thread" data-chat={thread.id}>
-          {/* A reviewer's bar, under its tabs: over its chat, in either view, never scrolled away. */}
-          <ReviewerBar thread={thread} />
           {drawn.has("legacy") && <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}><ChatLog {...log} /></ChatPane>}
           {drawn.has("spec") && (
             <ChatPane scroll={specScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={!spec}>

@@ -10,7 +10,7 @@ import type { ProviderModel } from "./connections";
  * The model for checks (`--mock-ai`): it streams Markdown quoting the message, word by word. "/tool <name> <json>" calls that
  * tool, then reports its result (several "/tool" lines call each in turn); "fail", "fail long", "/fail once" (last) and
  * "/overflow" fail as a provider can, "fail signed out" as a coding agent signed out does; its commands answer in words. A
- * review gives its verdict (toolAnswer). A chat that says "(slow compaction)" takes 2 s to summarize, long enough to see it
+ * PR review gives its verdict (toolAnswer). A chat that says "(slow compaction)" takes 2 s to summarize, long enough to see it
  * written (Compacting). A message that says "(quiet)" is answered "Noted.", not quoted (a long one would take minutes, word
  * by word).
  */
@@ -111,11 +111,11 @@ function commandAnswer(option: ModelOption, { call, said, asked, compacted }: { 
 /** A review's verdict on what it read: it fails work that says "do not ship". */
 const verdictOn = (read: string) => (read.includes("do not ship") ? { verdict: "fail", summary: "It says do not ship", critique: "Take out what says do not ship." } : { verdict: "pass", summary: "It does what the spec asks" });
 
-/** The turn's next "/tool" call; or, a reviewer's round, its verdict on the work it's given; a PR review's (prReviewAnswer). */
+/** The turn's next "/tool" call; or, a PR review's (prReviewAnswer). */
 function toolAnswer(asked: string, turn: Prompt): Answer | null {
   const results = turn.filter((m) => m.role === "tool");
-  if (asked.includes("End with finish_review.") && asked.includes("commit_diff shows its changes.")) return prReviewAnswer(results);
-  const calls = (asked.includes("End with finish_review.") ? `/tool finish_review ${JSON.stringify(verdictOn(asked))}` : asked).trim().split(/\n(?=\/tool\s)/).map((line) => /^\/tool\s+([\w-]+)\s*([\s\S]*)$/.exec(line));
+  if (asked.includes("End with finish_review.")) return prReviewAnswer(results);
+  const calls = asked.trim().split(/\n(?=\/tool\s)/).map((line) => /^\/tool\s+([\w-]+)\s*([\s\S]*)$/.exec(line));
   const call = calls[0] ? calls[results.length] : null;
   if (!call) return null;
   const [, tool = "", input = ""] = call;

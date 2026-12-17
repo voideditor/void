@@ -109,7 +109,7 @@ thread(randomUUID(), WT2, "fix-totals", "Round to cents", { createdAt: at + 5 })
 // A chat in no project, from before every chat was a project's: No project's row, and its Kanban.
 thread(randomUUID(), null, null, "Plan the launch", { projectId: null });
 // Shop's PR reviewers (its board's Bots, each opening a bot's page), three made for it; and their
-// reviews of the checkout's commit (its Background tab; a bot's Runs): two passed it, Code quality failed it; each its chat (told
+// reviews of the checkout's commit (its Running tab; a bot's Runs): two passed it, Code quality failed it; each its chat (told
 // the commit and its files, it read the changes), kept out of the app's chats, its worktree gone once it was done. Before
 // them, UI quality's of the checkout's first try, canceled as the commit came; and Code quality passed the totals' earlier
 // (commits since rebased away, so nothing's reviewed again while the tour runs).
@@ -505,7 +505,7 @@ async function teamScreens() {
     await page.locator(".bot-page .message").waitFor();
     await page.mouse.move(0, 400);
     await shot("bot");
-    // Its Runs, as the Background tab lists them; one opened in its Transcript beside them: what it found, then its review chat.
+    // Its Runs, as the Running tab lists them; one opened in its Transcript beside them: what it found, then its review chat.
     await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
     await page.locator(".bot-page .running-card").first().waitFor();
     await page.mouse.move(0, 400);
@@ -519,7 +519,7 @@ async function teamScreens() {
     await page.locator(".bot-page .bot-main .message").waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-run-instructions");
-    // Go to its task: its page, the run open in its column's Background tab. Then that column as the task first opens it
+    // Go to its task: its page, the run open in its column's Running tab. Then that column as the task first opens it
     // (Changes alone), for the screens after.
     await page.locator(".bot-page .bot-transcript .go-to").click();
     await page.locator(".side-body .running-item .run-view .message").first().waitFor();
@@ -527,7 +527,7 @@ async function teamScreens() {
     await shot("bot-run-task");
     await page.click('.side-tabs button[aria-label="New tab"]');
     await page.locator(".side-body .side-new-option", { hasText: "Changes" }).click();
-    // Changes, chosen, shows once its diff is read: then Background closed.
+    // Changes, chosen, shows once its diff is read: then Running closed.
     await page.locator('.side .side-tab.selected[data-side-tab="changes"]').waitFor();
     await page.locator('.side-tab[data-side-tab="running"] .side-tab-close').click();
   }

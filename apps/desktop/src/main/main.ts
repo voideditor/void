@@ -6,7 +6,7 @@ import { WIDGET_SCHEME } from "../shared/widget";
 import { firstRun, registerAccount, registerSetup } from "./account";
 import { afterRestart, agentTurnEnded, backgroundLog, stopBackground } from "./agent/agents";
 import { terminalRan } from "./agent/reports";
-import { liveReply, onReplyEnded, registerAiIpc, replyFailed, replyingThreads } from "./ai";
+import { liveReply, onReplyEnded, registerAiIpc, replyingThreads } from "./ai";
 import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytics";
 import { appearance, windowBackground } from "./appearance";
 import { forgetBackgroundWorktrees } from "./backgroundWorktrees";
@@ -26,14 +26,13 @@ import { onVerdict, prReviewEnded, prReviewHandlers, startPrReviews } from "./pr
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import * as recurring from "./recurring";
 import { dropOldDefaults } from "./repoReviewers";
-import { registerReviews } from "./reviewers";
 import { reviewEnded, replyEnded as shipReplyEnded, shipHandlers, watchRounds } from "./ship";
 import { reviewRunHandlers } from "./reviewRuns";
 import { reviewHandlers } from "./reviews";
 import { stopLeftovers } from "./runaway";
 import { handleShortcuts } from "./shortcuts";
 import { skillHandlers } from "./skills";
-import { liveProject, say, stateChanged } from "./state";
+import { liveProject, stateChanged } from "./state";
 import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
 import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
 import { finished } from "./taskLife";
@@ -91,12 +90,11 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   const ai = await registerAiIpc(store, changed);
   // Its background agents' chats known, and turns a quit cut off told of (agent/agents.ts), before any reply starts.
   await afterRestart(store).catch((err: unknown) => console.error("Agents cut off by the last quit couldn't be told of:", err));
-  registerReviews({ say, replying: replyingThreads, failed: replyFailed });
   onReplyEnded((threadId, outcome) => {
     void finished(threadId).then(stateChanged);
     void prReviewEnded(threadId).catch((err: unknown) => console.error("A PR review failed:", err));
-    // What ships its task (ship.ts): its turn over, its step asked done and its next taken, as its mode says; a reviewer's
-    // reply ended, its Review's round over once every one's in, what failed sent back to its swarm (reviewLoop.ts).
+    // What ships its task (ship.ts): its turn over, its step asked done and its next taken, as its mode says (its Review's
+    // round over once every reviewer's verdict is in, what failed sent back to its swarm: reviewLoop.ts).
     void shipReplyEnded(threadId).then(changed, (err: unknown) => console.error("Shipping a task failed:", err));
     // The agents' reports held for it as it replied, and its own to its parent, if it has one (agent/reports.ts, agent/agents.ts).
     void agentTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));

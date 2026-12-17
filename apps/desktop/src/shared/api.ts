@@ -2,7 +2,6 @@ import type { FileUIPart, UIMessageChunk } from "ai";
 import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, ChatRole, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, Skill, SkillId, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { WorkState } from "./kanban";
 import type { ShipMode, ShipSettings, TakenStep } from "./ship";
-import type { ReviewWhen } from "./types";
 import type { WorktreeMode } from "./worktreeMode";
 
 /**
@@ -96,16 +95,12 @@ export interface Api {
   addRepoReviewer: (reviewer: { projectId: string; name: string; instructions: string; runs: "local" | "pr" }) => Promise<AppState>;
   /** What it checks, its page's Instructions (a document, markdown), changed as it's written. */
   setRepoReviewerInstructions: (id: string, instructions: string) => Promise<AppState>;
-  /** Its reviews stay its tasks' (their Background tabs). */
+  /** Its reviews stay its tasks' (their Running tabs). */
   deleteRepoReviewer: (id: string) => Promise<AppState>;
   /** Its name, as its row's Rename on the board leaves it (trimmed; empty, as it was). */
   renameRepoReviewer: (id: string, name: string) => Promise<AppState>;
   /** Its priority, as a task's is set (null, none). */
   setRepoReviewerPriority: (id: string, priority: Priority | null) => Promise<AppState>;
-  /** A task's reviewer saved to its project (every task's there, as it reviews), or saved again: its memories too, never its chat. */
-  saveReviewer: (threadId: string) => Promise<AppState>;
-  /** When a task's reviewer reviews (its saved one's, and every copy's, too). */
-  setReviewerWhen: (threadId: string, when: ReviewWhen) => Promise<AppState>;
   /** A PR reviewer's review's chat, by its run, only to read (its run's page). */
   reviewChat: (runId: string) => Promise<Message[]>;
   /** Whether a PR review is canceled once its branch has a newer commit than the one it reviews (Settings › Toggles): on at first. */
@@ -175,7 +170,7 @@ export interface Api {
   /** Turns a model's fast mode on or off (`ModelOption.fast`). */
   setFast: (model: string, on: boolean) => Promise<AiSettings>;
   setChatMode: (mode: ChatMode) => Promise<AiSettings>;
-  /** Whether new chats of `role` (Swarm Managers, agents or reviewers) start in Spec mode. */
+  /** Whether new chats of `role` (Swarm Managers or agents) start in Spec mode. */
   setStartInSpec: (role: ChatRole, on: boolean) => Promise<AiSettings>;
   /**
    * Spec mode: an item, more text on one, or an action ("[text 3] …", "[revoke 3]", "[done 3]"); the agent gets it as soon as it

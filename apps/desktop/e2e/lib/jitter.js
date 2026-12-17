@@ -166,7 +166,7 @@ async function sweep(part, names, only = []) {
       await boardPanel(true);
     }, [() => !!document.querySelector(".board-pane .task-row[data-current]") && !document.querySelector(".side") && !document.querySelector(".page.settings"), null], [".board-pane", ".sidebar .board-toggle"], { group: "the boards" }),
     // The column beside the chat, each kind of tab.
-    ...[["new", "New tab"], ["changes", "Changes"], ["files", "Files"], ["terminal", "Terminal"], ["browser", "Browser"], ["pr", "PR"], ["ci", "CI"], ["chat", "Side Chat"], ["running", "Background"]].map(([kind, choice]) =>
+    ...[["new", "New tab"], ["changes", "Changes"], ["files", "Files"], ["terminal", "Terminal"], ["browser", "Browser"], ["pr", "PR"], ["ci", "CI"], ["chat", "Side Chat"], ["running", "Running"]].map(([kind, choice]) =>
       screen(`side: ${choice}`, () => sideTab(kind, choice), onTask("Add the checkout flow", kind), [".side"], { group: "the column beside the chat" }),
     ),
     // Settings, each section.

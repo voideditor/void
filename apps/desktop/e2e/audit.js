@@ -148,8 +148,8 @@ const byId = (id) => saved().find((t) => t.id === id);
       looks.onHeadings &&
       looks.headings.length > 1 &&
       looks.headings[0] !== "rgba(0, 0, 0, 0)" &&
-      looks.headings.every((bg) => bg === looks.headings[0]),
-    "3. The board: a row's priority only once it has one (none, nothing there); its state its first column's (a dot, or Start), no icon by its title; every heading on --hover, always, as Linear's are",
+      looks.headings.slice(1).every((bg) => bg === "rgba(0, 0, 0, 0)"),
+    "3. The board: a row's priority only once it has one (none, nothing there); its state its first column's (a dot, or Start), no icon by its title; only the hovered heading is highlighted",
     looks,
   );
   // The board's statuses, each its icon in its color: Working, Needs you (it waits on you), Ready, In PR, Backlog, Bots, Done.

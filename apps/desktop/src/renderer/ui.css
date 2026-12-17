@@ -967,7 +967,8 @@
   visibility: hidden;
 }
 
-/* While a task's dragged, nothing under the pointer's pointed at: no row's background, no row's buttons (a heading's is always on). */
+/* Suppress hover highlights and row buttons while dragging a task. */
+[data-dragging] .kanban-heading:hover::before,
 [data-dragging] .list-item.task-row:hover::before {
   background: none;
 }

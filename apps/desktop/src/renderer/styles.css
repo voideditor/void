@@ -230,11 +230,6 @@ svg {
   border-radius: var(--radius-md);
 }
 
-/* Always shaded, as Linear's group headings are: pointed at too, and while a task's dragged over it. */
-.kanban-heading::before {
-  background: var(--hover);
-}
-
 /*
  * The projects' heading: a row of its own, as a project's is, all of it a button but New project's + at its right: clicked,
  * every project's tasks on one board. Pointed at, --hover behind the whole row; --selected while that board shows.
@@ -844,10 +839,8 @@ svg {
 }
 
 /*
- * A group's heading, as Linear's: a row as its rows are (36 tall, as wide), always on --hover, its background 1 in from its
- * top and bottom, nothing of it out in the column's margin: 8 in, its caret (right while the group's folded, down while it's
- * open), its state's icon, its name where its rows' titles start, and its count. As much room over it as under it (4),
- * the rows between touching. Clicked, it folds or opens.
+ * A group's heading is as wide and tall as its rows. Its caret, state icon, name and count start 8px in, with the name
+ * aligned to the task titles. Leave 4px above and below the heading and no space between tasks. Click to fold or open.
  */
 .kanban-heading {
   display: flex;

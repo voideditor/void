@@ -1034,8 +1034,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (Empty); with none left by its filter, "No tasks match" in its first heading's place, its words where that heading's
   name would be (`.empty`). Under it,
   scrolled, a column at most 1100 wide in the middle (28 in at least), its tasks (Task row) from the top, in groups, each
-  its heading over them, a row as they are (36 tall, as wide, always on `--hover`, as Linear's headings are, its
-  background 1 in from its top and bottom; 4 under the group before it and 4 over its rows, as much room over it as under it, as Linear's, the rows themselves touching; folded, nothing under it, so folded headings are 4 apart, not 8), a button that folds or opens it, nothing of it out in the
+  with a heading as wide as its rows and 36px tall. The heading is transparent at rest and while dragging a task.
+  On hover, it shows `--hover` inset 1px from the top and bottom. Leave 4px between groups and 4px between an open
+  heading and its rows. The rows touch. Each heading is a button that folds or opens the group, nothing of it out in the
   column's margin: 8 in, its caret (Caret: right while it's folded, down while open), its icon (14, its color), its name
   (500) and its count (`--faint`); its rows' titles start where its name does; each group's icon its State icon, the
   same on its rows. Its groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those

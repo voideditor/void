@@ -625,11 +625,11 @@ function installPointer() {
         messages.scrollHeight - messages.clientHeight - messages.scrollTop <= 1
       );
     };
-    // Notes two, a chat of its own in a project without a folder: its crumb, its project's Kanban (⌘W is its tab's ×, asking first).
+    // Notes two, a chat of its own in a project without a folder: Back, its project's Kanban (⌘W is its tab's ×, asking first).
     const byKey = [];
     for (let i = 0; i < 3; i++) {
       await show(notesTwo);
-      byKey.push(await timed(await clickOn(page.locator(".page-title .crumb").last()), kanbanShown, "notes"));
+      byKey.push(await timed(await clickOn(page.locator(".bar-back")), kanbanShown, "notes"));
       await idle();
     }
     within("Back, on a chat of its own in a project without a folder: its project's Kanban", byKey, SWITCH);
@@ -646,11 +646,11 @@ function installPointer() {
       await idle();
     }
     within("an agent's tab's ×, deleting the chat shown: the one shown before it", deleted, SWITCH);
-    // Light A, an agent's tab over a repository's task: its crumb, its project's Kanban.
+    // Light A, an agent's tab over a repository's task: Back, its project's Kanban.
     const returned = [];
     for (let i = 0; i < 3; i++) {
       await show(lightA);
-      returned.push(await timed(await clickOn(page.locator(".page-title .crumb").last()), kanbanShown, "proj0"));
+      returned.push(await timed(await clickOn(page.locator(".bar-back")), kanbanShown, "proj0"));
       await idle();
     }
     within("Back, on an agent's tab: its project's Kanban", returned, SWITCH);

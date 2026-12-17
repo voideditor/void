@@ -320,11 +320,6 @@ svg {
   margin: 0 3px;
 }
 
-/* An open task of the project picked, under its row (Sidebar): its title 16 further in than the project's name. */
-.row.sidebar-task > .row-main {
-  padding-left: 24px;
-}
-
 .agent-icon {
   display: inline-flex;
   flex: none;

@@ -51,6 +51,10 @@ for (const [dir, branch] of [[READY, "ready"], [IN_PR, "in-pr"], [MERGED, "merge
   git(dir, "add", ".");
   git(dir, "commit", "-qm", branch);
 }
+// Ship the login's branch pushed from here too ("update by push" on its remote branch's log): it has a pull request, so its
+// history is that alone, its push left out (its icon the merged one's, its button opening it).
+// Dated a few seconds on, past when its worktree was made (a push before it isn't its).
+execFileSync("git", ["update-ref", "--create-reflog", "-m", "update by push", "refs/remotes/origin/merged", "merged"], { cwd: REPO, env: { ...env, GIT_COMMITTER_DATE: `${Math.floor(Date.now() / 1000) + 5} +0000` } });
 // Lines not committed yet: three, in a new file, in the one in a pull request (so it's ready for nothing till they are);
 // and two more on its agent's branch.
 fs.writeFileSync(path.join(IN_PR, "notes.md"), "one\ntwo\nthree\n");
@@ -215,6 +219,8 @@ const reviewers = () => {
 
   // ---- its history: See history, its newest's icon (its branch's open pull request; a merged one's, on one whose newest is
   // that); none on one with none; in line, as far right as the rest lets them, from the column's left edge
+  // Ship the login's push is its status's (seeded above), all the same left out of its history.
+  const loginPushes = await page.evaluate((dir) => window.api.getStatus("p-demo").then((s) => s[dir]?.pushes?.length ?? 0), MERGED);
   const prs = { totals: await prsOf("Fix the totals"), login: await prsOf("Ship the login"), receipt: await prsOf("Add the receipt"), hand: await row("Fix the totals").locator(".row-pr").evaluate((b) => getComputedStyle(b).cursor) };
   const lined = await page.evaluate(() => {
     const lefts = [...document.querySelectorAll(".kanban .task-row .task-prs")].map((c) => Math.round(c.getBoundingClientRect().left));
@@ -224,9 +230,9 @@ const reviewers = () => {
     return { same: new Set(lefts).size === 1, fromLeft: Math.round(label.left - cell.left), beforeLines: Math.round(lines.left - cell.right) };
   });
   check(
-    prs.totals.label === "See history" && /\bopen\b/.test(prs.totals.icon ?? "") && prs.login.label === "See history" && /\bmerged\b/.test(prs.login.icon ?? "") && prs.receipt.label === null && prs.hand === "pointer" && same(lined, { same: true, fromLeft: 0, beforeLines: 10 }),
-    "history: See history with its newest's icon (open; merged), none on one with none, the pointing hand on them; each row's in line, from its column's left edge, left of its lines",
-    { prs, lined },
+    prs.totals.label === "See history" && /\bopen\b/.test(prs.totals.icon ?? "") && prs.login.label === "See history" && /\bmerged\b/.test(prs.login.icon ?? "") && loginPushes === 1 && prs.receipt.label === null && prs.hand === "pointer" && same(lined, { same: true, fromLeft: 0, beforeLines: 10 }),
+    "history: See history with its newest's icon (open; merged, its push left out as it has a pull request), none on one with none, the pointing hand on them; each row's in line, from its column's left edge, left of its lines",
+    { prs, lined, loginPushes },
   );
   await row("Fix the totals").locator(".row-pr").click();
   const listed = await page.locator(".menu .menu-item .label").allInnerTexts();
@@ -597,14 +603,12 @@ const reviewers = () => {
   });
   check(opened.makes === "PR reviewer" && opened.where === 0 && opened.cloud === 0, "the box making a PR reviewer: no choice of where it runs, no cloud", opened);
   await desc.click();
-  // Made: a bot of the project's, local (named by its first line), no GitHub asked for: its page, once it's made; back (⌘←), in Bots.
+  // Made: a bot of the project's, local (named by its first line), no GitHub asked for: its page, once it's made; Back, in Bots.
   await page.keyboard.type("Check every change has a test");
   await page.keyboard.press("Enter");
   const made = await until(() => reviewers().find((r) => r.projectId === "p-demo" && r.instructions.includes("Check every change has a test")), 10000);
   const itsPage = await until(() => page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null), 5000);
-  // Back (no button: ⌘← with nothing focused).
-  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
-  await page.keyboard.press("Meta+ArrowLeft");
+  await page.locator(".bot-page .main-header .bar-back").click();
   await until(async () => (await page.locator(".bot-row").count()) === 1);
   const bot = await page.evaluate(() => {
     const r = document.querySelector('.kanban-group[data-group="bots"] .bot-row');

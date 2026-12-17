@@ -485,7 +485,7 @@
   padding-left: 16px;
 }
 
-/* Back, at the very left of a pane's page's own bar (one of Running's, .sub-bar): 2 in from it. A page's main bar has none. */
+/* Back, at the very left of the bar under a page's title bar (a task opened from its board): 2 in from it, and 2 before its tabs. */
 .bar-back {
   margin-left: -6px;
 }

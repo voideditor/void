@@ -182,8 +182,7 @@ const savedThreads = () => savedChats(DATA);
   /** A project's row in the sidebar (the No project row too), by its name. */
   const projectRow = (name) => page.locator(".tree .row", { has: page.locator(".row-main > .label", { hasText: exact(name) }) });
   /** The sidebar's rows under Plugins, by name, top to bottom: the projects', then the No project row, while there are chats in none. */
-  // The projects' rows (not the open tasks under the one picked: Sidebar's .sidebar-task).
-  const projectNames = () => page.locator(".tree .row:not(.sidebar-task) .label").allTextContents();
+  const projectNames = () => page.locator(".tree .row .label").allTextContents();
   /** The rows in the sidebar that are the selected one (each a project's, Plugins', or the No project one), by name. */
   const selected = () => page.locator(".sidebar .row.selected .label").allTextContents();
   /** A task's row on the Kanban shown, by its name: its first chat's. */
@@ -367,25 +366,12 @@ const savedThreads = () => savedChats(DATA);
     "a row per project, in their order (No project, made at the start, last): no task's or chat's rows",
     await projectNames(),
   );
-  // Under the project picked (its board shown), its open tasks as its board lists them (In progress, Todo, Backlog, Recurring),
-  // each a row 16 further in; under the others, none (a try: docs/design.md).
-  const underPicked = await page.evaluate(() => ({
-    tasks: [...document.querySelectorAll(".tree .row.sidebar-task .label")].map((l) => l.textContent),
-    board: [...document.querySelectorAll('.kanban .kanban-group:is([data-group="in_progress"], [data-group="todo"], [data-group="backlog"], [data-group="recurring"]) .task-row')].map((r) => r.dataset.title),
-    under: [...new Set([...document.querySelectorAll(".tree .row.sidebar-task")].map((r) => r.closest(".group")?.querySelector(".row:not(.sidebar-task) .label")?.textContent))],
-    picked: document.querySelector(".kanban .board-title")?.textContent ?? null,
-  }));
-  check(
-    underPicked.tasks.length > 0 && same(underPicked.tasks, underPicked.board) && same(underPicked.under, [underPicked.picked]),
-    "the project picked (its board shown) has its open tasks under its row, as its board lists them; no other project any",
-    underPicked,
-  );
   const look = await page.evaluate(() => {
     const newTask = [...document.querySelectorAll(".sidebar-top .row")].find((r) => r.querySelector(".label")?.textContent === "New task");
     const head = document.querySelector(".sidebar-head");
     const style = (el) => { const s = getComputedStyle(el); return `${s.fontSize} ${s.fontWeight} ${s.color}`; };
     const left = (el) => Math.round(el.getBoundingClientRect().left);
-    const rows = [...document.querySelectorAll(".tree .row:not(.sidebar-task)")];
+    const rows = [...document.querySelectorAll(".tree .row")];
     return {
       top: [...document.querySelectorAll(".sidebar-top .row .label")].map((l) => l.textContent),
       bottom: [...document.querySelectorAll(".sidebar-bottom .row .label")].map((l) => l.textContent),
@@ -394,8 +380,7 @@ const savedThreads = () => savedChats(DATA);
       text: [...new Set(rows.map((r) => style(r.querySelector(".label"))))],
       newTask: style(newTask.querySelector(".label")),
       heights: rows.map((r) => Math.round(r.getBoundingClientRect().height)),
-      // Each against the row before it, an open task's under the project picked too.
-      apart: [...document.querySelectorAll(".tree .row")].slice(1).map((r, i, after) => Math.round(r.getBoundingClientRect().top - (i === 0 ? document.querySelector(".tree .row") : after[i - 1]).getBoundingClientRect().bottom)),
+      apart: rows.slice(1).map((r, i) => Math.round(r.getBoundingClientRect().top - rows[i].getBoundingClientRect().bottom)),
       // Where its background shows (pointed at, chosen): in from its top and its bottom.
       insets: [...new Set(rows.map((r) => { const s = getComputedStyle(r, "::before"); return `${s.top} ${s.bottom}`; }))],
       // From the Projects heading to the first project's row.
@@ -457,7 +442,7 @@ const savedThreads = () => savedChats(DATA);
   // each task under its state's group (waiting on the user, Needs you, its row saying why; a reply in progress, Working), with
   // nothing at its row's left
   /** Each sidebar row's dot's place: what's in it. */
-  const dots = () => page.evaluate(() => [...document.querySelectorAll(".tree .row:not(.sidebar-task)")].map((r) => r.querySelectorAll(".row-main > :not(.mark, .label)").length));
+  const dots = () => page.evaluate(() => [...document.querySelectorAll(".tree .row")].map((r) => r.querySelectorAll(".row-main > :not(.mark, .label)").length));
   /** A task's state on the Kanban shown, by its name: its group, why it waits on you (if it does), and its row's first column. */
   const stateOf = (title) =>
     taskRow(title).evaluate((r) => ({ group: r.closest(".kanban-group")?.dataset.group, status: r.dataset.status ?? null, why: r.querySelector(".task-why")?.textContent ?? null, first: r.firstElementChild?.className, dot: r.querySelector(".activity-dot")?.dataset.activity ?? null }));
@@ -492,8 +477,7 @@ const savedThreads = () => savedChats(DATA);
   const doneAway = await groupSoon("Refactor the DB", "ready", 20000);
   check(doneAway === "ready", "done while it's not shown: its icon Ready's again", doneAway);
 
-  // ---- a project's row is the selected one while its Kanban shows; on a task's page, whichever of its tabs, the task's row under it
-  // (a try: docs/design.md)
+  // ---- a project's row is the selected one while anything of it shows: its Kanban, its tasks' pages, whichever of their tabs
   await openKanban("shop");
   check(
     same(await selected(), ["shop"]) && (await shopRow.locator('.row-main[aria-current="true"]').count()) === 1,
@@ -501,9 +485,9 @@ const savedThreads = () => savedChats(DATA);
     await selected(),
   );
   await showTab("Plan the shop", "Agent 1");
-  check(same(await selected(), ["Plan the shop"]), "on its tasks' pages, whichever of their tabs shows, the task's row under its project is the selected one", await selected());
+  check(same(await selected(), ["shop"]), "on its tasks' pages, whichever of their tabs shows, its project's row is still the selected one", await selected());
   await openTask("Blog chat", "blog");
-  check(same(await selected(), ["Blog chat"]), "another project's task: its row under that project, then", await selected());
+  check(same(await selected(), ["blog"]), "another project's task: that project's row, then", await selected());
   await page.locator(".sidebar-top .row-main", { hasText: "New task" }).click();
   await page.locator(".kanban .new-chat").waitFor({ timeout: 5000 });
   check(same(await selected(), ["blog"]) && (await page.locator(".kanban .board-title").textContent()) === "blog", "New task: the shown project's board, its box ready; its row still the selected one", await selected());
@@ -542,7 +526,7 @@ const savedThreads = () => savedChats(DATA);
   await taskRow("Sketch an idea").click();
   const looseShown = await titleIs("Sketch an idea");
   const looseBack = await page.locator(".page-title .crumb").textContent({ timeout: 5000 }).catch(() => null);
-  check(looseShown && looseBack === "No project" && same(await selected(), ["Sketch an idea"]), "a chat in no project, opened there: its row under No project the selected one (its title says No project too, the way back)", { looseShown, looseBack, selected: await selected() });
+  check(looseShown && looseBack === "No project" && same(await selected(), ["No project"]), "a chat in no project, opened there: No project's row the selected one (its title says No project too, the way back)", { looseShown, looseBack, selected: await selected() });
   await page.locator(".page-title .crumb").click();
   const backToLoose = await page
     .waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "No project", null, { timeout: 5000 })
@@ -617,8 +601,8 @@ const savedThreads = () => savedChats(DATA);
   );
   await dbRow.click();
   check(
-    (await shows("Refactor the DB")) && same(await selected(), ["Refactor the DB"]),
-    "clicking a task's row on the Kanban opens its chat; its row under its project the selected one while the task shows",
+    (await shows("Refactor the DB")) && same(await selected(), ["shop"]),
+    "clicking a task's row on the Kanban opens its chat; its project's row stays the selected one while the task shows",
     { title: await page.locator(".page-title .bar-title").textContent().catch(() => null), selected: await selected() },
   );
 
@@ -691,7 +675,7 @@ const savedThreads = () => savedChats(DATA);
   const wrapped = await shows("Plan the shop", chatOrder.at(-1));
   check(second && third && backOne && backTwo, "⇧⌘] / ⇧⌘[ and ⌃Tab / ⌃⇧Tab go through the worktree's chats in order, its task's tabs", chatOrder);
   check(wrapped, "and wrap around at the ends");
-  check(same(await selected(), ["Plan the shop"]), "its row under its project the selected one, whichever of its chats shows", await selected());
+  check(same(await selected(), ["shop"]), "its project's row the selected one, whichever of its chats shows", await selected());
   await shortcut("N", "meta");
   const boxFocused = await page
     .waitForFunction(() => document.activeElement?.matches(".kanban .new-chat textarea"), null, { timeout: 5000 })
@@ -852,7 +836,7 @@ const savedThreads = () => savedChats(DATA);
   const closeAsked = await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null);
   await page.keyboard.press("Escape");
   await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-  await page.locator(".page-title .crumb").last().click();
+  await page.locator(".bar-back").click();
   const wentBack = await page
     .waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "notes", null, { timeout: 5000 })
     .then(() => true, () => false);
@@ -879,7 +863,7 @@ const savedThreads = () => savedChats(DATA);
   check((await kanbanTasks()).includes("Outline a talk") && (await kanbanTasks()).length === 3, "and gives it its row on the Kanban again", await kanbanTasks());
 
   // ---- ⌘W, not the window: on a task's agent's tab (Pick a theme, Agent 1), its × (asking first: Escape, nothing closed), then
-  // Its project's name (the crumb) to the project's Kanban, its chats as they were; the window stays
+  // Back to the project's Kanban, its chats as they were; the window stays
   await showTab("Plan the shop", "Agent 2");
   await pickTab("Agent 1");
   await shows("Plan the shop", "Agent 1");
@@ -887,7 +871,7 @@ const savedThreads = () => savedChats(DATA);
   const agentAsked = await page.locator(".alert").waitFor({ timeout: 5000 }).then(() => true, () => false);
   await page.keyboard.press("Escape");
   await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-  await page.locator(".page-title .crumb").last().click();
+  await page.locator(".bar-back").click();
   const agentBack = await page
     .waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "shop", null, { timeout: 5000 })
     .then(() => true, () => false);
@@ -1100,7 +1084,7 @@ const savedThreads = () => savedChats(DATA);
   await blogRow.waitFor({ timeout: 15000 });
   check((await projectNames()).at(-1) === "blog", "adding it again puts it back, under the others", await projectNames());
   await openTask("Blog chat", "blog");
-  check((await titleIs("Blog chat")) && same(await selected(), ["Blog chat"]), "with its chats, on its Kanban; one shown, its row under the project the selected one", await selected());
+  check((await titleIs("Blog chat")) && same(await selected(), ["blog"]), "with its chats, on its Kanban; one shown, its row the selected one", await selected());
 
   // ---- a project, clicked, opens its Kanban, its new-chat page, with no placeholder rows in the sidebar
   const placeholders = () => page.locator(".tree .row .label", { hasText: /^New (worktree|chat)$/ }).count();

@@ -144,7 +144,7 @@ fs.writeFileSync(
   await projectRow.locator(".row-main").click();
   await taskRow.click();
   await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, TITLE);
-  check(JSON.stringify(await selectedRows()) === JSON.stringify([TITLE]), "a task's page picks out its row under its project, as agents.js has it", await selectedRows());
+  check(JSON.stringify(await selectedRows()) === JSON.stringify(["void-with-a-really-long-project-name-that-gets-cut"]), "a task's page picks out its project's row, as agents.js has it", await selectedRows());
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban").waitFor();
   check(JSON.stringify(await selectedRows()) === JSON.stringify([PROJECT]), "Back from there, the project's Kanban, selects the project", await selectedRows());

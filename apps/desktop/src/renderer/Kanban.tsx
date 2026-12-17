@@ -96,25 +96,17 @@ function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[], stat
   return [...local, ...remote, ...archived].sort(byOrder);
 }
 
-/** The groups of a project's open tasks, as its board has them top to bottom (Done and Archived, folded there, left out). */
-const OPEN: GroupId[] = ["in_progress", "todo", "backlog", "recurring"];
-
-/** A project's open tasks, its own (not its team's), as its board lists them, group by group: the sidebar's, under its row. */
-export function openTasksOf(state: AppState, project: Project): { id: string; title: string }[] {
-  const rows = rowsOf(state, "project", [project], {});
-  return OPEN.flatMap((group) => rows.flatMap((r) => (r.kind === "local" && r.group === group ? [{ id: r.chat.id, title: r.title }] : [])));
-}
-
 /**
- * A task's history, newest first: its worktree's and its agents' branches' pushes (its earlier branches' too), and their pull
- * requests, each once, when it was merged (else opened).
+ * A task's history, newest first: its worktree's and its agents' branches' pull requests (its earlier branches' too), each once,
+ * when it was merged (else opened); with none, their pushes.
  */
 function historyOf(projects: Project[], statuses: Statuses, task: string): RowEvent[] {
   const paths = [task, ...projects.flatMap((p) => p.worktrees).filter((w) => w.task === task).map((w) => w.path)];
   const pushes = paths.flatMap((path) => (statuses[path]?.pushes ?? []).map((at): RowEvent => ({ kind: "push", at })));
   const all = paths.flatMap((path) => statuses[path]?.prs ?? []);
   const prs = all.filter((pr, i) => all.findIndex((other) => other.url === pr.url) === i).map((pr): RowEvent => ({ kind: "pr", at: pr.mergedAt || pr.createdAt, pr }));
-  return [...pushes, ...prs].sort((a, b) => b.at - a.at);
+  // Once it has a pull request (open or merged), those alone: its pushes say no more.
+  return [...(prs.length > 0 ? [] : pushes), ...prs].sort((a, b) => b.at - a.at);
 }
 
 /** A teammate's task's pull request, as the team's cloud has it: open, or merged once its task's done (when, its task's last change). */

@@ -127,8 +127,6 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   /** The project's row in the sidebar; a task's row on its Kanban, by its name (its chat's). */
   const projectRow = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') });
   const projectSelected = () => projectRow.evaluate((el) => el.classList.contains("selected"));
-  // On a task's page, its row under its project picked out instead (a try: docs/design.md).
-  const taskPicked = async (title) => JSON.stringify(await page.locator(".tree .row.sidebar-task.selected .label").allTextContents()) === JSON.stringify([title]);
   const taskRow = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
   const kanbanTitles = () => page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => r.dataset.title));
   /** The project's Kanban: its row in the sidebar, clicked. */
@@ -257,14 +255,14 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
     "the task's row opens its chat, with no tabs over it",
     await shownChat(),
   );
-  check(await taskPicked("Plan the work"), "its row under its project is the one picked out");
+  check(await projectSelected(), "its project's row is the one picked out, as on its board");
 
   // ---- the agent's tab (its branch's chat) opens its chat, with its reply; the page stays the task's
   await openAgent();
   await page.locator(".reply:visible", { hasText: "Write the page" }).first().waitFor({ timeout: 8000 });
   check(
-    (await shownChat()) === "Plan the work" && (await taskPicked("Plan the work")),
-    "the agent's tab opens its chat, on its branch; the page stays the task's (its row still picked out)",
+    (await shownChat()) === "Plan the work" && (await projectSelected()),
+    "the agent's tab opens its chat, on its branch; the page stays the task's (its project's row still picked out)",
     await shownChat(),
   );
   check(

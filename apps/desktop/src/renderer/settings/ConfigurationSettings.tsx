@@ -66,7 +66,7 @@ export const PrivacySettings = () => (
 /** Whether a PR review is canceled once its commit's branch has a newer one (main/prReviews.ts): Cancel at first. */
 export const ReviewSettings = () => (
   <ChoiceSetting
-    label="Interrupt PR reviewers"
+    label="Interrupt review bots"
     tip="Cancel when a newer commit lands"
     query="cancel-stale-reviews"
     choices={[{ label: "Cancel", value: true, byDefault: true }, { label: "Don’t cancel", value: false }]}

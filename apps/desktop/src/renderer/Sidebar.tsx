@@ -9,12 +9,13 @@ import { DropdownMenu } from "radix-ui";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { NO_PROJECT, type AppState, type CloudState, type Project, type Thread } from "../shared/types";
 import { api } from "./api";
-import { boardState } from "./BoardColumn";
 import { archivedOf, FOLDED, GROUPS, type GroupId } from "./boardStatus";
 import { useOpenIn } from "./fileMenu";
-import { awayOf, openRow, readOf, rowsOf, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
+import { awayOf, boardState, openRow, readOf, rowsOf, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
 import { revealOnBoard } from "./moved";
+import { toggleProject, useOpenProjects } from "./openProjects";
 import { NameInput } from "./NameInput";
+import { askBox } from "./NewChat";
 import { useNewProjectMenu } from "./newProject";
 import { usePopupBounds } from "./popups";
 import { renameProject, renameThread, reorderProjects, statusQuery, switchTeam, useAppUpdate } from "./queries";
@@ -43,7 +44,8 @@ type NewProject = { menu: ReturnType<typeof useNewProjectMenu>; open: boolean; s
  */
 export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Scope | null; thread: Thread | null; current: string | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: boolean; actions: SidebarActions }) {
   const { state, shown, thread, current, pending, pendingShown, naming, actions } = props;
-  const [opened, toggle] = useOpenProjects();
+  // Opened out: by its arrow, or as one of its tasks is opened from a board (openProjects.ts).
+  const opened = useOpenProjects();
   const [open, setOpen] = useState(false);
   const project: NewProject = { menu: useNewProjectMenu(actions.askNewProject), open, setOpen };
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -74,7 +76,7 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Sc
                   // The task shown is marked in its list while it's open, the project then not; an archived one isn't listed.
                   const listed = here && open && current !== null && !archivedOf(state, p).some((a) => a.chat.id === current);
                   return (
-                    <ProjectRow key={p.id} project={p} selected={here && !listed} removable={removable(state, p.id)} renaming={renaming === p.id} setRenaming={setRenaming} open={open} onToggle={() => toggle(p.id)} actions={actions}>
+                    <ProjectRow key={p.id} project={p} selected={here && !listed} removable={removable(state, p.id)} renaming={renaming === p.id} setRenaming={setRenaming} open={open} onToggle={() => toggleProject(p.id)} actions={actions}>
                       {open && <ProjectTasks state={state} project={p} thread={here ? thread : null} current={here ? current : null} actions={actions} />}
                     </ProjectRow>
                   );
@@ -142,6 +144,15 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
   // New swarm first: a task started there (its board, its box ready to type in).
   const menu: MenuEntry[] = [
     { label: "New swarm", key: "n", run: () => actions.newTaskIn(project.id) },
+    // Its board's box opened out, making a Review bot (askBox).
+    {
+      label: "New review bot",
+      key: "b",
+      run: () => {
+        askBox("reviewer", project.id, true);
+        actions.newTaskIn(project.id);
+      },
+    },
     "separator",
     { label: "Rename", key: "r", run: () => setRenaming(project.id) },
     { label: "Project settings", key: "s", run: () => actions.openProjectSettings(project.id) },
@@ -237,35 +248,10 @@ function RenameRow({ children, ...trigger }: ComponentProps<"div">) {
   );
 }
 
-/** Which projects are opened out, kept as they're left (this computer's only). */
-const OPENED = "sidebar-opened-projects";
-
-function useOpenProjects(): [ReadonlySet<string>, (id: string) => void] {
-  const [opened, setOpened] = useState<ReadonlySet<string>>(() => {
-    try {
-      const saved: unknown = JSON.parse(localStorage.getItem(OPENED) ?? "[]");
-      return new Set(Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string") : []);
-    } catch {
-      return new Set();
-    }
-  });
-  const toggle = (id: string) => {
-    const next = new Set(opened);
-    if (!next.delete(id)) next.add(id);
-    setOpened(next);
-    try {
-      localStorage.setItem(OPENED, JSON.stringify([...next]));
-    } catch {
-      // Not kept: closed next time.
-    }
-  };
-  return [opened, toggle];
-}
-
 /** How many of a project's tasks show at a time; See more shows as many again. */
 const PAGE = 10;
-/** In progress first; then the board's other groups as it orders them, Done (folded there) last; archived tasks not at all. */
-const ORDER: readonly GroupId[] = ["in_progress", ...GROUPS.map(([id]) => id).filter((id) => id !== "in_progress" && !FOLDED.includes(id)), "done"];
+/** In progress first; then the board's other groups as it orders them, Done and Canceled (folded there) last; archived tasks not at all. */
+const ORDER: readonly GroupId[] = ["in_progress", ...GROUPS.map(([id]) => id).filter((id) => id !== "in_progress" && !FOLDED.includes(id)), "done", "canceled"];
 const NO_STATUSES: Statuses = {};
 
 /**
@@ -307,6 +293,7 @@ function ProjectTasks({ state, project, thread, current, actions }: { state: App
             if (title) renameThread(row.key, title);
           }}
           onOpen={() => openRow(row, actions)}
+          onRename={() => setRenaming(row.key)}
         />
       ))}
       {rows.length > pages * PAGE && <Row icon={<span className="row-mark" />} label="See more" className="see-more" onClick={() => setPages(pages + 1)} />}
@@ -326,8 +313,12 @@ function menuIn(row: TaskRowData, board: () => void, context: MenuContext): Menu
   return [edit, "separator", ...readOf(row, context), rename, "separator", ...awayOf(row, context)];
 }
 
-/** A task in its project's list: its dot or its group's icon, its title, its ⋯ while it's pointed at (and on a right-click). */
-function TaskItem({ row, selected, menu, renaming, onRenamed, onOpen }: { row: TaskRowData; selected: boolean; menu: MenuEntry[] | null; renaming: boolean; onRenamed: (title: string | null) => void; onOpen: () => void }) {
+/**
+ * A task in its project's list: its dot or its group's icon, its title, its ⋯ while it's pointed at (and on a right-click);
+ * double-clicked, renamed in place, as its ⋯'s Rename does (a teammate's, with no menu, not: it's theirs).
+ */
+function TaskItem(props: { row: TaskRowData; selected: boolean; menu: MenuEntry[] | null; renaming: boolean; onRenamed: (title: string | null) => void; onOpen: () => void; onRename: () => void }) {
+  const { row, selected, menu, renaming, onRenamed, onOpen, onRename } = props;
   const mark = <span className="row-mark">{row.group === "in_progress" ? <ActivityDot activity={activityOf(row)} /> : <StateIcon state={row.group} />}</span>;
   if (renaming) {
     return (
@@ -337,7 +328,9 @@ function TaskItem({ row, selected, menu, renaming, onRenamed, onOpen }: { row: T
       </RenameRow>
     );
   }
-  const item = <Row icon={mark} label={row.title} selected={selected} onClick={onOpen} buttons={menu && <MoreMenu entries={menu} />} data-title={row.title} data-group={row.group} />;
+  const item = (
+    <Row icon={mark} label={row.title} selected={selected} onClick={onOpen} {...(menu && { onDoubleClick: onRename })} buttons={menu && <MoreMenu entries={menu} />} data-title={row.title} data-group={row.group} />
+  );
   return menu ? <RightClickMenu entries={menu}>{item}</RightClickMenu> : item;
 }
 

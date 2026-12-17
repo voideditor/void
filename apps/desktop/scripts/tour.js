@@ -435,8 +435,8 @@ async function teamScreens() {
     await sleep(300);
     await shot("kanban-new-box");
     await page.click('.kanban .composer button[aria-label="Makes"]');
-    await page.locator("[role=option]", { hasText: "Start" }).click();
-    await page.locator('.kanban .composer-footer button[aria-label="Makes"]', { hasText: "Start" }).waitFor();
+    await page.locator("[role=option]", { hasText: "Swarm" }).click();
+    await page.locator('.kanban .composer-footer button[aria-label="Makes"]', { hasText: "Swarm" }).waitFor();
   }
   // A task's Repeats (its menu's): its kinds down the left, Never picked; Weekly picked, Every 1 week, its days, its time.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("repeats"))) {
@@ -479,14 +479,14 @@ async function teamScreens() {
     await page.locator("[role=option]").first().waitFor();
     await sleep(300);
     await shot("kanban-makes");
-    // Pick PR reviewer, then return to Start.
-    await page.locator("[role=option]", { hasText: "PR reviewer" }).click();
-    await page.locator('.kanban .composer button[aria-label="Makes"]', { hasText: "PR reviewer" }).waitFor();
+    // Pick Review bot, then return to Swarm.
+    await page.locator("[role=option]", { hasText: "Review bot" }).click();
+    await page.locator('.kanban .composer button[aria-label="Makes"]', { hasText: "Review bot" }).waitFor();
     await page.mouse.move(0, 400);
     await sleep(300);
     await shot("kanban-reviewer");
     await page.click('.kanban .composer button[aria-label="Makes"]');
-    await page.locator("[role=option]", { hasText: "Start" }).click();
+    await page.locator("[role=option]", { hasText: "Swarm" }).click();
     await page.locator(".kanban .composer-more").click();
     await page.locator(".kanban .composer-props").waitFor({ state: "detached" });
     await page.fill(".kanban .composer textarea", "");
@@ -611,32 +611,6 @@ async function teamScreens() {
   await sleep(600);
   await shot("sidebar-tasks");
   await projectArrow.click();
-
-  // A task's page as it opens: its project's board at the chat's right (the board panel: its Board tab, condensed, the task
-  // marked), its changes in the column beside them; the panels' buttons together at the top right.
-  if ((await page.locator('button[aria-label="Board panel"][aria-pressed="true"]').count()) === 0) await page.click('button[aria-label="Board panel"]');
-  if ((await page.locator('.panel-toggles button[aria-label="Side panel"][aria-pressed="true"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
-  await page.locator(".board-pane .task-row[data-current]").waitFor();
-  await sleep(1200);
-  await shot("board-panel");
-  // The column hidden: the board panel at the window's right edge, the panels' buttons in its bar.
-  await page.click('.panel-toggles button[aria-label="Side panel"]');
-  await page.locator(".side").waitFor({ state: "detached" });
-  await page.mouse.move(700, 400);
-  await sleep(400);
-  await shot("board-panel-alone");
-  // Both hidden: the chat the whole width, the buttons in its header.
-  await page.click('button[aria-label="Board panel"]');
-  await page.locator(".board-pane").waitFor({ state: "detached" });
-  await page.mouse.move(700, 400);
-  await sleep(400);
-  await shot("panels-hidden");
-  // The column shown again, the board panel still hidden (the window's, from then on).
-  await page.click('.panel-toggles button[aria-label="Side panel"]');
-  await page.locator(".side").waitFor();
-  await page.mouse.move(700, 400);
-  await sleep(600);
-  await shot("board-panel-hidden");
   // Its project's board: its filter and ⋯ at its title bar's right, no bar under it.
   if (!ONLY.length || ONLY.includes("board-page")) {
     await page.locator(".page-title .crumb").click();
@@ -647,7 +621,10 @@ async function teamScreens() {
     await page.locator('.kanban .task-row[data-title="Add the checkout flow"]').click();
     await page.locator(".thread-composer textarea").waitFor();
   }
-  // For the column's screens: a new tab, +.
+  // Its column, shown as a task opens: a new tab (its changes in its place, once it has some); its bottom half shut, and +.
+  if ((await page.locator('.panel-toggles button[aria-label="Side panel"][aria-pressed="true"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
+  const lowClose = page.locator('.side-tabs[data-place="low"] .side-tab-close');
+  while ((await lowClose.count()) > 0) await lowClose.first().click();
   await page.click('.side-tabs button[aria-label="New tab"]');
   await page.locator(".side-new-option").first().waitFor();
   await shot("side-new");
@@ -984,7 +961,8 @@ async function teamScreens() {
   // under it (a long error, a host in it), and Retry.
   if (!ONLY.length || ONLY.includes("error")) {
     await openTask("Add the checkout flow");
-    await page.getByTestId("conversation").locator(".thread-composer textarea").waitFor();
+    // The chat's own box (a side chat beside it has one too).
+    await page.locator(".conversation .thread-composer textarea").waitFor();
     await send(CHAT, "fail long");
     await page.locator('.error-popup[data-state="open"]').waitFor();
     await page.mouse.move(0, 0);

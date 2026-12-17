@@ -357,7 +357,7 @@ export async function afterRestart(store: Store): Promise<void> {
   }
 }
 
-/** A background agent's card in its parent's Running tab: at work while it's busy; then done, stopped or failed. */
+/** A background agent's card in its parent's Background tab: at work while it's busy; then done, stopped or failed. */
 function itemOf(chat: Thread): WorkItem {
   const busy = isBusy(chat.id);
   const ended = busy ? null : (chat.messages.at(-1)?.createdAt ?? chat.updatedAt);
@@ -366,7 +366,7 @@ function itemOf(chat: Thread): WorkItem {
   return { id: chat.id, kind: "agent", title: chat.title, toolCallId: chat.startCall ?? chat.id, background: !chat.waited, startedAt: chat.createdAt, endedAt: ended, exitCode, stopped: !busy && !!chat.stopped };
 }
 
-/** Each chat's background agents, as its Running tab lists them (AppState.work, beside its commands). */
+/** Each chat's background agents, as its Background tab lists them (AppState.work, beside its commands). */
 export async function backgroundWork(store: Store): Promise<Record<string, WorkItem[]>> {
   const work: Record<string, WorkItem[]> = {};
   for (const chat of await store.threads()) if (chat.role === "background" && chat.parentId && !chat.archivedAt) (work[chat.parentId] ??= []).push(itemOf(chat));

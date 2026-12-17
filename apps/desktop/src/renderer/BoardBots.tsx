@@ -60,8 +60,8 @@ export function BoardBots({ bots, me, placeOf, folded, onFold, renaming, setRena
 
 /**
  * A bot, a row as a task's is (its robot where a task's dot is, its name where its title is, renamed there as a task's is):
- * its priority where a task's is, once it has one; then shared and who made it, where a task's are; its ⋯ in its robot's
- * place while it's pointed at, as a task's is in its dot's, its right-click the same. Anywhere on it but its buttons opens it.
+ * its priority where a task's is, once it has one; then shared and who made it, where a task's are; its ⋯ at its right end
+ * while it's pointed at, as a task's is (over its last cell), its right-click the same. Anywhere on it but its buttons opens it.
  */
 function BotRow({ bot, color, place, me, menu, renaming, onRenamed, onOpen }: { bot: RepoReviewer; color: string | undefined; place: string | null; me: string | null; menu: MenuEntry[]; renaming: boolean; onRenamed: (name: string | null) => void; onOpen: () => void }) {
   const line = (
@@ -80,9 +80,6 @@ function BotRow({ bot, color, place, me, menu, renaming, onRenamed, onOpen }: { 
     >
       <span className="task-state">
         <BotIcon color={color} />
-        <span className="row-buttons">
-          <MoreMenu entries={menu} align="start" />
-        </span>
       </span>
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={bot.name} onDone={onRenamed} /> : <span className="label">{bot.name}</span>}
@@ -99,6 +96,10 @@ function BotRow({ bot, color, place, me, menu, renaming, onRenamed, onOpen }: { 
       </span>
       <RowPeople shared person={me} />
       <span className="task-time" />
+      {/* At the row's right end, over its last cell while it's pointed at, as a task's (TaskRow). */}
+      <span className="row-buttons task-more">
+        <MoreMenu entries={menu} align="end" />
+      </span>
     </div>
   );
   return <RightClickMenu entries={menu}>{line}</RightClickMenu>;

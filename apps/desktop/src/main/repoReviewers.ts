@@ -66,7 +66,7 @@ export async function setPriority(id: string, priority: Priority | null): Promis
 
 /**
  * Earlier versions' defaults, gone from every project they're still on as they were made (here, their name and instructions
- * untouched); one changed is the user's, and stays. Their runs stay their tasks' (their Running tab).
+ * untouched); one changed is the user's, and stays. Their runs stay their tasks' (their Background tab).
  */
 export async function dropOldDefaults(): Promise<void> {
   const old = (r: RepoReviewer) => r.runs.kind === "local" && OLD_DEFAULTS.some((d) => d.name === r.name && d.instructions === r.instructions);

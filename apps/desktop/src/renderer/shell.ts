@@ -4,7 +4,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { flushSync } from "react-dom";
 import { isSideChat, type AgentThread, type AiSettings, type AppState, type NewProjectKind, type Project, type RepoReviewer, type Thread, type Worktree } from "../shared/types";
 import { api } from "./api";
-import { useBoardPanel } from "./boardPanel";
 import { agentKey, NEW_TAB } from "./ChatTabs";
 import { useChoose, useConfirm } from "./ConfirmDialog";
 import { useConnectGitHub } from "./ConnectGitHub";
@@ -15,7 +14,7 @@ import { draftKey } from "./newChatDrafts";
 import { aiSettingsKey, chatOriginQuery, copiedStatus, editThread, queryClient, stateKey, statusQuery, useAgentThreads, useAiSettings } from "./queries";
 import { readSettings, whenSettingsRead, type SettingsSection } from "./SettingsModal";
 import { followLinksWith, type SettingsLink } from "./settingsLinks";
-import { closedSide, closeSide, isLoneNewTab, noPanes, openChat, tabsOf, withChats, withFirstTab, withoutFolder, type Panes, type Side } from "./sideTabs";
+import { closedSide, closeSide, isLoneNewTab, noPanes, openChat, tabsOf, withChats, withFirstTab, withoutBoard, withoutFolder, type Panes, type Side } from "./sideTabs";
 import { chatsIn, isPlace, projectTarget, type Target } from "./target";
 import { report } from "./ui/ErrorPopups";
 
@@ -180,7 +179,7 @@ function backOf(view: View, project: Project | undefined) {
   return view.kind === "new" || !project ? null : { name: project.name, target: projectTarget(project.id) };
 }
 
-/** A task's PR reviewers' reviews of its commits, newest first (its column's Running tab lists them). */
+/** A task's PR reviewers' reviews of its commits, newest first (its column's Background tab lists them). */
 function reviewsOf(state: AppState, task: Task | null) {
   return { reviewRuns: task ? state.reviewRuns.filter((r) => r.task === task.worktreePath).reverse() : [] };
 }
@@ -347,15 +346,14 @@ function useShellState(state: AppState) {
   // The page Back goes back to, if a link on one opened this one.
   const behind = useMemo(() => behindOf(state, view, trail), [state, view, trail]);
   const { agentThread, shownKey, shownTab, sideKey } = shownOf(view, located, useAgentThreads(located.at?.projectId ?? null));
-  // Each chat's column starts hidden, with no tabs.
+  // Each chat's column starts hidden, with no tabs (its changes open it: changesFirst).
   const side = sides[sideKey] ?? closedSide;
-  // The board panel at its right (docs/design.md, The board panel): the window's, on a chat's page in a project.
-  const boardPanel = useBoardPanel(state, view.kind === "thread" || view.kind === "agent", located.at?.projectId ?? null);
   // Its side chats are always among its tabs (docs/design.md, The side column).
   const sideChats = useMemo(() => sideChatsOf(state.threads, sideKey), [state.threads, sideKey]);
   const panes = useMemo(() => {
     const tabs = withChats(side.panes, sideChats);
-    return located.cwd === null && !located.thread?.making ? withoutFolder(tabs) : tabs;
+    const placed = withoutBoard(tabs);
+    return located.cwd === null && !located.thread?.making ? withoutFolder(placed) : placed;
   }, [side.panes, sideChats, located.cwd, located.thread?.making]);
   // The chats as last drawn, for a column changed later: its side chats then.
   const threadsNow = useRef(state.threads);
@@ -369,7 +367,7 @@ function useShellState(state: AppState) {
   }, [shownTab]);
   const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, projectSettingsFor, setProjectSettingsFor };
   const shown = { view, setView, openFrom, behind, backTo, allBoard, ahead, setAhead, viewNow, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
-  return { state, ...dialogs, ...shown, ...boardPanel, sides, setSides, sideKey, sideChats, sideSize: side.size, threadsNow, panes, sideShown: side.open && panes.side.length > 0 };
+  return { state, ...dialogs, ...shown, sides, setSides, sideKey, sideChats, sideSize: side.size, threadsNow, panes, sideShown: side.open && panes.side.length > 0 };
 }
 
 type ShellState = ReturnType<typeof useShellState>;

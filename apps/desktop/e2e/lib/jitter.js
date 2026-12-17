@@ -28,8 +28,10 @@ const TEAMS = {
 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-// What isn't done anywhere: what can't be undone, or starts an agent's work.
-const DENY = "^(send|stop|connect|delete|remove|archive|merge|create pr|create|push|review|skip|not now|start|run|resume|retry|compact|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local)\\b";
+// What isn't done anywhere: what can't be undone, or starts an agent's work. And a menu's Swarm (New › Swarm, Makes' Swarm): its
+// words are the box's pill's once it's picked, so the menu shutting as the box eases open reads as the words gone a moment
+// (the same opening as Backlog item's, which is swept); and the projects' Existing folder and New folder, which make one.
+const DENY = "^(swarm$|send|stop|connect|delete|remove|archive|merge|create pr|create|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder)\\b";
 // The Plugins page's Add too: it adds a plugin (signing in, or running a package's command), which can't be undone here.
 const PLUGINS_DENY = `${DENY.slice(0, -3)}|add)\\b`;
 
@@ -94,15 +96,9 @@ async function sweep(part, names, only = []) {
     if ((await page.locator(".side").count()) > 0 !== open) await page.click('.panel-toggles button[aria-label="Side panel"]');
     await page.waitForFunction((open) => !!document.querySelector(".side") === open, open);
   };
-  /** The board panel at the chat's right (docs/design.md, The board panel), shown or hidden. */
-  const boardPanel = async (open) => {
-    if ((await page.locator(".board-pane").count()) > 0 !== open) await page.click('button[aria-label="Board panel"]');
-    await page.waitForFunction((open) => !!document.querySelector(".board-pane") === open, open);
-  };
   /** The checkout's chat, its column open on a tab of `kind` (made from a new tab's `choice` if there's none). */
   const sideTab = async (kind, choice) => {
     await task("Add the checkout flow");
-    await boardPanel(false);
     await side(true);
     const tab = page.locator(`.side-tab[data-side-tab="${kind}"]`);
     if (kind !== "new" && (await tab.count()) === 0) {
@@ -143,30 +139,21 @@ async function sweep(part, names, only = []) {
     screen("chat", async () => {
       await task("Add the checkout flow");
       await side(false);
-      await boardPanel(false);
     }, onTask("Add the checkout flow"), ["main"], { group: "a task's chats" }),
     screen("spec", async () => {
       await task("Fix totals");
       await side(false);
-      await boardPanel(false);
     }, onTask("Fix totals"), ["main"], { group: "a task's chats" }),
     screen("agent", async () => {
       await task("Add the checkout flow");
       await side(false);
       await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
       await page.waitForFunction(() => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === "Agent 1");
-      // Its own column (its branch's changes open beside it) and board panel: closed.
+      // Its own column (its branch's changes open beside it): closed.
       await side(false);
-      await boardPanel(false);
     }, [() => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === "Agent 1" && !document.querySelector(".side") && !document.querySelector(".board-pane") && !document.querySelector(".page.settings"), null], ["main"], { group: "a task's chats" }),
-    // A task's board panel, at its chat's right: its Board tab, its rows; and its button, just left of the side panel's.
-    screen("board panel", async () => {
-      await task("Add the checkout flow");
-      await side(false);
-      await boardPanel(true);
-    }, [() => !!document.querySelector(".board-pane .task-row[data-current]") && !document.querySelector(".side") && !document.querySelector(".page.settings"), null], [".board-pane", 'button[aria-label="Board panel"]'], { group: "the boards" }),
     // The column beside the chat, each kind of tab.
-    ...[["new", "New tab"], ["changes", "Changes"], ["files", "Files"], ["terminal", "Terminal"], ["browser", "Browser"], ["pr", "PR"], ["ci", "CI"], ["chat", "Side Chat"], ["running", "Running"]].map(([kind, choice]) =>
+    ...[["new", "New tab"], ["changes", "Changes"], ["files", "Files"], ["terminal", "Terminal"], ["browser", "Browser"], ["pr", "PR"], ["ci", "CI"], ["chat", "Side Chat"], ["running", "Background"]].map(([kind, choice]) =>
       screen(`side: ${choice}`, () => sideTab(kind, choice), onTask("Add the checkout flow", kind), [".side"], { group: "the column beside the chat" }),
     ),
     // Settings, each section.
@@ -217,9 +204,6 @@ async function sweep(part, names, only = []) {
     await sleep(300);
     await watched("⌥⌘B: the column beside the chat opens", () => shortcut("B", "meta", "alt"));
     await watched("⌥⌘B again: it closes", () => shortcut("B", "meta", "alt"));
-    await boardPanel(true);
-    await watched("⌘B: the board panel closes", () => shortcut("B", "meta"));
-    await watched("⌘B again: it opens", () => shortcut("B", "meta"));
     await watched("⌘J: the terminal opens beside the chat", () => shortcut("J", "meta"), { skip: SHELL });
     await watched("⌘J again: it closes", () => shortcut("J", "meta"), { skip: SHELL });
     await side(true);
@@ -250,11 +234,8 @@ async function sweep(part, names, only = []) {
   const drags = async () => {
     await task("Add the checkout flow");
     await side(true);
-    // The sidebar's edge (the board panel hidden), then the board panel's (between the chat and it), then the column's.
-    await boardPanel(false);
+    // The sidebar's edge, then the column's.
     await drag("the sidebar's edge", page.locator(".split-handle").first(), 60);
-    await boardPanel(true);
-    await drag("the board panel's edge", page.locator(".main-split > .board-handle"), 60);
     await drag("the column beside the chat's edge", page.locator(".main-split > .split-handle"), -60);
     await sideTab("files", "Files");
     await page.locator('.file-node[data-path="src"]').click();

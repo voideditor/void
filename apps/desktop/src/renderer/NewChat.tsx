@@ -26,50 +26,54 @@ const NEW_WORKTREE = "__new_worktree__";
 type Kind = "run" | "backlog" | "reviewer" | "recurring";
 // Each its tooltip in Makes' menu: what it makes.
 const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
-  run: { label: "Start", icon: <Play size={14} />, tip: "Adds to In progress" },
+  run: { label: "Swarm", icon: <Play size={14} />, tip: "Adds to In progress" },
   backlog: { label: "Backlog", icon: <CircleDashed size={14} />, tip: "Queues for later" },
-  reviewer: { label: "PR reviewer", icon: <BotIcon size={14} />, tip: "Reviews new PRs" },
+  reviewer: { label: "Review bot", icon: <BotIcon size={14} />, tip: "Reviews new PRs" },
   recurring: { label: "Recurring", icon: <RotateCw size={14} />, tip: "Runs on a schedule" },
 };
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
 /** What the board's right-click menu's New › calls each: what it makes. */
-const NEW: Record<Kind, string> = { run: "Task", backlog: "Backlog item", reviewer: "PR reviewer", recurring: "Recurring" };
+const NEW: Record<Kind, string> = { run: "Swarm", backlog: "Backlog item", reviewer: "Review bot", recurring: "Recurring" };
 
 /** New ›'s entries (docs/design.md, The board): what the box makes, in Makes' order, each with Makes' icon; one picked, `pick` told which. */
 export const newEntries = (pick: (kind: Kind) => void): MenuEntry[] => Object.keys(KIND).filter(isKind).map((kind) => ({ label: NEW[kind], icon: KIND[kind].icon, run: () => pick(kind) }));
 
-/** The board's box shown, to ask (`useAsked`); and what's asked of the one about to be drawn, with no box shown (askBox). */
-let asking: ((kind: Kind) => void) | null = null;
-let waiting: Kind | null = null;
+/** What a box is asked (askBox): what it makes, and whether it opens out (More options) as it's asked. */
+type Ask = { kind: Kind; out: boolean };
+/** The board's box shown, to ask (`useAsked`), and its project; and what's asked of the one about to be drawn (askBox). */
+let asking: { projectId: string | null; ask: (asked: Ask) => void } | null = null;
+let waiting: Ask | null = null;
 
 /**
- * New › picked on a board: its box making `kind`, its description focused, what's typed in it kept, folded or out as it was.
- * With none shown (a narrow board's, beside a task's chat, which shows its own board), the box drawn with that board takes it
- * as it's drawn; none drawn then, it's forgotten.
+ * New › picked on a board (no project given: the box shown): its box making `kind`, its description focused, what's typed
+ * in it kept, folded or out as it was. A project's row's New review bot (Sidebar, `projectId`, `out`): the same, the box
+ * opened out (More options: the bot's name is its title). The box shown, if it's that project's (its board's, or All
+ * projects' with it picked); else the one drawn next, as its board shows, takes it as it's drawn (none drawn then, it's
+ * forgotten).
  */
-export function askBox(kind: Kind) {
-  if (asking) return asking(kind);
-  waiting = kind;
+export function askBox(kind: Kind, projectId?: string, out = false): void {
+  if (asking && (projectId === undefined || asking.projectId === projectId)) return asking.ask({ kind, out });
+  waiting = { kind, out };
   window.setTimeout(() => {
     waiting = null;
   });
 }
 
-/** How the box shown is asked (askBox): `asked` told what's asked of it, while it's shown. */
-function useAsked(asked: (kind: Kind) => void) {
+/** How the box shown is asked (askBox): `asked` told what's asked of it, while it's shown; its project, which it's asked for. */
+function useAsked(projectId: string | null, asked: (asked: Ask) => void) {
   const latest = useEffectEvent(asked);
   useEffect(() => {
-    const ask = (kind: Kind) => latest(kind);
-    asking = ask;
+    const mine = { projectId, ask: (ask: Ask) => latest(ask) };
+    asking = mine;
     return () => {
-      if (asking === ask) asking = null;
+      if (asking === mine) asking = null;
     };
-  }, []);
+  }, [projectId]);
 }
 
 /** What ⌘↩ does, at the end of the box's placeholder (Ctrl+Enter off a Mac). */
 const TO_BACKLOG = `${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to backlog`;
-/** The box's placeholder, as what's picked has ↩ do: Start, ↩ runs it (Enter off a Mac); a PR reviewer, what to ask of it. */
+/** The box's placeholder, as what's picked has ↩ do: a Swarm, ↩ runs it (Enter off a Mac); a Review bot, what to ask of it. */
 const HINT: Record<Kind, string> = {
   run: `${platform === "darwin" ? "↩" : "Enter"} to run, ${TO_BACKLOG}`,
   backlog: TO_BACKLOG,
@@ -95,14 +99,16 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
   const key = send === null ? draftKey(target) : null;
   const [text, setText] = useState(() => send ?? (key ? draftOf(key) : ""));
   const [typedFor, setTypedFor] = useState(key);
-  const [fields, setFields] = useState<Fields>(() => (waiting ? { ...NO_FIELDS, kind: waiting } : NO_FIELDS));
-  const [open, setOpen] = useState(false);
+  // Drawn as New review bot shows its board: making what was asked, out at once if it was asked out (askBox).
+  const [fields, setFields] = useState<Fields>(() => (waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS));
+  const [open, setOpen] = useState(() => waiting?.out ?? false);
   const [closing, setClosing] = useState(false);
   if (key !== typedFor) {
     setTypedFor(key);
     setText(key ? draftOf(key) : "");
-    setFields(NO_FIELDS);
-    setOpen(false);
+    // Moved to the board New review bot showed: making what was asked, out if it was asked out (askBox).
+    setFields(waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS);
+    setOpen(waiting?.out ?? false);
     setClosing(false);
     onMoved();
   }
@@ -117,9 +123,14 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
     setText(typed);
     if (key) setDraft(key, typed);
   };
-  // New picks a task type and returns focus after its menu closes. Keep the draft and the current options.
-  useAsked((kind) => {
+  // New picks a task type and returns focus after its menu closes. Keep the draft and the current options; New review bot
+  // opens them out too (eased), as More options does.
+  useAsked(target.projectId, ({ kind, out }) => {
     setFields((was) => ({ ...was, kind }));
+    if (out && !open) {
+      setClosing(false);
+      setOpen(true);
+    }
     window.setTimeout(() => area.current?.querySelector("textarea")?.focus());
   });
   return {

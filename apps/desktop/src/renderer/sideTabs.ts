@@ -4,7 +4,7 @@ type SingleKind = "changes" | "ci" | "terminal";
 /** The Files tab: the files open in it (absolute paths), and the one in front, shown at `line` again each time `at` changes. */
 export type FilesTab = { key: string; kind: "files"; open: string[]; active: string | null; line: number | null; at: number };
 
-/** What's open in the Running tab (docs/design.md, Running): a background agent or command (its task, in its chat), or a review's run; null, its list. */
+/** What's open in the Background tab (docs/design.md, Running): a background agent or command (its task, in its chat), or a review's run; null, its list. */
 export type RunningPick = { kind: "work"; chat: string; id: string } | { kind: "run"; id: string } | null;
 
 /** A pull request's tab's part in front: its Conversation, or its Files changed (at first). */
@@ -86,13 +86,20 @@ function inHalf(panes: Panes, at: string | null, change: (half: Half) => Half): 
   return joined(change(top), panes.low);
 }
 
-/** Shows the tab with `tab`'s key in its half, adding `tab` at the end of the top half if there's none. */
+/**
+ * `tab` added, shown: in a column that's a lone new tab (a task's, as it starts), in that tab's place; else at the end of
+ * its top half.
+ */
+function added(panes: Panes, tab: SideTab): Panes {
+  const [only] = panes.side;
+  if (!panes.low && panes.side.length === 1 && only?.kind === "new") return { side: [tab], shown: tab.key };
+  return inHalf(panes, "top", (half) => ({ side: [...half.side, tab], shown: tab.key }));
+}
+
+/** Shows the tab with `tab`'s key in its half, adding `tab` (added) if there's none. */
 function show(panes: Panes, tab: SideTab): Panes {
-  const there = tabsOf(panes).some((t) => t.key === tab.key);
-  return inHalf(panes, there ? tab.key : "top", (half) => {
-    if (!there) return { side: [...half.side, tab], shown: tab.key };
-    return half.shown === tab.key ? half : { ...half, shown: tab.key };
-  });
+  if (!tabsOf(panes).some((t) => t.key === tab.key)) return added(panes, tab);
+  return inHalf(panes, tab.key, (half) => (half.shown === tab.key ? half : { ...half, shown: tab.key }));
 }
 
 /** The tab `key` shown, in its half. */
@@ -122,7 +129,8 @@ export const openNew = (panes: Panes, at: Place): Panes =>
 function withFiles(panes: Panes, change: (tab: FilesTab) => FilesTab): Panes {
   const was = tabsOf(panes).find((t): t is FilesTab => t.kind === "files");
   const tab = change(was ?? NO_FILES);
-  return inHalf(panes, was ? was.key : "top", (half) => ({ side: was ? half.side.map((t) => (t.key === tab.key ? tab : t)) : [...half.side, tab], shown: tab.key }));
+  if (!was) return added(panes, tab);
+  return inHalf(panes, was.key, (half) => ({ side: half.side.map((t) => (t.key === tab.key ? tab : t)), shown: tab.key }));
 }
 
 export const openFile = (panes: Panes, path: string, line: number | null): Panes =>
@@ -143,11 +151,11 @@ export const openBrowser = (panes: Panes, id: string): Panes => show(panes, { ki
 
 const RUNNING_KEY = "running";
 
-/** The Running tab (one to a column), shown, added at the end if it isn't there, open on `pick` (null: its list). */
+/** The Background tab (one to a column), shown, added at the end if it isn't there, open on `pick` (null: its list). */
 export function openRunning(panes: Panes, pick: RunningPick): Panes {
   const tab: SideTab = { kind: "running", key: RUNNING_KEY, pick };
-  const there = tabsOf(panes).some((t) => t.key === RUNNING_KEY);
-  return inHalf(panes, there ? RUNNING_KEY : "top", (half) => ({ side: there ? half.side.map((t) => (t.key === RUNNING_KEY ? tab : t)) : [...half.side, tab], shown: RUNNING_KEY }));
+  if (!tabsOf(panes).some((t) => t.key === RUNNING_KEY)) return added(panes, tab);
+  return inHalf(panes, RUNNING_KEY, (half) => ({ side: half.side.map((t) => (t.key === RUNNING_KEY ? tab : t)), shown: RUNNING_KEY }));
 }
 
 /** A side chat's tab, by its chat's ID. */
@@ -177,8 +185,11 @@ export function withChats(panes: Panes, ids: readonly string[]): Panes {
   if (added.length === 0 && !tabsOf(panes).some(gone)) return panes;
   const low = panes.low && without(panes.low, gone);
   const top = without({ side: panes.side, shown: panes.shown }, gone);
-  const side = [...top.side, ...added];
-  return joined({ side, shown: top.shown ?? side.at(-1)?.key ?? null }, low);
+  // A lone new tab (a task's column as it starts) gives its place to them.
+  const lone = !low && added.length > 0 && top.side.length === 1 && top.side[0]?.kind === "new";
+  const side = [...(lone ? [] : top.side), ...added];
+  const shown = side.some((t) => t.key === top.shown) ? top.shown : (side[0]?.key ?? null);
+  return joined({ side, shown }, low);
 }
 
 /** Whether `key` is the column's only tab, a new tab: closing it closes the column instead. */
@@ -201,7 +212,7 @@ export function chooseSide(panes: Panes, key: string, kind: SingleKind | "pr" | 
   return replace(panes, key, kind === "files" ? NO_FILES : tabOf(kind));
 }
 
-/** A new tab becomes the Running tab, on its list; one open already shows instead, and the new tab goes. */
+/** A new tab becomes the Background tab, on its list; one open already shows instead, and the new tab goes. */
 export function chooseRunning(panes: Panes, key: string): Panes {
   if (tabsOf(panes).some((t) => t.key === RUNNING_KEY)) return openRunning(closeSide(panes, key), null);
   return replace(panes, key, { kind: "running", key: RUNNING_KEY, pick: null });
@@ -252,6 +263,14 @@ export function withoutFolder(panes: Panes): Panes {
   if (!tabsOf(panes).some(folder)) return panes;
   const low = panes.low && without(panes.low, folder);
   return joined(without({ side: panes.side, shown: panes.shown }, folder), low);
+}
+
+/** A Board tab saved before the board moved out of the column (Dec 16, 2026), dropped as it's read. */
+export function withoutBoard(panes: Panes): Panes {
+  const board = (t: SideTab) => (t.kind as string) === "board";
+  if (!tabsOf(panes).some(board)) return panes;
+  const low = panes.low && without(panes.low, board);
+  return joined(without({ side: panes.side, shown: panes.shown }, board), low);
 }
 
 /** A column beside a chat (docs/design.md, The side column): shown or not, its tabs, and its width once it's dragged (a percent). */

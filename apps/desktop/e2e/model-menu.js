@@ -514,7 +514,7 @@ const threads = () => savedChats(DATA);
 
   // ---- with the column beside the chat open (not the browser), Effort's levels open at the menu's right, over that column,
   // not over the chat: menus stay in the chat's pane only while the browser's beside it. The chat's column starts hidden, as
-  // every chat's does (its project's board is the board panel's, at its right): its button opens it, on a new tab.
+  // every chat's does: its button opens it, on a new tab.
   const startedHidden = (await page.locator(".side").count()) === 0;
   await page.click('button[aria-label="Side panel"]');
   await page.locator(".side").waitFor({ timeout: 5000 });

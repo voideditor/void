@@ -1,7 +1,7 @@
 // A reply's start and end, every frame (lib/frames.js's atoms), as a spec's message, "hi", is sent and answered: in Spec view,
 // the frame its message shows its reply's going (its mark turning, Working under it), never a frame of it paused or Resume
 // over the input box, nor Working before it; and from the frame the reply's over, everything's as it stays: its mark done
-// (the agent ended its turn, and with it what it left open), Working gone, Send, its task's row on the board beside it at
+// (the agent ended its turn, and with it what it left open), Working gone, Send, its task's row in the sidebar beside it at
 // work no more, nothing between (a reply ends here before the app has it saved and over: the chat waits for the app's word).
 // In Chat view, its end the same: from the frame its last words are drawn, the next is as it stays, its reply where it was
 // drawn. Driven through the built app, hidden, --mock-ai, on lib/world.js's world (the shop's spec, Fix totals).
@@ -37,8 +37,8 @@ const world = seed("reply-ends");
   await shop.click();
   await page.locator('.kanban .task-row[data-title="Fix totals"]').click();
   await page.locator(".messages:not([hidden]) .spec-view .spec-item").first().waitFor();
-  // Its project's board in the board panel beside it: the task's row there says it's at work as the chat does.
-  await page.locator('.board-pane .task-row[data-title="Fix totals"]').waitFor();
+  // Its project opened out in the sidebar (its row clicked on the board): the task's row there says it's at work as the chat does.
+  await page.locator('.project-tasks .row[data-title="Fix totals"]').waitFor();
   const button = (label) => page.locator(`.thread-composer .send[aria-label="${label}"]`);
   /** Its reply's over: the page's Send again, and the app's state has it over too. */
   const over = async () => {

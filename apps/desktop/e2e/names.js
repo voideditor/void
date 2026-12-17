@@ -1,9 +1,9 @@
 // A task's name, swapped in place where it shows as it changes (docs/design.md, Names: NameIn). A task sent with no name shows
-// its first line, then the model's, swapped in for it at once in its page's title and its row in the board panel: each frame
-// the first fading out as it fades in, their opacities adding up to one, each cut short as at rest (the row's first line is),
-// nothing around either moving or changing size. Renamed in its row, the row's as typed and the title swaps. Another task's
-// page shows its own name at once; a board shown again after a rename, the new name at once; with less motion asked for, a new
-// name's there at once. Every frame and every change to the page seen (lib/swap.js).
+// its first line, then the model's, swapped in for it at once in its page's title: each frame the first fading out as it fades
+// in, their opacities adding up to one, nothing around it moving or changing size; its row in the sidebar (no board beside a
+// chat: tasks are the sidebar's and the board page's) has the new name. Renamed in its sidebar row, the row's as typed and the
+// title swaps. Another task's page shows its own name at once; a board shown again after a rename, the new name at once; with
+// less motion asked for, a new name's there at once. Every frame and every change to the page seen (lib/swap.js).
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world.
 // Usage: node e2e/names.js
 const { seed, launch } = require("./lib/world");
@@ -16,29 +16,30 @@ function check(ok, what, got) {
   if (!ok) failures++;
 }
 
-// Its first line long, so its row in the board panel cuts it short.
+// Its first line long, so a row cuts it short.
 const FIRST = "Make the footer's links tidy, grouped by what they're for, the legal ones last";
 const NAMED = "Tidy the footer links";
-const ROW = ".board-pane .task-row[data-current]";
-/** The page's title and the shown task's row in the board panel, and what's around each that mustn't move. */
+/** The shown task's row in the sidebar (its project opened out), and one of its project's by name. */
+const ROW = ".project-tasks .row.selected";
+const sideRow = (page, title) => page.locator(".project-tasks .row", { has: page.locator(`.label:text-is("${title}")`) });
+/** The page's title, and what's around it that mustn't move. */
 const TITLE = { name: ".page-title .bar-title", still: [".page-title", ".page-title > .crumb", ".page-title > .crumb-sep", ".page-title .task-facts"] };
-const PLACES = {
-  title: TITLE,
-  row: { name: `${ROW} .task-title > .label`, still: [ROW, `${ROW} > .task-state`, `${ROW} > .task-title`, `${ROW} > .task-person`, `${ROW} > .task-time`] },
-};
+const PLACES = { title: TITLE };
 
 async function run(page) {
   // Its name at rest there, nothing swapping.
   const named = (selector, name, timeout = 15000) => page.waitForFunction(([s, n]) => document.querySelector(s)?.textContent === n && !document.querySelector(s)?.classList.contains("name-crossfade"), [selector, name], { timeout });
+  // The shown task's row in the sidebar named so.
+  const rowNamed = (name) => page.waitForFunction(([s, n]) => document.querySelector(`${s} .label`)?.textContent === n, [ROW, name], { timeout: 15000 });
   /**
-   * Renamed in its row in the board panel (its menu's Rename, typed, ↩): what `places` showed from as its name's typed, and
+   * Renamed in its row in the sidebar (its menu's Rename, typed, ↩): what `places` showed from as its name's typed, and
    * every frame of the rest of the page from then (lib/frames.js). The title itself is checked by swapProblems,
    * since the frame recorder considers two overlaid titles an unexpected intermediate frame.
    */
   const rename = async (name, places) => {
     await page.locator(ROW).click({ button: "right" });
     await page.getByRole("menuitem", { name: /^Rename/ }).click();
-    await page.waitForFunction(() => document.activeElement?.matches(".board-pane .row-input"));
+    await page.waitForFunction(() => document.activeElement?.matches(".project-tasks .row-input"));
     await page.keyboard.press("Meta+A");
     await page.keyboard.type(name);
     await watchSwaps(page, places);
@@ -47,7 +48,7 @@ async function run(page) {
       async () => {
         await page.keyboard.press("Enter");
         await named(PLACES.title.name, name);
-        await named(PLACES.row.name, name);
+        await rowNamed(name);
       },
       { skip: TITLE.name },
     );
@@ -66,24 +67,21 @@ async function run(page) {
   await page.press(".kanban .new-chat textarea", "Enter");
   // Named once it's made (its worktree first, slow on a busy computer), and the model's had its moment.
   await named(PLACES.title.name, NAMED, 90000);
-  await named(PLACES.row.name, NAMED);
   const sent = await stopSwaps(page);
   const title = swapProblems(sent, "title", FIRST, NAMED);
   check(title.length === 0, "a task sent with no name: its page's title its first line, then the model's swapped in for it, the first fading out as it fades in, nothing in the title bar moving", title);
-  const row = swapProblems(sent, "row", FIRST, NAMED);
-  check(row.length === 0 && sent.some((s) => s.row?.rest === FIRST && s.row.cut), "and its row in the board panel alike, the first line cut short there as at rest, nothing in the row moving", { row, first: sent.find((s) => s.row?.rest === FIRST)?.row });
-  const framesOf = (place) => sent.filter((s) => s.kind === "frame" && s[place]?.swapping).map((s) => s.t);
-  check(JSON.stringify(framesOf("title")) === JSON.stringify(framesOf("row")) && framesOf("row").length > 0, "the two swap at once: the same frames", { title: framesOf("title"), row: framesOf("row") });
+  // Its project opened out in the sidebar (its arrow), so its row's there, the one picked out, named.
+  const arrow = page.locator(".tree .row", { has: page.locator('.label:text-is("shop")') }).locator('.row-expand[aria-label="Tasks"]');
+  if ((await arrow.getAttribute("aria-expanded")) !== "true") await arrow.click();
+  await rowNamed(NAMED);
+  check(true, "and its row in the sidebar, the one picked out, has the model's name");
 
-  // ---- renamed in its row: the row as typed, at once; its page's title swaps. Its reply over first (its row's dot still), so
+  // ---- renamed in its sidebar row: the row as typed, at once; its page's title swaps. Its reply over first (its row's dot still), so
   // nothing else changes meanwhile.
   await page.waitForFunction(() => window.api.getState().then((s) => s.replying.length === 0), null, { timeout: 60000 });
-  await page.waitForFunction((row) => document.querySelector(row)?.dataset.status !== "working", ROW, { timeout: 15000 });
   const renamed = await rename("Group the footer links", PLACES);
   const titled = swapProblems(renamed.log, "title", NAMED, "Group the footer links");
-  check(titled.length === 0, "renamed in its row in the board panel: its page's title swaps, nothing in the title bar moving", titled);
-  const typed = swapProblems(renamed.log, "row", NAMED, "Group the footer links", { swap: false });
-  check(typed.length === 0, "and its row's the name as typed, at once, never the old one again", typed);
+  check(titled.length === 0, "renamed in its sidebar row: its page's title swaps, nothing in the title bar moving", titled);
   check(renamed.frames.ok && renamed.frames.settled, "everything outside the title changes in one frame without shifting or flashing", describe(renamed.frames));
 
   // ---- with less motion asked for: a new name at once
@@ -95,13 +93,13 @@ async function run(page) {
 
   // ---- another task's page: its own name at once
   await watchSwaps(page, { title: { name: TITLE.name, still: [".page-title > .crumb", ".page-title > .crumb-sep"] } });
-  await page.locator('.board-pane .task-row[data-title="Fix totals"]').click();
+  await sideRow(page, "Fix totals").locator(".row-main").click();
   await named(TITLE.name, "Fix totals");
   const other = swapProblems(await stopSwaps(page), "title", "Sort the footer links", "Fix totals", { swap: false });
   check(other.length === 0, "another task's page: its own name at once, nothing swapped", other);
 
   // ---- its board shown again after it's renamed elsewhere: the new name there at once
-  await page.locator('.board-pane .task-row[data-title="Sort the footer links"]').click();
+  await sideRow(page, "Sort the footer links").locator(".row-main").click();
   await named(TITLE.name, "Sort the footer links");
   await rename("Order the footer links", {});
   const board = '.kanban .task-row[data-title="Order the footer links"]';

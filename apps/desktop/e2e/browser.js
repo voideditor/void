@@ -188,10 +188,6 @@ const server = http.createServer((req, res) => {
     await others.first().locator(".side-tab-close").click();
     await until(async () => (await others.count()) < left, "the tab to close", 5000);
   }
-  if ((await page.locator(".board-pane").count()) > 0) {
-    await page.locator('button[aria-label="Board panel"]').click();
-    await page.locator(".board-pane").waitFor({ state: "detached", timeout: 5000 });
-  }
 
   // ---- snapshot: the hidden file input has a ref too
   let { out } = await call("browser_snapshot");

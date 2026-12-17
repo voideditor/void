@@ -101,7 +101,7 @@ export interface Api {
   addRepoReviewer: (reviewer: { projectId: string; name: string; instructions: string; runs: "local" | "pr" }) => Promise<AppState>;
   /** What it checks, its page's Instructions (a document, markdown), changed as it's written. */
   setRepoReviewerInstructions: (id: string, instructions: string) => Promise<AppState>;
-  /** Its reviews stay its tasks' (their Running tabs). */
+  /** Its reviews stay its tasks' (their Background tabs). */
   deleteRepoReviewer: (id: string) => Promise<AppState>;
   /** Its name, as its row's Rename on the board leaves it (trimmed; empty, as it was). */
   renameRepoReviewer: (id: string, name: string) => Promise<AppState>;

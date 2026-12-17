@@ -156,7 +156,7 @@ function seed(name) {
   }
   fs.writeFileSync(path.join(claudeDir, "11111111-2222-4333-8444-555555555555.jsonl"), `${lines.map((e) => JSON.stringify(e)).join("\n")}\n`);
 
-  // Shop's PR reviewers, and their reviews of the checkout's commit (its Running tab; a bot's Runs).
+  // Shop's PR reviewers, and their reviews of the checkout's commit (its Background tab; a bot's Runs).
   const BOTS = { "Code quality": "Ensure tests exist to cover each change, and that the code is simple.", "UI quality": "Ensure every screen it changes looks right in light and dark.", Flash: "Ensure nothing flashes, flickers or jumps." };
   const bots = Object.entries(BOTS).map(([botName, instructions]) => ({ id: randomUUID(), projectId: "p-shop", name: botName, instructions, runs: { kind: "local" } }));
   fs.writeFileSync(path.join(DATA, "repo-reviewers.json"), JSON.stringify(bots));

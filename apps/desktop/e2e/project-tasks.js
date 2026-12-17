@@ -48,13 +48,14 @@ const thread = (title, extra = {}) => {
   fs.writeFileSync(path.join(DATA, "threads", `${id}.json`), JSON.stringify({ id, projectId: "p-demo", worktreePath: null, worktreeLabel: "", title, createdAt: at - n * 60_000, updatedAt: at - n * 60_000, readAt: at, mode: "legacy", ...started, ...extra }));
 };
 // Three started (In progress), the second done since it was last seen (its blue dot); eight to do; twelve in the backlog;
-// two marked done; six archived (never listed).
+// two marked done; one canceled (listed last); six archived (never listed, nor on the board).
 thread("Started one");
 thread("Started two", { finishedAt: at + 5, seenAt: at });
 thread("Started three");
 for (let i = 1; i <= 8; i++) thread(`To do ${i}`, { messages: [], todo: true, unassigned: true });
 for (let i = 1; i <= 12; i++) thread(`Backlog ${i}`, { messages: [], unassigned: true });
 for (let i = 1; i <= 2; i++) thread(`Done ${i}`, { doneAt: at + 5 + i });
+thread("Canceled 1", { canceledAt: at + 9 });
 for (let i = 1; i <= 6; i++) thread(`Archived ${i}`, { archivedAt: at + i });
 
 const launch = async () => {
@@ -100,13 +101,19 @@ const launch = async () => {
     const arrowButton = row.querySelector(".row-expand");
     return {
       expanded: arrowButton.getAttribute("aria-expanded"),
-      gap: Math.round(arrowButton.querySelector("svg").getBoundingClientRect().left - row.querySelector(".row-main > .label").getBoundingClientRect().right),
+      // Its box (its hover) 4 from the words, never touching them; its icon's box 9 (the chevron's stroke ~14).
+      gap: Math.round(arrowButton.getBoundingClientRect().left - row.querySelector(".row-main > .label").getBoundingClientRect().right),
+      icon: Math.round(arrowButton.querySelector("svg").getBoundingClientRect().left - row.querySelector(".row-main > .label").getBoundingClientRect().right),
       arrow: getComputedStyle(arrowButton).cursor,
       more: getComputedStyle(row.querySelector(".row-buttons button")).cursor,
       plus: getComputedStyle(document.querySelector('.sidebar-head button[aria-label="New project"]')).cursor,
     };
   });
-  check(looks.expanded === "false" && Math.abs(looks.gap - 5) <= 1, "a project's arrow right after its name, 5 from its words, closed", looks);
+  check(
+    looks.expanded === "false" && Math.abs(looks.gap - 4) <= 1 && Math.abs(looks.icon - 9) <= 1,
+    "a project's arrow right after its name, its box 4 from its words (not touching them), closed",
+    looks,
+  );
   check(looks.arrow === "pointer" && looks.more === "pointer" && looks.plus === "pointer", "the pointing hand over a project's arrow and ⋯, and over Projects' +", looks);
 
   // ---- opened out: ten of its tasks, In progress first, then to do; See more
@@ -124,7 +131,11 @@ const launch = async () => {
   check(second.length === 20 && same(second.slice(10, 12), ["todo To do 8", "backlog Backlog 1"]) && (await seeMore()) === 1, "See more: ten more, the backlog after the rest to do", second.slice(8, 20));
   await page.locator(".project-tasks .see-more").click();
   const all = await listed();
-  check(all.length === 25 && same(all.slice(-2), ["done Done 1", "done Done 2"]) && !all.some((l) => l.includes("Archived")) && (await seeMore()) === 0, "again: the rest, Done last, none archived, and no See more", all.slice(18));
+  check(
+    all.length === 26 && same(all.slice(-3), ["done Done 1", "done Done 2", "canceled Canceled 1"]) && !all.some((l) => l.includes("Archived")) && (await seeMore()) === 0,
+    "again: the rest, Done then Canceled last (its icon a ring with an x), none archived, and no See more",
+    all.slice(18),
+  );
 
   // ---- a task's ⋯: there while it's pointed at, short: Edit in project board (its go-to icon) first, then Mark as unread,
   // Rename, Archive, Delete…; on the board, its row's menu has Mark as unread too, after Repeats
@@ -146,7 +157,7 @@ const launch = async () => {
   await page.locator('.kanban .task-row[data-title="To do 3"] .row-buttons button[aria-label="More"]').click();
   const boardMenu = await page.locator(".menu .menu-item > .label").allTextContents();
   await page.keyboard.press("Escape");
-  check(same(boardMenu, ["Priority", "Status", "Repeats", "Mark as unread", "Rename", "Delete…"]), "its board row's menu: Mark as unread after Repeats", boardMenu);
+  check(same(boardMenu, ["Priority", "Status", "Repeats", "Mark as unread", "Rename", "Archive", "Delete…"]), "its board row's menu: Mark as unread after Repeats (a chat with no worktree: Archive by Delete…)", boardMenu);
 
   // ---- Mark as unread: its blue dot, on its board row and in the sidebar; then Mark as read, gone
   const dots = (title) =>
@@ -181,19 +192,25 @@ const launch = async () => {
         if (!row) return null;
         const scroller = row.closest(".kanban-scroll").getBoundingClientRect();
         const box = row.getBoundingClientRect();
-        const flashing = document.getAnimations().some((a) => a.effect?.target === row && a.effect?.pseudoElement === "::before");
-        return { inView: box.top >= scroller.top && box.bottom <= scroller.bottom, flashing };
+        const film = document.getAnimations().find((a) => a.effect?.target === row && a.effect?.pseudoElement === "::before");
+        // Slow (3.2 s), its color a soft blue (--flash: --unread's), not the hover's gray.
+        const color = film?.effect.getKeyframes().map((k) => k.backgroundColor).find((c) => c && c !== "transparent" && !/0\)$/.test(c)) ?? null;
+        return { inView: box.top >= scroller.top && box.bottom <= scroller.bottom, flashing: !!film, ms: film?.effect.getTiming().duration ?? null, color };
       }),
     3000,
   );
-  check(!!revealed && revealed.inView && revealed.flashing && (await page.locator(".kanban").count()) === 1, "Edit in project board: its board, its row (Done, folded, opened) in view and flashing", revealed);
+  check(
+    !!revealed && revealed.inView && revealed.flashing && revealed.ms === 3200 && /^rgba?\(9, 105, 218|^rgb\(9 105 218/.test(revealed.color ?? "") && (await page.locator(".kanban").count()) === 1,
+    "Edit in project board: its board, its row (Done, folded, opened) in view and flashing, slowly (3.2 s), a soft blue",
+    revealed,
+  );
 
-  // ---- an archived task shown (from its board): not listed, so its project's row is marked
-  await page.locator('.kanban-group[data-group="archived"] .kanban-heading').click();
-  await page.locator('.kanban .task-row[data-title="Archived 2"]').click();
-  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Archived 2");
-  const archivedShown = { project: await project().locator(":scope > .row").evaluate((r) => r.classList.contains("selected")), marked: (await listed()).filter((l) => l.startsWith("*")) };
-  check(archivedShown.project && archivedShown.marked.length === 0, "an archived task shown: not in the list, its project's row marked", archivedShown);
+  // ---- archived tasks: none on its board (no Archived group: Settings has them, to restore), none in its list
+  const archivedNowhere = await page.evaluate(() => ({
+    group: document.querySelectorAll('.kanban-group[data-group="archived"]').length,
+    rows: [...document.querySelectorAll(".kanban .task-row")].filter((r) => r.dataset.title?.startsWith("Archived")).length,
+  }));
+  check(same(archivedNowhere, { group: 0, rows: 0 }) && !(await listed()).some((l) => l.includes("Archived")), "archived tasks: none on its board (no Archived group), none in its list", archivedNowhere);
 
   // ---- clicked: its page, its row marked, the project's not; closed, the project's
   await toDo.locator(".row-main").click();
@@ -205,11 +222,15 @@ const launch = async () => {
   await page.locator(".project-tasks").waitFor({ state: "detached" });
   check(await projectMarked(), "closed: the project's row marked");
 
-  // ---- one shown from elsewhere, past the ten: the list goes as far as it, scrolled to it, marked
+  // ---- one shown from its board, past the ten, its project closed: its project opened out (as its arrow would), the list
+  // going as far as it, scrolled to it, marked
   await arrow().click();
+  await page.locator(".project-tasks").waitFor();
+  check(same(await listed().then((l) => l.length), 10), "opened again: ten, as at first");
+  await arrow().click();
+  await page.locator(".project-tasks").waitFor({ state: "detached" });
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();
-  check(same(await listed().then((l) => l.length), 10), "opened again: ten, as at first");
   await page.locator('.kanban .task-row[data-title="Backlog 9"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Backlog 9");
   const deep = await until(async () => {
@@ -221,7 +242,26 @@ const launch = async () => {
     });
     return got.marked && got.inView ? got : null;
   }, 3000);
-  check(!!deep && deep.rows === 20 && deep.marked === "Backlog 9", "a task past the ten, opened from the board: the list as far as it (twenty), it marked and scrolled into view", deep);
+  check(
+    !!deep && deep.rows === 20 && deep.marked === "Backlog 9" && (await arrow().getAttribute("aria-expanded")) === "true",
+    "a task past the ten, opened from its board, its project closed: its project opened out, the list as far as it (twenty), it marked and scrolled into view",
+    deep,
+  );
+  // ---- and with its project open already: the list goes on as far as it, scrolled to it, marked
+  await page.locator(".tree .row-main", { hasText: "demo" }).click();
+  await page.locator(".kanban").waitFor();
+  await page.locator('.kanban .task-row[data-title="Backlog 12"]').click();
+  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Backlog 12");
+  const further = await until(async () => {
+    const got = await page.evaluate(() => {
+      const row = document.querySelector(".project-tasks .row.selected");
+      const tree = document.querySelector(".tree").getBoundingClientRect();
+      const box = row?.getBoundingClientRect();
+      return { rows: document.querySelectorAll(".project-tasks > .row:not(.see-more)").length, marked: row?.querySelector(".label").textContent ?? null, inView: !!box && box.top >= tree.top && box.bottom <= tree.bottom };
+    });
+    return got.marked === "Backlog 12" && got.inView ? got : null;
+  }, 3000);
+  check(!!further && further.rows >= 23, "another, further down, opened from its board with its project open: the list goes on as far as it, it marked and scrolled into view", further);
 
   // ---- a project's New swarm (its row's ⋯): its board, its box ready to type in
   await project().locator(":scope > .row").hover();
@@ -230,6 +270,57 @@ const launch = async () => {
   await page.locator(".menu .menu-item", { hasText: "New swarm" }).click();
   const swarm = await until(() => page.evaluate(() => (document.activeElement?.matches(".kanban .new-chat textarea") ? document.querySelector(".kanban .board-title")?.textContent : null)), 3000);
   check(projectMenu[0] === "New swarm" && swarm === "demo", "a project's ⋯: New swarm first, which opens its board, its box focused", { projectMenu, swarm });
+
+  // ---- a project's New review bot (under New swarm): its board's box opened out, making a Review bot, its description
+  // focused, what was typed kept; from a task's page, its board, the box out at once
+  const box = page.locator(".kanban .new-chat textarea");
+  await box.fill("Check the API");
+  const askBot = async () => {
+    await project().locator(":scope > .row").hover();
+    await project().locator(':scope > .row .row-buttons button[aria-label="More"]').click();
+    await page.locator(".menu .menu-item", { has: page.locator('.label:text-is("New review bot")') }).click();
+    return until(
+      () =>
+        page.evaluate(() => {
+          const kanban = document.querySelector(".kanban");
+          const makes = kanban?.querySelector('.composer button[aria-label="Makes"] .pill-label')?.textContent ?? null;
+          const focused = !!document.activeElement?.matches(".kanban .new-chat textarea");
+          const out = !!kanban?.querySelector(".composer-props");
+          return makes === "Review bot" && focused && out ? { makes, text: document.activeElement.value, board: kanban.querySelector(".board-title")?.textContent ?? null } : null;
+        }),
+      3000,
+    );
+  };
+  const onBoard = await askBot();
+  check(!!onBoard && onBoard.text === "Check the API" && onBoard.board === "demo", "New review bot, its board shown: its box opened out, making a Review bot, its description focused, what was typed kept", onBoard);
+  await box.fill("");
+  await page.locator('.kanban .task-row[data-title="Started one"]').click();
+  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Started one");
+  const fromPage = await askBot();
+  check(!!fromPage && fromPage.board === "demo", "New review bot from a task's page: its board, the box out at once, making a Review bot, focused", fromPage);
+  // From All projects (its box on this project, or on none): this project's board, its box out there all the same.
+  await page.locator(".kanban .composer-more").click();
+  await page.locator(".kanban .composer-props").waitFor({ state: "detached" });
+  await page.locator(".sidebar-head-label").click();
+  await page.waitForFunction(() => document.querySelector(".sidebar-head-label")?.getAttribute("aria-pressed") === "true");
+  const fromAll = await askBot();
+  check(!!fromAll && fromAll.board === "demo", "New review bot from All projects: this project's board, its box out, making a Review bot, focused", fromAll);
+
+  // ---- a task double-clicked in the sidebar: its name in place to type over, as its ⋯'s Rename (its page opened by the
+  // first click); Enter renames it
+  await sideRow("To do 1").locator(".row-main").dblclick();
+  const nameInput = page.locator(".project-tasks .row-input");
+  await nameInput.waitFor({ timeout: 3000 });
+  const editing = await nameInput.evaluate((el) => ({ value: el.value, focused: el === document.activeElement }));
+  await nameInput.fill("To do one, renamed");
+  await nameInput.press("Enter");
+  const renamedTo = await until(() => page.evaluate(() => window.api.getState().then((s) => s.threads.some((t) => t.title === "To do one, renamed") || null)), 5000);
+  await sideRow("To do one, renamed").waitFor({ timeout: 3000 }).catch(() => {});
+  check(
+    editing.value === "To do 1" && editing.focused && !!renamedTo && (await sideRow("To do one, renamed").count()) === 1,
+    "a task double-clicked in the sidebar: its name in place to type over (as Rename); Enter renames it",
+    { editing, renamedTo },
+  );
 
   // ---- kept as it's left, over a restart
   await app.close();

@@ -187,13 +187,13 @@ function installRecorder() {
   };
   const toolOutput = (id) => JSON.stringify(byId(id)?.messages.flatMap((m) => m.parts ?? []).filter((p) => p.type === "tool-bash").map((p) => p.output) ?? []);
 
-  // ---- the Swarm Manager's column: hidden (its project's board is in the board panel at the chat's right); opened on a new
-  // tab, a Terminal in it (the task's worktree's)
+  // ---- the Swarm Manager's column: hidden, as every chat's starts, nothing beside the chat; opened on a new tab, a Terminal
+  // in it (the task's worktree's)
   await openTask();
-  await page.locator(".board-pane").waitFor({ timeout: 5000 }).catch(() => {});
+  await page.locator(".thread-composer textarea").waitFor({ timeout: 5000 }).catch(() => {});
   check(
-    same(await tabs(), ["Swarm Manager"]) && !(await side()).shown && (await side()).pressed === "false" && (await page.locator(".board-pane").count()) === 1,
-    "the task: its Swarm Manager, its column hidden, its project's board in the board panel at its right",
+    same(await tabs(), ["Swarm Manager"]) && !(await side()).shown && (await side()).pressed === "false" && (await page.locator(".board-pane").count()) === 0,
+    "the task: its Swarm Manager, its column hidden, nothing beside the chat",
     { tabs: await tabs(), side: await side() },
   );
   await toggle();
@@ -253,7 +253,7 @@ function installRecorder() {
   // ---- Side Chat: first in a new tab; there at once, Side Chat 1, its input box ready to type in
   await newTab();
   const options = await page.locator(".side-new-option .label").allInnerTexts();
-  check(JSON.stringify(options.slice(0, 2)) === JSON.stringify(["Side Chat", "Running"]), "a new tab's choices: Side Chat and Running first, then the rest", options);
+  check(JSON.stringify(options.slice(0, 2)) === JSON.stringify(["Side Chat", "Background"]), "a new tab's choices: Side Chat and Background first, then the rest", options);
   const clicked = Date.now();
   await choose("Side Chat");
   const made = await until(async () => {

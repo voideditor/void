@@ -1,4 +1,4 @@
-import { Activity, MessageSquare, type LucideIcon } from "lucide-react";
+import { Layers, MessageSquare, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { flushSync } from "react-dom";
@@ -176,7 +176,7 @@ function Choice({ icon: Icon, label, lines, read, onChoose }: { icon: LucideIcon
 
 /**
  * What a new tab can become, all in the middle of the column, in groups 12 apart: Side Chat (beside a chat with a worktree)
- * and Running (beside a chat; one open already goes to its tab); then in pairs Changes and Files, Terminal and Browser,
+ * and Background (beside a chat; one open already goes to its tab); then in pairs Changes and Files, Terminal and Browser,
  * PR and CI (with no folder, Browser and PR alone). While the worktree is being made, its choices are already available.
  */
 function NewTab({ column, tabKey, cwd, projectId, canRun, canChat, coming, actions }: { column: string; tabKey: string; cwd: string | null; projectId: string | null; canRun: boolean; canChat: boolean; coming: boolean; actions: SideActions }) {
@@ -218,7 +218,7 @@ function NewTab({ column, tabKey, cwd, projectId, canRun, canChat, coming, actio
       {(canChat || coming || canRun) && (
         <div className="side-new-group">
           {(canChat || coming) && <Choice icon={MessageSquare} label="Side Chat" onChoose={newChat} />}
-          {canRun && <Choice icon={Activity} label="Running" onChoose={running} />}
+          {canRun && <Choice icon={Layers} label="Background" onChoose={running} />}
         </div>
       )}
       {groups.map((group) => (

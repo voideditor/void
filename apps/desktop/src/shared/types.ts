@@ -291,7 +291,7 @@ export type CodeKind = "signup" | "recovery";
 export type Editor = { id: string; name: string };
 
 /** What a keyboard shortcut asks the app to do. */
-export type AppCommand = "next-chat" | "previous-chat" | "toggle-terminal" | "toggle-side" | "toggle-board" | "close-pane" | "close-tab" | "new-task" | "new-agent";
+export type AppCommand = "next-chat" | "previous-chat" | "toggle-terminal" | "toggle-side" | "close-pane" | "close-tab" | "new-task" | "new-agent";
 
 export interface Thread {
   id: string;
@@ -321,6 +321,11 @@ export interface Thread {
   shelved?: true;
   /** When it was marked done (the Kanban's Done): only ever yours to mark; written to again, it's not done any more. */
   doneAt?: number;
+  /**
+   * When it was marked canceled (the Kanban's Canceled, Linear's: closed, not done): only ever yours to mark; written to
+   * again, it's in progress again, as a done one is.
+   */
+  canceledAt?: number;
   /** When its agent last finished a reply: a task's newer than when it was last seen has its row's blue dot. */
   finishedAt?: number;
   /** When it was last shown (any chat of its task's, on this computer): its task's agents finishing after that are new to you. */
@@ -363,7 +368,7 @@ export interface Thread {
   readOnly?: true;
   /** A background agent's: the call that started it, whose line in its parent's reply opens its page. */
   startCall?: string;
-  /** A background agent its parent's turn waited on (wait): a call in its parent's reply, no card on its Running tab's list. */
+  /** A background agent its parent's turn waited on (wait): a call in its parent's reply, no card on its Background tab's list. */
   waited?: true;
   /** Its conversation in the coding agent its replies last came from (Claude Code, Codex, an ACP agent), which the next goes on with. */
   agentSession?: { agent: string; id: string };
@@ -373,7 +378,7 @@ export interface Thread {
   sideOf?: string;
   /** A PR review chat's verdict, as finish_review gives it, till its run has it (main/prReviews.ts). */
   review?: Review;
-  /** A PR reviewer's review chat (main/prReviews.ts): its run (ReviewRun's id). Never in the state's threads: its run's page shows it (the Running tab's, a bot's Runs'). */
+  /** A PR reviewer's review chat (main/prReviews.ts): its run (ReviewRun's id). Never in the state's threads: its run's page shows it (the Background tab's, a bot's Runs'). */
   reviewRun?: string;
   /** Visible Swarm Manager chat for this review's permission requests. */
   reviewFor?: string;
@@ -422,7 +427,7 @@ export interface Recurring extends Schedule {
 /**
  * A chat's part in its task (Thread.role): an agent (a plain chat, on a branch of the task's); a side chat (a plain chat in
  * the column beside another, `sideOf`, in its worktree: no agent, no tab or row of its own); a background agent (a chat with
- * no tab, its parent's helper: its card in its parent's Running tab, never among the state's chats); a reviewer, a task's
+ * no tab, its parent's helper: its card in its parent's Background tab, never among the state's chats); a reviewer, a task's
  * reviewer agent from while tasks had those (its project's PR reviewers are its reviewers now), kept as it was but never
  * shown (isHiddenChat).
  */
@@ -431,7 +436,7 @@ export type Role = "agent" | "reviewer" | "side" | "background";
 /** Who stopped an agent's turn: you (its Stop, its card's), its parent (stop_agent, kill_agent), or the app quitting. */
 export type StopBy = "you" | "parent" | "quit";
 
-/** Kept out of the state's chats: a PR review's (its task's Running tab shows it), or a reviewer agent's from before (Role). */
+/** Kept out of the state's chats: a PR review's (its task's Past Reviews shows it), or a reviewer agent's from before (Role). */
 export const isHiddenChat = (thread: Pick<Thread, "reviewRun" | "role">): boolean => !!thread.reviewRun || thread.role === "reviewer";
 
 /** Kept aside from its task's chats: a side chat (a tab of another's column), or a background agent's (its parent's helper). */

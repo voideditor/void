@@ -128,15 +128,9 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   };
   await openTask();
   await page.locator(".thread-composer textarea").waitFor();
-  // The board panel at the chat's right hidden (its button beside the side panel's): the column beside the chat as wide as
-  // it is beside the chat alone, its file's lines unwrapped.
-  await page.locator(".board-pane").waitFor({ timeout: 5000 });
-  await page.click('button[aria-label="Board panel"]');
-  await page.locator(".board-pane").waitFor({ state: "detached" });
 
-  // ---- a chat with changes starts with them beside it: its column shown, Changes alone in it (its project's board is the
-  // board panel's, at the chat's right), its button pressed; their tab closed, a new tab in its place; its button closes the
-  // column, and opens it again on that new tab; + adds another, at the end
+  // ---- a chat with changes starts with them beside it: its column shown, Changes alone in it, its button pressed; their tab
+  // closed, a new tab in its place; its button closes the column, and opens it again on that new tab; + adds another, at the end
   const sideButton = page.locator('.panel-toggles button[aria-label="Side panel"]');
   /** Each half's tabs, its top's then its bottom's ("name *" the one in front). */
   const halves = () => page.locator(".side-tabs").evaluateAll((bars) => bars.map((bar) => [...bar.querySelectorAll(".side-tab")].map((el) => `${el.innerText.trim()}${el.classList.contains("selected") ? " *" : ""}`)));
@@ -155,8 +149,8 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   check(same(await sideTabs(), ["New tab"]) && (await shownSideTab()) === "New tab", "its button opens it on a new tab", await sideTabs());
   const options = await page.locator(".side-new-option .label").allInnerTexts();
   check(
-    same(options, ["Side Chat", "Running", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]),
-    "offering, all at once, a side chat and Running, then changes and files, the terminal and the browser, a PR review and CI Overview (no board: that's the board panel's)",
+    same(options, ["Side Chat", "Background", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]),
+    "offering, all at once, a side chat and Background, then changes and files (no Board: the board's the sidebar's), the terminal and the browser, a PR review and CI Overview",
     options,
   );
   await choose("Changes");
@@ -169,7 +163,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await choose("Terminal");
   await page.locator(".side-body .xterm").waitFor({ timeout: 10000 });
   check(same(await sideTabs(), ["Changes", "Terminal"]) && (await page.locator(".terminal-pane, #terminal").count()) === 0, "the terminal is a tab in the column, with none under the chat", await sideTabs());
-  check(same(await page.locator(".panel-toggles button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label"))), ["Side panel", "Board panel"]), "the header's buttons are the panels': the side panel's, then the board panel's");
+  check(same(await page.locator(".panel-toggles button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label"))), ["Side panel"]), "the header's button is the side panel's alone (no board panel's)");
   await shot("terminal");
 
   // ---- Files: the worktree's files, not ignored ones
@@ -205,7 +199,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   check(same(await menuItems(), FILE_MENU), "right-clicking a file in the tree: Open in, Copy path, Copy relative path", await menuItems());
   await page.locator(".menu .menu-item", { hasText: /^Open in$/ }).hover();
   // Into the submenu as a hand goes, across the menu toward it (a jump straight there closes it, as Radix reads it).
-  const finder = page.locator(".menu .menu-item", { hasText: /^Finder$/ });
+  const finder = page.locator(".menu .menu-item", { has: page.locator('.label:text-is("Finder")') });
   const box = await finder.boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
   await finder.click();

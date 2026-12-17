@@ -170,19 +170,10 @@ const server = http.createServer((req, res) => {
   await page.press(".kanban .composer textarea", "Enter");
   // Its chat, once it's made (its page shows at once, quiet until then).
   await page.locator(".thread-composer textarea").waitFor({ timeout: 15000 });
-  let l = await settle(["board"]);
+  let l = await settle([]);
   check(
-    !l.panes.side && l.tabs.length === 0 && same(await pressed(), { "Side panel": "false", "Board panel": "true" }) && near(l.chat.right + 1, l.panes.board.x) && near(l.panes.board.right, l.split.right) && near(l.chat.x, l.title.x),
-    "the task's column starts hidden, with no tabs; the board panel at the chat's right, shown, at the window's right edge: the chat has the rest of the width",
-    { l, pressed: await pressed() },
-  );
-  // The board panel hidden (its button, in its bar, then in the chat's header): these checks are about the chat and the column
-  // beside it.
-  await toggle("Board panel");
-  l = await settle([]);
-  check(
-    !l.panes.board && near(l.chat.x, l.title.x) && near(l.chat.right, l.split.right) && same(await pressed(), { "Side panel": "false", "Board panel": "false" }),
-    "its button hides the board panel: the chat has the whole width",
+    !l.panes.side && l.tabs.length === 0 && same(await pressed(), { "Side panel": "false" }) && near(l.chat.x, l.title.x) && near(l.chat.right, l.split.right),
+    "the task's column starts hidden, with no tabs, nothing beside the chat (no board panel: a board is its own page): the chat has the whole width",
     { l, pressed: await pressed() },
   );
   await toggle("Side panel");
@@ -288,7 +279,7 @@ const server = http.createServer((req, res) => {
     "the + after the column's tabs: the task tabs' own (24, its icon 14); pointed at, a background behind it, as behind an ×",
     { plusLooks, closeLook },
   );
-  check(same(await pressed(), { "Side panel": "true", "Board panel": "false" }), "the panels' buttons alone, the side panel's on, the board panel's off", await pressed());
+  check(same(await pressed(), { "Side panel": "true" }), "the side panel's button alone, on (no board panel's)", await pressed());
   await page.fill(".browser-address", site);
   await page.press(".browser-address", "Enter");
   let fit = await pageFits();

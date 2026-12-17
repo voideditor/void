@@ -26,7 +26,7 @@ const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
 
 /**
  * A bot's page (docs/design.md, A bot), as a task's is: its crumbs › its name; under it, its tabs: Instructions, what it checks as
- * a chat, and Runs, the tasks it reviewed, as the Running tab lists them. One clicked opens its Transcript in a column at the page's right, as a task's side column is
+ * a chat, and Runs, the tasks it reviewed, as the Background tab lists them. One clicked opens its Transcript in a column at the page's right, as a task's side column is
  * beside its chat: under the title bar, its tab level with the page's, the split's handle between; it stays as the tabs
  * change, as that column does, till its × closes it, and as the page is left and come back to (KeptBots keeps it).
  */
@@ -178,7 +178,7 @@ function runsOf(reviewRuns: ReviewRun[], threads: Thread[], botId: string) {
 type BotRun = ReturnType<typeof runsOf>[number];
 
 /**
- * The tasks a bot reviewed as the Running tab lists them (RunningList): Running now, then Past, a card each with its task's
+ * The tasks a bot reviewed as the Background tab lists them (RunningList): Running now, then Past, a card each with its task's
  * title where its bot's name is (each is this bot's), the one whose Transcript is open picked out; one clicked, its
  * Transcript open (BotPage). None yet: Empty.
  */
@@ -195,8 +195,8 @@ function Runs({ runs, bots, picked, onPick }: { runs: BotRun[]; bots: RepoReview
 
 /**
  * A run's Transcript, in the column at the page's right as a task's side column is (its tab, its ×, the split's handle). Atop
- * it, as atop a run's page in a task's Running tab, a bar: Go to its task (`task`, its title; none for a task that's gone),
- * `ArrowUpRight` after it, its page with the run open in its column's Running tab. Then what that tab shows of it (A run).
+ * it, as atop a run's page in a task's Background tab, a bar: Go to its task (`task`, its title; none for a task that's gone),
+ * `ArrowUpRight` after it, its page with the run open in its column's Background tab. Then what that tab shows of it (A run).
  */
 function Transcript({ run, task, onGo, onClose, onOpenFile }: { run: ReviewRun; task: string | null; onGo: () => void; onClose: () => void; onOpenFile: (file: string, line: number | null) => void }) {
   return (

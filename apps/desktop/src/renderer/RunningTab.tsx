@@ -180,18 +180,18 @@ export function RunningList({ entries, folds, picked, onFold, onPick, empty = "N
   );
 }
 
-/** One's page, as a task's is from its board: Back and Running › what it is, then what it did (A run). */
+/** One's page, as a task's is from its board: Back and Background › what it is, then what it did (A run). */
 function RunningItem({ pick, entry, cwd, onBack, onOpenFile }: { pick: Pick; entry: Entry | undefined; cwd: string | null; onBack: () => void; onOpenFile: OpenFile }) {
   return (
     <div className="running-item">
       <div className="bar sub-bar">
-        <Tip label="Back to Running">
-          <button type="button" className="icon-button bar-back" aria-label="Back to Running" onClick={onBack}>
+        <Tip label="Back to Background">
+          <button type="button" className="icon-button bar-back" aria-label="Back to Background" onClick={onBack}>
             <ArrowLeft size={16} />
           </button>
         </Tip>
         <button type="button" className="crumb" onClick={onBack}>
-          Running
+          Background
         </button>
         <ChevronRight size={14} className="crumb-sep" aria-hidden />
         {entry?.bot}
@@ -203,7 +203,7 @@ function RunningItem({ pick, entry, cwd, onBack, onOpenFile }: { pick: Pick; ent
 }
 
 /**
- * The column's Running tab (docs/design.md, Running): its chat's background agents and commands, and its task's reviews, a
+ * The column's Background tab (docs/design.md, Running): its chat's background agents and commands, and its task's reviews, a
  * card each, in Running now (with Stop) and Past (folded at first); one clicked (`pick`), its page in the tab's place, Back
  * to the list as it was left (Kept: folded, scrolled).
  */

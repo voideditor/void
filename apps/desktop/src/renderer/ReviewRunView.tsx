@@ -15,7 +15,7 @@ const chatQuery = (run: ReviewRun) => queryOptions({ queryKey: ["review-chat", r
 /** A review's chat read before its page shows (its card reached, then clicked), so it shows whole. */
 export const readRun = (run: ReviewRun) => queryClient.ensureQueryData(chatQuery(run));
 
-/** A review's run in the Running tab (A run), only to read: its verdict and commit, what it found, then its chat (the commit's changes, what it read). */
+/** A review's run in the Background tab (A run), only to read: its verdict and commit, what it found, then its chat (the commit's changes, what it read). */
 export function ReviewRunView({ id, cwd, onOpenFile }: { id: string; cwd: string | null; onOpenFile: (file: string, line: number | null) => void }) {
   const run = useAppState()?.reviewRuns.find((r) => r.id === id);
   const { data } = useQuery({ ...chatQuery(run ?? NO_RUN), enabled: !!run });

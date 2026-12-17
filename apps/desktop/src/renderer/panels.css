@@ -28,8 +28,7 @@
  * scrollbar hidden: useTabScrollbar's), never the page.
  */
 .main-tab-list,
-.side-tab-list,
-.board-tab-list {
+.side-tab-list {
   display: flex;
   gap: 2px;
   min-width: 0;
@@ -48,8 +47,7 @@
   padding-right: 6px;
 }
 
-.side-tab-list,
-.board-tab-list {
+.side-tab-list {
   align-self: stretch;
 }
 
@@ -83,7 +81,6 @@
    file's tab's too (FilesView.css). */
 .main-tab,
 .side-tab-main,
-.board-tab-main,
 .file-tab-main {
   display: flex;
   align-items: center;
@@ -92,65 +89,68 @@
   cursor: pointer;
 }
 
-.main-tab:has(+ .main-tab-end),
+.main-tab:has(+ :is(.main-tab-close, .main-tab-end)),
 .side-tab-main:has(+ .side-tab-close) {
   padding-right: 4px;
 }
 
-/* Reserve space for the close button. Wider counts set the width and the button overlays their right edge. */
+/*
+ * A tab's end (TabItem): one slot, the ×'s (18: 4 from its words, 4 from the tab's edge), whatever's in it: a tab's as wide
+ * with its lines as with its × alone, its size never changing as they come and go. A tab with a branch has its lines there once it has some, side by side on one line, added (--added, +) then
+ * removed (--removed, −), 1.5 apart, no zero said (+4 alone, −3 alone), each two figures at most after its sign (7, 42, .3k,
+ * 12k), --text-2xs, digits tabular, in the middle of a room from 2 past the slot's right (2 in from the tab's edge) into
+ * its words' padding but never nearer them than 1 (23 in all), all of it theirs, one alone too (the other zero: centered):
+ * in the font's own width while they fit, else its condensed width, the few longer than that shrunk to fit. Its × over them takes their place while it's
+ * pointed at. All of it picks the tab, as the tab's words do.
+ */
 .main-tab-end {
   position: relative;
-  display: flex;
+  display: grid;
   flex: none;
   align-items: center;
-  justify-content: flex-end;
-  min-width: 18px;
-  width: calc-size(max-content, round(up, size, 1px));
+  width: 18px;
   height: 100%;
   margin-right: 4px;
   cursor: pointer;
+}
+
+.main-tab-end > * {
+  grid-area: 1 / 1;
+  justify-self: end;
 }
 
 .main-tab-end > .main-tab-close {
   margin-right: 0;
 }
 
+/*
+ * Only to read: the × over them takes the click (faded, they'd still be on top: a faded thing is drawn over). Their middle
+ * the room's (9.5 in from the slot's right); their width (--wdth) and, the few too long, shrink (--fit) set as they're
+ * measured (useFitted).
+ */
 .main-tab-lines {
-  display: flex;
-  gap: 4px;
-  pointer-events: none;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* Keep the fill on the button so it appears with the icon. Hovering the button itself deepens the fill. */
-.main-tab-close {
-  background-color: var(--hover);
-}
-
-/* When counts are present, the close button fades in over them. */
-.main-tab-lines + .main-tab-close {
   position: absolute;
-  right: 0;
+  top: 50%;
+  right: 9.5px;
+  display: flex;
+  gap: 1.5px;
+  pointer-events: none;
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+  font-variation-settings: "wdth" var(--wdth, 60);
+  white-space: nowrap;
+  transform: translate(50%, -50%) scale(var(--fit, 1));
 }
 
-/* Fade into the tab's own background over the 24px before the 18px close button. */
-.main-tab-item:is(:hover, :has(:focus-visible), [data-state="open"]) .main-tab-lines:has(+ .main-tab-close) {
-  mask-image: linear-gradient(to left, transparent 18px, #000 42px);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .main-tab-close {
-    transition: background-color 120ms ease-out;
-  }
+.main-tab-item:is(:hover, :has(:focus-visible), [data-state="open"]) .main-tab-end:has(.main-tab-close) > .main-tab-lines {
+  opacity: 0;
 }
 
 /*
- * The column beside the chat's tabs, and a board's bar (its page's and the board panel's), its one tab drawn as theirs are:
- * they move the window, as the chat's header does, but for their tabs and buttons.
+ * The column beside the chat's tabs: they move the window, as the chat's header does, but for its tabs and buttons. Its
+ * tabs 4 in from its left, inside their list: scrolled, they go right to the column's edge.
  */
-.side-tabs,
-.board-tabs {
+.side-tabs {
   position: relative;
   align-self: stretch;
   gap: 2px;
@@ -159,19 +159,16 @@
 }
 
 /* The inset scrolls away with the first tab, so tabs reach the bar's edge as the list scrolls. */
-.side-tabs > .side-tab-list,
-.board-tabs > .board-tab-list {
+.side-tabs > .side-tab-list {
   padding-left: 4px;
 }
 
-.side-tab,
-.board-tab {
+.side-tab {
   min-width: 64px;
   max-width: 220px;
 }
 
-.side-tab-main,
-.board-tab-main {
+.side-tab-main {
   flex: 1;
   gap: 6px;
   min-width: 0;
@@ -223,9 +220,8 @@
   height: 100%;
 }
 
-/* The lines between panes (the board panel's at its left too), dragged to size them. */
-.split-handle,
-.board-handle {
+/* The lines between panes, dragged to size them. */
+.split-handle {
   position: relative;
   width: 1px;
   background: var(--border);
@@ -239,7 +235,6 @@
 
 /* Easier to grab than the 1px lines. */
 .split-handle::after,
-.board-handle::after,
 .split-handle-row::after {
   position: absolute;
   inset: 0 -4px;
@@ -529,7 +524,7 @@
 
 /*
  * What a chat has running (docs/design.md, Running), over its input box as its plan is, in its column: a line saying how many
- * of each, which opens the column's Running tab.
+ * of each, which opens the column's Background tab.
  */
 .running {
   flex: none;
@@ -547,7 +542,7 @@
 }
 
 /*
- * The column's Running tab (docs/design.md, Running): Running now, then Past, 16 apart, each folding under its heading (its
+ * The column's Background tab (docs/design.md, Running): Running now, then Past, 16 apart, each folding under its heading (its
  * name, a section label's, how many, and its caret), its cards 4 under it, 6 apart: its state's icon, its kind's (named by a
  * tooltip), its words (a command's preview in --font-mono), how long or how long ago, and Stop while it goes. One clicked: its
  * page, under a bar of its own (Back, Running › its name).

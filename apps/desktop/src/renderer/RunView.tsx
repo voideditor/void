@@ -13,7 +13,7 @@ import { ChatPane, MessageList } from "./ThreadView";
 type OpenFile = (file: string, line: number | null) => void;
 
 /**
- * A run's page in the side column's Running tab (docs/design.md, A run): a background agent's or a review's, only to read, as a
+ * A run's page in the side column's Background tab (docs/design.md, A run): a background agent's or a review's, only to read, as a
  * chat with no input box: its line (how it stands, Stop while it goes), then what it did, kept at its bottom as it grows;
  * quiet (Page loading) till it's read. A background command's is its terminal instead (WorkView).
  */
@@ -50,8 +50,8 @@ export function StateIcon({ item }: { item: WorkItem }) {
 }
 
 /**
- * Its line, under its page's crumb (Running › what it is, which names it; a command's whole is in its terminal): its state's
- * icon, how it stands, and for how long (Stop is on its card, in the Running tab's list).
+ * Its line, under its page's crumb (Background › what it is, which names it; a command's whole is in its terminal): its state's
+ * icon, how it stands, and for how long (Stop is on its card, in the Background tab's list).
  */
 export function WorkHead({ item }: { item: WorkItem }) {
   const going = item.endedAt === null;

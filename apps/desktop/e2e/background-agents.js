@@ -1,6 +1,6 @@
 // Background agents (docs/design.md, Agents) through the mock model (--mock-ai), in the built desktop app, hidden: each a
 // chat of its own its parent started (start_background_agent), never among the state's chats, a card in its parent's
-// Running tab whose page is its chat. Its turn's end reports to its parent, "[agent report] Background agent … finished",
+// Background tab whose page is its chat. Its turn's end reports to its parent, "[agent report] Background agent … finished",
 // its recap (wrap_up) and its final message: two started at once report together, one turn for both; one waited for (wait),
 // as that call's result, nothing after. message_agent asks one more (its conversation goes on), and reaches a busy one at its
 // next tool call; stop_agent stops its turn, no report; your Stop on its card leaves its parent a line, which wakes nothing;
@@ -115,7 +115,7 @@ const firstLine = (m) => m.text.split("\n")[0];
   const folds = await page.locator(".messages:not([hidden]) .agent-report .tool-call-title").allTextContents();
   check(same(folds, ["Background agent Quick one finished", "Background agent Slow one finished"]), "in the chat, a line each", folds);
   const bothCards = await cards(M);
-  check(bothCards["Quick one"]?.endedAt && bothCards["Quick one"].exitCode === 0 && bothCards["Quick one"].background === true && bothCards["Slow one"]?.endedAt, "a card each in the Running tab, done", bothCards);
+  check(bothCards["Quick one"]?.endedAt && bothCards["Quick one"].exitCode === 0 && bothCards["Quick one"].background === true && bothCards["Slow one"]?.endedAt, "a card each in the Background tab, done", bothCards);
 
   // ---- waited for: its report is the call's result, and nothing comes after
   let count = reports().length;

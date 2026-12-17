@@ -256,8 +256,6 @@ function taskActions(s: Shell) {
       // With its changes beside it, whole, from its first frame.
       s.pickThread(threadId);
     },
-    /** An archived task's chat shown as it is, only to read (its bar's Restore or Reopen brings it back). */
-    viewChat: (threadId: string) => s.pickThread(threadId),
     /** A chat deleted, asked first: "Delete Agent 1?" (`name`, its tab's), or "Delete “its title”?". */
     remove: (threadId: string, name?: string) => {
       const gone = s.state.threads.find((t) => t.id === threadId);
@@ -348,7 +346,6 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
       else s.openBeside((p) => openSide(p, "terminal"));
     },
     "toggle-side": s.toggleSide,
-    "toggle-board": s.toggleBoard,
     "new-task": s.newTask,
     "new-agent": s.addAgent,
     // The column beside the chat, when it has the focus (a browser tab's page has it outside this page).

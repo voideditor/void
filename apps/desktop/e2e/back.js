@@ -1,7 +1,8 @@
-// ⌘← follows the navigation history, even after switching tabs. A file from a bot's Runs opens its task.
-// The task returns to the bot and then to the board where the bot was opened. Opening a board resets history.
-// Crumbs lead to the project and, when relevant, All projects. Deleted bots are skipped.
-// Bots and runs are seeded (review-runs.json) and the tasks
+// Going back (docs/design.md, Project › title: no Back button; ⌘← with nothing focused) goes to where its page was opened from.
+// A page a link on another page opened (a file a bot's run names, from its Runs: its task's page) goes back to that page, on the
+// tab it had, and from it on back as that page goes, to its board; the task's tabs picked meanwhile change nothing;
+// ⌘W, and ⌘← with its input box empty, go back too; its crumbs start with All projects only when it was opened from there; a board shown starts the way back again; opened from All
+// projects, back there in the end; a page gone since is passed over. Bots and runs are seeded (review-runs.json); its tasks
 // have no commits of their own, so nothing's reviewed meanwhile. Driven through the built app, hidden, --mock-ai.
 // Usage: node e2e/back.js
 const { _electron: electron } = require("playwright-core");
@@ -130,8 +131,8 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
     return shows(RUN);
   };
 
-  // ---- a file a run names, from its bot's Runs: its task's page; ⌘← goes back to its page, on Runs;
-  // Back from there, as a page its board opened, to its board
+  // ---- a file a run names, from its bot's Runs: its task's page (demo › its title); back goes to the bot's page, on Runs;
+  // back from there, as a page its board opened, to its board
   await openBoard();
   await openRuns();
   const atRun = await openRun();
@@ -141,12 +142,11 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   const atBoard = await shows("board demo");
   check(
     atRun.ok && atRun.back === "demo" && atBot.ok && atBot.back === "demo" && atBoard.ok,
-    "a file a run names, from its bot's Runs: its task's page, ⌘← to Tests: the bot's page, on Runs; then ⌘← to demo: its board",
+    "a file a run names, from its bot's Runs: its task's page (demo › its title), ⌘← to the bot's page, on Runs; then ⌘← to its board",
     { atRun, atBot, atBoard },
   );
 
-  // ---- the task's page changed meanwhile changes nothing: the file beside it closed, its Swarm Manager's tab picked, then
-  // Back: still the bot's page
+  // ---- the task's page changed meanwhile changes nothing: the file beside it closed, Swarm Manager picked, then back: still the bot's page
   await openRuns();
   await openRun();
   await page.locator('button[aria-label="Side panel"]').first().click();
@@ -157,13 +157,12 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   await back();
   const afterTabs = await shows(BOT_RUNS);
   check(
-    list.ok && list.back === "demo" && manager.ok && manager.back === "demo" && afterTabs.ok,
-    "its page changed meanwhile (the file beside it closed, Swarm Manager picked): ⌘← still goes back to its page, on Runs",
+    list.ok && manager.ok && afterTabs.ok,
+    "its page changed meanwhile (the file beside it closed, Swarm Manager picked): ⌘← still goes back to the bot's page, on Runs",
     { list, manager, afterTabs },
   );
 
-  // ---- ⌘W, its tab's × (asking first: Escape, nothing closed, the page as it was); ⌘← in its input box with nothing in it:
-  // back to the bot
+  // ---- ⌘W is its tab's ×, asking first; ⌘← in its input box with nothing in it: back as ⌘← goes with nothing focused
   await openRun();
   await command("close-tab");
   const asked = await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null);

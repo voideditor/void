@@ -1,14 +1,15 @@
 import clsx from "clsx";
 import { ChevronRight, LoaderCircle } from "lucide-react";
-import { Suspense, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
-import { Group, Panel, Separator, useDefaultLayout, useGroupRef, usePanelRef, type Layout } from "react-resizable-panels";
+import { Group, Panel, Separator, useDefaultLayout, useGroupRef, type Layout } from "react-resizable-panels";
 import type { AppState, ChatMode, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { ImageViewer, useImageViewerOpen, useWindowDrops } from "./FileCards";
 import { KeptBots } from "./BotPage";
-import { BoardColumn, boardState, PanelToggles, useRowWidths } from "./BoardColumn";
+import { boardState } from "./Kanban";
+import { PanelToggles, useRowWidths } from "./rowLayout";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
 import { agentsAtWork, agentTabs, linesOf } from "./taskTabs";
 import { useConfirming } from "./ConfirmDialog";
@@ -203,8 +204,7 @@ function PendingPage({ shell, view }: PageProps & { view: Extract<View, { kind: 
 }
 
 /**
- * A chat's page: its title bar; under it, the chat, the board panel at its right (docs/design.md, The board panel), then the
- * column beside them (ChatRow).
+ * A chat's page: its title bar; under it, the chat, then the column beside it (ChatRow).
  */
 function ChatPage(props: PageProps & ChatProps) {
   const { shell, actions } = props;
@@ -225,31 +225,27 @@ function ChatPage(props: PageProps & ChatProps) {
 }
 
 /**
- * The chat, the column beside it, then the board panel, one row (its widths: useRowWidths); the panels' buttons together in
- * its top right corner: in the board panel's bar while it's shown, else in the column's while that is, else in the chat's
- * header.
+ * The chat and the column beside it, one row (its widths: useRowWidths); the side panel's button in its top right corner: in
+ * the column's bar while it's shown, else in the chat's header. No board beside a chat: tasks are the sidebar's and the
+ * board page's (the user's call).
  */
 function ChatRow({ shell, actions, sideActions, kept, sideKept, tabsKept, chatPane, onChatPane }: PageProps & ChatProps) {
-  const { thread, agentThread, sideShown, boardShown } = shell;
-  const toggles = <PanelToggles board={shell.canBoard ? { shown: boardShown, onToggle: shell.toggleBoard } : null} side={{ shown: sideShown, onToggle: shell.toggleSide }} />;
+  const { thread, agentThread, sideShown } = shell;
+  const toggles = <PanelToggles side={{ shown: sideShown, onToggle: shell.toggleSide }} />;
   const split = useGroupRef();
-  const row = useRef<HTMLDivElement>(null);
-  const board = usePanelRef();
   // The panels the row's laid out for: as they change, it's laid out anew for them (the library's), then as they're kept.
   const [panels, setPanels] = useState("");
-  useRowWidths(split, row, panels, shell);
+  useRowWidths(split, panels, shell);
   // Its first frame as it's kept, before the library's laid it out (a chat put back in it is scrolled where it was then): the
-  // chat and the column sharing what the board panel's pixels leave (its default), as they grow into it.
+  // chat and the column sharing the row, as they grow into it.
   const share = shell.sideSize ?? SIDE_WIDTH;
   const first = useMemo(() => (sideShown ? { chat: 100 - share, side: share } : { chat: 100 }), [sideShown, share]);
-  // Dragged: the column's width its tab's own (its share of the room the chat and it have), the board panel's the window's
-  // (whole pixels).
+  // Dragged: the column's width its tab's own (its share of the room the chat and it have).
   const dragged = (layout: Layout) => {
     if (layout.side !== undefined) shell.sizeSide((100 * layout.side) / (layout.side + (layout.chat ?? 0)));
-    if (board.current && layout.board !== undefined) shell.sizeBoard(Math.round(board.current.getSize().inPixels));
   };
   return (
-    <Group orientation="horizontal" className="main-split" groupRef={split} elementRef={row} defaultLayout={first} onLayoutChange={(layout) => setPanels(Object.keys(layout).join())} onLayoutChanged={(layout, { isUserInteraction }) => isUserInteraction && dragged(layout)}>
+    <Group orientation="horizontal" className="main-split" groupRef={split} defaultLayout={first} onLayoutChange={(layout) => setPanels(Object.keys(layout).join())} onLayoutChanged={(layout, { isUserInteraction }) => isUserInteraction && dragged(layout)}>
       {/* Menus and tooltips opened in the chat's pane stay in it while the browser's beside it (popupBoundaryOf). */}
       <Panel id="chat" minSize="360px" className="main-pane" elementRef={onChatPane}>
         <PopupBoundary.Provider value={popupBoundaryOf(shell, chatPane)}>
@@ -257,7 +253,7 @@ function ChatRow({ shell, actions, sideActions, kept, sideKept, tabsKept, chatPa
             <Panel id="conversation" minSize="160px" className="conversation">
               <header className="bar main-header">
                 <TaskTabs shell={shell} actions={actions} />
-                {!sideShown && !boardShown && toggles}
+                {!sideShown && toggles}
               </header>
               <ChatPlace chats={kept} id={thread?.id} />
               {!thread && agentThread && (
@@ -269,8 +265,7 @@ function ChatRow({ shell, actions, sideActions, kept, sideKept, tabsKept, chatPa
           </Group>
         </PopupBoundary.Provider>
       </Panel>
-      {sideShown && <SideColumn shell={shell} toggles={!boardShown && toggles} actions={sideActions} kept={sideKept} tabs={tabsKept} />}
-      {boardShown && <BoardColumn shell={shell} panel={board} actions={actions} toggles={toggles} />}
+      {sideShown && <SideColumn shell={shell} toggles={toggles} actions={sideActions} kept={sideKept} tabs={tabsKept} />}
     </Group>
   );
 }

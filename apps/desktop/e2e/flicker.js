@@ -210,24 +210,6 @@ function installRecorder() {
     for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) | 0;
     return h;
   };
-  /**
-   * The board panel's board, as a frame has it: its rows by their titles, in order, as the page's own board's are (what's live
-   * in a row, its dot as its task starts and stops working, its lines, its time, isn't the frame's); the rest of it, its
-   * groups' headings, as any view: how many elements make it, its words.
-   */
-  const boardView = (board) => {
-    if (!board) return null;
-    let count = 0;
-    let words = "";
-    const walk = document.createTreeWalker(board, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
-      acceptNode: (node) => (node.nodeType === Node.ELEMENT_NODE && node.matches(".task-row") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
-    });
-    for (let node = walk.nextNode(); node; node = walk.nextNode()) {
-      if (node.nodeType === Node.TEXT_NODE) words += node.data;
-      else count++;
-    }
-    return `${board.className} ${count} ${hash(words)} ${[...board.querySelectorAll(".task-row")].map((row) => row.dataset.title).join("|")}`;
-  };
   const sample = () => {
     // What's shown: a chat's kept under its Tests tab, hidden.
     const messages = document.querySelector(".messages:not([hidden])");
@@ -272,12 +254,9 @@ function installRecorder() {
       page: page ? `${[...page.querySelectorAll(".pill .pill-label")].map((p) => p.textContent).join(" · ")} "${page.querySelector("textarea")?.value}" ${page.querySelectorAll(".new-chat-agent").length}` : null,
       // What's being made's page (a project's), there at once, quiet until it's made: its title.
       pending: document.querySelector(".page-pending .bar-title")?.textContent ?? null,
-      // A page's bars: the + for another agent, the panels' buttons (the board panel's, the column's); its title bar's
-      // facts (priority, who made it).
+      // A page's bars: the + for another agent, the column's toggle; its title bar's facts (priority, who made it).
       add: rect(document.querySelector('.main-header button[aria-label="New agent"]')),
       toggle: rect(document.querySelector(".panel-toggles")),
-      // The board panel at the chat's right (a task's page opens with it): its board, its rows by their titles (boardView).
-      board: boardView(document.querySelector(".board-pane")),
       facts: document.querySelector(".page-title .task-facts")?.textContent ?? null,
       // The input box shown's buttons (Stop, while a reply goes; its pills) and what it asks for.
       buttons: [...(document.querySelector(".chat-place .composer, .kanban .new-chat .composer")?.querySelectorAll("button") ?? [])].map((b) => b.getAttribute("aria-label") || b.textContent.trim()).join(","),
@@ -764,18 +743,6 @@ function installRecorder() {
       await page.waitForFunction(() => !document.querySelector(".side .side-tab"));
     }
   };
-  /**
-   * The board panel shown or hidden, the window's, beside every chat the passes show (its button's on a chat's page). Hidden
-   * 900 wide: the sidebar, the board panel, the chat and the column beside it don't all fit there at their least, which
-   * squeezes each past it.
-   */
-  const boards = async (shown) => {
-    const button = page.locator('button[aria-label="Board panel"]');
-    await open("Alpha one");
-    if ((await button.getAttribute("aria-pressed")) !== String(shown)) await button.click();
-    await page.waitForFunction((shown) => !!document.querySelector(".board-pane") === shown, shown);
-  };
-
   // ---- 1200 wide, light, the column beside the chat open: its pass, the column's tabs (a shell starting), the long chats
   if (part("1200, light")) {
     await columns(true);
@@ -834,11 +801,10 @@ function installRecorder() {
   }
 
   // ---- 900 wide, dark, the column beside the chat open: its pass, the column's tabs (a shell shown at a width it wasn't at)
-  /** 900 wide, dark, the column beside the chat open, as the parts before leave it; the board panel hidden (boards). */
+  /** 900 wide, dark, the column beside the chat open, as the parts before leave it. */
   const at900 = async () => {
     await resize(900);
     await theme("dark");
-    await boards(false);
     await sleep(400);
   };
   if (part("900, dark")) {
@@ -862,12 +828,11 @@ function installRecorder() {
   }
 
   // ---- 1600 wide, light, the column beside the chat closed: its pass (no column's tabs, with none open), the long chats
-  /** 1600 wide, light, every column closed, as the parts before leave it; the board panel shown again, as each starts. */
+  /** 1600 wide, light, every column closed, as the parts before leave it. */
   const at1600 = async () => {
     await resize(1600);
     await theme("light");
     await columns(false);
-    await boards(true);
     await sleep(400);
   };
   if (part("1600, light, no side column")) {
@@ -925,7 +890,7 @@ function installRecorder() {
       const [first] = after;
       check(
         !!first && first.title === "Make the first page" && !!first.add && !!first.toggle && !!first.facts && !!first.composer && first.buttons.split(",").includes("Stop") && first.first === "Make the first page",
-        "a new worktree's chat, sent: its first frame has its tab and +, the column's toggle, its facts, its message, its reply started and the input box",
+        "a new worktree's chat, sent: its first frame has its tab and + (no Back: its crumbs), the column's toggle, its facts, its message, its reply started and the input box",
         short(after.slice(0, 1)),
       );
       // Its reply, asked for with its page, waited for the chat to be saved: it replied, and no error showed.
@@ -1060,11 +1025,12 @@ function installRecorder() {
     );
     // Its board as it was, but for its Worktree picker: the app finds the folder gone as it can't make the task, and says so
     // there (No folder, its first pill's words), once it's back.
-    const board = (f) => JSON.stringify([f.view, f.title, f.tasks, f.page?.replace(/^[^·]*· /, "")]);
+    // (More options is the box's first pill; the Worktree picker's, the one after it.)
+    const board = (f) => JSON.stringify([f.view, f.title, f.tasks, f.page?.replace(/^(More options · )[^·]*· /, "$1")]);
     const kinds = frames.map((f) => (board(f) === board(frames[0]) ? "board" : f.title === "Make it anyway" && f.view !== "kanban" ? `chat ${JSON.stringify(f)}` : "other"));
     const order = kinds.filter((k, i) => k !== kinds[i - 1]).map((k) => k.split(" ")[0]);
     check(
-      order.join(" ") === "board chat board" && frames[0].page.startsWith("main · ") && frames.at(-1).page.startsWith("No folder · "),
+      order.join(" ") === "board chat board" && frames[0].page.startsWith("More options · main · ") && frames.at(-1).page.startsWith("More options · No folder · "),
       "a task that can't be made: its page at once, whole and still, then its board as it was, what was typed back in its box; its folder found gone, its Worktree picker says so",
       short(frames.filter((_, i) => kinds[i] === "other" || kinds[i] !== kinds[i - 1] || i === frames.length - 1)),
     );

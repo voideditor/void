@@ -147,6 +147,7 @@ svg {
 }
 
 .tree,
+.new-chat-agents-list,
 .menu-scroll,
 .command-list,
 .settings-page,
@@ -373,9 +374,7 @@ svg {
 .task-time,
 .modal-title,
 .main-tab > .label,
-.main-tab-lines,
 .side-tab-main > .label,
-.board-tab-main > .label,
 .pill .pill-label,
 .review-bar .pill-label,
 .review-totals,
@@ -447,12 +446,12 @@ svg {
 
 /*
  * A project's arrow, right after its name (Sidebar): its tasks under it while it points down. Its name's button as wide as
- * its name then, the arrow's icon 5 from its words; the room after it still the row's (`.row-fill`: clicked, the project's
- * board; dragged, the project).
+ * its name and 4 more, so the arrow's box (its hover) is 4 from its words, never touching them, its chevron 14 from them;
+ * the room after it still the row's (`.row-fill`: clicked, the project's board; dragged, the project).
  */
 .row-main.fit {
   flex: 0 1 auto;
-  padding-right: 0;
+  padding-right: 4px;
 }
 
 .row-fill {
@@ -649,7 +648,6 @@ svg {
  */
 .main,
 .kanban,
-.board-pane,
 .page-pending,
 .remote-task {
   display: flex;
@@ -659,7 +657,6 @@ svg {
 }
 
 .kanban,
-.board-pane,
 .page-pending,
 .remote-task {
   background: var(--bg);
@@ -687,100 +684,9 @@ svg {
  * A project's board: its name (big) and ⋯; its tasks in groups, scrolled, in a column at most 1100 wide in the middle, at
  * least 28 in from its sides; then the new task's input box, as wide and as far in, kept at the bottom.
  */
-.kanban,
-.board-pane {
+.kanban {
   --kanban-width: 1100px;
   --kanban-inset: 28px;
-}
-
-/*
- * The board panel (Kanban `condensed`, `.board-pane`, not `.kanban`: that's the page's): its tasks only, under its Board
- * tab's bar, no title bar (the task's says where it is), 12 in from its sides, the task it's beside marked. As it narrows its columns go, least
- * needed first, keeping what Linear's list keeps (its state, title, priority, people and when): See history under 560 wide,
- * then its lines under 480, then under 380 who sees it and when it last changed (its title's room). A cell gone, its title's
- * end is past it as past one with nothing in it.
- */
-.board-pane {
-  --kanban-inset: 12px;
-  container-type: inline-size;
-}
-
-@container (max-width: 560px) {
-  .board-pane .list-item:is(.task-row, .bot-row) {
-    grid-template-columns: [state] calc(var(--title-in, 50px) - var(--inset-row) - 10px) [title] minmax(0, 1fr) [prs lines] 56px [priority] 24px [share] 14px [person] 20px [time] 32px [end];
-  }
-
-  .board-pane .task-prs {
-    display: none;
-  }
-
-  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty)) > .task-title {
-    grid-column: title / priority;
-  }
-
-  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty)) > .task-title {
-    grid-column: title / share;
-  }
-
-  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty)) > .task-title {
-    grid-column: title / person;
-  }
-
-  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty)) > .task-title {
-    grid-column: title / time;
-  }
-
-  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty):has(> .task-time:empty)) > .task-title {
-    grid-column: title / end;
-  }
-}
-
-@container (max-width: 480px) {
-  .board-pane .list-item:is(.task-row, .bot-row) {
-    grid-template-columns: [state] calc(var(--title-in, 50px) - var(--inset-row) - 10px) [title] minmax(0, 1fr) [prs lines priority] 24px [share] 14px [person] 20px [time] 32px [end];
-  }
-
-  .board-pane .task-lines {
-    display: none;
-  }
-
-  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty)) > .task-title {
-    grid-column: title / share;
-  }
-
-  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-share:empty)) > .task-title {
-    grid-column: title / person;
-  }
-
-  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty)) > .task-title {
-    grid-column: title / time;
-  }
-
-  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty):has(> .task-time:empty)) > .task-title {
-    grid-column: title / end;
-  }
-}
-
-@container (max-width: 380px) {
-  .board-pane .list-item:is(.task-row, .bot-row) {
-    grid-template-columns: [state] calc(var(--title-in, 50px) - var(--inset-row) - 10px) [title] minmax(0, 1fr) [prs lines priority] 24px [share person] 20px [time end];
-  }
-
-  .board-pane :is(.task-share, .task-time) {
-    display: none;
-  }
-
-  .board-pane .task-row:where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])):where(:has(> .task-more)) > .task-person {
-    visibility: hidden;
-  }
-
-  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty)) > .task-title {
-    grid-column: title / person;
-  }
-
-  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-person:empty):not(:has(> .task-more))) > .task-title {
-    grid-column: title / end;
-  }
 }
 
 .kanban-scroll {
@@ -890,8 +796,8 @@ svg {
 }
 
 /*
- * What's dragged, over the board (a drag's copy, with the pointer, in the board's element: laid out as its rows are there, the
- * board panel's fewer columns too): the task held, as its row is (not picked out, nothing
+ * What's dragged, over the board (a drag's copy, with the pointer, in the board's element: laid out as its rows are there):
+ * the task held, as its row is (not picked out, nothing
  * pointed at), on a lifted card (a raised surface, as a menu's: --input, --shadow-md, no outline); picked with others, how many go in all, a Count where
  * its title's in from (as a heading's caret is, its row's middle). Its own box is the held task's, which is what's measured
  * for where they land; the card hangs from its top, over what's under it.
@@ -952,9 +858,9 @@ svg {
 
 /*
  * A board state's icon (StateIcon), the same on a group's heading and in a Status menu, never on a row: 14, lucide's (Bots'
- * our own), every one --muted, as its heading's caret is (none dimmer than another), but Done's, --added, the check. In
- * progress's and Recurring's have a dot in their ring, --muted. A row has its dot alone (.activity-dot), its ⋯ in its place
- * on hover.
+ * our own), in one shade, --muted, every heading's alike (Backlog's and Canceled's too, Bots' as much as any); Done's
+ * --added, the check. In progress's and Recurring's have a dot in their ring, --muted. A row has its dot alone (.activity-dot); a task
+ * not started, Run in its place on hover, as its ⋯ shows.
  */
 .state-icon {
   display: inline-grid;
@@ -1005,9 +911,8 @@ svg {
   animation: void-static 0.45s steps(1) infinite, void-breathe 2.4s ease-in-out infinite;
 }
 
-/* A bot's menu replaces its icon. A task's replaces its time, or its avatar in a narrow board panel. */
-.bot-row:is(:hover, :has(:focus-visible), [data-state="open"], :has(.row-button[aria-expanded="true"])) .task-state:has(.row-buttons) > .bot-icon,
-.task-row:where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])):where(:has(> .task-more)) > .task-time {
+/* Pointed at (or its menu open), a row's ⋯ at its right end (TaskRow; a bot's, BoardBots), over its time, which hides under it. */
+:is(.task-row, .bot-row):is(:hover, :has(:focus-visible), [data-state="open"], :has(.row-button[aria-expanded="true"])):has(> .task-more) > .task-time {
   visibility: hidden;
 }
 
@@ -1705,7 +1610,10 @@ svg {
   padding-top: 6px;
 }
 
-/* Just me's ×, in the task box while it's on (Share it with your team: it turns it off). */
+/*
+ * Just me's ×, in the task box while it's on (Share it with your team: it turns it off). The pointing hand over it, as over a
+ * tab's ×: a button on something pointed at, its click its own.
+ */
 .pill-remove {
   display: grid;
   flex: none;

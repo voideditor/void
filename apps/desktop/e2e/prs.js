@@ -321,11 +321,8 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     .waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Port from env" && !document.querySelector(".new-chat"), null, { timeout: 5000 })
     .then(() => true, () => false);
   check(featureShown, "the task's row on the Kanban opens its chat");
-  // Its column, hidden at first, opens on its changes (its branch has some): they're the column, as these checks have it. Its
-  // board panel (shown with a task's page, at the chat's right) hidden: the chat and the column have the whole page's width.
+  // Its column, hidden at first, opens on its changes (its branch has some): they're the column, as these checks have it.
   await page.locator('.side .side-tab[data-side-tab="changes"]').waitFor({ timeout: 10000 });
-  await page.click('button[aria-label="Board panel"]');
-  await page.locator(".board-pane").waitFor({ state: "detached", timeout: 5000 });
   await pastPrs();
   await until(async () => (await pastRows.count()) > 0);
   const prRows = await pastRows.evaluateAll((els) =>
@@ -389,11 +386,11 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
    * What the task's row on the Kanban shows it needs next, once it's `kind`: from the Kanban; then the task again, its pull
    * request's files shown beside it as they were.
    */
-  /** The task's row on the board: See history, the open pull request's icon (the next step's the pill's, in the task). */
+  /** The task's row on the board: its history (its name See history, its icon alone), the open pull request's icon (the next step's the pill's, in the task). */
   const rowAction = async () => {
     await showKanban();
     await feature.locator(".row-pr").waitFor({ timeout: 10000 }).catch(() => {});
-    const got = await feature.locator(".row-pr").evaluate((b) => `${b.querySelector(".label")?.textContent} ${b.querySelector(".pr-icon")?.classList.contains("open") ? "open" : "?"}`).catch(() => null);
+    const got = await feature.locator(".row-pr").evaluate((b) => `${b.getAttribute("aria-label")} ${b.querySelector(".pr-icon")?.classList.contains("open") ? "open" : "?"}`).catch(() => null);
     await feature.click();
     await page.locator(".pr-title").waitFor({ timeout: 10000 });
     if ((await page.locator(".pr-tab[data-state=active]", { hasText: "Files changed" }).count()) === 0) await page.locator(".pr-tab", { hasText: "Files changed" }).click();
@@ -536,7 +533,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7", "New tab"]) && (await shownSideTab()) === "New tab", "+ opens a new tab at the end, and shows it", await sideTabs());
   await openByHand(page);
   const options = await page.locator(".side-new-option .label").allInnerTexts();
-  check(JSON.stringify(options) === JSON.stringify(["Side Chat", "Running", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]), "offering, all at once, a side chat and Running, then changes and files, the terminal and the browser, a PR review and CI Overview (no Board: that's the board panel's)", options);
+  check(JSON.stringify(options) === JSON.stringify(["Side Chat", "Background", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]), "offering, all at once, a side chat and Background (no Board: the board's the sidebar's), then changes and files, the terminal and the browser, a PR review and CI Overview", options);
   const center = await page.evaluate(() => {
     const body = document.querySelector(".side-body").getBoundingClientRect();
     const groups = [...document.querySelectorAll(".side-new > .side-new-group")].map((g) => g.getBoundingClientRect());
@@ -605,7 +602,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     "a line in Changes, pointed at, has no + (its lines take no comments)",
   );
   const headerButtons = await page.locator(".panel-toggles button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-  check(JSON.stringify(headerButtons) === '["Side panel","Board panel"]', "the header has the panels' buttons only, the side panel's then the board panel's: no Terminal, Changes or Browser", headerButtons);
+  check(JSON.stringify(headerButtons) === '["Side panel"]', "the header has the side panel's button only (no board panel's): no Terminal, Changes or Browser", headerButtons);
   const togglesBox = () => page.locator(".panel-toggles").evaluate((el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; });
   // The bar under the title bar: from the title bar's bottom to the chat's header's.
   const bar = await page.evaluate(() => ({ top: Math.round(document.querySelector(".page-title").getBoundingClientRect().bottom), bottom: Math.round(document.querySelector(".main-header").getBoundingClientRect().bottom) }));

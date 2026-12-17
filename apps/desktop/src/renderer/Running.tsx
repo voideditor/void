@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import type { WorkItem } from "../shared/types";
 import { useStableCallbacks } from "./queries";
 
-/** A background agent's icon, or a command's: their lines' and their cards' in the Running tab. */
+/** A background agent's icon, or a command's: their lines' and their cards' in the Background tab. */
 export const workIcon = (item: Pick<WorkItem, "kind">): LucideIcon => (item.kind === "agent" ? Sparkles : SquareTerminal);
 
 const counted = (n: number, one: string) => (n === 0 ? null : `${n} ${one}${n === 1 ? "" : "s"}`);
@@ -16,7 +16,7 @@ function runningWords(work: WorkItem[]): string {
 
 /**
  * What a chat has running beside its reply (docs/design.md, Running), over its input box as its plan is, in Chat view and Spec
- * view alike: a line saying how many of each, which opens the side column's Running tab (its cards, with Stop). A task's agents
+ * view alike: a line saying how many of each, which opens the side column's Background tab (its cards, with Stop). A task's agents
  * aren't counted: each is a session of its own, in its tab. Nothing running, nothing.
  */
 export function Running({ work, onOpen }: { work: WorkItem[]; onOpen: () => void }) {
@@ -43,7 +43,7 @@ function useSameWork(work: WorkItem[]): WorkItem[] {
   return same ? kept : work;
 }
 
-/** Its lines' links to their background agents' and commands' pages in the Running tab (ToolCall's WorkLinks): the same while what it has running is. */
+/** Its lines' links to their background agents' and commands' pages in the Background tab (ToolCall's WorkLinks): the same while what it has running is. */
 export function useWorkLinks(work: WorkItem[], onOpenWork: (id: string) => void) {
   const items = useSameWork(work);
   const { open } = useStableCallbacks({ open: onOpenWork });

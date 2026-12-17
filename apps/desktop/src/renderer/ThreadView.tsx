@@ -49,9 +49,9 @@ interface ThreadViewProps {
   onOpenSettings: () => void;
   /** What it has running beside its replies (docs/design.md, Running): its background agents and commands. */
   work: WorkItem[];
-  /** A background agent's or command's page in the side column's Running tab (A run). */
+  /** A background agent's or command's page in the side column's Background tab (A run). */
   onOpenWork: (id: string) => void;
-  /** The side column's Running tab, on its list. */
+  /** The side column's Background tab, on its list. */
   onOpenRunning: () => void;
   since: number | undefined;
   /** A reply's going in it, as the app has it (AppState.replying): asked for, or begun and not saved and over yet. */

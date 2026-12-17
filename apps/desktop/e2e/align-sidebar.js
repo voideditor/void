@@ -236,7 +236,8 @@ function install() {
 
 function sidebarRows() {
   const { box, text, iconOf } = window.__align;
-  const rows = [...document.querySelectorAll(".sidebar .row")].map((row) => {
+  // A project's tasks, opened out under it (as a task opened from its board opens it), aside: project-tasks.js has them.
+  const rows = [...document.querySelectorAll(".sidebar .row:not(.project-tasks .row)")].map((row) => {
     const main = row.querySelector(":scope > .row-main");
     const icon = iconOf(main);
     return {

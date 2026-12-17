@@ -109,8 +109,8 @@ const threads = () =>
     app.evaluate(({ dialog }, dir) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
     }, dir);
-  /** A project's row in the sidebar (the No project row too), by its name. */
-  const projectRow = (name) => page.locator(".tree .row", { has: page.locator(`.row-main .label:text-is("${name}")`) });
+  /** A project's row in the sidebar (the No project row too), by its name: not a task's, in a project's list opened out. */
+  const projectRow = (name) => page.locator(".tree .row:not(.project-tasks .row)", { has: page.locator(`.row-main .label:text-is("${name}")`) });
   const selected = (name) => projectRow(name).evaluate((el) => el.classList.contains("selected"));
   /** Project settings open in a modal from the project's ⋯ menu. */
   const repoModal = page.locator(".project-settings-modal");
@@ -124,7 +124,7 @@ const threads = () =>
     await page.keyboard.press("Escape");
     await repoModal.waitFor({ state: "detached" });
   };
-  const projectNames = () => page.locator(".tree .row .label").allTextContents();
+  const projectNames = () => page.locator(".tree .row:not(.project-tasks .row) .label").allTextContents();
   /** The Kanban shown's tasks' rows, by title, as they're listed. */
   const kanbanTasks = () => page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => r.dataset.title));
   // Its title in a CSS string: a tool call's has quotes.
@@ -341,7 +341,7 @@ const threads = () =>
   await send("plan the launch");
   const planned = threads().find((t) => t.title === "plan the launch");
   check(planned?.projectId === saved.id && planned.worktreePath === null, "saved in the project, with no folder", planned && { projectId: planned.projectId, worktreePath: planned.worktreePath });
-  check(same(await toggles(), ["Side panel", "Board panel"]), "the panels' buttons alone, the side panel's then the board panel's, as every chat's", await toggles());
+  check(same(await toggles(), ["Side panel"]), "the side panel's button alone (no board panel's), as every chat's", await toggles());
   // No folder, no tools that need one.
   const toolMessage = `/tool bash {"command": "touch ${TOUCHED}"}`;
   await page.locator(".page-title .crumb").click();
@@ -363,7 +363,11 @@ const threads = () =>
   await taskRow("plan the launch").click();
   await titled("plan the launch");
   const plannedPage = await shown();
-  check(same(plannedPage, { title: "plan the launch", tab: "Swarm Manager", back: "Research" }) && (await selected("Research")), "its task's row opens it, its project in its title (its row in the sidebar still picked out)", plannedPage);
+  check(
+    same(plannedPage, { title: "plan the launch", tab: "Swarm Manager", back: "Research" }) && same(await page.locator(".tree .row.selected .label").allTextContents(), ["plan the launch"]),
+    "its task's row opens it, its project in its title (its project opened out in the sidebar, its row there picked out)",
+    plannedPage,
+  );
 
   // ---- giving it a folder later: its chats from before stay, its Kanban's tasks
   await projectSettings("Research");
@@ -590,6 +594,19 @@ const threads = () =>
   await page.keyboard.press("Escape");
   check(!afterwards.includes("[Suggested]") && afterwards.includes("other-repo folder"), "and it's suggested no more: it's one of the projects", afterwards);
 
+  // ---- Existing folder: the system's folder picker (any folder, here one with no repository), the folder a project at once
+  const plainFolder = path.join(WORK, "plain-notes");
+  fs.mkdirSync(plainFolder, { recursive: true });
+  fs.writeFileSync(path.join(plainFolder, "notes.txt"), "notes\n");
+  await pickFolder(plainFolder);
+  await page.locator('.sidebar-head button[aria-label="New project"]').click();
+  await page.getByRole("menuitem", { name: "Existing folder" }).click();
+  await projectRow("plain-notes").waitFor({ timeout: 5000 }).catch(() => {});
+  // Its row at once; saved as it's added (a moment after).
+  const isSaved = () => readJson("projects.json").some((p) => p.path === plainFolder || p.path === fs.realpathSync(plainFolder));
+  for (let i = 0; i < 50 && !isSaved(); i++) await sleep(100);
+  const plainAdded = { row: await projectRow("plain-notes").count(), saved: isSaved() };
+  check(plainAdded.row === 1 && plainAdded.saved, "Existing folder: the system's folder picker; the folder picked (one with no repository too) a project at once", plainAdded);
   // ---- No project's board: New project from its box's project picker (New folder, named in the sidebar): its page at once, its
   // name over it, quiet, then its board, what was typed in No project's box going with it
   await projectRow("No project").locator(".row-main").click();
@@ -613,19 +630,6 @@ const threads = () =>
     "a project made from No project's box: its page at once, then its board, what was typed going with it (No project's box empty)",
     { madeAtOnce, madeFrom, leftThere },
   );
-
-  // ---- Existing folder: the system's folder picker (any folder, here one with no repository), the folder a project at once
-  const plainFolder = path.join(WORK, "plain-notes");
-  fs.mkdirSync(plainFolder, { recursive: true });
-  fs.writeFileSync(path.join(plainFolder, "notes.txt"), "notes\n");
-  await pickFolder(plainFolder);
-  await page.locator('.sidebar-head button[aria-label="New project"]').click();
-  await page.getByRole("menuitem", { name: "Existing folder" }).click();
-  await projectRow("plain-notes").waitFor({ timeout: 5000 });
-  // The sidebar shows a pending row before the folder is saved. The board opens once the project is ready.
-  await kanbanOf("plain-notes");
-  const plainAdded = { row: await projectRow("plain-notes").count(), saved: readJson("projects.json").some((p) => p.path === plainFolder) };
-  check(plainAdded.row === 1 && plainAdded.saved, "Existing folder: the system's folder picker; the folder picked (one with no repository too) a project at once", plainAdded);
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

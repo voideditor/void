@@ -145,7 +145,7 @@ const fake = () => JSON.parse(fs.readFileSync(path.join(DATA, "fake-account.json
   await page.fill(box, "Check the cart's totals");
   await page.locator(".kanban .composer-more").click();
   await page.locator('.kanban .pill[aria-label="Makes"]').click();
-  await page.locator(".select-menu .menu-item", { hasText: "PR reviewer" }).click();
+  await page.locator(".select-menu .menu-item", { hasText: "Review bot" }).click();
   await page.locator(".select-menu").waitFor({ state: "detached" });
   // The picker gives its button the focus back as it closes: then the description's, for Enter.
   await sleep(300);

@@ -56,7 +56,7 @@
  */
 .icon-button:is(.on, [aria-expanded="true"]),
 .tab:is([data-state="active"], [aria-selected="true"], .selected),
-.list-item.task-row:is([data-selected], [data-current])::before,
+.list-item.task-row[data-selected]::before,
 .list-item:is(.selected, [aria-selected="true"], [data-state="active"]),
 .menu-item:is([data-checked], [data-state="checked"]),
 .sidebar-head:has(.sidebar-head-label[aria-pressed="true"])::before,
@@ -69,7 +69,6 @@
 .pr-comment-delete:hover,
 .main-tab-item.selected,
 .side-tab.selected,
-.board-tab.selected,
 .settings-nav-item[data-state="active"],
 .file-node.selected,
 .file-tab.selected,
@@ -114,7 +113,6 @@
 .row-main > svg,
 .settings-nav-item > svg,
 .side-tab-main > svg,
-.board-tab-main > svg,
 .file-card-open > svg,
 .setting-list li > svg,
 .project-folder-setting > svg,
@@ -511,7 +509,7 @@
 }
 
 /*
- * A pane's page opened from its list (one of its Running tab's): a bar of its own atop it, a pane's, Back at its very left,
+ * A pane's page opened from its list (one of its Background tab's): a bar of its own atop it, a pane's, Back at its very left,
  * then the list's name › its title, as a page's Project › title is.
  */
 .bar.sub-bar > .bar-back + .crumb {
@@ -598,14 +596,14 @@
  * a row button under its heading's icon (its center 35 in: the heading's inset, caret and gap, then half the icon), its dot
  * in it. Its title where its heading's name is (--title-in), taking the
  * room, and the room of every cell after it with nothing in it, up to the first with something (only what shows cuts it
- * short). Then, as far right as the rest lets them: its history (92, See history from its left edge, its newest's icon), its
+ * short). Then, as far right as the rest lets them: its history (24, a row button: its newest's icon alone), its
  * lines (56, +N −M at its right end), its priority (24), who sees it (14: the team, or just them), who made it (20, their
  * face), and when it last changed (32), 12 in from the row's end; pointed at, its ⋯ over that (its menu from its right edge).
  */
 .list-item:is(.task-row, .bot-row) {
   --row-bg: 34px;
   display: grid;
-  grid-template-columns: [state] calc(var(--title-in, 50px) - var(--inset-row) - 10px) [title] minmax(0, 1fr) [prs] 92px [lines] 56px [priority] 24px [share] 14px [person] 20px [time] 32px [end];
+  grid-template-columns: [state] calc(var(--title-in, 50px) - var(--inset-row) - 10px) [title] minmax(0, 1fr) [prs] var(--control-sm) [lines] 56px [priority] 24px [share] 14px [person] 20px [time] 32px [end];
   gap: 10px;
   height: auto;
   min-height: 36px;
@@ -691,12 +689,8 @@
   grid-area: 1 / 1;
 }
 
-.task-state > .row-buttons {
-  margin: 0;
-}
-
 /* Its ⋯ at the row's right end, its dots where its time's words end, over them (hidden while it shows): no room of its own. */
-.list-item.task-row > .task-more {
+.list-item:is(.task-row, .bot-row) > .task-more {
   position: absolute;
   top: 50%;
   right: calc(var(--inset-row) + 4px - (var(--control-sm) - 14px) / 2);
@@ -725,21 +719,11 @@
   font-size: var(--text-sm);
 }
 
-/* Its history: See history, a row button with its words, its text from the column's left edge; the newest's icon (a pull request's in its color). */
+/* Its history: a row button, its newest's icon alone (a pull request's in its color), "See history" its tooltip. */
 .task-prs {
   display: flex;
   align-items: center;
   min-width: 0;
-}
-
-.row-button.row-pr {
-  display: inline-flex;
-  gap: 6px;
-  width: auto;
-  margin-left: -8px;
-  padding: 0 8px;
-  font-size: var(--text-sm);
-  white-space: nowrap;
 }
 
 
@@ -904,7 +888,6 @@
 .tab,
 .main-tab-item,
 .side-tab,
-.board-tab,
 .file-tab {
   position: relative;
   display: flex;
@@ -917,8 +900,7 @@
 }
 
 .main-tab-item,
-.side-tab,
-.board-tab {
+.side-tab {
   height: var(--control-md);
 }
 
@@ -960,14 +942,14 @@
   height: var(--control-lg);
 }
 
-/* A card: a list item standing on its own (the Running tab's), outlined, --radius-md, 36 tall; cards 6 apart. */
+/* A card: a list item standing on its own (the Background tab's), outlined, --radius-md, 36 tall; cards 6 apart. */
 .list-item.card {
   height: 36px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
 }
 
-/* Nothing in its place (`.empty`, the Running tab's Nothing running): as tall, its words where a card's are, but no
+/* Nothing in its place (`.empty`, the Background tab's Nothing running): as tall, its words where a card's are, but no
    outline: it's no card (docs/design.md, Empty). */
 .list-item.card.empty {
   border-color: transparent;
@@ -1463,12 +1445,13 @@
 }
 
 /*
- * A menu taller than the room there is scrolls inside its border, never past the window's edge (docs/design.md, Menu). Not
- * the model menu: it sizes itself to the room, and its providers float outside it.
+ * A menu longer than 420 (one of a list of any length: history, branches, editors, people, projects) or than the room there
+ * is scrolls inside its border, never past the window's edge nor over most of it (docs/design.md, Menu). Not the model
+ * menu: it sizes itself to the room, and its providers float outside it.
  */
 /* Taller than the room there is, it scrolls; never sideways (its entries' words cut short instead: .menu-value). */
 .menu[data-radix-menu-content]:not(.model-menu) {
-  max-height: var(--radix-dropdown-menu-content-available-height, var(--radix-context-menu-content-available-height, none));
+  max-height: min(420px, var(--radix-dropdown-menu-content-available-height, var(--radix-context-menu-content-available-height, 100vh)));
   overflow-x: hidden;
   overflow-y: auto;
 }
@@ -1498,13 +1481,13 @@
 .select-menu {
   min-width: var(--radix-select-trigger-width);
   max-width: min(360px, var(--radix-select-content-available-width));
-  max-height: var(--radix-select-content-available-height);
+  max-height: min(420px, var(--radix-select-content-available-height));
 }
 
-/* A pill's list that's a menu (PillMenu), as a select's is: at least as wide as its pill, scrolled where it's long. */
+/* A pill's list that's a menu (PillMenu), as a select's is: at least as wide as its pill, scrolled where it's long (420 at most). */
 .pill-menu {
   min-width: var(--radix-dropdown-menu-trigger-width);
-  max-height: var(--radix-dropdown-menu-content-available-height);
+  max-height: min(420px, var(--radix-dropdown-menu-content-available-height));
   overflow-y: auto;
 }
 

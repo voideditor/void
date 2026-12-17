@@ -63,7 +63,7 @@ async function taskChats(thread: Thread): Promise<Thread[]> {
 
 async function reopen(thread: Thread): Promise<void> {
   for (const chat of await taskChats(thread)) {
-    if (chat.doneAt || chat.shelved) await store.update(chat.id, (t) => moveTo(t, "in_progress", Date.now()));
+    if (chat.doneAt || chat.canceledAt || chat.shelved) await store.update(chat.id, (t) => moveTo(t, "in_progress", Date.now()));
   }
 }
 

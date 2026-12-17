@@ -25,7 +25,7 @@ import type { Layout, StoredProject } from "./store";
 import { stopTasksOf, workOf } from "./tasks";
 import { listedIn, teamProjects, type Listed } from "./teamProjects";
 
-/** Each chat's background commands and background agents, its commands first, as its Running tab lists them. */
+/** Each chat's background commands and background agents, its commands first, as its Background tab lists them. */
 function withBackground(commands: Record<string, WorkItem[]>, agents: Record<string, WorkItem[]>): Record<string, WorkItem[]> {
   const work = { ...commands };
   for (const [chat, items] of Object.entries(agents)) work[chat] = [...(work[chat] ?? []), ...items];
@@ -131,8 +131,8 @@ export function loadState(): Promise<AppState> {
     const known = new Set([...shown, ...teamProjects().map((r) => r.id)]);
     layout.projects = inPlaces(placed.filter((id) => known.has(id)), ordered.order);
     const own = await ownWorktrees();
-    // A PR review's chat shows only on its run's page (Running, a bot's Runs); a background agent's, on its card's page (its
-    // parent's Running tab); a reviewer agent's from before, nowhere.
+    // A PR review's chat shows only on its run's page (Background, a bot's Runs); a background agent's, on its card's page (its
+    // parent's Background tab); a reviewer agent's from before, nowhere.
     const threads = allThreads.filter((t) => (t.projectId === null || shown.has(t.projectId)) && !isHiddenChat(t) && t.role !== "background").sort((a, b) => a.createdAt - b.createdAt);
     const projects = await Promise.all(ordered.items.map((l) => shownProject(l, threads, layout, own)));
     if (JSON.stringify([layout.projects, layout.worktrees]) !== before) await store.saveLayout(layout);

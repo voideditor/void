@@ -193,9 +193,9 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.locator(".page-title .crumb").click();
   await row("Low thing").waitFor({ timeout: 5000 });
 
-  // ---- its placeholder, Start picked: what ↩ and ⌘↩ do, backlog lowercase
+  // ---- its placeholder, Swarm picked: what ↩ and ⌘↩ do, backlog lowercase
   const hint = await page.locator(box).getAttribute("placeholder");
-  check(hint === "↩ to run, ⌘↩ adds to backlog", "the task box's placeholder, Start picked: “↩ to run, ⌘↩ adds to backlog”", hint);
+  check(hint === "↩ to run, ⌘↩ adds to backlog", "the task box's placeholder, Swarm picked: “↩ to run, ⌘↩ adds to backlog”", hint);
   const drawnHint = await page.evaluate(() => {
     const shown = document.querySelector(".new-chat .composer-hint");
     if (!shown) return null;
@@ -225,8 +225,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.press(box, "Shift+Enter");
   await page.keyboard.type("Keep them short.");
   check(
-    (await page.inputValue(box)) === "Write the release notes\nKeep them short." && !(await props.count()) && !(await title.count()) && (await makes.innerText()).trim() === "Start",
-    "Shift+Enter adds a line without opening options and Start remains available",
+    (await page.inputValue(box)) === "Write the release notes\nKeep them short." && !(await props.count()) && !(await title.count()) && (await makes.innerText()).trim() === "Swarm",
+    "Shift+Enter adds a line without opening options and Swarm remains available",
   );
   await toggle.click();
   await props.waitFor({ timeout: 3000 });
@@ -258,7 +258,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.keyboard.press("2");
   await page.locator(".select-menu").waitFor({ state: "detached" });
   // Each pointed at: what it makes, in its tooltip at its right; Escape, with one showing, shuts the menu at once.
-  const TIPS = { Start: "Adds to In progress", Backlog: "Queues for later", "PR reviewer": "Reviews new PRs", Recurring: "Runs on a schedule" };
+  const TIPS = { Swarm: "Adds to In progress", Backlog: "Queues for later", "Review bot": "Reviews new PRs", Recurring: "Runs on a schedule" };
   const kinds = await (async () => {
     await makes.click();
     const got = await page.locator(".select-menu .menu-item .label").allInnerTexts();
@@ -281,7 +281,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     const shut = await until(async () => (await page.locator(".select-menu, .tooltip").count()) === 0, 2000);
     return { got, tips, shut: !!shut };
   })();
-  check(same(kinds.got, ["Start", "Backlog", "PR reviewer", "Recurring"]), "in it, what it makes: Start, Backlog, PR reviewer, Recurring", kinds.got);
+  check(same(kinds.got, ["Swarm", "Backlog", "Review bot", "Recurring"]), "in it, what it makes: Swarm, Backlog, Review bot, Recurring", kinds.got);
   check(
     Object.entries(TIPS).every(([label, text]) => kinds.tips[label]?.text === text && kinds.tips[label].gap === 6 && kinds.tips[label].off <= 1 && kinds.tips[label].highlighted) && kinds.shut,
     "Each choice shows its tooltip beside the menu, 6px from the edge and level with the item. Escape closes the menu.",
@@ -297,7 +297,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   );
   await props.waitFor({ state: "detached" });
   check(
-    (await title.count()) === 0 && (await page.inputValue(box)) === "" && (await makes.innerText()).trim() === "Start",
+    (await title.count()) === 0 && (await page.inputValue(box)) === "" && (await makes.innerText()).trim() === "Swarm",
     "Sending clears the description, hides the extra fields and resets the picker to Start",
   );
   await toggle.click();

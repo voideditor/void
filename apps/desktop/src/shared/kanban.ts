@@ -39,18 +39,21 @@ export function taskStatus(
   return merge === "pr-open" ? "in_pr" : "ready";
 }
 
-/** Where a row's Status moves a task (its board's groups but Recurring and Archived, which say how it repeats or that it's put away). */
-export type WorkState = "backlog" | "todo" | "in_progress" | "done";
+/** Where a row's Status moves a task (its board's groups but Recurring, which says how it repeats). */
+export type WorkState = "backlog" | "todo" | "in_progress" | "done" | "canceled";
 
 /**
  * A task moved by its Status, any to any: Backlog or Todo (one started, shelved there: its worktree and work kept as they
- * are), In progress (out of the others; one not started is started besides, as Run starts it), or Done (marked so).
+ * are), In progress (out of the others; one not started is started besides, as Run starts it), Done (marked so), or Canceled
+ * (marked so, as Linear's: closed, not done; its worktree and work kept as they are).
  */
 export function moveTo(thread: Thread, to: WorkState, now: number): void {
   delete thread.doneAt;
+  delete thread.canceledAt;
   delete thread.todo;
   delete thread.shelved;
   if (to === "done") thread.doneAt = now;
+  if (to === "canceled") thread.canceledAt = now;
   if (to === "todo") thread.todo = true;
   if ((to === "backlog" || to === "todo") && !thread.unassigned) thread.shelved = true;
 }

@@ -190,12 +190,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   };
   await openTask("Plan the app");
   await page.locator(".messages .message", { hasText: "Plan the app" }).waitFor();
-  // Its board panel (shown as a task's chat opens) and its column (shown if its changes opened it) hidden, as these checks are
-  // about the chat at full width.
-  const boardButton = page.locator('button[aria-label="Board panel"]');
-  await page.locator(".board-pane").waitFor({ timeout: 5000 }).catch(() => {});
-  if ((await boardButton.getAttribute("aria-pressed")) === "true") await boardButton.click();
-  await page.locator(".board-pane").waitFor({ state: "detached", timeout: 5000 });
+  // Its column (shown if its changes opened it) hidden, as these checks are about the chat at full width.
   if ((await page.locator(".side").count()) > 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor({ state: "detached", timeout: 5000 });
 

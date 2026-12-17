@@ -337,14 +337,14 @@ chatFile("s3.jsonl", JSON.stringify({ kind: 0, v: { version: 3, sessionId: "copi
     { tasks: await tasks(), sidebar: await page.locator(".tree .row .label").allTextContents() },
   );
   await openTask("App chat");
-  // The column beside the chat starts hidden, as each chat's does; the board panel at its right shown, as each task's in a
-  // project is: hidden by its button, as these checks are about the chat at full width.
-  const boardFirst = await until(async () => (await page.locator(".board-pane").count()) === 1, 5000);
-  const columnHidden = (await page.locator(".side").count()) === 0;
-  await page.locator('button[aria-label="Board panel"]').click();
-  const hidden = await until(async () => (await page.locator(".board-pane").count()) === 0, 5000);
-  check(!!boardFirst && columnHidden && !!hidden, "the chat's column starts hidden, the board panel at its right shown; hidden by its button");
-  check(JSON.stringify(await selectedRows()) === JSON.stringify(["demo"]), "on a task's page, its project's row is the one picked out", await selectedRows());
+  // The column beside the chat starts hidden, as each chat's does; nothing beside the chat (no board: a board is its own page).
+  const startsBare = await until(async () => (await page.locator(".side").count()) === 0 && (await page.locator(".board-pane").count()) === 0, 5000);
+  check(!!startsBare, "the chat's column starts hidden, nothing beside the chat (no board panel)");
+  check(
+    JSON.stringify(await selectedRows()) === JSON.stringify(["App chat"]),
+    "on a task's page (opened from its board): its project opened out in the sidebar, its row there the one picked out",
+    await selectedRows(),
+  );
   const everything = await page.evaluate(() => window.api.getAgentThreads("p-demo"));
   const named = (title) => everything.filter((t) => t.agent === "claude" && t.title === title);
   check(named("Explain the parser").length === 1, "a Claude Code session resumed into a log of its own shows once", named("Explain the parser"));

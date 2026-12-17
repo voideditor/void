@@ -160,18 +160,17 @@ const byId = (id) => saved().find((t) => t.id === id);
       return [h.querySelector(".label")?.textContent, icon?.dataset.state, icon && getComputedStyle(icon).color, caret && getComputedStyle(caret).color];
     }),
   );
-  const GROUPS = { Done: "done", "In progress": "in_progress", Todo: "todo", Backlog: "backlog", Recurring: "recurring", Archived: "archived", Bots: "bots" };
-  // Light or dark: every one --muted, the gray of its heading's caret, none dimmer (Backlog's and Archived's too); Done the
-  // check, --added (green). A row's dot: one asking you --busy (orange), one new to you --unread (blue), one at work the
-  // void's static on --faint.
-  const MUTED = ["rgb(111, 105, 98)", "rgb(161, 155, 147)"];
+  const GROUPS = { Done: "done", "In progress": "in_progress", Todo: "todo", Backlog: "backlog", Recurring: "recurring", Canceled: "canceled", Bots: "bots" };
+  // Light or dark: every heading's but Done's the one shade, --muted (Backlog's and Canceled's, Bots' too); Done the check,
+  // --added (green). A row's dot: one asking you
+  // --busy (orange), one new to you --unread (blue), one at work the void's static on --faint.
   const COLOR = {
-    todo: MUTED,
-    in_progress: MUTED,
-    bots: MUTED,
-    recurring: MUTED,
-    backlog: MUTED,
-    archived: MUTED,
+    todo: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
+    in_progress: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
+    bots: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
+    recurring: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
+    backlog: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
+    canceled: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     done: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
     asking: ["rgb(234, 122, 12)", "rgb(245, 154, 60)"],
     new: ["rgb(9, 105, 218)", "rgb(68, 147, 248)"],
@@ -189,7 +188,7 @@ const byId = (id) => saved().find((t) => t.id === id);
       statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)) &&
       rowIcons.every(([state, color]) => COLOR[state]?.includes(color)) &&
       sameAsHeading,
-    "45. The board's groups and Bots, each its icon in its color (all but Done's the gray of its caret, none dimmer), top to bottom: Done, In progress, Todo, Backlog, Recurring, Archived, Bots; no row with an icon, only its dot in its color (asking you orange, new to you blue)",
+    "45. The board's groups and Bots, each its icon in its color, top to bottom: Done, In progress, Todo, Backlog, Recurring, Canceled, Bots; no row with an icon, only its dot in its color (asking you orange, new to you blue)",
     { statuses, rowIcons, sameAsHeading },
   );
   // A row with none: its priority's menu from its right-click menu's Priority.
@@ -218,18 +217,18 @@ const byId = (id) => saved().find((t) => t.id === id);
       seen: [...document.querySelectorAll(".board-filters .segmented button")].map((b) => b.getAttribute("aria-label")),
       // In its title bar, at its right; no bar under it.
       inTitleBar: document.querySelectorAll(".kanban .board-bar :is(.board-filters, .board-more)").length,
-      bars: document.querySelectorAll(".kanban .board-tabs").length,
+      // Its tasks 12 under its title bar, no line between.
       under: Math.round(box(".kanban-tasks").top - box(".board-bar").bottom),
       line: getComputedStyle(document.querySelector(".kanban .board-bar")).borderBottomColor,
-      // Its ⋯ as far in from the title bar's right as the side panel's button is from a bar's (6).
+      // Its ⋯ as far in from the title bar's right as a bar's last button (6).
       right: Math.round(box(".kanban .board-bar").right - box(".board-more").right),
       titleBar: Math.round(box(".kanban .board-bar").height),
       windowButtons: Math.round(box(".kanban .board-title").top + box(".kanban .board-title").height / 2),
     };
   });
   check(
-    placed.seen.length === 0 && placed.inTitleBar === 2 && placed.bars === 0 && placed.right === 6 && placed.under === 12 && placed.line === "rgba(0, 0, 0, 0)",
-    "4. The filter and ⋯ sit in the board title bar, 12px above the tasks with no divider",
+    placed.seen.length === 0 && placed.inTitleBar === 2 && placed.under === 12 && placed.line === "rgba(0, 0, 0, 0)" && placed.right === 6,
+    "4. Its filter (who made them; none of who sees them) and the project's ⋯ at its title bar's right, in it, no line under it, its tasks 12 under",
     placed,
   );
   // Force overflow in the short board, then let it fit again. Neither edge of the rows should shift.
@@ -386,8 +385,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     { keptFocus, emptyLine, stayedFolded, lineIn, stayedOpen, closedWords, openWords },
   );
   check(
-    makes === "Start" && same(kinds, [["Start", "↩"], ["Backlog", "⌘↩"], ["PR reviewer", null], ["Recurring", null]]),
-    "13. The task menu defaults to Start and shows its choices and keyboard shortcuts",
+    makes === "Swarm" && same(kinds, [["Swarm", "↩"], ["Backlog", "⌘↩"], ["Review bot", null], ["Recurring", null]]),
+    "13. The task menu defaults to Swarm and shows its choices and keyboard shortcuts",
     { makes, kinds },
   );
   check(
@@ -687,8 +686,20 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".page-title .crumb").hover();
   const crumbHover = (await style(".page-title .crumb", "backgroundColor")).backgroundColor;
   check(crumb.fontSize === sizes.title.fontSize && crumb.borderTopLeftRadius !== "0px" && crumbHover !== "rgba(0, 0, 0, 0)", "20. Its project's name as big as on its board, a rounded background pointed at (Linear's breadcrumb)", { crumb, crumbHover });
-  const inTask = { crumb: (await page.locator(".page-title .crumb").textContent())?.trim() ?? null, selected: await page.locator(".tree .row.selected .label").allTextContents() };
-  check(!!inTask.crumb && same(inTask.selected, [inTask.crumb]), "21. In a task, its project's row picked out in the sidebar (the one its title says)", inTask);
+  const inTask = await page.evaluate(() => {
+    const marked = [...document.querySelectorAll(".tree .row.selected")];
+    return {
+      crumb: document.querySelector(".page-title .crumb")?.textContent?.trim() ?? null,
+      title: document.querySelector(".page-title .bar-title")?.textContent ?? null,
+      selected: marked.map((r) => r.querySelector(".label")?.textContent ?? null),
+      under: marked[0]?.closest(".group")?.querySelector(":scope > .row .label")?.textContent ?? null,
+    };
+  });
+  check(
+    !!inTask.crumb && same(inTask.selected, [inTask.title]) && inTask.under === inTask.crumb,
+    "21. In a task opened from its board, its project opened out in the sidebar, the task's row there picked out (under the project its title says)",
+    inTask,
+  );
   const hidden = await page.evaluate((id) => window.api.getState().then((s) => !s.threads.some((t) => t.id === id)), REVIEWER.id);
   check(same(await tabs(), ["Swarm Manager", "Agent 1"]) && hidden && !!byId(REVIEWER.id), "22. Spec Manager is the Swarm Manager; its agents as tabs (a reviewer agent's chat from before: no tab, nor among the app's chats, kept on disk)", { tabs: await tabs(), hidden });
   check(!/Spec Manager|\bTests\b/.test(await page.locator(".main-header").innerText()), "23. No Tests tab");

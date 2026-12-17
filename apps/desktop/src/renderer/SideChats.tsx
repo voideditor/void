@@ -29,7 +29,7 @@ export const keptTabId = (column: string, tab: string) => `${column}\n${tab}`;
 const noRuns: ReviewRun[] = [];
 
 /**
- * What the column shown has for its tabs: its folder (its chat's), its project, its chat, whose Running tab it has, and its
+ * What the column shown has for its tabs: its folder (its chat's), its project, its chat, whose Background tab it has, and its
  * task's reviews if it's the task's own chat's.
  */
 export function columnOf(shell: Shell, actions: SideActions) {

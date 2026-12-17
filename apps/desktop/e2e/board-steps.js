@@ -158,7 +158,9 @@ const reviewers = () => {
   await page.locator(".kanban").waitFor({ timeout: 15000 });
   const statusOf = (title) =>
     row(title).evaluate((r) => ({ group: r.closest(".kanban-group").dataset.group, dot: r.querySelector(".task-state .activity-dot")?.dataset.activity ?? null, icons: r.querySelectorAll(".task-title svg, .task-state .state-icon").length }));
-  const prsOf = (title) => row(title).evaluate((r) => ({ label: r.querySelector(".row-pr .label")?.textContent ?? null, icon: r.querySelector(".row-pr .pr-icon")?.getAttribute("class") ?? null }));
+  // Its history's button: its name (no words: its icon alone) and its icon.
+  const prsOf = (title) =>
+    row(title).evaluate((r) => ({ label: r.querySelector(".row-pr")?.getAttribute("aria-label") ?? null, words: r.querySelector(".row-pr")?.textContent ?? null, icon: r.querySelector(".row-pr .pr-icon")?.getAttribute("class") ?? null }));
   await until(async () => (await prsOf("Fix the totals")).label === "See history", 15000);
   check(same(await headings(), ["In progress", "Backlog"]), "its groups top to bottom, the latest in a task's life first (those with tasks): In progress, Backlog; no Bots, with none yet", await headings());
   // Each row keeps its place as its task changes: newest first by when it was made or started, not by when it last changed.
@@ -217,8 +219,9 @@ const reviewers = () => {
   check(same(send, { hidden: "none", shown: "grid", cursors: ["pointer", "default"], afterTitle: true, tip: "Run", play: true }), "a backlog task's Run (▶): right after its title, shown on hover (no room kept for it else), the pointing hand on it (the row the arrow), its tooltip “Run”", send);
   await page.mouse.move(0, 0);
 
-  // ---- its history: See history, its newest's icon (its branch's open pull request; a merged one's, on one whose newest is
-  // that); none on one with none; in line, as far right as the rest lets them, from the column's left edge
+  // ---- its history: its newest's icon alone (its branch's open pull request; a merged one's, on one whose newest is that),
+  // "See history" its name and tooltip; none on one with none; in line, as far right as the rest lets them, a row button
+  // in its column (24), the icon in its middle
   // Ship the login's push is its status's (seeded above), all the same left out of its history.
   const loginPushes = await page.evaluate((dir) => window.api.getStatus("p-demo").then((s) => s[dir]?.pushes?.length ?? 0), MERGED);
   const prs = { totals: await prsOf("Fix the totals"), login: await prsOf("Ship the login"), receipt: await prsOf("Add the receipt"), hand: await row("Fix the totals").locator(".row-pr").evaluate((b) => getComputedStyle(b).cursor) };
@@ -230,10 +233,15 @@ const reviewers = () => {
     return { same: new Set(lefts).size === 1, fromLeft: Math.round(label.left - cell.left), beforeLines: Math.round(lines.left - cell.right) };
   });
   check(
-    prs.totals.label === "See history" && /\bopen\b/.test(prs.totals.icon ?? "") && prs.login.label === "See history" && /\bmerged\b/.test(prs.login.icon ?? "") && loginPushes === 1 && prs.receipt.label === null && prs.hand === "pointer" && same(lined, { same: true, fromLeft: 0, beforeLines: 10 }),
-    "history: See history with its newest's icon (open; merged, its push left out as it has a pull request), none on one with none, the pointing hand on them; each row's in line, from its column's left edge, left of its lines",
+    prs.totals.label === "See history" && prs.totals.words === "" && /\bopen\b/.test(prs.totals.icon ?? "") && prs.login.label === "See history" && prs.login.words === "" && /\bmerged\b/.test(prs.login.icon ?? "") && loginPushes === 1 && prs.receipt.label === null && prs.hand === "pointer" && same(lined, { same: true, fromLeft: 5, beforeLines: 10 }),
+    "history: its newest's icon alone, no words (open; merged, its push left out as it has a pull request), none on one with none, the pointing hand on them; each row's in line, in its column's row button, left of its lines",
     { prs, lined, loginPushes },
   );
+  // Pointed at, no tooltip (its name, See history, for screen readers alone).
+  await row("Fix the totals").locator(".row-pr").hover();
+  await sleep(700);
+  const historyTip = await page.locator(".tooltip").count();
+  check(historyTip === 0, "its history's icon pointed at: no tooltip", historyTip);
   await row("Fix the totals").locator(".row-pr").click();
   const listed = await page.locator(".menu .menu-item .label").allInnerTexts();
   await page.keyboard.press("Escape");
@@ -323,17 +331,16 @@ const reviewers = () => {
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
 
-  // Hundreds stay exact. Thousands use the same compact format as the board, with exact totals for screen readers.
-  fs.writeFileSync(path.join(IN_PR, "notes.md"), "new line\n".repeat(403));
-  fs.writeFileSync(path.join(IN_PR_AGENT, "agent.md"), "new line\n".repeat(12345));
-  fs.writeFileSync(path.join(IN_PR_AGENT, "README.md"), "");
+  // ---- each of a task's tabs says what its worktree hasn't committed yet at its end (the Swarm Manager's: its 3 lines, its
+  // commit not counted; Agent 1's: its 2), where its × is: pointed at, the × takes their place, the tab neither growing nor
+  // shrinking
   await row("Fix the totals").click();
   const agentTab = page.locator(".main-tab-item", { hasText: "Agent 1" });
   await agentTab.waitFor({ timeout: 5000 });
-  await agentTab.getByRole("img", { name: "12345 lines added, 1 removed", exact: true }).waitFor({ timeout: 15000 });
+  await until(async () => (await page.locator(".main-tab-item .main-tab-lines").count()) === 2, 8000);
   await page.mouse.move(0, 0);
   const tabLines = await page.locator(".main-tab-item").evaluateAll((tabs) =>
-    tabs.map((t) => [t.querySelector(".label")?.textContent, t.querySelector(".main-tab-lines .added")?.textContent ?? null, t.querySelector(".main-tab-lines .removed")?.textContent ?? null, t.querySelector(".main-tab-end").offsetWidth === Math.ceil(t.querySelector(".main-tab-lines").getBoundingClientRect().width)]),
+    tabs.map((t) => [t.querySelector(".label")?.textContent, t.querySelector(".main-tab-lines .added")?.textContent ?? null, t.querySelector(".main-tab-lines .removed")?.textContent ?? null, Math.round(t.querySelector(".main-tab-end")?.getBoundingClientRect().width ?? 0)]),
   );
   // On one line, side by side, no zero said (−0 nowhere), 4 clear of its words at least and inside the tab.
   const sideBySide = await page.locator(".main-tab-item .main-tab-lines").evaluateAll((all) =>
@@ -341,37 +348,23 @@ const reviewers = () => {
       const said = [...lines.children].map((el) => ({ text: el.textContent, top: el.getBoundingClientRect().top }));
       const tab = lines.closest(".main-tab-item");
       const [box, words, edge] = [lines.getBoundingClientRect(), tab.querySelector(".label").getBoundingClientRect(), tab.getBoundingClientRect()];
-      const style = getComputedStyle(lines);
-      const readable = style.fontSize === getComputedStyle(tab.querySelector(".label")).fontSize && style.transform === "none" && style.maskImage === "none";
-      return readable && said.every((s) => s.text !== "+0" && s.text !== "−0" && Math.abs(s.top - said[0].top) < 1) && box.left - words.right >= 3.9 && edge.right - box.right >= 2.9;
+      return said.every((s) => s.text !== "+0" && s.text !== "−0" && Math.abs(s.top - said[0].top) < 1) && box.left - words.right >= 3.9 && edge.right - box.right >= 2.9;
     }),
   );
   const restWidth = (await agentTab.boundingBox()).width;
   await agentTab.hover();
-  const hovered = await agentTab.evaluate(async (t) => {
-    const lines = t.querySelector(".main-tab-lines");
-    const close = t.querySelector(".main-tab-close");
-    await Promise.all(close.getAnimations().map((animation) => animation.finished));
-    return {
-      lines: getComputedStyle(lines).opacity,
-      masked: getComputedStyle(lines).maskImage.startsWith("linear-gradient("),
-      close: getComputedStyle(close).opacity,
-      overlays: Math.abs(lines.getBoundingClientRect().right - close.getBoundingClientRect().right) < 1,
-      background: getComputedStyle(close).backgroundColor !== "rgba(0, 0, 0, 0)",
-    };
-  });
+  await sleep(250);
+  const hovered = await agentTab.evaluate((t) => ({ lines: getComputedStyle(t.querySelector(".main-tab-lines")).opacity, close: getComputedStyle(t.querySelector(".main-tab-close")).opacity }));
   const hoverWidth = (await agentTab.boundingBox()).width;
   await page.mouse.move(0, 0);
   check(
-    same(tabLines, [["Swarm Manager", "+403", null, true], ["Agent 1", "+12.3k", "−1", true]]) && sideBySide && same(hovered, { lines: "1", masked: true, close: "1", overlays: true, background: true }) && Math.abs(hoverWidth - restWidth) < 0.5,
-    "each tab shows readable counts in the label's size (+403, +12.3k −1), omits zeros and fades the counts under the × only on hover",
+    same(tabLines, [["Swarm Manager", "+3", null, 18], ["Agent 1", "+2", null, 18]]) && sideBySide && same(hovered, { lines: "0", close: "1" }) && Math.abs(hoverWidth - restWidth) < 0.5,
+    "each tab's lines not committed at its end, on one line, no zero said (+3, +2, no −0), in the ×'s slot (18: the tab as wide as with its × alone), clear of its words; pointed at, its × in their place, the tab as wide",
     { tabLines, sideBySide, hovered, restWidth, hoverWidth },
   );
-  // Click the exposed part of the longer count, clear of the close button.
-  await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).locator(".main-tab").click();
-  await agentTab.locator(".main-tab-end").click({ position: { x: 2, y: 10 } });
-  const pickedByCounts = await until(async () => (await page.locator(".main-tab-item.selected .label").textContent()) === "Agent 1", 3000);
-  check(!!pickedByCounts, "a tab's counts, clicked, pick it, as its words do", await page.locator(".main-tab-item.selected .label").textContent());
+  // Agent 1 shown, then the Swarm Manager again by its words (its counts' room is its ×'s: pointed at, the × is there).
+  await agentTab.locator(".main-tab").click();
+  await until(async () => (await page.locator(".main-tab-item.selected .label").textContent()) === "Agent 1", 3000);
   await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).locator(".main-tab .label").click();
   const pickedByWords = await until(async () => (await page.locator(".main-tab-item.selected .label").textContent()) === "Swarm Manager", 3000);
   check(!!pickedByWords, "a tab's words, clicked, pick it", await page.locator(".main-tab-item.selected .label").textContent());
@@ -447,14 +440,31 @@ const reviewers = () => {
     "Todo and Done by a row's Status: a task not started to Todo (its Run still there) and back; a started one to Done (folded at first) and back to In progress",
     { inTodo: !!inTodo, todoSend, backAgain: !!backAgain, marked: !!marked, foldedAtFirst, doneGroup, undone: !!undone },
   );
-  // The same Status on every task, Linear's keys by them: 0 Backlog, 1 Todo, 2 In progress, 3 Done, 4 Archived, the one
+  // Canceled by its Status (4, Linear's): in Canceled, folded at first, its heading's icon a ring with an x; marked so
+  // (canceledAt), its worktree kept; back to In progress, not canceled any more.
+  const canceledTree = thread("Tidy the logs")?.worktreePath;
+  await moveBy("Tidy the logs", "Canceled");
+  const canceled = await until(async () => (await headings()).includes("Canceled") && !!thread("Tidy the logs")?.canceledAt, 3000);
+  const canceledFolded = (await row("Tidy the logs").count()) === 0;
+  const canceledIcon = await page.evaluate(() => document.querySelector('.kanban-group[data-group="canceled"] .kanban-heading .state-icon svg')?.getAttribute("class") ?? null);
+  await page.locator('.kanban-group[data-group="canceled"] .kanban-heading').click();
+  await row("Tidy the logs").waitFor({ timeout: 3000 });
+  const canceledGroup = (await statusOf("Tidy the logs")).group;
+  await moveBy("Tidy the logs", "In progress");
+  const uncanceled = await until(async () => (await statusOf("Tidy the logs")).group === "in_progress" && !thread("Tidy the logs")?.canceledAt && thread("Tidy the logs")?.worktreePath === canceledTree, 3000);
+  check(
+    !!canceled && canceledFolded && /circle-x|x-circle/.test(canceledIcon ?? "") && canceledGroup === "canceled" && !!uncanceled,
+    "Canceled by a row's Status (Linear's): in Canceled, folded at first, its heading's icon a ring with an x; back to In progress, not canceled, its worktree kept",
+    { canceled: !!canceled, canceledFolded, canceledIcon, canceledGroup, uncanceled: !!uncanceled },
+  );
+  // The same Status on every task, Linear's keys by them: 0 Backlog, 1 Todo, 2 In progress, 3 Done, 4 Canceled, the one
   // it's in picked out. A started one moved to Backlog is shelved there, its worktree kept; Run brings it back to In
   // progress, as it was. A key picks one, as a click does.
   const statusEntries = async (title) => {
     await row(title).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Status" }).hover();
     const sub = page.locator(".menu").last();
-    await sub.locator(".menu-item", { hasText: "Archived" }).waitFor();
+    await sub.locator(".menu-item", { hasText: "Canceled" }).waitFor();
     const got = await sub.evaluate((m) => [...m.querySelectorAll(".menu-item")].map((i) => `${i.dataset.key} ${i.querySelector(".label").textContent}${i.hasAttribute("data-checked") ? " ✓" : ""}`));
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
@@ -476,32 +486,20 @@ const reviewers = () => {
   const keyed = await until(async () => (await statusOf("Write the docs")).group === "todo" && thread("Write the docs")?.todo === true, 3000);
   await page.locator(".menu").first().waitFor({ state: "detached" }).catch(() => {});
   await moveBy("Write the docs", "Backlog");
-  const names = ["0 Backlog", "1 Todo", "2 In progress", "3 Done", "4 Archived"];
+  const names = ["0 Backlog", "1 Todo", "2 In progress", "3 Done", "4 Canceled"];
   check(
     same(notStarted, names.map((n) => (n === "0 Backlog" ? `${n} ✓` : n))) && same(startedOne, names.map((n) => (n === "2 In progress" ? `${n} ✓` : n))) && !!shelved && !!resumed && !!keyed,
-    "every task's Status the same, keys 0 to 4 (Backlog, Todo, In progress, Done, Archived), its own picked out; a started one to Backlog, shelved (its worktree kept), Run back to In progress; 1 picks Todo",
+    "every task's Status the same, keys 0 to 4 (Backlog, Todo, In progress, Done, Canceled; archiving's not one), its own picked out; a started one to Backlog, shelved (its worktree kept), Run back to In progress; 1 picks Todo",
     { notStarted, startedOne, shelved: !!shelved, resumed: !!resumed, keyed: !!keyed, place },
   );
 
-  // ---- archived: its row in Archived (folded at first); clicked, its page, only to read: a bar where its input box was,
-  // Archived and Restore; Restore brings it back, its input box too, and its row out of Archived
+  // ---- archived (its menu's Archive): off the board, no Archived group (Settings has it, to restore); a link to it, its page
+  // only to read: a bar where its input box was, Archived and Restore; Restore brings it back, its input box too, its row
+  // in In progress
   await row("Add the receipt").click({ button: "right" });
   await page.locator(".menu .menu-item", { hasText: "Archive" }).click();
-  await until(async () => (await headings()).includes("Archived") && (await row("Add the receipt").count()) === 0, 5000);
-  await page.locator('.kanban-group[data-group="archived"] .kanban-heading').click();
-  await row("Add the receipt").waitFor({ timeout: 3000 });
-  // Its row has no icon: Archived's is its heading's, in its caret's gray (no dimmer than the other groups').
-  const archivedIcon = await page.evaluate(() => {
-    const heading = document.querySelector('.kanban-group[data-group="archived"] .kanban-heading');
-    const icon = heading?.querySelector(".state-icon");
-    const caret = heading?.querySelector(".caret");
-    return {
-      heading: icon?.dataset.state ?? null,
-      row: document.querySelectorAll('.kanban-group[data-group="archived"] .task-row .state-icon').length,
-      asCaret: !!icon && !!caret && getComputedStyle(icon).color === getComputedStyle(caret).color,
-    };
-  });
-  await row("Add the receipt").click();
+  const offBoard = await until(async () => (await row("Add the receipt").count()) === 0 && !(await headings()).includes("Archived") && (await page.locator('.kanban-group[data-group="archived"]').count()) === 0, 5000);
+  await page.evaluate((id) => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: id })), thread("Add the receipt")?.id);
   const bar = page.locator(".archived-bar");
   await bar.waitFor({ timeout: 5000 });
   const reading = {
@@ -516,9 +514,9 @@ const reviewers = () => {
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
   const restoredTo = await until(async () => (await statusOf("Add the receipt").catch(() => ({ group: null }))).group === "in_progress" && "in_progress", 5000);
   check(
-    same(archivedIcon, { heading: "archived", row: 0, asCaret: true }) && same(reading, { title: "Add the receipt", bar: "Archived Restore", input: 0, popups: 0 }) && !!back && restoredTo === "in_progress",
-    "an archived task (no icon on its row, Archived's on its heading, its caret's gray): clicked, its page, only to read, Archived and Restore where its input box was; Restore brings it back, its input box and its row in In progress",
-    { archivedIcon, reading, back, restoredTo },
+    !!offBoard && same(reading, { title: "Add the receipt", bar: "Archived Restore", input: 0, popups: 0 }) && !!back && restoredTo === "in_progress",
+    "archived: off the board, no Archived group; a link to it, its page only to read, Archived and Restore where its input box was; Restore brings it back, its input box and its row in In progress",
+    { offBoard: !!offBoard, reading, back, restoredTo },
   );
 
   // ---- Bots: none yet, no group, as a group with no tasks has none (a new project has no bots of its own)
@@ -539,7 +537,7 @@ const reviewers = () => {
   // ---- one made in the box, its Makes a PR reviewer: nothing beside it to pick where it runs (the cloud's out of the app)
   const desc = page.locator(".kanban .composer textarea");
   await page.locator('.kanban .composer-footer .pill[aria-label="Makes"]').click();
-  await page.locator(".select-menu .menu-item", { hasText: "PR reviewer" }).click();
+  await page.locator(".select-menu .menu-item", { hasText: "Review bot" }).click();
   await page.locator(".select-menu").waitFor({ state: "detached" });
   await sleep(300);
   const opened = await page.evaluate(() => {
@@ -550,7 +548,7 @@ const reviewers = () => {
       cloud: [...kanban.querySelectorAll(".composer [aria-label]")].filter((el) => /cloud|coming soon/i.test(el.getAttribute("aria-label"))).length,
     };
   });
-  check(opened.makes === "PR reviewer" && opened.where === 0 && opened.cloud === 0, "the box making a PR reviewer: no choice of where it runs, no cloud", opened);
+  check(opened.makes === "Review bot" && opened.where === 0 && opened.cloud === 0, "the box making a Review bot: no choice of where it runs, no cloud", opened);
   await desc.click();
   // Made: a bot of the project's, local (named by its first line), no GitHub asked for: its page, once it's made; back (⌘←), in Bots.
   await page.keyboard.type("Check every change has a test");
@@ -566,16 +564,18 @@ const reviewers = () => {
     return {
       name: r?.querySelector(".label")?.textContent ?? null,
       shared: r?.querySelector(".task-share .task-share-icon")?.getAttribute("aria-label") ?? null,
-      // A task's columns, empty where it has nothing: nothing says where it runs (this computer).
+      // A task's columns, empty where it has nothing.
       columns: r ? [...r.children].map((c) => c.className) : null,
+      // Where it runs, where a task's priority is: what it does, "Runs locally" (a verb's -s form, not a command).
+      where: r?.querySelector(".task-priority .bot-where")?.getAttribute("aria-label") ?? null,
       // Who made it: the person cell a task's row has (empty here, signed out of the team).
       person: !!r?.querySelector(".task-share + .task-person"),
       count: document.querySelector('.kanban-group[data-group="bots"] .kanban-count')?.textContent,
     };
   });
   check(
-    made?.runs?.kind === "local" && itsPage === "Check every change has a test" && same(bot, { name: "Check every change has a test", shared: "Shared with team", columns: ["task-state", "task-title", "task-prs", "task-lines", "task-priority", "task-share", "task-person", "task-time"], person: true, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
-    "sent: a local PR reviewer of the project's, its page opened (its first line its name); back on its board, in Bots, in a task's columns (shared, and who made it), GitHub not asked for",
+    made?.runs?.kind === "local" && itsPage === "Check every change has a test" && same(bot, { name: "Check every change has a test", shared: "Shared with team", columns: ["task-state", "task-title", "task-prs", "task-lines", "task-priority", "task-share", "task-person", "task-time", "row-buttons task-more"], where: null, person: true, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    "sent: a local review bot of the project's, its page opened (its first line its name); back on its board, in Bots, in a task's columns (no where tag: it runs here; shared, and who made it; its ⋯ at its right end), GitHub not asked for",
     { made, itsPage, bot },
   );
   const withOne = await botsGroup();

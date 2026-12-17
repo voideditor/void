@@ -178,10 +178,10 @@ const savedThreads = () => savedChats(DATA);
     await row.getByRole("button", { name: "More" }).click();
     await page.getByRole("menuitem", { name: "Archive" }).click();
   };
-  /** A project's row in the sidebar (the No project row too), by its name. */
-  const projectRow = (name) => page.locator(".tree .row", { has: page.locator(".row-main > .label", { hasText: exact(name) }) });
-  /** The sidebar's rows under Plugins, by name, top to bottom: the projects', then the No project row, while there are chats in none. */
-  const projectNames = () => page.locator(".tree .row .label").allTextContents();
+  /** A project's row in the sidebar (the No project row too), by its name: not a task's in a project's list, opened out. */
+  const projectRow = (name) => page.locator(".tree .row:not(.project-tasks .row)", { has: page.locator(".row-main > .label", { hasText: exact(name) }) });
+  /** The sidebar's project rows under Plugins, by name, top to bottom: the projects', then the No project row, while there are chats in none. */
+  const projectNames = () => page.locator(".tree .row:not(.project-tasks .row) .label").allTextContents();
   /** The rows in the sidebar that are the selected one (each a project's, Plugins', or the No project one), by name. */
   const selected = () => page.locator(".sidebar .row.selected .label").allTextContents();
   /** A task's row on the Kanban shown, by its name: its first chat's. */
@@ -441,7 +441,7 @@ const savedThreads = () => savedChats(DATA);
   // each task under its state's group (waiting on the user, Needs you, its row saying why; a reply in progress, Working), with
   // nothing at its row's left
   /** Each sidebar row's dot's place: what's in it. */
-  const dots = () => page.evaluate(() => [...document.querySelectorAll(".tree .row")].map((r) => r.querySelectorAll(".row-main > :not(.mark, .label)").length));
+  const dots = () => page.evaluate(() => [...document.querySelectorAll(".tree .row:not(.project-tasks .row)")].map((r) => r.querySelectorAll(".row-main > :not(.mark, .label)").length));
   /** A task's state on the Kanban shown, by its name: its group, why it waits on you (if it does), and its row's first column. */
   const stateOf = (title) =>
     taskRow(title).evaluate((r) => ({ group: r.closest(".kanban-group")?.dataset.group, status: r.dataset.status ?? null, why: r.querySelector(".task-why")?.textContent ?? null, first: r.firstElementChild?.className, dot: r.querySelector(".activity-dot")?.dataset.activity ?? null }));
@@ -484,9 +484,13 @@ const savedThreads = () => savedChats(DATA);
     await selected(),
   );
   await showTab("Plan the shop", "Agent 1");
-  check(same(await selected(), ["shop"]), "on its tasks' pages, whichever of their tabs shows, its project's row is still the selected one", await selected());
+  check(
+    same(await selected(), ["Plan the shop"]),
+    "on its tasks' pages, whichever of their tabs shows: opened from its board, its project opened out here, the task's row the selected one (the project's not)",
+    await selected(),
+  );
   await openTask("Blog chat", "blog");
-  check(same(await selected(), ["blog"]), "another project's task: that project's row, then", await selected());
+  check(same(await selected(), ["Blog chat"]), "another project's task: its row in that project's list, then", await selected());
   await page.locator(".sidebar-top .row-main", { hasText: "New task" }).click();
   await page.locator(".kanban .new-chat").waitFor({ timeout: 5000 });
   check(same(await selected(), ["blog"]) && (await page.locator(".kanban .board-title").textContent()) === "blog", "New task: the shown project's board, its box ready; its row still the selected one", await selected());
@@ -516,7 +520,7 @@ const savedThreads = () => savedChats(DATA);
   await page.locator(".select-menu").waitFor({ state: "detached" });
   await page.locator(".kanban .composer-more").click();
   check(
-    same(noProjectBox, { props: ["No priority"], makes: ["Start", "Backlog", "PR reviewer", "Recurring"] }),
+    same(noProjectBox, { props: ["No priority"], makes: ["Swarm", "Backlog", "Review bot", "Recurring"] }),
     "No project has the same priority and task kinds as a project board",
     noProjectBox,
   );
@@ -524,7 +528,11 @@ const savedThreads = () => savedChats(DATA);
   await taskRow("Sketch an idea").click();
   const looseShown = await titleIs("Sketch an idea");
   const looseBack = await page.locator(".page-title .crumb").textContent({ timeout: 5000 }).catch(() => null);
-  check(looseShown && looseBack === "No project" && same(await selected(), ["No project"]), "a chat in no project, opened there: No project's row the selected one (its title says No project too, the way back)", { looseShown, looseBack, selected: await selected() });
+  check(
+    looseShown && looseBack === "No project" && same(await selected(), ["Sketch an idea"]),
+    "a chat in no project, opened there: No project opened out here, its row the selected one (its title says No project, the way back)",
+    { looseShown, looseBack, selected: await selected() },
+  );
   await page.locator(".page-title .crumb").click();
   const backToLoose = await page
     .waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "No project", null, { timeout: 5000 })
@@ -545,7 +553,7 @@ const savedThreads = () => savedChats(DATA);
   for (const title of ["Sketch an idea", "Call the bank"]) {
     await taskRow(title).click({ button: "right" });
     await page.getByRole("menu").waitFor();
-    if (title === "Sketch an idea") check(same(await menuEntries(), ["Priority", "Status", "Repeats", "Rename R", "Delete… D"]), "a chat in no project's menu, on its row: Priority, Status, Repeats, Rename, Delete…", await menuEntries());
+    if (title === "Sketch an idea") check(same(await menuEntries(), ["Priority", "Status", "Repeats", "Rename R", "Archive A", "Delete… D"]), "a chat in no project's menu, on its row: Priority, Status, Repeats, Rename, Archive, Delete…", await menuEntries());
     await page.getByRole("menuitem", { name: "Delete…" }).click();
     await alert.getByRole("button", { name: "Delete" }).click();
     await taskRow(title).waitFor({ state: "detached", timeout: 5000 });
@@ -599,8 +607,8 @@ const savedThreads = () => savedChats(DATA);
   );
   await dbRow.click();
   check(
-    (await shows("Refactor the DB")) && same(await selected(), ["shop"]),
-    "clicking a task's row on the Kanban opens its chat; its project's row stays the selected one while the task shows",
+    (await shows("Refactor the DB")) && same(await selected(), ["Refactor the DB"]),
+    "clicking a task's row on the Kanban opens its chat; its row in its project's list here the selected one while the task shows",
     { title: await page.locator(".page-title .bar-title").textContent().catch(() => null), selected: await selected() },
   );
 
@@ -673,7 +681,7 @@ const savedThreads = () => savedChats(DATA);
   const wrapped = await shows("Plan the shop", chatOrder.at(-1));
   check(second && third && backOne && backTwo, "⇧⌘] / ⇧⌘[ and ⌃Tab / ⌃⇧Tab go through the worktree's chats in order, its task's tabs", chatOrder);
   check(wrapped, "and wrap around at the ends");
-  check(same(await selected(), ["shop"]), "its project's row the selected one, whichever of its chats shows", await selected());
+  check(same(await selected(), ["Plan the shop"]), "its row in its project's list the selected one, whichever of its chats shows", await selected());
   await shortcut("N", "meta");
   const boxFocused = await page
     .waitForFunction(() => document.activeElement?.matches(".kanban .new-chat textarea"), null, { timeout: 5000 })
@@ -798,8 +806,8 @@ const savedThreads = () => savedChats(DATA);
   await outline.click({ button: "right" });
   await page.getByRole("menu").waitFor();
   check(
-    JSON.stringify(await menuEntries()) === JSON.stringify(["Priority", "Status", "Repeats", "Rename R", "Delete… D"]),
-    "a chat's task's menu: Priority, Rename, Delete…, each with its key (no Copy worktree name: it has no worktree)",
+    JSON.stringify(await menuEntries()) === JSON.stringify(["Priority", "Status", "Repeats", "Rename R", "Archive A", "Delete… D"]),
+    "a chat's task's menu: Priority, Rename, Archive, Delete…, each with its key (no Copy worktree name: it has no worktree)",
     await menuEntries(),
   );
   await away();
@@ -1058,8 +1066,8 @@ const savedThreads = () => savedChats(DATA);
   await blogRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();
   check(
-    JSON.stringify(await menuItems()) === JSON.stringify(["New swarm N", "Rename R", "Project settings S", "Remove…"]),
-    "a project's menu: New swarm, Rename, Project settings, Remove (clicked, it opens its Kanban)",
+    JSON.stringify(await menuItems()) === JSON.stringify(["New swarm N", "New review bot B", "Rename R", "Project settings S", "Remove…"]),
+    "a project's menu: New swarm, New review bot, Rename, Project settings, Remove (clicked, it opens its Kanban)",
     await menuItems(),
   );
   await page.getByRole("menuitem", { name: "Remove…" }).click();
@@ -1090,7 +1098,7 @@ const savedThreads = () => savedChats(DATA);
   await blogRow.waitFor({ timeout: 15000 });
   check((await projectNames()).at(-1) === "blog", "adding it again puts it back, under the others", await projectNames());
   await openTask("Blog chat", "blog");
-  check((await titleIs("Blog chat")) && same(await selected(), ["blog"]), "with its chats, on its Kanban; one shown, its row the selected one", await selected());
+  check((await titleIs("Blog chat")) && same(await selected(), ["Blog chat"]), "with its chats, on its Kanban; one shown, its row (in its project's list here) the selected one", await selected());
 
   // ---- a project, clicked, opens its Kanban, its new-chat page, with no placeholder rows in the sidebar
   const placeholders = () => page.locator(".tree .row .label", { hasText: /^New (worktree|chat)$/ }).count();

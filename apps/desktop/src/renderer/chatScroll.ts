@@ -79,7 +79,10 @@ export function useChatScroll(ready: boolean, modeHidden = false) {
     if (hiddenNow.current === hidden) return;
     hiddenNow.current = hidden;
     follows();
-  }, [hidden, follows]);
+    // Shown again (a kept chat put back by ChatPlace) with no place kept for it (InitialChatTop): it follows its bottom, and
+    // the library's told so, or it'd leave it short of it as its messages are laid out again (it heard of none of that).
+    if (!hidden && opened.current && savedTop === undefined) void scrollToBottom("instant");
+  }, [hidden, follows, savedTop, scrollToBottom]);
   // Its own box, which the library doesn't follow: made shorter or taller (the window, the input box), at its bottom, it stays there.
   useLayoutEffect(() => {
     const scroll = scrollRef.current;

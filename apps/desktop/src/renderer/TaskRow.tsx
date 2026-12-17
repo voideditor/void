@@ -57,7 +57,7 @@ export const remoteHistory = (task: RemoteTask): RowEvent[] =>
  * or its agents' added up, whichever's more.
  */
 export function linesOfRow(row: Row, projects: Project[], statuses: Statuses): ReactNode {
-  if (row.kind !== "local" || !row.worktreePath || row.group === "archived") return null;
+  if (row.kind !== "local" || !row.worktreePath) return null;
   const task = row.worktreePath;
   const own = linesOf(statuses[task]);
   const agents = projects
@@ -83,8 +83,6 @@ interface TaskRowProps {
   renaming: boolean;
   /** Picked (⌘ or ⇧ clicked), to drag with others. */
   selected: boolean;
-  /** The task its board's beside, in the board panel: marked as a row shown is. */
-  current?: boolean;
   /** What drags it. */
   drag?: Drag;
   onRenamed: (title: string | null) => void;
@@ -103,7 +101,7 @@ interface TaskRowProps {
  * Its pull requests sit as far right as the rest allows. Then its uncommitted lines, priority, who sees it, who
  * made it and when it last changed. While it's pointed at, its ⋯ covers the time at the right end.
  */
-export function TaskRow({ row, menu, renaming, selected, current = false, drag, onRenamed, onOpen, onOpenPr, onOpenChanges, lines }: TaskRowProps) {
+export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, onOpenPr, onOpenChanges, lines }: TaskRowProps) {
   const line = (
     <div
       {...drag?.listeners}
@@ -118,7 +116,6 @@ export function TaskRow({ row, menu, renaming, selected, current = false, drag, 
       data-every={row.repeats?.every}
       data-remote={row.kind === "remote" ? "" : undefined}
       data-selected={selected || undefined}
-      data-current={current || undefined}
       // Anywhere on it but its buttons opens it (React passes its menus' clicks up to it, though they're not in it).
       onClick={(e) => !renaming && e.target instanceof Element && e.currentTarget.contains(e.target) && !e.target.closest("button") && onOpen(e)}
       // Its changes read as it's reached: opened, its page shows with them beside it at once.
@@ -185,9 +182,9 @@ function RunButton({ row }: { row: Row }) {
 const EventIcon = ({ event }: { event: RowEvent }) => (event.kind === "push" ? <ArrowUp size={14} className="push-icon" /> : <PullRequestIcon pr={event.pr} />);
 
 /**
- * Its history, once it has one: See history, with its newest's icon (a clock's, not the green button's, after a push), a
- * menu of its pushes ("Pushed", opening its Changes) and its pull requests (`#N` and its title, each opening it, read as
- * it's reached so it opens whole), newest first, how long ago at their right.
+ * Its history, once it has one: its newest's icon alone (a clock's, not the green button's, after a push), no tooltip (its
+ * name, "See history", for screen readers); a menu of its pushes ("Pushed", opening its Changes) and its pull requests (`#N`
+ * and its title, each opening it), newest first, how long ago at their right.
  */
 function RowHistory({ row, onOpen, onChanges }: { row: Row; onOpen: (url: string) => void; onChanges: () => void }) {
   const [open, setOpen] = useState(false);
@@ -215,9 +212,8 @@ function RowHistory({ row, onOpen, onChanges }: { row: Row; onOpen: (url: string
       : { id: event.pr.url, label: `#${event.pr.number} ${event.pr.title}`, icon: <EventIcon event={event} />, detail: since(event.at), keep: row.kind === "local", read: () => row.kind === "local" && readPr(event.pr.url, row.chat.projectId), run: () => pick(event.pr.url) },
   );
   const button = (
-    <button type="button" className="row-button row-pr">
+    <button type="button" className="row-button row-pr" aria-label="See history">
       {newest.kind === "push" ? <History size={14} className="history-icon" /> : <EventIcon event={newest} />}
-      <span className="label">See history</span>
     </button>
   );
   return (

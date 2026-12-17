@@ -185,6 +185,9 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const frontRight = await rightClickMenu(task("Plan the store"));
   await closeMenu();
   const frontMore = await moreMenu(task("Plan the store"));
+  // Any menu, a list's of any length too: 420 at most (less if there's less room), scrolled inside its border past that.
+  const capped = await page.evaluate(() => ((m) => m && { max: getComputedStyle(m).maxHeight, scroll: getComputedStyle(m).overflowY })(document.querySelector(".menu")));
+  check(capped?.max === "420px" && capped.scroll === "auto", "a menu's at most 420 tall, scrolled inside past that", capped);
   check(
     same(frontMore, ["Priority", "Status", "Repeats", "Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]) && same(frontMore, frontRight),
     "⋯ and right-click give the same menu: Priority, Open in, Copy worktree name, Rename, Archive, Delete…, each with its key",
@@ -291,7 +294,11 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       const got = await reachStatus(at, from);
       check(got.open === 1 && !!got.first && same(got.lit, [got.first]), `a row's Status, its menu opened at the row's ${where}, reached off Priority from its ${from}: its own submenu opens (at its ${got.side}) and stays open all the way to its first entry, which lights`, got);
     }
-  check(same(await rightClickMenu(task("Jot it down")), ["Priority", "Status", "Repeats", "Rename R", "Delete… D"]), "a chat with no worktree has no folder to open, nor worktree to copy or archive: Priority, Status, Repeats, Rename, Delete…", await entries());
+  check(
+    same(await rightClickMenu(task("Jot it down")), ["Priority", "Status", "Repeats", "Rename R", "Archive A", "Delete… D"]),
+    "a chat with no worktree has no folder to open, nor worktree to copy: Priority, Status, Repeats, Rename, Archive (its chat closed), Delete…",
+    await entries(),
+  );
   check((await menu.locator(".menu-separator").count()) === 2, "with a line under Priority and above Delete…");
   await closeMenu();
   check((await task("Spare parts").count()) === 0, "a worktree whose chats are all closed is no task: it has no row");
@@ -310,8 +317,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const shopMore = await moreMenu(project("shop"));
   await rows("opened project ⋯");
   check(
-    same(shopMore, ["New swarm N", "Rename R", "Project settings S", "Remove…"]) && same(shopMore, shopRight),
-    "its ⋯ and right-click menus: New swarm, then Rename, Project settings and Remove…",
+    same(shopMore, ["New swarm N", "New review bot B", "Rename R", "Project settings S", "Remove…"]) && same(shopMore, shopRight),
+    "its ⋯ and right-click menus: New swarm, New review bot, then Rename, Project settings and Remove…",
     { shopMore, shopRight },
   );
   await shot("project-menu");
@@ -493,7 +500,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       // At the row's right end, over its time.
       "a task's ⋯": "end",
       "a task's priority on its row": "end",
-      "a bot's ⋯": "start",
+      // At its right end too, as a task's.
+      "a bot's ⋯": "end",
       "the box's worktree": "start",
       "what the box makes, by the model": "end",
       "the box's Priority, opened out": "start",
@@ -505,8 +513,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
   // ---- the board's own right-click menu, anywhere on it with none of its own (not a row, nor its box), at the pointer: New ›,
   // what its box makes (Task, Backlog item, PR reviewer, Recurring, each with Makes' icon, in Makes' order); one picked, the
-  // box keeps its options and its draft, with the chosen type and focus in the description. A narrow board's (beside a task's
-  // chat, with no box): its board shown, its box so at once. No project's board's too.
+  // box keeps its options and its draft, with the chosen type and focus in the description. No project's board's too.
   const boxOf = ".kanban .new-chat";
   /** A point on the board `root` (its selector) with nothing on it: under its groups, else in its margin; `on`, nothing there but the board. */
   const emptyOn = (root) =>
@@ -548,17 +555,9 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     await box.getByRole("button", { name: "Fewer options" }).click();
     await page.locator(`${boxOf} .composer-props`).waitFor({ state: "detached" });
   };
-  // A narrow board, the board panel at the task's chat's right (shown, as a task's page opens): its board shown, extra options still hidden.
-  await page.locator(".board-pane .kanban-scroll").waitFor();
-  const narrow = await emptyOn(".board-pane");
-  await pickNew(narrow, "PR reviewer");
-  await box.locator('.composer-footer button[aria-label="Makes"]', { hasText: "PR reviewer" }).waitFor({ timeout: 5000 });
-  const fromNarrow = { board: await page.locator(".kanban .board-title").textContent(), on: narrow.on, ...(await boxNow()), hint: await page.locator(`${boxOf} textarea`).getAttribute("placeholder") };
-  check(
-    same(fromNarrow, { board: "Shop", on: true, out: false, makes: "PR reviewer", text: "", focused: true, hint: "Check each PR for…" }),
-    "New › on a narrow board (beside a task's chat, no box of its own): its board shown, PR reviewer selected, extra options hidden and its description focused",
-    fromNarrow,
-  );
+  // Its board (the task's crumb, its project's name): the board's own menu is the board page's.
+  await page.locator(".page-title .crumb").locator("visible=true").click();
+  await page.locator(".kanban .kanban-scroll").waitFor();
   // The menu opens just to the right of the pointer. New has a submenu.
   const at = await emptyOn(".kanban");
   await page.mouse.click(at.x, at.y, { button: "right" });
@@ -571,7 +570,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const sub = await openNew(at);
   const kinds = await sub.getByRole("menuitem").evaluateAll((items) => items.map((item) => [item.textContent, [...(item.querySelector("svg")?.classList ?? [])].find((c) => c.startsWith("lucide-")) ?? null]));
   check(
-    same(kinds, [["Task", "lucide-play"], ["Backlog item", "lucide-circle-dashed"], ["PR reviewer", "lucide-bot"], ["Recurring", "lucide-rotate-cw"]]),
+    same(kinds, [["Swarm", "lucide-play"], ["Backlog item", "lucide-circle-dashed"], ["Review bot", "lucide-bot"], ["Recurring", "lucide-rotate-cw"]]),
     "New ›: Task (▶), Backlog item (dashed circle), PR reviewer (the bots' robot), Recurring (↻): what the box makes, as Makes has them",
     kinds,
   );
@@ -585,7 +584,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await closeMenu();
   // Picking a type focuses the description and leaves extra options hidden.
   const picked = {};
-  for (const [name, makes] of [["Task", "Start"], ["Backlog item", "Backlog"], ["PR reviewer", "PR reviewer"], ["Recurring", "Recurring"]]) {
+  for (const [name, makes] of [["Swarm", "Swarm"], ["Backlog item", "Backlog"], ["Review bot", "Review bot"], ["Recurring", "Recurring"]]) {
     await pickNew(at, name);
     picked[name] = await boxNow();
     check(same(picked[name], { out: false, makes, text: "", focused: true }), `New › ${name}: ${makes} selected, extra options hidden, description focused`, picked[name]);
@@ -603,9 +602,9 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   // No project's board: the same.
   await project("No project").locator(".row-main").click();
   await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "No project");
-  await pickNew(await emptyOn(".kanban"), "Task");
+  await pickNew(await emptyOn(".kanban"), "Swarm");
   const noProject = await boxNow();
-  check(same(noProject, { out: false, makes: "Start", text: "", focused: true }), "New › Task on No project's board: Start selected, extra options hidden, description focused", noProject);
+  check(same(noProject, { out: false, makes: "Swarm", text: "", focused: true }), "New › Swarm on No project's board: Swarm selected, extra options hidden, description focused", noProject);
 
   // All projects opens the app's settings instead of a single project's modal.
   await page.locator(".sidebar-head-label").click();

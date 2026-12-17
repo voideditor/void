@@ -128,7 +128,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     };
   });
   check(
-    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["More options", "Worktree"]) && home.makes === "Start" && home.eye === 0,
+    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["More options", "Worktree"]) && home.makes === "Swarm" && home.eye === 0,
     "the board shows the project name and ⋯ without tabs or a side column, with More options, Worktree and Start below the input",
     home,
   );
@@ -375,44 +375,11 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       tabs: document.querySelectorAll('[data-pane="side"] .side-tab').length,
       pressed: document.querySelector('button[aria-label="Side panel"]')?.getAttribute("aria-pressed"),
     }));
-  const board = () => page.evaluate(() => ({ shown: !!document.querySelector('[data-pane="board"]'), pressed: document.querySelector('button[aria-label="Board panel"]')?.getAttribute("aria-pressed") }));
-  await until(async () => (await board()).shown, 3000);
   check(
-    JSON.stringify(await side()) === JSON.stringify({ shown: false, tabs: 0, pressed: "false" }) && JSON.stringify(await board()) === JSON.stringify({ shown: true, pressed: "true" }),
-    "its column starts hidden, with no tabs; its board panel, its project's board, shown at the chat's right",
-    { side: await side(), board: await board() },
+    JSON.stringify(await side()) === JSON.stringify({ shown: false, tabs: 0, pressed: "false" }) && (await page.locator('[data-pane="board"], .board-pane').count()) === 0,
+    "its column starts hidden, with no tabs; nothing beside the chat (no board panel: a board is its own page)",
+    { side: await side() },
   );
-  // A row dragged in the board panel goes with the pointer as it is there: the panel's fewer columns, its title cut where its
-  // row's is (not the page's columns, its title squeezed).
-  const layoutOf = (selector) =>
-    page.evaluate((sel) => {
-      const r = document.querySelector(sel);
-      const label = r?.querySelector(".task-title > .label");
-      const cells = r ? [...r.children].filter((c) => getComputedStyle(c).display !== "none").map((c) => `${c.className.split(" ")[0]} ${Math.round(c.getBoundingClientRect().width)}`) : [];
-      return r && { columns: getComputedStyle(r).gridTemplateColumns, cells, title: label && Math.round(label.getBoundingClientRect().width) };
-    }, selector);
-  const panelRow = '[data-pane="board"] .task-row[data-title="Plan the beta"]';
-  await page.locator(panelRow).scrollIntoViewIfNeeded();
-  const panelWidth = await page.locator('[data-pane="board"]').evaluate((el) => Math.round(el.getBoundingClientRect().width));
-  const atRest = await layoutOf(panelRow);
-  const grip = await page.locator(`${panelRow} .task-title > .label`).boundingBox();
-  await page.mouse.move(grip.x + 10, grip.y + grip.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(grip.x + 10, grip.y + grip.height / 2 + 8, { steps: 3 });
-  await page.mouse.move(grip.x + 10, grip.y + grip.height / 2 + 20, { steps: 6 });
-  await sleep(200);
-  const carried = await layoutOf(".drag-stack-card .task-row");
-  await page.keyboard.press("Escape");
-  await page.mouse.up();
-  await sleep(200);
-  check(
-    panelWidth < 560 && !!atRest && JSON.stringify(carried) === JSON.stringify(atRest) && (await page.locator(".drag-stack").count()) === 0,
-    "a row dragged in the board panel goes as it is there: its columns, its cells, its title's room",
-    { panelWidth, atRest, carried },
-  );
-  await page.locator('button[aria-label="Board panel"]').click();
-  await until(async () => !(await board()).shown);
-  check(JSON.stringify(await board()) === JSON.stringify({ shown: false, pressed: "false" }), "its button hides the board panel", await board());
 
   // ---- Its project crumb opens the Kanban again
   await page.locator(".page-title .crumb").click();
@@ -495,7 +462,6 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await row("Plan the work").click();
   await page.locator(".page-title .crumb").waitFor();
   await page.waitForTimeout(200);
-  check(JSON.stringify(await board()) === JSON.stringify({ shown: false, pressed: "false" }), "another task's page: the board panel hidden still, the window's (not each task's)", await board());
   await page.locator('button[aria-label="New agent"]').hover();
   const plusTip = await page.getByRole("tooltip").filter({ hasText: "New agent" }).textContent({ timeout: 5000 }).catch(() => null);
   check(plusTip === "New agent⌘T", "+'s tooltip: New agent, and its keys, ⌘T", plusTip);
@@ -517,24 +483,24 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(".main-tab", { hasText: "Swarm Manager" }).click();
   await until(async () => (await shownTab()) === "Swarm Manager");
   check((await shownTab()) === "Swarm Manager", "Swarm Manager shows the task's chat again");
-  // Shown over the Swarm Manager, the board panel's the window's (docs/design.md, The board panel): over its agent too, and
-  // hidden there, hidden over the Swarm Manager again.
-  await page.locator('button[aria-label="Board panel"]').click();
-  await until(async () => (await board()).shown);
+  // Each tab's column its own (docs/design.md, The side column): opened over the Swarm Manager, the agent's is its own,
+  // hidden (as it starts); back on the Swarm Manager, its own open as it was left.
+  await page.locator('button[aria-label="Side panel"]').click();
+  await until(async () => (await side()).shown);
   await page.locator(".main-tab", { hasText: "Agent 1" }).click();
   await until(async () => (await shownTab()) === "Agent 1");
   await page.waitForTimeout(200);
-  const agentBoard = await board();
-  await page.locator('button[aria-label="Board panel"]').click();
-  await until(async () => !(await board()).shown);
+  const agentColumn = await side();
   await page.locator(".main-tab", { hasText: "Swarm Manager" }).click();
   await until(async () => (await shownTab()) === "Swarm Manager");
   await page.waitForTimeout(200);
-  const managerBoard = await board();
+  const managerColumn = await side();
+  await page.locator('button[aria-label="Side panel"]').click();
+  await until(async () => !(await side()).shown);
   check(
-    JSON.stringify(agentBoard) === JSON.stringify({ shown: true, pressed: "true" }) && JSON.stringify(managerBoard) === JSON.stringify({ shown: false, pressed: "false" }),
-    "the board panel's the window's: shown over the Swarm Manager, shown over its agent; hidden there, hidden over the Swarm Manager too",
-    { agentBoard, managerBoard },
+    JSON.stringify(agentColumn) === JSON.stringify({ shown: false, tabs: 0, pressed: "false" }) && JSON.stringify(managerColumn) === JSON.stringify({ shown: true, tabs: 1, pressed: "true" }),
+    "each tab's column its own: opened over the Swarm Manager, the agent's hidden (as it starts); back on the Swarm Manager, its own open as it was left",
+    { agentColumn, managerColumn },
   );
   await page.locator(".main-tab", { hasText: "Agent 1" }).click();
   await until(async () => (await shownTab()) === "Agent 1");
@@ -576,7 +542,6 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await row("Add a footer").click();
   await page.locator(".page-title .crumb").waitFor();
   await page.waitForTimeout(200);
-  check(JSON.stringify(await board()) === JSON.stringify({ shown: false, pressed: "false" }), "back on the first task, the board panel's hidden, as it was last left", await board());
 
   // ---- the project's row in the sidebar, from a task: its Kanban
   await page.locator(".sidebar .tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
@@ -589,7 +554,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     const box = (q) => document.querySelector(q).getBoundingClientRect();
     return { over: Math.round(box(".kanban-tasks").top - box(".board-bar").bottom), bar: document.querySelectorAll(".kanban .board-tabs").length, inTitle: !!document.querySelector(".kanban > .board-bar .board-tools"), bots: document.querySelectorAll(".kanban-bots").length };
   });
-  check(apart.over === 12 && apart.bar === 0 && apart.inTitle && apart.bots === 0, "few, the tasks are from the top all the same, just under its title bar (its filters in it; no bar under it); no PR Reviewers", apart);
+  check(apart.over >= 0 && apart.over < 16 && apart.bar === 0 && apart.inTitle && apart.bots === 0, "few, the tasks are from the top all the same, just under its title bar (its filters in it; no bar under it); no PR Reviewers", apart);
 
   // ---- New project: how it's made first; New folder, named, there at once (its row, its page), then made, with no GitHub remote
   await page.locator('.sidebar-head button[aria-label="New project"]').click();

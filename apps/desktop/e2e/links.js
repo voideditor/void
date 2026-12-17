@@ -185,10 +185,10 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   check((await tooltip(links.first())) === `${FEATURE}/src/app.ts`, "hovering shows its whole path", await tooltip(links.first()));
   await shot("links");
 
-  // ---- clicking one opens it in the Files tab beside the chat, at its line: the column, hidden till then (its project's
-  // board is the board panel's, at the chat's right), with just that tab
+  // ---- clicking one opens it in the Files tab beside the chat, at its line: the column, hidden till then, with just that
+  // tab
   const fileTabs = () => page.locator(".file-tab").evaluateAll((els) => els.map((el) => `${el.querySelector(".label").textContent}${el.classList.contains("selected") ? " *" : ""}`));
-  check((await page.locator(".side").count()) === 0 && (await page.locator(".board-pane").count()) === 1, "the column beside the chat starts hidden, the board panel at the chat's right", await sideTabs());
+  check((await page.locator(".side").count()) === 0 && (await page.locator(".board-pane").count()) === 0, "the column beside the chat starts hidden, nothing beside the chat", await sideTabs());
   await links.first().click();
   const target = page.locator(".code-editor .cm-marked-line");
   await target.waitFor({ timeout: 10000 });
@@ -302,11 +302,14 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   const openIn = async () => {
     await menuOn(links.first());
     await page.locator(".menu .menu-item", { hasText: /^Open in$/ }).hover();
-    await page.locator(".menu .menu-item", { hasText: /^Finder$/ }).waitFor();
+    await item("Finder").waitFor();
   };
   await openIn();
-  const submenu = page.locator(".menu").filter({ has: page.locator(".menu-item", { hasText: /^Finder$/ }) });
+  const submenu = page.locator(".menu").filter({ has: page.locator('.menu-item .label:text-is("Finder")') });
   const beside = await submenu.locator(".menu-item .label").allInnerTexts();
+  // Each by its number's key, in order, Finder's after the editors'.
+  const numbers = await submenu.locator(".menu-item").evaluateAll((els) => els.map((el) => el.getAttribute("aria-keyshortcuts")));
+  check(JSON.stringify(numbers) === JSON.stringify([...editors.map((_, i) => String(i + 1)), String(editors.length + 1)]), "each with its number's key: 1, 2… in order, Finder the next", numbers);
   check(
     JSON.stringify(beside) === JSON.stringify([...editors.map((e) => e.name), "Finder"]) && editors.every((e) => known.includes(e.name)),
     "hovering Open in shows the editors installed, then Finder",

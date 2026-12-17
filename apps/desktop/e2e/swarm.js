@@ -177,10 +177,12 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
   // it); the Swarm Manager's, "Create PR" (any of its branches' changes count)
   fs.writeFileSync(path.join(agent.worktreePath, "agent-note.txt"), "A change of Agent 1's.\n");
   const prWords = page.locator(".composer-suggestion .ship-button-main");
-  const agentLabel = await until(async () => (await prWords.count()) === 1 && (await prWords.textContent()), 20000);
+  // The button's always there (the mode's tag till its step's seen): its words once they're the step's.
+  const wordsAre = (want, ms) => until(async () => ((t) => (t === want ? t : null))(await prWords.textContent()), ms).then(async (t) => t ?? (await prWords.textContent()));
+  const agentLabel = await wordsAre("Create PR (Agent 1)", 20000);
   await page.locator(".main-header .main-tab-item", { hasText: "Swarm Manager" }).click();
   await until(async () => (await shownTab()) === "Swarm Manager", 3000);
-  const managerLabel = await until(async () => (await prWords.count()) === 1 && (await prWords.textContent()), 10000);
+  const managerLabel = await wordsAre("Create PR", 10000);
   await page.locator(".main-header .main-tab-item", { hasText: "Agent 1" }).click();
   await until(async () => (await shownTab()) === "Agent 1", 3000);
   check(agentLabel === "Create PR (Agent 1)" && managerLabel === "Create PR", "a change on its branch: Create PR (Agent 1) on its tab, Create PR on the Swarm Manager's", { agentLabel, managerLabel });

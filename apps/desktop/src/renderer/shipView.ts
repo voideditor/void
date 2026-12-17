@@ -1,3 +1,4 @@
+import { createContext } from "react";
 import { failedNow, nextStep, SHIP, takerOf, type ShipMarks, type ShipMode, type ShipSeen as Seen, type ShipWork, type TakenStep } from "../shared/ship";
 import type { AppState, WorktreeStatus } from "../shared/types";
 
@@ -25,6 +26,12 @@ const WAIT: ShipAction = { do: "wait" };
 /** On the input box as its quiet tag: the mode's name, its tooltip what's being done, else what the mode does. */
 const quiet = (mode: ShipMode, icon: TakenStep, tip: string | null, action: ShipAction): ShipView => ({ label: SHIP[mode].name, icon, action, tip: tip ?? SHIP[mode].description, popped: false, skip: false });
 
+/** The mode's tag with no step next (nothing to ship, or no work of its own): its kind's icon, a push for Push's, a pull request for one's. */
+export const tagOf = (mode: ShipMode): ShipView => quiet(mode, SHIP[mode].kind === "push" ? "push" : "pr", null, WAIT);
+
+/** Resume's over the input box (ThreadView): the turn isn't over, so the button stays on the box as its tag, Resume over it. */
+export const ShipHeld = createContext(false);
+
 /** Who failed its work, with no colon or comma: one or two by name ("Code quality and Reviewer 2 failed"), more by how many. */
 const failedTip = (failed: string[]): string | null => (failed.length === 0 ? null : `${failed.length > 2 ? `${failed.length} reviewers` : failed.join(" and ")} failed`);
 
@@ -41,35 +48,30 @@ function branchStep(mode: ShipMode, work: ShipWork): TakenStep | null {
   return work.changed && !work.merged ? "pr" : null;
 }
 
-/** On an agent's tab: its branch's step by hand, popped once its agent's done. */
-function agentsStep({ mode, work, idle }: ShipSeen): ShipView | null {
+/** On an agent's tab: its branch's step by hand, popped once its agent's done; with none, the mode's tag. */
+function agentsStep({ mode, work, idle }: ShipSeen): ShipView {
   const step = branchStep(mode, work);
-  if (!step) return null;
+  if (!step) return tagOf(mode);
   return idle ? popped(step) : quiet(mode, step, null, WAIT);
 }
 
 /**
- * The green button over a task's input box (docs/design.md, Ship button): none with nothing to ship. While its agents work,
- * a round goes, or with nothing next, the quiet tag on the box (its menu there all the same); its turn over and its next step
- * yours (takerOf), popped up, the green button; else its next step's taken by itself (`start`).
+ * The green button over a task's input box (docs/design.md, Ship button), never gone: while its agents work, a round goes,
+ * or with nothing next (nothing to ship too), the quiet tag on the box (its menu there all the same); its turn over and its
+ * next step yours (takerOf), popped up, the green button; else its next step's taken by itself (`start`).
  */
-export function viewOf(seen: ShipSeen): ShipView | null {
-  const { work } = seen;
-  if (!work.changed && !work.unpushed && !work.open) return null;
-  return seen.own ? tasksView(seen) : agentsStep(seen);
-}
+export const viewOf = (seen: ShipSeen): ShipView => (seen.own ? tasksView(seen) : agentsStep(seen));
 
 /** On the Swarm Manager's tab: its next step's, as its agents work, its reviewers review, or they're all done. */
 function tasksView(seen: ShipSeen): ShipView {
   const { mode, marks, work, idle } = seen;
   const step = nextStep(mode, work, marks);
-  const icon: TakenStep = step ?? (SHIP[mode].kind === "push" ? "push" : "pr");
-  if (!step) return quiet(mode, icon, null, WAIT);
+  if (!step) return tagOf(mode);
   if (marks?.review?.state === "going") return quiet(mode, "review", "Reviewing", WAIT);
   const asked = marks?.asked && !marks.asked.over ? DOING[marks.asked.step] : null;
-  if (!idle) return quiet(mode, icon, asked, WAIT);
+  if (!idle) return quiet(mode, step, asked, WAIT);
   if (takerOf(seen, step) === "you") return popped(step, failedNow(work, marks));
-  return quiet(mode, icon, null, { do: "start" });
+  return quiet(mode, step, null, { do: "start" });
 }
 
 /** The tab's work as it is, for when its next step's asked by itself: each worktree's last commit, its lines not committed and when they last changed. */

@@ -415,7 +415,9 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   // changed, as the commit here would have: the window's hidden here, so it isn't read every five seconds).
   await app.evaluate(({ BrowserWindow }, worktree) => BrowserWindow.getAllWindows()[0].webContents.send("worktree:changed", worktree), BRANCH);
   await openAgent();
-  const agentPr = await until(async () => (await createPr.innerText({ timeout: 500 }).catch(() => null))?.trim(), 8000);
+  // The button's always there (the mode's tag till its step's seen): its words once they're the step's.
+  const prText = async () => (await createPr.innerText({ timeout: 500 }).catch(() => null))?.trim();
+  const agentPr = (await until(async () => ((t) => (t === "Create PR (Agent 1)" ? t : null))(await prText()), 8000)) ?? (await prText());
   check(agentPr === "Create PR (Agent 1)", "in the branch, its own: Create PR (Agent 1)", { agentPr, header: await page.locator(".main-header").innerText().catch(() => null) });
   // The task's menu, on the Kanban, has it too.
   await showKanban();

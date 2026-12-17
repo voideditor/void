@@ -110,6 +110,12 @@ fs.writeFileSync(
     messages: [{ id: "m-1", role: "user", text: `[text 1] ${TITLE}`, createdAt: at }, { id: "r-1", role: "assistant", text: "Done.", createdAt: at + 1 }],
   }),
 );
+// A task not started (Backlog's): no worktree till it's first written to.
+const LATER = "aaaaaaaa-0000-4000-8000-00000000000b";
+fs.writeFileSync(
+  path.join(DATA, "threads", `${LATER}.json`),
+  JSON.stringify({ id: LATER, projectId: "p-demo", worktreePath: null, worktreeLabel: null, title: "Sketch the plan", createdAt: at, updatedAt: at, readAt: at, seenAt: at, mode: "legacy", unassigned: true, todo: true, messages: [] }),
+);
 const readJson = (file, empty) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : empty);
 const chat = () => readJson(path.join(DATA, "threads", `${CHAT}.json`), null);
 /** What the run's asked its agent, in order: each user message after the first, its words and its files' names. */
@@ -167,6 +173,13 @@ const until = async (fn, ms = 30000) => {
     return ship.mode === "pr" && !ship.picked && ship;
   }, 10000);
   check(!!suggested, "a pull request of theirs on GitHub: Create PR, not picked yet", suggested);
+
+  // ---- a task not started (Backlog's): nothing to ship, the button there all the same, the mode's tag on its box
+  await page.locator(".tree .row-main", { hasText: "demo" }).click();
+  await page.locator('.kanban .task-row[data-title="Sketch the plan"]').click();
+  await page.locator(".thread-composer textarea").first().waitFor();
+  const later = await until(() => page.evaluate(() => ((b) => b && { words: b.querySelector(".ship-button-main").textContent, attached: b.hasAttribute("data-attached") })(document.querySelector(".composer-suggestion .ship-button"))), 5000);
+  check(later?.words === "Manual" && later.attached, "a task not started (Backlog's): the button on its box all the same, the mode's tag (Manual)", later);
 
   // ---- the task: over its input box, Create PR
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
@@ -438,7 +451,8 @@ const until = async (fn, ms = 30000) => {
   // In Push's modes a push leaves no changes: a branch's lines count from its last push (origin's branch).
   const linesOf = () => page.evaluate((worktree) => window.api.getStatus("p-demo").then((all) => all[worktree]?.total ?? null), TASK);
   const pushedLines = await until(async () => ((t) => t?.added === 0 && t.removed === 0 && t)(await linesOf()), 15000);
-  check(!!pushedLines, "pushed: its lines count from its last push, none left", await linesOf());
+  const pushedTag = await until(async () => (await button.count()) === 1 && (await attached()) && (await main.textContent()) === "Manual", 15000);
+  check(!!pushedLines && !!pushedTag, "pushed: its lines count from its last push, none left; the button stays, on the box as the mode's tag (Manual)", { lines: await linesOf(), label: await main.textContent() });
 
   // ---- new work again: Review; clicked, a round of its reviewers (nothing asked of its swarm); passed: Push
   const reviewed = commit("review.md", "Review it\n", "Review this");
@@ -491,7 +505,7 @@ const until = async (fn, ms = 30000) => {
   check(!!manualMerge, "the pull request's Manual, its PR open: new work reviewed by itself, no Review click; passed: Merge PR, yours", { verdicts: verdicts(manualPr), label: await main.textContent() });
 
   // ---- Auto-merge: its work reviewed (Manual's round): Merge asked by itself, the Merge PR skill attached; merged on
-  // GitHub: the button gone
+  // GitHub: nothing to ship, the button on the box as the mode's tag, never gone
   const beforeMerge = asks().length;
   await page.evaluate(() => window.api.setShipMode("auto-merge"));
   await nudge();
@@ -500,8 +514,9 @@ const until = async (fn, ms = 30000) => {
   const skillFrom = (chat()?.messages ?? []).findLast((m) => m.role === "user")?.parts?.filter((p) => p.type === "file").map((p) => p.from);
   check(same(skillFrom, ["Settings › Skills"]), "the skill's file says where it came from, as its button's does: Settings › Skills", skillFrom);
   fs.writeFileSync(GH.prs, JSON.stringify(pr("MERGED")));
-  const hidden = await until(async () => (await button.count()) === 0, 30000);
-  check(!!hidden, "merged on GitHub: the button gone", { buttons: await button.count() });
+  const mergedSeen = await until(() => page.evaluate((worktree) => window.api.getStatus("p-demo").then((all) => all[worktree]?.merge === "merged"), TASK), 30000);
+  const kept = await until(async () => (await button.count()) === 1 && (await attached()) && (await main.textContent()) === "Auto-merge", 10000);
+  check(!!mergedSeen && !!kept, "merged on GitHub: nothing to ship, the button stays, on the box as the mode's tag (Auto-merge)", { merged: !!mergedSeen, buttons: await button.count(), label: await main.textContent() });
   // Its next step looked for (as a turn's end does): the task goes on past its merged pull request at once, on a new branch
   // off origin's main, nothing changed.
   await nudge();

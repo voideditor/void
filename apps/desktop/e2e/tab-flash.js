@@ -170,7 +170,7 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
     );
   }
 
-  // ---- a task's row's ⋯, on the Kanban: in its dot's place, its room kept while it's hidden, with no fade over the title
+  // ---- a task's row's ⋯, on the Kanban: in its dot's place at the row's left, room kept while it's hidden, no fade over the title
   await projectRow.locator(".row-main").click();
   await taskRow(LONG_TASK).waitFor();
   const look = (title) =>

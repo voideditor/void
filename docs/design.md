@@ -259,10 +259,11 @@ calendars all use: how often, every how many, then when in it), in a menu (a tas
 (its words, `scheduleText`: "Every 15 minutes", "Every hour at 15 minutes past" (on the hour: "on the hour"; never ":15",
 which reads as a time with its hour cut off), "Every 2 hours at 15 minutes past", "Every day at 9:15 AM", "Every 3 days at
 9:15 AM", "Weekdays at 9:15 AM", "Mon, Wed at 9:15 AM", "Every Monday at 9:15 AM", "Every 2 weeks on Mon, Wed at 9:15 AM",
-"Every month on the 1st at 9:15 AM"), 384 wide, its kinds as tabs down its left as Settings has them: Never (in Repeats
+"Every month on the 1st at 9:15 AM"), 376 wide, its kinds as tabs down its left as Settings has them: Never (in Repeats
 only), Minutes, Hourly, Daily, Weekly, Monthly, each a row 96 wide (`--control-md` tall, its words at its left, `--text`;
 pointed at `--hover`, picked `--selected`), its key at its right as a menu entry's (`--faint`, Keys: Never 0, then 1 to 5),
-which picks it, pressed anywhere in it but a field, or in the menu it's in with its entry focused. Past a line at their right, the picked one's fields, a line each, its word in
+which picks it, pressed anywhere in it but a field, or in the menu it's in with its entry focused. 4 past them (as far as
+the menu's edge is before them), a line, then the picked one's fields, a line each, its word in
 a column of its own so the fields line up: Every [2] hours (a number's field 40 wide: typed, or ↑ ↓ one on, held at its
 ends; minutes 1 to 59, 15 at first; hours to 23; days to 31; weeks to 52; months to 12; 1 at first, a kind picked again
 starting there, as every 2 hours isn't every 2 days); hourly, At [23] minutes past (↑ ↓ round the hour); weekly, On and the
@@ -302,8 +303,9 @@ replies."), its "Settings", Add a provider. Checks follow each (`e2e/settings-li
 ### Ship button — `ShipButton`, `ShipMenu`, `ShipDiagram`, `.ship-button`
 
 What's done with a task's work, centered over its input box, floating 8 over the top
-of all that's over it (its pinned plan, what's running, messages waiting), never on them, as Resume is (Resume takes its
-place while it's there); never over the board's box, a worktree picked in it or not: round (`--radius-full`),
+of all that's over it (its pinned plan, what's running, messages waiting), never on them, as Resume is (Resume, while it's
+there, floats over it, 8 over its tag: the turn isn't over, so it stays on the box); never over the board's box, a worktree
+picked in it or not: round (`--radius-full`),
 `--control-md` tall, on `--banner-create` in `--on-banner`, 500, a shadow under it.
 In a chat, while its agents work (any of them replying, with a subagent going, or stopped mid-turn on your approval), or
 with nothing next, it doesn't float: its turn over (a reply ended, stopped, or ended asking you something: a question or a
@@ -332,12 +334,13 @@ as its words: another mode picked, it grows or shrinks to fit them, and its menu
 moving under it). Till
 its menu's first opened (ever: kept in `ship.json`), a dot at the arrow's top right (`--dot`, `--unread`, ringed 2 in
 `--bg`). Its icon: a push (`ArrowUp`, a plain up arrow) for Push's, a pull request (`GitPullRequestArrow`) for one's, the merge
-(`GitMerge`) on Merge PR. It's there only with something to ship in some mode: lines not committed, commits of its own, or
-its pull request open; with nothing next in the mode picked (Manual's push, everything pushed), it's its quiet tag, a mode
-you click as one that goes by itself: its name, its tooltip what the mode does ("Reviews and pushes when you click", "Pushes
-if reviews pass"), clicked nothing, waiting for work: it never goes as modes are picked. A new agent's goes by its task's changes,
-copied (what it's made with), from its tab's first moment till its own branch's status is read: never gone as its chat moves
-there.
+(`GitMerge`) on Merge PR. It's never gone from a task's chat in a repository, on every tab: with nothing to ship (no lines
+not committed, no commits of its own, no pull request open), on a tab with no work of its own (a reviewer's, an agent's
+whose worktree isn't made yet: `ShipTag`), or on a task not started (Backlog's), it's the mode's tag on the box, its icon the
+kind's, its tooltip what the mode does ("Pushes if reviews pass"), its menu there all the same. As it's first shown, its
+work still being read, its tag too; read, it's drawn as it is, not moved to (it doesn't spring off as the app opens). Under
+another agent's chat (no input box to sit on), its tag floats, in the box's colors, outlined. A new agent's goes by its task's
+changes, copied (what it's made with), from its tab's first moment till its own branch's status is read.
 
 Its modes, one picked, kept (this Mac's, `ship.json`): before one's picked, the pull request's Manual for someone whose
 GitHub account has ever opened a pull request (GitHub asked once a run of the app, through the GitHub CLI), else Push's
@@ -374,7 +377,7 @@ failed"), as a popped Push or Merge's is
 wherever the last round failed the work as it is. Skip, beside Review: Review skipped for the work as it is (its next step,
 the one after, taken by itself where the mode takes it: new work has its Review again), and the Swarm Manager told so.
 On an agent's tab, the step by hand for its branch, the agent's name after
-its words ("Push (Agent 1)", "Create PR (Agent 1)"). Clicked, it asks the tab's agent in its chat, as you'd ask it: Push
+its words ("Push (Agent 1)", "Create PR (Agent 1)"); its tag, the mode's name alone, as on every tab. Clicked, it asks the tab's agent in its chat, as you'd ask it: Push
 this branch (the Push skill attached; no GitHub needed: its remote may be anywhere), Create a PR into main (Create PR's;
 the branch its project's Merge into says), Merge PR #7
 (Merge PR's), the Swarm Manager's with agents' branches merging them into its own first ("Merge all the changes from the
@@ -466,9 +469,9 @@ place, the same size and color (as Linear has a project's name over an issue), a
 at, as it's clicked; then a chevron (`ChevronRight`, 14, `--faint`), then its title, cut short with an ellipsis before
 the project's name is. At the title bar's right, a task's facts, as its row on the board has them (`TaskFacts`): its
 priority (a pill, its icon and name; with none, "No priority" and its icon, as every priority's: its menu changes it, as its row's does) and who made it (a pill
-only to read: their Avatar and name), each pointed at as any pill is. No status there: it can't be changed. Over its input box, centered, the tab shown's Ship button (Ship button), while it
-has something to ship: nothing in its header for it (Submit review is its PR tab's, Merge branches its row's ⋯). A spec stopped with work
-left has Resume there in its place, as has a reply that ran out of steps, in chat mode too (500 of them: a guard against one looping, not
+only to read: their Avatar and name), each pointed at as any pill is. No status there: it can't be changed. Over its input box, centered, the tab shown's Ship button (Ship button),
+always: nothing in its header for it (Submit review is its PR tab's, Merge branches its row's ⋯). A spec stopped with work
+left has Resume there, over it (the button on the box as its tag the while), as has a reply that ran out of steps, in chat mode too (500 of them: a guard against one looping, not
 a limit to work within; Claude Code's and Codex's turns have none), which goes on with it from where it stopped; at that
 reply's end, a quiet line as a call's says so (`CirclePause`, "Ran out of steps"). Back (or ⌘← with nothing in its box; ⌘W too, on a page with no tab) goes back to where the page was
 opened from: one a link on another page opened (a bot's run, its task's page), that page, on the tab it had, and from it

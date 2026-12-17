@@ -1025,15 +1025,22 @@ svg {
   padding: 0 32px;
 }
 
-/* As wide as the input box, so what's in it lines up with the box's edges. */
+/* As wide as the input box, so what's in it lines up with the box's edges; Resume, there, over the task's button on the box. */
 .thread-suggestion > .composer-suggestion {
   right: 32px;
   left: 32px;
+  flex-direction: column;
+  gap: 0;
   max-width: 720px;
   margin: 0 auto;
 }
 
-/* A stopped spec's Resume, floating over the input box (the only suggestion there). */
+/* Resume over the button's tag: 8 over it, as over anything (the tag's dropped 9 onto the box). */
+.thread-suggestion .pr-suggestion:has(+ .ship-button) {
+  margin-bottom: -1px;
+}
+
+/* A stopped spec's Resume, floating over the input box (over the task's button, on the box as its tag the while). */
 .pr-suggestion {
   display: flex;
   align-items: center;
@@ -1635,3 +1642,9 @@ svg {
   justify-content: center;
 }
 
+/* No input box there to sit on: the task's button, as its tag, floats in the box's colors, outlined, quiet. */
+.agent-continue-box .ship-button[data-attached] {
+  background-color: var(--input);
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--border);
+}

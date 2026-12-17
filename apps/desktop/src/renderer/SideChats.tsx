@@ -165,7 +165,6 @@ function SideChat({ chat, state, onBack, actions }: { chat: Thread; state: AppSt
       onModelChange={(model) => editThread(chat.id, () => api.setThreadModel(chat.id, model), (t) => ({ ...t, model }))}
       onOpenSettings={actions.openApiKeys}
       onBack={onBack}
-      suggestion={null}
       autoFocus={false}
     />
   );

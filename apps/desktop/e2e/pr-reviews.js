@@ -1,14 +1,16 @@
-// PR reviewers here (docs/design.md, PR reviewers; main/prReviews.ts): a new project has none, however it's made, and
-// earlier versions' three defaults are gone where they're still as made (one changed stays). Three made for demo (Code
-// quality, UI quality, Flash): with Interrupt PR reviewers at Don’t cancel (as it's saved here; stale-reviews.js has it at Cancel),
-// every commit in a task gets one review per reviewer, a pull request or not, made before the reviewer was or after: its
-// chats' commits, an agent's branch's too (as its task's), each reviewed in a worktree of its own checked out at that commit,
-// removed once it's done, its chat told the commit and the files it changed (not its diff: it reads that, commit_diff). They
-// take turns in one queue, newest commits first, two at once. No reviewer reviews a commit twice: not once it's merged into
-// another branch, nor once its task's deleted. Each is a run on its task, listed in its Background tab with its verdict
-// (the mock fails a commit whose changes say "do not ship"), and opens to what it found and its review chat. A fake gh says
-// feature's pull request is open (no other branch has one); nothing reaches GitHub. Driven through the built app, hidden,
-// with --mock-ai.
+// PR reviewers here (docs/design.md, PR reviewers; main/prReviews.ts, main/reviewAsks.ts): a new project has none, however
+// it's made, and earlier versions' three defaults are gone where they're still as made (one changed stays). Three made for
+// demo (Code quality, UI quality, Flash): with Interrupt PR reviewers at Don’t cancel (as it's saved here; stale-reviews.js
+// has it at Cancel), every commit in a task, once its Swarm Manager asks (run_reviewers, which answers at once), gets one
+// review per reviewer, a pull request or not, made before the reviewer was or after (one added later reviews nothing till
+// it's asked): its chats' commits, an agent's branch's too (as its task's), each reviewed in a worktree of its own checked
+// out at that commit, removed once it's done, its chat told the commit and the files it changed (not its diff: it reads that,
+// commit_diff). They take turns in one queue, newest commits first, two at once; their verdicts on its newest come to the
+// Swarm Manager together once they're all in, a message of the app's ("[agent report] Reviewers finished": each one's, then
+// what each that failed found). No reviewer reviews a commit twice: not once it's merged into another branch, nor once its
+// task's deleted. Each is a run on its task, listed in its Background tab with its verdict (the mock fails a commit whose
+// changes say "do not ship"), and opens to what it found and its review chat. A fake gh says feature's pull request is open
+// (no other branch has one); nothing reaches GitHub. Driven through the built app, hidden, with --mock-ai.
 // Usage: node e2e/pr-reviews.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -88,9 +90,8 @@ if (args[0] === "pr" && args[1] === "list") {
   { mode: 0o755 },
 );
 // Data used before (site, made elsewhere), so the app opens on itself; site wasn't made here, so it has no reviewers.
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-site", name: "site", path: SITE }]));
-// Reviewing every commit by itself: a mode that does (Push's Manual, the first for one with no pull requests on GitHub, reviews only what its Review click asks).
-fs.writeFileSync(path.join(DATA, "ship.json"), JSON.stringify({ mode: "pr" }));
+// Its pull requests made (its settings' AI GitHub instructions: the fake gh can't say the account has any), so its tasks' lines count from its base branch.
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-site", name: "site", path: SITE, gitPermissions: { prs: true } }]));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 // Every commit reviewed, stale or not.
 fs.writeFileSync(path.join(DATA, "pr-reviews.json"), JSON.stringify({ cancelStale: false }));
@@ -138,12 +139,21 @@ const short = (sha) => sha.slice(0, 7);
     const now = await looks();
     await until(async () => (await looks()) >= now + 2, 20000);
   };
-  // Its project's reviewers review nothing unasked: a task's swarm asks them (run_reviewers, as its Review does), here the mock's own call.
+  /** A task's own chat, its Swarm Manager's: its ID, once it's there. */
+  const managerOf = (worktree) => until(async () => (await state()).threads.find((t) => t.worktreePath === worktree && !t.role && !t.reviewRun)?.id, 10000);
+  /** Its reports of its reviewers' verdicts so far: a run_reviewers ask's, once they're all in. */
+  const reportsOf = (id) => (thread(id)?.messages ?? []).filter((m) => m.role === "user" && m.text.startsWith("[agent report] Reviewers finished")).map((m) => m.text);
+  /** What its run_reviewers calls gave back, as its replies have them. */
+  const ranIn = (id) => (thread(id)?.messages ?? []).flatMap((m) => m.parts ?? []).filter((p) => p.type === "tool-run_reviewers" || (p.type === "dynamic-tool" && p.toolName === "run_reviewers")).map((p) => p.output);
+  // Its project's reviewers review nothing unasked: a task's Swarm Manager asks them (run_reviewers), here the mock's own call.
+  const asked = new Map();
   const askReviews = async (worktree) => {
-    const id = await until(async () => (await state()).threads.find((t) => t.worktreePath === worktree && !t.role && !t.reviewRun)?.id, 10000);
-    // Its last reply over first (run_reviewers waits on what it asked; a newer commit ends that), then a reply of its own,
-    // not waited for (as a chat's page asks one: its message saved, then replied to).
-    await until(async () => !(await state()).replying.includes(id), 30000);
+    const id = await managerOf(worktree);
+    // What it asked last reported first (the report starts its turn) and its turn over, so no ask crosses a report; then a
+    // reply of its own, not waited for (as a chat's page asks one: its message saved, then replied to).
+    const n = asked.get(worktree) ?? 0;
+    await until(async () => reportsOf(id).length === n && !(await state()).replying.includes(id), 60000);
+    asked.set(worktree, n + 1);
     await page.evaluate((threadId) => window.api.sendMessage(threadId, "/tool run_reviewers {}").then(() => void window.api.reply(threadId)), id);
   };
   /** A project's reviewers, as the app has them: name, how it runs, and whether its instructions start as the old defaults' did. */
@@ -194,6 +204,14 @@ const short = (sha) => sha.slice(0, 7);
     !!beforeRuns && same(names(beforeRuns), [...REVIEWERS].sort()) && beforeRuns.every((r) => r.task === TASK && r.commit.subject === "Start the notes" && r.review.state === "passed"),
     "a commit made before its reviewers were: reviewed by each of them, once they are (its run: reviewer, commit, verdict)",
     beforeRuns,
+  );
+  // run_reviewers answers at once, who's reviewing; their verdicts come to the Swarm Manager together once they're all in.
+  const manager = await managerOf(TASK);
+  const firstReport = await until(() => reportsOf(manager)[0], 20000);
+  check(
+    same(ranIn(manager)[0]?.reviewing, REVIEWERS) && !("verdicts" in (ranIn(manager)[0] ?? {})) && firstReport === ["[agent report] Reviewers finished", "", ...REVIEWERS.map((name) => `- ${name} passed: It does what the spec asks`)].join("\n"),
+    "run_reviewers answers at once (the three reviewing); their verdicts come to the task's Swarm Manager together once they're in, a message of the app's: Reviewers finished, each one's",
+    { ran: ranIn(manager)[0], firstReport },
   );
 
   // ---- a commit on feature: one review per reviewer, each in a worktree of its own off the commit, gone once it's done
@@ -257,16 +275,23 @@ const short = (sha) => sha.slice(0, 7);
   const loneRuns = await reviewedAll(lone, 3);
   check(!!loneRuns && same(names(loneRuns), [...REVIEWERS].sort()) && loneRuns.every((r) => r.task === SOLO && r.review.state === "passed"), "a commit on a branch with no pull request: reviewed by each all the same", loneRuns);
 
-  // ---- a reviewer added now (asked to run in the cloud, which is off: it runs here) reviews every commit made before it
-  // was, newest first: solo's, then feature's two
+  // ---- a reviewer added now (asked to run in the cloud, which is off: it runs here) reviews nothing till it's asked; asked
+  // (each task's run_reviewers), every commit made before it was, newest first: solo's, then feature's two
   await page.evaluate((projectId) => window.api.addRepoReviewer({ projectId, name: "Docs", instructions: "Check the notes read well.", runs: "pr" }), projectId);
   const docs = reviewers().find((r) => r.name === "Docs");
   check(docs?.runs.kind === "local", "a reviewer added asking for the cloud: it runs here (the cloud's off)", docs);
+  // A look begun since, and done.
+  await lookedAgain();
+  check(!runs().some((r) => r.reviewer === "Docs"), "it reviews nothing unasked", runs().filter((r) => r.reviewer === "Docs").map((r) => r.commit.subject));
+  // Solo's asked first, its newest; feature's once that's begun.
+  await askReviews(SOLO);
+  await until(() => runs().some((r) => r.reviewer === "Docs" && r.commit.sha === lone), 20000);
+  await askReviews(TASK);
   const docsRuns = await until(() => {
     const all = runs().filter((r) => r.reviewer === "Docs");
     return all.length === 3 && all.every((r) => r.review.state !== "running") && all;
   }, 40000);
-  check(!!docsRuns && same(docsRuns.map((r) => r.commit.sha), [lone, first, before]), "it reviews each commit made before it was, newest first (they take turns in one queue)", docsRuns && docsRuns.map((r) => r.commit.subject));
+  check(!!docsRuns && same(docsRuns.map((r) => r.commit.sha), [lone, first, before]), "asked, it reviews each commit made before it was, newest first (they take turns in one queue)", docsRuns && docsRuns.map((r) => r.commit.subject));
 
   // ---- an agent of feature's (+), on a branch of its own: its commit is reviewed by all four, as a run on feature's task;
   // merged into feature's branch, it's not reviewed again, nor is the merge
@@ -284,11 +309,19 @@ const short = (sha) => sha.slice(0, 7);
   await lookedAgain();
   check(runs().length === counted && !runs().some((r) => r.commit.sha === merge), "merged into its task's branch: not reviewed again, nor the merge", runs().slice(counted).map((r) => [r.reviewer, r.commit.subject]));
 
-  // ---- the next commit on feature, reviewed by all four; it says do not ship, so each fails it
+  // ---- the next commit on feature, reviewed by all four; it says do not ship, so each fails it, and the Swarm Manager's told
+  // so together: each one's verdict, then what each found
   const held = commit(TASK, "notes.md", "do not ship yet\n", "Hold the notes");
   await askReviews(TASK);
   const heldRuns = await reviewedAll(held, 4);
   check(!!heldRuns && same(names(heldRuns), ALL) && heldRuns.every((r) => r.review.state === "failed" && r.review.summary === "It says do not ship"), "the next commit: reviewed by all four, each failing it (what it found kept)", heldRuns);
+  const failedReport = await until(() => reportsOf(manager).find((text) => text.includes(" failed")), 20000);
+  const BY_ORDER = [...REVIEWERS, "Docs"];
+  check(
+    failedReport === ["[agent report] Reviewers finished", "", ...BY_ORDER.map((name) => `- ${name} failed: It says do not ship`), ...BY_ORDER.flatMap((name) => ["", `${name} found:`, "", "> Take out what says do not ship."])].join("\n"),
+    "their verdicts to the Swarm Manager, together: each one failed it (why), then what each found",
+    failedReport,
+  );
 
   // ---- every commit reviewed once by each reviewer, none twice (idle's task has none of its own); two at once, never more
   // (a look begun since the last review ended, and done)

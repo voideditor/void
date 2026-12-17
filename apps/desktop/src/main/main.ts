@@ -6,6 +6,7 @@ import { WIDGET_SCHEME } from "../shared/widget";
 import { firstRun, registerAccount, registerSetup } from "./account";
 import { afterRestart, agentTurnEnded, backgroundLog, stopBackground } from "./agent/agents";
 import { terminalRan } from "./agent/reports";
+import { turnOver } from "./agent/shipping";
 import { liveReply, onReplyEnded, registerAiIpc, replyFailed, replyingThreads } from "./ai";
 import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytics";
 import { appearance, windowBackground } from "./appearance";
@@ -23,11 +24,11 @@ import { appWindow, emit, serve, type Handlers } from "./ipc";
 import { pluginHandlers } from "./plugins";
 import { previewHandlers } from "./previews";
 import { onVerdict, prReviewEnded, prReviewHandlers, startPrReviews } from "./prReviews";
+import { look as lookAtReviewAsks, watchAsks } from "./reviewAsks";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import * as recurring from "./recurring";
 import { dropOldDefaults } from "./repoReviewers";
 import { registerReviews } from "./reviewers";
-import { reviewEnded, replyEnded as shipReplyEnded, shipHandlers, watchRounds } from "./ship";
 import { reviewRunHandlers } from "./reviewRuns";
 import { reviewHandlers } from "./reviews";
 import { stopLeftovers } from "./runaway";
@@ -36,7 +37,7 @@ import { skillHandlers } from "./skills";
 import { liveProject, say, stateChanged } from "./state";
 import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
 import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
-import { finished } from "./taskLife";
+import { finished, turnEnded } from "./taskLife";
 import { makeRecurring, threadHandlers } from "./threads";
 import { editHandlers } from "./edits";
 import { sendLeftOver } from "./steering";
@@ -95,16 +96,19 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   onReplyEnded((threadId, outcome) => {
     void finished(threadId).then(stateChanged);
     void prReviewEnded(threadId).catch((err: unknown) => console.error("A PR review failed:", err));
-    // What ships its task (ship.ts): its turn over, its step asked done and its next taken, as its mode says; a reviewer's
-    // reply ended, its Review's round over once every one's in, what failed sent back to its swarm (reviewLoop.ts).
-    void shipReplyEnded(threadId).then(changed, (err: unknown) => console.error("Shipping a task failed:", err));
+    // A reviewer's reply ended: the reviews its Swarm Manager asked of it may all be in (reviewAsks.ts). The steps its user
+    // said yes to go with its turn (agent/shipping.ts).
+    void lookAtReviewAsks();
+    turnOver(threadId);
+    // A task's chat may have opened or merged a pull request; its task's chats all done, one merged, it goes on past it (taskLife.ts).
+    void turnEnded(threadId, replyingThreads()).then(stateChanged, () => {});
     // The agents' reports held for it as it replied, and its own to its parent, if it has one (agent/reports.ts, agent/agents.ts).
     void agentTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
   });
   startPrReviews();
-  // A project reviewer's verdict: its task's round may be over.
-  onVerdict((task) => void reviewEnded(task).catch((err: unknown) => console.error("A review round failed:", err)));
-  watchRounds();
+  // A project reviewer's verdict: the reviews a Swarm Manager asked may all be in.
+  onVerdict(() => void lookAtReviewAsks());
+  watchAsks();
   void sendLeftOver().catch((err: unknown) => console.error("Couldn't send what waited to be steered in:", err));
   onTasksChange(changed);
   // A chat deleted: its checkpoints' refs too (checkpoints.ts), from its worktree's repository, or its project's once that's gone.
@@ -130,7 +134,6 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...threadHandlers,
     ...editHandlers,
     ...gitHubHandlers,
-    ...shipHandlers,
     ...reviewHandlers,
     ...reviewRunHandlers,
     ...prReviewHandlers,

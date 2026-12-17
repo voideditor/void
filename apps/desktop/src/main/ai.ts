@@ -9,6 +9,7 @@ import type { AiSettings, ChatMode, ChatRole, ConnectMethod, Effort, Message, Mo
 import { modelChoices, NAMING, systemPrompt, type ToolContext } from "./agent";
 import { apiChunks, historyOf, howItEnded, nativeTools, NO_NATIVE, steerIn, type Produced } from "./agent/loop";
 import { promptContext } from "./agent/promptContext";
+import { gate } from "./agent/shipping";
 import { teamPrompt } from "./agent/team";
 import { providerOf, track, trackReply } from "./analytics";
 import { isBackgroundChat, onBusy } from "./backgroundChats";
@@ -346,7 +347,9 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     threadId: id,
     model: via ? agentOnly(option) : await providerModel(option, effort, fast),
     signal,
-    approve: async (toolCallId, tool, summary) => (await approval(ctx, false)(toolCallId, tool, summary)) !== false,
+    // A command shipping a task's work, held to the user's GitHub instructions first (agent/shipping.ts gate): refused, or
+    // run unasked once they've said yes to its step on its card.
+    approve: async (toolCallId, tool, summary) => (await gate(ctx, tool, summary)) === "pass" || (await approval(ctx, false)(toolCallId, tool, summary)) !== false,
     ask: (toolCallId, request) => {
       notify(requestLabel(request));
       return ask({ id: toolCallId, threadId: shownIn.id, ...request }, signal, onChange);

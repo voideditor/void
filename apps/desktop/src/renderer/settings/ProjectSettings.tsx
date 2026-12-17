@@ -12,6 +12,7 @@ import { BotIcon, botColor } from "../ui/BotIcon";
 import { showError } from "../ui/ErrorPopups";
 import { folderName } from "../target";
 import { scheduleText } from "../Schedule";
+import { GitSettings } from "./GitSettings";
 import "./Settings.css";
 
 /** A row of Settings: its label, then what it shows and its buttons. */
@@ -108,6 +109,7 @@ export function ProjectSettings({ project, onRename, onSetFolder }: ProjectSetti
       </Setting>
       {project.git && project.path && <MergeInto project={project} />}
       {envVars.length > 0 && <ListSetting label="Env variables" mono items={envVars.map((name) => ({ id: name, name, icon: <KeyRound size={14} />, onRemove: removeEnvVar(name) }))} />}
+      {project.git && project.path && <GitSettings project={project} />}
     </>
   );
 }

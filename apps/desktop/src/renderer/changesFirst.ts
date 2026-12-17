@@ -4,7 +4,7 @@ import type { Thread } from "../shared/types";
 import { commitsQuery, diffQuery } from "./DiffView";
 import { queryClient, statusQuery, useProjectStatus } from "./queries";
 import type { Shell } from "./shell";
-import { chooseSide, openSide } from "./sideTabs";
+import { chooseSide, openSide, tabsOf } from "./sideTabs";
 
 /** A worktree's changes and its commits, as its Changes tab shows them: read before it's drawn, so it's drawn whole. */
 export const readChanges = (cwd: string) => Promise.all([queryClient.ensureQueryData(diffQuery(cwd, "all")), queryClient.ensureQueryData(commitsQuery(cwd))]);
@@ -40,8 +40,7 @@ export function whenChangesRead(chat: Thread, open: () => void, fresh: boolean):
 
 /**
  * A task's chat with changes (its branch's lines since it left its base: All changes') opens with them beside it,
- * its Changes tab shown, the first time it's shown (in its column's bottom half, in the new tab's place, under its board), or
- * as they come (a new agent's, not those it's made with: madeWith);
+ * its Changes tab shown, the first time it's shown (in its new tab's place), or as they come (a new agent's, not those it's made with: madeWith);
  * the column's as it's left from then on.
  */
 export function useChangesFirst(shell: Shell) {
@@ -60,10 +59,10 @@ export function useChangesFirst(shell: Shell) {
       without.current = sideKey;
       return;
     }
-    // In the column's bottom half, in its new tab's place (under its board), if it has one there; else a tab of its own.
+    // In its new tab's place, if it has one; else a tab of its own.
     const open = () =>
       openBeside((panes) => {
-        const spot = panes.low?.side.find((t) => t.kind === "new");
+        const spot = tabsOf(panes).find((t) => t.kind === "new");
         return spot ? chooseSide(panes, spot.key, "changes") : openSide(panes, "changes");
       });
     // As it's shown: before it's drawn, its column there from its first frame, never a frame without it in between (its

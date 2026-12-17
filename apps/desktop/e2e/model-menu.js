@@ -500,10 +500,10 @@ const threads = () => savedChats(DATA);
 
   // ---- with the column beside the chat open (not the browser), Effort's levels open at the menu's right, over that column,
   // not over the chat: menus stay in the chat's pane only while the browser's beside it. The chat's column is open from the
-  // start, as a task's in a project is (No project's too): its project's board above a new tab.
+  // start, as a task's in a project is (No project's too): a new tab in it, unsplit.
   await page.locator(".side").waitFor({ timeout: 5000 });
   const column = await page.locator(".side-tabs").evaluateAll((bars) => bars.map((bar) => [...bar.querySelectorAll(".side-tab")].map((t) => t.innerText.trim())));
-  check(same(column, [["Board"], ["New tab"]]), "the chat's column is open from the start, as a task's: its project's board above a new tab", column);
+  check(same(column, [["New tab"]]), "the chat's column is open from the start, as a task's: a new tab in it, unsplit", column);
   await openMenu();
   await levels();
   const placed = await page.evaluate(() => {

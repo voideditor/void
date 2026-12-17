@@ -337,12 +337,12 @@ chatFile("s3.jsonl", JSON.stringify({ kind: 0, v: { version: 3, sessionId: "copi
     { tasks: await tasks(), sidebar: await page.locator(".tree .row .label").allTextContents() },
   );
   await openTask("App chat");
-  // The column beside the chat starts shown, as each task's in a project does (its board above): hidden by its toggle, as
+  // The column beside the chat starts shown, as each task's in a project does (a new tab in it, alone): hidden by its toggle, as
   // these checks are about the chat at full width.
-  const shownFirst = await until(async () => (await page.locator('.side .side-tab[data-side-tab="board"]').count()) === 1, 5000);
+  const shownFirst = await until(async () => JSON.stringify(await page.locator(".side .side-tab").evaluateAll((tabs) => tabs.map((t) => t.dataset.sideTab))) === JSON.stringify(["new"]), 5000);
   await page.locator('.panel-toggles button[aria-label="Side panel"]').click();
   const hidden = await until(async () => (await page.locator(".side").count()) === 0, 5000);
-  check(!!shownFirst && !!hidden, "the chat's column starts shown, its project's board in it; hidden by its toggle");
+  check(!!shownFirst && !!hidden, "the chat's column starts shown, a new tab in it, alone; hidden by its toggle");
   check(JSON.stringify(await selectedRows()) === JSON.stringify(["demo"]), "on a task's page, its project's row is the one picked out", await selectedRows());
   const everything = await page.evaluate(() => window.api.getAgentThreads("p-demo"));
   const named = (title) => everything.filter((t) => t.agent === "claude" && t.title === title);

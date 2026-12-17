@@ -144,7 +144,7 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
  * (none typed, the model names the task), the description, a priority, who's making it and what it makes. While Just me's
  * on (only the board's ⋯ turns it on), it says so, its × turning it off.
  */
-export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, box: { target, send, files }, actions, suggestion }: { shell: Shell; box: Box; actions: ShellActions; suggestion: ReactNode }) {
+export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, box: { target, send, files }, actions }: { shell: Shell; box: Box; actions: ShellActions }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const project = state.projects.find((p) => p.id === target.projectId);
@@ -206,7 +206,6 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
           onRemoveFile={(file) => actions.changeFiles((all) => all.filter((f) => f !== file))}
           onAttach={(added) => actions.changeFiles((all) => [...all, ...added])}
           onError={setError}
-          suggestion={suggestion}
           head={box.shown && <input className="composer-title" aria-label="Title" value={box.fields.title} placeholder="Title" onChange={(e) => box.change({ title: e.target.value })} />}
           props={box.shown && <Choices fields={box.fields} onChange={box.change} schedule={schedule} onSchedule={setSchedule} me={state.cloud.me?.name} justMe={justMe.pill} />}
           // Just me, while it's on: right by Send one line; opened out, left of what it makes.

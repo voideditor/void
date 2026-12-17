@@ -18,7 +18,7 @@ import * as recurring from "./recurring";
 import * as repoReviewers from "./repoReviewers";
 import { pendingRequests } from "./requests";
 import * as reviewRuns from "./reviewRuns";
-import { shipState } from "./shipStore";
+import { gitPermissionsOf } from "./gitPermissions";
 import { defaultBranchOf } from "./status";
 import { addSteer, steerOf } from "./steering";
 import type { Layout, StoredProject } from "./store";
@@ -107,7 +107,7 @@ async function shownProject({ project, name, remote }: Listed, threads: Thread[]
   layout.worktrees[project.id] = arranged.order;
   const { teams, ...shown } = project;
   // Archived ones keep their place in the order, for when they're back.
-  const listed = { ...shown, name, path: project.path ?? null, git, defaultBranch, branch, repo: remote ?? repo, worktrees: arranged.items.filter((w) => !archived(w)), archived: arranged.items.filter(archived) };
+  const listed = { ...shown, name, path: project.path ?? null, git, defaultBranch, gitPermissions: gitPermissionsOf(project), branch, repo: remote ?? repo, worktrees: arranged.items.filter((w) => !archived(w)), archived: arranged.items.filter(archived) };
   return remote === null ? listed : { ...listed, remote: true };
 }
 
@@ -135,7 +135,7 @@ export function loadState(): Promise<AppState> {
     const threads = allThreads.filter((t) => (t.projectId === null || shown.has(t.projectId)) && !t.reviewRun && t.role !== "background").sort((a, b) => a.createdAt - b.createdAt);
     const projects = await Promise.all(ordered.items.map((l) => shownProject(l, threads, layout, own)));
     if (JSON.stringify([layout.projects, layout.worktrees]) !== before) await store.saveLayout(layout);
-    const [recurrings, reviewers, runs, ship, background] = await Promise.all([recurring.list(), repoReviewers.list(), reviewRuns.list(), shipState(), backgroundWork(store)]);
+    const [recurrings, reviewers, runs, background] = await Promise.all([recurring.list(), repoReviewers.list(), reviewRuns.list(), backgroundWork(store)]);
     return stateAnswer({
       projects,
       threads,
@@ -151,7 +151,6 @@ export function loadState(): Promise<AppState> {
       // Those that ran in the cloud (made before it was off) are kept, but out of the app for now: it shows its own.
       repoReviewers: inShown(reviewers.filter((r) => r.runs.kind === "local")),
       reviewRuns: inShown(runs),
-      ship,
     });
   });
 }

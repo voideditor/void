@@ -189,7 +189,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   };
   await openTask("Plan the app");
   await page.locator(".messages .message", { hasText: "Plan the app" }).waitFor();
-  // Its column starts shown (its project's board above a new tab): its tabs closed till it hides, as these checks are about the chat at full width.
+  // Its column starts shown (a new tab in it): its tabs closed till it hides, as these checks are about the chat at full width.
   const sideTab = page.locator(".side .side-tab");
   await sideTab.first().waitFor({ timeout: 5000 });
   for (let left = await sideTab.count(); left > 0; left = await sideTab.count()) {

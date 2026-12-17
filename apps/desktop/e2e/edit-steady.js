@@ -94,7 +94,7 @@ const CASES = [
   await page.waitForSelector(".sidebar .row");
   await page.locator('.kanban .task-row[data-title="Plan the shelves"]').click();
   await page.locator(".thread .messages:not([hidden]) .messages-inner > .user-message").nth(4).waitFor({ timeout: 15000 });
-  // The column beside it hidden (a task's opens shown, its board above a new tab): the chat as wide as its long message is made for.
+  // The column beside it hidden (a task's opens shown, a new tab in it): the chat as wide as its long message is made for.
   if ((await page.locator(".side-body").count()) > 0) await page.locator('.panel-toggles button[aria-label="Side panel"]').click();
   await page.locator(".side-body").first().waitFor({ state: "detached", timeout: 5000 });
   await page.mouse.move(5, 500);

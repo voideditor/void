@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import type { FileUIPart } from "ai";
 import { callText, itemIds } from "../shared/spec";
-import { NO_PROJECT, type FolderSetting, type Thread } from "../shared/types";
+import { NO_PROJECT, type FolderSetting, type GitPermissions, type Thread } from "../shared/types";
 import { defaultWorktreeMode, type WorktreeMode } from "../shared/worktreeMode";
 import { oneAtATime, serialized } from "./layout";
 
@@ -22,6 +22,8 @@ export interface StoredProject {
   teams?: string[];
   /** The branch its pull requests go into, picked in its settings (Merge into); none, its repository's default. */
   mergeInto?: string;
+  /** What its tasks' Swarm Managers may do with their work, each picked in its settings (main/gitPermissions.ts); none, as at first. */
+  gitPermissions?: Partial<GitPermissions>;
 }
 
 /** The order the sidebar's lists were dragged into, and what else it keeps. */

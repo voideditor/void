@@ -353,7 +353,6 @@ svg {
 .modal-title,
 .main-tab > .label,
 .side-tab-main > .label,
-.ship-button-face > .label,
 .pill .pill-label,
 .review-bar .pill-label,
 .review-totals,
@@ -558,7 +557,6 @@ svg {
  */
 .main,
 .kanban,
-.side-board,
 .page-pending,
 .remote-task {
   display: flex;
@@ -568,7 +566,6 @@ svg {
 }
 
 .kanban,
-.side-board,
 .page-pending,
 .remote-task {
   background: var(--bg);
@@ -596,96 +593,9 @@ svg {
  * A project's board: its name (big) and ⋯; its tasks in groups, scrolled, in a column at most 1100 wide in the middle, at
  * least 28 in from its sides; then the new task's input box, as wide and as far in, kept at the bottom.
  */
-.kanban,
-.side-board {
+.kanban {
   --kanban-width: 1100px;
   --kanban-inset: 28px;
-}
-
-/*
- * In a task's side column (Kanban `condensed`, `.side-board`, not `.kanban`: that's the page's): its tasks only, no header
- * (the task's bar says where it is), 12 in from its sides, the task it's beside marked. As it narrows its columns go, least
- * needed first, keeping what Linear's list keeps (its state, title, priority, people and when): See history under 560 wide,
- * then its lines under 480, then under 380 who sees it and when it last changed (its title's room). A cell gone, its title's
- * end is past it as past one with nothing in it.
- */
-.side-board {
-  --kanban-inset: 12px;
-  container-type: inline-size;
-}
-
-@container (max-width: 560px) {
-  .side-board .list-item:is(.task-row, .bot-row) {
-    grid-template-columns: [state] calc(var(--title-in, 50px) - var(--inset-row) - 10px) [title] minmax(0, 1fr) [prs lines] 56px [priority] 24px [share] 14px [person] 20px [time] 32px [end];
-  }
-
-  .side-board .task-prs {
-    display: none;
-  }
-
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty)) > .task-title {
-    grid-column: title / priority;
-  }
-
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty)) > .task-title {
-    grid-column: title / share;
-  }
-
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty)) > .task-title {
-    grid-column: title / person;
-  }
-
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty)) > .task-title {
-    grid-column: title / time;
-  }
-
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty):has(> .task-time:empty)) > .task-title {
-    grid-column: title / end;
-  }
-}
-
-@container (max-width: 480px) {
-  .side-board .list-item:is(.task-row, .bot-row) {
-    grid-template-columns: [state] calc(var(--title-in, 50px) - var(--inset-row) - 10px) [title] minmax(0, 1fr) [prs lines priority] 24px [share] 14px [person] 20px [time] 32px [end];
-  }
-
-  .side-board .task-lines {
-    display: none;
-  }
-
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty)) > .task-title {
-    grid-column: title / share;
-  }
-
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-share:empty)) > .task-title {
-    grid-column: title / person;
-  }
-
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty)) > .task-title {
-    grid-column: title / time;
-  }
-
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty):has(> .task-time:empty)) > .task-title {
-    grid-column: title / end;
-  }
-}
-
-@container (max-width: 380px) {
-  .side-board .list-item:is(.task-row, .bot-row) {
-    grid-template-columns: [state] calc(var(--title-in, 50px) - var(--inset-row) - 10px) [title] minmax(0, 1fr) [prs lines priority] 24px [share person] 20px [time end];
-  }
-
-  .side-board :is(.task-share, .task-time) {
-    display: none;
-  }
-
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty)) > .task-title {
-    grid-column: title / person;
-  }
-
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-person:empty)) > .task-title {
-    grid-column: title / end;
-  }
 }
 
 .kanban-scroll {
@@ -1025,7 +935,7 @@ svg {
   padding: 0 32px;
 }
 
-/* As wide as the input box, so what's in it lines up with the box's edges; Resume, there, over the task's button on the box. */
+/* As wide as the input box, so what's in it lines up with the box's edges. */
 .thread-suggestion > .composer-suggestion {
   right: 32px;
   left: 32px;
@@ -1035,12 +945,7 @@ svg {
   margin: 0 auto;
 }
 
-/* Resume over the button's tag: 8 over it, as over anything (the tag's dropped 9 onto the box). */
-.thread-suggestion .pr-suggestion:has(+ .ship-button) {
-  margin-bottom: -1px;
-}
-
-/* A stopped spec's Resume, floating over the input box (over the task's button, on the box as its tag the while). */
+/* A stopped turn's Resume, floating over the input box. */
 .pr-suggestion {
   display: flex;
   align-items: center;
@@ -1324,9 +1229,9 @@ svg {
   padding: 8px 32px 24px;
 }
 
-/* Room under the last message for a suggestion floating over the input box (Resume, or the task's green button). Looked for
-   where it goes (ThreadView's, AgentThreadView's), not through the whole chat, each time its style's worked out. */
-.thread:has(> .thread-suggestion > .composer-suggestion > :is(.pr-suggestion, .ship-button), > .thread-composer > .agent-continue-box > .composer-suggestion > .ship-button) .messages {
+/* Room under the last message for Resume, floating over the input box. Looked for where it goes, not through the whole chat,
+   each time its style's worked out. */
+.thread:has(> .thread-suggestion > .composer-suggestion > .pr-suggestion) .messages {
   padding-bottom: 60px;
 }
 
@@ -1640,11 +1545,4 @@ svg {
   position: relative;
   display: flex;
   justify-content: center;
-}
-
-/* No input box there to sit on: the task's button, as its tag, floats in the box's colors, outlined, quiet. */
-.agent-continue-box .ship-button[data-attached] {
-  background-color: var(--input);
-  color: var(--muted);
-  box-shadow: inset 0 0 0 1px var(--border);
 }

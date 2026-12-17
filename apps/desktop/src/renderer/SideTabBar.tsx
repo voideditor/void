@@ -2,7 +2,7 @@ import { closestCenter, DndContext, DragOverlay, PointerSensor, pointerWithin, u
 import { horizontalListSortingStrategy, SortableContext, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
-import { FileDiff, Files, GitPullRequest, Globe, Layers, LayoutList, MessageSquare, Plus, SquareTerminal, Workflow, X, type LucideIcon } from "lucide-react";
+import { FileDiff, Files, GitPullRequest, Globe, Layers, MessageSquare, Plus, SquareTerminal, Workflow, X, type LucideIcon } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useBrowserState } from "./queries";
@@ -16,7 +16,6 @@ export type Kind = Exclude<SideTab["kind"], "new" | "chat" | "running">;
 
 /** Each kind's name and icon, as its tab and its choice in a new tab have them. */
 export const NAMES: Record<Kind, { label: string; icon: LucideIcon }> = {
-  board: { label: "Board", icon: LayoutList },
   changes: { label: "Changes", icon: FileDiff },
   files: { label: "Files", icon: Files },
   browser: { label: "Browser", icon: Globe },

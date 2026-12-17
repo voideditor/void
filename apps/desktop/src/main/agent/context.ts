@@ -3,7 +3,7 @@ import type { Tool, ToolSet } from "ai";
 import path from "node:path";
 import { SAID_NO } from "../../shared/saidNo";
 import type { Item } from "../../shared/specState";
-import type { Question, RequestAnswer, Review } from "../../shared/types";
+import type { Proposal, Question, RequestAnswer, Review } from "../../shared/types";
 import type { ProviderModel } from "../providers";
 
 /** What the system prompt says that's the chat's. */
@@ -40,8 +40,8 @@ export interface ToolContext extends PromptContext {
   signal: AbortSignal;
   /** Asks the user before something that changes their machine; false if they decline. */
   approve: (toolCallId: string, tool: string, summary: string) => Promise<boolean>;
-  /** Questions or a secret, waited for; null if the user skips it or the reply stops. */
-  ask: (toolCallId: string, request: { kind: "questions"; questions: Question[] } | { kind: "env"; name: string; reason: string }) => Promise<RequestAnswer>;
+  /** Questions, a secret or a step proposed (its yes: true), waited for; null if the user skips it or the reply stops. */
+  ask: (toolCallId: string, request: { kind: "questions"; questions: Question[] } | { kind: "env"; name: string; reason: string } | Proposal) => Promise<RequestAnswer>;
   env: EnvAccess | null;
   native: NativeTools;
   plugins: ToolSet;
@@ -61,8 +61,6 @@ export interface TaskLead {
   task: string;
   projectId: string;
   model: string;
-  /** What it's told of the green button that ships the task's work: its mode, its steps and who takes each (main/ship.ts shipLines). */
-  ship: string[];
   /** The team the task was made in, which its branches' chats are in too. */
   teamId?: string;
 }

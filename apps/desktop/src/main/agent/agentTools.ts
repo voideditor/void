@@ -11,8 +11,8 @@ import { createWorktree } from "../git";
 import { serialized } from "../layout";
 import { branchName, userMessage } from "../messages";
 import { origin } from "../origin";
-import { reviewTask } from "../prReviews";
-import { makeReviewer, messageReviewer, reviewersOf } from "../reviewers";
+import { listed, runReviewers } from "../reviewAsks";
+import { makeReviewer, messageReviewer } from "../reviewers";
 import type { Store } from "../store";
 import { childrenOf, describe, familyOf, findChild, killTree, parentOf, saysText, stoppedBy, stoppedEarly, tabNamesOf, waitFor } from "./agents";
 import { tool, type TaskLead, type ToolContext } from "./context";
@@ -224,15 +224,15 @@ export function childTools(ctx: ToolContext, store: Store) {
   };
 }
 
-/** The task's reviewer agents: adding one, following them, having them review, and talking to them. */
+/** The task's reviewers: adding a reviewer agent, following them all, running them, and talking to one. */
 function reviewerTools(ctx: ToolContext, store: Store, task: string) {
   return {
     start_reviewer: tool({
       description:
-        "Add a reviewer agent to this task: it only reads, and in the task's Review (a round of all its reviewers, taken by the app once your turn's over, or by the user's click, as the green button's mode says; with `when` pr, only once the task's pull request is open) it reviews the task's work against `instructions`, what it checks; what it fails comes back to you as a message. The user sees it as a tab with a magnifier, where they can change when it runs, where and on which model, teach it in its chat, and save it to the project (every task's there, what they taught it kept as its memories). Gives its chat's link.",
+        "Add a reviewer agent to this task: it only reads, and reviews the task's work against `instructions`, what it checks, whenever you run it (run_reviewers), its verdict coming back to you. The user sees it as a tab with a magnifier, where they can say when it's to be run (After agents finish, or After a PR opens), run it on another model, teach it in its chat, and save it to the project (every task's then, what they taught it kept as its memories). Gives its chat's link.",
       inputSchema: z.object({
         instructions: z.string().describe('What it checks, e.g. "Check that each new page has a test, and nothing logs a secret"'),
-        when: z.enum(["done", "pr"]).optional().describe("When it reviews, as the user sees it: After agents finish (done, the default: every Review round), or After a PR opens (pr: only the rounds once the task's pull request is open)"),
+        when: z.enum(["done", "pr"]).optional().describe("When it's to be run, as the user sees it: After agents finish (done, the default: once your agents' work is merged in), or After a PR opens (pr: once the task's pull request is open)"),
       }),
       execute: async ({ instructions, when }) => {
         const manager = await store.need(ctx.threadId);
@@ -242,21 +242,23 @@ function reviewerTools(ctx: ToolContext, store: Store, task: string) {
       },
     }),
     list_reviewers: tool({
-      description: "This task's reviewer agents: each by its tab's name (Reviewer 1…), where it runs (here, or on every pull request), whether it's reviewing now, its last verdict and its last reply.",
+      description:
+        "This task's reviewers: its reviewer agents (Reviewer 1…, each with when it's to be run, its last verdict and its last reply) and its project's reviewers (by name, each with what it checks and its last verdict on this task). None reviews anything unless you run it (run_reviewers).",
       inputSchema: z.object({}),
-      execute: async () => ({ reviewers: await reviewersOf(task) }),
+      execute: async () => ({ reviewers: await listed(task) }),
     }),
     run_reviewers: tool({
       description:
-        "Have this task's reviewers review the work now, as often as you like (not only in its Review's rounds): its own reviewer agents that run here, each given the changes since the task's base branch, and its project's reviewers (its settings' Reviewers), each given this branch's newest commit (they review nothing unasked); you get each one's verdict once it's given (passed, or failed with what it found).",
+        "Have this task's reviewers review the work now, as often as you like: all of them, or those you name (list_reviewers gives their names). Its reviewer agents are each given the changes since the task's base branch, committed or not; its project's reviewers, the work as it is (this branch's newest commit, or a commit of what's not committed). Their verdicts (passed, or failed with what each found) come to you together once they're all in, a message from the app ([agent report] Reviewers finished), which starts your turn: go on meanwhile, or end your turn. With wait, your turn waits for them instead, their verdicts this call's result.",
       inputSchema: z.object({
-        reviewers: z.array(z.string()).optional().describe("Only these, by name (Reviewer 1…); by default, all that run here"),
-        timeout_seconds: z.number().int().min(30).max(1800).optional().describe("How long to wait at most (default 900)"),
+        reviewers: z.array(z.string()).optional().describe("Only these, by name (Reviewer 1, or a project reviewer's name); by default, all of them"),
+        wait: z.boolean().optional().describe("Your turn waits for their verdicts, this call's result"),
+        timeout_seconds: z.number().int().min(30).max(1800).optional().describe("With wait, how long at most (default 900)"),
       }),
-      execute: async ({ reviewers, timeout_seconds = 900 }, { abortSignal }) => ({ verdicts: await reviewTask(task, reviewers, abortSignal ?? ctx.signal, timeout_seconds * 1000) }),
+      execute: async ({ reviewers, wait = false, timeout_seconds = 900 }, { abortSignal }) => runReviewers(task, ctx.threadId, { names: reviewers, wait, timeoutMs: timeout_seconds * 1000, signal: abortSignal ?? ctx.signal }),
     }),
     message_reviewer: tool({
-      description: "Say something to one of this task's reviewers in its chat (to ask it something, or what to look at), which it answers there; its answer shows in list_reviewers.",
+      description: "Say something to one of this task's reviewer agents in its chat (to ask it something, or what to look at), which it answers there; its answer shows in list_reviewers.",
       inputSchema: z.object({ reviewer: z.string().describe("Its name, e.g. Reviewer 1"), message: z.string() }),
       execute: async ({ reviewer, message }) => {
         await messageReviewer(task, reviewer, message);

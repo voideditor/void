@@ -14,7 +14,7 @@ import { draftKey } from "./newChatDrafts";
 import { aiSettingsKey, chatOriginQuery, copiedStatus, editThread, queryClient, stateKey, statusQuery, useAgentThreads, useAiSettings } from "./queries";
 import { readSettings, whenSettingsRead, type SettingsSection } from "./SettingsModal";
 import { followLinksWith, type SettingsLink } from "./settingsLinks";
-import { closeSide, firstSideOf, isLoneNewTab, noPanes, openChat, tabsOf, withChats, withFirstTab, withoutBoard, withoutFolder, type Panes, type Side } from "./sideTabs";
+import { closeSide, firstSideOf, isLoneNewTab, noPanes, openChat, tabsOf, withChats, withFirstTab, withoutFolder, type Panes, type Side } from "./sideTabs";
 import { chatsIn, isPlace, projectTarget, type Target } from "./target";
 import { report } from "./ui/ErrorPopups";
 
@@ -351,17 +351,15 @@ function useShellState(state: AppState) {
   // The page Back goes back to, if a link on one opened this one.
   const behind = useMemo(() => behindOf(state, view, trail), [state, view, trail]);
   const { agentThread, shownKey, shownTab, sideKey } = shownOf(view, located, useAgentThreads(located.at?.projectId ?? null));
-  // A task's chat in a project starts with its column shown (its board above a new tab); any other, with none.
-  const inProject = state.projects.some((p) => p.id === located.at?.projectId);
+  // A task's chat in a project starts with its column shown (a new tab); any other, with none.
   const firstSide = firstSideOf(state.projects, state.threads, sideKey);
   const side = sides[sideKey] ?? firstSide;
   // Its side chats are always among its tabs (docs/design.md, The side column).
   const sideChats = useMemo(() => sideChatsOf(state.threads, sideKey), [state.threads, sideKey]);
   const panes = useMemo(() => {
     const tabs = withChats(side.panes, sideChats);
-    const placed = inProject ? tabs : withoutBoard(tabs);
-    return located.cwd === null ? withoutFolder(placed) : placed;
-  }, [side.panes, sideChats, located.cwd, inProject]);
+    return located.cwd === null ? withoutFolder(tabs) : tabs;
+  }, [side.panes, sideChats, located.cwd]);
   // The chats as last drawn, for a column changed later: its side chats then.
   const threadsNow = useRef(state.threads);
   useLayoutEffect(() => {

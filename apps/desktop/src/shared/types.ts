@@ -1,15 +1,15 @@
 import type { FileUIPart, UIMessage } from "ai";
 import type { TaskStatus } from "./kanban";
 import type { ReviewRun } from "./reviewRuns";
-import type { ShipState } from "./ship";
 import type { CloudState } from "./teams";
 import type { WorkItem } from "./work";
+import type { GitPermissions, Proposal } from "./shipping";
+export type { GitAsk, GitPermissions, GitStep, Proposal } from "./shipping";
 
 /** The calls the page makes, the events it hears, and the bridge between (shared/api.ts). */
 export type { Api, Bridge, Events } from "./api";
 /** A PR reviewer's review of a commit (shared/reviewRuns.ts). */
 export type { ReviewRun } from "./reviewRuns";
-export type { ShipFlow, ShipMarks, ShipMode, ShipSettings, ShipState, ShipStep, ShipWork } from "./ship";
 /** A chat's background agents and commands, and what one did (shared/work.ts). */
 export type { WorkItem, WorkLog } from "./work";
 /** The account's teams, their members, and the one picked (shared/teams.ts). */
@@ -100,6 +100,8 @@ export interface Project {
   defaultBranch: string | null;
   /** The branch picked in its settings for its pull requests to go into (Merge into); none, its repository's default. */
   mergeInto?: string;
+  /** What its tasks' Swarm Managers may do with their work (its settings' AI GitHub instructions), each as picked or as at first. */
+  gitPermissions: GitPermissions;
   /**
    * The branch its own checkout's on, which a new worktree's comes off (git.ts createWorktree): the box's Worktree picker names
    * a new one by it. Its folder's name in a plain folder or on a detached HEAD, as a worktree's label is; null without a folder
@@ -203,7 +205,9 @@ export type UserRequest = { id: string; threadId: string } & (
   | { kind: "approval"; tool: string; summary: string; always?: boolean }
   | { kind: "questions"; questions: Question[] }
   | { kind: "env"; name: string; reason: string }
+  | Proposal
 );
+
 
 /** A tool call waiting for the user to allow it. `id` is the tool call's. */
 export type Approval = Extract<UserRequest, { kind: "approval" }>;
@@ -244,7 +248,7 @@ export type Theme = "system" | "light" | "dark";
 export type SearchEngine = "google" | "duckduckgo" | "bing";
 
 /** A pane opened, as usage data names it: a side tab chosen from the New tab, or (once) the reviewers' tab ("tests", kept so its old data reads). */
-export type Pane = "changes" | "files" | "terminal" | "browser" | "pull_request" | "ci" | "tests" | "side_chat" | "running" | "board";
+export type Pane = "changes" | "files" | "terminal" | "browser" | "pull_request" | "ci" | "tests" | "side_chat" | "running";
 
 /** A folder Void makes things in: the one chosen in Settings, or its default one. */
 export interface FolderSetting {
@@ -556,8 +560,6 @@ export interface AppState {
   repoReviewers: RepoReviewer[];
   /** The projects' PR reviewers' reviews of their tasks' commits, oldest first. */
   reviewRuns: ReviewRun[];
-  /** What a task's green button does, its settings, and the tasks it's at work on (shared/ship.ts). */
-  ship: ShipState;
 }
 
 /** The state as sent to a page: the threads it has, unchanged since, by their ids; the rest whole (main/ipc.ts). */

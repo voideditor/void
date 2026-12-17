@@ -219,11 +219,10 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   );
 
   // ---- the column's +: the task tabs' own (a small icon button, Plus 14): as big, its icon as big, the same gray behind it
-  // pointed at. The task's column is shown from the start, split, its project's board above a new tab: its own tabs, and the +
-  // here, its top half's.
+  // pointed at. The task's column is shown from the start, a new tab in it, unsplit: its own tabs, and the + here.
   const halves = () => page.locator(".side-tabs").evaluateAll((bars) => bars.map((bar) => [...bar.querySelectorAll(".side-tab")].map((t) => t.textContent)));
   await page.locator(".side").waitFor({ timeout: 5000 }).catch(() => {});
-  check(same(await halves(), [["Board"], ["New tab"]]), "the task's column starts shown: its project's board above a new tab", await halves());
+  check(same(await halves(), [["New tab"]]), "the task's column starts shown: a new tab in it, unsplit", await halves());
   const plus = page.locator('.side-tabs[data-place="top"] .tab-add');
   await plus.waitFor();
   const looks = () =>

@@ -2,9 +2,9 @@
 // tabs, over its chat, when it reviews (After agents finish, or After a PR opens), where it runs (This computer; Sandbox,
 // coming soon), and Save to project. Saved, it's every task's in the project (the other task going on gets a copy, reviewing
 // as it does, on its model), listed in the project's reviewers, not on the board's Bots; what it was told in its chat is
-// kept as its memory, never the chat. Reviewing when a PR opens, it's
-// given the work in the task's Review once its pull request is open (Auto-PR: by itself, its agents done: "Round 1"), once
-// for that work.
+// kept as its memory, never the chat. When it reviews is the Swarm Manager's to go by, not the app's: After a PR opens, it's
+// told to run it once the task's pull request is open (list_reviewers). Run, waited on (run_reviewers), it's given the work
+// in the app's words and passes it, its verdict the call's result (no report after); the other task's copy isn't asked.
 // Taken off the project, its copy that never ran goes. Driven through the built app, hidden, with --mock-ai.
 // Usage: node e2e/reviewer-save.js
 const { _electron: electron } = require("playwright-core");
@@ -22,7 +22,6 @@ const REPO = path.join(WORK, "demo");
 const HOME = path.join(WORK, "home");
 const TASK = path.join(HOME, ".void", "worktrees", "demo", "demo-task");
 const TASK2 = path.join(HOME, ".void", "worktrees", "demo", "demo-other");
-const PRS = path.join(WORK, "prs.json");
 
 let failures = 0;
 function check(ok, what, got) {
@@ -33,8 +32,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [DATA, path.join(DATA, "threads"), REPO, BIN, HOME]) fs.mkdirSync(dir, { recursive: true });
-// GitHub's pull requests: none till the test writes one (prs.json); anything else asked of gh, nothing.
-fs.writeFileSync(path.join(BIN, "gh"), `#!/bin/sh\ncase "$*" in\n  *"pr list"*) if [ -f "${PRS}" ]; then cat "${PRS}"; else echo '[]'; fi ;;\n  *) echo '[]' ;;\nesac\n`, { mode: 0o755 });
+fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString().trim();
 fs.writeFileSync(path.join(REPO, "README.md"), "# Demo\n");
@@ -43,9 +41,8 @@ git(REPO, "add", ".");
 git(REPO, "commit", "-qm", "init");
 git(REPO, "worktree", "add", "-qb", "task", TASK);
 git(REPO, "worktree", "add", "-qb", "other", TASK2);
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
-// Its Review taken by itself once its pull request's open (Auto-PR).
-fs.writeFileSync(path.join(DATA, "ship.json"), JSON.stringify({ mode: "auto-pr" }));
+// Its pull requests made (its settings' AI GitHub instructions: the fake gh can't say the account has any), so its tasks' lines count from its base branch.
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO, gitPermissions: { prs: true } }]));
 const at = Date.now() - 30 * 60_000;
 const ROOT = "aaaaaaaa-0000-4000-8000-000000000001";
 const ROOT2 = "aaaaaaaa-0000-4000-8000-000000000002";
@@ -105,6 +102,16 @@ const kept = () => {
     await page.press(".thread-composer textarea", "Enter");
   };
   const replying = (id) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), id);
+  /** What the Swarm Manager's last tool call gave, as its reply after it says ("Tool result: {json}"), once it's done. */
+  const result = async () => {
+    const said = chat(ROOT).messages.at(-1);
+    if ((await replying(ROOT)) || said.role !== "assistant" || !said.text.startsWith("Tool result: ")) return null;
+    try {
+      return JSON.parse(said.text.slice("Tool result: ".length)).value;
+    } catch {
+      return null;
+    }
+  };
 
   // ---- the Swarm Manager adds a reviewer: under its tabs, over its chat (not in it), its bar, as Changes' is
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
@@ -168,22 +175,31 @@ const kept = () => {
   const listed = await page.evaluate(() => window.api.getState().then((s) => s.repoReviewers.filter((r) => r.projectId === "p-demo").map((r) => ({ name: r.name, when: r.when ?? null }))));
   check(JSON.stringify(listed) === JSON.stringify([{ name: "Check that nothing says do not ship.", when: "pr" }]), "the project's reviewers list it, with when it reviews", listed);
 
-  // ---- its pull request opens, the agents done: its Review's round, by itself; it's given the work, once for that work
+  // ---- when it reviews, the Swarm Manager's to go by (list_reviewers): After a PR opens, once the task's pull request is
+  // open. It runs it, waiting on its verdict (run_reviewers): it's given the work in the app's words (no memory), passes it,
+  // its verdict the call's result; the other task's copy isn't asked (its reviewers are its own)
   fs.writeFileSync(path.join(TASK, "notes.md"), "The notes.\n");
-  const pr = { number: 4, title: "Notes", url: "https://github.com/o/demo/pull/4", state: "OPEN", isDraft: false, author: { login: "t" }, headRefName: "task", createdAt: "2026-12-15T00:00:00Z", isCrossRepository: false };
-  fs.writeFileSync(PRS, JSON.stringify([pr]));
   await tab("Swarm Manager").click();
-  // A reply that ends has GitHub's pull requests read again.
-  await send("Thanks");
-  const asked = await until(() => chat(reviewer.id)?.messages.find((m) => m.role === "user" && m.text.includes("Round 1\n")), 45000);
-  check(!!asked && asked.app === true && asked.text.includes("notes.md") && asked.text.includes("End with finish_review."), "its pull request open, its Review's round: it's given the work, Round 1, the app's words (no memory)", asked?.text.slice(0, 200));
+  await send("/tool list_reviewers {}");
+  const listing = (await until(async () => (await result())?.reviewers, 15000)) ?? [];
+  check(
+    listing.length === 1 && listing[0].name === "Reviewer 1" && listing[0].run === "once the task's pull request is open" && listing[0].verdict === null,
+    "the Swarm Manager's told when it's to run it (list_reviewers): After a PR opens, once the task's pull request is open",
+    listing,
+  );
+  await send('/tool run_reviewers {"reviewers":["Reviewer 1"],"wait":true}');
+  const asked = await until(() => chat(reviewer.id)?.messages.find((m) => m.role === "user" && m.text.includes("End with finish_review.")), 20000);
+  check(!!asked && asked.app === true && asked.text.includes("Review all the work") && asked.text.includes("notes.md"), "run, it's given the work: the app's words (no memory)", asked?.text.slice(0, 200));
   const passed = await until(() => chat(reviewer.id)?.review?.state === "passed" && chat(reviewer.id).review, 30000);
   check(!!passed, "it reviews it, and passes it", chat(reviewer.id)?.review);
+  const verdicts = await until(async () => (await result())?.verdicts, 30000);
+  check(JSON.stringify(verdicts) === JSON.stringify([{ name: "Reviewer 1", verdict: "passed", summary: "It does what the spec asks" }]), "waited on: its verdict, the call's result", verdicts);
   const otherAsked = (chat(copy?.id)?.messages ?? []).length;
-  check(otherAsked === 1, "the other task's copy isn't asked: its branch has no pull request", chat(copy?.id)?.messages.map((m) => m.text.slice(0, 60)));
-  await sleep(17000);
-  const rounds = chat(reviewer.id).messages.filter((m) => m.role === "user" && /\bRound \d+\n/.test(m.text)).length;
-  check(rounds === 1, "the same work: not given it again", rounds);
+  check(otherAsked === 1, "the other task's copy isn't asked: its reviewers are its own", chat(copy?.id)?.messages.map((m) => m.text.slice(0, 60)));
+  await sleep(1500);
+  const asks = chat(reviewer.id).messages.filter((m) => m.role === "user" && m.text.includes("End with finish_review.")).length;
+  const reports = chat(ROOT).messages.filter((m) => m.text.startsWith("[agent report] Reviewers finished")).length;
+  check(asks === 1 && reports === 0, "nothing more: not given it again, and no report (its verdict was the call's)", { asks, reports });
 
   // ---- taken off the project (its × in the project's settings): its copy that never ran goes, its folder too; it stays the
   // task's reviewer

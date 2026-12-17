@@ -371,8 +371,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   check(taskPlace.box === 1 && taskPlace.places === 0, "its box has no place: it's set as a task's made, not switched", taskPlace);
   await shot("task");
 
-  // ---- the column beside it: the task's own, shown to start, split: its project's board above, a new tab below; its
-  // button hides it
+  // ---- the column beside it: the task's own, shown to start, a new tab in it, unsplit; its button hides it
   const side = () =>
     page.evaluate(() => ({
       shown: !!document.querySelector('[data-pane="side"]'),
@@ -383,8 +382,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const halves = () => page.evaluate(() => [...document.querySelectorAll('[data-pane="side"] .side-tabs')].map((bar) => [...bar.querySelectorAll(".side-tab")].map((t) => t.dataset.sideTab)));
   await until(async () => (await side()).shown, 3000);
   check(
-    JSON.stringify(await side()) === JSON.stringify({ shown: true, tabs: 2, pressed: "true" }) && JSON.stringify(await halves()) === JSON.stringify([["board"], ["new"]]),
-    "its column starts shown, split: its project's board above, a new tab below",
+    JSON.stringify(await side()) === JSON.stringify({ shown: true, tabs: 1, pressed: "true" }) && JSON.stringify(await halves()) === JSON.stringify([["new"]]),
+    "its column starts shown, a new tab in it, unsplit",
     { side: await side(), halves: await halves() },
   );
   await page.locator('button[aria-label="Side panel"]').click();
@@ -482,8 +481,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(".main-tab", { hasText: "Swarm Manager" }).click();
   await until(async () => (await shownTab()) === "Swarm Manager");
   check((await shownTab()) === "Swarm Manager", "Swarm Manager shows the task's chat again");
-  // Hidden over the Swarm Manager, the column's the Swarm Manager's own: the agent's is its own, shown as a task's starts (its
-  // board above a new tab), and the Swarm Manager's is hidden again as it was left (docs/design.md, The side column).
+  // Hidden over the Swarm Manager, the column's the Swarm Manager's own: the agent's is its own, shown as a task's starts (a
+  // new tab in it), and the Swarm Manager's is hidden again as it was left (docs/design.md, The side column).
   await page.locator('button[aria-label="Side panel"]').click();
   await until(async () => !(await side()).shown);
   await page.locator(".main-tab", { hasText: "Agent 1" }).click();
@@ -494,8 +493,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await until(async () => (await shownTab()) === "Swarm Manager" && !(await side()).shown);
   const managerColumn = await side();
   check(
-    JSON.stringify(agentColumn) === JSON.stringify({ shown: true, tabs: 2, pressed: "true" }) && JSON.stringify(managerColumn) === JSON.stringify({ shown: false, tabs: 0, pressed: "false" }),
-    "hidden over the Swarm Manager, the column's its own: the agent's is its own, shown (its board and a new tab); the Swarm Manager's hidden again as it was left",
+    JSON.stringify(agentColumn) === JSON.stringify({ shown: true, tabs: 1, pressed: "true" }) && JSON.stringify(managerColumn) === JSON.stringify({ shown: false, tabs: 0, pressed: "false" }),
+    "hidden over the Swarm Manager, the column's its own: the agent's is its own, shown (a new tab); the Swarm Manager's hidden again as it was left",
     { agentColumn, managerColumn },
   );
   await page.locator(".main-tab", { hasText: "Agent 1" }).click();

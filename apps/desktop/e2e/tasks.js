@@ -3,8 +3,9 @@
 // (list_agents) and messages them (message_agent); each turn of an agent's that it began ends with its report in the task's
 // chat ("[agent report] …", a line of the app's: how it ended, its recap, its final message), which starts its turn: none for
 // one the user began in the agent's tab;
-// the task's Merge branches sends its chat the Merge branches skill, with its branch filled in.
-// The column beside the chat ends on a New tab, whose × closes the column.
+// nothing floats over the task's input box, nor its agent's (what ships its work is its Swarm Manager's); the task's Merge
+// branches sends its chat the Merge branches skill, with its branch filled in.
+// The column beside the chat, a task's with changes, starts on them alone; it ends on a New tab, whose × closes the column.
 // The mock model calls a tool for "/tool <name> <json>" and answers "/system" with its system prompt.
 // Usage: node e2e/tasks.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -41,8 +42,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [DATA, path.join(DATA, "threads"), REPO, BIN, HOME, OUT]) fs.mkdirSync(dir, { recursive: true });
-// The green button's mode picked: Create PR (else it's GitHub's history's, the real gh's here).
-fs.writeFileSync(path.join(DATA, "ship.json"), JSON.stringify({ mode: "pr" }));
 // Its chats show as conversations (Chat), not specs.
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
@@ -61,7 +60,8 @@ git(TASK, "add", ".");
 git(TASK, "commit", "-qm", "Plan");
 fs.mkdirSync(path.join(TASK, "deps"));
 fs.writeFileSync(path.join(TASK, "deps/lib.js"), "module.exports = 1;\n");
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
+// Its pull requests made (its settings' AI GitHub instructions: the fake gh can't say the account has any), so its tasks' lines count from its base branch.
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO, gitPermissions: { prs: true } }]));
 const chat = (id, title, worktreePath, minutesAgo) => {
   const at = Date.now() - minutesAgo * 60_000;
   const thread = {
@@ -378,17 +378,21 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   await page.waitForTimeout(1500);
   check(reports().length === count, "a turn the user began in the agent's tab sends the Swarm Manager no report", reports().map((m) => m.text.split("\n")[0]));
 
-  // ---- Merge branches: once the branch has work the task hasn't, Create PR over its input box (which merges its agents'
-  // branches first) and its row's menu's Merge branches on the board (the board's rows show no next step of their own)
+  // ---- Merge branches: once the branch has work the task hasn't, its row's menu's Merge branches on the board (the board's
+  // rows show no next step of their own, nor does the task's page: nothing over its input box, what ships its work being its
+  // Swarm Manager's)
   await showKanban();
   fs.writeFileSync(path.join(BRANCH, "page.html"), "<h1>Page</h1>\n");
   git(BRANCH, "add", ".");
   git(BRANCH, "commit", "-qm", "Add the page");
+  // Its status read again, as the app reads a worktree an agent's tools changed, as the commit here would have (the window's
+  // hidden here, so it isn't read every five seconds): the task's menu, below, goes by it.
+  await app.evaluate(({ BrowserWindow }, worktree) => BrowserWindow.getAllWindows()[0].webContents.send("worktree:changed", worktree), BRANCH);
   check((await taskRow("Add the page").count()) === 0, "the branch has no row, so no next step of its own: its work goes into its task's");
   await taskRow("Plan the work").hover();
   const buttons = await taskRow("Plan the work").locator(".row-buttons > button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   check(JSON.stringify(buttons) === JSON.stringify(["More"]), "the row has no button that merges by itself", buttons);
-  // On the Kanban, it only goes there: the task, Create PR over its input box, its column as it was (nothing opened in it).
+  // On the Kanban, it only goes there: the task, nothing over its input box, its column as it was (nothing opened in it).
   await page.mouse.move(700, 400);
   await showChat("Plan the work");
   const messagesBefore = savedThreads().reduce((n, t) => n + t.messages.length, 0);
@@ -398,32 +402,36 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   const sideBefore = await halves();
   await showKanban();
   await taskRow("Plan the work").click();
-  const createPr = page.locator(".composer-suggestion .ship-button-main");
-  await createPr.waitFor({ timeout: 15000 });
+  await until(async () => (await shownChat()) === "Plan the work" && (await shownTab()) === "Swarm Manager", 15000);
+  await page.locator(`.thread[data-chat="${T.id}"] .thread-composer textarea`).waitFor({ timeout: 15000 });
   await sleep(500);
   check((await shownChat()) === "Plan the work" && (await shownTab()) === "Swarm Manager", "clicking it opens the task, as clicking its row does", { chat: await shownChat(), tab: await shownTab() });
   check(savedThreads().reduce((n, t) => n + t.messages.length, 0) === messagesBefore, "clicking it sends nothing");
-  check((await createPr.innerText()).trim() === "Create PR" && (await page.locator(".main-header .ship-button").count()) === 0, "over its input box: Create PR; nothing in its header", await createPr.innerText());
+  /** What floats over the input box shown (Resume alone, where a reply's stopped with work left). */
+  const floating = () => page.locator(".thread:not([hidden]) .composer-suggestion > *").evaluateAll((all) => all.map((el) => el.dataset.kind ?? el.className));
+  check((await floating()).length === 0, "nothing over its input box: its branch's work is its Swarm Manager's to ship", await floating());
   const sideAfter = await halves();
   check(
-    JSON.stringify(sideAfter) === JSON.stringify(sideBefore) && JSON.stringify(sideAfter) === JSON.stringify([["Board*"], ["Changes*"]]),
-    "and nothing opened beside it: its column as a task's starts, its board above its changes (its branch has a commit main hasn't)",
+    JSON.stringify(sideAfter) === JSON.stringify(sideBefore) && JSON.stringify(sideAfter) === JSON.stringify([["Changes*"]]),
+    "and nothing opened beside it: its column as a task's with changes starts, its changes alone (its branch has a commit main hasn't)",
     { sideBefore, sideAfter },
   );
   await shot("merge-suggestion");
-  // Its branch's tab: its own, its agent's name after it (its status read again as the app reads a worktree an agent's tools
-  // changed, as the commit here would have: the window's hidden here, so it isn't read every five seconds).
-  await app.evaluate(({ BrowserWindow }, worktree) => BrowserWindow.getAllWindows()[0].webContents.send("worktree:changed", worktree), BRANCH);
+  // Its branch's tab: nothing over its input box either (its agent commits on its branch; the Swarm Manager merges it in).
   await openAgent();
-  // The button's always there (the mode's tag till its step's seen): its words once they're the step's.
-  const prText = async () => (await createPr.innerText({ timeout: 500 }).catch(() => null))?.trim();
-  const agentPr = (await until(async () => ((t) => (t === "Create PR (Agent 1)" ? t : null))(await prText()), 8000)) ?? (await prText());
-  check(agentPr === "Create PR (Agent 1)", "in the branch, its own: Create PR (Agent 1)", { agentPr, header: await page.locator(".main-header").innerText().catch(() => null) });
-  // The task's menu, on the Kanban, has it too.
+  await page.locator(`.thread[data-chat="${B.id}"] .thread-composer textarea`).waitFor({ timeout: 15000 });
+  check((await floating()).length === 0, "in the branch, nothing over its input box either", await floating());
+  // The task's menu, on the Kanban, has it, once its branch's status is read again (opened till then).
   await showKanban();
-  await taskRow("Plan the work").click({ button: "right" });
-  const menu = await page.getByRole("menuitem").allInnerTexts();
-  await page.keyboard.press("Escape");
+  const taskMenu = async () => {
+    await taskRow("Plan the work").click({ button: "right" });
+    await page.getByRole("menu").waitFor();
+    const items = await page.getByRole("menuitem").allInnerTexts();
+    await page.keyboard.press("Escape");
+    await page.getByRole("menu").waitFor({ state: "detached" });
+    return items;
+  };
+  const menu = (await until(async () => ((items) => (items[3]?.startsWith("Merge branches") ? items : null))(await taskMenu()), 15000)) ?? (await taskMenu());
   check(menu[0] === "Priority" && menu[1] === "Status" && menu[2] === "Repeats" && menu[3]?.startsWith("Merge branches"), "the task's menu: its Priority, Status and Repeats, then Merge branches first of what it does", menu);
   // Its Merge branches sends the skill to the task's chat.
   await taskRow("Plan the work").click({ button: "right" });
@@ -437,24 +445,16 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   const skills = await page.evaluate(() => window.api.skills());
   const skill = skills.find((s) => s.id === "merge-worktrees");
   check(skill?.name === "Merge branches" && skill.content.includes("merge all the PRs into the {branch} branch") && skill.content.includes("into {base}."), "it's the Merge branches skill, with the branches filled in", skill);
-  // Once the task has its branch's work, the next step is its pull request.
-  git(TASK, "merge", "-q", "--no-edit", branch);
-  await showChat("Plan the work");
-  const created = await createPr.waitFor({ timeout: 15000 }).then(() => true, () => false);
-  check(created, "merged in, the task's own branch has the work: Create PR over its input box");
 
   // ---- the column beside the chat ends on a New tab, whose × closes the column
   await showChat("Plan the work");
   if ((await page.locator(".side").count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor();
+  // Its changes, the column's only tab (a task with changes opens with them beside it, alone).
   if ((await page.locator(".side .side-tab", { hasText: "Changes" }).count()) === 0) {
     await openByHand(page);
     await page.locator(".side-new-option", { hasText: "Changes" }).click();
   }
-  // Its board closed (it starts above its changes): its changes are the column's last tab, as these checks have it.
-  await page.locator('.side .side-tab[data-side-tab="board"]').hover();
-  await page.locator('.side button[aria-label="Close Board"]').click();
-  await page.locator('.side .side-tab[data-side-tab="board"]').waitFor({ state: "detached", timeout: 5000 });
   // A tab's × shows while it's hovered.
   await page.locator(".side .side-tab", { hasText: "Changes" }).hover();
   await page.locator('.side button[aria-label="Close Changes"]').click();

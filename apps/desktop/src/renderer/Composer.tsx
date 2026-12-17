@@ -52,8 +52,6 @@ interface ComposerProps {
   /** Files dropped on the window while this box is the one they're for (Attachments, useFileTarget); `onError` says why some weren't, or clears. */
   onAttach: (files: FileUIPart[]) => void;
   onError: (message: string | null) => void;
-  /** Floats over the box: a next step, such as the task's Create PR. */
-  suggestion?: ReactNode;
   /** The task box's, opened out: atop the box, its title (`head`); along its bottom, left of Send, its pickers (`props`, there while it's out); Just me by Send one line (`beside`). */
   head?: ReactNode;
   props?: ReactNode;
@@ -65,7 +63,7 @@ interface ComposerProps {
 
 export function Composer(composer: ComposerProps) {
   const { placeholder, text, onTextChange, onSubmit, onSubmitAlt = onSubmit, autoSubmit = false, autoFocus = true, busy, onStop, onBack, onForward, error, onClearError, files = [] } = composer;
-  const { onRemoveFile, onAttach, onError, suggestion, head, props, beside, children, trailing } = composer;
+  const { onRemoveFile, onAttach, onError, head, props, beside, children, trailing } = composer;
   useErrorPopup(error, "Couldn’t send");
   const input = useRef<HTMLTextAreaElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -91,7 +89,6 @@ export function Composer(composer: ComposerProps) {
         void submit();
       }}
     >
-      {suggestion && <div className="composer-suggestion">{suggestion}</div>}
       <div
         ref={box}
         className={clsx("composer-box", dropping && "dropping", props && "opened")}

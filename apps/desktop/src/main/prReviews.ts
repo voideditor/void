@@ -1,14 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { setTimeout as delay } from "node:timers/promises";
+import { copyFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { isAside, isHiddenChat, type RepoReviewer, type Review, type ReviewRun, type Thread, type Worktree } from "../shared/types";
 import { reply } from "./ai";
+import { exec } from "./children";
 import { dataFile, store } from "./data";
 import { createWorktree, deleteWorktree, git } from "./git";
 import { emit, type Handlers } from "./ipc";
 import { branchName, userMessage } from "./messages";
 import * as repoReviewers from "./repoReviewers";
 import * as reviewRuns from "./reviewRuns";
-import { runReviewers } from "./reviewers";
 import { shownWorktrees, stopChat } from "./state";
 import { branchRefs, commitFiles, defaultBranchOf } from "./status";
 import type { StoredProject } from "./store";
@@ -16,8 +18,8 @@ import type { StoredProject } from "./store";
 const checks = process.argv.includes("--mock-ai");
 
 /**
- * PR reviews here (docs/design.md, PR reviewers): a task's commits asked to be reviewed (its Review's round, or its swarm's
- * run_reviewers) are each reviewed by each of its project's reviewers that run here, once (reviewRuns.reviewed): newest
+ * PR reviews here (docs/design.md, PR reviewers): a task's commits asked to be reviewed (its swarm's run_reviewers:
+ * reviewAsks.ts) are each reviewed by each of its project's reviewers that run here that was asked, once (reviewRuns.reviewed): newest
  * first, two at a time across the app. A task's commits are its chats' branches' own (those each one's branch has and the
  * branch it came from hasn't, merges aside); with Interrupt PR reviewers at Cancel (Settings › Toggles; so at first), only
  * each branch's newest is asked, a review whose branch has moved on is stopped, canceled, and one asked whose branch moved
@@ -29,8 +31,15 @@ const EVERY = (checks && Number(process.env.VOID_REVIEW_EVERY_MS)) || 5000;
 const AT_ONCE = 2;
 
 type Commit = ReviewRun["commit"] & { at: number };
-/** A commit asked to be reviewed, on `branch`, the branch of a task's chat's `worktree` (`bases`: the refs whose commits aren't its). */
-type Asked = { projectId: string; repo: string; task: string; worktree: string; branch: string; bases: string[]; commit: Commit };
+/**
+ * A commit asked to be reviewed, on `branch`, the branch of a task's chat's `worktree` (`bases`: the refs whose commits aren't
+ * its), by the project's reviewers `only` names (by id), or by all of them; `work`, one of its lines not committed (workCommit),
+ * on no branch, never stale.
+ */
+type Asked = { projectId: string; repo: string; task: string; worktree: string; branch: string; bases: string[]; commit: Commit; only?: string[]; work?: true };
+
+/** Those of a project's reviewers a commit's asked of. */
+const askedOf = (asked: Asked, reviewers: RepoReviewer[]): RepoReviewer[] => (asked.only ? reviewers.filter((r) => asked.only?.includes(r.id)) : reviewers);
 
 /** The commits asked to be reviewed, by sha: each of its project's reviewers reviews each once, one added since too. */
 const wanted = new Map<string, Asked>();
@@ -56,7 +65,7 @@ export const prReviewHandlers = {
   setCancelStaleReviews: async (on) => (await settings.change((saved) => ({ ...saved, cancelStale: on }))).cancelStale !== false,
 } satisfies Partial<Handlers>;
 
-/** What's told of each review done (its task's worktree): its Review's round may be over (ship.ts). */
+/** What's told of each review done (its task's worktree): a run_reviewers ask of it may be over (reviewAsks.ts). */
 const verdictListeners: ((task: string) => void)[] = [];
 export const onVerdict = (listener: (task: string) => void): void => void verdictListeners.push(listener);
 
@@ -84,8 +93,11 @@ async function ownCommits(repo: string, head: string, [first, ...others]: string
   });
 }
 
-/** A task's commits asked of its project's reviewers: each of its chats' branches' (its own and its agents'), all or each's newest. */
-async function askTask(project: StoredProject, task: string): Promise<void> {
+/**
+ * A task's commits asked of its project's reviewers (`only` those, by id; else all): each of its chats' branches' (its own and
+ * its agents'), all or each's newest. One asked of some already is asked of those too.
+ */
+async function askTask(project: StoredProject, task: string, only: string[] | null): Promise<void> {
   const repo = project.path;
   const reviewers = repo ? await repoReviewers.localOf(project.id) : [];
   if (!repo || reviewers.length === 0) return;
@@ -93,15 +105,69 @@ async function askTask(project: StoredProject, task: string): Promise<void> {
   for (const place of (await placesOf(project, repo)).filter((p) => p.task === task)) {
     const bases = place.bases.filter((ref) => refs.has(ref));
     const commits = await ownCommits(repo, `refs/heads/${place.branch}`, bases);
-    for (const commit of newestOnly ? commits.slice(0, 1) : commits) wanted.set(commit.sha, { projectId: project.id, repo, task, worktree: place.worktree, branch: place.branch, bases, commit });
+    for (const commit of newestOnly ? commits.slice(0, 1) : commits) {
+      const was = wanted.get(commit.sha)?.only;
+      const asked = only && (!wanted.has(commit.sha) || was) ? [...new Set([...(was ?? []), ...only])] : null;
+      wanted.set(commit.sha, { projectId: project.id, repo, task, worktree: place.worktree, branch: place.branch, bases, commit, ...(asked && { only: asked }) });
+    }
   }
   void look();
 }
 
-/** A task's commits asked of its project's reviewers, for its Review's round (reviewLoop.ts). */
-export async function askBots(projectId: string, task: string): Promise<void> {
+/**
+ * The task's work as it is, asked of its project's reviewers named (by id), or of all of them (run_reviewers: reviewAsks.ts):
+ * its commits (askTask), or with lines not committed, a commit of its work as it is (workCommit). The commit they review, or
+ * null with none to review.
+ */
+export async function askBots(projectId: string, task: string, only: string[] | null): Promise<string | null> {
   const project = (await store.projects()).find((p) => p.id === projectId && !p.removedAt);
-  if (project) await askTask(project, task);
+  const repo = project?.path;
+  if (!project || !repo) return null;
+  const work = await workCommit(task);
+  if (!work) {
+    await askTask(project, task, only);
+    return (await git(task, "rev-parse", "HEAD").catch(() => "")).trim() || null;
+  }
+  const [branch, base] = await Promise.all([git(task, "symbolic-ref", "--short", "HEAD").then((out) => out.trim(), () => ""), defaultBranchOf(repo)]);
+  const was = wanted.get(work)?.only;
+  const asked = only && (!wanted.has(work) || was) ? [...new Set([...(was ?? []), ...only])] : null;
+  const commit = { sha: work, subject: "Work not committed yet", at: Date.now() };
+  wanted.set(work, { projectId, repo, task, worktree: task, branch, bases: base ? [`refs/heads/${base}`] : [], commit, work: true, ...(asked && { only: asked }) });
+  void look();
+  return work;
+}
+
+/** Git, with an index of its own (the worktree's own untouched), as a commit of the work's made. */
+const withIndex = (cwd: string, index: string, ...args: string[]) =>
+  exec("git", args, { cwd, env: { ...process.env, GIT_INDEX_FILE: index, GIT_AUTHOR_NAME: "Void", GIT_AUTHOR_EMAIL: "void@localhost", GIT_COMMITTER_NAME: "Void", GIT_COMMITTER_EMAIL: "void@localhost" } }).then((done) => done.stdout.trim());
+
+/**
+ * A commit of a worktree's lines not committed, on its branch's newest (null with none): what's ignored left out, made with
+ * an index of its own (a copy of the worktree's, so only what changed is read), kept at refs/void/work/<its branch> till the
+ * next one (the same work, the same commit: reviewed once).
+ */
+async function workCommit(worktree: string): Promise<string | null> {
+  const dirty = (await git(worktree, "status", "--porcelain").catch(() => "")).trim() !== "";
+  if (!dirty) return null;
+  const index = path.join(tmpdir(), `void-work-${randomUUID()}`);
+  try {
+    const own = (await git(worktree, "rev-parse", "--git-path", "index")).trim();
+    await copyFile(path.resolve(worktree, own), index).catch(() => withIndex(worktree, index, "read-tree", "HEAD"));
+    await withIndex(worktree, index, "add", "-A");
+    const [tree, head, branch] = await Promise.all([withIndex(worktree, index, "write-tree"), git(worktree, "rev-parse", "HEAD").then((out) => out.trim()), git(worktree, "symbolic-ref", "--short", "HEAD").then((out) => out.trim(), () => "detached")]);
+    const ref = `refs/void/work/${branch}`;
+    const kept = await git(worktree, "rev-parse", "--verify", "--quiet", `${ref}^{commit}`).then((out) => out.trim(), () => "");
+    const same = kept && (await git(worktree, "log", "-1", "--format=%T %P", kept).then((out) => out.trim(), () => "")) === `${tree} ${head}`;
+    if (same) return kept;
+    const sha = await withIndex(worktree, index, "commit-tree", tree, "-p", head, "-m", "Work not committed yet");
+    await git(worktree, "update-ref", ref, sha);
+    return sha;
+  } catch (err) {
+    console.error("couldn't make a commit of the work for its reviewers:", err);
+    return null;
+  } finally {
+    await rm(index, { force: true });
+  }
 }
 
 /** Its project's reviewers named, on a commit: whether any's yet to give its verdict (asked and not begun, or going), and each verdict given. */
@@ -145,7 +211,7 @@ const newestOf = async (a: Asked): Promise<string | undefined> => (await ownComm
 /** A review going stale (Cancel stale on): its branch's newest own commit is another one now. */
 const isStale = async (run: ReviewRun): Promise<boolean> => {
   const place = placeOf.get(run.id);
-  const newest = place && (await newestOf(place));
+  const newest = place && !place.work && (await newestOf(place));
   return newest !== undefined && newest !== run.commit.sha;
 };
 
@@ -164,7 +230,7 @@ async function dueNow(newestOnly: boolean): Promise<{ due: Asked[]; passed: Aske
   };
   const shown = [...wanted.values()].filter((a) => live.has(a.worktree));
   // Each one's branch's newest own commit (Cancel stale on): it, another (its branch gone on past it), or none.
-  const tops = await Promise.all(shown.map(async (a) => (newestOnly ? newestOnce(a) : a.commit.sha)));
+  const tops = await Promise.all(shown.map(async (a) => (newestOnly && !a.work ? newestOnce(a) : a.commit.sha)));
   const due = shown.filter((a, i) => tops[i] === a.commit.sha).sort((a, b) => b.commit.at - a.commit.at);
   return { due, passed: shown.filter((a, i) => tops[i] !== undefined && tops[i] !== a.commit.sha) };
 }
@@ -182,7 +248,7 @@ async function lookOnce(): Promise<void> {
   for (const asked of passed) await cancelUnbegun(asked, taken);
   let room = AT_ONCE - (await going()).length;
   for (const asked of due) {
-    for (const reviewer of await repoReviewers.localOf(asked.projectId)) {
+    for (const reviewer of askedOf(asked, await repoReviewers.localOf(asked.projectId))) {
       const key = reviewRuns.keyOf(reviewer.id, asked.commit.sha);
       if (room <= 0 || taken.has(key)) continue;
       taken.add(key);
@@ -194,10 +260,10 @@ async function lookOnce(): Promise<void> {
 
 /**
  * A commit asked whose branch went on past it before its reviewers began: each one's run canceled, never started (no chat),
- * and its task told, as of a review done: its Review's round would otherwise wait on it (reviewLoop.ts).
+ * and its task told, as of a review done: a run_reviewers ask would otherwise wait on it (reviewAsks.ts).
  */
 async function cancelUnbegun(asked: Asked, taken: Set<string>): Promise<void> {
-  const left = (await repoReviewers.localOf(asked.projectId)).filter((r) => !taken.has(reviewRuns.keyOf(r.id, asked.commit.sha)));
+  const left = askedOf(asked, await repoReviewers.localOf(asked.projectId)).filter((r) => !taken.has(reviewRuns.keyOf(r.id, asked.commit.sha)));
   if (left.length === 0) return;
   await reviewRuns.add(...left.map((reviewer) => runOf(asked, reviewer, { state: "canceled" })));
   emit("state:changed");
@@ -281,37 +347,6 @@ export async function prReviewEnded(threadId: string): Promise<void> {
 async function settleLeft(): Promise<void> {
   for (const run of (await reviewRuns.list()).filter((r) => r.review.state === "running")) {
     if (claim(run)) await finish(run, worktreeOf(await store.thread(run.chat)));
-  }
-}
-
-/** A task's project's reviewers that review here, and the commit its branch is at, asked of them (Review asks the same). */
-async function botsOf(task: string): Promise<{ bots: RepoReviewer[]; head: string }> {
-  const chat = (await store.threads()).find((t) => t.worktreePath === task && !t.role && !t.reviewRun && !t.archivedAt);
-  const project = chat?.projectId ? (await store.projects()).find((p) => p.id === chat.projectId && !p.removedAt) : undefined;
-  const bots = project?.path ? await repoReviewers.localOf(project.id) : [];
-  const head = bots.length > 0 ? (await git(task, "rev-parse", "HEAD").catch(() => "")).trim() : "";
-  if (project && head) await askTask(project, task);
-  return { bots: head ? bots : [], head };
-}
-
-/**
- * A task's reviewers, all those that review here (run_reviewers): its own reviewer agents (reviewers.ts), given its changes
- * since its base branch, and its project's, asked of its newest commit; each one's verdict once it's given, or as it is at the
- * time limit (or once its branch has gone on past the commit asked).
- */
-export async function reviewTask(task: string, names: string[] | undefined, signal: AbortSignal, timeoutMs: number): Promise<{ name: string; verdict: Review }[]> {
-  const { bots, head } = names?.length ? { bots: [], head: "" } : await botsOf(task);
-  const own = await runReviewers(task, names, signal, timeoutMs).catch((err: unknown) => {
-    if (bots.length > 0 && err instanceof Error && err.message.startsWith("No reviewer")) return [];
-    throw err;
-  });
-  const end = Date.now() + timeoutMs;
-  for (;;) {
-    const runs = await reviewRuns.list();
-    const theirs = bots.map((b) => ({ name: b.name, verdict: runs.find((run) => run.reviewerId === b.id && run.commit.sha === head)?.review ?? { state: "none" as const } }));
-    const moved = head !== "" && (await git(task, "rev-parse", "HEAD").catch(() => "")).trim() !== head;
-    if (theirs.every((v) => v.verdict.state !== "running" && v.verdict.state !== "none") || moved || Date.now() > end || signal.aborted) return [...own, ...theirs];
-    await delay(1000);
   }
 }
 

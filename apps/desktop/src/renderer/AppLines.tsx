@@ -1,4 +1,4 @@
-import { FoldVertical, LoaderCircle, Sparkles, SquareTerminal } from "lucide-react";
+import { FoldVertical, LoaderCircle, Search, Sparkles, SquareTerminal, type LucideIcon } from "lucide-react";
 import { linkedChat } from "../shared/chatLinks";
 import { compactionShown } from "../shared/compacting";
 import { reportedAs } from "../shared/reports";
@@ -9,10 +9,16 @@ import { Fold, isRecord } from "./ToolCall";
 
 /* The app's own lines in a chat (not the user's, nor its agent's): an agent's report, what a command run from a reply printed, and where the chat was compacted. */
 
+/** A report's icon, by whose it is: a background command's, the reviewers', or an agent's. */
+function iconOf(line: string): LucideIcon {
+  if (line.startsWith("Background command")) return SquareTerminal;
+  return line === "Reviewers finished" ? Search : Sparkles;
+}
+
 /**
  * An agent's report (main/agent/reports.ts: a branch's agent's to its Swarm Manager, a background agent's or command's to its
- * chat), the app's, not the user's: a line, its icon (an agent's, Sparkles; a command's, its terminal), a branch's agent named as
- * its tab is (Agent 1…) and how its turn ended, which opens to the rest.
+ * chat), the app's, not the user's: a line, its icon (an agent's, Sparkles; a command's, its terminal; its reviewers' verdicts,
+ * their magnifier: reviewAsks.ts), a branch's agent named as its tab is (Agent 1…) and how its turn ended, which opens to the rest.
  */
 export function AgentReport({ text }: { text: string }) {
   const state = useAppState();
@@ -23,7 +29,7 @@ export function AgentReport({ text }: { text: string }) {
   const { name, ended } = reportedAs(line);
   const tab = state && agent ? tabNameOf(state, agent) : null;
   return (
-    <Fold className="agent-report" icon={line.startsWith("Background command") ? SquareTerminal : Sparkles} title={`${tab ?? name} ${ended}`.trim()} body="agent-report-body">
+    <Fold className="agent-report" icon={iconOf(line)} title={`${tab ?? name} ${ended}`.trim()} body="agent-report-body">
       <Markdown text={body} />
     </Fold>
   );

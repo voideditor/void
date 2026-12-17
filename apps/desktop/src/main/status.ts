@@ -1,6 +1,5 @@
 import { realpath, stat } from "node:fs/promises";
 import path from "node:path";
-import { SHIP, signOf } from "../shared/ship";
 import type { ChangesScope, CommitSummary, PullRequestSummary, Worktree, WorktreeStatus } from "../shared/types";
 import { isBackgroundWorktree } from "./backgroundWorktrees";
 import { ExecError } from "./children";
@@ -9,8 +8,9 @@ import { readStart } from "./files";
 import { git, isMaking, listWorktrees, symbolicRef } from "./git";
 import { repoPullRequests } from "./github";
 import { isReviewWorktree } from "./reviewRuns";
-import { shipState } from "./shipStore";
+import { gitPermissionsOf } from "./gitPermissions";
 import { emit } from "./ipc";
+import type { StoredProject } from "./store";
 
 /** An agent just ran tools in the worktree: the page looks at its changes now rather than at its next look. */
 export function worktreeChanged(worktree: string): void {
@@ -39,9 +39,8 @@ export async function projectStatus(repo: string, worktrees: Worktree[]): Promis
       const taskBranches = worktrees.flatMap((b) => (b.task === w.path && b.branch ? [b.branch] : []));
       // Its branch's base: its task's branch, for an agent's; else the default one.
       const baseBranch = (w.task && worktrees.find((t) => t.path === w.task)?.branch) || defaultBranch;
-      const [lines, changedAt, total, merge, committedAt, pushes] = await Promise.all([
+      const [lines, total, merge, committedAt, pushes] = await Promise.all([
         uncommittedLines(w.path),
-        uncommittedAt(w.path),
         baseOf(w.path, baseBranch).then((base) => (base ? linesSince(w.path, base) : uncommittedLines(w.path))),
         mergeState(repo, branch, own[0], [...taskBranches, ...reviewing]),
         git(w.path, "log", "-1", "--format=%ct").then((out) => Number(out.trim()) * 1000 || 0, () => 0),
@@ -49,7 +48,7 @@ export async function projectStatus(repo: string, worktrees: Worktree[]): Promis
       ]);
       const here = branch ? refs.get(`refs/heads/${branch}`) : undefined;
       const pushed = here !== undefined && refs.get(`refs/remotes/origin/${branch}`) === here;
-      return [[w.path, { ...lines, total, ...merge, pushed, pushes, prs: prs.filter((pr) => mine.has(pr.headRefName) && pr.createdAt >= since), activeAt: Math.max(committedAt, since), head: here ?? null, changedAt }]];
+      return [[w.path, { ...lines, total, ...merge, pushed, pushes, prs: prs.filter((pr) => mine.has(pr.headRefName) && pr.createdAt >= since), activeAt: Math.max(committedAt, since) }]];
     }),
   );
   return Object.fromEntries(statuses.flat());
@@ -94,19 +93,6 @@ async function linesSince(dir: string, since: string): Promise<{ added: number; 
 }
 
 const uncommittedLines = (dir: string) => linesSince(dir, "HEAD");
-
-/** When its lines not committed last changed: its newest such file's (changed, staged or not tracked), the first 500; 0 with none. */
-async function uncommittedAt(dir: string): Promise<number> {
-  const [tracked, loose] = await Promise.all([git(dir, "diff", "--name-only", "-z", "HEAD").then((out) => out.split("\0").filter(Boolean), () => []), untracked(dir)]);
-  const times = await Promise.all([...tracked, ...loose].slice(0, 500).map((file) => stat(path.join(dir, file)).then((s) => s.mtimeMs, () => 0)));
-  return Math.round(Math.max(0, ...times));
-}
-
-/** A worktree's work as a review round sees it (shared/ship.ts signOf): its commit, its lines not committed and when they last changed, as its status has them. */
-export async function workSign(dir: string): Promise<string> {
-  const [head, lines, changedAt] = await Promise.all([git(dir, "rev-parse", "HEAD").then((out) => out.trim(), () => ""), uncommittedLines(dir), uncommittedAt(dir)]);
-  return signOf(head, lines.added, lines.removed, changedAt);
-}
 
 /** A unified diff, plain whatever the user's git config says (colors, external diff tools, prefixes), its paths as they are. */
 const patch = (cwd: string, command: "diff" | "show", ...args: string[]) =>
@@ -206,12 +192,19 @@ export async function intoBranches(repo: string): Promise<{ branches: string[]; 
 
 export const isCommit = (scope: string): boolean => /^[0-9a-f]{7,64}$/i.test(scope);
 
+/** The project whose repository a worktree's in (its own checkout's, matched as Merge into's is). */
+async function projectAt(dir: string): Promise<StoredProject | undefined> {
+  const [checkout, projects] = await Promise.all([checkoutOf(dir), store.projects().catch((): StoredProject[] => [])]);
+  const paths = await Promise.all(projects.map(async (p) => (p.path && !p.removedAt ? realpath(p.path).catch(() => p.path) : null)));
+  return projects.find((_, i) => paths[i] === checkout);
+}
+
 /**
- * In Push's modes a branch's work is shipped as it's pushed (docs/design.md, Ship button): its own branch on origin, once it
- * has one, is where its changes count from too, so a push leaves none. Not the base branch's own.
+ * With no pull requests (its project's AI GitHub instructions), a branch's work is shipped as it's pushed: its own branch on
+ * origin, once it has one, is where its changes count from too, so a push leaves none. Not the base branch's own.
  */
 async function pushedRef(worktree: string, baseBranch: string): Promise<string | null> {
-  if (SHIP[(await shipState()).mode].kind !== "push") return null;
+  if (gitPermissionsOf(await projectAt(worktree)).prs) return null;
   const branch = await git(worktree, "symbolic-ref", "--short", "HEAD").then((out) => out.trim(), () => "");
   return branch && branch !== baseBranch ? `origin/${branch}` : null;
 }

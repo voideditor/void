@@ -674,11 +674,6 @@ svg {
   padding: 12px max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px)) 16px;
 }
 
-/* Under its filters, closer. */
-.board-tools + .kanban-scroll {
-  padding-top: 4px;
-}
-
 .kanban-scroll > * {
   max-width: var(--kanban-width);
 }
@@ -708,18 +703,20 @@ svg {
 }
 
 /*
- * Every board's header, tasks or none: its filters, then a project's ⋯, under its title bar, at the top right of its column
- * (as far in as its tasks), on its own background; they stay as its tasks scroll. As tall with its ⋯ as without (All
- * projects', No project's), so every board's tasks start as high.
+ * Every board's filters, then a project's ⋯, at its title bar's right, 6 in as a bar's last button is (the bar moves the
+ * window: not they); no line under the board's title bar, its tasks 12 under it.
  */
 .board-tools {
   display: flex;
   flex: none;
-  justify-content: flex-end;
   align-items: center;
   gap: 4px;
-  height: calc(8px + var(--control-md));
-  padding: 8px max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px)) 0;
+  margin-left: auto;
+  -webkit-app-region: no-drag;
+}
+
+.bar.board-bar {
+  border-bottom-color: transparent;
 }
 
 /* Who sees them, then who made them. */
@@ -735,7 +732,7 @@ svg {
 
 /*
  * No tasks at all: its empty state (docs/design.md, Empty) fills the board, where its tasks would start and on; out over
- * the padding above and below them (4 under the filters, 16 over the box), so its line is in the board's very middle.
+ * the padding above and below them (12 under its title bar, 16 over the box), so its line is in the board's very middle.
  */
 .kanban-tasks:has(> .empty-state) {
   position: relative;
@@ -748,7 +745,7 @@ svg {
 /* Over all of it, Bots (its only group then) at its top and clickable through it. */
 .kanban-tasks > .empty-state {
   position: absolute;
-  inset: -4px 0 -16px;
+  inset: -12px 0 -16px;
   pointer-events: none;
 }
 

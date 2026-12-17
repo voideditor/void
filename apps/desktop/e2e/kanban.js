@@ -163,7 +163,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   check(JSON.stringify(offMenu) === JSON.stringify(["Settings…", "Just me"]), "the board's ⋯: Settings…, and Just me (off)", offMenu);
   await page.locator(".menu .menu-item", { hasText: "Just me" }).click();
   const said = await page.locator(".kanban .composer .just-me").waitFor({ timeout: 5000 }).then(() => true, () => false);
-  const top = await page.locator(".kanban .board-bar svg").count();
+  // Its title bar's own filter and ⋯ aside.
+  const top = await page.locator(".kanban .board-bar svg").evaluateAll((svgs) => svgs.filter((svg) => !svg.closest(".board-tools")).length);
   const tinted = await background();
   check(said && top === 0 && tinted !== plain && tinted !== "rgba(0, 0, 0, 0)", "Just me on: the task box says it (nothing at the board's top), the board tinted", { said, top, plain, tinted });
   const onMenu = await boardMenu();
@@ -539,12 +540,12 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(".kanban").waitFor({ timeout: 5000 });
   check((await page.locator(".kanban .board-title").innerText()) === "demo", "the project's row, clicked from a task, opens its Kanban");
 
-  // ---- few tasks: from the top all the same, just under the board's filters (under its title bar); no PR Reviewers
+  // ---- few tasks: from the top all the same, 12 under the title bar, whose right has the board's filters; no PR Reviewers
   const apart = await page.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
-    return { over: box(".kanban-tasks").top - box(".board-tools").bottom, tools: box(".board-tools").top - box(".board-bar").bottom, bots: document.querySelectorAll(".kanban-bots").length };
+    return { over: Math.round(box(".kanban-tasks").top - box(".board-bar").bottom), inBar: !!document.querySelector(".board-bar .board-tools"), bots: document.querySelectorAll(".kanban-bots").length };
   });
-  check(apart.over >= 0 && apart.over < 16 && apart.tools === 0 && apart.bots === 0, "few, the tasks are from the top all the same, just under the board's filters, which are right under its title bar; no PR Reviewers", apart);
+  check(apart.over === 12 && apart.inBar && apart.bots === 0, "few, the tasks are from the top all the same, 12 under the title bar, the board's filters at its right; no PR Reviewers", apart);
 
   // ---- New project: how it's made first; New folder, named, there at once (its row, its page), then made, with no GitHub remote
   await page.locator('.sidebar-head button[aria-label="New project"]').click();

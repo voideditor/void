@@ -942,11 +942,10 @@ last change, as it's left, and as it closes; no Save button.
 - **The board** (`Kanban`): a project's home in the main area, which its row in the sidebar opens, as Linear's is. Its
   title bar as a task's (`.page-title`, 40 over its line, its words level with the window's buttons, 13 down): its name
   (All projects': "All projects", `--text-md` 500) where a task's title bar has its project's, as big; double-clicked, typed in
-  place; while Just me's on, the window violet (the task box says it; nothing up here does); nothing at its right; that
-  bar moves the window. Under it, its header, every board's, with tasks or none: at the top right of its column (as far
-  in as its tasks), kept there as they scroll, the same on every board and as tall on each, so nothing moves between them
-  and every board's tasks start as high: its filter, quiet, then ⋯ (Settings…: its project's, else the app's; Just me,
-  picked out while it's on, every board's own). Its filter: Filter by creator (Facepile, Everyone's E at least; its menu,
+  place; while Just me's on, the window violet (the task box says it; nothing up here does). At its right, in it (no bar
+  of their own under it), every board's, with tasks or none, the same on each: its filter, quiet, then ⋯ (Settings…: its
+  project's, else the app's; Just me, picked out while it's on, every board's own), the ⋯ 6 in as a bar's last button
+  is; the rest of the bar moves the window. No line under it: its tasks 12 under it. Its filter: Filter by creator (Facepile, Everyone's E at least; its menu,
   Everyone and each one who made a task there); none of who sees them. With none, "Send a task to get started" in its middle
   (Empty); with none left by its filter, "No tasks match" in its first heading's place, its words where that heading's
   name would be (`.empty`). Under it,

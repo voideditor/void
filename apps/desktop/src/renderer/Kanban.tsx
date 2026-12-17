@@ -386,8 +386,8 @@ function peopleOf(state: AppState, rows: Row[]): string[] {
 }
 
 /**
- * A board's name (a project's renamed in place, double-clicked); and, kept at the top right of its column as its tasks scroll,
- * its filter (who made them) and ⋯: Settings… (a project's, else the app's), and Just me (every board's).
+ * A board's title bar: its name (a project's renamed in place, double-clicked); at its right, its filter (who made them) and
+ * ⋯: Settings… (a project's, else the app's), and Just me (every board's). No bar under it, no line: its tasks right under.
  */
 function BoardBar({ scope, justMeFor, incognito, person, people, onFilter, actions }: { scope: Scope; justMeFor: string | null; incognito: boolean; person: string | null; people: string[]; onFilter: (person: string | null) => void; actions: BoardActions }) {
   const project = scope.kind === "project" ? scope.project : null;
@@ -411,17 +411,18 @@ function BoardBar({ scope, justMeFor, incognito, person, people, onFilter, actio
             {project ? project.name : "All projects"}
           </span>
         )}
+        {/* At its right, not a bar of their own under it. */}
+        <div className="board-tools">
+          <Filters person={person} people={people} onChange={onFilter} />
+          <MoreMenu
+            className="icon-button board-more"
+            entries={[
+              { label: "Settings…", run: () => (project ? actions.openProjectSettings(project.id) : actions.openSettings()) },
+              ...(justMeFor && !project?.remote ? [{ label: "Just me", checked: incognito, run: () => setIncognito(justMeFor, !incognito) }] : []),
+            ]}
+          />
+        </div>
       </header>
-      <div className="board-tools">
-        <Filters person={person} people={people} onChange={onFilter} />
-        <MoreMenu
-          className="icon-button board-more"
-          entries={[
-            { label: "Settings…", run: () => (project ? actions.openProjectSettings(project.id) : actions.openSettings()) },
-            ...(justMeFor && !project?.remote ? [{ label: "Just me", checked: incognito, run: () => setIncognito(justMeFor, !incognito) }] : []),
-          ]}
-        />
-      </div>
     </>
   );
 }

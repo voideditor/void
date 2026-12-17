@@ -327,7 +327,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
 
   // ---- its bars as a task's: its project's name, Back and its first tab where a task's are, its robot where a task's title
   // starts and its name after it (a task's page, from its board, with no column beside it, as the bot's page has none; its
-  // header, past the board panel at its chat's left, from its own left)
+  // header from its own left, the board panel aside)
   await page.locator(".bot-page .main-header .bar-back").click();
   await boardShown("demo");
   await page.locator('.kanban .task-row[data-title="Fix the totals"]').click();

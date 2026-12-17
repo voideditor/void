@@ -272,13 +272,12 @@ function installRecorder() {
       page: page ? `${[...page.querySelectorAll(".pill .pill-label")].map((p) => p.textContent).join(" · ")} "${page.querySelector("textarea")?.value}" ${page.querySelectorAll(".new-chat-agent").length}` : null,
       // What's being made's page (a project's), there at once, quiet until it's made: its title.
       pending: document.querySelector(".page-pending .bar-title")?.textContent ?? null,
-      // A page's bars: Back, the + for another agent, the column's toggle and the board panel's; its title bar's facts (priority,
-      // who made it).
+      // A page's bars: Back, the + for another agent, the panels' buttons (the board panel's, the column's); its title bar's
+      // facts (priority, who made it).
       back: rect(document.querySelector(".bar-back")),
       add: rect(document.querySelector('.main-header button[aria-label="New agent"]')),
       toggle: rect(document.querySelector(".panel-toggles")),
-      boardToggle: rect(document.querySelector(".board-toggle")),
-      // The board panel at the chat's left (a task's page opens with it): its board, its rows by their titles (boardView).
+      // The board panel at the chat's right (a task's page opens with it): its board, its rows by their titles (boardView).
       board: boardView(document.querySelector(".board-pane")),
       facts: document.querySelector(".page-title .task-facts")?.textContent ?? null,
       // The input box shown's buttons (Stop, while a reply goes; its pills) and what it asks for.
@@ -729,7 +728,7 @@ function installRecorder() {
 
   /**
    * Each tab's column, and each chat's outside one, starts hidden (a task's with changes opens with them beside it, as they're
-   * read); a task's page has its board panel at the chat's left. The column opened on a lone new tab, or hidden, in each task's
+   * read); a task's page has its board panel at the chat's right. The column opened on a lone new tab, or hidden, in each task's
    * own chat the passes show, and in Alpha two; the other agents' kept hidden (theirs are their own).
    */
   let othersClosed = false;

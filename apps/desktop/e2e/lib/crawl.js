@@ -268,7 +268,9 @@ async function exercise(page, screen, c, label, check, { typing, hover }) {
     await settle(page, { skip: ARRIVING });
     const popups = await page.evaluate(() => window.__crawl.popups());
     const press = how === "right" ? () => page.mouse.click(at.x, at.y, { button: "right" }) : how === "double" ? () => page.mouse.dblclick(at.x, at.y) : () => page.mouse.click(at.x, at.y);
-    const r = await watch(page, press);
+    // What it opens may be under the still pointer (a task's page, its board panel's rows where the board's were): the
+    // browser's :hover moves there a frame after, not the app's (lib/frames.js).
+    const r = await watch(page, press, { hoverLag: true });
     result(r, how === "right" ? "right-clicked" : how === "double" ? "double-clicked" : "clicked");
     const opened = (await page.evaluate(() => window.__crawl.popups())) > popups;
     if (opened) await popup(page, screen, c, label, how, result);

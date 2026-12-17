@@ -1,5 +1,5 @@
 // The panes: beside the chat (a task's, started from its project's Kanban, which has none), a column of tabs (the terminal, the
-// changes, browser tabs), hidden with no tabs to start, which the side panel button shows and hides; at the chat's left, the
+// changes, browser tabs), hidden with no tabs to start, which the side panel button shows and hides; at the chat's right, the
 // board panel (its project's board), shown to start, which its own button hides; over them all, the title bar.
 // Usage: node e2e/panes.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -99,7 +99,7 @@ const server = http.createServer((req, res) => {
   const toggle = (label) => page.click(`button[aria-label="${label}"]`);
   // The panels' buttons: the side panel's, and the board panel's (the sidebar's).
   const pressed = () =>
-    page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".board-toggle button, .panel-toggles button")].map((b) => [b.getAttribute("aria-label"), b.getAttribute("aria-pressed")])));
+    page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".panel-toggles button")].map((b) => [b.getAttribute("aria-label"), b.getAttribute("aria-pressed")])));
   /** Marks the terminal's view; drawn again from scratch, it loses its mark. */
   const mark = () =>
     page.evaluate(() => {
@@ -162,7 +162,7 @@ const server = http.createServer((req, res) => {
   };
 
   // ---- the project's Kanban, shown first, has no column; a task started there has one beside its chat, hidden with no tabs to
-  // start, and the board panel at the chat's left, shown; that hidden by its button, the chat has the whole width; the
+  // start, and the board panel at the chat's right, shown; that hidden by its button, the chat has the whole width; the
   // column's button opens it, the whole height under the title bar, on a new tab
   await page.locator(".kanban").waitFor();
   check((await page.locator("[data-pane], .panel-toggles").count()) === 0, "the project's Kanban, shown first, has no column beside it, nor its button");
@@ -172,11 +172,12 @@ const server = http.createServer((req, res) => {
   await page.locator(".thread-composer textarea").waitFor({ timeout: 15000 });
   let l = await settle(["board"]);
   check(
-    !l.panes.side && l.tabs.length === 0 && same(await pressed(), { "Board panel": "true", "Side panel": "false" }) && near(l.panes.board.right + 1, l.chat.x) && near(l.chat.right, l.split.right),
-    "the task's column starts hidden, with no tabs; the board panel at the chat's left, shown: the chat has the rest of the width",
+    !l.panes.side && l.tabs.length === 0 && same(await pressed(), { "Board panel": "true", "Side panel": "false" }) && near(l.chat.right + 1, l.panes.board.x) && near(l.panes.board.right, l.split.right) && near(l.chat.x, l.title.x),
+    "the task's column starts hidden, with no tabs; the board panel at the chat's right, shown, at the window's right edge: the chat has the rest of the width",
     { l, pressed: await pressed() },
   );
-  // The board panel hidden (its button, then in the chat's header): these checks are about the chat and the column beside it.
+  // The board panel hidden (its button, in its bar, then in the chat's header): these checks are about the chat and the column
+  // beside it.
   await toggle("Board panel");
   l = await settle([]);
   check(

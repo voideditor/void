@@ -718,7 +718,7 @@ const savedThreads = () => savedChats(DATA);
   check(stayed && toLast && toFirst, "⌃Tab on a board does nothing; in a task its tabs go around, past either end to the other, never out to the board's box", { stayed, toLast, toFirst });
 
   // ---- each tab has its own column beside its chat, closed with no tabs to start (its project's board is the board panel's,
-  // at the chat's left): a task's agent's is its own, as another task's is (docs/design.md, The side column); a Kanban has none
+  // at the chat's right): a task's agent's is its own, as another task's is (docs/design.md, The side column); a Kanban has none
   // The terminal, and the kinds of tab open beside the chat (the board panel aside).
   const openPanes = () =>
     page.evaluate(() =>

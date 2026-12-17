@@ -1,6 +1,5 @@
-import { Suspense, useLayoutEffect, useMemo, type RefObject } from "react";
+import { Suspense, useMemo } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
-import type { GroupImperativeHandle } from "react-resizable-panels";
 import type { AppState, ReviewRun, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
@@ -107,20 +106,6 @@ export function newSideChat(s: Shell, key: string) {
       report(err);
     },
   );
-}
-
-/**
- * The column's width, its tab's own: as another tab shows, its column's (as it was dragged there; else at first), before the
- * frame; dragged, it's kept for that tab.
- */
-export function useSideWidth(group: RefObject<GroupImperativeHandle | null>, { sideKey, sideShown, sideSize }: Shell) {
-  useLayoutEffect(() => {
-    const handle = group.current;
-    if (!handle || !sideShown) return;
-    const size = sideSize ?? SIDE_WIDTH;
-    const now = handle.getLayout().side;
-    if (now !== undefined && Math.abs(now - size) > 0.1) handle.setLayout({ chat: 100 - size, side: size });
-  }, [group, sideKey, sideShown, sideSize]);
 }
 
 const noRequests: UserRequest[] = [];

@@ -712,20 +712,32 @@ async function teamScreens() {
     await pickMode("pr");
   }
 
-  // A task's page as it opens: its project's board at its left (the board panel: its Board tab, condensed, the task marked,
-  // its button at the right of the sidebar's New task); its changes beside the chat.
+  // A task's page as it opens: its project's board at the chat's right (the board panel: its Board tab, condensed, the task
+  // marked), its changes in the column beside them; the panels' buttons together at the top right.
   if ((await page.locator('button[aria-label="Board panel"][aria-pressed="true"]').count()) === 0) await page.click('button[aria-label="Board panel"]');
   if ((await page.locator('.panel-toggles button[aria-label="Side panel"][aria-pressed="true"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".board-pane .task-row[data-current]").waitFor();
   await sleep(1200);
   await shot("board-panel");
-  // The board panel hidden by its button (the window's, from then on), the same task: the chat in its place.
+  // The column hidden: the board panel at the window's right edge, the panels' buttons in its bar.
+  await page.click('.panel-toggles button[aria-label="Side panel"]');
+  await page.locator(".side").waitFor({ state: "detached" });
+  await page.mouse.move(700, 400);
+  await sleep(400);
+  await shot("board-panel-alone");
+  // Both hidden: the chat the whole width, the buttons in its header.
   await page.click('button[aria-label="Board panel"]');
   await page.locator(".board-pane").waitFor({ state: "detached" });
   await page.mouse.move(700, 400);
   await sleep(400);
+  await shot("panels-hidden");
+  // The column shown again, the board panel still hidden (the window's, from then on).
+  await page.click('.panel-toggles button[aria-label="Side panel"]');
+  await page.locator(".side").waitFor();
+  await page.mouse.move(700, 400);
+  await sleep(600);
   await shot("board-panel-hidden");
-  // Its project's board: its Board tab where the panel had it.
+  // Its project's board: its bar, its Board tab at its left.
   if (!ONLY.length || ONLY.includes("board-page")) {
     await page.locator(".page-title .crumb").click();
     await page.locator(".kanban .task-row").first().waitFor();

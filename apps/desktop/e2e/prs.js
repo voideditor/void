@@ -328,7 +328,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     .then(() => true, () => false);
   check(featureShown, "the task's row on the Kanban opens its chat");
   // Its column, hidden at first, opens on its changes (its branch has some): they're the column, as these checks have it. Its
-  // board panel (shown with a task's page, at the chat's left) hidden: the chat and the column have the whole page's width.
+  // board panel (shown with a task's page, at the chat's right) hidden: the chat and the column have the whole page's width.
   await page.locator('.side .side-tab[data-side-tab="changes"]').waitFor({ timeout: 10000 });
   await page.click('button[aria-label="Board panel"]');
   await page.locator(".board-pane").waitFor({ state: "detached", timeout: 5000 });
@@ -642,7 +642,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     "a line in Changes, pointed at, has no + (its lines take no comments)",
   );
   const headerButtons = await page.locator(".panel-toggles button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-  check(JSON.stringify(headerButtons) === '["Side panel"]', "the header has the side panel's button only: no Terminal, Changes or Browser (the board panel's is the sidebar's)", headerButtons);
+  check(JSON.stringify(headerButtons) === '["Board panel","Side panel"]', "the header has the panels' buttons only, the board panel's then the side panel's: no Terminal, Changes or Browser", headerButtons);
   const togglesBox = () => page.locator(".panel-toggles").evaluate((el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; });
   // The bar under the title bar: from the title bar's bottom to the chat's header's.
   const bar = await page.evaluate(() => ({ top: Math.round(document.querySelector(".page-title").getBoundingClientRect().bottom), bottom: Math.round(document.querySelector(".main-header").getBoundingClientRect().bottom) }));

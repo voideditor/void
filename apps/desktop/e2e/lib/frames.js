@@ -21,8 +21,9 @@
 // before or after draws, however it looks. A view transition's frames are its snapshots, not the page: skipped. Tooltips (shown a while after
 // the pointer stops) and the macOS scrollbar aren't looked at.
 // Where a check says so: a stop on the way, whole and kept (a submenu opening a moment after its item's pointed at, as
-// Radix has it; the theme, whose colors the system brings a frame or two after its name); and, where a menu's gone from
-// under the still pointer, the browser's :hover moving a frame after (a row's buttons shown on hover), not the app's. And
+// Radix has it; the theme, whose colors the system brings a frame or two after its name); and, where what was under the
+// still pointer is gone (a menu picked from or shut, a page a click opened), the browser's :hover moving a frame after (a
+// row's buttons shown on hover), not the app's. And
 // where a check waits on what the page says is busy (`busy`, aria-busy: what's typed not answered yet, as Plugins' search
 // till its wait's up and the registry's replied), the watch lasts till nothing is, the answer part of it however long it
 // takes; a frame shown meanwhile, kept a while, whole, is a stop (what's typed, the last answer still under it).
@@ -451,9 +452,9 @@ function analyze({ first, firstHover, log }, { stops = 0, minStop = 50, hoverLag
       states.push("stop");
       continue;
     }
-    // The browser's own, where a menu's gone from under the still pointer (`hoverLag`: one picked from, or shut): its :hover
-    // moves a frame after (or its styles do), that frame the frame after, what's between a few things shown on hover (a row's
-    // buttons, its background). Not the app's to draw sooner.
+    // The browser's own, where what was under the still pointer is gone (`hoverLag`: a menu picked from, or shut; a page a
+    // click opened): its :hover moves a frame after (or its styles do), that frame the frame after, what's between a few
+    // things shown on hover (a row's buttons, its background). Not the app's to draw sooner.
     const next = frames[i + 1];
     const was = i > 0 ? frames[i - 1].hover : firstHover;
     const few = minus(atoms, after).length + minus(after, atoms).length <= 6;

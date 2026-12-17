@@ -180,7 +180,7 @@ const server = http.createServer((req, res) => {
 
   await call("browser_open", { url: `${site}/` });
   await page.locator(".side .browser-view").waitFor({ timeout: 5000 });
-  // The column's other tabs (its changes) closed, and the board panel at the chat's left hidden: these checks' points on the
+  // The column's other tabs (its changes) closed, and the board panel at the chat's right hidden: these checks' points on the
   // page need its whole height, and its width as the column has it beside the chat alone.
   const others = page.locator('.side .side-tab:not([data-side-tab="browser"])');
   for (let left = await others.count(); left > 0; left = await others.count()) {

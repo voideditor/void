@@ -256,12 +256,12 @@ const offRows = (e: MouseEvent) => e.target instanceof Element && e.target.close
  * the team: `justMeFor`, whose it is); its tasks in groups, in the order they were dragged into (those not dragged yet first,
  * newest first), those shared from elsewhere too (to read); then the box that makes another. Right-clicked anywhere but a row
  * (its own menu, or none: a teammate's task) or the box, its own menu (BoardMenu). Under its title bar, its bar: its Board tab,
- * its filters and ⋯ at its right (BoardTabs). `condensed`, the board panel at a task's chat's left (docs/design.md, The board
+ * its filters and ⋯ at its right (BoardTabs). `condensed`, the board panel at a task's chat's right (docs/design.md, The board
  * panel): its bar's tab alone, then only its tasks, closer in, its columns going as it narrows (styles.css), no title bar (the
  * task's says where it is), no box; the task it's beside (`current`) marked, in view as it comes (its group opened, if it was
  * folded).
  */
-export function Kanban({ state, scope, justMeFor, composer, actions, condensed = false, current = null }: { state: AppState; scope: Scope; justMeFor: string | null; composer: ReactNode; actions: BoardActions; condensed?: boolean; current?: string | null }) {
+export function Kanban({ state, scope, justMeFor, composer, actions, condensed = false, current = null, bar }: { state: AppState; scope: Scope; justMeFor: string | null; composer: ReactNode; actions: BoardActions; condensed?: boolean; current?: string | null; bar?: ReactNode }) {
   const project = scope.kind === "project" ? scope.project : null;
   const projects = useMemo(() => (scope.kind === "all" ? state.projects : [project].filter((p) => p !== null)), [scope.kind, project, state.projects]);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -288,7 +288,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions, condensed =
   );
   return (
     <div ref={root} className={clsx({ kanban: !condensed, "pane board-pane": condensed, incognito })} {...paneOf(condensed)}>
-      <BoardHead condensed={condensed} scope={scope} justMeFor={justMeFor} incognito={incognito} person={person} people={people} onFilter={(next) => setFilters((all) => ({ ...all, [scopeKey]: next }))} actions={actions} />
+      <BoardHead condensed={condensed} bar={bar} scope={scope} justMeFor={justMeFor} incognito={incognito} person={person} people={people} onFilter={(next) => setFilters((all) => ({ ...all, [scopeKey]: next }))} actions={actions} />
       <BoardMenu project={project} condensed={condensed} actions={actions}>
         <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()} onContextMenu={offRows}>
           <div className="kanban-tasks">
@@ -372,9 +372,12 @@ const paneOf = (condensed: boolean) => (condensed ? { role: "region", "aria-labe
 
 type ToolsProps = { scope: Scope; justMeFor: string | null; incognito: boolean; person: string | null; people: string[]; onFilter: (person: string | null) => void; actions: BoardActions };
 
-/** Over its tasks: its page's title bar, then its bar, its filter and ⋯ at its right (BoardTools); the board panel's, its bar alone. */
-function BoardHead({ condensed, ...tools }: ToolsProps & { condensed: boolean }) {
-  if (condensed) return <BoardTabs />;
+/**
+ * Over its tasks: its page's title bar, then its bar, its filter and ⋯ at its right (BoardTools); the board panel's, its bar
+ * alone, the panels' buttons at its right while they're there (`bar`).
+ */
+function BoardHead({ condensed, bar, ...tools }: ToolsProps & { condensed: boolean; bar?: ReactNode }) {
+  if (condensed) return <BoardTabs>{bar}</BoardTabs>;
   return (
     <>
       <BoardTitle project={tools.scope.kind === "project" ? tools.scope.project : null} />
@@ -410,9 +413,9 @@ function BoardTitle({ project }: { project: Project | null }) {
 }
 
 /**
- * A board's bar, under its page's title bar or atop the board panel, the same in both and in the same place, so going from
- * one to the other it stays as it is (docs/design.md, The board): its one tab, Board, drawn as a side column's tab is, in
- * front; on its page, at its right, its filter and ⋯ (`children`: BoardTools).
+ * A board's bar, under its page's title bar or atop the board panel, the same in both (docs/design.md, The board): its one
+ * tab, Board, drawn as a side column's tab is, in front, at its left; at its right, on its page its filter and ⋯ (BoardTools),
+ * in the board panel the panels' buttons while they're there (`children`).
  */
 function BoardTabs({ children }: { children?: ReactNode }) {
   return (

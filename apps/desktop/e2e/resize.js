@@ -132,7 +132,7 @@ const fits = (m) => Math.abs(m.has - m.wants) <= 1 && (m.capped || m.hidden <= 1
   await openTask("Talk");
   const box = ".thread-composer .composer textarea";
   await page.locator(box).waitFor();
-  // A task's board panel starts shown at the chat's left (its side panel hidden): hidden, so the box is first
+  // A task's board panel starts shown at the chat's right (its side panel hidden): hidden, so the box is first
   // measured at the chat's full width, as before.
   await page.locator(".board-pane").waitFor();
   await page.click('button[aria-label="Board panel"]');
@@ -156,7 +156,7 @@ const fits = (m) => Math.abs(m.has - m.wants) <= 1 && (m.capped || m.hidden <= 1
     ["the sidebar's edge dragged right", () => drag(".split-handle >> nth=0", 120)],
     ["the sidebar's edge dragged back", () => drag(".split-handle >> nth=0", -120)],
     ["board panel shown", () => page.click('button[aria-label="Board panel"]').then(() => sleep(250))],
-    ["the board panel's edge dragged right", () => drag(".board-split > .split-handle", 120)],
+    ["the board panel's edge dragged left", () => drag(".main-split > .board-handle", -120)],
     ["board panel hidden", () => page.click('button[aria-label="Board panel"]').then(() => sleep(250))],
   ]);
   // In every frame of a resize, a step a frame: never a frame behind.

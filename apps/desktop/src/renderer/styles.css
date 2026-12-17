@@ -8,10 +8,28 @@
   height: var(--scrollbar-size);
 }
 
-/* Keep the same column width as lists and chats start or stop scrolling. */
+/* Keep the content width steady when a vertical scrollbar appears or disappears. */
 .tree,
 .kanban-scroll,
-.messages {
+.messages,
+.page-nav,
+.pinned-plan .todo-list,
+.tool-call-output,
+.asks-body,
+.settings-page,
+.modal-body,
+.side-new,
+.changes,
+.pr-tab-content,
+.pr-choose,
+.file-tree-list,
+.code-editor .cm-scroller,
+.command-list,
+.model-menu-models:not(:has(> .command)),
+.welcome-connections,
+.message-field,
+.reply-field,
+.skill-editor {
   scrollbar-gutter: stable;
 }
 
@@ -1503,7 +1521,7 @@ svg {
 
 .message-field {
   display: block;
-  width: 100%;
+  width: calc(100% + var(--scrollbar-size));
   max-height: 60vh;
   padding: 0;
   border: 0;

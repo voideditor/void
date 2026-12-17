@@ -10,7 +10,7 @@
   align-items: center;
   gap: 5px;
   height: var(--control-sm);
-  margin: 0 6px;
+  margin: 0 0 0 6px;
   padding-right: var(--inset-row);
   border-radius: var(--radius-sm);
   white-space: nowrap;

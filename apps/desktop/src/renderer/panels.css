@@ -364,7 +364,7 @@
   justify-content: safe center;
   gap: 12px;
   min-height: 0;
-  padding: var(--inset);
+  padding: var(--inset) calc(var(--inset) - var(--scrollbar-size)) var(--inset) var(--inset);
   overflow-y: auto;
 }
 

@@ -46,7 +46,7 @@
   flex-direction: column;
   gap: 8px;
   max-height: 45vh;
-  padding: 10px 12px 12px;
+  padding: 10px calc(12px - var(--scrollbar-size)) 12px 12px;
   overflow-y: auto;
 }
 
@@ -189,7 +189,7 @@
   width: 100%;
   min-height: var(--control-md);
   max-height: 160px;
-  padding: 5px 8px;
+  padding: 5px 0 5px 8px;
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   field-sizing: content;

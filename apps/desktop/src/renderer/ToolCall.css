@@ -90,7 +90,7 @@
 .tool-call-output {
   max-height: 320px;
   margin: 0;
-  padding: 8px 10px;
+  padding: 8px calc(10px - var(--scrollbar-size)) 8px 10px;
   overflow: auto;
   font-family: var(--font-mono);
   white-space: pre-wrap;
@@ -231,6 +231,7 @@
 .pinned-plan .todo-list {
   max-height: 168px;
   overflow-y: auto;
+  padding-right: calc(12px - var(--scrollbar-size));
 }
 
 /* What a compacted chat was, an agent's report (a branch's agent's, a subagent's), and what a command run from a reply printed,

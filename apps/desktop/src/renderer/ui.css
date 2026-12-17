@@ -2067,7 +2067,7 @@ body[style*="pointer-events: none"]::before {
 
 /* What's in it, under its header, scrolling past its height. */
 .modal-body {
-  padding: 8px 20px 20px;
+  padding: 8px calc(20px - var(--scrollbar-size)) 20px 20px;
   overflow-y: auto;
 }
 
@@ -2103,14 +2103,14 @@ body[style*="pointer-events: none"]::before {
   gap: 2px;
   width: calc(var(--page-nav-width, 264px) + 1px);
   overflow-y: auto;
-  padding: 0 8px 12px;
+  padding: 0 0 12px 8px;
   border-right: 1px solid var(--border);
   background: var(--sidebar);
 }
 
 /* Its title bar across it, and the column's 2 between items not under that. */
 .page-nav > .titlebar {
-  margin: 0 -8px -2px;
+  margin: 0 0 -2px -8px;
 }
 
 .page-main {

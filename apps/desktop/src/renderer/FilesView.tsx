@@ -185,6 +185,7 @@ function Explorer({ entries, selected, onOpen }: { entries: Entry[]; selected: s
       <OpenInTree.Provider value={selected}>
         {size.height > 0 && (
           <Tree<Entry>
+            className="file-tree-list"
             data={entries}
             width={size.width}
             height={size.height}

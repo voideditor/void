@@ -827,7 +827,8 @@
 
 /*
  * A × that removes or closes something shows only while that thing is pointed at (or holds the keyboard's focus, never just
- * because it was clicked: nothing stays shown once the pointer's gone; or its menu's open), as a tab's does, its room kept:
+ * because it was clicked: nothing stays shown once the pointer's gone; or its menu's open), as a tab's does (a tab's over the tab's
+ * end, no room kept for it; the rest, their room kept):
  * a tab's, Just me's, a file chip's, a pending comment's, an error's, a provider search's, a project setting's, a dialog's.
  */
 :is(.just-me .pill-remove, .file-chip-remove, .pr-comment-delete, .error-popup-close, .command-search > .icon-button, .project-folder-setting > .icon-button, .setting-list li > .icon-button, .modal-header > .icon-button),

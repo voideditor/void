@@ -238,7 +238,8 @@ tall as its tabs whatever's picked, so nothing moves. Every so many minutes coun
 from the first of its times after it was set (every 2 weeks on Monday and Friday: this week's Friday, then the Monday and
 Friday two weeks on). In Repeats, what's picked is held till Save (`ScheduleDraft`: at the fields' bottom right, a small
 primary button, a menu entry, so it closes the menu; there only once something's changed), so its row moves only once the menu's
-gone (Moved rows); Escape leaves it as it was. In the task box's pill each change is made at once (nothing moves). What's
+gone (Moved rows); Escape leaves it as it was. A task that doesn't repeat opens on Daily picked, as if it had just been clicked
+(its fields at now's time, when it's next asked, and Save), never an empty panel. In the task box's pill each change is made at once (nothing moves). What's
 typed or picked in it stays in it (its menu takes no keys from it but Escape). It's this computer's clock (a change of
 the clocks too); a time that's passed today is tomorrow's.
 
@@ -395,7 +396,8 @@ list is a select's (`Picker`), or, where one of its entries leads to more (the p
 (a key typed then picks nothing: it goes to the chat's input box, as one typed on any button does). One
 only to read (`.static`: the task box's You, Just me, a task's maker) is pointed at the same, with no text cursor and
 nothing to select. A × in one (Just me's), as anywhere (a file chip's, a pending comment's, an error's, a search's, a
-setting's, a dialog's), shows only while what it removes or closes is pointed at, as a tab's does, its room kept.
+setting's, a dialog's), shows only while what it removes or closes is pointed at, as a tab's does (a tab's over the tab's end,
+no room kept for it; the rest, their room kept).
 
 ### Bar — `.bar`
 
@@ -420,13 +422,14 @@ only to read: their Avatar and name), each pointed at as any pill is. No status 
 always: nothing in its header for it (Submit review is its PR tab's, Merge branches its row's ⋯). A spec stopped with work
 left has Resume there, over it (the button on the box as its tag the while), as has a reply that ran out of steps, in chat mode too (500 of them: a guard against one looping, not
 a limit to work within; Claude Code's and Codex's turns have none), which goes on with it from where it stopped; at that
-reply's end, a quiet line as a call's says so (`CirclePause`, "Ran out of steps"). Back (or ⌘← with nothing in its box; ⌘W too, on a tab with no ×) goes back to where the page was
+reply's end, a quiet line as a call's says so (`CirclePause`, "Ran out of steps"). Back (or ⌘←, wherever the keys aren't a field's: nothing focused, a button, a row, a chat's box with nothing in it; ⌘W too, on a
+tab with no ×) goes back to where the page was
 opened from: one a link on another page opened (a bot's run, its task's page), that page, on the tab it had, and from it
 on back as that page goes (tabs picked meanwhile change nothing; one gone since is passed over); one a board opened, the
 board: All projects if it was opened there, else its own. A board shown starts the way back again. The project's name, or its row in the sidebar,
-goes to its own board. ⌘← with anything in the box is the box's (to the line's start). Back keeps the page it left: ⌘→
-in the board's box, with nothing in it, goes forward to it again, till another page or board is shown (as a browser's
-forward). The tab bar under it starts with Back, 2 in from its left (as far
+goes to its own board. ⌘← and ⌘→ in a field with words in it are the field's (to the line's start or end), and a menu's, a
+dialog's or a list's are their own (`backKeys.ts`). Back keeps the page it left: ⌘→, wherever ⌘← goes back, goes forward
+to it again, till another page or board is shown (as a browser's forward). The tab bar under it starts with Back, 2 in from its left (as far
 as from its top and bottom), then the page's tabs and +, each 2 apart.
 
 A page opened from a list in a pane (one of the Background tab's) has a bar of its own atop it (`.sub-bar`), a pane's (32):
@@ -457,9 +460,10 @@ after); a wheel turned up or down scrolls them sideways. The tab shown is kept i
 with a generous 64 of what's before it and 32 of what's after (the + after the last) in sight with it: picked, or as the
 bar narrows (the column beside the chat opening as it's clicked), it's scrolled no further than that needs, at once, only
 its bar scrolling. The tabs' bar is as wide as its tabs and their +, no wider (narrowing, as more than fit, to scroll). Its ×
-shows only while it's pointed at or has the focus, its room kept meanwhile so nothing moves. Each tab (and its ×) shows the pointing hand; the bar behind
-them, the arrow. A tab that closes has its × (18 square) at its right, 6 past its words, nothing behind it, pointed at or
-not. A count after a tab's words is a `.count`. A header tab's words are as wide as they are rounded up to a
+shows only while it's pointed at or has the focus, over the tab's end (what it's over fading out under it), no room kept
+for it: a tab's as wide as its words, with no empty room at its end (picked out or not), and nothing moves as it comes and goes. Each tab (and its ×) shows the pointing hand; the bar behind
+them, the arrow. A tab that closes has its × (18 square) at its right, 5 in from its edge, nothing behind it, pointed at or
+not (a main tab with lines, over them, in their slot). A count after a tab's words is a `.count`. A header tab's words are as wide as they are rounded up to a
 whole pixel, so whatever follows the tabs (a task's +) sits on whole pixels, whatever the tabs say.
 
 ### List item — `.list-item`
@@ -955,7 +959,8 @@ last change, as it's left, and as it closes; no Save button.
   Recurring; its menu's Repeats, after its Status, is its schedule (Schedule: Never, Hourly, Daily, Weekly, then its
   days and time, and when it's next asked, then Save; changed, next as the new one has it, from now); Never (as its × in the
   project's settings) makes it a task as any, out of Recurring into its own group; deleted, it's gone, not made again.
-  Every task's menu has Repeats (Never picked, till it repeats): Hourly, Daily or Weekly picked, it repeats from then on,
+  Every task's menu has Repeats (Never, till it repeats; opened, Daily is picked as if just clicked, and Save makes it so):
+  Hourly, Daily or Weekly picked, it repeats from then on,
   at now's minute, time and day till they're changed, in Recurring, asked its words (its first message) again at the
   schedule's next time, not now (it's run); so one taken out of Recurring is put back the same way. Then Bots, its project's PR reviewers (every
   project's, on All projects, each with its project's name), shown with none too: its heading a group's (Bots' robot, State icon; one's

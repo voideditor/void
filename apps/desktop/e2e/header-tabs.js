@@ -314,12 +314,15 @@ const appMode = () => readJson("chat-settings.json")?.mode;
 
   // A tab cut off at the bar's right, clicked: its list scrolls it whole into sight (its × too), a generous 64 before it and
   // 32 after (or the list's end), only the list scrolling.
-  await list.evaluate((el) => {
+  // The first tab past the list's right edge, scrolled so 40 of it shows there (cut off, whatever the tabs' widths).
+  const cut = await list.evaluate((el) => {
     el.scrollLeft = 0;
-  });
-  const cut = await page.evaluate(() => {
-    const edge = document.querySelector(".main-header .main-tab-list").getBoundingClientRect().right;
-    return [...document.querySelectorAll(".main-header .main-tab-item")].findIndex((t) => t.getBoundingClientRect().right > edge + 1 && t.getBoundingClientRect().left < edge - 24);
+    const tabs = [...el.querySelectorAll(".main-tab-item")];
+    const i = tabs.findIndex((t) => t.getBoundingClientRect().right > el.getBoundingClientRect().right + 1);
+    if (i < 0) return -1;
+    el.scrollLeft += tabs[i].getBoundingClientRect().left - (el.getBoundingClientRect().right - 40);
+    const edge = el.getBoundingClientRect().right;
+    return tabs[i].getBoundingClientRect().right > edge + 1 && tabs[i].getBoundingClientRect().left < edge - 24 ? i : -1;
   });
   await page.locator(".main-header .main-tab-item").nth(cut).locator(".main-tab").click({ position: { x: 8, y: 10 } });
   const shownWhole = await until(() =>

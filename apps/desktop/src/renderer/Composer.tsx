@@ -21,9 +21,6 @@ interface ComposerProps {
   busy: boolean;
   /** While a reply's going: Stop, in place of Send. */
   onStop?: (() => void) | undefined;
-  /** ⌘← (Ctrl+← off a Mac) with nothing in the box: back, as the page's Back; ⌘→, forward to the page Back left. */
-  onBack?: (() => void) | undefined;
-  onForward?: (() => void) | undefined;
   /** Why what was sent (or dropped in) didn't go, until something's typed. */
   error: string | null;
   onClearError: () => void;
@@ -43,7 +40,7 @@ interface ComposerProps {
 }
 
 export function Composer(composer: ComposerProps) {
-  const { placeholder, text, onTextChange, onSubmit, onSubmitAlt = onSubmit, autoSubmit = false, autoFocus = true, busy, onStop, onBack, onForward, error, onClearError, files = [] } = composer;
+  const { placeholder, text, onTextChange, onSubmit, onSubmitAlt = onSubmit, autoSubmit = false, autoFocus = true, busy, onStop, error, onClearError, files = [] } = composer;
   const { onRemoveFile, dropping, suggestion, head, props, beside, children, trailing } = composer;
   useErrorPopup(error, "Couldn’t send");
   const input = useRef<HTMLTextAreaElement>(null);
@@ -99,12 +96,6 @@ export function Composer(composer: ComposerProps) {
             } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               void submit(command ? onSubmitAlt : onSubmit);
-            } else if (command && text === "" && files.length === 0) {
-              // Nothing in the box: ⌘← and ⌘→ go back and forward, as a browser's do.
-              const go = new Map([["ArrowLeft", onBack], ["ArrowRight", onForward]]).get(e.key);
-              if (!go) return;
-              e.preventDefault();
-              go();
             }
           }}
         />

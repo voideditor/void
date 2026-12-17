@@ -445,7 +445,6 @@ function KeptThreads({ shell, actions, suggestion, kept }: PageProps & Pick<Chat
                 onSendSpec={(text, files) => sendTo(chat, () => api.sendSpec(chat.id, text, files))}
                 onModelChange={(model) => editThread(chat.id, () => api.setThreadModel(chat.id, model), (t) => ({ ...t, model }))}
                 onOpenSettings={actions.openApiKeys}
-                onBack={shell.goBack}
                 onModeChange={(mode) => editThread(chat.id, () => api.setThreadMode(chat.id, mode), (t) => ({ ...t, mode }))}
                 suggestion={shown ? suggestion : undefined}
                 restore={restoreOf(state, chat)}

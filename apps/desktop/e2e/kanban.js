@@ -432,6 +432,16 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   check(!!forward, "⌘→ in the board's box, with nothing in it: forward to the task Back left", forward);
   await page.locator(".thread-composer textarea").press("Meta+ArrowLeft");
   await boardShown("demo");
+  // Outside any box (the focus on nothing), ⌘→ and ⌘← go forward and back all the same.
+  const blur = () => page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+  await blur();
+  await page.keyboard.press("Meta+ArrowRight");
+  const forwardOutside = await until(async () => (await page.locator(".page-title .bar-title").textContent().catch(() => null)) === "Plan the work", 5000);
+  await page.locator(".thread-composer textarea").waitFor({ timeout: 5000 });
+  await blur();
+  await page.keyboard.press("Meta+ArrowLeft");
+  const backOutside = await boardShown("demo");
+  check(!!forwardOutside && !!backOutside, "⌘→ and ⌘← with nothing focused, outside any box: forward to the task Back left, then back to its board", { forwardOutside, backOutside });
 
   // ---- opened from All projects: Back goes back there (as ⌘← with its box empty does; ⌘W is its tab's ×); its project's name, to its board
   await page.locator(".sidebar-head-label").click();

@@ -1,7 +1,7 @@
-// Back (docs/design.md, Project › title) goes back to where its page was opened from. A page a link on another page opened
-// (a file a bot's run names, from its Runs: its task's page) goes back to that page, on the tab it had, its tooltip naming it
-// ("Back to Tests"), and from it on back as that page goes, to its board; the task's tabs picked meanwhile change nothing;
-// ⌘← with its input box empty goes back as Back does (⌘W is its tab's ×, asking first); a board shown starts the way back again; opened from All
+// Going back (docs/design.md, Project › title: no Back button; ⌘← with nothing focused) goes to where its page was opened from.
+// A page a link on another page opened (a file a bot's run names, from its Runs: its task's page) goes back to that page, on
+// the tab it had, and from it on back as that page goes, to its board; the task's tabs picked meanwhile change nothing;
+// ⌘← with its input box empty goes back too (⌘W is its tab's ×, asking first); its crumbs start with All projects only when it was opened from there; a board shown starts the way back again; opened from All
 // projects, back there in the end; a page gone since is passed over. Bots and runs are seeded (review-runs.json); its tasks
 // have no commits of their own, so nothing's reviewed meanwhile. Driven through the built app, hidden, --mock-ai.
 // Usage: node e2e/back.js
@@ -86,12 +86,12 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
     }
     return got;
   };
-  /** What shows: a board (its title), a bot's page (its name and tab), or a task's (its title, tab and the run it shows); and Back's tooltip. */
+  /** What shows: a board (its title), a bot's page (its name and tab), or a task's (its title, tab and the run it shows); and its crumbs. */
   const where = () =>
     page.evaluate(() => {
       const seen = (selector) => [...document.querySelectorAll(selector)].find((el) => el.checkVisibility());
       const text = (selector) => seen(selector)?.textContent ?? null;
-      const back = seen(".main-header .bar-back")?.getAttribute("aria-label") ?? null;
+      const back = [...document.querySelectorAll(".page-title .crumb")].filter((el) => el.checkVisibility()).map((el) => el.textContent).join(" › ");
       if (seen(".bot-page")) return { at: `bot ${text(".bot-page .page-title .bar-title")} / ${text(".bot-page .main-tab-item.selected .label")}`, back };
       if (seen(".kanban .board-title")) return { at: `board ${text(".kanban .board-title")}`, back };
       return { at: `task ${text(".page-title .bar-title")} / ${text(".main-header .main-tab-item.selected .label")}`, back };
@@ -105,7 +105,11 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
     }, ms);
     return { ok: !!ok, ...last };
   };
-  const back = () => page.locator(".main-header .bar-back").locator("visible=true").click();
+  // Back, with no button for it: ⌘← with nothing focused (backKeys.ts).
+  const back = async () => {
+    await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+    await page.keyboard.press("Meta+ArrowLeft");
+  };
   const command = (name) => app.evaluate(({ BrowserWindow }, name) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send("app:command", name, false)), name);
   const openBoard = async () => {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
@@ -127,8 +131,8 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
     return shows(RUN);
   };
 
-  // ---- a file a run names, from its bot's Runs: its task's page; Back names the bot and goes back to its page, on Runs;
-  // Back from there, as a page its board opened, to its board
+  // ---- a file a run names, from its bot's Runs: its task's page (demo › its title); back goes to the bot's page, on Runs;
+  // back from there, as a page its board opened, to its board
   await openBoard();
   await openRuns();
   const atRun = await openRun();
@@ -137,13 +141,13 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   await back();
   const atBoard = await shows("board demo");
   check(
-    atRun.ok && atRun.back === "Back to Tests" && atBot.ok && atBot.back === "Back to demo" && atBoard.ok,
-    "a file a run names, from its bot's Runs: its task's page, Back to Tests: the bot's page, on Runs; then Back to demo: its board",
+    atRun.ok && atRun.back === "demo" && atBot.ok && atBot.back === "demo" && atBoard.ok,
+    "a file a run names, from its bot's Runs: its task's page (demo › its title), ⌘← to the bot's page, on Runs; then ⌘← to its board",
     { atRun, atBot, atBoard },
   );
 
   // ---- the task's page changed meanwhile changes nothing: the file beside it closed, its Swarm Manager's tab picked, then
-  // Back: still the bot's page
+  // back: still the bot's page
   await openRuns();
   await openRun();
   await page.locator('button[aria-label="Side panel"]').first().click();
@@ -154,13 +158,13 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   await back();
   const afterTabs = await shows(BOT_RUNS);
   check(
-    list.ok && list.back === "Back to Tests" && manager.ok && manager.back === "Back to Tests" && afterTabs.ok,
-    "its page changed meanwhile (the file beside it closed, Swarm Manager picked): Back still names the bot, and goes back to its page, on Runs",
+    list.ok && manager.ok && afterTabs.ok,
+    "its page changed meanwhile (the file beside it closed, Swarm Manager picked): ⌘← still goes back to the bot's page, on Runs",
     { list, manager, afterTabs },
   );
 
   // ---- ⌘W, its tab's × (asking first: Escape, nothing closed, the page as it was); ⌘← in its input box with nothing in it:
-  // back as Back goes
+  // back as ⌘← goes with nothing focused
   await openRun();
   await command("close-tab");
   const asked = await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null);
@@ -175,12 +179,12 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   const viaKeys = await shows(BOT_RUNS);
   check(
     asked === "Close Swarm Manager?" && stayed.ok && viaKeys.ok,
-    "⌘W is its tab's ×, asking first (Escape: nothing closed, the page as it was); ⌘← with its input box empty goes back as Back does: the bot's page, on Runs",
+    "⌘W is its tab's ×, asking first (Escape: nothing closed, the page as it was); ⌘← with its input box empty goes back too: the bot's page, on Runs",
     { asked, stayed, viaKeys },
   );
 
-  // ---- a board shown starts the way back again: the run's page, its project's name (its board), the task from there: Back
-  // names the board and goes there
+  // ---- a board shown starts the way back again: the run's page, its project's name (its board), the task from there: back
+  // goes to the board
   await openRun();
   await page.locator(".page-title .crumb").locator("visible=true").click();
   const crumbBoard = await shows("board demo");
@@ -189,12 +193,13 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   await back();
   const boardAgain = await shows("board demo");
   check(
-    crumbBoard.ok && fromBoard.ok && fromBoard.back === "Back to demo" && boardAgain.ok,
-    "a board shown starts the way back again: the task opened from its board after a run's page goes back to the board (Back to demo)",
+    crumbBoard.ok && fromBoard.ok && fromBoard.back === "demo" && boardAgain.ok,
+    "a board shown starts the way back again: the task opened from its board after a run's page (demo › its title) goes back to the board",
     { crumbBoard, fromBoard, boardAgain },
   );
 
-  // ---- from All projects: the bot's page from its board there, a run; Back to the bot, then Back to All projects
+  // ---- from All projects: the bot's page from its board there, a run (All projects › demo › its title); back to the bot,
+  // then back to All projects
   await page.locator(".sidebar-head-label").click();
   await shows("board All projects");
   await openRuns();
@@ -204,13 +209,13 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   await back();
   const allBoard = await shows("board All projects");
   check(
-    allRun.ok && allRun.back === "Back to Tests" && allBot.ok && allBot.back === "Back to All projects" && allBoard.ok,
-    "opened from All projects: a run's Back goes to its bot's page, and its Back to All projects",
+    allRun.ok && allRun.back === "All projects › demo" && allBot.ok && allBot.back === "All projects › demo" && allBoard.ok,
+    "opened from All projects: its crumbs All projects › demo; a run's ⌘← goes to its bot's page, and its ⌘← to All projects",
     { allRun, allBot, allBoard },
   );
 
-  // ---- a page gone since is passed over: the bot removed (its project's settings) while its run's page shows: Back names
-  // the board, and goes there
+  // ---- a page gone since is passed over: the bot removed (its project's settings) while its run's page shows: back goes to
+  // the board
   await openBoard();
   await openRuns();
   await openRun();
@@ -219,13 +224,11 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   await page.locator('.project-settings-modal button[aria-label="Remove Tests"]').click();
   await page.keyboard.press("Escape");
   await page.locator(".project-settings-modal").waitFor({ state: "detached" });
-  const gone = await until(async () => {
-    const now = await where();
-    return now.back === "Back to demo" ? now : null;
-  }, 5000);
+  await sleep(500);
+  const gone = await where();
   await back();
   const goneBack = await shows("board demo");
-  check(!!gone && gone.at === RUN && goneBack.ok, "its bot removed while a run's page shows: Back passes over its page, naming the board (Back to demo), and goes there", { gone, goneBack });
+  check(!!gone && gone.at === RUN && goneBack.ok, "its bot removed while a run's page shows: ⌘← passes over its page and goes to the board", { gone, goneBack });
 
   check(logs.length === 0, "no errors", logs);
   await app.close();

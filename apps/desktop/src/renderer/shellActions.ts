@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { isSideChat, SKILL_FROM, type AgentThread, type AppCommand, type Attachment, type BrowserState, type Project, type RepoReviewer, type SkillId, type Thread } from "../shared/types";
 import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
+import { useBackKeys } from "./backKeys";
 import { showSaved } from "./chat";
 import { textDataUrl } from "./attachments";
 import { makeTask } from "./boxTasks";
@@ -427,6 +428,8 @@ export function useShellActions(s: Shell) {
   // made): clicked again, the link brings that tab to the front, as a browser goes to a page that's open.
   const [linkTabs] = useState(() => new Map<string, { id: string | null }>());
   const actions = useStableCallbacks({ ...projectActions(s), ...taskActions(s), ...besideActions(s, linkTabs), ...boxActions(s), closeBrowser: (id: string) => withoutBrowser(s, id), closeManager: () => closeManager(s) });
+  // ⌘← and ⌘→: back and forward, wherever the keys aren't a field's or a menu's.
+  useBackKeys(s);
   const sideActions = useStableCallbacks({
     /** A tab of the column's, picked: in front; a side chat's, its input box ready to type in. */
     show: (key: string) => {

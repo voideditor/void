@@ -148,6 +148,11 @@ export function TabItem({ value, label, icon, selected, onPick, onClose, lines, 
   // Its branch's lines, once it has some: no zero said (+4 alone, −3 alone).
   const counts = lines && lines.added + lines.removed > 0 ? lines : null;
   const fitted = useFitted(counts);
+  const close = onClose && (
+    <button type="button" className="main-tab-close" aria-label={`Close ${label}`} onClick={onClose}>
+      <X size={12} />
+    </button>
+  );
   // Clicked anywhere but its ×, the tab's picked, as its words are.
   const pick = (e: MouseEvent) => {
     if (!(e.target instanceof Element && e.target.closest(".main-tab-close"))) onPick();
@@ -158,16 +163,17 @@ export function TabItem({ value, label, icon, selected, onPick, onClose, lines, 
         {icon}
         <span className="label">{label}</span>
       </Tabs.Trigger>
-      {(onClose || lines) && (
+      {/* Its lines, once it has some, in an end of their own, its × over them; with none, its × over the tab's end. */}
+      {counts ? (
         <span className="main-tab-end" role="presentation" onClick={pick}>
-          {counts && (
-            <span ref={fitted} className="main-tab-lines" role="img" aria-label={`${counts.added} lines added, ${counts.removed} removed`}>
-              {counts.added > 0 && <span className="added">+{few(counts.added)}</span>}
-              {counts.removed > 0 && <span className="removed">−{few(counts.removed)}</span>}
-            </span>
-          )}
-          {onClose && <button type="button" className="main-tab-close" aria-label={`Close ${label}`} onClick={onClose}><X size={12} /></button>}
+          <span ref={fitted} className="main-tab-lines" role="img" aria-label={`${counts.added} lines added, ${counts.removed} removed`}>
+            {counts.added > 0 && <span className="added">+{few(counts.added)}</span>}
+            {counts.removed > 0 && <span className="removed">−{few(counts.removed)}</span>}
+          </span>
+          {close}
         </span>
+      ) : (
+        close
       )}
     </div>
   );

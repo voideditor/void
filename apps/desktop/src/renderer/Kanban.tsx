@@ -2,7 +2,7 @@ import { useQueries } from "@tanstack/react-query";
 import clsx from "clsx";
 import { LayoutList } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { taskStatus } from "../shared/kanban";
 import { type AppState, type Project, type RemoteTask, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
@@ -94,6 +94,15 @@ function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[], stat
     return { kind: "local", chat, worktreePath, repeats: null, at: chat.archivedAt ?? chat.updatedAt, since: chat.startedAt ?? chat.createdAt, status: "backlog", group: "archived", key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, place: placeOf(chat.projectId), unread: false, history: [] };
   });
   return [...local, ...remote, ...archived].sort(byOrder);
+}
+
+/** The groups of a project's open tasks, as its board has them top to bottom (Done and Archived, folded there, left out). */
+const OPEN: GroupId[] = ["in_progress", "todo", "backlog", "recurring"];
+
+/** A project's open tasks, its own (not its team's), as its board lists them, group by group: the sidebar's, under its row. */
+export function openTasksOf(state: AppState, project: Project): { id: string; title: string }[] {
+  const rows = rowsOf(state, "project", [project], {});
+  return OPEN.flatMap((group) => rows.flatMap((r) => (r.kind === "local" && r.group === group ? [{ id: r.chat.id, title: r.title }] : [])));
 }
 
 /**
@@ -276,7 +285,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions, condensed =
   const incognito = useIncognito(justMeFor ?? undefined);
   const rows = useMemo(() => rowsOf(state, scope.kind, projects, statuses), [state, scope.kind, projects, statuses]);
   const order = useBoardOrder(rows);
-  const { root, shown } = useShown(current, rows, folded, (id) => setFolded((was) => new Set([...was].filter((g) => g !== id))));
+  const { root, board, shown } = useShown(current, rows, folded, (id) => setFolded((was) => new Set([...was].filter((g) => g !== id))));
   const people = peopleOf(state, rows);
   const groups = GROUPS.map(([id, label]) => ({ id, label, rows: rows.filter((r) => r.group === id && (!person || r.person === person)) })).filter((g) => g.rows.length > 0);
   const fold = (id: GroupId | "bots") => () => setFolded((was) => new Set(was.has(id) ? [...was].filter((g) => g !== id) : [...was, id]));
@@ -303,6 +312,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions, condensed =
                 folded={folded.has(id)}
                 order={order}
                 renaming={renaming}
+                layer={board}
                 row={(row: Row, drag?: Drag) => (
                   <TaskRow
                     key={row.key}
@@ -344,10 +354,11 @@ const statusesOf = (all: { data?: Statuses | undefined }[]): Statuses => Object.
 
 /**
  * The row of the task a board's beside (the board panel's, `current`), if it's on it: its group opened if it was folded,
- * and scrolled to as the board comes or the task changes, as little as brings it in view. Its key, to mark it.
+ * and scrolled to as the board comes or the task changes, as little as brings it in view. Its key, to mark it; the board's
+ * element (`board`, once it's there: `root` sets it), where it's scrolled in and where a drag's copy goes.
  */
-function useShown(current: string | null, rows: Row[], folded: ReadonlySet<GroupId | "bots">, unfold: (id: GroupId) => void): { root: RefObject<HTMLDivElement | null>; shown: string | null } {
-  const root = useRef<HTMLDivElement>(null);
+function useShown(current: string | null, rows: Row[], folded: ReadonlySet<GroupId | "bots">, unfold: (id: GroupId) => void): { root: (board: HTMLDivElement | null) => void; board: HTMLDivElement | null; shown: string | null } {
+  const [board, root] = useState<HTMLDivElement | null>(null);
   const row = current ? rows.find((r) => r.kind !== "remote" && r.chat.id === current) : undefined;
   const [seen, setSeen] = useState<string | null>(null);
   if (row && seen !== row.key) {
@@ -356,9 +367,9 @@ function useShown(current: string | null, rows: Row[], folded: ReadonlySet<Group
   }
   const key = row?.key ?? null;
   useLayoutEffect(() => {
-    if (key) root.current?.querySelector(".task-row[data-current]")?.scrollIntoView({ block: "nearest" });
-  }, [key]);
-  return { root, shown: key };
+    if (key) board?.querySelector(".task-row[data-current]")?.scrollIntoView({ block: "nearest" });
+  }, [key, board]);
+  return { root, board, shown: key };
 }
 
 /** Who made its tasks, you first: the filter's faces. */

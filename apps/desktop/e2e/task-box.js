@@ -477,22 +477,46 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.keyboard.press("Escape");
   const gone = await until(async () => !(await row("Check the logs").getAttribute("data-every")) && (await shown()).includes("Check the logs") && (await row("Check the logs").evaluate((r) => r.closest(".kanban-group").dataset.group)) !== "recurring", 5000);
   check(!!none && !!gone && !!flashed, "Repeats › Never, saved: no longer asked again; a task as any, out of Recurring among the others, its row flashing where it went", { left: recurring(), flashed });
-  // A task that doesn't repeat (this one, out of Recurring): its Repeats has Never picked; Weekly picked, it repeats again,
-  // back in Recurring, on today at now's time: asked its words a week from now (not now: it's run).
-  await row("Check the logs").click({ button: "right" });
-  const its2 = await menu();
-  await page.getByRole("menuitem", { name: "Repeats" }).hover();
-  await panel.waitFor();
-  const neverPicked = (await fieldsOf()).every === "Never";
+  // A task that doesn't repeat (this one, out of Recurring): its Repeats opens on Daily picked, as if just clicked (its
+  // fields at now's time, when it's next asked, and Save), nothing changed till Save: Escape leaves it as it was. Weekly
+  // picked and saved, it repeats again, back in Recurring, on today at now's time: asked its words a week from now (not now:
+  // it's run).
+  const repeatsOf = async () => {
+    await row("Check the logs").click({ button: "right" });
+    const entries = await menu();
+    await page.getByRole("menuitem", { name: "Repeats" }).hover();
+    await panel.waitFor();
+    return entries;
+  };
+  await repeatsOf();
+  const opensOn = {
+    ...(await fieldsOf()),
+    lines: await panel.locator(".schedule-line > .schedule-word:first-child").allInnerTexts(),
+    next: await panel.locator(".schedule-next").innerText(),
+    save: await page.locator(".menu .menu-button", { hasText: "Save" }).count(),
+  };
+  // Its time now's (or the minute before, if it ticked over since it opened).
+  const minuteOf = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+  const nowMinute = new Date().getHours() * 60 + new Date().getMinutes();
+  const atNow = /^\d\d:\d\d$/.test(opensOn.at ?? "") && [0, 1].includes((nowMinute - minuteOf(opensOn.at) + 1440) % 1440);
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "detached" });
+  if (await page.locator(".menu").count()) await page.keyboard.press("Escape");
+  await until(async () => (await page.locator(".menu").count()) === 0, 3000);
+  await sleep(300);
+  const leftAsItWas = recurring().length === 0 && !(await row("Check the logs").getAttribute("data-every"));
+  const its2 = await repeatsOf();
   await into(panel.locator(".schedule-option", { hasText: "Weekly" }));
   await into(page.locator(".menu .menu-button", { hasText: "Save" }));
   const repeatsAgain = await until(() => recurring().length === 1 && recurring()[0], 5000);
   await page.keyboard.press("Escape");
   const back = await until(async () => (await row("Check the logs").getAttribute("data-every")) === "week" && (await row("Check the logs").evaluate((r) => r.closest(".kanban-group").dataset.group)) === "recurring", 5000);
   check(
-    its2.slice(0, 3).join(",") === "Priority,Status,Repeats" && neverPicked && !!back && repeatsAgain?.every === "week" && same(repeatsAgain.days, [today]) && repeatsAgain.nextAt > Date.now() + 6 * 86_400_000 && titled("Check the logs")?.recurringId === repeatsAgain.id,
-    "a task that doesn't repeat: Repeats in its menu, Never picked; Weekly picked, it repeats again, back in Recurring, today's day at now's time, asked again a week from now",
-    { its2, neverPicked, repeatsAgain },
+    its2.slice(0, 3).join(",") === "Priority,Status,Repeats" &&
+      opensOn.every === "Daily" && same(opensOn.lines, ["Every", "At"]) && atNow && /^Next: (Today|Tomorrow) at /.test(opensOn.next) && opensOn.save === 1 && leftAsItWas &&
+      !!back && repeatsAgain?.every === "week" && same(repeatsAgain.days, [today]) && repeatsAgain.nextAt > Date.now() + 6 * 86_400_000 && titled("Check the logs")?.recurringId === repeatsAgain.id,
+    "a task that doesn't repeat: Repeats in its menu opens on Daily picked, as if just clicked (its fields at now's time, when it's next asked, Save); Escape leaves it as it was; Weekly picked and saved, it repeats again, back in Recurring, today's day at now's time, asked again a week from now",
+    { its2, opensOn, atNow, leftAsItWas, repeatsAgain },
   );
   // Back as it was for what follows: not repeating.
   if (repeatsAgain) await page.evaluate((id) => window.api.deleteRecurring(id), repeatsAgain.id);

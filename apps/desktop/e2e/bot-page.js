@@ -1,8 +1,8 @@
 // A bot's page (docs/design.md, A bot): a bot's row on its board opens it, as a task's row opens a task's: its project ›
-// its name; Back first in the bar under it, then Instructions (picked as it opens: what it checks, as a chat: its words as
+// its name; in the bar under it (no Back), Instructions (picked as it opens: what it checks, as a chat: its words as
 // the user's message, edited in place and saved, and under it, as a reply's, what becomes of them) and Runs
 // (History's icon: the tasks it reviewed, newest first, each its verdict, task, commit and when; clicked, that task's Past
-// Reviews on that run; none, "No runs yet"). Back, ⌘W and the project's name go back to the board it came from (All
+// Reviews on that run; none, "No runs yet"). ⌘←, ⌘W and the project's name go back to the board it came from (All
 // projects too), ⌘→ forward to it again; the sidebar keeps its project picked out. A bot made in the box opens its page;
 // removed in its project's settings while it shows, its board shows. Bots and runs are seeded (review-runs.json); its
 // tasks have no commits of their own, so nothing's reviewed meanwhile. Driven through the built app, hidden, --mock-ai.
@@ -117,14 +117,19 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     await page.locator(".bot-page .page-title .bar-title", { hasText: name }).waitFor({ timeout: 5000 });
   };
   const tab = (label) => page.locator(".bot-page .main-header .main-tab", { hasText: label });
-  /** Where the page's bars' pieces are: its project's name, its title, Back and its first tab (to line up with a task's). */
+  /** Back, with no button for it: ⌘← with nothing focused (backKeys.ts). */
+  const goBack = async () => {
+    await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+    await page.keyboard.press("Meta+ArrowLeft");
+  };
+  /** Where the page's bars' pieces are: its project's name, its title and its first tab (to line up with a task's). */
   const bars = () =>
     page.evaluate(() => {
       const box = (selector) => {
         const r = document.querySelector(selector)?.getBoundingClientRect();
         return r ? [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] : null;
       };
-      return { title: box(".page-title"), crumb: box(".page-title .crumb"), name: box(".page-title .bar-title")?.slice(0, 2), robot: box(".page-title .bot-icon")?.slice(0, 1) ?? null, tabs: box(".main-header"), back: box(".main-header .bar-back"), first: box(".main-header .main-tab-item")?.slice(0, 2) };
+      return { title: box(".page-title"), crumb: box(".page-title .crumb"), name: box(".page-title .bar-title")?.slice(0, 2), robot: box(".page-title .bot-icon")?.slice(0, 1) ?? null, tabs: box(".main-header"), first: box(".main-header .main-tab-item")?.slice(0, 2) };
     });
   const pickedOut = () => page.locator(".tree .row.selected .row-main .label").allInnerTexts();
   /** Its Instructions as they show: the user's message's words, what's in its column (the message, the reply under it), the reply's words. */
@@ -136,7 +141,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     });
   const SAID = "A new instance of this agent will run automatically when you submit changes for review.";
 
-  // ---- a bot clicked on its board: its page, not its project's settings. Its project › its name; Back, then its tabs,
+  // ---- a bot clicked on its board: its page, not its project's settings. Its project › its name; no Back, its tabs,
   // Instructions (picked) and Runs (History's icon); what it checks, as typed; its project still picked out in the sidebar
   await openBoard();
   const names = await page.locator(".kanban .bot-row").evaluateAll((all) => all.map((r) => r.dataset.bot));
@@ -173,8 +178,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       crumb: bot.querySelector(".page-title .crumb")?.textContent ?? null,
       title: bot.querySelector(".page-title .bar-title")?.textContent ?? null,
       facts: bot.querySelectorAll(".page-title .task-facts, .page-title .pill").length,
-      back: bot.querySelector(".main-header .bar-back")?.getAttribute("aria-label") ?? null,
-      backFirst: bot.querySelector(".main-header")?.firstElementChild?.matches(".bar-back") ?? false,
+      backs: bot.querySelectorAll(".main-header .bar-back").length,
       tabs: tabs.map((t) => t.querySelector(".label")?.textContent),
       icons: tabs.map((t) => [...t.querySelectorAll("svg")].map((s) => [...s.classList].find((c) => c.startsWith("lucide-")) ?? null)),
       picked: bot.querySelector(".main-header .main-tab-item.selected .label")?.textContent ?? null,
@@ -185,8 +189,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   });
   check(
     // History's icon, lucide's RotateCcwClock now (History its old name).
-    same(opened, { crumb: "demo", title: "Tests", facts: 0, back: "Back to demo", backFirst: true, tabs: ["Instructions", "Runs"], icons: [[], []], picked: "Instructions", adds: 0, settings: 0, composer: 0 }),
-    "a bot clicked: its page (not its project's settings): demo › Tests, Back first, then Instructions (picked) and Runs (History); no text box",
+    same(opened, { crumb: "demo", title: "Tests", facts: 0, backs: 0, tabs: ["Instructions", "Runs"], icons: [[], []], picked: "Instructions", adds: 0, settings: 0, composer: 0 }),
+    "a bot clicked: its page (not its project's settings): demo › Tests, no Back, Instructions (picked) and Runs (History); no text box",
     opened,
   );
   check(same(await pickedOut(), ["demo"]), "its project picked out in the sidebar, as a task's page has it", await pickedOut());
@@ -277,7 +281,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   check(same(await pickedOut(), ["demo"]), "its project still picked out in the sidebar", await pickedOut());
 
   // ---- a column at the page's right, as a task's side column is beside its chat: under the title bar, its tab bar level
-  // with the page's (Back and the tabs over the list alone), the split's handle between, down to the page's foot
+  // with the page's (the tabs over the list alone), the split's handle between, down to the page's foot
   const placed = await page.evaluate(() => {
     const box = (selector) => document.querySelector(selector).getBoundingClientRect();
     const [title, tabs, side, sideTabs, list, whole] = [".bot-page .page-title", ".bot-page .main-header", ".bot-page .bot-transcript", ".bot-page .bot-transcript .side-tabs", ".bot-page .running-page", ".bot-page"].map(box);
@@ -285,7 +289,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   });
   check(
     same(placed, { under: 0, level: [0, 0], beside: 1, list: 1, foot: 0 }),
-    "its Transcript a column at the page's right, as a task's side column is: under the title bar, its tab bar level with the page's (Back and the tabs over the list alone), the split's handle between, down to the page's foot",
+    "its Transcript a column at the page's right, as a task's side column is: under the title bar, its tab bar level with the page's (the tabs over the list alone), the split's handle between, down to the page's foot",
     placed,
   );
 
@@ -305,7 +309,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const stillPicked = await page.locator(".bot-page .running-card.selected").evaluateAll((all) => all.map((c) => c.dataset.running));
   check(kept && same(stillPicked, ["run:run-totals"]), "it stays as the tabs change: Instructions beside it, and back on Runs its card still picked out", { kept, stillPicked });
 
-  // ---- Go to: the task's page, its column on its Running tab, open on the run; Back, the bot's page, the Transcript as it was
+  // ---- Go to: the task's page, its column on its Running tab, open on the run; ⌘←, the bot's page, the Transcript as it was
   await page.locator(".bot-page .bot-transcript .go-to").click();
   await page.locator('[data-pane="side"] .running-item .run-view .message').first().waitFor({ timeout: 5000 });
   const went = await page.evaluate(() => ({
@@ -315,20 +319,20 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     said: document.querySelector('[data-pane="side"] .running-item .run-view .message')?.textContent?.includes("Review commit f0e1d2c") ?? false,
   }));
   check(same(went, { page: "Fix the totals", tab: "Running", run: "Tests", said: true }), "Go to: the task's page, its column on its Running tab, open on the run (its review chat)", went);
-  await page.locator(".main-header .bar-back").locator("visible=true").click();
+  await goBack();
   await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor({ timeout: 5000 });
   const returned = await page.evaluate(() => ({ page: document.querySelector(".bot-page .page-title .bar-title")?.textContent ?? null, picked: [...document.querySelectorAll(".bot-page .running-card.selected")].map((c) => c.dataset.running) }));
-  check(same(returned, { page: "Tests", picked: ["run:run-totals"] }), "Back: the bot's page, on Runs, the run's Transcript open as it was, its card picked out", returned);
+  check(same(returned, { page: "Tests", picked: ["run:run-totals"] }), "⌘←: the bot's page, on Runs, the run's Transcript open as it was, its card picked out", returned);
 
   await page.locator(".bot-page .bot-transcript .side-tab").hover();
   await page.locator('.bot-page .bot-transcript button[aria-label="Close Transcript"]').click();
   const again = await until(async () => (await page.locator(".bot-page .bot-transcript").count()) === 0 && (await page.locator(pastCards).count()) === 2 && (await page.locator(".bot-page .running-card.selected").count()) === 0, 3000);
   check(!!again, "its ×: the Transcript closed, the list as it was, nothing picked out");
 
-  // ---- its bars as a task's: its project's name, Back and its first tab where a task's are, its robot where a task's title
+  // ---- its bars as a task's: its project's name and its first tab where a task's are, its robot where a task's title
   // starts and its name after it (a task's page, from its board, with no column beside it, as the bot's page has none; its
   // header from its own left, the board panel aside)
-  await page.locator(".bot-page .main-header .bar-back").click();
+  await goBack();
   await boardShown("demo");
   await page.locator('.kanban .task-row[data-title="Fix the totals"]').click();
   await page.locator(".page-title .crumb").waitFor({ timeout: 5000 });
@@ -342,10 +346,10 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const { name: botName, robot, ...botRest } = botBars;
   const { name: taskName, robot: _none, ...taskRest } = taskBars;
   // The header's parts from its left, its width aside (a task's is its chat's, the board panel beside it).
-  const inHeader = ({ tabs, back, first, ...rest }) => ({ ...rest, tabs: tabs && [tabs[1], tabs[3]], back: back && tabs && [back[0] - tabs[0], ...back.slice(1)], first: first && tabs && [first[0] - tabs[0], first[1]] });
+  const inHeader = ({ tabs, first, ...rest }) => ({ ...rest, tabs: tabs && [tabs[1], tabs[3]], first: first && tabs && [first[0] - tabs[0], first[1]] });
   check(
     same(inHeader(botRest), inHeader(taskRest)) && robot?.[0] === taskName?.[0] && botName?.[0] === (taskName?.[0] ?? 0) + 20 && _none === null,
-    "its bars as a task's: its project's name, Back and its first tab where a task's are, its robot where a task's title starts and its name after it",
+    "its bars as a task's: its project's name and its first tab where a task's are, its robot where a task's title starts and its name after it",
     { botBars, taskBars },
   );
   await openBoard();
@@ -358,9 +362,9 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const empty = await until(() => page.locator(".bot-page .empty-state").textContent().catch(() => null), 3000);
   check(empty === "No runs yet" && (await page.locator(".bot-page .running-card").count()) === 0, "a bot with no runs: “No runs yet”, in its middle (Empty)", empty);
 
-  // ---- Back, ⌘W and its project's name: its board. From All projects, Back goes back there (“Back to All projects”),
-  // and ⌘→ in the board's box, empty, goes forward to the page Back left, on the tab it had
-  await page.locator(".bot-page .main-header .bar-back").click();
+  // ---- ⌘←, ⌘W and its project's name: its board. From All projects, All projects › demo › its name: ⌘← goes back there,
+  // and ⌘→ in the board's box, empty, goes forward to the page it left, on the tab it had; All projects goes there too
+  await goBack();
   const viaBack = await boardShown("demo");
   await openBot("Tests");
   // ⌘W's command, as its shortcut sends it (the main process takes the keys before the page).
@@ -379,15 +383,17 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.locator('.kanban .bot-row[data-bot="Tests"]').click();
   await page.locator(".bot-page .page-title .bar-title", { hasText: "Tests" }).waitFor({ timeout: 5000 });
   await tab("Runs").click();
-  const allBack = await page.locator(".bot-page .main-header .bar-back").getAttribute("aria-label");
-  await page.locator(".bot-page .main-header .bar-back").click();
+  const allCrumbs = await page.locator(".bot-page .page-title .crumb").allInnerTexts();
+  await goBack();
   const viaAll = await boardShown("All projects");
   await page.locator(".kanban .composer textarea").press("Meta+ArrowRight");
   const forward = await until(async () => (await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent().catch(() => null)) === "Runs", 3000);
+  await page.locator(".bot-page .page-title .crumb", { hasText: "All projects" }).click();
+  const viaAllCrumb = await boardShown("All projects");
   check(
-    !!viaBack && !!viaClose && !!viaName && !!viaNext && allBack === "Back to All projects" && !!viaAll && !!forward,
-    "Back, ⌘W and its project's name go back to its board (⌃Tab stays on its page); opened from All projects, Back goes back there; ⌘→ (the box empty) forward to it, on Runs",
-    { viaBack, viaClose, viaName, viaNext, allBack, viaAll, forward },
+    !!viaBack && !!viaClose && !!viaName && !!viaNext && same(allCrumbs, ["All projects", "demo"]) && !!viaAll && !!forward && !!viaAllCrumb,
+    "⌘←, ⌘W and its project's name go back to its board (⌃Tab stays on its page); opened from All projects, All projects › demo › its name, ⌘← back there; ⌘→ (the box empty) forward to it, on Runs; All projects there too",
+    { viaBack, viaClose, viaName, viaNext, allCrumbs, viaAll, forward, viaAllCrumb },
   );
 
   // ---- a bot made in the box (its Makes, PR reviewer): its page once it's made, its first line its name, every line kept
@@ -409,11 +415,11 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const made = reviewers().find((r) => r.name === "Check the copy reads well");
   const madePage = await page.evaluate(() => ({
     picked: document.querySelector(".bot-page .main-header .main-tab-item.selected .label")?.textContent ?? null,
-    back: document.querySelector(".bot-page .main-header .bar-back")?.getAttribute("aria-label") ?? null,
+    crumbs: [...document.querySelectorAll(".bot-page .page-title .crumb")].map((c) => c.textContent),
   }));
   const madeChat = await chatOf();
   check(
-    !!madeShown && made?.projectId === "p-demo" && made.runs.kind === "local" && made.instructions === "Check the copy reads well\nNo jargon." && same(madePage, { picked: "Instructions", back: "Back to demo" }) && madeChat?.message === "Check the copy reads well\nNo jargon.",
+    !!madeShown && made?.projectId === "p-demo" && made.runs.kind === "local" && made.instructions === "Check the copy reads well\nNo jargon." && same(madePage, { picked: "Instructions", crumbs: ["demo"] }) && madeChat?.message === "Check the copy reads well\nNo jargon.",
     "a PR reviewer made in the box: its page once it's made, on Instructions (its first line its name; what was typed, every line, saved as typed, its message)",
     { madeShown, made, madePage, madeChat },
   );

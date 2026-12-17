@@ -286,7 +286,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.keyboard.press("Escape");
   check((await page.locator(".kanban .task-row[data-selected]").count()) === 0, "Esc lets them go");
 
-  // ---- four picked and dragged: over the board (not in it), the one held, then two more, "+1 more"; all four dimmed in the
+  // ---- four picked and dragged: over the board's scroll (not in it), the one held, then two more, "+1 more"; all four dimmed in the
   // list as it goes; Esc, before it's let go, puts it back
   for (const title of ["Plan the beta", "Write the FAQ"]) {
     await page.fill(box, title);
@@ -307,7 +307,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     const s = document.querySelector(".drag-stack");
     const card = s?.querySelector(".drag-stack-card");
     const look = card && getComputedStyle(card);
-    return s && { titles: [...s.querySelectorAll(".task-row")].map((r) => r.dataset.title), count: s.querySelector(".drag-count")?.textContent ?? null, inBoard: !!s.closest(".kanban"), lifted: look && { bg: look.backgroundColor, image: look.backgroundImage, shadow: look.boxShadow } };
+    return s && { titles: [...s.querySelectorAll(".task-row")].map((r) => r.dataset.title), count: s.querySelector(".drag-count")?.textContent ?? null, inScroll: !!s.closest(".kanban-scroll"), lifted: look && { bg: look.backgroundColor, image: look.backgroundImage, shadow: look.boxShadow } };
   });
   const listed = await backlog();
   const dimmed = await page.locator(".kanban .task-drag.moving > .task-row").evaluateAll((rows) => rows.map((r) => r.dataset.title));
@@ -323,8 +323,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.mouse.up();
   await sleep(300);
   check(
-    !!stack && JSON.stringify(stack.titles) === JSON.stringify([held]) && stack.count === "4" && !stack.inBoard && !!stack.lifted && stack.lifted.image === "none" && stack.lifted.bg !== "rgba(0, 0, 0, 0)" && stack.lifted.shadow !== "none" && !/ 0px 0px 0px 1px/.test(stack.lifted.shadow) && JSON.stringify(listed) === JSON.stringify([held, five[4]]) && JSON.stringify(dimmed) === JSON.stringify([held]) && spot.visibility === "hidden" && spot.height >= 36 && headingLook === restLook,
-    "four picked and dragged: over the board its row alone, 4 on it, lifted (its surface, a shadow, no outline, no gray); the other three fold into it, out of the list (only the rest make way); where it'll land, its room kept with nothing in it; no heading pointed at meanwhile",
+    !!stack && JSON.stringify(stack.titles) === JSON.stringify([held]) && stack.count === "4" && !stack.inScroll && !!stack.lifted && stack.lifted.image === "none" && stack.lifted.bg !== "rgba(0, 0, 0, 0)" && stack.lifted.shadow !== "none" && !/ 0px 0px 0px 1px/.test(stack.lifted.shadow) && JSON.stringify(listed) === JSON.stringify([held, five[4]]) && JSON.stringify(dimmed) === JSON.stringify([held]) && spot.visibility === "hidden" && spot.height >= 36 && headingLook === restLook,
+    "four picked and dragged: over the board's scroll its row alone, 4 on it, lifted (its surface, a shadow, no outline, no gray); the other three fold into it, out of the list (only the rest make way); where it'll land, its room kept with nothing in it; no heading pointed at meanwhile",
     { stack, listed, dimmed, spot, headingLook, restLook, five },
   );
   check(JSON.stringify(await backlog()) === JSON.stringify(five) && (await page.locator(".drag-stack").count()) === 0, "Esc while dragging: nothing moved, the stack gone", await backlog());
@@ -358,13 +358,9 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     "and opens it: its project › its title, Swarm Manager (shown), +",
     { tabs: await tabs(), shown: await shownTab() },
   );
-  // Back, at the very left of the bar under its title bar, its tooltip naming its board.
-  const back = await page.evaluate(() => {
-    const bar = document.querySelector(".main-header");
-    const first = bar?.firstElementChild;
-    return { first: first?.getAttribute("aria-label") ?? null, isBack: !!first?.matches(".bar-back"), crumb: document.querySelector(".page-title .crumb")?.textContent ?? null };
-  });
-  check(back.isBack && back.first === "Back to demo" && back.crumb === "demo", "Back first in the bar under its title bar (Back to demo), its project's name over its title too", back);
+  // No Back under its title bar: its crumbs go back (opened from its own board, its project's name alone, no All projects).
+  const back = await page.evaluate(() => ({ backs: document.querySelectorAll(".main-header .bar-back").length, crumbs: [...document.querySelectorAll(".page-title .crumb")].map((c) => c.textContent) }));
+  check(back.backs === 0 && JSON.stringify(back.crumbs) === JSON.stringify(["demo"]), "no Back under its title bar; its project's name over its title (no All projects: opened from its own board)", back);
   // Its place was set as it was made: its own box has none to switch it.
   await page.locator(".thread-composer textarea").waitFor({ timeout: 5000 }).catch(() => {});
   const taskPlace = { box: await page.locator(".thread-composer").count(), places: await page.locator(".thread-composer .composer-eye").count() };
@@ -385,6 +381,34 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     JSON.stringify(await side()) === JSON.stringify({ shown: false, tabs: 0, pressed: "false" }) && JSON.stringify(await board()) === JSON.stringify({ shown: true, pressed: "true" }),
     "its column starts hidden, with no tabs; its board panel, its project's board, shown at the chat's right",
     { side: await side(), board: await board() },
+  );
+  // A row dragged in the board panel goes with the pointer as it is there: the panel's fewer columns, its title cut where its
+  // row's is (not the page's columns, its title squeezed).
+  const layoutOf = (selector) =>
+    page.evaluate((sel) => {
+      const r = document.querySelector(sel);
+      const label = r?.querySelector(".task-title > .label");
+      const cells = r ? [...r.children].filter((c) => getComputedStyle(c).display !== "none").map((c) => `${c.className.split(" ")[0]} ${Math.round(c.getBoundingClientRect().width)}`) : [];
+      return r && { columns: getComputedStyle(r).gridTemplateColumns, cells, title: label && Math.round(label.getBoundingClientRect().width) };
+    }, selector);
+  const panelRow = '[data-pane="board"] .task-row[data-title="Plan the beta"]';
+  await page.locator(panelRow).scrollIntoViewIfNeeded();
+  const panelWidth = await page.locator('[data-pane="board"]').evaluate((el) => Math.round(el.getBoundingClientRect().width));
+  const atRest = await layoutOf(panelRow);
+  const grip = await page.locator(`${panelRow} .task-title > .label`).boundingBox();
+  await page.mouse.move(grip.x + 10, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + 10, grip.y + grip.height / 2 + 8, { steps: 3 });
+  await page.mouse.move(grip.x + 10, grip.y + grip.height / 2 + 20, { steps: 6 });
+  await sleep(200);
+  const carried = await layoutOf(".drag-stack-card .task-row");
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await sleep(200);
+  check(
+    panelWidth < 560 && !!atRest && JSON.stringify(carried) === JSON.stringify(atRest) && (await page.locator(".drag-stack").count()) === 0,
+    "a row dragged in the board panel goes as it is there: its columns, its cells, its title's room",
+    { panelWidth, atRest, carried },
   );
   await page.locator('button[aria-label="Board panel"]').click();
   await until(async () => !(await board()).shown);
@@ -416,17 +440,28 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   check(!!forward, "⌘→ in the board's box, with nothing in it: forward to the task Back left", forward);
   await page.locator(".thread-composer textarea").press("Meta+ArrowLeft");
   await boardShown("demo");
+  // Outside any box (the focus on nothing), ⌘→ and ⌘← go forward and back all the same.
+  const blur = () => page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+  await blur();
+  await page.keyboard.press("Meta+ArrowRight");
+  const forwardOutside = await until(async () => (await page.locator(".page-title .bar-title").textContent().catch(() => null)) === "Plan the work", 5000);
+  await page.locator(".thread-composer textarea").waitFor({ timeout: 5000 });
+  await blur();
+  await page.keyboard.press("Meta+ArrowLeft");
+  const backOutside = await boardShown("demo");
+  check(!!forwardOutside && !!backOutside, "⌘→ and ⌘← with nothing focused, outside any box: forward to the task Back left, then back to its board", { forwardOutside, backOutside });
 
-  // ---- opened from All projects: Back goes back there (as ⌘← with its box empty does; ⌘W is its tab's ×); its project's name, to its board
+  // ---- opened from All projects: All projects › its project › its title; All projects goes back there (as ⌘← with its box empty
+  // does; ⌘W is its tab's ×); its project's name, to its board
   await page.locator(".sidebar-head-label").click();
   await boardShown("All projects");
-  // Another board shown since Back: nothing to go forward to.
+  // Another board shown since going back: nothing to go forward to.
   await page.locator(box).press("Meta+ArrowRight");
   await page.waitForTimeout(300);
   const noForward = (await page.locator(".kanban .board-title").count()) === 1 && (await page.locator(".kanban .board-title").innerText()) === "All projects";
   await openTask("Plan the work");
-  const allBack = await page.locator(".main-header .bar-back").getAttribute("aria-label");
-  await page.locator(".main-header .bar-back").click();
+  const allCrumbs = await page.locator(".page-title .crumb").allInnerTexts();
+  await page.locator(".page-title .crumb", { hasText: "All projects" }).click();
   const viaBack = await boardShown("All projects");
   await openTask("Plan the work");
   // ⌘W's command, as its shortcut sends it (the main process takes the keys before the page; a check's keys don't reach it):
@@ -436,23 +471,24 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.keyboard.press("Escape");
   await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   const stayed = (await page.locator(".page-title .bar-title").textContent().catch(() => null)) === "Plan the work";
-  await page.locator(".main-header .bar-back").click();
+  await page.locator(".page-title .crumb", { hasText: "All projects" }).click();
   await boardShown("All projects");
   await openTask("Plan the work");
   await page.locator(".thread-composer textarea").press("Meta+ArrowLeft");
   const viaKeys = await boardShown("All projects");
   await openTask("Plan the work");
-  await page.locator(".page-title .crumb").click();
+  await page.locator(".page-title .crumb", { hasText: "demo" }).click();
   const viaName = await boardShown("demo");
-  // Opened from its project's board again: back to that board.
+  // Opened from its project's board again: its project's name alone over its title; ⌘← (nothing focused) back to that board.
   await openTask("Plan the work");
-  const projectBack = await page.locator(".main-header .bar-back").getAttribute("aria-label");
-  await page.locator(".main-header .bar-back").click();
+  const projectCrumbs = await page.locator(".page-title .crumb").allInnerTexts();
+  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+  await page.keyboard.press("Meta+ArrowLeft");
   const viaProjectBack = await boardShown("demo");
   check(
-    noForward && allBack === "Back to All projects" && !!viaBack && viaClose && stayed && !!viaKeys && !!viaName && projectBack === "Back to demo" && !!viaProjectBack,
-    "opened from All projects: Back (Back to All projects) and ⌘← with its box empty go back there (⌘W asks to close its tab, as its × does); its project's name, to its board; opened from that board, Back goes back to it; ⌘→ only right after Back",
-    { noForward, allBack, viaBack, viaClose, stayed, viaKeys, viaName, projectBack, viaProjectBack },
+    noForward && JSON.stringify(allCrumbs) === JSON.stringify(["All projects", "demo"]) && !!viaBack && viaClose && stayed && !!viaKeys && !!viaName && JSON.stringify(projectCrumbs) === JSON.stringify(["demo"]) && !!viaProjectBack,
+    "opened from All projects: All projects › its project › its title, All projects (and ⌘← with its box empty) back there (⌘W asks to close its tab, as its × does); its project's name, to its board; opened from that board, its name alone, ⌘← back to it; ⌘→ only right after going back",
+    { noForward, allCrumbs, viaBack, viaClose, stayed, viaKeys, viaName, projectCrumbs, viaProjectBack },
   );
 
   // ---- a task's agents: + makes a branch of its own, its tab shown; × deletes it, asking first

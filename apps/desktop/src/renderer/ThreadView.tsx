@@ -48,8 +48,6 @@ interface ThreadViewProps {
   onOpenFile: (file: string, line: number | null) => void;
   onModelChange: (model: string) => void;
   onOpenSettings: () => void;
-  /** ⌘← with nothing in its box: back, as the page's Back. */
-  onBack: () => void;
   suggestion: ReactNode;
   /** What it has running beside its replies (docs/design.md, Running): its background agents and commands. */
   work: WorkItem[];
@@ -85,7 +83,7 @@ function Suggestion({ resume, children }: { resume: ReactNode; children: ReactNo
   ) : null;
 }
 
-export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, onBack, suggestion, work, onOpenWork, onOpenRunning, since, going, working, autoFocus = true, onModeChange, restore }: ThreadViewProps) {
+export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, suggestion, work, onOpenWork, onOpenRunning, since, going, working, autoFocus = true, onModeChange, restore }: ThreadViewProps) {
   const spec = mode === "spec";
   // Once shown, the chat and its spec each stay drawn, hidden under the other: back on one, it shows at once, as it was.
   const [drawn, setDrawn] = useState<ReadonlySet<ChatMode>>(() => new Set([mode]));
@@ -153,7 +151,6 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
                 placeholder={spec ? "Add to spec" : "Reply"}
                 // Its stream here stopped stops it there too (chat.ts); with none here (closing, or going there alone), there.
                 onStop={replying ? () => void (status === "ready" || status === "error" ? api.stopReply(thread.id) : stop()) : undefined}
-                onBack={onBack}
                 autoFocus={autoFocus}
                 onSubmit={submit}
                 trailing={<><ModelPicker value={thread.model ?? ""} onChange={onModelChange} onOpenSettings={onOpenSettings} /><PermissionPicker /></>}

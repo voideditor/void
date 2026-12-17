@@ -186,7 +186,7 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
  * (none typed, the model names the task), the description, a priority, who's making it and what it makes. While Just me's
  * on (only the board's ⋯ turns it on), it says so, its × turning it off.
  */
-export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, box: { target, send, files }, actions, suggestion }: { shell: Shell; box: Box; actions: ShellActions; suggestion: ReactNode }) {
+export function NewChat({ shell: { state, view, justMeFor }, box: { target, send, files }, actions, suggestion }: { shell: Shell; box: Box; actions: ShellActions; suggestion: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const project = state.projects.find((p) => p.id === target.projectId);
@@ -236,8 +236,6 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
       <div className="new-chat-box" ref={box.area} onKeyDownCapture={box.keyDown}>
         <Composer
           placeholder={HINT[making]}
-          // ⌘→ with nothing in it: the page Back left, again.
-          onForward={ahead ? goForward : undefined}
           busy={busy}
           error={error}
           onClearError={() => setError(null)}

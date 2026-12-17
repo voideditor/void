@@ -1,4 +1,5 @@
 import { execFile, spawn, spawnSync, type ChildProcess, type ExecFileOptions, type SpawnOptions } from "node:child_process";
+import { setPriority } from "node:os";
 import path from "node:path";
 import type { Writable } from "node:stream";
 import { isProgram, pathDirs } from "./which";
@@ -136,7 +137,13 @@ function startNext(): void {
   }
 }
 
-/** execFile, promised, started in turn (startInTurn), adopted until it exits. */
+/**
+ * A helper the app runs for itself (git, mostly) gives way to the window: a project's status asks git dozens of times at once,
+ * and on a computer with few cores they'd take the CPU the window draws with, pointing at things showing nothing a moment.
+ */
+const HELPER_PRIORITY = 10;
+
+/** execFile, promised, started in turn (startInTurn), at a helper's priority, adopted until it exits. */
 export function exec(file: string, args: readonly string[], options: ExecFileOptions = {}): Promise<{ stdout: string; stderr: string }> {
   return new Promise((resolve, reject) =>
     startInTurn(() => {
@@ -150,6 +157,11 @@ export function exec(file: string, args: readonly string[], options: ExecFileOpt
           else resolve({ stdout, stderr });
         });
         adopt(child.pid, false);
+        try {
+          if (child.pid !== undefined) setPriority(child.pid, HELPER_PRIORITY);
+        } catch {
+          // Gone already: nothing to give way.
+        }
       } catch (err) {
         reject(err instanceof Error ? err : new Error(String(err)));
       }

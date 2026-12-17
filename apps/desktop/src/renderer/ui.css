@@ -2695,6 +2695,21 @@
   white-space: nowrap;
 }
 
+/* What a menu or a dialog (Radix's, modal) opens over can't be pointed at or clicked, till it shuts. Radix does that with
+   pointer-events: none on <body>, which every element inherits: the whole page restyled as one opens, and again as it shuts
+   (11ms beside a chat of 500 messages and a long diff, three times that on CI's Mac). <body> keeps its own instead, and a pane
+   over the page, under every layer (the lowest, an overlay, is 40), takes the pointer meanwhile, as <body>'s. */
+body {
+  pointer-events: auto !important;
+}
+
+body[style*="pointer-events: none"]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+}
+
 /* Dialogs (Radix's): over a dimmed page; an alert over everything, Settings included. Neither is part of the window's drag
    area: what's drawn over a part that drags the window (the Welcome screen is one) drags it too, unless it says it doesn't. */
 .overlay {

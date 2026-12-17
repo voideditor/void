@@ -242,8 +242,7 @@ function sidebarRows() {
     const icon = iconOf(main);
     return {
       name: main?.querySelector(".label")?.textContent.slice(0, 30),
-      // An open task under the project picked (a try: docs/design.md) is a "task" row, not a project's.
-      where: row.classList.contains("sidebar-task") ? "task" : row.closest(".sidebar-top") ? "top" : row.closest(".sidebar-bottom") ? "bottom" : "tree",
+      where: row.closest(".sidebar-top") ? "top" : row.closest(".sidebar-bottom") ? "bottom" : "tree",
       row: box(row),
       icon: icon ? box(icon) : null,
       // Anything after its name but its buttons (a project's row has none: its chats' state is on its board).
@@ -528,15 +527,11 @@ function checkSidebar(theme, { rows, head, heading, update }) {
   // Columns: New task's and Settings' names at one edge, their icons' middles at another; the projects' names (no letter
   // before them) where their Projects heading's words start.
   const lefts = (among, pick) => [...new Set(among.map(pick).filter((v) => v !== undefined).map(r2))];
-  const iconed = rows.filter((r) => r.where === "top" || r.where === "bottom");
+  const iconed = rows.filter((r) => r.where !== "tree");
   const projects = rows.filter((r) => r.where === "tree");
-  // The open tasks under the project picked: their names at one edge of their own, 16 in from the projects'.
-  const tasks = rows.filter((r) => r.where === "task");
-  const taskIn = tasks.length > 0 && projects.length > 0 ? r2(tasks[0].label.left - projects[0].label.left) : 16;
-  const columns = [lefts(iconed, (r) => r.label?.left), lefts(iconed, (r) => r.icon?.cx), lefts([...projects.map((r) => r.label), head], (l) => l?.left), lefts(tasks, (r) => r.label?.left)]
+  const columns = [lefts(iconed, (r) => r.label?.left), lefts(iconed, (r) => r.icon?.cx), lefts([...projects.map((r) => r.label), head], (l) => l?.left)]
     .filter((l) => l.length > 1)
-    .map((l) => `not one edge: ${l}`)
-    .concat(taskIn === 16 ? [] : [`tasks ${taskIn} in from the projects, not 16`]);
+    .map((l) => `not one edge: ${l}`);
   check(
     ["top", "tree", "bottom"].every((where) => rows.some((r) => r.where === where)) && projects.every((r) => !r.icon) && columns.length === 0,
     at("New task's and Settings' names start at one edge, their icons' middles at another; the projects' names, alone, where their heading's words do"),

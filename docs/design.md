@@ -907,12 +907,8 @@ last change, as it's left, and as it closes; no Save button.
   followed live, by its repository, so a teammate's added project is everyone's; one not on GitHub in the teams it's been put
   in on this computer alone; No project on every team's; one added, made or set up while a team's picked, in that team; the
   projects from before each was a team's, in the teams their tasks are in, else the team picked): its name alone (its name
-  on the team's list; no letter, where the heading's words start); the project picked (its board, or a page of its, shows),
-  and only it, has its open tasks under it (a try, Dec 16, likely to go: tag checkpoint-before-crumbs is the version without
-  it): In progress, Todo, Backlog, then Recurring, as its board lists them (its own, not its teammates'; Done and Archived
-  left out), a row each, its title 16 further in than the project's name; clicked, its task; the one shown picked out, its
-  project's row then not; on All projects, none. Clicked, its board; picked out while its board shows, or a page of it
-  that has no row here (a bot's, a done task's); double-clicked, its
+  on the team's list; no letter, where the heading's words start), nothing under it (its tasks are on its board); clicked, its
+  board; picked out while its board shows, or one of its tasks (or chats) does; double-clicked, its
   name typed in place (as every name is: no box or background, its text where it was, all of it picked out to type
   over, as Claude renames); dragged, it moves among the others (each team's in its own order: the projects here in the order they were
   added, whichever team showed first, a teammate's not here after them). Its menu, right-clicked or from

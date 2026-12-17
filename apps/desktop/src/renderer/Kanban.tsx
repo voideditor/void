@@ -103,15 +103,6 @@ function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[], stat
   return [...local, ...remote, ...archived].sort(byOrder);
 }
 
-/** The groups of a project's open tasks, as its board has them top to bottom (Done and Archived, folded there, left out). */
-const OPEN: GroupId[] = ["in_progress", "todo", "backlog", "recurring"];
-
-/** A project's open tasks, its own (not its team's), as its board lists them, group by group: the sidebar's, under its row. */
-export function openTasksOf(state: AppState, project: Project): { id: string; title: string }[] {
-  const rows = rowsOf(state, "project", [project], {});
-  return OPEN.flatMap((group) => rows.flatMap((r) => (r.kind === "local" && r.group === group ? [{ id: r.chat.id, title: r.title }] : [])));
-}
-
 /**
  * A task's history, newest first: its worktree's and its agents' branches' pushes (its earlier branches' too), and their pull
  * requests, each once, when it was merged (else opened).

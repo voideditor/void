@@ -514,12 +514,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await until(() => name.evaluate((el) => el === document.activeElement));
   const nameLook = await name.evaluate((el) => ({ border: getComputedStyle(el).borderTopWidth, background: getComputedStyle(el).backgroundColor, picked: el.selectionStart === 0 && el.selectionEnd === el.value.length }));
   await page.keyboard.press("Escape");
-  // Picked first: picking a project shows its tasks under it and hides the last one's, moving the rows under that (a try:
-  // docs/design.md), which a double-click's second press would miss.
-  const siteRow = page.locator(".tree .row:not(.sidebar-task) .row-main", { has: page.locator('.label:text-is("site")') });
-  await siteRow.click();
-  await page.locator(".kanban .board-title", { hasText: "site" }).waitFor();
-  await siteRow.dblclick();
+  await page.locator(".tree .row-main", { hasText: "site" }).dblclick();
   const rowName = page.locator(".tree .row-input");
   await rowName.waitFor();
   await until(() => rowName.evaluate((el) => el === document.activeElement));
@@ -655,16 +650,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".page-title .crumb").hover();
   const crumbHover = (await style(".page-title .crumb", "backgroundColor")).backgroundColor;
   check(crumb.fontSize === sizes.title.fontSize && crumb.borderTopLeftRadius !== "0px" && crumbHover !== "rgba(0, 0, 0, 0)", "20. Its project's name as big as on its board, a rounded background pointed at (Linear's breadcrumb)", { crumb, crumbHover });
-  const inTask = await page.evaluate(() => {
-    const picked = document.querySelector(".tree .row.selected");
-    return {
-      crumb: document.querySelector(".page-title .crumb")?.textContent?.trim() ?? null,
-      title: document.querySelector(".page-title .bar-title")?.textContent ?? null,
-      selected: [...document.querySelectorAll(".tree .row.selected .label")].map((l) => l.textContent),
-      under: picked?.closest(".group")?.querySelector(".row:not(.sidebar-task) .label")?.textContent ?? null,
-    };
-  });
-  check(!!inTask.crumb && same(inTask.selected, [inTask.title]) && inTask.under === inTask.crumb, "21. In a task, its row picked out in the sidebar, under its project (the one its title says)", inTask);
+  const inTask = { crumb: (await page.locator(".page-title .crumb").textContent())?.trim() ?? null, selected: await page.locator(".tree .row.selected .label").allTextContents() };
+  check(!!inTask.crumb && same(inTask.selected, [inTask.crumb]), "21. In a task, its project's row picked out in the sidebar (the one its title says)", inTask);
   check(same(await tabs(), ["Swarm Manager", "Agent 1", "Reviewer 1"]), "22. Spec Manager is the Swarm Manager; its agents and reviewers as tabs", await tabs());
   check(!/Spec Manager|\bTests\b/.test(await page.locator(".main-header").innerText()), "23. No Tests tab");
   const chatTop = await page.evaluate(() => ({

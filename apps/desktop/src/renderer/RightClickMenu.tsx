@@ -196,12 +196,13 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
         <kit.Item
           key={entry.id ?? entry.label}
           onPointerMove={steady(level)}
-        onPointerLeave={steady(level)}
+          onPointerLeave={steady(level)}
           className={clsx("menu-item", entry.danger && "danger")}
           disabled={entry.disabled}
           data-key={entry.key}
           data-checked={entry.checked || undefined}
           aria-keyshortcuts={entry.key?.toUpperCase()}
+          onPointerEnter={entry.read}
           onFocus={entry.read}
           onSelect={(event) => {
             if (entry.keep) event.preventDefault();

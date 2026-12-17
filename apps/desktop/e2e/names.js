@@ -61,7 +61,8 @@ async function run(page) {
   // The models read (the box's picker names the default), so there's one to name the task.
   await page.waitForFunction(() => /Claude/.test(document.querySelector('.kanban .new-chat button[aria-label="Model"]')?.textContent ?? ""), null, { timeout: 15000 });
   await watchSwaps(page, PLACES);
-  await page.fill(".kanban .new-chat textarea", `${FIRST}\nAI title: ${NAMED}`);
+  // Measure naming without also timing the mock's streamed Markdown and code blocks.
+  await page.fill(".kanban .new-chat textarea", `${FIRST}\nAI title: ${NAMED}\n(quiet)`);
   await page.press(".kanban .new-chat textarea", "Enter");
   // Named once it's made (its worktree first, slow on a busy computer), and the model's had its moment.
   await named(PLACES.title.name, NAMED, 90000);

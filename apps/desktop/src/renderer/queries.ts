@@ -112,7 +112,9 @@ export const readPr = (url: string, projectId: string | null) => void queryClien
  * never its spinner first; not waiting long for a slow read (it comes in after).
  */
 export function whenPrRead(url: string, projectId: string | null, open: () => void): void {
-  void Promise.race([queryClient.ensureQueryData(prQuery(url, projectId)).catch(() => {}), new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(open));
+  const query = prQuery(url, projectId);
+  if (queryClient.getQueryData(query.queryKey) !== undefined) return open();
+  void Promise.race([queryClient.ensureQueryData(query).catch(() => {}), new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(open));
 }
 
 /**

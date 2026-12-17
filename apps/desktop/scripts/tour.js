@@ -367,8 +367,9 @@ async function teamScreens() {
     return false;
   };
   const send = async (id, text) => {
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    const reply = page.getByTestId("conversation").locator(".thread-composer textarea");
+    await reply.fill(text);
+    await reply.press("Enter");
     await until(() => replying(id), 4000);
     await until(async () => !(await replying(id)), 30000);
     await sleep(400);
@@ -975,7 +976,7 @@ async function teamScreens() {
   // under it (a long error, a host in it), and Retry.
   if (!ONLY.length || ONLY.includes("error")) {
     await openTask("Add the checkout flow");
-    await page.locator(".thread-composer textarea").waitFor();
+    await page.getByTestId("conversation").locator(".thread-composer textarea").waitFor();
     await send(CHAT, "fail long");
     await page.locator('.error-popup[data-state="open"]').waitFor();
     await page.mouse.move(0, 0);

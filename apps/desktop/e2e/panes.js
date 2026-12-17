@@ -96,9 +96,10 @@ const server = http.createServer((req, res) => {
     }
     return layout();
   };
-  const toggle = (label) => page.click(`.panel-toggles button[aria-label="${label}"]`);
+  const toggle = (label) => page.click(`button[aria-label="${label}"]`);
+  // The panels' buttons: the side panel's, and the board panel's (the sidebar's).
   const pressed = () =>
-    page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".panel-toggles button")].map((b) => [b.getAttribute("aria-label"), b.getAttribute("aria-pressed")])));
+    page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".board-toggle button, .panel-toggles button")].map((b) => [b.getAttribute("aria-label"), b.getAttribute("aria-pressed")])));
   /** Marks the terminal's view; drawn again from scratch, it loses its mark. */
   const mark = () =>
     page.evaluate(() => {

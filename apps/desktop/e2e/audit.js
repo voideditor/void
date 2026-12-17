@@ -217,16 +217,18 @@ const byId = (id) => saved().find((t) => t.id === id);
     return {
       seen: [...document.querySelectorAll(".board-filters .segmented button")].map((b) => b.getAttribute("aria-label")),
       inTitleBar: document.querySelectorAll(".kanban .board-bar :is(.board-filters, .board-more)").length,
-      under: Math.round(box(".board-tools").top - box(".board-bar").bottom),
-      // Its ⋯ as far in as the tasks' right edge.
-      right: Math.round(box(".kanban-tasks").right - box(".board-more").right),
+      // In the bar right under its title bar (its Board tab's), at its right.
+      inBar: document.querySelectorAll(".kanban .board-tabs :is(.board-filters, .board-more)").length,
+      under: Math.round(box(".kanban .board-tabs").top - box(".board-bar").bottom),
+      // Its ⋯ as far in from the bar's right as the side panel's button is from a bar's (6).
+      right: Math.round(box(".kanban .board-tabs").right - box(".board-more").right),
       titleBar: Math.round(box(".kanban .board-bar").height),
       windowButtons: Math.round(box(".kanban .board-title").top + box(".kanban .board-title").height / 2),
     };
   });
   check(
-    placed.seen.length === 0 && placed.inTitleBar === 0 && placed.under === 0 && Math.abs(placed.right) <= 1,
-    "4. Its filter (who made them; none of who sees them) and the project's ⋯ at the top right of the board, under its title bar, not in it",
+    placed.seen.length === 0 && placed.inTitleBar === 0 && placed.inBar === 2 && placed.under === 0 && placed.right === 6,
+    "4. Its filter (who made them; none of who sees them) and the project's ⋯ at the right of the board's bar, under its title bar, not in it",
     placed,
   );
   // The window's buttons are 13 down, 14 tall: their middle 20 down.

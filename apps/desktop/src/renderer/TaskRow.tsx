@@ -45,7 +45,7 @@ interface TaskRowProps {
   renaming: boolean;
   /** Picked (⌘ or ⇧ clicked), to drag with others. */
   selected: boolean;
-  /** The task its board's beside, in a task's side column: marked as a row shown is. */
+  /** The task its board's beside, in the board panel: marked as a row shown is. */
   current?: boolean;
   /** What drags it. */
   drag?: Drag;

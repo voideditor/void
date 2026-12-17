@@ -102,7 +102,7 @@ function Shell({ state }: { state: AppState }) {
     <>
       <Group orientation="horizontal" className={clsx("app", incognito && "incognito")} defaultLayout={sidebarLayout.defaultLayout} onLayoutChanged={sidebarLayout.onLayoutChanged}>
         <Panel id="sidebar" defaultSize="264px" minSize="200px" maxSize="480px" groupResizeBehavior="preserve-pixel-size">
-          <Sidebar state={state} shown={shell.here} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
+          <Sidebar state={state} shown={shell.here} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} board={shell.canBoard ? shell.boardShown : null} actions={actions} />
         </Panel>
         <Separator className="split-handle" />
         <Panel id="main" minSize="400px">
@@ -259,15 +259,14 @@ function PendingPage({ shell, view }: PageProps & { view: Extract<View, { kind: 
 }
 
 /**
- * A chat's page: its title bar; under it, the board panel at its left (docs/design.md, The board panel), then the chat and
- * the column beside it (ChatRow), each panel's button kept in its corner of the row.
+ * A chat's page: its title bar; under it, the board panel at its left (docs/design.md, The board panel; its button's in the
+ * sidebar), then the chat and the column beside it (ChatRow).
  */
 function ChatPage(props: PageProps & ChatProps) {
   const { shell, actions } = props;
   const { state, thread, agentThread, taskRoot, sideShown, boardShown } = shell;
-  const boardToggle = shell.canBoard && <PanelToggle panel="board" shown={boardShown} onToggle={shell.toggleBoard} />;
   const named = taskRoot ?? agentThread;
-  // The board panel's width, its tab's own, as the column's is.
+  // The board panel's width, the window's.
   const split = useGroupRef();
   const board = usePanelRef();
   useBoardWidth(split, board, shell);
@@ -281,18 +280,18 @@ function ChatPage(props: PageProps & ChatProps) {
         {taskRoot && <TaskFacts state={state} task={taskRoot} />}
       </header>
       <Group orientation="horizontal" className="board-split" groupRef={split} onLayoutChanged={(_, { isUserInteraction }) => isUserInteraction && board.current && shell.sizeBoard(Math.round(board.current.getSize().inPixels))}>
-        {boardShown && <BoardColumn shell={shell} panel={board} toggle={boardToggle} actions={actions} />}
+        {boardShown && <BoardColumn shell={shell} panel={board} actions={actions} />}
         {/* As wide as the chat and the column beside it need, at the least. */}
         <Panel id="chat-row" minSize={sideShown ? "581px" : "360px"}>
-          <ChatRow {...props} boardToggle={!boardShown && boardToggle} />
+          <ChatRow {...props} />
         </Panel>
       </Group>
     </OpenAttachment.Provider>
   );
 }
 
-/** The chat, its header (the board panel's button at its left while that's hidden), and the column beside it. */
-function ChatRow({ shell, actions, suggestion, sideActions, kept, sideKept, tabsKept, chatPane, onChatPane, boardToggle }: PageProps & ChatProps & { boardToggle: ReactNode }) {
+/** The chat, its header, and the column beside it. */
+function ChatRow({ shell, actions, suggestion, sideActions, kept, sideKept, tabsKept, chatPane, onChatPane }: PageProps & ChatProps) {
   const { thread, agentThread, sideShown } = shell;
   const toggles = <PanelToggle panel="side" shown={sideShown} onToggle={shell.toggleSide} />;
   // The column's width, its tab's own (docs/design.md, The side column).
@@ -306,7 +305,6 @@ function ChatRow({ shell, actions, suggestion, sideActions, kept, sideKept, tabs
           <Group orientation="vertical" className="chat-split">
             <Panel id="conversation" minSize="160px" className="conversation">
               <header className="bar main-header">
-                {boardToggle}
                 <Back shell={shell} />
                 <TaskTabs shell={shell} actions={actions} />
                 {!sideShown && toggles}

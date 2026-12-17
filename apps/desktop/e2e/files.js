@@ -131,7 +131,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   // The board panel at the chat's left hidden (its button in the chat's header then): the column beside it as wide as it is
   // beside the chat alone, its file's lines unwrapped.
   await page.locator(".board-pane").waitFor({ timeout: 5000 });
-  await page.click('.panel-toggles button[aria-label="Board panel"]');
+  await page.click('button[aria-label="Board panel"]');
   await page.locator(".board-pane").waitFor({ state: "detached" });
 
   // ---- a chat with changes starts with them beside it: its column shown, Changes alone in it (its project's board is the
@@ -169,7 +169,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await choose("Terminal");
   await page.locator(".side-body .xterm").waitFor({ timeout: 10000 });
   check(same(await sideTabs(), ["Changes", "Terminal"]) && (await page.locator(".terminal-pane, #terminal").count()) === 0, "the terminal is a tab in the column, with none under the chat", await sideTabs());
-  check(same(await page.locator(".panel-toggles button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label"))), ["Board panel", "Side panel"]), "the panels' buttons alone: the board panel's and the side panel's (no Terminal, Changes or Browser)");
+  check(same(await page.locator(".panel-toggles button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label"))), ["Side panel"]), "the header's one button is the side panel's (the board panel's is the sidebar's)");
   await shot("terminal");
 
   // ---- Files: the worktree's files, not ignored ones

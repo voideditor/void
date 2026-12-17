@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { PanelLeft, PanelRight } from "lucide-react";
-import { useLayoutEffect, useMemo, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useMemo, type RefObject } from "react";
 import { Panel, Separator, type GroupImperativeHandle, type PanelImperativeHandle } from "react-resizable-panels";
 import { isSideChat, type AppState } from "../shared/types";
 import { platform } from "./api";
@@ -24,14 +24,14 @@ const TOGGLES = {
 };
 
 /**
- * A panel's button, kept in its corner of the row under the title bar (docs/design.md, The side column; The board panel):
- * the side panel's at its right, the board panel's at its left; in the chat's header while its panel's hidden, else in the
- * panel's own bar.
+ * A panel's button (docs/design.md, The side column; The board panel): the side panel's kept in the window's top right corner
+ * (in the chat's header while the column's hidden, else in the column's bar); the board panel's at the right of the sidebar's
+ * New task row.
  */
 export function PanelToggle({ panel, shown, onToggle }: { panel: keyof typeof TOGGLES; shown: boolean; onToggle: () => void }) {
   const { label, keys, icon: Icon } = TOGGLES[panel];
   return (
-    <div className={clsx("panel-toggles", panel === "board" && "start")}>
+    <div className={panel === "board" ? "board-toggle" : "panel-toggles"}>
       <Tip label={<>{label}<Keys keys={keys} className="tip-keys" /></>} side="bottom">
         <button type="button" className={clsx("icon-button", shown && "on")} aria-label={label} aria-pressed={shown} onClick={onToggle}>
           <Icon size={16} />
@@ -42,12 +42,11 @@ export function PanelToggle({ panel, shown, onToggle }: { panel: keyof typeof TO
 }
 
 /**
- * The board panel (docs/design.md, The board panel), at the chat's left: its bar (its button at its left), then the task's
- * project's board as its page has it (its groups and rows), condensed: no header (the task's bar says where it is), no box
- * (the task's own is beside it), the task it's beside marked; a row clicked opens its task. The line at its right, dragged,
- * sizes it.
+ * The board panel (docs/design.md, The board panel), at the chat's left: the task's project's board as its page has it (its
+ * Board tab's bar, its groups and rows), condensed: no title bar (the task's says where it is), no box (the task's own is
+ * beside it), the task it's beside marked; a row clicked opens its task. The line at its right, dragged, sizes it.
  */
-export function BoardColumn({ shell, panel, toggle, actions }: { shell: Shell; panel: RefObject<PanelImperativeHandle | null>; toggle: ReactNode; actions: ShellActions }) {
+export function BoardColumn({ shell, panel, actions }: { shell: Shell; panel: RefObject<PanelImperativeHandle | null>; actions: ShellActions }) {
   const project = shell.state.projects.find((p) => p.id === shell.at?.projectId);
   // The task it's beside is seen (it's being looked at): its row never blue for the frames till that's saved.
   const boards = useMemo(() => seenBeside(boardState(shell.state), shell.thread), [shell.state, shell.thread]);
@@ -55,10 +54,7 @@ export function BoardColumn({ shell, panel, toggle, actions }: { shell: Shell; p
   return (
     <>
       <Panel id="board" panelRef={panel} defaultSize={`${shell.boardSize ?? BOARD_WIDTH}px`} minSize="220px" groupResizeBehavior="preserve-pixel-size">
-        <section className="pane board-pane" aria-label="Board panel" data-pane="board">
-          <header className="bar">{toggle}</header>
-          {scope && <Kanban state={boards} scope={scope} justMeFor={shell.justMeFor} actions={actions} composer={null} condensed current={shell.thread?.id ?? null} />}
-        </section>
+        {scope && <Kanban state={boards} scope={scope} justMeFor={shell.justMeFor} actions={actions} composer={null} condensed current={shell.thread?.id ?? null} />}
       </Panel>
       <Separator className="split-handle" />
     </>
@@ -66,15 +62,14 @@ export function BoardColumn({ shell, panel, toggle, actions }: { shell: Shell; p
 }
 
 /**
- * The board panel's width, its tab's own, in whole pixels (so the chat beside it is on them): as another tab shows, that
- * tab's (as it was dragged there; else at first), before the frame; dragged, it's kept for that tab. Just shown, it's laid
- * out at it already (its default).
+ * The board panel's width, the window's, in whole pixels (so the chat beside it is on them): dragged, it's put on the pixel it
+ * was let go nearest, before the frame. Just shown, it's laid out at it already (its default).
  */
-export function useBoardWidth(group: RefObject<GroupImperativeHandle | null>, panel: RefObject<PanelImperativeHandle | null>, { sideKey, boardShown, boardSize }: Shell) {
+export function useBoardWidth(group: RefObject<GroupImperativeHandle | null>, panel: RefObject<PanelImperativeHandle | null>, { boardShown, boardSize }: Shell) {
   useLayoutEffect(() => {
     const handle = panel.current;
     if (!handle || !boardShown || group.current?.getLayout().board === undefined) return;
     const size = boardSize ?? BOARD_WIDTH;
     if (Math.abs(handle.getSize().inPixels - size) > 0.01) handle.resize(size);
-  }, [group, panel, sideKey, boardShown, boardSize]);
+  }, [group, panel, boardShown, boardSize]);
 }

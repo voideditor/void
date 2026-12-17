@@ -354,8 +354,8 @@ function useShellState(state: AppState) {
   const { agentThread, shownKey, shownTab, sideKey } = shownOf(view, located, useAgentThreads(located.at?.projectId ?? null));
   // Each chat's column starts hidden, with no tabs.
   const side = sides[sideKey] ?? closedSide;
-  // Its board panel at its left (docs/design.md, The board panel): on a chat's page in a project.
-  const boardPanel = useBoardPanel(state, view.kind === "thread" || view.kind === "agent", located.at?.projectId ?? null, sideKey);
+  // The board panel at its left (docs/design.md, The board panel): the window's, on a chat's page in a project.
+  const boardPanel = useBoardPanel(state, view.kind === "thread" || view.kind === "agent", located.at?.projectId ?? null);
   // Its side chats are always among its tabs (docs/design.md, The side column).
   const sideChats = useMemo(() => sideChatsOf(state.threads, sideKey), [state.threads, sideKey]);
   const panes = useMemo(() => {

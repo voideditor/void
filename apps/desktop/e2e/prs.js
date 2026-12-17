@@ -330,7 +330,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   // Its column, hidden at first, opens on its changes (its branch has some): they're the column, as these checks have it. Its
   // board panel (shown with a task's page, at the chat's left) hidden: the chat and the column have the whole page's width.
   await page.locator('.side .side-tab[data-side-tab="changes"]').waitFor({ timeout: 10000 });
-  await page.click('.panel-toggles button[aria-label="Board panel"]');
+  await page.click('button[aria-label="Board panel"]');
   await page.locator(".board-pane").waitFor({ state: "detached", timeout: 5000 });
   await pastPrs();
   await until(async () => (await pastRows.count()) > 0);
@@ -642,9 +642,8 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     "a line in Changes, pointed at, has no + (its lines take no comments)",
   );
   const headerButtons = await page.locator(".panel-toggles button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-  check(JSON.stringify(headerButtons) === '["Board panel","Side panel"]', "the header has the panels' buttons only, the board panel's and the side panel's: no Terminal, Changes or Browser", headerButtons);
-  // The side panel's (the board panel's is at the row's left: e2e/board-panel.js).
-  const togglesBox = () => page.locator(".panel-toggles:not(.start)").evaluate((el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; });
+  check(JSON.stringify(headerButtons) === '["Side panel"]', "the header has the side panel's button only: no Terminal, Changes or Browser (the board panel's is the sidebar's)", headerButtons);
+  const togglesBox = () => page.locator(".panel-toggles").evaluate((el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; });
   // The bar under the title bar: from the title bar's bottom to the chat's header's.
   const bar = await page.evaluate(() => ({ top: Math.round(document.querySelector(".page-title").getBoundingClientRect().bottom), bottom: Math.round(document.querySelector(".main-header").getBoundingClientRect().bottom) }));
   const inBar = (box) => box.y >= bar.top && box.y + box.h <= bar.bottom;
@@ -655,7 +654,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   check((await page.locator(".side").count()) === 0, "the side panel button hides the column");
   const withoutColumn = await togglesBox();
   check(
-    (await page.locator(".main-header .panel-toggles:not(.start)").count()) === 1 && inBar(withoutColumn),
+    (await page.locator(".main-header .panel-toggles").count()) === 1 && inBar(withoutColumn),
     "with the column hidden, the button's in the chat's header, in that bar too",
     { withColumn, withoutColumn, bar },
   );

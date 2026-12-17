@@ -22,7 +22,8 @@
  * scrollbar hidden: useTabScrollbar's), never the page.
  */
 .main-tab-list,
-.side-tab-list {
+.side-tab-list,
+.board-tab-list {
   display: flex;
   gap: 2px;
   min-width: 0;
@@ -36,7 +37,8 @@
   align-items: center;
 }
 
-.side-tab-list {
+.side-tab-list,
+.board-tab-list {
   align-self: stretch;
 }
 
@@ -70,6 +72,7 @@
    file's tab's too (FilesView.css). */
 .main-tab,
 .side-tab-main,
+.board-tab-main,
 .file-tab-main {
   display: flex;
   align-items: center;
@@ -135,8 +138,12 @@
   opacity: 0;
 }
 
-/* The column beside the chat's tabs: they move the window, as the chat's header does, but for its tabs and buttons. */
-.side-tabs {
+/*
+ * The column beside the chat's tabs, and a board's bar (its page's and the board panel's), its one tab drawn as theirs are:
+ * they move the window, as the chat's header does, but for their tabs and buttons.
+ */
+.side-tabs,
+.board-tabs {
   position: relative;
   align-self: stretch;
   gap: 2px;
@@ -144,12 +151,14 @@
   padding-left: 4px;
 }
 
-.side-tab {
+.side-tab,
+.board-tab {
   min-width: 64px;
   max-width: 220px;
 }
 
-.side-tab-main {
+.side-tab-main,
+.board-tab-main {
   flex: 1;
   gap: 6px;
   min-width: 0;
@@ -310,12 +319,6 @@
  */
 .side-tabs[data-dragging] .side-tab:not(.selected):hover {
   background: none;
-}
-
-/* The board panel's board, under its bar (docs/design.md, The board panel). */
-.board-pane > .side-board {
-  flex: 1;
-  min-height: 0;
 }
 
 /* A side chat (docs/design.md, A side chat): a chat as any, its messages and input box inset as a pane's content is. */

@@ -802,6 +802,10 @@ svg {
  * Its title bar, a task's (.page-title): its name where a task's has its project's, as big; double-clicked (so it doesn't
  * move the window), typed in place. Where nothing else is, it moves the window.
  */
+.bar.board-bar {
+  border-bottom-color: transparent;
+}
+
 .bar.board-bar > .board-title {
   min-width: 0;
   flex: 0 1 auto;

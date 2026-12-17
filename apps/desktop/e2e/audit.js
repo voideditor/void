@@ -69,14 +69,13 @@ const saved = () => savedChats(DATA);
 const byId = (id) => saved().find((t) => t.id === id);
 
 (async () => {
-  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_PROVIDER_ENV: JSON.stringify({ ANTHROPIC_API_KEY: "sk-ant-e2e-fake-key-ABCD" }) } });
   const page = await app.firstWindow();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 860));
   const logs = [];
   page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
   page.on("console", (m) => m.type() === "error" && logs.push(`[error] ${m.text()}`));
   await page.waitForSelector(".sidebar");
-  await page.evaluate(() => window.api.saveApiKey("anthropic", "sk-ant-e2e-fake-key-ABCD"));
   const until = async (fn, ms = 8000) => {
     const end = Date.now() + ms;
     let got;
@@ -220,6 +219,8 @@ const byId = (id) => saved().find((t) => t.id === id);
       // In its title bar, at its right; no bar under it.
       inTitleBar: document.querySelectorAll(".kanban .board-bar :is(.board-filters, .board-more)").length,
       bars: document.querySelectorAll(".kanban .board-tabs").length,
+      under: Math.round(box(".kanban-tasks").top - box(".board-bar").bottom),
+      line: getComputedStyle(document.querySelector(".kanban .board-bar")).borderBottomColor,
       // Its ⋯ as far in from the title bar's right as the side panel's button is from a bar's (6).
       right: Math.round(box(".kanban .board-bar").right - box(".board-more").right),
       titleBar: Math.round(box(".kanban .board-bar").height),
@@ -227,8 +228,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     };
   });
   check(
-    placed.seen.length === 0 && placed.inTitleBar === 2 && placed.bars === 0 && placed.right === 6,
-    "4. Its filter (who made them; none of who sees them) and the project's ⋯ at the right of the board's title bar, no bar under it",
+    placed.seen.length === 0 && placed.inTitleBar === 2 && placed.bars === 0 && placed.right === 6 && placed.under === 12 && placed.line === "rgba(0, 0, 0, 0)",
+    "4. The filter and ⋯ sit in the board title bar, 12px above the tasks with no divider",
     placed,
   );
   // Force overflow in the short board, then let it fit again. Neither edge of the rows should shift.

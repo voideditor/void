@@ -907,9 +907,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **A pane**: its bar, then its content inset 16, or a list inset 6 so its words line up with the bar's title.
 - **Nothing in a pane**: `EmptyState`, in its middle.
 - **The board** (`Kanban`): a project's home in the main area, which its row in the sidebar opens, as Linear's is. Its
-  title bar as a task's (`.page-title`, 40 over its line, its words level with the window's buttons, 13 down): its name
+  title bar (`.page-title`) has the same height as a task’s, with no visible divider. Its name
   (All projects': "All projects", `--text-md` 500) where a task's title bar has its project's, as big; double-clicked, typed in
-  place. The filter and ⋯ sit at the right of the title bar. Both ⋯ and right-click offer Project settings
+  place. The filter and ⋯ sit at the right of the title bar, 6px from the edge. Tasks start 12px below it.
+  Both ⋯ and right-click offer Project settings
   (Settings on All projects) and Just me where tasks can be created. Right-click also offers New on local boards.
   Task and bot rows keep their own menus. Its filter (Facepile, Everyone's E at least, its menu,
   Everyone and each one who made a task there); none of who sees them. With none, "Send a task to get started" in its middle

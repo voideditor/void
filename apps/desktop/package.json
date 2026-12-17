@@ -13,7 +13,7 @@
     "build": "tsc -p tsconfig.json && tsc -p src/renderer && vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p src/renderer",
     "lint": "oxlint src",
-    "start": "pnpm run build && electron .",
+    "start": "pnpm run build && node scripts/dev-sign.mjs && electron .",
     "smoke": "pnpm run build && electron . --smoke-test",
     "e2e": "pnpm run build && node e2e/run.js",
     "dist": "pnpm run build && node scripts/dist.mjs"

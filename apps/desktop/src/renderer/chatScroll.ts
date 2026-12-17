@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef } from "react";
 import { useStickToBottom } from "use-stick-to-bottom";
+import { useShown } from "./kept";
 import { scrolledQuietly, scrollQuietly } from "./scroll";
+
+/** A chat drawn again after leaving the cache starts where it was read, unless it was following the bottom. */
+export const InitialChatTop = createContext<number | undefined>(undefined);
 
 /**
  * A chat's scrolling: at its bottom as it grows, unless the user scrolls up; there before it's first drawn, once `ready`. The
@@ -9,7 +13,12 @@ import { scrolledQuietly, scrollQuietly } from "./scroll";
  * looks. What the user opens or closes stays where it is: the chat keeps to its bottom only if it was there. While `hidden`,
  * neither looks: shown again, it's where it was, or at its bottom.
  */
-export function useChatScroll(ready: boolean, hidden = false) {
+export function useChatScroll(ready: boolean, modeHidden = false) {
+  // A detached tab measures zero high. Observing that shrink would put it back into follow mode.
+  const hidden = !useShown() || modeHidden;
+  const savedTop = useContext(InitialChatTop);
+  // Only the mode on screen when the tab reopens should use its saved position.
+  const initialTop = useRef(modeHidden ? undefined : savedTop);
   const { scrollRef, contentRef: stickTo, state, stopScroll, scrollToBottom } = useStickToBottom({ initial: "instant", resize: "instant" });
   const opened = useRef(false);
   /** The user opened or closed something in the chat, this frame or the last. */
@@ -70,7 +79,10 @@ export function useChatScroll(ready: boolean, hidden = false) {
     if (hiddenNow.current === hidden) return;
     hiddenNow.current = hidden;
     follows();
-  }, [hidden, follows]);
+    // Shown again (a kept chat put back by ChatPlace) with no place kept for it (InitialChatTop): it follows its bottom, and
+    // the library's told so, or it'd leave it short of it as its messages are laid out again (it heard of none of that).
+    if (!hidden && opened.current && savedTop === undefined) void scrollToBottom("instant");
+  }, [hidden, follows, savedTop, scrollToBottom]);
   // Its own box, which the library doesn't follow: made shorter or taller (the window, the input box), at its bottom, it stays there.
   useLayoutEffect(() => {
     const scroll = scrollRef.current;
@@ -83,10 +95,11 @@ export function useChatScroll(ready: boolean, hidden = false) {
   }, [scrollRef, hidden, state]);
   useLayoutEffect(() => {
     const scroll = scrollRef.current;
-    if (!ready || opened.current || !scroll) return;
+    if (!ready || hidden || opened.current || !scroll) return;
     opened.current = true;
-    scrollQuietly(scroll, state.calculatedTargetScrollTop);
-  }, [ready, scrollRef, state, hidden]);
+    if (initialTop.current !== undefined) stopScroll();
+    scrollQuietly(scroll, initialTop.current ?? state.calculatedTargetScrollTop);
+  }, [ready, scrollRef, state, hidden, stopScroll]);
   return { scrollRef, contentRef, scrollToBottom };
 }
 

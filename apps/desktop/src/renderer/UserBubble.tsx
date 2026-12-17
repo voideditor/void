@@ -64,8 +64,8 @@ function MessageCopy({ title, text }: { title: string | null; text: string }) {
 }
 
 /**
- * Copy under it at its right, its pencil after it, shown as it's pointed at; the pencil makes it its edit box in place (in a
- * chat, as wide as the bubble was), its files in it, its action and Cancel under it; after an edit, Undo edit under it.
+ * Hover shows Copy and Edit on the right in Chat view, or Edit and Copy beside the status in Spec view.
+ * Edit opens the bubble in place with its files and the action and Cancel underneath. Undo edit follows a saved edit.
  */
 function EditableBubble({ editing, id, title, text, files, row, before }: UserBubbleProps & { editing: Editing; files: FileUIPart[]; row: string }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -73,7 +73,7 @@ function EditableBubble({ editing, id, title, text, files, row, before }: UserBu
   const [busy, setBusy] = useState(false);
   // What it was sent as, shown till it's saved so (a bot's) or the chat's rewound past it (a chat's).
   const [sent, setSent] = useState<{ from: string; to: string; files: FileUIPart[] } | null>(null);
-  // The bubble's width as its pencil's clicked: its edit box's in a chat's row (styles.css, .message-row > .message.editing).
+  // The chat row's minimum width while editing, measured before the textarea replaces the bubble.
   const held = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const shown = sent?.from === text ? sent.to : text;
@@ -164,8 +164,7 @@ interface EditBoxProps {
 }
 
 /**
- * The message as its edit box: the bubble as it was, as wide as it was (in Spec view, the column), its files atop it, its
- * words in a field that grows with them, taller, never wider, focused at their end.
+ * The message as its edit box, with its files atop it. The field grows with its words, focused at their end.
  */
 function EditBox({ value, title, busy, files, onFiles, onChange, onCancel, onSend }: EditBoxProps) {
   const field = useRef<HTMLTextAreaElement>(null);

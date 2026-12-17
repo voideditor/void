@@ -1,5 +1,5 @@
-import { CircleDashed, CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Play, Plus, RotateCw, User, X } from "lucide-react";
-import { useEffect, useEffectEvent, useState, type KeyboardEvent, type ReactNode } from "react";
+import { CircleDashed, CornerDownRight, Folder, GitBranch, Play, Plus, RotateCw, User, X } from "lucide-react";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, type Schedule, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage, platform } from "./api";
@@ -20,9 +20,6 @@ import { newSchedule, SchedulePill } from "./Schedule";
 import type { Box, Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
 import { projectTarget, type Target } from "./target";
-import { Tip } from "./Tip";
-import { Avatar } from "./ui/Avatar";
-import { Keys } from "./ui/Keys";
 
 const NEW_WORKTREE = "__new_worktree__";
 
@@ -40,6 +37,39 @@ const NEW: Record<Kind, string> = { run: "Swarm", backlog: "Backlog item", revie
 
 /** New ›'s entries (docs/design.md, The board): what the box makes, in Makes' order, each with Makes' icon; one picked, `pick` told which. */
 export const newEntries = (pick: (kind: Kind) => void): MenuEntry[] => Object.keys(KIND).filter(isKind).map((kind) => ({ label: NEW[kind], icon: KIND[kind].icon, run: () => pick(kind) }));
+
+/** What a box is asked (askBox): what it makes, and whether it opens out (More options) as it's asked. */
+type Ask = { kind: Kind; out: boolean };
+/** The board's box shown, to ask (`useAsked`), and its project; and what's asked of the one about to be drawn (askBox). */
+let asking: { projectId: string | null; ask: (asked: Ask) => void } | null = null;
+let waiting: Ask | null = null;
+
+/**
+ * New › picked on a board (no project given: the box shown): its box making `kind`, its description focused, what's typed
+ * in it kept, folded or out as it was. A project's row's New review bot (Sidebar, `projectId`, `out`): the same, the box
+ * opened out (More options: the bot's name is its title). The box shown, if it's that project's (its board's, or All
+ * projects' with it picked); else the one drawn next, as its board shows, takes it as it's drawn (none drawn then, it's
+ * forgotten).
+ */
+export function askBox(kind: Kind, projectId?: string, out = false): void {
+  if (asking && (projectId === undefined || asking.projectId === projectId)) return asking.ask({ kind, out });
+  waiting = { kind, out };
+  window.setTimeout(() => {
+    waiting = null;
+  });
+}
+
+/** How the box shown is asked (askBox): `asked` told what's asked of it, while it's shown; its project, which it's asked for. */
+function useAsked(projectId: string | null, asked: (asked: Ask) => void) {
+  const latest = useEffectEvent(asked);
+  useEffect(() => {
+    const mine = { projectId, ask: (ask: Ask) => latest(ask) };
+    asking = mine;
+    return () => {
+      if (asking === mine) asking = null;
+    };
+  }, [projectId]);
+}
 
 /** What ⌘↩ does, at the end of the box's placeholder (Ctrl+Enter off a Mac). */
 const TO_BACKLOG = `${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to backlog`;
@@ -64,132 +94,64 @@ const NO_FIELDS: Fields = { title: "", priority: undefined, kind: "run" };
 
 export const firstLine = (text: string) => text.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
 
-/** The board's box shown, to ask (askBox), and its project; and what's asked of the one about to be drawn. */
-let asking: { projectId: string | null; ask: (kind: Kind) => void } | null = null;
-let waiting: Kind | null = null;
-
-/**
- * A board's New › (no project given: the box shown), or a project's row's New review bot (Sidebar): its board's box opened out
- * as ⇧↩ opens it (unless it's out), making `kind`, its description focused, what's typed in it kept. The box shown, if it's
- * that project's (its board's, or All projects' with it picked); and the one drawn next, as its board shows, out at once
- * (none drawn then, it's forgotten).
- */
-export function askBox(kind: Kind, projectId?: string): void {
-  waiting = kind;
-  window.setTimeout(() => {
-    waiting = null;
-  });
-  if (asking && (projectId === undefined || asking.projectId === projectId)) asking.ask(kind);
-}
-
-/** How the box shown is asked (askBox): `asked` told what's asked of it, while it's shown. */
-function useAsked(projectId: string | null, asked: (kind: Kind) => void) {
-  const latest = useEffectEvent(asked);
-  useEffect(() => {
-    const mine = { projectId, ask: (kind: Kind) => latest(kind) };
-    asking = mine;
-    return () => {
-      if (asking === mine) asking = null;
-    };
-  }, [projectId]);
-}
-
-/** The box's own fields, its description and title: not a picker's search, whose keys come up through the box (a portal). */
-const ownField = (target: EventTarget) => target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && target.matches(".composer-title"));
-
-/**
- * The box at its place (its project and worktree): what's typed, kept for it till it's sent, there again when it shows again
- * (not a message the page sends as it opens: that one wasn't typed); its fields; opened out by the user (its arrows, ⇧↩, a
- * second line typed, New › on its board), and out till folded (its arrows, unless what's typed is more than a line; ⌫ in it
- * emptied; sent); folded by the user, its title and choices still there, shrinking away, till it's eased shut. At another
- * place, all as it'll be at once (`onMoved`); drawn as a narrow board's New › shows its board, out at once, making what was
- * picked (askBox).
- */
+/** The board keeps its draft by project and worktree. Showing the optional fields is independent of the draft. */
 function useEditor(target: Target, send: string | null, onMoved: () => void) {
   const key = send === null ? draftKey(target) : null;
   const [text, setText] = useState(() => send ?? (key ? draftOf(key) : ""));
   const [typedFor, setTypedFor] = useState(key);
-  // Drawn as New review bot shows its board: out at once, making what was asked (askBox).
-  const [fields, setFields] = useState<Fields>(() => (waiting ? { ...NO_FIELDS, kind: waiting } : NO_FIELDS));
-  const [openedOut, setOpenedOut] = useState(() => waiting !== null);
+  // Drawn as New review bot shows its board: making what was asked, out at once if it was asked out (askBox).
+  const [fields, setFields] = useState<Fields>(() => (waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS));
+  const [open, setOpen] = useState(() => waiting?.out ?? false);
   const [closing, setClosing] = useState(false);
   if (key !== typedFor) {
     setTypedFor(key);
     setText(key ? draftOf(key) : "");
-    setFields(waiting ? { ...NO_FIELDS, kind: waiting } : NO_FIELDS);
-    setOpenedOut(waiting !== null);
+    // Moved to the board New review bot showed: making what was asked, out if it was asked out (askBox).
+    setFields(waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS);
+    setOpen(waiting?.out ?? false);
     setClosing(false);
     onMoved();
   }
-  // Opened out, everything shown (its title, description and every choice): by its arrows, or while what's typed is more
-  // than a line, held open then (its arrows off); shown so too while it's eased shut.
-  const held = text.includes("\n");
-  const open = openedOut || held;
-  const { area, byUser } = useEasing(open, closing, () => setClosing(false));
-  const focus = () => area.current?.querySelector("textarea")?.focus();
-  const openOut = () => {
-    byUser();
-    setOpenedOut(true);
-  };
-  // New › on its board, or New review bot on its project's row: out as ⇧↩ opens it (eased), making what was asked; focused
-  // once the menu's let the focus go.
-  useAsked(target.projectId, (kind) => {
-    if (!open) openOut();
-    setFields((was) => ({ ...was, kind }));
-    window.setTimeout(focus);
-  });
+  const area = useEasing(open, closing, () => setClosing(false));
   /** Folded by the user: eased shut, as opening it eases it out. */
   const fold = () => {
     if (open) setClosing(true);
-    setOpenedOut(false);
+    setOpen(false);
   };
   /** What's in it, and its board's draft. */
   const write = (typed: string) => {
     setText(typed);
     if (key) setDraft(key, typed);
   };
+  // New picks a task type and returns focus after its menu closes. Keep the draft and the current options; New review bot
+  // opens them out too (eased), as More options does.
+  useAsked(target.projectId, ({ kind, out }) => {
+    setFields((was) => ({ ...was, kind }));
+    if (out && !open) {
+      setClosing(false);
+      setOpen(true);
+    }
+    window.setTimeout(() => area.current?.querySelector("textarea")?.focus());
+  });
   return {
-    area, text, fields, held, open, shown: open || closing, fold, write,
+    area, text, fields, open, shown: open || closing, fold, write,
     change: (next: Partial<Fields>) => setFields((was) => ({ ...was, ...next })),
     clear: () => setFields(NO_FIELDS),
     /** Another place picked for it: what's typed goes with it. */
     move: (to: Target) => key && moveDraft(key, draftKey(to)),
     toggle: () => {
       if (open) fold();
-      else openOut();
-      focus();
-    },
-    /** Typed in: a second line opens it out (eased); out, it stays out as it's typed in (a line taken back too): only ⌫ in
-     * it emptied, or its arrows, fold it. */
-    type: (typed: string) => {
-      if (!open && typed.includes("\n")) byUser();
-      // Emptied (the box cleared once sent, too), it's left as it is: what's typed in it keeps it out, not its clearing.
-      if (typed !== "" && (open || typed.includes("\n"))) setOpenedOut(true);
-      write(typed);
-    },
-    /** With nothing typed, no name either: folded, ⇧↩ opens it out, putting no blank line in (opened out, it's a new line, as
-     * anywhere); opened out, ⌫ in its description or title folds it. */
-    keyDown: (e: KeyboardEvent<HTMLDivElement>) => {
-      if (text || fields.title || !ownField(e.target)) return;
-      if (!open && e.key === "Enter" && e.shiftKey) {
-        e.preventDefault();
-        openOut();
-      } else if (open && e.key === "Backspace") {
-        e.preventDefault();
-        fold();
-        focus();
+      else {
+        setClosing(false);
+        setOpen(true);
       }
+      area.current?.querySelector("textarea")?.focus();
     },
   };
 }
 
-/**
- * The box at the bottom of every board, the same on each, that makes a task: one line at first (↩ runs it, ⌘↩ adds it to
- * Backlog); opened out, by the arrows at its bottom left or while what's typed is more than a line (⇧↩ adds one), a title
- * (none typed, the model names the task), the description, a priority, who's making it and what it makes. While Just me's
- * on (only the board's ⋯ turns it on), it says so, its × turning it off.
- */
-export function NewChat({ shell: { state, view, justMeFor }, box: { target, send, files }, actions, suggestion }: { shell: Shell; box: Box; actions: ShellActions; suggestion: ReactNode }) {
+/** The task type stays available beside the model. More options shows the optional title and priority. */
+export function NewChat({ shell: { state, view, justMeFor }, box: { target, send, files }, actions }: { shell: Shell; box: Box; actions: ShellActions }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const project = state.projects.find((p) => p.id === target.projectId);
@@ -199,7 +161,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   const [picked, setSchedule] = useState<Schedule | null>(null);
   const schedule = picked ?? newSchedule();
   const box = useEditor(target, send?.text ?? null, () => setError(null));
-  const making: Kind = box.shown ? box.fields.kind : "run";
+  const making = box.fields.kind;
   /**
    * Another place picked for it (a worktree; a project, on every project's board, the board staying; on No project's, that
    * project's board instead): what's typed goes with it.
@@ -236,35 +198,37 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   return (
     <div className="new-chat">
       <AgentChats target={target} onContinue={actions.attachAgentChat} />
-      <div className="new-chat-box" ref={box.area} onKeyDownCapture={box.keyDown}>
+      <div className="new-chat-box" ref={box.area}>
         <Composer
           placeholder={HINT[making]}
+          // ⌘→ with nothing in it: the page Back left, again.
           busy={busy}
           error={error}
           onClearError={() => setError(null)}
           text={box.text}
-          onTextChange={box.type}
+          onTextChange={box.write}
           autoSubmit={send !== null}
           files={files}
           onRemoveFile={(file) => actions.changeFiles((all) => all.filter((f) => f !== file))}
           onAttach={(added) => actions.changeFiles((all) => [...all, ...added])}
           onError={setError}
-          suggestion={suggestion}
           head={box.shown && <input className="composer-title" aria-label="Title" value={box.fields.title} placeholder="Title" onChange={(e) => box.change({ title: e.target.value })} />}
-          props={box.shown && <Choices fields={box.fields} onChange={box.change} schedule={schedule} onSchedule={setSchedule} me={state.cloud.me?.name} justMe={justMe.pill} />}
-          // Just me, while it's on: right by Send one line; opened out, left of what it makes.
+          props={box.shown && <TaskOptions priority={box.fields.priority} onPriority={(priority) => box.change({ priority })} justMe={justMe.pill} />}
           beside={!box.shown && justMe.pill}
-          // Picking one here makes it the default, as in Settings.
           trailing={
-            <>
+            <div className="composer-settings">
+              {making === "recurring" && <SchedulePill schedule={schedule} onChange={setSchedule} />}
+              <KindPicker kind={making} onChange={(kind) => box.change({ kind })} />
               <ModelPicker onChange={setDefaultModel} onOpenSettings={actions.openApiKeys} />
               <PermissionPicker />
-            </>
+            </div>
           }
           onSubmit={submit(making)}
           onSubmitAlt={submit("backlog")}
         >
-          <Expander open={box.open} held={box.held} onToggle={box.toggle} />
+          <button type="button" className="pill composer-more" aria-expanded={box.open} onMouseDown={(e) => e.preventDefault()} onClick={box.toggle}>
+            <span className="pill-label">{box.open ? "Fewer options" : "More options"}</span>
+          </button>
           <WorktreePicker target={target} project={project} onPick={move} />
           {/* On every project's board and No project's, the project it goes in, right of its worktree. */}
           {(view.kind === "all" || onNoProject) && <ProjectPicker projects={state.projects.filter((p) => !p.remote)} target={target} onPick={move} onAdd={add} onAsk={(what) => actions.askNewProject(what, here)} />}
@@ -274,59 +238,35 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   );
 }
 
-function Expander({ open, held, onToggle }: { open: boolean; held: boolean; onToggle: () => void }) {
-  return (
-    <Tip label={open ? "Collapse" : <>Expand<Keys keys="⇧↩" className="tip-keys" /></>}>
-      <button
-        type="button"
-        className="icon-button composer-more"
-        aria-label={open ? "Collapse" : "Expand"}
-        aria-expanded={open}
-        disabled={held}
-        // The cursor stays in the description.
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={onToggle}
-      >
-        {open ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-      </button>
-    </Tip>
-  );
-}
-
-function Choices({ fields, onChange, schedule, onSchedule, me, justMe }: { fields: Fields; onChange: (fields: Partial<Fields>) => void; schedule: Schedule; onSchedule: (schedule: Schedule) => void; me: string | undefined; justMe: ReactNode }) {
-  // Its keys by each: ↩ makes what's picked; ⌘↩ adds it to Backlog, whatever's picked.
-  const keysOf = (kind: string) => {
-    if (kind === fields.kind) return "↩";
-    return kind === "backlog" ? "⌘↩" : undefined;
-  };
+function TaskOptions({ priority, onPriority, justMe }: { priority: Priority | undefined; onPriority: (value: Priority | undefined) => void; justMe: ReactNode }) {
   return (
     <>
       <Picker
         label="Priority"
-        // None picked, it says No priority, its icon before it, as every option shows.
-        icon={<PriorityIcon priority={fields.priority} />}
-        value={fields.priority ?? "none"}
+        icon={<PriorityIcon priority={priority} />}
+        value={priority ?? "none"}
         options={PRIORITY_OPTIONS}
-        onChange={(value) => onChange({ priority: PRIORITIES.find((p) => p === value) })}
+        onChange={(value) => onPriority(PRIORITIES.find((p) => p === value))}
       />
-      <span className="pill static" aria-label="Made by you">
-        <Avatar name={me ?? "You"} />
-        <span className="pill-label">You</span>
-      </span>
-      {/* What it makes, right by Send (when a recurring task's asked again, before it; Just me, while it's on, before them). */}
-      <span className="composer-makes">
-        {justMe}
-        {fields.kind === "recurring" && <SchedulePill schedule={schedule} onChange={onSchedule} />}
-        <Picker
-          label="Makes"
-          align="end"
-          icon={KIND[fields.kind].icon}
-          value={fields.kind}
-          options={Object.entries(KIND).map(([value, kind]) => ({ value, ...kind, keys: keysOf(value) }))}
-          onChange={(value) => isKind(value) && onChange({ kind: value })}
-        />
-      </span>
+      {justMe}
     </>
+  );
+}
+
+function KindPicker({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => void }) {
+  const keysOf = (value: string) => {
+    if (value === kind) return "↩";
+    return value === "backlog" ? "⌘↩" : undefined;
+  };
+  return (
+    <Picker
+      label="Makes"
+      align="end"
+      icon={KIND[kind].icon}
+      value={kind}
+      options={Object.entries(KIND).map(([value, option]) => ({ value, ...option, keys: keysOf(value) }))}
+      onChange={(value) => isKind(value) && onChange(value)}
+    />
   );
 }
 

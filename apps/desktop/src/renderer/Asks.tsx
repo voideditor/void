@@ -1,9 +1,10 @@
 import type { UIMessage } from "ai";
-import { Check, Hourglass, KeyRound, MessageCircleQuestion, type LucideIcon } from "lucide-react";
+import { ArrowUp, Check, GitMerge, GitPullRequestArrow, Hourglass, KeyRound, MessageCircleQuestion, type LucideIcon } from "lucide-react";
 import { Checkbox, RadioGroup } from "radix-ui";
 import { useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type ReactNode, type SetStateAction } from "react";
 import { waitingFor, type Item } from "../shared/specState";
-import type { Question, RequestAnswer, UserRequest } from "../shared/types";
+import type { GitStep, Proposal, Question, RequestAnswer, UserRequest } from "../shared/types";
+import { useConnectGitHub, WHY } from "./ConnectGitHub";
 import { Markdown } from "./Markdown";
 import { ReplyField, type Reply } from "./Requests";
 import { backgroundCall, describeCall, inputText, isRecord, type OnAnswer, type Part } from "./ToolCall";
@@ -15,6 +16,7 @@ export type Ask = { key: string; about?: string | undefined } & (
   | { kind: "approval"; icon: LucideIcon; title: string; input?: string | undefined; always: boolean; answer: (answer: RequestAnswer) => void }
   | { kind: "secret"; name: string; reason: string; answer: (answer: RequestAnswer) => void }
   | { kind: "text"; what: string; message?: string | undefined; send?: Reply | undefined }
+  | (Proposal & { answer: (answer: RequestAnswer) => void })
 );
 
 type AskOf<K extends Ask["kind"]> = Extract<Ask, { kind: K }>;
@@ -55,8 +57,14 @@ function tabOf(step: Step, answers: Answers): [LucideIcon, string] {
       return [KeyRound, ask.name];
     case "text":
       return [Hourglass, ask.what];
+    case "proposal":
+      return [STEP_ICONS[ask.step], clip(ask.title)];
   }
 }
+
+/** A step proposed, by its icon (its tag's, as the board's pull requests have theirs) and its yes's words. */
+const STEP_ICONS: Record<GitStep, LucideIcon> = { push: ArrowUp, create_pr: GitPullRequestArrow, merge_pr: GitMerge };
+const YES: Record<GitStep, string> = { push: "Push", create_pr: "Create PR", merge_pr: "Merge PR" };
 
 /**
  * What an agent asked the user and waits on them for, a step at a time (docs/design.md, Asks): its steps along its top when
@@ -114,11 +122,13 @@ function Shown({ step, count, answers, setAnswers, onNext, onDone }: ShownProps)
       return <SecretStep ask={ask} count={count} onDone={onDone} />;
     case "text":
       return <TextStep ask={ask} count={count} onDone={onDone} />;
+    case "proposal":
+      return <ProposalStep ask={ask} count={count} onDone={onDone} />;
   }
 }
 
 interface ShellProps {
-  about: string | undefined;
+  about?: string | undefined;
   title: ReactNode;
   count: string | null;
   /** Its main button's, which Enter presses too. */
@@ -265,6 +275,32 @@ function ApprovalStep({ ask, count, onDone }: { ask: AskOf<"approval">; count: s
   );
 }
 
+/**
+ * A step the AI proposes (propose_push, propose_create_pr, propose_merge_pr), for your yes: what it'd do, what it said of it
+ * (a pull request's title and description without the credit footer); the step's words (Push, Create PR, Merge PR), then Not now. A
+ * pull request's yes connects GitHub first, if it isn't.
+ */
+function ProposalStep({ ask, count, onDone }: { ask: AskOf<"proposal">; count: string | null; onDone: () => void }) {
+  const connect = useConnectGitHub();
+  const answer = (value: boolean) => {
+    ask.answer(value);
+    onDone();
+  };
+  const action = ask.step === "create_pr" ? `${YES[ask.step]} into ${ask.base ?? "the default branch"}` : YES[ask.step];
+  const yes = () => void (ask.step === "push" ? Promise.resolve(true) : connect(ask.step === "create_pr" ? WHY.createPr : WHY.mergePr, "cli")).then((connected) => connected && answer(true));
+  const buttons = (
+    <>
+      <button type="submit" className="button primary proposal-action">{action}</button>
+      <button type="button" className="button" onClick={() => answer(false)}>Not now</button>
+    </>
+  );
+  return (
+    <Shell title={ask.title} count={count} onSubmit={yes} buttons={buttons}>
+      {ask.description && <Markdown text={ask.description} />}
+    </Shell>
+  );
+}
+
 /** A secret typed into a hidden field: it goes to the main process only, which keeps it encrypted. */
 function SecretStep({ ask, count, onDone }: { ask: AskOf<"secret">; count: string | null; onDone: () => void }) {
   const [value, setValue] = useState("");
@@ -303,14 +339,20 @@ export function requestAsk(request: UserRequest, part: Part | undefined, onAnswe
   const { id: key } = request;
   switch (request.kind) {
     case "questions":
-      return { kind: "questions", key, questions: request.questions, answer };
+      return { kind: "questions", key, about: request.reviewer, questions: request.questions, answer };
     case "env":
-      return { kind: "secret", key, name: request.name, reason: request.reason, answer };
+      return { kind: "secret", key, about: request.reviewer, name: request.name, reason: request.reason, answer };
     case "approval": {
       const always = request.always === true;
       if (!part) return { kind: "approval", key, ...backgroundCall(request), title: request.summary, always, answer };
-      const [icon, title] = describeCall(part, true);
+      // A command can include Void attribution added after the model supplied its arguments.
+      const command = request.tool === "bash" || request.tool === "run_in_terminal" ? request.summary : undefined;
+      const [icon, title] = describeCall(part, true, command);
       return { kind: "approval", key, icon, title, input: always ? inputText(part) : undefined, always, answer };
+    }
+    case "proposal": {
+      const { id: _id, threadId: _thread, ...proposal } = request;
+      return { ...proposal, key, answer };
     }
   }
 }

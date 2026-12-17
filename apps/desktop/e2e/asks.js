@@ -373,7 +373,7 @@ const saved = (t) => JSON.parse(threadFile(t));
 
   await projectRow.hover();
   await projectRow.getByRole("button", { name: "More" }).click();
-  await page.getByRole("menuitem", { name: /^Settings…/ }).click();
+  await page.getByRole("menuitem", { name: /^Project settings/ }).click();
   await page.locator('[data-setting="Env variables"] .setting-list').waitFor();
   check((await page.locator('[data-setting="Env variables"] .setting-list li').allInnerTexts()).map((t) => t.trim()).join() === "DEMO_TOKEN", "the project's settings list it by name");
   await shot("light-env-settings");

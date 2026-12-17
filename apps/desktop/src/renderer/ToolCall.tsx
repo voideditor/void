@@ -1,8 +1,8 @@
 import { getToolName, type DynamicToolUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
-import { Blocks, Camera, ChevronRight, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
+import { Blocks, BookOpen, Camera, ChevronRight, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
 import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, Sparkles, SquareTerminal, Timer, Type, Wrench, type LucideIcon } from "lucide-react";
-import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
+import { AppWindow, ArrowDownUp, ArrowUp, ArrowUpRight, Braces, GitMerge, GitPullRequestArrow, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { createContext, useContext, useState, type ReactElement, type ReactNode } from "react";
 import { saidNo } from "../shared/saidNo";
@@ -174,13 +174,24 @@ const TOOLS: [string, Describe][] = [
   ["browser_console", () => step(ScrollText, "Read", "the console")],
   ["read_lints", () => step(ScrollText, "Check", "for errors")],
   ["list_chats", chatsListed],
+  ["list_memories", () => step(BookOpen, "List", "project memories")],
+  ["read_memory", () => step(BookOpen, "Read", "a project memory")],
   ["read_chat", () => step(MessagesSquare, "Read", "a chat")],
   ["search_chats", (i) => step(MessagesSquare, "Search for", `"${clip(str(i.query))}" in ${whose(i)}chats`, `"${str(i.query)}" in ${whose(i)}chats`)],
   // An earlier version's team tools: list_chats, search_chats and read_chat read the team's chats now.
   ["list_team_tasks", () => step(Users, "List", "the team's tasks")], ["read_team_chat", () => step(Users, "Read", "a team chat")], ["search_team_chats", (i) => step(Users, "Look for", `team chats about ${clip(str(i.query))}`, `team chats about ${str(i.query)}`)],
   // A task's agents (an earlier version's names too: start_branch, list_branches, wait_for_branches, message_branch).
   ["start_agent start_branch", (i) => named(GitBranch, `Agent: ${str(i.title)}`)],
-  // A PR reviewer's verdict, with its magnifier (as its runs have it).
+  // Its reviewers (agent/agentTools.ts), with their magnifier, as their runs have it.
+  ["list_reviewers", () => step(Search, "Check", "on the reviewers")],
+  ["run_reviewers", (i) => step(Search, "Run", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? clip(listed(i.reviewers)) : "the reviewers", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? listed(i.reviewers) : "the reviewers")],
+  // Shipping the task's work (agent/shipping.ts): what the user lets it do, a step proposed for their yes, where it is on the board.
+  ["user_git_permissions", () => step(GitBranch, "Check", "your GitHub instructions")],
+  ["propose_push", () => named(ArrowUp, "Proposed a push")],
+  ["propose_create_pr", (i) => named(GitPullRequestArrow, `Proposed a PR: ${str(i.title)}`)],
+  ["propose_merge_pr", () => named(GitMerge, "Proposed a merge")],
+  ["set_task_status", (i) => (str(i.status) === "done" ? named(CircleCheck, "Marked done") : named(Circle, "Marked in progress"))],
+  // A reviewer's verdict, with its magnifier (as its runs have it).
   ["finish_review", (i) => (str(i.verdict) === "pass" ? named(SearchCheck, `Passed: ${str(i.summary)}`) : named(SearchX, `Failed: ${str(i.summary)}`))],
   ["start_preview", preview],
   ["list_agents list_branches", () => step(GitBranch, "Check", "on the agents")],
@@ -199,9 +210,10 @@ const tools = new Map(TOOLS.flatMap(([names, describe]) => names.split(" ").map(
  * A call's icon and line, as far as it's got: "Running npm", "Ran npm" ("Run npm" if it failed); from the table, else in the
  * agent's own words (`title`), else the tool's name. `whole`: all it asks to do ("Run npm test --watch"), for the user to allow.
  */
-export function describeCall(part: Part, whole = false): [LucideIcon, string] {
+export function describeCall(part: Part, whole = false, approvedCommand?: string): [LucideIcon, string] {
   const name = getToolName(part);
-  const { icon, verb, what, full } = tools.get(name)?.(inputOf(part)) ?? named(Blocks, part.title || name);
+  const input = inputOf(part);
+  const { icon, verb, what, full } = tools.get(name)?.(approvedCommand ? { ...input, command: approvedCommand } : input) ?? named(Blocks, part.title || name);
   if (!verb) return [icon, whole ? full : what];
   if (whole) return [icon, `${verb} ${full}`.trim()];
   const [doing, done] = VERBS[verb];
@@ -320,6 +332,7 @@ function WorkLine({ part, work, onOpen }: { part: Part; work: WorkItem; onOpen: 
 /** A background agent's tool call to allow, which is in no reply shown: its tool's icon, and what it wants, in words (Asks). */
 export function backgroundCall(request: Approval): { icon: LucideIcon; about: string } {
   const { icon, verb } = tools.get(request.tool)?.({}) ?? named(Blocks, "");
+  if (request.reviewer) return { icon, about: `PR reviewer · ${request.reviewer}` };
   return { icon, about: request.always ? "A background agent wants to use this:" : `A background agent wants to ${verb?.toLowerCase() ?? request.tool}:` };
 }
 

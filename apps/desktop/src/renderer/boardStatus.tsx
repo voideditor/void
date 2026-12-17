@@ -10,24 +10,29 @@ import { showError } from "./ui/ErrorPopups";
 /**
  * A task's state (its TaskStatus, shared/kanban.ts: worked out, and shared with the team): while it's in progress, Running
  * (working), an agent's at work on it; Needs feedback (needs_you), one asks you; Ready (ready), its agents all done; In PR
- * (in_pr), its pull request open; Merged (merged). Backlog, not started. Its row says it with a dot (TaskRow).
+ * (in_pr), its pull request open; Done (done), marked so (its Swarm Manager's set_task_status, or your Status menu). Backlog,
+ * not started. Its row says it with a dot (TaskRow).
  */
-export type Status = "working" | "needs_you" | "ready" | "in_pr" | "backlog" | "merged";
-export const STATUS: Record<TaskStatus, Status> = { needs_you: "needs_you", working: "working", ready: "ready", in_pr: "in_pr", unassigned: "backlog", done: "merged" };
+export type Status = "working" | "needs_you" | "ready" | "in_pr" | "backlog" | "done";
+export const STATUS: Record<TaskStatus, Status> = { needs_you: "needs_you", working: "working", ready: "ready", in_pr: "in_pr", unassigned: "backlog", done: "done" };
 
 /**
- * The board's groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those you marked so
- * (a task moves on its own only from Backlog, or Todo, to In progress, as it's started or written to); In progress; Todo;
- * Backlog. Then those out of that line: Recurring, those asked again on a schedule (in progress); Canceled, those you marked
- * so (Linear's: closed, not done); then Bots (BoardBots: its review bots). Done and Canceled folded at first, as Linear folds
- * what's finished. An archived task isn't on it: Settings has those (Archived worktrees, Closed chats), to restore.
+ * The board's groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those marked so (by
+ * its Swarm Manager, set_task_status, once all asked in it is finished; or by you, its Status), back In progress as it's
+ * written to; In progress; Todo; Backlog. Then those out of that line: Recurring, those asked again on a schedule (in
+ * progress); Canceled, those you marked so (Linear's: closed, not done); then Bots (BoardBots: its review bots). Done and
+ * Canceled folded at first, as Linear folds what's finished. An archived task isn't on it: Settings has those (Archived
+ * worktrees, Closed chats), to restore.
  */
 export const GROUPS = [["done", "Done"], ["in_progress", "In progress"], ["todo", "Todo"], ["backlog", "Backlog"], ["recurring", "Recurring"], ["canceled", "Canceled"]] as const;
 export type GroupId = (typeof GROUPS)[number][0];
 export const FOLDED: GroupId[] = ["done", "canceled"];
-/** Its group: Done, Canceled, Backlog or Todo as its Status put it (a recurring one too, till it's asked again), else Recurring or In progress. */
+/**
+ * Its group: Done, Canceled, Backlog or Todo as its Status put it (a recurring one too, till it's asked again; a teammate's,
+ * as its status says), else Recurring or In progress.
+ */
 export const groupOf = (status: Status, chat?: Thread, repeats = false): GroupId => {
-  if (chat?.doneAt) return "done";
+  if (chat ? chat.doneAt !== undefined : status === "done") return "done";
   if (chat?.canceledAt) return "canceled";
   if (status === "backlog" || chat?.shelved) return chat?.todo ? "todo" : "backlog";
   return repeats ? "recurring" : "in_progress";

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { FileUIPart, UIMessage } from "ai";
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useEffect, useMemo } from "react";
 import type { AgentThread, Message } from "../shared/types";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { chatFile } from "./chatFile";
@@ -23,12 +23,10 @@ interface AgentThreadViewProps {
   onOpenFile: (file: string, line: number | null) => void;
   /** Goes on with a Claude Code chat in a new chat here, with the chat attached as Markdown. */
   onContinue: (file: FileUIPart) => void;
-  /** Floats over the bottom of the chat: the task's next step. */
-  suggestion?: ReactNode;
 }
 
 /** Another coding agent's chat as its files have it, read again when they change; only read. */
-export function AgentThreadView({ thread, onRun, onOpenFile, onContinue, suggestion }: AgentThreadViewProps) {
+export function AgentThreadView({ thread, onRun, onOpenFile, onContinue }: AgentThreadViewProps) {
   const { data, error, refetch } = useQuery(agentThreadQuery(thread));
   useErrorPopup(error, "Couldn’t read this chat");
   // The sidebar looks for changes every few seconds; read again when it finds one.
@@ -46,11 +44,10 @@ export function AgentThreadView({ thread, onRun, onOpenFile, onContinue, suggest
         <MessageList messages={messages} onRun={onRun} pinned={pinned?.toolCallId ?? null} />
       </ChatPane>
       <PinnedPlan part={pinned} />
-      {(continues || suggestion) && (
+      {continues && (
         <div className="thread-composer agent-continue">
           <div className="agent-continue-box">
-            {suggestion && <div className="composer-suggestion">{suggestion}</div>}
-            {continues && <button type="button" className="button large" disabled={!data} onClick={() => data && onContinue(chatFile(thread, data.messages))}>Continue in Void</button>}
+            <button type="button" className="button large" disabled={!data} onClick={() => data && onContinue(chatFile(thread, data.messages))}>Continue in Void</button>
           </div>
         </div>
       )}

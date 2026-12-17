@@ -1,10 +1,6 @@
-// A task's reviewers are its project's PR reviewers alone (docs/design.md, PR reviewers; Shipping; main/reviewLoop.ts): no
-// reviewer agents. One from before (a chat whose role is reviewer) is kept on disk as it was, shown nowhere: no tab, not
-// among the app's chats, never asked anything; one saved to its project from a task (a RepoReviewer with `when`) is kept,
-// never run nor shown. In Auto-review (Fix failures on), once the Swarm Manager's turn is over, its Review's round is a round
-// of the project's PR reviewers on the task's newest commit (the mock fails one whose changes say "do not ship"): what fails
-// goes to the Swarm Manager, to fix; the user writing in the task starts its count again (its next round is round 1, not 2);
-// fixed, it passes, and nothing more goes to the Swarm Manager. Driven through the built app, hidden, with --mock-ai.
+// Only the project's PR reviewers can run. A reviewer agent and its saved copy from an older version stay on disk,
+// hidden and untouched. The Swarm Manager lists the project's reviewers, requests their verdicts in a report,
+// then waits for a named reviewer on a new commit. Nothing starts a review on its own.
 // Usage: node e2e/reviewers.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -46,9 +42,7 @@ const commit = (file, text, subject) => {
   git(TASK, "commit", "-qm", subject);
   return git(TASK, "rev-parse", "HEAD");
 };
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
-// Reviews taken by themselves (Auto-review), what fails sent back to be fixed (Fix failures on): its rounds a loop.
-fs.writeFileSync(path.join(DATA, "ship.json"), JSON.stringify({ mode: "auto-review", settings: { "auto-review": { fix: true } } }));
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO, gitPermissions: { prs: true } }]));
 const at = Date.now() - 30 * 60_000;
 const ROOT = "aaaaaaaa-0000-4000-8000-000000000001";
 const OLD = "aaaaaaaa-0000-4000-8000-000000000002";
@@ -101,11 +95,12 @@ const OLD_CHAT = {
 save(OLD_CHAT);
 const readJson = (file, empty) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : empty);
 const chat = (id) => readJson(path.join(DATA, "threads", `${id}.json`), null);
-const marksOf = () => readJson(path.join(DATA, "ship.json"), {}).marks?.[TASK] ?? null;
-/** Who's reviewed anything: each run's reviewer, once. */
-const ranBy = () => [...new Set(readJson(path.join(DATA, "review-runs.json"), []).map((r) => r.reviewerId))];
-/** What the Swarm Manager's been told of failed rounds. */
-const told = () => (chat(ROOT)?.messages ?? []).filter((m) => m.role === "user" && m.text.includes("Reviewers found problems"));
+const runs = () => readJson(path.join(DATA, "review-runs.json"), []);
+const ranBy = () => [...new Set(runs().map((r) => r.reviewerId))];
+const reports = () => chat(ROOT).messages.filter((m) => m.role === "user" && m.text.startsWith("[agent report] Reviewers finished"));
+const results = (tool) => chat(ROOT).messages.flatMap((m) => m.parts ?? [])
+  .filter((p) => p.type === `tool-${tool}` || (p.type === "dynamic-tool" && p.toolName === tool))
+  .map((p) => p.output);
 
 (async () => {
   const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_REVIEW_EVERY_MS: "250" } });
@@ -134,11 +129,8 @@ const told = () => (chat(ROOT)?.messages ?? []).filter((m) => m.role === "user" 
   };
   /** The Swarm Manager's turn over: nothing replying, its last message its reply. */
   const quiet = () => until(async () => !(await state()).replying.includes(ROOT) && chat(ROOT)?.messages.at(-1)?.role === "assistant", 30000);
-  /** Its last round, once one of the commit `sha` is over. */
-  const roundAt = (sha) => until(() => ((m) => m?.review?.state === "done" && m.review.head === sha && m.review)(marksOf()), 60000);
 
-  // ---- the project's reviewers, as the app has them: its PR reviewer alone (the one saved from a task's reviewer agent
-  // kept on disk, shown nowhere: not on the board's Bots, nor in its settings' Reviewers)
+  // Legacy project copies stay on disk without appearing in the app.
   const reviewers = (await state()).repoReviewers.map((r) => r.name);
   check(same(reviewers, ["Code quality"]) && readJson(path.join(DATA, "repo-reviewers.json"), []).length === 2, "the project's reviewers: its PR reviewer alone; the one saved from a task's reviewer agent kept on disk, shown nowhere", reviewers);
 
@@ -146,7 +138,7 @@ const told = () => (chat(ROOT)?.messages ?? []).filter((m) => m.role === "user" 
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
   await page.locator(".page-title .crumb").waitFor({ timeout: 15000 });
-  await sleep(500);
+  await page.locator(".main-header .main-tab .label", { hasText: "Swarm Manager" }).waitFor();
   const hidden = !(await state()).threads.some((t) => t.id === OLD);
   check(
     same(await tabs(), ["Swarm Manager"]) && hidden && chat(OLD)?.role === "reviewer" && same(chat(OLD).messages, OLD_CHAT.messages),
@@ -154,35 +146,38 @@ const told = () => (chat(ROOT)?.messages ?? []).filter((m) => m.role === "user" 
     { tabs: await tabs(), hidden },
   );
 
-  // ---- a commit its PR reviewer fails, the Swarm Manager's turn over: Review by itself, a round of the project's PR
-  // reviewer on the task's newest commit; what it found goes to the Swarm Manager, to fix
+  // Making a commit and finishing a turn doesn't trigger a review.
   const failing = commit("notes.md", "do not ship this yet\n", "Write the notes");
-  await send("Write the notes down");
-  const failed = await roundAt(failing);
-  const first = await until(() => told().at(0), 30000);
+  await send("/tool list_reviewers {}");
+  const listed = await until(() => results("list_reviewers")[0]?.reviewers);
+  await quiet();
+  check(listed?.length === 1 && listed[0].name === "Code quality" && listed[0].verdict === null, "list_reviewers lists only the project's PR reviewer", listed);
+  check(runs().length === 0, "the commit waits for an explicit review request", runs());
+
+  // The default call returns immediately. Its report starts the manager's next turn.
+  await send("/tool run_reviewers {}");
+  const started = await until(() => results("run_reviewers")[0]);
+  check(same(started?.reviewing, ["Code quality"]) && !("verdicts" in (started ?? {})), "run_reviewers returns the active reviewer's name", started);
+  const first = await until(() => reports()[0], 60000);
   check(
-    !!failed && failed.n === 1 && same(failed.failed, ["Code quality"]) && !!first && first.text.includes("Reviewers found problems (round 1)\n\nCode quality: It says do not ship") && first.text.endsWith("Fix them and commit: once your turn's over, they review it again."),
-    "its turn over: Review by itself, round 1, its project's PR reviewer on its newest commit; it fails it: what it found goes to the Swarm Manager, to fix",
-    { failed, told: first?.text },
+    first?.text.includes("Code quality failed: It says do not ship") && first.text.includes("Take out what says do not ship.") &&
+      runs().some((r) => r.commit.sha === failing && r.review.state === "failed"),
+    "the manager receives the project's failed verdict and its findings",
+    first?.text,
   );
-  check(same(ranBy(), ["r-quality"]) && same(chat(OLD)?.messages, OLD_CHAT.messages), "only the PR reviewer reviewed it: none by the one saved from a task's reviewer agent, nothing asked of the reviewer agent's chat", ranBy());
+  await quiet();
 
-  // ---- the user writes in the task: its Review's count starts again
+  // Wait for a named reviewer on a new commit. The call itself returns the result, with no additional report.
+  const fixed = commit("fixed.md", "Fixed\n", "Add the fix");
+  await send('/tool run_reviewers {"reviewers":["Code quality"],"wait":true}');
+  const verdicts = await until(() => results("run_reviewers")[1]?.verdicts, 60000);
   await quiet();
-  await send("Take it out, please");
-  const reset = await until(() => ((m) => m?.review?.state === "done" && m.review.n === 0 && m.review)(marksOf()), 10000);
-  check(!!reset && same(reset.failed, ["Code quality"]), "the user writes in the task: its Review's count starts again (its last round's number 0, who failed it kept)", marksOf()?.review);
-
-  // ---- fixed (a commit whose changes don't say it), its turn over: a round again, round 1 (not 2: the user wrote since);
-  // passed: nothing more goes to the Swarm Manager
-  await quiet();
-  const before = told().length;
-  const fixed = commit("fixed.md", "Fixed\n", "Take it out");
-  await send("Fixed it");
-  const passed = await roundAt(fixed);
-  await quiet();
-  await sleep(1000);
-  check(!!passed && passed.n === 1 && passed.failed.length === 0 && told().length === before, "fixed, its turn over: round 1 again (the user wrote since), passed: nothing more said to the Swarm Manager", { passed, told: told().length - before });
+  check(
+    verdicts?.some((v) => v.name === "Code quality" && v.verdict === "passed") &&
+      runs().some((r) => r.commit.sha === fixed && r.review.state === "passed") && reports().length === 1,
+    "waiting for Code quality returns its new verdict without a second report",
+    verdicts,
+  );
   check(
     same(ranBy(), ["r-quality"]) && same(chat(OLD)?.messages, OLD_CHAT.messages) && same(await tabs(), ["Swarm Manager"]),
     "through it all: only the PR reviewer ran; the reviewer agent's chat from before never asked anything, and still no tab",

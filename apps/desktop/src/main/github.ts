@@ -11,7 +11,8 @@ import { shellEnv } from "./shellEnv";
 import { onPath } from "./which";
 
 /** What's made with Void says so: its GitHub App's bot co-authors its commits (shown with the app's avatar on GitHub)... */
-export const CO_AUTHOR = "Co-authored-by: void-swarm[bot] <366858241+void-swarm[bot]@users.noreply.github.com>";
+export const VOID_BOT_EMAIL = "366858241+void-swarm[bot]@users.noreply.github.com";
+export const CO_AUTHOR = `Co-authored-by: void-swarm[bot] <${VOID_BOT_EMAIL}>`;
 /** ...and its pull requests' descriptions end with this line. */
 export const MADE_WITH = "Made with [Void](https://void-dispatch.com)";
 const NOT_INSTALLED = "The GitHub CLI (gh) isn’t installed.";
@@ -195,6 +196,8 @@ const Summary = z.object({
   mergedAt: z.string().nullish().transform((iso) => (iso ? Date.parse(iso) : 0)),
 });
 const Listed = z.array(Summary.extend({ isCrossRepository: z.boolean() }));
+const BranchPR = Summary.extend({ baseRefName: z.string() });
+const BranchList = z.array(BranchPR.extend({ isCrossRepository: z.boolean() }));
 const Note = z.object({ id: z.string(), author, body: z.string() });
 const Viewed = Summary.extend({
   body: z.string(),
@@ -250,10 +253,10 @@ export async function pullRequestChecks(repo: string, number: number): Promise<{
 }
 
 /** A branch's pull requests, newest first, not forks'; null if GitHub can't be asked (signed out, offline, no GitHub remote). */
-export async function branchPullRequests(repo: string, branch: string): Promise<PullRequestSummary[] | null> {
-  const fields = "number,title,url,state,isDraft,author,headRefName,createdAt,mergedAt,isCrossRepository";
-  const all = await json(Listed, ["pr", "list", "--head", branch, "--state", "all", "--limit", "20", "--json", fields], { cwd: repo, timeout: 15_000 }).catch(() => null);
-  return all?.flatMap(({ isCrossRepository, ...pr }) => (isCrossRepository ? [] : [pr])).sort((a, b) => b.createdAt - a.createdAt) ?? null;
+export async function branchPullRequests(repo: string, branch: string): Promise<z.infer<typeof BranchPR>[] | null> {
+  const fields = "number,title,url,state,isDraft,author,headRefName,baseRefName,createdAt,mergedAt,isCrossRepository";
+  const all = await json(BranchList, ["pr", "list", "--head", branch, "--state", "all", "--limit", "20", "--json", fields], { cwd: repo, timeout: 15_000 }).catch(() => null);
+  return all?.flatMap(({ isCrossRepository, ...pr }) => (isCrossRepository || pr.headRefName !== branch ? [] : [pr])).sort((a, b) => b.createdAt - a.createdAt) ?? null;
 }
 
 /** Whether the GitHub CLI's account has ever opened a pull request, anywhere on GitHub; null if it can't be told (no CLI, signed out, offline). */

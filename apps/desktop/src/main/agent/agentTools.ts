@@ -11,7 +11,7 @@ import { createWorktree } from "../git";
 import { serialized } from "../layout";
 import { branchName, userMessage } from "../messages";
 import { origin } from "../origin";
-import { reviewTask } from "../prReviews";
+import { listed, runReviewers } from "../reviewAsks";
 import type { Store } from "../store";
 import { childrenOf, describe, familyOf, findChild, killTree, parentOf, saysText, stoppedBy, stoppedEarly, tabNamesOf, waitFor } from "./agents";
 import { tool, type TaskLead, type ToolContext } from "./context";
@@ -89,7 +89,7 @@ export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
         return { agent: name, id: thread.id, branch: worktree.label, worktree: worktree.path, link: chatLink(thread.title, thread.id) };
       },
     }),
-    ...reviewerTools(ctx, task),
+    ...reviewerTools(ctx, lead),
   };
 }
 
@@ -118,7 +118,7 @@ export function backgroundTools(ctx: ToolContext, store: Store) {
         const made = input.worktree === "new" && ctx.cwd ? await backgroundWorktree(id, ctx.cwd, name) : null;
         const now = Date.now();
         const place = made ? { worktreePath: made.path, worktreeLabel: made.label } : { worktreePath: ctx.cwd, worktreeLabel: ctx.worktreeLabel };
-        const thread: Thread = { id, projectId: me.projectId, ...place, title: name, createdAt: now, updatedAt: now, ...(model !== undefined && { model }), mode: "legacy", role: "background", parentId: me.id, owed: true, startCall: toolCallId, ...(input.read_only && { readOnly: true as const }), ...(input.wait && { waited: true as const }), messages: firstMessages(me, input.prompt, input.fork, now) };
+        const thread: Thread = { id, projectId: me.projectId, ...place, title: name, createdAt: now, updatedAt: now, ...(model !== undefined && { model }), mode: "legacy", role: "background", parentId: me.id, owed: true, ...(await origin(me)), startCall: toolCallId, ...(input.read_only && { readOnly: true as const }), ...(input.wait && { waited: true as const }), messages: firstMessages(me, input.prompt, input.fork, now) };
         await store.saveThread(thread);
         noteBackgroundChat(id, me.id);
         emit("state:changed");
@@ -227,16 +227,24 @@ export function childTools(ctx: ToolContext, store: Store) {
   };
 }
 
-/** The task's reviewers, its project's PR reviewers: having them review its newest commit now. */
-function reviewerTools(ctx: ToolContext, task: string) {
+/** The project's PR reviewer bots, run by this task's Swarm Manager. */
+function reviewerTools(ctx: ToolContext, lead: TaskLead) {
   return {
+    list_reviewers: tool({
+      description: "List this project's PR reviewers by name, with their instructions and latest verdict on this task. Use run_reviewers to ask them for a review.",
+      inputSchema: z.object({}),
+      execute: async () => ({ reviewers: await listed(lead) }),
+    }),
     run_reviewers: tool({
       description:
-        "Have this task's reviewers, its project's review bots, review this branch's newest commit now, as often as you like (not only in its Review's rounds: they review nothing unasked); you get each one's verdict once it's given (passed, or failed with what it found).",
+        "Ask this project's review bots to review the task now. They review a snapshot of uncommitted work if present, otherwise the task's commits, including its agents' branches. A reviewer runs relevant tests and reports problems for you to fix. It checks a given commit just once. You'll get their verdicts together in an [agent report] Reviewers finished message. With wait, get their verdicts in this call instead.",
       inputSchema: z.object({
-        timeout_seconds: z.number().int().min(30).max(1800).optional().describe("How long to wait at most (default 900)"),
+        reviewers: z.array(z.string()).optional().describe("Only these PR reviewers, by name from list_reviewers. Defaults to all of them."),
+        wait: z.boolean().optional().describe("Wait for the verdicts instead of getting a report later"),
+        timeout_seconds: z.number().int().min(30).max(1800).optional().describe("With wait, how long at most (default 900)"),
       }),
-      execute: async ({ timeout_seconds = 900 }, { abortSignal }) => ({ verdicts: await reviewTask(task, abortSignal ?? ctx.signal, timeout_seconds * 1000) }),
+      execute: async ({ reviewers, wait = false, timeout_seconds = 900 }, { abortSignal }) =>
+        runReviewers(lead, ctx.threadId, { names: reviewers, wait, timeoutMs: timeout_seconds * 1000, signal: abortSignal ?? ctx.signal }),
     }),
   };
 }

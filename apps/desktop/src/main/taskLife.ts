@@ -35,6 +35,21 @@ export async function goOnPastMerge(threadId: string): Promise<void> {
   if (!isAside(thread)) await pastMerged(thread).catch((err: unknown) => console.error("couldn't go on past a merged pull request:", err));
 }
 
+/**
+ * A task's chat's reply ended: it may have opened or merged a pull request, so they're read again. None of its task's chats
+ * at work now (`replying`), its task's pull request merged meanwhile (its Swarm Manager merged it, or someone by hand), the
+ * task goes on past it now, as it would as it's next written to.
+ */
+export async function turnEnded(threadId: string, replying: readonly string[]): Promise<void> {
+  const thread = await store.thread(threadId);
+  // A review runs in a temporary worktree. The Swarm Manager handles the task's pull request.
+  if (!thread || isAside(thread) || thread.reviewRun || thread.role === "reviewer" || thread.worktreePath === null) return;
+  forgetPullRequests();
+  const going = new Set(replying);
+  if ((await taskChats(thread)).some((t) => going.has(t.id))) return;
+  await pastMerged(thread).catch((err: unknown) => console.error("couldn't go on past a merged pull request:", err));
+}
+
 /** Its task's chats: in its worktree or its branches' (a repository's), else linked to its own chat. */
 async function taskChats(thread: Thread): Promise<Thread[]> {
   const [threads, layout] = await Promise.all([store.threads(), store.layout()]);

@@ -41,7 +41,7 @@ for (const repo of [REPO, OTHER]) {
 // demo's on GitHub (its tasks shared with the team, Just me on its board); site isn't.
 execFileSync("git", ["remote", "add", "origin", "git@github.com:acme/demo.git"], { cwd: REPO, env });
 execFileSync("git", ["worktree", "add", "-qb", "checkout", TASK], { cwd: REPO, env });
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }, { id: "p-site", name: "site", path: OTHER }]));
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO, gitPermissions: { prs: true } }, { id: "p-site", name: "site", path: OTHER }]));
 const at = Date.now() - 3_600_000;
 const chat = (n, title, extra) => ({
   id: `aaaaaaaa-0000-4000-8000-00000000000${n}`,
@@ -69,14 +69,13 @@ const saved = () => savedChats(DATA);
 const byId = (id) => saved().find((t) => t.id === id);
 
 (async () => {
-  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_PROVIDER_ENV: JSON.stringify({ ANTHROPIC_API_KEY: "sk-ant-e2e-fake-key-ABCD" }) } });
   const page = await app.firstWindow();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 860));
   const logs = [];
   page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
   page.on("console", (m) => m.type() === "error" && logs.push(`[error] ${m.text()}`));
   await page.waitForSelector(".sidebar");
-  await page.evaluate(() => window.api.saveApiKey("anthropic", "sk-ant-e2e-fake-key-ABCD"));
   const until = async (fn, ms = 8000) => {
     const end = Date.now() + ms;
     let got;
@@ -149,8 +148,8 @@ const byId = (id) => saved().find((t) => t.id === id);
       looks.onHeadings &&
       looks.headings.length > 1 &&
       looks.headings[0] !== "rgba(0, 0, 0, 0)" &&
-      looks.headings.every((bg) => bg === looks.headings[0]),
-    "3. The board: a row's priority only once it has one (none, nothing there); its state its first column's (a dot, or Start), no icon by its title; every heading on --hover, always, as Linear's are",
+      looks.headings.slice(1).every((bg) => bg === "rgba(0, 0, 0, 0)"),
+    "3. The board: a row's priority only once it has one (none, nothing there); its state its first column's (a dot, or Start), no icon by its title; only the hovered heading is highlighted",
     looks,
   );
   // The board's statuses, each its icon in its color: Working, Needs you (it waits on you), Ready, In PR, Backlog, Bots, Done.
@@ -232,10 +231,29 @@ const byId = (id) => saved().find((t) => t.id === id);
     "4. Its filter (who made them; none of who sees them) and the project's ⋯ at its title bar's right, in it, no line under it, its tasks 12 under",
     placed,
   );
+  // Force overflow in the short board, then let it fit again. Neither edge of the rows should shift.
+  const gutter = await page.locator(".kanban .kanban-scroll").evaluate((board) => {
+    const rows = board.querySelector(".kanban-tasks");
+    const edges = () => {
+      const { left, right } = rows.getBoundingClientRect();
+      return [left, right];
+    };
+    const before = edges();
+    const short = board.scrollHeight <= board.clientHeight;
+    const spacer = document.createElement("div");
+    spacer.style.flex = "none";
+    spacer.style.height = "100vh";
+    board.append(spacer);
+    const during = edges();
+    const overflow = board.scrollHeight > board.clientHeight;
+    spacer.remove();
+    return { short, overflow, before, during, after: edges() };
+  });
+  check(gutter.short && gutter.overflow && same(gutter.before, gutter.during) && same(gutter.before, gutter.after), "The board's rows stay aligned when its scrollbar appears and disappears", gutter);
   // The window's buttons are 13 down, 14 tall: their middle 20 down.
   check(placed.titleBar === 41 && Math.abs(placed.windowButtons - 20) <= 2, "38. The title bar not as tall: 40 over its line (it was 52, then 44), its name level with the window's buttons", placed);
   await page.locator(".board-more").click();
-  check(same(await menu(), ["Settings…", "Just me"]), "5. Incognito is named Just me (nothing's deleted, nothing's kept from training)", await menu());
+  check(same(await menu(), ["Project settings", "Just me"]), "5. Incognito is named Just me (nothing's deleted, nothing's kept from training)", await menu());
   const plain = { page: (await style(".kanban", "backgroundColor")).backgroundColor, sidebar: (await style(".sidebar", "backgroundColor")).backgroundColor };
   await page.locator(".menu .menu-item", { hasText: "Just me" }).click();
   // On: the window tinted (its colors at once: nothing eases them).
@@ -258,13 +276,12 @@ const byId = (id) => saved().find((t) => t.id === id);
   // A button's tooltip shows while it's pointed at, or focused from the keyboard: not when focus comes back to it after a
   // click (as it does when a menu it opened closes).
   await page.mouse.click(700, 300);
-  await page.locator(".kanban .composer-more").evaluate((el) => el.focus());
+  await page.locator(".board-filters .facepile").focus();
   // Focused, a tooltip opens then or not at all (Radix's, on focus, with no delay; Tip's onFocus stops it unless it's
   // :focus-visible): drawn by the next frames, if it does.
   await frames(2);
   const afterClick = await page.locator(".tooltip").count();
-  await page.locator(".kanban .composer-more").evaluate((el) => el.blur());
-  await page.locator(".kanban .composer textarea").focus();
+  await page.locator(".board-more").focus();
   await page.keyboard.press("Shift+Tab");
   await frames(2);
   const fromKeys = (await page.locator(".tooltip").count()) > 0;
@@ -273,51 +290,47 @@ const byId = (id) => saved().find((t) => t.id === id);
   check(afterClick === 0, "50. Focus coming back to a button after a click (a menu it opened closing) doesn't bring its tooltip back", { afterClick, fromKeys });
 
   // ---- The task box
-  await page.fill(".kanban .composer textarea", "Add a receipt page");
-  await page.press(".kanban .composer textarea", "Shift+Enter");
-  const box = await until(async () => (await page.locator(".kanban .composer-props").count()) === 1 && {
+  const desc = page.locator(".kanban .composer textarea");
+  const toggle = page.locator(".kanban .composer-options > .composer-more");
+  const props = page.locator(".kanban .composer-props");
+  const makePicker = page.locator('.kanban .composer-footer [aria-label="Makes"]');
+  const optionsState = async () => ({
+    label: (await toggle.innerText()).trim(),
+    expanded: await toggle.getAttribute("aria-expanded"),
+    fields: await props.count(),
+    makes: await makePicker.isVisible(),
+  });
+  const folded = { label: "More options", expanded: "false", fields: 0, makes: true };
+  const expanded = { label: "Fewer options", expanded: "true", fields: 1, makes: true };
+  await desc.fill("Add a receipt page");
+  await desc.press("Shift+Enter");
+  const afterLine = await optionsState();
+  await toggle.click();
+  await boxStill();
+  const afterOpen = await optionsState();
+  const box = {
     titles: await page.locator(".kanban .composer-title").count(),
     placeholder: await page.locator(".kanban .composer-title").getAttribute("placeholder"),
-    ts: await page.locator('.kanban .composer-props button[aria-label="Title"]').count(),
-    pills: await page.locator(".kanban .composer-props .pill .pill-label").allInnerTexts(),
-  });
-  check(!!box && box.titles === 1 && box.placeholder === "Title" && box.ts === 0 && same(box.pills.map((p) => p.trim()), ["No priority", "You", "Swarm"]), "11. The task box, ⇧↩: a title (“Title”), a description, a priority, You, and what it makes (Run)", box);
-  const arrow = await page.evaluate(() => {
-    const first = document.querySelector(".kanban .composer-footer .composer-options")?.firstElementChild;
-    return { arrow: first?.classList.contains("composer-more") ?? false, open: first?.querySelector("svg")?.getAttribute("class") ?? null };
-  });
-  // More than a line, it's opened out and its arrows can't fold it; one line again (a line taken back), it stays out, and
-  // its arrows fold it (eased: its choices gone once that's done).
-  arrow.offWhileLines = await page.locator(".kanban .composer-more").isDisabled();
-  await page.fill(".kanban .composer textarea", "Add a receipt page");
-  // Folded, it'd ease shut then (its choices gone once that's done): at rest, it's out still or not.
+    pills: (await props.locator(".pill .pill-label").allInnerTexts()).map((p) => p.trim()),
+    maker: await page.locator('.kanban .composer [aria-label="Made by you"]').count(),
+  };
+  check(box.titles === 1 && box.placeholder === "Title" && same(box.pills, ["No priority"]) && !box.maker, "11. More options shows the title and priority without a creator badge", box);
+  await toggle.click();
+  await props.waitFor({ state: "detached" });
+  const afterFold = await optionsState();
+  await desc.fill("Add a receipt page\nWith its total");
+  const pasted = await optionsState();
+  await toggle.click();
+  await desc.fill("Add a receipt page");
   await boxStill();
-  arrow.staysOutOneLine = (await page.locator(".kanban .composer-props").count()) === 1;
-  await page.locator(".kanban .composer-more").click();
-  arrow.foldsByArrows = !!(await until(async () => (await page.locator(".kanban .composer-props").count()) === 0, 3000));
-  arrow.closed = await page.locator(".kanban .composer-more svg").getAttribute("class");
-  arrow.makesClosed = await page.locator('.kanban .pill[aria-label="Makes"]').count();
-  // Pointed at: what its tooltip says; clicked, open; clicked, folded; clicked, open again, a line added and taken away.
-  await page.mouse.move(700, 300);
-  await page.locator(".kanban .composer-more").hover();
-  const tip = await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null);
-  await page.locator(".kanban .composer-more").click();
-  arrow.opens = !!(await until(async () => (await page.locator(".kanban .composer-props").count()) === 1, 3000));
-  await page.locator(".kanban .composer-more").click();
-  arrow.folds = !!(await until(async () => (await page.locator(".kanban .composer-props").count()) === 0, 3000));
-  await page.locator(".kanban .composer-more").click();
-  await page.fill(".kanban .composer textarea", "Add a receipt page\nWith its total");
-  await page.fill(".kanban .composer textarea", "Add a receipt page");
-  await boxStill();
-  arrow.staysOpen = (await page.locator(".kanban .composer-props").count()) === 1;
+  const oneLineAgain = await optionsState();
   check(
-    arrow.arrow && /lucide-maximize-2/.test(arrow.closed ?? "") && /lucide-minimize-2/.test(arrow.open ?? "") && /⇧↩/.test(tip ?? "") &&
-      arrow.offWhileLines && arrow.staysOutOneLine && arrow.foldsByArrows && arrow.opens && arrow.folds && arrow.staysOpen,
-    "12. Two arrows at an angle at its bottom left (out, it opens; in, it folds), not an up or down arrow; its tooltip says ⇧↩. More than a line, it's opened out, its arrows off; one line again, it stays out till they fold it",
-    { ...arrow, tip },
+    same(afterLine, folded) && same(afterOpen, expanded) && same(afterFold, folded) && same(pasted, folded) && same(oneLineAgain, expanded),
+    "12. More options and Fewer options work with multiple lines. Adding or removing lines leaves the options as they were.",
+    { afterLine, afterOpen, afterFold, pasted, oneLineAgain },
   );
-  const makes = (await page.locator('.kanban .pill[aria-label="Makes"] .pill-label').innerText()).trim();
-  await page.locator('.kanban .pill[aria-label="Makes"]').click();
+  const makes = (await makePicker.locator(".pill-label").innerText()).trim();
+  await makePicker.click();
   const kinds = await page.locator(".select-menu .menu-item").evaluateAll((items) => items.map((i) => [i.querySelector(".label")?.textContent, i.querySelector(".menu-key")?.textContent ?? null]));
   // The one picked shown by its background, darker than the one pointed at's; no check.
   await page.locator(".select-menu .menu-item", { hasText: "Backlog" }).hover();
@@ -326,15 +339,13 @@ const byId = (id) => saved().find((t) => t.id === id);
     return { checks: document.querySelectorAll(".select-menu .menu-check").length, picked: bg('.select-menu .menu-item[data-state="checked"]'), pointed: bg(".select-menu .menu-item[data-highlighted]") };
   });
   await page.keyboard.press("Escape");
-  // What it makes, the last choice, right by Send (its right edge a gap from Send's left), level with it.
-  const byRun = await page.evaluate(() => {
-    const box = (el) => el?.getBoundingClientRect();
-    const makes = box(document.querySelector('.kanban .pill[aria-label="Makes"]'));
-    const send = box(document.querySelector(".kanban .composer-box > .send"));
-    const last = [...document.querySelectorAll(".kanban .composer-props .pill")].at(-1)?.getAttribute("aria-label");
-    return makes && send && { last, gap: Math.round(send.left - makes.right), level: Math.round(makes.top + makes.height / 2 - (send.top + send.height / 2)) };
+  await page.locator(".select-menu").waitFor({ state: "detached" });
+  const byModel = await makePicker.evaluate((picker) => {
+    const makes = picker.getBoundingClientRect();
+    const model = picker.parentElement.querySelector('[aria-label="Model"]').getBoundingClientRect();
+    return { gap: Math.round(model.left - makes.right), level: Math.round(makes.top - model.top) };
   });
-  check(!!byRun && byRun.last === "Makes" && byRun.gap >= 0 && byRun.gap <= 10 && Math.abs(byRun.level) <= 2, "46. What it makes (Start) right by Send, at its left, the last of its choices", byRun);
+  check(byModel.gap >= 0 && byModel.gap <= 10 && Math.abs(byModel.level) <= 2, "46. Start is immediately left of the model picker", byModel);
   // Opened out, the description is the box's whole width, as the title is: its scrollbar at the box's right.
   const wide = await page.evaluate(() => {
     const r = (q) => document.querySelector(q).getBoundingClientRect();
@@ -342,15 +353,16 @@ const byId = (id) => saved().find((t) => t.id === id);
     return { left: [Math.round(title.left), Math.round(text.left)], right: [Math.round(title.right), Math.round(text.right)] };
   });
   check(wide.left[0] === wide.left[1] && Math.abs(wide.right[0] - wide.right[1]) <= 1, "48. Opened out, the description as wide as the title, the box's whole width (its scrollbar at the box's right)", wide);
-  // Folded, ⇧↩ with nothing typed opens it out with no line put in (opened, ⇧↩ is a line, as anywhere); its arrows leave the
-  // cursor in the description; a pill opened (its menu) is darker behind, its words as they were.
-  const desc = page.locator(".kanban .composer textarea");
+  // A blank first line is still a line, even with the options hidden.
   await desc.fill("");
-  await page.locator(".kanban .composer-more").click();
-  await until(async () => (await page.locator(".kanban .composer-props").count()) === 0, 3000);
+  await toggle.click();
+  await props.waitFor({ state: "detached" });
   const keptFocus = await desc.evaluate((el) => document.activeElement === el);
   await desc.press("Shift+Enter");
-  const openedEmpty = { out: await until(async () => (await page.locator(".kanban .composer-props").count()) === 1, 3000), value: await desc.inputValue() };
+  const emptyLine = await desc.inputValue();
+  const stayedFolded = same(await optionsState(), folded);
+  await toggle.click();
+  await desc.fill("");
   const pill = page.locator('.kanban .pill[aria-label="Priority"]');
   const pillWords = () => pill.evaluate((el) => getComputedStyle(el).color);
   const closedWords = await pillWords();
@@ -363,31 +375,19 @@ const byId = (id) => saved().find((t) => t.id === id);
   await until(() => pill.evaluate((el) => el === document.activeElement), 2000);
   await desc.press("Shift+Enter");
   const lineIn = await desc.inputValue();
-  // A second line taken back: it stays out (only ⌫ in it emptied, or its arrows, fold it).
-  await desc.fill("Receipt\n");
-  await desc.press("End");
   await desc.press("Backspace");
-  const stayedOut = (await desc.inputValue()) === "Receipt" && (await page.locator(".kanban .composer-props").count()) === 1;
-  await desc.fill("");
-  // Opened out, ⌫ in it folds it once it's fully empty: not while it has a name.
-  const nameField = page.locator(".kanban .composer-title");
-  await nameField.fill("Receipts");
   await desc.press("Backspace");
-  const keptByName = (await nameField.count()) === 1;
-  await nameField.fill("");
-  await desc.press("Backspace");
-  const foldedEmpty = !!(await until(async () => (await page.locator(".kanban .composer-props").count()) === 0, 3000));
-  await desc.press("Shift+Enter");
-  await page.locator(".kanban .composer-props").waitFor({ timeout: 3000 });
+  await boxStill();
+  const stayedOpen = same(await optionsState(), expanded);
   check(
-    keptFocus && !!openedEmpty.out && openedEmpty.value === "" && lineIn === "\n" && stayedOut && keptByName && foldedEmpty && closedWords === openWords,
-    "53. ⇧↩ in an empty box opens it out, no line put in; opened, ⇧↩ puts a line in (taken back, it stays out), and ⌫ folds it only once it's fully empty (no name either); its arrows keep the cursor in the description; a pill opened doesn't darken its words",
-    { keptFocus, ...openedEmpty, lineIn, stayedOut, keptByName, foldedEmpty, closedWords, openWords },
+    keptFocus && emptyLine === "\n" && stayedFolded && lineIn === "\n" && stayedOpen && closedWords === openWords,
+    "53. Shift+Enter inserts a newline in either state. Backspace in an empty description keeps options open. The toggle keeps the description focused and opening a picker preserves its text color.",
+    { keptFocus, emptyLine, stayedFolded, lineIn, stayedOpen, closedWords, openWords },
   );
   check(
-    makes === "Swarm" && arrow.makesClosed === 0 && same(kinds, [["Swarm", "↩"], ["Backlog", "⌘↩"], ["Review bot", null], ["Recurring", null]]),
-    "13. What it makes, in the box opened out (not under it; Swarm till then): Swarm, Backlog, Review bot, Recurring, on every board; its menu shows their keys: ↩, ⌘↩",
-    { makes, makesClosed: arrow.makesClosed, kinds },
+    makes === "Swarm" && same(kinds, [["Swarm", "↩"], ["Backlog", "⌘↩"], ["Review bot", null], ["Recurring", null]]),
+    "13. The task menu defaults to Swarm and shows its choices and keyboard shortcuts",
+    { makes, kinds },
   );
   check(
     shades.checks === 0 && !!shades.picked && shades.picked !== "rgba(0, 0, 0, 0)" && !!shades.pointed && shades.pointed !== shades.picked,
@@ -404,26 +404,22 @@ const byId = (id) => saved().find((t) => t.id === id);
   const openedOut = {
     chip: await chip().count(),
     tinted: await page.locator(".app.incognito").count(),
-    // Left of what it makes, which is still last, by Send.
-    beforeMakes: await page.evaluate(() => document.querySelector('.kanban .composer-props .pill[aria-label="Makes"]')?.previousElementSibling?.classList.contains("just-me") ?? false),
-    makesLast: await page.evaluate(() => [...document.querySelectorAll(".kanban .composer-props .pill")].at(-1)?.getAttribute("aria-label")),
+    inOptions: await props.locator(".just-me").isVisible(),
   };
-  await page.locator(".kanban .composer-more").click();
-  await until(async () => (await page.locator(".kanban .composer-props").count()) === 0);
+  await toggle.click();
+  await props.waitFor({ state: "detached" });
   await chip().locator(".pill-label").hover();
-  const oneLine = { chip: await chip().count(), tip: await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null) };
+  const oneLine = { chip: await page.locator(".kanban .composer-box > .just-me").count(), tip: await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null) };
   await page.mouse.move(700, 300);
   await chip().locator('button[aria-label="Turn off Just me"]').click();
   await until(async () => (await chip().count()) === 0, 3000);
   const removed = { chip: await chip().count(), tinted: await page.locator(".app.incognito").count() };
-  await page.locator(".kanban .composer-more").click();
-  await page.locator(".kanban .composer-props").waitFor({ timeout: 3000 });
   check(
-    offFirst.chip === 0 && offFirst.choice === 0 && openedOut.chip === 1 && openedOut.tinted === 1 && openedOut.beforeMakes && openedOut.makesLast === "Makes" && oneLine.chip === 1 && oneLine.tip === null && removed.chip === 0 && removed.tinted === 0,
-    "41. Just me in the box only while it's on (the board's ⋯ turns it on): right by Send one line, left of what it makes opened out; pointed at, no tooltip (it says what it is); its × turns it off; the box never turns it on",
+    offFirst.chip === 0 && offFirst.choice === 0 && openedOut.chip === 1 && openedOut.tinted === 1 && openedOut.inOptions && oneLine.chip === 1 && oneLine.tip === null && removed.chip === 0 && removed.tinted === 0,
+    "41. Just me appears only when enabled from the board menu, beside Send or in the options. Its × turns it off.",
     { offFirst, openedOut, oneLine, removed },
   );
-  // Only opening (⇧↩) and folding ease the box: typed in, or narrowed by Just me, its description is as tall as its text at
+  // Only the options toggle eases the box: typed in, or narrowed by Just me, its description is as tall as its text at
   // once, no height in between (each frame's height, while it's done).
   const heightsWhile = async (act, ms = 500) => {
     await page.evaluate((ms) => {
@@ -442,15 +438,12 @@ const byId = (id) => saved().find((t) => t.id === id);
     await page.waitForFunction(() => window.__heightsDone === true);
     return [...new Set(await page.evaluate(() => window.__heights))];
   };
-  const textarea = page.locator(".kanban .composer textarea");
-  await page.locator(".kanban .composer-more").click();
-  await until(async () => (await page.locator(".kanban .composer-props").count()) === 0);
-  await textarea.fill("Write the release notes for the next version, with every change since the last one, grouped by what it's for");
-  await textarea.press("End");
+  await desc.fill("Write the release notes");
   await boxStill();
   const eases = {
-    opening: await heightsWhile(() => textarea.press("Shift+Enter")),
+    opening: await heightsWhile(() => toggle.click()),
     typing: await heightsWhile(async () => {
+      await desc.press("Shift+Enter");
       await page.keyboard.type("one more line", { delay: 15 });
       await page.keyboard.press("Shift+Enter");
       await page.keyboard.type("and another", { delay: 15 });
@@ -460,40 +453,45 @@ const byId = (id) => saved().find((t) => t.id === id);
       await page.locator(".menu .menu-item", { hasText: "Just me" }).click();
     }),
     justMeOff: await heightsWhile(() => chip().locator('button[aria-label="Turn off Just me"]').click()),
-    // A line again (it stays out), then folded by its arrows: at once, as it opened.
     folding: await (async () => {
-      await textarea.fill("Write the release notes");
+      await desc.fill("Write the release notes");
       await boxStill();
-      return heightsWhile(() => page.locator(".kanban .composer-more").click());
+      return heightsWhile(() => toggle.click());
     })(),
   };
   // Eased: several heights between, each one further the same way, no jitter.
   const smooth = (heights, up) => heights.length >= 4 && heights.every((h, i) => i === 0 || (up ? h >= heights[i - 1] : h <= heights[i - 1]));
   check(
     smooth(eases.opening, true) && smooth(eases.folding, false) && eases.typing.length <= 3 && eases.justMeOn.length <= 2 && eases.justMeOff.length <= 2,
-    "47. Opened out (⇧↩) or folded (its arrows), the box eases, smoothly one way; typed in, or Just me turned on or off, its description's as tall as its text at once, no jitter",
+    "47. More options and Fewer options animate smoothly. Typing and toggling Just me resize the description immediately.",
     eases,
   );
-  // Sent, the model names it (the checks' model says the name an "AI title:" line gives it): its row's there at once, its
-  // first line its name, then the model's types itself in (.name-in), not the first.
+  // Both layers must start on the same frame in the same row.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.evaluate(() => {
-    window.seen = { rows: [], typed: [] };
-    const note = () => {
-      for (const el of document.querySelectorAll(".kanban .task-row .task-title > .label")) if (!window.seen.rows.includes(el.textContent)) window.seen.rows.push(el.textContent);
-      for (const el of document.querySelectorAll(".name-in")) if (!window.seen.typed.includes(el.textContent)) window.seen.typed.push(el.textContent);
-    };
-    new MutationObserver(note).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class"] });
+    window.titleFades = [];
+    document.addEventListener("animationstart", (event) => {
+      if (!event.target.matches('.kanban .task-row[data-title="Footer links tidy"] .task-title > .label > .name-in')) return;
+      const title = event.target.parentElement;
+      window.titleFades = [...title.children].map((layer) => {
+        const animation = layer.getAnimations()[0];
+        return { text: layer.textContent, start: animation?.startTime, end: animation?.effect.getComputedTiming().endTime };
+      });
+    });
   });
   await page.fill(".kanban .composer textarea", "Tidy the footer links\nAI title: Footer links tidy");
   await page.press(".kanban .composer textarea", "Meta+Enter");
   const tidied = await until(() => saved().find((t) => t.messages?.[0]?.text?.includes("Tidy the footer links")), 8000);
   const renamed = await until(() => byId(tidied?.id)?.title === "Footer links tidy" && byId(tidied.id), 15000);
-  await until(async () => (await row("Footer links tidy").count()) === 1, 5000);
-  const seen = await page.evaluate(() => window.seen);
+  const label = row("Footer links tidy").locator(".task-title > .label");
+  const settled = await until(async () => (await label.count()) === 1 && label.evaluate((el) => el.textContent === "Footer links tidy" && !el.matches(".name-crossfade")), 5000);
+  const fades = await page.evaluate(() => window.titleFades);
+  const [oldTitle, newTitle] = fades;
   check(
-    !!renamed && (await row("Footer links tidy").count()) === 1 && seen.rows.includes("Tidy the footer links") && seen.typed.includes("Footer links tidy") && !seen.typed.includes("Tidy the footer links"),
-    "43. A task sent: shown at once by its first line, then named by AI, its row's new name typing itself in",
-    { title: byId(tidied?.id)?.title, seen },
+    !!renamed && settled && oldTitle?.text === "Tidy the footer links" && newTitle?.text === "Footer links tidy" &&
+      oldTitle.start != null && oldTitle.start === newTitle.start && oldTitle.end > 0 && oldTitle.end === newTitle.end,
+    "43. The first line fades out as the generated title fades in",
+    { title: byId(tidied?.id)?.title, fades },
   );
   await page.fill(".kanban .composer textarea", "");
 
@@ -525,7 +523,7 @@ const byId = (id) => saved().find((t) => t.id === id);
 
   // ---- The project's settings
   await page.locator(".board-more").click();
-  await page.locator(".menu .menu-item", { hasText: "Settings…" }).click();
+  await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
   await page.locator(".project-settings-modal").waitFor();
   const repo = await page.locator(".project-settings-modal .setting-label").allInnerTexts();
   // Each pill's chevron in its middle, as its icon is (Merge into's main ⌄)
@@ -539,8 +537,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   const soon = await page.locator('.project-settings-modal [data-setting="Memories"], .project-settings-modal [data-setting="Skills"]').allInnerTexts();
   check(
-    same(repo, ["Name", "Folder", "Merge into", "Review bots", "Recurring"]) && soon.length === 0 && (await page.locator(".page.settings").count()) === 0 && chevrons.length > 0 && chevrons.every((off) => off < 0.6),
-    "16. The project's ⋯ › Settings…: the repo's own, in a modal: where it merges, its reviewers, recurring tasks; no Coming soon rows; each pill's chevron in its middle",
+    same(repo, ["Name", "Folder", "Merge into", "Commits", "Push", "Pull requests", "Create", "Merge"]) && soon.length === 0 && (await page.locator(".page.settings").count()) === 0 && chevrons.length > 0 && chevrons.every((off) => off < 0.6),
+    "16. Project settings show Name, Folder, Merge into and the GitHub permissions for this repository, with centered picker chevrons",
     { repo, soon, chevrons },
   );
   await page.keyboard.press("Escape");
@@ -609,7 +607,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   const drafted = await until(() => saved().find((t) => t.messages?.[0]?.text?.includes("Draft the refund email")), 15000);
   const offAgain = await until(async () => (await page.locator(".kanban .composer .just-me").count()) === 0, 3000);
   check(
-    same(allMenu, ["Settings…", "Just me"]) && !!justMeOn.pill && justMeOn.tinted && drafted?.projectId === "p-demo" && drafted?.visibility === "private" && !!offAgain,
+    same(allMenu, ["Settings", "Just me"]) && !!justMeOn.pill && justMeOn.tinted && drafted?.projectId === "p-demo" && drafted?.visibility === "private" && !!offAgain,
     "58. Just me on every project's board too, for the project its box makes the next task in: on, the box says so and the window's tinted; sent, that task alone not shared, Just me off again",
     { allMenu, justMeOn, projectId: drafted?.projectId, visibility: drafted?.visibility, offAgain },
   );

@@ -1,23 +1,14 @@
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import { commitDiff } from "../status";
-import { tool, type ReviewAccess, type WorktreeContext } from "./context";
-import { editTools, searchTools } from "./files";
+import { tool, type ReviewAccess } from "./context";
 
 /** How much of a commit's changes commit_diff gives at once: past it, they're cut short (fewer files at a time, then). */
 const DIFF_SHOWN = 60_000;
 
-/**
- * A PR reviewer reads a worktree checked out at its commit, and the commit's changes, with no writes and no commands, and
- * gives its verdict.
- */
-export function reviewerTools(ctx: WorktreeContext, review: ReviewAccess): ToolSet {
-  const { read_file } = editTools(ctx);
-  const { glob, grep } = searchTools(ctx);
+/** A reviewer has the regular worktree tools plus its diff and verdict. */
+export function reviewerTools(review: ReviewAccess): ToolSet {
   return {
-    read_file,
-    glob,
-    grep,
     commit_diff: commitDiffTool(review.cwd, review.commit.sha),
     finish_review: tool({
       description: "End your review with your verdict, once: pass if the commit does what your instructions ask (though you'd have done it differently); fail for what's wrong or missing, saying what and why.",
@@ -53,7 +44,8 @@ function commitDiffTool(worktree: string, sha: string) {
 
 /** A PR reviewer's: its instructions are what it checks, of one commit, in a worktree checked out at it. */
 export const reviewerPrompt = ({ cwd, commit, instructions }: ReviewAccess): string[] => [
-  "You are a review bot in Void, a PR reviewer: an agent that only reads. You can't change files or run commands: your tools read the repository as of the commit you review, show what the commit changed, and give your verdict.",
-  `You review one commit on a task's branch, ${commit.sha.slice(0, 7)} (“${commit.subject}”), in a worktree of your own checked out at it (${cwd}). The message lists the files it changed; commit_diff shows its changes, and the other tools read the files as they are at the commit. Review it against your instructions. Pass a commit that does what they ask, though you'd have done it differently; fail it only for what's wrong or missing, saying exactly what, where, and why. End with finish_review.`,
-  `Your instructions:\n\n${instructions || "(none: review it for what's wrong)"}`,
+  `You are a review bot in Void, a PR reviewer. Your worktree (${cwd}) is checked out at ${commit.sha.slice(0, 7)} (“${commit.subject}”). Use commit_diff to inspect its changes.`,
+  `What to check:\n\n${instructions || "Check the changes for regressions."}`,
+  "Run the relevant tests in this worktree. Use the shell, browser, or other tools as needed. Run tests in the foreground or use check_background to wait for results before your verdict. Stop any servers you start. Do not edit files, change tests, fix issues, commit, push, or open a PR. Leave fixes to the Swarm Manager.",
+  "Report what you actually ran and the results. Pass if the requested checks succeed, even if you would have written the code differently. If a check fails or you cannot complete it, fail and explain exactly what failed or blocked you. End with finish_review.",
 ];

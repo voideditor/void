@@ -1,6 +1,7 @@
 import type { defaultSettingsMiddleware, wrapLanguageModel } from "ai";
 import type { ConnectField, ConnectMethod, ConnectOption, Effort, ModelOption, ProviderChoice, ProviderStatus } from "../../shared/types";
 import type { Agent, Found, Here } from "../cli-agents";
+import { APP_NAME, APP_WEBSITE } from "../identity";
 import type { CatalogFast, CatalogModel, CatalogProvider } from "./catalog";
 import { awsRegion, azureToken, bedrockModels, vertexLocation, vertexProjectFromEnv, type Env } from "./cloud";
 import type { LocalRuntime } from "./local";
@@ -30,13 +31,26 @@ interface Settings {
   resourceName?: string;
 }
 
+const OPENROUTER_HEADERS = { "X-OpenRouter-Title": APP_NAME, "HTTP-Referer": APP_WEBSITE };
+const GATEWAY_HEADERS = { "X-Title": APP_NAME, "HTTP-Referer": APP_WEBSITE };
+const COHERE_HEADERS = { "X-Client-Name": APP_NAME };
+/** A custom OpenAI-compatible connection gets the same attribution as the built-in provider at its own origins. */
+const ATTRIBUTION = new Map<string, Record<string, string>>([
+  ["https://openrouter.ai", OPENROUTER_HEADERS],
+  ["https://eu.openrouter.ai", OPENROUTER_HEADERS],
+  ["https://ai-gateway.vercel.sh", GATEWAY_HEADERS],
+  ["https://api.cohere.ai", COHERE_HEADERS],
+  ["https://api.cohere.com", COHERE_HEADERS],
+]);
+
 /** The AI SDK packages the app has, so the providers it can talk to: each makes a provider from its settings and ID. */
 const PACKAGES: Partial<Record<string, (settings: Settings, id: string) => Promise<(modelId: string) => ProviderModel>>> = {
   "@ai-sdk/anthropic": async (s) => (await import("@ai-sdk/anthropic")).createAnthropic(s),
   "@ai-sdk/openai": async (s) => (await import("@ai-sdk/openai")).createOpenAI(s),
   "@ai-sdk/openai-compatible": async ({ baseURL, ...s }, name) => {
     if (!baseURL) throw new Error("This provider has no address.");
-    const provider = (await import("@ai-sdk/openai-compatible")).createOpenAICompatible({ ...s, name, baseURL, includeUsage: true });
+    const headers = ATTRIBUTION.get(new URL(baseURL).origin);
+    const provider = (await import("@ai-sdk/openai-compatible")).createOpenAICompatible({ ...s, name, baseURL, includeUsage: true, ...(headers && { headers }) });
     return (modelId) => provider.chatModel(modelId);
   },
   "@ai-sdk/amazon-bedrock": async (s) => (await import("@ai-sdk/amazon-bedrock")).createAmazonBedrock(s),
@@ -51,10 +65,10 @@ const PACKAGES: Partial<Record<string, (settings: Settings, id: string) => Promi
   "@ai-sdk/togetherai": async (s) => (await import("@ai-sdk/togetherai")).createTogetherAI(s),
   "@ai-sdk/deepinfra": async (s) => (await import("@ai-sdk/deepinfra")).createDeepInfra(s),
   "@ai-sdk/perplexity": async (s) => (await import("@ai-sdk/perplexity")).createPerplexity(s),
-  "@ai-sdk/cohere": async (s) => (await import("@ai-sdk/cohere")).createCohere(s),
-  "@ai-sdk/gateway": async (s) => (await import("@ai-sdk/gateway")).createGateway(s),
+  "@ai-sdk/cohere": async (s) => (await import("@ai-sdk/cohere")).createCohere({ ...s, headers: COHERE_HEADERS }),
+  "@ai-sdk/gateway": async (s) => (await import("@ai-sdk/gateway")).createGateway({ ...s, headers: GATEWAY_HEADERS }),
   "@openrouter/ai-sdk-provider": async (s) => {
-    const provider = (await import("@openrouter/ai-sdk-provider")).createOpenRouter({ ...s, headers: { "X-Title": "Void" } });
+    const provider = (await import("@openrouter/ai-sdk-provider")).createOpenRouter({ ...s, headers: OPENROUTER_HEADERS });
     return (modelId) => provider.chat(modelId);
   },
 };

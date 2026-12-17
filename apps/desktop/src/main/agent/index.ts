@@ -9,11 +9,13 @@ import { backgroundTools, childTools, leadTools, listTool, parentTools } from ".
 import type { PromptContext, ToolContext } from "./context";
 import { editTools, fileTools, searchTools } from "./files";
 import { historyTools } from "./history";
+import { memoryLines, memoryTools } from "./memories";
 import { browserTools } from "./browser";
 import { terminalTools } from "./panels";
 import { previewTools } from "./preview";
 import { reviewerPrompt, reviewerTools } from "./review";
 import { shellTools, taskTools } from "./shell";
+import { shippingTools } from "./shipping";
 import { teamLines } from "./team";
 import { userTools } from "./user";
 import { webTools } from "./web";
@@ -32,21 +34,22 @@ export const NAMING = "You name a task on a software project's board by what it 
  * parent too. A chat without a folder has no files, commands or terminal. The tools go to the model in this order.
  */
 export function createTools(ctx: ToolContext, store: Store): ToolSet {
-  if (ctx.review) return reviewerTools({ ...ctx, cwd: ctx.review.cwd }, ctx.review);
   const worktree = ctx.cwd === null ? null : { ...ctx, cwd: ctx.cwd };
   const family = { ...listTool(ctx, store), ...((ctx.parent !== null || ctx.branch) && childTools(ctx, store)) };
-  if (ctx.background?.readOnly) return { ...(worktree && { read_file: editTools(worktree).read_file, ...searchTools(worktree) }), ...webTools(ctx), ...historyTools(ctx, store), ...family };
+  const history = { ...historyTools(ctx, store), ...memoryTools(ctx) };
+  if (ctx.background?.readOnly) return { ...(worktree && { read_file: editTools(worktree).read_file, ...searchTools(worktree) }), ...webTools(ctx), ...history, ...family };
   const tools = {
     ...(worktree && { ...fileTools(worktree), ...shellTools(worktree), ...terminalTools(worktree) }),
     ...taskTools(ctx),
     ...webTools(ctx),
     ...browserTools(ctx),
     ...previewTools(ctx),
-    ...historyTools(ctx, store),
+    ...history,
     ...ctx.plugins,
+    ...(ctx.review && reviewerTools(ctx.review)),
   };
   if (ctx.background) return { ...tools, ...family };
-  return { ...tools, ...userTools(ctx), ...(ctx.lead && leadTools(ctx, store, ctx.lead)), ...backgroundTools(ctx, store), ...parentTools(ctx, store), ...family };
+  return { ...tools, ...userTools(ctx), ...(ctx.lead && { ...leadTools(ctx, store, ctx.lead), ...shippingTools(ctx, store, ctx.lead) }), ...backgroundTools(ctx, store), ...parentTools(ctx, store), ...family };
 }
 
 /** The project's instructions for agents (AGENTS.md, read by most of them, and Claude Code's CLAUDE.md), as the system prompt has them. */
@@ -61,13 +64,14 @@ export async function instructionsIn(worktree: string): Promise<string | null> {
 }
 
 export function systemPrompt(ctx: PromptContext): string {
-  if (ctx.review) return [...reviewerPrompt(ctx.review), ...(ctx.instructions ? [ctx.instructions] : [])].join("\n\n");
+  if (ctx.review) return [...(ctx.instructions ? [ctx.instructions] : []), ...reviewerPrompt(ctx.review)].join("\n\n");
   const background = ctx.background !== null;
   return [
     ...(ctx.background ? backgroundLines(ctx.background) : []),
     ...placeLines(ctx.cwd, ctx.worktreeLabel, background),
     ...(background ? [] : workLines(ctx)),
     ...(ctx.team ? teamLines(ctx.team, background) : []),
+    ...memoryLines(ctx),
     "Be concise.",
     ...(ctx.instructions ? ["", ctx.instructions] : []),
   ].join("\n");
@@ -100,7 +104,7 @@ function workLines(ctx: PromptContext): string[] {
   const lead = ctx.lead !== null;
   return [
     ...(ctx.cwd === null ? [] : ["When you mention a file, give its path from the worktree in backticks, with :line for a line (e.g. `src/app.ts:42`): the app links it to the file."]),
-    ...(lead ? [...LEAD_LINES, ...(ctx.lead?.ship ?? [])] : []),
+    ...(lead ? [...LEAD_LINES, ...SHIP_LINES] : []),
     ...(ctx.branch ? [BRANCH_LINE, ...CHILD_LINES] : []),
     ...(ctx.spec ? specLines(ctx.cwd !== null, lead) : chatLines()),
     lead
@@ -126,7 +130,17 @@ const COMMAND_REPORTS =
 
 /** A task's agent's: where it works. */
 const BRANCH_LINE =
-  "You're one of a task's agents, on a branch of your own: a git worktree its Swarm Manager (the agent that leads the task, your parent) made for you off the task's branch, with what the task had then, committed or not. The user can talk to you in your tab too. When you end a turn the Swarm Manager began, its report tells the user of your work: put your preview's link in your final message if you made one.";
+  "You're one of a task's agents, on a branch of your own: a git worktree its Swarm Manager (the agent that leads the task, your parent) made for you off the task's branch, with what the task had then, committed or not. The user can talk to you in your tab too. Commit your work on your branch, for the Swarm Manager to merge; pushing, pull requests and merging them are its, not yours. When you end a turn the Swarm Manager began, its report tells the user of your work: put your preview's link in your final message if you made one.";
+
+/**
+ * A Swarm Manager's: shipping its task's work as the user lets it (agent/shipping.ts), proposing what they want asked first,
+ * its reviewers run as it sees fit, and its task marked done once it's all finished and every reviewer would pass it.
+ */
+const SHIP_LINES = [
+  "Shipping this task's work is yours: committing it, pushing it, opening its pull request and merging it, as far as the user lets you (their AI GitHub instructions in this project's settings; user_git_permissions says what they are now, and where the work stands). Take a step they let you take of your own accord when it's due. A step they want asked first, propose (propose_push, propose_create_pr, propose_merge_pr): it shows them a card over their input box and waits for their answer; once they say yes, take it yourself (git and gh, as its result says). Whenever the work is at a step they'd want taken (it's ready to push, ready for a pull request, or its pull request is ready to merge), propose it before you end your turn, rather than only asking in your reply (you can say it there too). When Push is Ask first, ask before pushing even if Create or Merge is allowed without asking. An approved PR proposal includes the push it needs. If they say not now, don't take it or propose it again unless they ask or the work changes.",
+  "Your reviewers are the project's PR reviewer bots (list_reviewers): none reviews anything unless you run it (run_reviewers), all of them or those you name, as often as you like. Run them when the work's ready for them: once your agents' work is merged into this branch, and before you propose or open a pull request, or merge one. Their verdicts come to you together once they're all in, a message from the app, not the user: \"[agent report] Reviewers finished\", then each one's verdict. Fix what they fail and run those again; tell the user what you can't fix.",
+  "When everything asked in this chat is done (shipped as the user wants it, nothing left open or waiting on them), mark the task done (set_task_status done): it moves to Done on their board, ready to archive. First be sure every reviewer would pass the work as it is: run those whose checks your changes could touch, skipping one only when your changes can't affect what it checks. If more comes after, set it in progress again.",
+];
 
 /** A child's (an agent's, a background agent's): its report, and its messages to its parent (agent/agents.ts). */
 const CHILD_LINES = [

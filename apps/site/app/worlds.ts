@@ -40,18 +40,21 @@ function giant(list: [number, string][], seed: number, warp: number, storms: Sto
         `<radialGradient id='s${i}'><stop offset='0' stop-color='${s.eye}'/><stop offset='0.55' stop-color='${s.eye}' stop-opacity='0.85'/><stop offset='0.78' stop-color='${s.collar}'/><stop offset='1' stop-color='${s.collar}' stop-opacity='0'/></radialGradient>`,
     )
     .join("");
-  return svg(
-    `<defs><linearGradient id='b' x1='0' y1='0' x2='0' y2='1'>${stops(list)}</linearGradient>${swirls}` +
+  // Keep the bands aligned to the tile, with extra color beyond the poles for the displacement filter.
+  const pad = warp / 2 + 1;
+  const surface = svg(
+    `<defs><linearGradient id='b' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='0' y2='200'>${stops(list)}</linearGradient>${swirls}` +
       `<filter id='w' filterUnits='userSpaceOnUse' x='0' y='0' width='400' height='200'>` +
       `<feTurbulence type='fractalNoise' baseFrequency='0.012 0.07' numOctaves='4' seed='${seed}' stitchTiles='stitch' result='n'/>` +
       `<feDisplacementMap in='SourceGraphic' in2='n' scale='${warp}' xChannelSelector='R' yChannelSelector='G' result='d'/>` +
       `<feTurbulence type='fractalNoise' baseFrequency='0.02 0.5' numOctaves='3' seed='${seed + 1}' stitchTiles='stitch'/>` +
       `<feColorMatrix values='0.5 0 0 0 0.68 0.5 0 0 0 0.68 0.5 0 0 0 0.68 0 0 0 0 1'/>` +
       `<feBlend in='d' mode='multiply'/></filter></defs>` +
-      `<g filter='url(#w)'><rect x='-60' width='520' height='200' fill='url(#b)'/>` +
+      `<g filter='url(#w)'><rect x='-${pad}' y='-${pad}' width='${400 + 2 * pad}' height='${200 + 2 * pad}' fill='url(#b)'/>` +
       storms.map((s, i) => `<ellipse cx='${s.x}' cy='${s.y}' rx='${s.rx}' ry='${s.ry}' fill='url(#s${i})'/>`).join("") +
       `</g>`,
   );
+  return { surface, rim: true };
 }
 
 /** Rock: `list`'s tones, mottled, pitted with craters (each a dark floor in a bright rim) at `craters` (x, y, r). */
@@ -108,11 +111,12 @@ export interface World {
   surface: string;
   day: number;
   air: string;
+  rim?: boolean;
 }
 
 /** Near-orbit's planet: Jupiter, cream zones and rust belts, its great storm in its south, a string of white ovals below it. */
 export const JUPITER: World = {
-  surface: giant(
+  ...giant(
     [
       [0, "#5f5953"],
       [0.08, "#7e7062"],
@@ -150,7 +154,7 @@ export const JUPITER: World = {
 
 /** Rings' planet: Saturn's colors, pale gold zones and tan belts, bluish gray at its poles. */
 export const SATURN: World = {
-  surface: giant(
+  ...giant(
     [
       [0, "#7f8790"],
       [0.1, "#a8a491"],
@@ -199,7 +203,7 @@ export const PLANETS: World[] = [
   },
   { surface: ocean(31), day: 18, air: "rgb(140 215 255 / 0.75)" },
   {
-    surface: giant(
+    ...giant(
       [
         [0, "#6c4a33"],
         [0.15, "#b0703e"],
@@ -253,7 +257,7 @@ export const GRANULES = [
  */
 export function worldElement(world: World, r: number) {
   const el = document.createElement("div");
-  el.className = "pv-world";
+  el.className = world.rim ? "pv-world pv-world-rim" : "pv-world";
   el.style.setProperty("--r", `${r}px`);
   el.style.setProperty("--surface", world.surface);
   el.style.setProperty("--day", `${world.day}s`);

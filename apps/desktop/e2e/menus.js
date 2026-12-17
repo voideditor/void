@@ -2,7 +2,7 @@
 // Kanban; keys choose entries; renaming in place a project and a task's chat (as its row's named); a project's View in
 // Settings; Continue in Void from a Claude Code tab; icons in the Kanban box's worktree picker; every menu from a button
 // lined up with the button's edge on the side of what it's in the button is at; the board's own right-click menu, at the
-// pointer, New › (what its box makes), one picked opening the box out making it (a narrow board's, its board shown). Replies
+// pointer, New › (what its box makes), keeping both the draft and the current options. Replies
 // come from the mock model.
 // Usage: node e2e/menus.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -157,6 +157,30 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   // ---- tasks, on the project's Kanban (the app opens on it), each row named for its chat: ⋯ instead of an archive button,
   // the same menu as right-clicking
   await task("Plan the store").waitFor({ timeout: 15000 });
+  // Use the board's left inset so the click misses every task and group heading.
+  const boardMenu = async () => {
+    await page.locator(".kanban .kanban-scroll").click({ button: "right", position: { x: 6, y: 16 } });
+    await menu.waitFor();
+    return entries();
+  };
+  const boardEntries = await boardMenu();
+  const projectMenu = ["New", "Project settings", "Just me"];
+  check(same(boardEntries, projectMenu) && (await menu.locator(".menu-separator").count()) === 1, "Right-clicking the board offers New, then Project settings and Just me", boardEntries);
+  await page.getByRole("menuitem", { name: "Project settings" }).click();
+  const settings = page.locator(".project-settings-modal");
+  await settings.waitFor();
+  check((await settings.locator(".modal-title").innerText()) === "shop", "The board opens its own project's settings");
+  await settings.getByRole("button", { name: "Close" }).click();
+  await settings.waitFor({ state: "detached" });
+  await boardMenu();
+  await page.getByRole("menuitem", { name: "Just me" }).click();
+  await page.locator(".new-chat .just-me").waitFor();
+  await page.locator(".kanban .board-more").click();
+  const justMe = page.getByRole("menuitem", { name: "Just me" });
+  check((await justMe.getAttribute("data-checked")) === "true", "Just me is shared by the board context menu and the More menu");
+  await justMe.click();
+  await page.locator(".new-chat .just-me").waitFor({ state: "detached" });
+
   check(same(await buttons(task("Plan the store")), ["More"]), "a task's hover buttons: just ⋯, no archive button", await buttons(task("Plan the store")));
   const frontRight = await rightClickMenu(task("Plan the store"));
   await closeMenu();
@@ -293,15 +317,15 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const shopMore = await moreMenu(project("shop"));
   await rows("opened project ⋯");
   check(
-    same(shopMore, ["New swarm N", "New review bot B", "Rename R", "Settings… S", "Remove…"]) && same(shopMore, shopRight),
-    "its ⋯ and right-click menus: New swarm, New review bot, then Rename, Settings… and Remove…",
+    same(shopMore, ["New swarm N", "New review bot B", "Rename R", "Project settings S", "Remove…"]) && same(shopMore, shopRight),
+    "its ⋯ and right-click menus: New swarm, New review bot, then Rename, Project settings and Remove…",
     { shopMore, shopRight },
   );
   await shot("project-menu");
   await page.keyboard.press("s");
   await page.locator(".project-settings-modal").waitFor();
   await rows("after s");
-  check((await page.locator(".project-settings-modal .modal-title").textContent()) === "shop", "S chooses Settings…: the project's own settings, in a modal");
+  check((await page.locator(".project-settings-modal .modal-title").textContent()) === "shop", "S opens Project settings in a modal");
   await page.keyboard.press("Escape");
   await page.locator(".project-settings-modal").waitFor({ state: "detached" });
   check(
@@ -441,7 +465,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   };
   // A priority, so its row has one to click; the window told, as nothing in it changed it.
   await page.evaluate((id) => window.api.setPriority(id, "high"), noteId);
-  // A bot on the board too (a PR reviewer, as the box makes one): its row's ⋯ is in its robot's place, as a task's is in its dot's.
+  // A bot on the board too (a PR reviewer, as the box makes one): its row's ⋯ is in its robot's place.
   await page.evaluate(() => window.api.addRepoReviewer({ projectId: "p-shop", name: "Code quality", instructions: "Check the code quality.", runs: "local" }));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
   const box = page.locator(".kanban .new-chat");
@@ -456,16 +480,14 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     "a task's priority on its row": await edgeOf(task("Jot it down").getByRole("button", { name: "Priority: High" }), task("Jot it down")),
     "a bot's ⋯": await edgeOf(bot.getByRole("button", { name: "More" }), bot),
     "the box's worktree": await edgeOf(box.locator('button[aria-label="Worktree"]')),
+    "what the box makes, by the model": await edgeOf(box.locator('.composer-footer button[aria-label="Makes"]')),
   };
-  await box.locator('button[aria-label="Expand"]').click();
-  await box.locator('.composer-props button[aria-label="Makes"]').waitFor();
-  // Off Collapse, so its tooltip's gone from over the pills.
-  await page.mouse.move(700, 400);
-  await page.locator(".tooltip").waitFor({ state: "detached" });
-  await sleep(400);
-  edges["the box's Priority, opened out"] = await edgeOf(box.locator('.composer-props button[aria-label="Priority"]'));
-  edges["what the box makes, by Send"] = await edgeOf(box.locator('.composer-props button[aria-label="Makes"]'));
-  await box.locator('button[aria-label="Collapse"]').click();
+  await box.getByRole("button", { name: "More options" }).click();
+  const boxPriority = box.locator('.composer-props button[aria-label="Priority"]');
+  await boxPriority.waitFor();
+  await boxPriority.evaluate((el) => Promise.all(el.parentElement.getAnimations().map((a) => a.finished)));
+  edges["the box's Priority, opened out"] = await edgeOf(boxPriority);
+  await box.getByRole("button", { name: "Fewer options" }).click();
   await task("Jot it down").click();
   await taskShown("Jot it down");
   edges["a task's priority, in its title bar"] = await edgeOf(page.locator('.task-facts button[aria-label="Priority"]'));
@@ -481,8 +503,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       // At its right end too, as a task's.
       "a bot's ⋯": "end",
       "the box's worktree": "start",
+      "what the box makes, by the model": "end",
       "the box's Priority, opened out": "start",
-      "what the box makes, by Send": "end",
       "a task's priority, in its title bar": "end",
     }),
     "every menu lines up with its button: its right edge for one at the right of what it's in, its left for one at the left",
@@ -491,7 +513,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
   // ---- the board's own right-click menu, anywhere on it with none of its own (not a row, nor its box), at the pointer: New ›,
   // what its box makes (Task, Backlog item, PR reviewer, Recurring, each with Makes' icon, in Makes' order); one picked, the
-  // box opened out as ⇧↩ opens it, making that, its words focused, what's typed in it kept. No project's board's too.
+  // box keeps its options and its draft, with the chosen type and focus in the description. No project's board's too.
   const boxOf = ".kanban .new-chat";
   /** A point on the board `root` (its selector) with nothing on it: under its groups, else in its margin; `on`, nothing there but the board. */
   const emptyOn = (root) =>
@@ -524,25 +546,25 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   /** The board's box as it is: opened out, what it makes, its words, and whether they're focused (once the menu's let the focus go). */
   const boxNow = async () => ({
     out: (await page.locator(`${boxOf} .composer-props`).count()) === 1 && (await page.locator(`${boxOf} .composer-title`).count()) === 1,
-    makes: await page.locator(`${boxOf} .composer-props button[aria-label="Makes"] .pill-label`).innerText().catch(() => null),
+    makes: await page.locator(`${boxOf} .composer-footer button[aria-label="Makes"] .pill-label`).innerText().catch(() => null),
     text: await page.locator(`${boxOf} textarea`).inputValue(),
     focused: await page.waitForFunction((sel) => document.activeElement === document.querySelector(`${sel} textarea`), boxOf, { timeout: 3000 }).then(() => true, () => false),
   });
-  /** Folded again (its arrows), as it was. */
+  /** Hide the optional fields again. */
   const fold = async () => {
-    await page.locator(`${boxOf} button[aria-label="Collapse"]`).click();
+    await box.getByRole("button", { name: "Fewer options" }).click();
     await page.locator(`${boxOf} .composer-props`).waitFor({ state: "detached" });
   };
   // Its board (the task's crumb, its project's name): the board's own menu is the board page's.
   await page.locator(".page-title .crumb").locator("visible=true").click();
   await page.locator(".kanban .kanban-scroll").waitFor();
-  // At the pointer: right-clicked under its groups, its one entry, New, with a submenu; it opens at the pointer's right.
+  // The menu opens just to the right of the pointer. New has a submenu.
   const at = await emptyOn(".kanban");
   await page.mouse.click(at.x, at.y, { button: "right" });
   await menu.first().waitFor();
   const shown = await menu.first().boundingBox();
   const root = { on: at.on, entries: await entries(), sub: await page.getByRole("menuitem", { name: "New", exact: true }).getAttribute("aria-haspopup"), dx: Math.round(shown.x - at.x), dy: Math.round(shown.y - at.y) };
-  check(same(root, { on: true, entries: ["New"], sub: "menu", dx: 2, dy: 0 }), "the board right-clicked where it has nothing: its own menu, at the pointer (2 right of it, its top level with it), its one entry New, a submenu", root);
+  check(same(root, { on: true, entries: projectMenu, sub: "menu", dx: 2, dy: 0 }), "the board right-clicked where it has nothing: its own menu, at the pointer (2 right of it, its top level with it), New first, with a submenu", root);
   await closeMenu();
   // New ›: what the box makes, in Makes' order, each with Makes' icon (Start's ▶ for a task).
   const sub = await openNew(at);
@@ -558,20 +580,21 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   // A group's heading has no menu of its own: the board's. A row's is its own (above).
   await page.locator('.kanban .kanban-heading').first().click({ button: "right" });
   await menu.first().waitFor();
-  check(same(await entries(), ["New"]), "a group's heading right-clicked: the board's menu, New (it has none of its own)", await entries());
+  check(same(await entries(), projectMenu), "a group's heading right-clicked: the board's menu, New (it has none of its own)", await entries());
   await closeMenu();
-  // Each picked on the box folded: it opens out, making that, its words focused.
+  // Picking a type focuses the description and leaves extra options hidden.
   const picked = {};
   for (const [name, makes] of [["Swarm", "Swarm"], ["Backlog item", "Backlog"], ["Review bot", "Review bot"], ["Recurring", "Recurring"]]) {
     await pickNew(at, name);
     picked[name] = await boxNow();
-    check(same(picked[name], { out: true, makes, text: "", focused: true }), `New › ${name}: the box opened out, making ${makes}, its words focused`, picked[name]);
-    await fold();
+    check(same(picked[name], { out: false, makes, text: "", focused: true }), `New › ${name}: ${makes} selected, extra options hidden, description focused`, picked[name]);
   }
-  // Out already, with words typed: they're kept, it stays out, what it makes changed.
+  // When the optional fields are already open, picking a type keeps them open and preserves the draft.
+  await box.getByRole("button", { name: "More options" }).click();
+  await box.locator(".composer-title").waitFor();
   await page.locator(`${boxOf} textarea`).fill("Add a receipt page");
-  await pickNew(at, "Recurring");
-  await pickNew(at, "Backlog item");
+  await pickNew(await emptyOn(".kanban"), "Recurring");
+  await pickNew(await emptyOn(".kanban"), "Backlog item");
   const typed = await boxNow();
   check(same(typed, { out: true, makes: "Backlog", text: "Add a receipt page", focused: true }), "New › on the box out already, with words typed: they're kept, focused, what it makes changed (Backlog)", typed);
   await page.locator(`${boxOf} textarea`).fill("");
@@ -581,7 +604,16 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "No project");
   await pickNew(await emptyOn(".kanban"), "Swarm");
   const noProject = await boxNow();
-  check(same(noProject, { out: true, makes: "Swarm", text: "", focused: true }), "New › Swarm on No project's board: its box opened out, making a task (Swarm), its words focused", noProject);
+  check(same(noProject, { out: false, makes: "Swarm", text: "", focused: true }), "New › Swarm on No project's board: Swarm selected, extra options hidden, description focused", noProject);
+
+  // All projects opens the app's settings instead of a single project's modal.
+  await page.locator(".sidebar-head-label").click();
+  await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "All projects");
+  const allMenu = await boardMenu();
+  check(same(allMenu, ["New", "Settings", "Just me"]), "All projects offers New, Settings and Just me", allMenu);
+  await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
+  await page.locator(".page.settings").waitFor();
+  check((await settings.count()) === 0, "All projects opens app settings");
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

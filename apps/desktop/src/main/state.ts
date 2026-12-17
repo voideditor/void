@@ -18,7 +18,7 @@ import * as recurring from "./recurring";
 import * as repoReviewers from "./repoReviewers";
 import { pendingRequests } from "./requests";
 import * as reviewRuns from "./reviewRuns";
-import { shipState } from "./shipStore";
+import { gitPermissionsOf } from "./gitPermissions";
 import { defaultBranchOf } from "./status";
 import { addSteer, steerOf } from "./steering";
 import type { Layout, StoredProject } from "./store";
@@ -107,7 +107,7 @@ async function shownProject({ project, name, remote }: Listed, threads: Thread[]
   layout.worktrees[project.id] = arranged.order;
   const { teams, ...shown } = project;
   // Archived ones keep their place in the order, for when they're back.
-  const listed = { ...shown, name, path: project.path ?? null, git, defaultBranch, branch, repo: remote ?? repo, worktrees: arranged.items.filter((w) => !archived(w)), archived: arranged.items.filter(archived) };
+  const listed = { ...shown, name, path: project.path ?? null, git, defaultBranch, gitPermissions: gitPermissionsOf(project), branch, repo: remote ?? repo, worktrees: arranged.items.filter((w) => !archived(w)), archived: arranged.items.filter(archived) };
   return remote === null ? listed : { ...listed, remote: true };
 }
 
@@ -131,12 +131,12 @@ export function loadState(): Promise<AppState> {
     const known = new Set([...shown, ...teamProjects().map((r) => r.id)]);
     layout.projects = inPlaces(placed.filter((id) => known.has(id)), ordered.order);
     const own = await ownWorktrees();
-    // A PR review's chat shows only in its task's Past Reviews (and a bot's Runs); a background agent's, on its card's page (its
+    // A PR review's chat shows only on its run's page (Background, a bot's Runs); a background agent's, on its card's page (its
     // parent's Background tab); a reviewer agent's from before, nowhere.
     const threads = allThreads.filter((t) => (t.projectId === null || shown.has(t.projectId)) && !isHiddenChat(t) && t.role !== "background").sort((a, b) => a.createdAt - b.createdAt);
     const projects = await Promise.all(ordered.items.map((l) => shownProject(l, threads, layout, own)));
     if (JSON.stringify([layout.projects, layout.worktrees]) !== before) await store.saveLayout(layout);
-    const [recurrings, reviewers, runs, ship, background] = await Promise.all([recurring.list(), repoReviewers.list(), reviewRuns.list(), shipState(), backgroundWork(store)]);
+    const [recurrings, reviewers, runs, background] = await Promise.all([recurring.list(), repoReviewers.list(), reviewRuns.list(), backgroundWork(store)]);
     return stateAnswer({
       projects,
       threads,
@@ -154,7 +154,6 @@ export function loadState(): Promise<AppState> {
       // those saved from a task's reviewer agent, from while tasks had those (`when`).
       repoReviewers: inShown(reviewers.filter((r) => r.runs.kind === "local" && !r.when)),
       reviewRuns: inShown(runs),
-      ship,
     });
   });
 }

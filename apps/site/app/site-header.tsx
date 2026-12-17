@@ -5,20 +5,15 @@ import { usePathname } from "next/navigation";
 import { REPO } from "../lib/github";
 import { clicked, useDownload } from "./downloads";
 
-/** The site's pages in the header, each lit while it or a page under it is open. */
-const PAGES = [
-  { href: "/enterprise", label: "Enterprise" },
-  { href: "/blogs", label: "Blog" },
-];
-
 /**
  * The site's header, on every page (layout.tsx), held at the top as the page scrolls, across the whole window: the cube and Void, home, as
- * voideditor.com has them; Enterprise and Blog; GitHub; and Download, the site's primary button, for the visitor's platform
+ * voideditor.com has them; Enterprise, GitHub and Blog; and Download, the site's primary button, for the visitor's platform
  * (downloads.tsx), but not on a phone, which has no app.
  */
 export default function SiteHeader() {
   const path = usePathname();
   const download = useDownload();
+  const currentPage = (href: string) => (path === href || path.startsWith(`${href}/`)) ? "page" : undefined;
   return (
     <header className="site-header">
       <nav className="site-header-row" aria-label="Main">
@@ -26,14 +21,17 @@ export default function SiteHeader() {
           <img src="/brand/cube.png" alt="" width={24} height={27} />
           <span>Void</span>
         </Link>
-        {PAGES.map(({ href, label }) => (
-          <Link key={href} className="site-header-link" href={href} aria-current={path === href || path.startsWith(`${href}/`) ? "page" : undefined}>
-            {label}
+        <div className="site-header-links">
+          <Link className="site-header-link" href="/enterprise" aria-current={currentPage("/enterprise")}>
+            Enterprise
           </Link>
-        ))}
-        <a className="site-header-link site-header-github" href={REPO} onClick={() => clicked("github_clicked")}>
-          GitHub
-        </a>
+          <a className="site-header-link site-header-github" href={REPO} target="_blank" rel="noopener noreferrer" onClick={() => clicked("github_clicked")}>
+            GitHub
+          </a>
+          <Link className="site-header-link" href="/blogs" aria-current={currentPage("/blogs")}>
+            Blog
+          </Link>
+        </div>
         <a className="button primary" href={download.href} onClick={download.onClick}>
           Download
         </a>

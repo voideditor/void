@@ -1,0 +1,21 @@
+/*
+ * A team feature's card, side by side (team-features.tsx: Shared memory, Auto-push): on the page's field color, its line round
+ * it, gray till it comes to life (alive.ts), its color easing in and back out.
+ */
+.card {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 300px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--field);
+  filter: grayscale(1);
+  transition: filter 500ms ease;
+}
+
+.card[data-alive] {
+  filter: none;
+}

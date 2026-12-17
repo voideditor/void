@@ -278,9 +278,9 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
     const pencil = el.querySelector(".message-edit");
     const still = el.querySelector(".spec-mark:not(.spin)");
     const [box, copy, mark, bubble] = [pencil.getBoundingClientRect(), el.querySelector(".message-copy").getBoundingClientRect(), still?.getBoundingClientRect(), el.querySelector(".spec-message > .message").getBoundingClientRect()];
-    return getComputedStyle(pencil).opacity === "1" && !!mark && { under: Math.round(box.top - bubble.bottom), state: Math.round(mark.left - bubble.left), right: Math.round(box.right - bubble.right), copy: Math.round(box.left - copy.right), middles: Math.round(box.top + box.height / 2 - (mark.top + mark.height / 2)) };
+    return getComputedStyle(pencil).opacity === "1" && !!mark && { under: Math.round(box.top - bubble.bottom), state: Math.round(mark.left - bubble.left), edit: Math.round(box.left - mark.right), copy: Math.round(copy.left - box.right), middles: Math.round(box.top + box.height / 2 - (mark.top + mark.height / 2)) };
   }), 15000);
-  check(same(specPlaced, { under: 4, state: 0, right: 0, copy: 4, middles: 0 }), "in Spec view, under the message, 4 down: its state at its left, Copy then its pencil at its right, 4 apart, their middles on one line, shown as it's pointed at", specPlaced);
+  check(same(specPlaced, { under: 4, state: 0, edit: 4, copy: 4, middles: 0 }), "Hovering a spec message shows Edit then Copy beside the status on the left, 4px apart", specPlaced);
   const specBelow = (where) => where.evaluate((el) => Math.round(el.querySelector(".spec-message").getBoundingClientRect().bottom - el.querySelector(".spec-message > .message").getBoundingClientRect().bottom));
   const specBelowShown = await specBelow(item("Hello"));
   await item("Hello").locator(".message-edit").click();

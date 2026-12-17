@@ -4,6 +4,7 @@ import type { ListToolsResult, MCPClient, MCPTransport } from "@ai-sdk/mcp";
 import type { Tool, ToolSet } from "ai";
 import { SAID_NO } from "../../shared/saidNo";
 import type { PluginInfo, PluginStatus, ToolPermission } from "../../shared/types";
+import { APP_NAME, APP_VERSION } from "../identity";
 import { emit } from "../ipc";
 import { shellEnv } from "../shellEnv";
 import { cancelled, listenForCallback, pluginOAuth, type SignIn } from "./auth";
@@ -158,7 +159,8 @@ export class PluginHub {
       const { createMCPClient } = await import("@ai-sdk/mcp");
       const client = await createMCPClient({
         transport,
-        clientName: "Void",
+        clientName: APP_NAME,
+        version: APP_VERSION,
         onUncaughtError: () => {},
         protocolVersionDiscovery: !how.legacy,
         initializationOptions: { timeout: CONNECT_TIMEOUT[plugin.kind] },

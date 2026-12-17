@@ -173,7 +173,7 @@ fs.writeFileSync(
   check(entries.every((h) => h === 28) && entryLabel.ellipsis, "a right-click menu's entries are each one line, ending in an ellipsis if they're long", { entries, entryLabel });
   await page.keyboard.press("Escape");
 
-  // ---- Settings: its sections' names, uncut; a project's own rows, in its Settings… (its row's right-click menu, S)
+  // ---- Settings: its sections' names, uncut; Project settings from the row's context menu (S)
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".settings-nav").waitFor();
   const sections = await page.locator(".settings-nav-item .label").evaluateAll((els) => els.map((el) => el.scrollWidth > el.clientWidth));

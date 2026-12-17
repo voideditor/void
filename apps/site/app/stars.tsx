@@ -1,28 +1,29 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { LuCheck, LuCrosshair, LuX } from "react-icons/lu";
+import { LuCheck, LuCrosshair, LuLoaderCircle } from "react-icons/lu";
 import { Avatar, BotRobot, ME, MORGAN, Replay, type BotColor } from "./app-window";
 import { usePlayback } from "./walkthrough";
 
 /*
  * Self-steering's stars: suns (drawn in CSS, stars.css), and spaceships flying out from one to take the rest, a tree of them. A
  * ship that's steered heads a little off course; what steers agents in Void (a spec's items, PR reviewers, tasks
- * from the board, tests that fail) shows over its way, then drops straight into it as it passes under; and it turns back,
+ * from the board, automated checks) shows over its way, then drops straight into it as it passes under; and it turns back,
  * straight at its sun's middle. Every ship flies at the same speed the whole way; nothing grows or shrinks. A scene is laid out in
  * its own units (`width` by `height`), scaled to fit, and drawn for a moment of it (draw), each frame as it plays.
  */
 
 type Point = { x: number; y: number };
-type Kind = "spec" | "bot" | "task" | "test";
+type Kind = "spec" | "bot" | "task";
 
-/** What a ship picks up: a spec's item (its number), a PR reviewer (its color), a task (who made it), or its tests' failing (how many). */
+/** What a ship picks up: a spec's item (its number), a PR reviewer (its color), a task (who made it), or a bot running a check. */
 interface Item {
   kind: Kind;
   text: string;
   n?: number;
   person?: string;
   color?: BotColor;
+  check?: boolean;
 }
 
 interface SunDef {
@@ -206,7 +207,7 @@ const SIDE = 40; // between a way going up or down and the near end of an item s
 function place(f: Flight, from: Point, scene: Scene, flights: Flight[], placed: Placed[], force: boolean) {
   if (!force && placed.some((p) => passes(f, p))) return false;
   if (!f.items.length) return true;
-  const width = (item: Item) => item.text.length * 8 + (item.kind === "task" ? 80 : 64);
+  const width = (item: Item) => item.text.length * 8 + (item.check ? 92 : item.kind === "task" ? 80 : 64);
   const upright = Math.abs(f.to.y - from.y) > Math.abs(f.to.x - from.x);
   const down = Math.sign(f.to.y - from.y);
   const faded = scene.width * 0.06; // the sky's faded sides (stars.css)
@@ -301,13 +302,7 @@ function ItemArt({ item }: { item: Item }) {
       <>
         <BotRobot className="aw-bot" data-color={item.color} />
         <span>{item.text}</span>
-      </>
-    );
-  if (item.kind === "test")
-    return (
-      <>
-        <LuX className="item-failed" />
-        <span>{item.text}</span>
+        {item.check && <><LuLoaderCircle className="check-running" /><LuCheck className="check-passed" /></>}
       </>
     );
   return (
@@ -399,7 +394,7 @@ function Sky({ scene }: { scene: Scene }) {
       place(mark, aim);
       mark.classList.toggle("on", Math.hypot(aim.x - f.to.x, aim.y - f.to.y) < f.to.r * 0.5);
     });
-    items.forEach(({ f, shown, at, appear, pickup }, j) => {
+    items.forEach(({ f, item, shown, at, appear, pickup }, j) => {
       const el = world.querySelector<HTMLElement>(`[data-item="${j}"]`);
       // Where it hits the ship: a ring going out from the ship, as it starts to turn.
       const hit = world.querySelector<HTMLElement>(`[data-hit="${j}"]`);
@@ -408,6 +403,7 @@ function Sky({ scene }: { scene: Scene }) {
         place(hit, pointAt(f, (t - f.start) * SPEED));
       }
       if (!el) return;
+      if (item.check) el.classList.toggle("passed", t >= pickup - 620);
       const k = Math.min(1, Math.max(0, (t - (pickup - DROP)) / DROP));
       el.style.opacity = t < appear || t >= pickup ? "0" : Math.min(1, (t - appear) / 300).toFixed(3);
       place(el, { x: shown.x + (at.x - shown.x) * k * k, y: shown.y + (at.y - shown.y) * k * k }, " translate(-50%, -50%)");
@@ -418,7 +414,7 @@ function Sky({ scene }: { scene: Scene }) {
   // As it's drawn before it plays (and without scripts, and with reduced motion): every sun ours, a ship parked on each.
   return (
     <>
-      <div ref={frameRef} className="stars" style={{ aspectRatio: `${scene.width} / ${scene.height}` }} role="img" aria-label="Spaceships flying out from one sun to take the rest, a tree of them; one that heads a little off course picks up a spec's items, PR reviewers, tasks or failing tests, and turns back straight at its sun">
+      <div ref={frameRef} className="stars" style={{ aspectRatio: `${scene.width} / ${scene.height}` }} role="img" aria-label="Spaceships flying out from one sun to take the rest, a tree of them; one that heads a little off course picks up a spec's items, PR reviewers, tasks or bots checking the work, and turns back straight at its sun">
         <div ref={worldRef} className="stars-world" style={{ width: scene.width, height: scene.height }}>
           {scene.suns.map((m, i) => (
             <div key={m.id} data-sun={m.id} className="sun ours" style={{ left: m.x, top: m.y, width: m.r * 2, height: m.r * 2, ["--r" as string]: m.r, ["--h" as string]: HUES[i % HUES.length], ["--d" as string]: (i * 0.618) % 1 }}>
@@ -463,7 +459,7 @@ function Sky({ scene }: { scene: Scene }) {
 
 /**
  * B: a tree, growing to the right. A spec's items steer the first ship, PR reviewers the second, a task from the board each
- * of the three after, and failing tests each of the last five.
+ * of the three after, and a bot running a check steers each of the last five.
  */
 const TREE: Scene = {
   width: 1000,
@@ -488,7 +484,7 @@ const TREE: Scene = {
       to: "n1",
       at: 0,
       items: [
-        { kind: "spec", n: 1, text: "Sign in with a magic link" },
+        { kind: "spec", n: 1, text: "Magic link sign-in" },
         { kind: "spec", n: 2, text: "Clear cookies when it expires" },
       ],
     },
@@ -507,11 +503,11 @@ const TREE: Scene = {
     { id: "b", from: "n2", to: "b", after: "2", delay: 2600, items: [{ kind: "task", text: "Dark mode for settings", person: ME }] },
     { id: "c", from: "n2", to: "c", after: "2", delay: 3700, items: [{ kind: "task", text: "Rate-limit the search API", person: MORGAN }] },
     // The last five, the top and bottom first, so they fly at once (each leaves when its way's clear).
-    { id: "a1", from: "a", to: "a1", after: "a", delay: 500, items: [{ kind: "test", text: "1 failed" }] },
-    { id: "c1", from: "c", to: "c1", after: "c", delay: 500, items: [{ kind: "test", text: "3 failed" }] },
-    { id: "a2", from: "a", to: "a2", after: "a", delay: 900, items: [{ kind: "test", text: "2 failed" }] },
-    { id: "c2", from: "c", to: "c2", after: "c", delay: 900, items: [{ kind: "test", text: "1 failed" }] },
-    { id: "b1", from: "b", to: "b1", after: "b", delay: 500, items: [{ kind: "test", text: "1 failed" }] },
+    { id: "a1", from: "a", to: "a1", after: "a", delay: 500, items: [{ kind: "bot", text: "Retry tests", color: "teal", check: true }] },
+    { id: "c1", from: "c", to: "c1", after: "c", delay: 500, items: [{ kind: "bot", text: "API tests", color: "teal", check: true }] },
+    { id: "a2", from: "a", to: "a2", after: "a", delay: 900, items: [{ kind: "bot", text: "Webhook tests", color: "blue", check: true }] },
+    { id: "c2", from: "c", to: "c2", after: "c", delay: 900, items: [{ kind: "bot", text: "Load test", color: "blue", check: true }] },
+    { id: "b1", from: "b", to: "b1", after: "b", delay: 500, items: [{ kind: "bot", text: "UI review", color: "purple", check: true }] },
   ],
 };
 

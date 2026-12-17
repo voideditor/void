@@ -282,7 +282,7 @@ const mutedNow = (page) => page.evaluate(() => {
     return [...section.querySelectorAll(":scope > .team-settings, :scope > .share-new")].map((el) => el.className);
   });
   check(create === "New team" && lastTeam.at(-1).includes("share-new"), "last, after the teams: New team", { create, lastTeam });
-  // No project's own settings here: those are its Settings…'s.
+  // Project settings open separately.
   const sections = await page.locator(".settings-nav-item .label").allTextContents();
   check(!sections.includes("demo") && sections.at(-1) === "New projects", "Settings has no project's own section", sections);
 

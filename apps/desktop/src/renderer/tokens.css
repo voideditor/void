@@ -5,6 +5,7 @@
  */
 :root {
   color-scheme: light dark;
+  --name-fade: 250ms;
 
   /* Colors, neutral: warm grays, and an accent that's the text's own color, so only what means something is in color. The
      page and the sidebar; what floats over the page (--input), blocks in it (--bubble) and what sits on a block (--raised, a
@@ -22,8 +23,6 @@
   --faint: #9a948c;
   --border: #e8e4de;
   --input: #ffffff;
-  /* Something raised on a card (the ship diagram's boxes): on a light page the card's own white, lifted by its outline. */
-  --raised: var(--input);
   --bubble: #f2f0ec;
   --raised: #ffffff;
   --accent: #1b1a18;
@@ -47,8 +46,6 @@
   --banner-review: #9a6700;
   --banner-merge: #8250df;
   --on-banner: #ffffff;
-  /* Auto-push's and Auto-merge's three shooting stars (ShipButton), on the box-colored tag: the words' color, black on a light page, white on a dark one. */
-  --auto-meteor: var(--text);
   /* PR Reviewers' own colors, as their makers pick them (ProjectSettings reads var(--bot-<color>)): a bot's robot, its badges. */
   --bot-red: #d1242f;
   --bot-orange: #c4570d;
@@ -116,6 +113,7 @@
   --dot: 8px;
 
   /* Space: a pane's content in from its edges; a row's words in from its. */
+  --scrollbar-size: 10px;
   --inset: 16px;
   --inset-row: 8px;
 
@@ -147,8 +145,6 @@
     --faint: #6f6a63;
     --border: #2b2926;
     --input: #211f1d;
-    /* On a dark page a step lighter than the card: dark surfaces lift by getting lighter. */
-    --raised: color-mix(in srgb, var(--input), #fff 5%);
     --bubble: #2a2826;
     /* --bubble with --hover over it. */
     --raised: #353331;

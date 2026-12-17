@@ -46,7 +46,7 @@
   flex-direction: column;
   gap: 8px;
   max-height: 45vh;
-  padding: 10px 12px 12px;
+  padding: 10px calc(12px - var(--scrollbar-size)) 12px 12px;
   overflow-y: auto;
 }
 
@@ -72,6 +72,16 @@
 .asks-body > .markdown {
   font-size: var(--text-md);
   line-height: var(--leading-md);
+}
+
+/* A long target branch can wrap without pushing Not now out of the card. */
+.asks-foot .proposal-action {
+  flex-shrink: 1;
+  min-width: 0;
+  height: auto;
+  min-height: var(--control-md);
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 /* A plugin's tool: its input, as it's to be given. */
@@ -164,7 +174,7 @@
   width: 100%;
   min-height: var(--control-md);
   max-height: 160px;
-  padding: 5px 8px;
+  padding: 5px 0 5px 8px;
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   field-sizing: content;

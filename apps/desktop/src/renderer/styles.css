@@ -4,8 +4,33 @@
 
 /* Every scrollbar: a thin, rounded thumb on no track, in the app's colors, darker while it's pointed at or dragged. */
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
+}
+
+/* Keep the content width steady when a vertical scrollbar appears or disappears. */
+.tree,
+.kanban-scroll,
+.messages,
+.page-nav,
+.pinned-plan .todo-list,
+.tool-call-output,
+.asks-body,
+.settings-page,
+.modal-body,
+.side-new,
+.changes,
+.pr-tab-content,
+.pr-choose,
+.file-tree-list,
+.code-editor .cm-scroller,
+.command-list,
+.model-menu-models:not(:has(> .command)),
+.welcome-connections,
+.message-field,
+.reply-field,
+.skill-editor {
+  scrollbar-gutter: stable;
 }
 
 ::-webkit-scrollbar-track,
@@ -80,7 +105,8 @@ svg {
 
 /*
  * A scrolling area fades out at an edge with more past it, rather than cutting off hard; at an end
- * it's scrolled to, it's sharp. Not a chat's messages: they run sharp to its edges. Each fade grows in over the first 24px scrolled away from its end.
+ * it's scrolled to, it's sharp. A chat's messages stay sharp at both edges.
+ * Each fade grows in over the first 24px scrolled away from its end.
  * Its room at its ends is its own (padding, inside it), so a fade runs to its edge: nothing blank between
  * a fade and what's past it (a search over it, a line under it, its menu's edge).
  * What's scrolled to (a section chosen, a row reached by the keyboard) stops 24px from its edges, its
@@ -184,13 +210,14 @@ svg {
   padding: 0 8px 5px;
 }
 
-/* The projects, under their heading; more than fit scroll. */
+/* Reserve the right inset for the scrollbar, keeping the project menus aligned with the sidebar's other buttons. */
 .tree {
+  --scrollbar-size: var(--inset-row);
   display: flex;
   flex: 1;
   flex-direction: column;
   overflow-y: auto;
-  padding: 0 8px 16px;
+  padding: 0 0 16px 8px;
 }
 
 /*
@@ -220,11 +247,6 @@ svg {
 .list-item:is(.task-row, .bot-row)::before,
 .kanban-heading::before {
   border-radius: var(--radius-md);
-}
-
-/* Always shaded, as Linear's group headings are: pointed at too, and while a task's dragged over it. */
-.kanban-heading::before {
-  background: var(--hover);
 }
 
 /*
@@ -353,7 +375,6 @@ svg {
 .modal-title,
 .main-tab > .label,
 .side-tab-main > .label,
-.ship-button-face > .label,
 .pill .pill-label,
 .review-bar .pill-label,
 .review-totals,
@@ -484,8 +505,9 @@ svg {
   color: var(--muted);
 }
 
-/* A sidebar row's buttons (its ⋯, a project's arrow) and Projects' +: the pointing hand, their click their own, not the row's. */
+/* The pointer marks actions separate from clicking the row or attachment. */
 .row .row-button,
+.file-card-remove,
 .row-expand,
 .sidebar-head .icon-button {
   cursor: pointer;
@@ -528,7 +550,7 @@ svg {
   color: var(--removed);
 }
 
-/* Lines added and removed (+N −M, LineCounts), wherever they're shown (a row, a tab, Changes): `--text-sm` (a tab's a size down), digits tabular. */
+/* Lines added and removed (+N −M, LineCounts), in a row or in Changes, with tabular digits. */
 .line-counts {
   display: inline-flex;
   flex: none;
@@ -673,7 +695,9 @@ svg {
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px)) 16px;
+  /* Count the gutter as part of the inset so the rows line up with the task box. */
+  --edge: max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px));
+  padding: 12px calc(var(--edge) - var(--scrollbar-size)) 16px var(--edge);
 }
 
 .kanban-scroll > * {
@@ -684,6 +708,10 @@ svg {
  * Its title bar, a task's (.page-title): its name where a task's has its project's, as big; double-clicked (so it doesn't
  * move the window), typed in place. Where nothing else is, it moves the window.
  */
+.bar.board-bar {
+  border-bottom-color: transparent;
+}
+
 .bar.board-bar > .board-title {
   min-width: 0;
   flex: 0 1 auto;
@@ -704,10 +732,7 @@ svg {
   user-select: text;
 }
 
-/*
- * Every board's filters, then a project's ⋯, at its title bar's right, 6 in as a bar's last button is (the bar moves the
- * window: not they); no line under the board's title bar, its tasks 12 under it.
- */
+/* Every board's filters, then its ⋯, at its title bar's right (which moves the window: not they). */
 .board-tools {
   display: flex;
   flex: none;
@@ -715,10 +740,6 @@ svg {
   gap: 4px;
   margin-left: auto;
   -webkit-app-region: no-drag;
-}
-
-.bar.board-bar {
-  border-bottom-color: transparent;
 }
 
 /* Who sees them, then who made them. */
@@ -810,10 +831,8 @@ svg {
 }
 
 /*
- * A group's heading, as Linear's: a row as its rows are (36 tall, as wide), always on --hover, its background 1 in from its
- * top and bottom, nothing of it out in the column's margin: 8 in, its caret (right while the group's folded, down while it's
- * open), its state's icon, its name where its rows' titles start, and its count. As much room over it as under it (4),
- * the rows between touching. Clicked, it folds or opens.
+ * A group's heading is as wide and tall as its rows. Its caret, state icon, name and count start 8px in, with the name
+ * aligned to the task titles. Leave 4px above and below the heading and no space between tasks. Click to fold or open.
  */
 .kanban-heading {
   display: flex;
@@ -1002,7 +1021,7 @@ svg {
   padding: 0 32px;
 }
 
-/* As wide as the input box, so what's in it lines up with the box's edges; Resume, there, over the task's button on the box. */
+/* As wide as the input box, so what's in it lines up with the box's edges. */
 .thread-suggestion > .composer-suggestion {
   right: 32px;
   left: 32px;
@@ -1012,12 +1031,7 @@ svg {
   margin: 0 auto;
 }
 
-/* Resume over the button's tag: 8 over it, as over anything (the tag's dropped 9 onto the box). */
-.thread-suggestion .pr-suggestion:has(+ .ship-button) {
-  margin-bottom: -1px;
-}
-
-/* A stopped spec's Resume, floating over the input box (over the task's button, on the box as its tag the while). */
+/* A stopped turn's Resume, floating over the input box. */
 .pr-suggestion {
   display: flex;
   align-items: center;
@@ -1088,9 +1102,9 @@ svg {
 }
 
 /*
- * The board's task box (NewChat): one grid, one line or opened out (its arrows, or a second line), so opening it only grows
+ * The board's task box (NewChat): one grid with or without the optional fields, so opening it only grows
  * it, up: its title from nothing atop, its description to a few lines and the box's whole width, its choices from nothing
- * along its bottom, all at once; Send at its bottom right throughout (nothing jumps). Folded, it's one line again at once.
+ * along its bottom, all at once; Send at its bottom right throughout (nothing jumps).
  */
 .new-chat .composer-box {
   display: grid;
@@ -1152,14 +1166,14 @@ svg {
   grid-column: 1 / -1;
 }
 
-/* What's beside it (Just me, while it's on), one line. */
+/* With fewer options, Just me sits beside the description. */
 .new-chat .composer-box > :not(.composer-head, .composer-files, textarea, .composer-hint, .composer-props, .send) {
   grid-row: 3;
   grid-column: 2;
   margin-left: 8px;
 }
 
-/* Send, down its last two rows: at its bottom right, one line or opened out. */
+/* Send, down its last two rows: at its bottom right, with or without options. */
 .new-chat .composer-box > .send {
   grid-row: 3 / 5;
   grid-column: 3;
@@ -1195,10 +1209,7 @@ svg {
   margin-top: 8px;
 }
 
-/* What it makes, at the row's end: right by Send. */
-.composer-makes {
-  display: flex;
-  gap: 2px;
+.composer-props .just-me {
   margin-left: auto;
 }
 
@@ -1218,23 +1229,6 @@ svg {
   user-select: text;
 }
 
-/* The arrows at its bottom left: out, they open the box out; in, back (off while it's more than a line). */
-/* Its icon over the box's text, as the pills' icons are, and in their color (--text), not an icon button's --muted. */
-.icon-button.composer-more {
-  margin-left: 1px;
-  color: var(--text);
-}
-
-/* Opened out or not, pointed at as any icon button is: open isn't a pressed look here. */
-.icon-button.composer-more[aria-expanded="true"]:not(:disabled) {
-  background: none;
-  color: var(--text);
-}
-
-.icon-button.composer-more:hover:not(:disabled) {
-  background: var(--hover);
-}
-
 /* Under the bar; the pills' text lines up with the bar's. */
 .composer-footer {
   display: flex;
@@ -1250,6 +1244,39 @@ svg {
   align-items: center;
   gap: 2px;
   min-width: 0;
+}
+
+/* When space runs out, move the task type, model and permissions together to the next line. */
+.new-chat .composer-footer {
+  flex-wrap: wrap;
+}
+
+.new-chat .composer-options {
+  flex-basis: auto;
+}
+
+/* Round up to avoid clipping the last letter as the options fold. */
+.new-chat .composer-footer .pill-label {
+  width: calc-size(max-content, round(up, size, 1px));
+}
+
+/* Both labels fit without moving the worktree picker when the options change. */
+.composer-more {
+  flex: none;
+  min-width: 104px;
+}
+
+.composer-settings {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  margin-left: auto;
+}
+
+/* Truncate the longer schedule and model names first. */
+.composer-settings > .pill[role="combobox"] {
+  flex: none;
 }
 
 /* A chat's mode, its pill, keeps its room in a narrow chat: what's beside it (the model's pill) is cut short first, never over it. */
@@ -1298,12 +1325,12 @@ svg {
 .messages {
   flex: 1;
   overflow-y: auto;
-  padding: 8px 32px 24px;
+  padding: 8px calc(32px - var(--scrollbar-size)) 24px 32px;
 }
 
-/* Room under the last message for a suggestion floating over the input box (Resume, or the task's green button). Looked for
-   where it goes (ThreadView's, AgentThreadView's), not through the whole chat, each time its style's worked out. */
-.thread:has(> .thread-suggestion > .composer-suggestion > :is(.pr-suggestion, .ship-button), > .thread-composer > .agent-continue-box > .composer-suggestion > .ship-button) .messages {
+/* Room under the last message for Resume, floating over the input box. Looked for where it goes, not through the whole chat,
+   each time its style's worked out. */
+.thread:has(> .thread-suggestion > .composer-suggestion > .pr-suggestion) .messages {
   padding-bottom: 60px;
 }
 
@@ -1448,8 +1475,8 @@ svg {
   grid-area: copy;
 }
 
-/* Copy, then its pencil, 4 apart. */
-.message-edit ~ .message-copy {
+/* Chat view places Copy just before Edit at the right edge. */
+.message-row > .message-edit ~ .message-copy {
   margin-right: 4px;
 }
 
@@ -1470,19 +1497,17 @@ svg {
   color: var(--muted);
 }
 
-/*
- * Its edit box: the bubble as it was, its words in a field that grows with them, taller, never wider. In a chat, as wide as
- * the bubble was (UserBubble's --bubble-width), its row where it was, at the column's right; never wider than the row may be.
- * In Spec view, as wide as the column, as its bubble is (SpecView.css).
- */
-.message-row > .message.editing {
-  width: var(--bubble-width);
-  max-width: 100%;
+/* Keep the bubble's original width as a floor. The row grows with the draft up to its usual limit, even after a resize.
+   In Spec view the row already fills the column (SpecView.css). */
+.user-message.editing > .message-row {
+  min-width: min(var(--bubble-width), 85%);
 }
 
 .message-field {
   display: block;
-  width: 100%;
+  /* Put the stable scrollbar gutter in the bubble padding so it doesn't widen the draft on entry. */
+  width: calc(100% + var(--scrollbar-size));
+  margin-right: calc(-1 * var(--scrollbar-size));
   max-height: 60vh;
   padding: 0;
   border: 0;
@@ -1621,11 +1646,4 @@ svg {
   position: relative;
   display: flex;
   justify-content: center;
-}
-
-/* No input box there to sit on: the task's button, as its tag, floats in the box's colors, outlined, quiet. */
-.agent-continue-box .ship-button[data-attached] {
-  background-color: var(--input);
-  color: var(--muted);
-  box-shadow: inset 0 0 0 1px var(--border);
 }

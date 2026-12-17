@@ -139,3 +139,17 @@
   box-shadow: var(--shadow-lg);
   will-change: transform, clip-path;
 }
+
+/* As in a dialog's header, on its own surface so the dimmed window can't obscure the X. */
+.image-viewer > .dialog-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+  background: var(--input);
+  box-shadow: var(--shadow-sm);
+}
+
+.image-viewer > .dialog-close:is(:hover, :focus-visible) {
+  background: linear-gradient(var(--hover) 0 0), var(--input);
+}

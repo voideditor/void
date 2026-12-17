@@ -102,8 +102,12 @@ function commandAnswer(option: ModelOption, { call, said, asked, compacted }: { 
   }
   if (asked.trim().startsWith("/overflow") && !compacted) throw new Error("prompt is too long: 213000 tokens > 200000 maximum");
   if (asked.startsWith("<conversation-checkpoint>")) return words(`**${option.label}** (mock) went on from the summary.`);
-  // Naming a task: what its line "AI title: …" says, else its first line.
-  if (call.prompt.some((m) => m.role === "system" && m.content === NAMING)) return words(/^AI title: (.+)$/m.exec(said)?.[1] ?? said.replace(/\n[\s\S]*/, ""));
+  // Naming a task: what its line "AI title: …" says, a second on (as a model takes a moment: its first line shows a while,
+  // its page drawn, before the name's swapped in), else its first line.
+  if (call.prompt.some((m) => m.role === "system" && m.content === NAMING)) {
+    const titled = /^AI title: (.+)$/m.exec(said)?.[1];
+    return titled ? words(titled, 1000) : words(said.replace(/\n[\s\S]*/, ""));
+  }
   const command = COMMANDS.get(asked.trim());
   return command ? words(command[1](call), command[0]) : null;
 }
@@ -129,8 +133,14 @@ function toolAnswer(asked: string, turn: Prompt): Answer | null {
 function prReviewAnswer(results: Prompt): Answer | null {
   const [changes, ...after] = results;
   if (!changes) return { tool: "commit_diff", input: "{}" };
-  if (after.length > 0) return null;
   const read = changes.role === "tool" ? changes.content.map((part) => (part.type === "tool-result" && part.output.type === "text" ? part.output.value : "")).join("\n") : "";
+  // Only the e2e/pr-reviews.js fixture requests a test. Never run commands or code supplied in a diff.
+  const test = /^\+VOID_MOCK_REVIEW_ASSERT$/m.test(read);
+  if (test && !after.length) {
+    const command = `node -e "require('node:assert/strict').equal(require('node:fs').readFileSync('reviewer-check.txt', 'utf8').trim(), 'VOID_MOCK_REVIEW_ASSERT'); console.log(process.cwd())"`;
+    return { tool: "bash", input: JSON.stringify({ command }) };
+  }
+  if (after.length > (test ? 1 : 0)) return null;
   return { tool: "finish_review", input: JSON.stringify(verdictOn(read)), ...(/^\+.*review slowly/m.test(read) && { delay: 60_000 }) };
 }
 

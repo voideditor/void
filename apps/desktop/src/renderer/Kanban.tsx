@@ -3,15 +3,13 @@ import clsx from "clsx";
 import { DropdownMenu } from "radix-ui";
 import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { taskStatus } from "../shared/kanban";
-import { isSideChat, type AppState, type Project, type RemoteTask, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
+import { isSideChat, type AppState, type Project, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { BoardBots } from "./BoardBots";
 import { FOLDED, GROUPS, groupOf, STATUS, statusMenu, type GroupId } from "./boardStatus";
 import { byOrder, Group, useBoardOrder, type Drag } from "./boardOrder";
 import { useOpenIn } from "./fileMenu";
 import { setIncognito, useIncognito } from "./incognito";
-import { LineCounts } from "./LineCounts";
-import { linesOf } from "./taskTabs";
 import { NameInput } from "./NameInput";
 import { askBox, newEntries } from "./NewChat";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
@@ -19,23 +17,20 @@ import { priorityMenu, repeatMenu } from "./priorityMenu";
 import { usePopupBounds } from "./popups";
 import { useRevealing } from "./moved";
 import { openProject } from "./openProjects";
-import { editThread, markRead, markUnread, renameProject, renameThread, STATUS_EVERY, statusQuery, whenPrRead } from "./queries";
+import { editThread, markRead, markUnread, renameProject, renameThread, STATUS_EVERY, statusQuery } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import type { ShellActions } from "./shellActions";
 import { openSide } from "./sideTabs";
 import { StateIcon } from "./stateIcons";
 import { taskChats } from "./seen";
 import { chatsIn } from "./target";
-import { TaskRow, type Row, type RowEvent } from "./TaskRow";
+import { historyOf, linesOfRow, remoteHistory, TaskRow, type Row } from "./TaskRow";
 import { Tip } from "./Tip";
 import { Avatar, EveryoneAvatar } from "./ui/Avatar";
 import { EmptyState } from "./ui/EmptyState";
 import { report } from "./ui/ErrorPopups";
 
 export type Scope = { kind: "project"; project: Project } | { kind: "all" };
-
-/** A board's state (its page's, the sidebar's list's): no side chats, which are no task's rows (docs/design.md, A side chat). */
-export const boardState = (state: AppState): AppState => (state.threads.some(isSideChat) ? { ...state, threads: state.threads.filter((t) => !isSideChat(t)) } : state);
 
 export type Statuses = Record<string, WorktreeStatus>;
 
@@ -99,23 +94,6 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
 }
 
 /**
- * A task's history, newest first: its worktree's and its agents' branches' pull requests (its earlier branches' too), each once,
- * when it was merged (else opened); with none, their pushes.
- */
-function historyOf(projects: Project[], statuses: Statuses, task: string): RowEvent[] {
-  const paths = [task, ...projects.flatMap((p) => p.worktrees).filter((w) => w.task === task).map((w) => w.path)];
-  const pushes = paths.flatMap((path) => (statuses[path]?.pushes ?? []).map((at): RowEvent => ({ kind: "push", at })));
-  const all = paths.flatMap((path) => statuses[path]?.prs ?? []);
-  const prs = all.filter((pr, i) => all.findIndex((other) => other.url === pr.url) === i).map((pr): RowEvent => ({ kind: "pr", at: pr.mergedAt || pr.createdAt, pr }));
-  // Once it has a pull request (open or merged), those alone: its pushes say no more.
-  return [...(prs.length > 0 ? [] : pushes), ...prs].sort((a, b) => b.at - a.at);
-}
-
-/** A teammate's task's pull request, as the team's cloud has it: open, or merged once its task's done (when, its task's last change). */
-const remoteHistory = (task: RemoteTask): RowEvent[] =>
-  task.prNumber && task.prUrl ? [{ kind: "pr", at: task.updatedAt, pr: { number: task.prNumber, title: task.title, url: task.prUrl, state: task.status === "done" ? "MERGED" : "OPEN", isDraft: false } }] : [];
-
-/**
  * A task's facts at its title bar's right, as its row on the board has them: its priority (No priority till it has one, its
  * icon before it, as every priority's; its menu changes it, as the row's does) and who made it.
  */
@@ -137,7 +115,10 @@ export function TaskFacts({ state, task }: { state: AppState; task: Thread }) {
   );
 }
 
-export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openBot" | "removeBot" | "renameBot" | "openSettings" | "openProjectSettings" | "openKanban" | "mergeBranches" | "archiveWorktree" | "deleteWorktree" | "remove" | "askWithSkill">;
+/** A board's state (its page's, the sidebar's list's): no side chats, which are no task's rows (docs/design.md, A side chat). */
+export const boardState = (state: AppState): AppState => (state.threads.some(isSideChat) ? { ...state, threads: state.threads.filter((t) => !isSideChat(t)) } : state);
+
+export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openBot" | "removeBot" | "renameBot" | "openSettings" | "openProjectSettings" | "openKanban" | "mergeBranches" | "archiveWorktree" | "deleteWorktree" | "remove">;
 
 export type LocalRow = Extract<Row, { kind: "local" }>;
 
@@ -169,24 +150,8 @@ function worktreeMenu(where: Project, worktree: Worktree, rename: MenuEntry, { s
 }
 
 /**
- * A started task's lines (+N −M), each worktree's as its tab counts them (what it hasn't committed yet): the Swarm Manager's,
- * or its agents' added up, whichever's more.
+ * A task's row clicked, on a board or in the sidebar: its page; a teammate's, theirs to read.
  */
-function linesOfRow(row: Row, { projects, statuses }: MenuContext): ReactNode {
-  if (row.kind !== "local" || !row.worktreePath) return null;
-  const task = row.worktreePath;
-  const own = linesOf(statuses[task]);
-  const agents = projects
-    .flatMap((p) => p.worktrees)
-    .filter((w) => w.task === task)
-    .reduce((all, w) => {
-      const lines = linesOf(statuses[w.path]);
-      return { added: all.added + lines.added, removed: all.removed + lines.removed };
-    }, { added: 0, removed: 0 });
-  return <LineCounts lines={agents.added + agents.removed > own.added + own.removed ? agents : own} />;
-}
-
-/** A task's row clicked, on a board or in the sidebar: its page; a teammate's, theirs to read. */
 export function openRow(row: Row, actions: Pick<BoardActions, "openChat" | "openRemote">) {
   // Its project opened out in the sidebar, so it's shown there too, marked (openProjects.ts).
   const projectId = row.kind === "remote" ? row.task.projectId : row.chat.projectId;
@@ -198,12 +163,8 @@ export function openRow(row: Row, actions: Pick<BoardActions, "openChat" | "open
 /** One of a task's pull requests: beside its chat (its page opened); a teammate's, on GitHub. */
 function openPr(row: Row, url: string, actions: BoardActions) {
   if (row.kind === "remote") return void api.openExternal(url).catch(report);
-  const { id, projectId } = row.chat;
-  // Once it's read (as it was reached, mostly): its tab shows it whole, not its spinner first.
-  whenPrRead(url, projectId, () => {
-    actions.openChat(id);
-    actions.openBesideChat(id, (panes) => openSide(panes, "pr", url));
-  });
+  actions.openChat(row.chat.id);
+  actions.openBesideChat(row.chat.id, (panes) => openSide(panes, "pr", url));
 }
 
 /** A push in its history: its Changes beside its chat (a teammate's task has none here). */
@@ -269,15 +230,25 @@ export function menuOf(row: Row, context: MenuContext): MenuEntry[] | null {
   return [{ label: "Priority", submenu: priorityMenu(chat) }, status, repeats, ...readOf(row, context), "separator", ...own];
 }
 
+/** The board background and ⋯ offer the same actions. A side board shares its project's next task preference. */
+function useBoardMenu(project: Project | null, justMeFor: string | null, actions: BoardActions) {
+  const key = justMeFor ?? project?.id;
+  const incognito = useIncognito(key);
+  const menu: MenuEntry[] = [
+    project ? { label: "Project settings", run: () => actions.openProjectSettings(project.id) } : { label: "Settings", run: actions.openSettings },
+  ];
+  if (key && !project?.remote) menu.push({ label: "Just me", checked: incognito, run: () => setIncognito(key, !incognito) });
+  return { menu, incognito };
+}
+
 /**
  * The board's own right-click menu (docs/design.md, The board), on its tasks' scroll (`children`): New ›, what its box makes;
- * one picked, its box asked for it (askBox). None on a board with no box (a team's project not on this computer: Set up's in
- * its place).
+ * one picked, its box asked for it (askBox). Remote boards offer settings without the New submenu.
  */
-function BoardMenu({ project, children }: { project: Project | null; children: ReactNode }) {
+function BoardMenu({ project, menu, children }: { menu: MenuEntry[]; project: Project | null; children: ReactNode }) {
   const kinds = newEntries((kind) => askBox(kind));
   return (
-    <RightClickMenu entries={[{ label: "New", submenu: kinds }]} disabled={project?.remote === true}>
+    <RightClickMenu entries={project?.remote ? menu : [{ label: "New", submenu: kinds }, "separator", ...menu]}>
       {children}
     </RightClickMenu>
   );
@@ -305,12 +276,13 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
   // A project's own board keeps its worktrees' pull requests and merges fresh.
   const statuses = useQueries({ queries: projects.map((p) => ({ ...statusQuery(p.id), refetchInterval: project ? STATUS_EVERY : false, refetchOnWindowFocus: true })), combine: statusesOf });
   const context = { state, projects, statuses, actions, openIn: useOpenIn(), rename: setRenaming };
-  const incognito = useIncognito(justMeFor ?? undefined);
+  const { menu, incognito } = useBoardMenu(project, justMeFor, actions);
   const rows = useMemo(() => rowsOf(state, scope.kind, projects, statuses), [state, scope.kind, projects, statuses]);
   const order = useBoardOrder(rows);
+  const unfold = (id: GroupId) => setFolded((was) => new Set([...was].filter((g) => g !== id)));
   // Where a dragged row's copy goes: the board's own element, so it's laid out as its rows are.
   const [board, root] = useState<HTMLDivElement | null>(null);
-  useRevealed(rows, { folded, person, unfold: (id) => setFolded((was) => new Set([...was].filter((g) => g !== id))), unfilter: () => setFilters((all) => ({ ...all, [scopeKey]: null })) });
+  useRevealed(rows, { folded, person, unfold, unfilter: () => setFilters((all) => ({ ...all, [scopeKey]: null })) });
   const people = peopleOf(state, rows);
   const groups = GROUPS.map(([id, label]) => ({ id, label, rows: rows.filter((r) => r.group === id && (!person || r.person === person)) })).filter((g) => g.rows.length > 0);
   const fold = (id: GroupId | "bots") => () => setFolded((was) => new Set(was.has(id) ? [...was].filter((g) => g !== id) : [...was, id]));
@@ -322,8 +294,8 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
   );
   return (
     <div ref={root} className={clsx("kanban", incognito && "incognito")}>
-      <BoardHead scope={scope} justMeFor={justMeFor} incognito={incognito} person={person} people={people} onFilter={(next) => setFilters((all) => ({ ...all, [scopeKey]: next }))} actions={actions} />
-      <BoardMenu project={project}>
+      <BoardHead project={project} menu={menu} person={person} people={people} onFilter={(next) => setFilters((all) => ({ ...all, [scopeKey]: next }))} />
+      <BoardMenu menu={menu} project={project}>
         <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()} onContextMenu={offRows}>
           <div className="kanban-tasks">
             {groups.length === 0 && (rows.length > 0 ? <p className="empty kanban-empty">No tasks match</p> : <EmptyState>Send a task to get started</EmptyState>)}
@@ -356,7 +328,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
                     }}
                     onOpenPr={(url) => openPr(row, url, actions)}
                     onOpenChanges={() => openChanges(row, actions)}
-                    lines={linesOfRow(row, context)}
+                    lines={linesOfRow(row, projects, statuses)}
                   />
                 )}
                 onFold={fold(id)}
@@ -387,7 +359,7 @@ function peopleOf(state: AppState, rows: Row[]): string[] {
   return [...new Set([me, ...rows.map((r) => r.person)])].filter((p): p is string => !!p && rows.some((r) => r.person === p));
 }
 
-type ToolsProps = { scope: Scope; justMeFor: string | null; incognito: boolean; person: string | null; people: string[]; onFilter: (person: string | null) => void; actions: BoardActions };
+type ToolsProps = { project: Project | null; menu: MenuEntry[]; person: string | null; people: string[]; onFilter: (person: string | null) => void };
 
 /**
  * Over its tasks: its page's title bar, its filter and ⋯ at its right (BoardTools). No bar under it, no line: its tasks
@@ -395,7 +367,7 @@ type ToolsProps = { scope: Scope; justMeFor: string | null; incognito: boolean; 
  */
 function BoardHead(tools: ToolsProps) {
   return (
-    <BoardTitle project={tools.scope.kind === "project" ? tools.scope.project : null}>
+    <BoardTitle project={tools.project}>
       <BoardTools {...tools} />
     </BoardTitle>
   );
@@ -426,19 +398,12 @@ function BoardTitle({ project, children }: { project: Project | null; children: 
   );
 }
 
-/** At its title bar's right: its filter (who made them) and ⋯: Settings… (a project's, else the app's), and Just me (every board's). */
-function BoardTools({ scope, justMeFor, incognito, person, people, onFilter, actions }: ToolsProps) {
-  const project = scope.kind === "project" ? scope.project : null;
+/** The board's creator filter and the same project actions as its context menu. */
+function BoardTools({ menu, person, people, onFilter }: ToolsProps) {
   return (
     <div className="board-tools">
       <Filters person={person} people={people} onChange={onFilter} />
-      <MoreMenu
-        className="icon-button board-more"
-        entries={[
-          { label: "Settings…", run: () => (project ? actions.openProjectSettings(project.id) : actions.openSettings()) },
-          ...(justMeFor && !project?.remote ? [{ label: "Just me", checked: incognito, run: () => setIncognito(justMeFor, !incognito) }] : []),
-        ]}
-      />
+      <MoreMenu className="icon-button board-more" entries={menu} />
     </div>
   );
 }

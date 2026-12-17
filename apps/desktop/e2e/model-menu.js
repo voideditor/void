@@ -216,6 +216,12 @@ const threads = () => savedChats(DATA);
     // Lit once the pointer's there (a moment, under load), or never, its levels shut.
     await until(async () => (await page.locator(".effort-menu .menu-item[data-highlighted]").count()) > 0 || (await page.locator(".effort-menu").count()) === 0, 2000);
     const got = { first: name, open: await page.locator(".effort-menu").count(), lit: await page.locator(".effort-menu .menu-item[data-highlighted]").allTextContents() };
+    if (at && got.open) {
+      // Leave straight up into empty space, without crossing another item that would close Effort on its own.
+      await page.mouse.move(at.x + at.width / 2, Math.min(mb.y, at.y) - 16, { steps: 6 });
+      const shut = await until(async () => (await page.locator(".effort-menu").count()) === 0, 2000);
+      check(shut && (await menu.isVisible()), "leaving Effort's levels closes them and keeps the model menu open");
+    }
     await closeMenu();
     return got;
   };
@@ -304,13 +310,20 @@ const threads = () => savedChats(DATA);
   await until(async () => same(await headings(), ["OpenAI"]), 2000);
   check(same(await sizeOf(), opened), "filtered, the menu keeps its size", { opened, filtered: await sizeOf() });
   check(same(await headings(), ["OpenAI"]) && (await pressed("OpenAI")) === "true" && (await pressed("All providers")) === "false", "OpenAI's clicked: its models alone, its icon on", await headings());
+  const firstOpenAI = await menu.locator("[cmdk-item] .label").first().innerText();
+  check((await pillText()).startsWith(firstOpenAI), "First visit picks a model from the provider", await pillText());
+  await menu.locator("[cmdk-item]", { hasText: "GPT-6.1 Sol" }).click();
+  await railButton("Anthropic").click();
+  check((await pillText()).startsWith("Claude Opus 5.5"), "Anthropic restores its original model", await pillText());
+  await railButton("OpenAI").click();
+  check((await pillText()).startsWith("GPT-6.1 Sol"), "OpenAI restores its selected model and leaves the menu open", await pillText());
   await shot("filtered");
-  // Shut and opened again: on OpenAI's still, the one clicked last, not the picked model's provider (Opus's, Anthropic).
+  // Shut and opened again on the last provider and its model.
   await closeMenu();
   await openMenu();
   check(
     same(await headings(), ["OpenAI"]) && (await pressed("OpenAI")) === "true" && (await pressed("Anthropic")) === "false",
-    "shut and opened again: on the one clicked last, OpenAI's, not the picked model's provider's",
+    "Reopening the menu shows OpenAI, the last provider clicked",
     await headings(),
   );
   await railButton("OpenAI").click();
@@ -318,6 +331,7 @@ const threads = () => savedChats(DATA);
   check(same(await headings(), ["OpenAI"]) && (await pressed("OpenAI")) === "true", "clicked again, it stays on: no going back to every provider's by it (All providers does that)", await headings());
   await railButton("All providers").click();
   await until(async () => (await headings()).length === 4, 2000);
+  check((await pillText()).startsWith("GPT-6.1 Sol"), "All providers preserves the selected model", await pillText());
   const separators = await menu.locator("[cmdk-separator]").count();
   check((await headings()).length === 4 && separators === 3 && (await pressed("All providers")) === "true" && same(await sizeOf(), opened), "All providers clicked: every provider's, a separator between each, the menu the same size", { headings: await headings(), separators });
   // Scrolled partway, they fade at their end, right down to the line under them (their room there their own: nothing blank
@@ -514,6 +528,11 @@ const threads = () => savedChats(DATA);
   });
   check(placed.levels.left >= placed.menu.right - 8 && placed.levels.right > placed.pane.right, "Effort's levels at the menu's right, past the chat's pane, over the column beside it", placed);
   await shot("levels-right");
+  // Back up from Effort to the model list without ever entering the levels.
+  const modelsBox = await menu.locator(".model-menu-models").boundingBox();
+  await page.mouse.move(modelsBox.x + modelsBox.width / 2, modelsBox.y + modelsBox.height / 2, { steps: 8 });
+  const levelsClosed = await until(async () => (await page.locator(".effort-menu").count()) === 0, 2000);
+  check(levelsClosed && (await menu.isVisible()), "leaving Effort for the model list closes only the levels");
   await closeMenu();
   for (const from of ["left", "right"]) {
     const got = await reachLevels(from);
@@ -534,9 +553,10 @@ const threads = () => savedChats(DATA);
     { fast: settings.fast, models: settings.models.filter((m) => m.fast).map((m) => m.id) },
   );
 
-  // ---- restarted: it opens on the provider clicked last still, DeepSeek's, not the picked model's (whichever box it's in)
+  // The last DeepSeek choice was made in All providers. Switching providers should restore that model too.
   await openMenu();
   await railButton("DeepSeek").click();
+  check((await pillText()) === "DeepSeek Lite", "Provider remembers selections made from All providers", await pillText());
   await closeMenu();
   await app.close();
   const again = await launch();
@@ -550,10 +570,13 @@ const threads = () => savedChats(DATA);
     on: await againMenu.locator('.model-menu-rail button[aria-pressed="true"]').evaluateAll((els) => els.map((el) => el.getAttribute("aria-label"))),
   };
   check(
-    same(restarted.headings, ["DeepSeek"]) && same(restarted.on, ["DeepSeek"]) && !restarted.model.startsWith("DeepSeek"),
-    "after a restart, it opens on the one clicked last, DeepSeek's, not the picked model's provider's",
+    same(restarted.headings, ["DeepSeek"]) && same(restarted.on, ["DeepSeek"]),
+    "After restarting, the menu opens on the last clicked provider",
     restarted,
   );
+  await againMenu.locator('.model-menu-rail button[aria-label="Anthropic"]').click();
+  await againMenu.locator('.model-menu-rail button[aria-label="DeepSeek"]').click();
+  check((await againPill.innerText()).trim() === "DeepSeek Lite", "DeepSeek remembers its model across restarts", await againPill.innerText());
   await againMenu.locator('.model-menu-rail button[aria-label="All providers"]').click();
   await again.app.close();
 
@@ -618,6 +641,12 @@ const threads = () => savedChats(DATA);
     "nothing else in the menu changes with one provider: as with two on that one's, its size, models and rows, its column's top and first button where they are",
     { alone, anthropic },
   );
+  // With fewer models the menu uses radio items instead of the search list.
+  await twoMenu.getByRole("menuitemradio", { name: "Claude Sonnet 5.5" }).click();
+  await twoMenu.locator('.model-menu-rail button[aria-label="OpenAI"]').click();
+  await twoMenu.locator('.model-menu-rail button[aria-label="Anthropic"]').click();
+  const restored = await twoMenu.getByRole("menuitemradio", { checked: true }).innerText();
+  check(restored.trim() === "Claude Sonnet 5.5", "The shorter model list remembers choices too", restored);
   await two.app.close();
 
   check(logs.length === 0, "no errors or warnings in the page", logs);

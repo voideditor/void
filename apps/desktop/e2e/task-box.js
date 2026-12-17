@@ -1,8 +1,7 @@
 // The board's task box, filters, order and priorities (docs/design.md, The Kanban): rows not dragged yet newest first in each
 // group, a row's priority changed from its icon (kept, not moving it: dragging orders rows); the title bar's filters (who
-// sees a task, who made it); the task box opened out by ⇧↩ to a title (its first line's, unless typed), what it makes (Run
-// mode at first; Backlog, Recurring: a task made now and again every hour, day or week, listed in the project's settings,
-// removed there), a priority, who sees it and You.
+// sees a task, who made it). More options reveals the title and priority. The task picker is always available, including
+// Recurring, which runs a task now and again on its schedule.
 // Usage: node e2e/task-box.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -217,24 +216,26 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     drawnHint,
   );
 
-  // ---- ⇧↩ opens the box out: a title atop (its first line's, till one's typed), a priority and You; Backlog under it adds it
+  // ---- The task picker is available before opening the title and priority fields.
+  const toggle = page.locator(".kanban .composer-more");
+  const props = page.locator(".kanban .composer-props");
+  const title = page.locator(".kanban .composer-title");
+  const makes = page.locator('.kanban .composer-footer [aria-label="Makes"]');
   await page.fill(box, "Write the release notes");
   await page.press(box, "Shift+Enter");
   await page.keyboard.type("Keep them short.");
-  const props = page.locator(".kanban .composer-props");
-  await props.waitFor({ timeout: 3000 });
-  const title = page.locator(".kanban .composer-title");
-  const opened = {
-    titles: await title.count(),
-    placeholder: await title.getAttribute("placeholder"),
-    props: (await page.locator(".kanban .composer-props .pill .pill-label").allInnerTexts()).map((t) => t.trim()),
-    ts: await props.locator('button[aria-label="Title"]').count(),
-  };
   check(
-    opened.titles === 1 && opened.placeholder === "Title" && same(opened.props, ["No priority", "You", "Swarm"]) && opened.ts === 0,
-    "⇧↩ opens the box out: its title atop at once, “Title” (no T to show it); No priority, You, and what it makes (Run) right by Send",
-    opened,
+    (await page.inputValue(box)) === "Write the release notes\nKeep them short." && !(await props.count()) && !(await title.count()) && (await makes.innerText()).trim() === "Swarm",
+    "Shift+Enter adds a line without opening options and Swarm remains available",
   );
+  await toggle.click();
+  await props.waitFor({ timeout: 3000 });
+  const opened = {
+    placeholder: await title.getAttribute("placeholder"),
+    props: (await props.locator(".pill .pill-label").allInnerTexts()).map((t) => t.trim()),
+    toggle: (await toggle.innerText()).trim(),
+  };
+  check(same(opened, { placeholder: "Title", props: ["No priority"], toggle: "Fewer options" }), "More options shows Title and Priority", opened);
   await title.fill("Release notes");
   // Its Priority as the row's: No priority and its icon till one's picked, as every priority's; 2, High.
   const boxIcons = () => page.locator('.kanban .pill[aria-label="Priority"] .priority-icon').count();
@@ -259,7 +260,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   // Each pointed at: what it makes, in its tooltip at its right; Escape, with one showing, shuts the menu at once.
   const TIPS = { Swarm: "Adds to In progress", Backlog: "Queues for later", "Review bot": "Reviews new PRs", Recurring: "Runs on a schedule" };
   const kinds = await (async () => {
-    await page.locator('.kanban .pill[aria-label="Makes"]').click();
+    await makes.click();
     const got = await page.locator(".select-menu .menu-item .label").allInnerTexts();
     const tips = {};
     for (const label of got) {
@@ -283,7 +284,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   check(same(kinds.got, ["Swarm", "Backlog", "Review bot", "Recurring"]), "in it, what it makes: Swarm, Backlog, Review bot, Recurring", kinds.got);
   check(
     Object.entries(TIPS).every(([label, text]) => kinds.tips[label]?.text === text && kinds.tips[label].gap === 6 && kinds.tips[label].off <= 1 && kinds.tips[label].highlighted) && kinds.shut,
-    "each pointed at (on --hover, as any) says what it makes in a tooltip beside the menu (no room at its right by Send: at its left), 6 from its edge, level with it: Adds to In progress; Queues for later; Reviews new PRs; Runs on a schedule. Escape with one showing shuts the menu",
+    "Each choice shows its tooltip beside the menu, 6px from the edge and level with the item. Escape closes the menu.",
     kinds,
   );
   await pick("Makes", "Backlog");
@@ -294,31 +295,26 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     "Enter, on Backlog: the task added, not started, its title and priority as picked, its words as typed",
     added && { unassigned: added.unassigned, priority: added.priority, text: added.messages[0].text },
   );
+  await props.waitFor({ state: "detached" });
   check(
-    (await until(async () => (await props.count()) === 0)) && (await title.count()) === 0 && (await page.inputValue(box)) === "" && (await page.locator('.kanban .pill[aria-label="Makes"]').count()) === 0,
-    "sent, the box is one line again, empty; nothing under it says what it makes (Run, till it's opened out)",
+    (await title.count()) === 0 && (await page.inputValue(box)) === "" && (await makes.innerText()).trim() === "Swarm",
+    "Sending clears the description, hides the extra fields and resets the picker to Start",
   );
-  // ---- opened out again: its title there at once, empty (what was in it went with what was sent); ⌫ in it, all empty, folds the box
-  await page.press(box, "Shift+Enter");
+  await toggle.click();
   await props.waitFor({ timeout: 3000 });
-  const fresh = { titles: await title.count(), value: await title.inputValue() };
   await title.press("Backspace");
-  fresh.folded = !!(await until(async () => (await props.count()) === 0, 3000));
-  check(fresh.titles === 1 && fresh.value === "" && fresh.folded, "opened out again, its title's there at once, empty; ⌫ in it, all empty, folds the box", fresh);
-  await page.press(box, "Shift+Enter");
-  await props.waitFor({ timeout: 3000 });
-  // Folded by its arrows and opened again at once (⇧↩ while it eases shut): its title and choices there, whole, once it's done.
-  await page.locator(".kanban .composer-more").click();
-  await page.press(box, "Shift+Enter");
-  await sleep(600);
+  check((await title.inputValue()) === "" && (await toggle.getAttribute("aria-expanded")) === "true", "The title starts empty again and Backspace keeps options open");
+  // Toggle twice while closing. Once both animations settle, the fields should be fully visible again.
+  await toggle.dblclick();
+  await page.locator(".kanban .composer-box").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {}))));
   const reopened = { title: await page.locator(".kanban .composer-head").evaluate((el) => Math.round(el.getBoundingClientRect().height)), choices: await props.evaluate((el) => Math.round(el.getBoundingClientRect().height)) };
-  check(reopened.title >= 20 && reopened.choices >= 28, "folded and opened again while it eases shut, its title and choices are there, whole (not held at nothing)", reopened);
-  await page.locator(".kanban .composer-more").click();
-  await until(async () => (await props.count()) === 0, 3000);
+  check(reopened.title >= 20 && reopened.choices >= 28, "Reopening options while they close shows the whole title and priority", reopened);
+  await toggle.click();
+  await props.waitFor({ state: "detached" });
 
   // ---- Recurring: a task as any other (in the board's Recurring group), made now and opened, as a run task is, then asked
   // its words again on its schedule. Its row a task's (its priority, its icon, Recurring's, dragged into order, its menu:
-  // Status, then Repeats, its schedule or Never); the project's settings list it, their × stopping it too; deleted, it's gone.
+  // Status, then Repeats, its schedule or Never). Stopping repeats keeps the task. Deleting the task stops repeats too.
   /** Into a menu's part as a hand goes (a jump straight there closes a submenu, as Radix reads it), then clicked. */
   const into = async (target) => {
     await target.waitFor();
@@ -336,8 +332,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
       at: p.querySelector(".schedule-time")?.value ?? p.querySelector('.schedule-number[aria-label="Minute past the hour"]')?.value ?? null,
     }));
   const recur = async (title, period, set = async () => {}) => {
-    await page.locator(".kanban .composer-more").click();
     await pick("Makes", "Recurring");
+    check(!(await props.count()) && (await schedulePill.isVisible()), "Recurring exposes the schedule with options still hidden");
     await schedulePill.click();
     await panel.waitFor();
     await panel.locator(".schedule-option", { hasText: period }).click();
@@ -453,24 +449,25 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     { its, options, daily, nextLine, held, hour, saveFirst },
   );
   await page.locator(".board-more").click();
-  await page.locator(".menu .menu-item", { hasText: "Settings…" }).click();
-  const items = page.locator('.project-settings-modal [data-setting="Recurring"] li');
-  await items.first().waitFor({ timeout: 5000 });
-  const inSettings = (await items.allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim()).sort();
-  await page.locator('.project-settings-modal button[aria-label="Remove Update dependencies"]').click();
-  const stopped = await until(() => recurring().length === 1, 5000);
+  await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
+  const settings = page.locator(".project-settings-modal");
+  await settings.waitFor();
+  check(recurring().length === 2 && !(await settings.locator('.setting-label:text-is("Recurring")').count()), "Project settings omit Recurring even with active schedules");
   await page.keyboard.press("Escape");
-  await page.locator(".project-settings-modal").waitFor({ state: "detached" });
+  await settings.waitFor({ state: "detached" });
+
+  const stopRepeating = async (title) => {
+    await row(title).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Repeats" }).hover();
+    await into(panel.locator(".schedule-option", { hasText: "Never" }));
+    await into(page.locator(".menu .menu-button", { hasText: "Save" }));
+  };
+  await stopRepeating("Update dependencies");
+  const stopped = await until(() => recurring().length === 1 && recurring()[0].title === "Check the logs", 5000);
+  await page.keyboard.press("Escape");
   const kept = await until(async () => !(await row("Update dependencies").getAttribute("data-every")) && (await shown()).includes("Update dependencies"), 5000);
-  check(
-    inSettings.length === 2 && /^Check the logs Every hour (at \d+ minutes? past|on the hour)$/.test(inSettings[0]) && /^Update dependencies .* at 9:30 AM$/.test(inSettings[1]) && !!stopped && !!kept,
-    "the project's settings list them, each its schedule in words; × stops one repeating: its task stays, among the others",
-    { inSettings, left: recurring() },
-  );
-  await row("Check the logs").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Repeats" }).hover();
-  await into(panel.locator(".schedule-option", { hasText: "Never" }));
-  await into(page.locator(".menu .menu-button", { hasText: "Save" }));
+  check(!!stopped && !!kept, "Stopping one task's schedule keeps its task and the other schedule", recurring());
+  await stopRepeating("Check the logs");
   const none = await until(() => recurring().length === 0, 5000);
   // Moved out of Recurring: its row flashes where it went (a film over it, fading).
   const flashed = await until(() => row("Check the logs").evaluate((r) => r.getAnimations({ subtree: true }).some((a) => a.effect?.pseudoElement === "::before")).catch(() => false), 1200);

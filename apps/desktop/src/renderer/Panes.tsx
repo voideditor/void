@@ -95,7 +95,7 @@ function SideHalf({ place, panes, chats, toggles, ...props }: Omit<SidePanelProp
   );
 }
 
-function SideBody({ tab, at: { cwd, projectId, actions, owner }, browserVisible, canChat, coming, chat, kept }: Omit<SidePanelProps, "panes" | "toggles" | "chats"> & { tab: SideTab }): ReactNode {
+function SideBody({ tab, at: { column, cwd, projectId, actions, owner }, browserVisible, canChat, coming, chat, kept }: Omit<SidePanelProps, "panes" | "toggles" | "chats"> & { tab: SideTab }): ReactNode {
   if (isKept(tab)) return kept(tab.key);
   switch (tab.kind) {
     case "terminal":
@@ -105,7 +105,7 @@ function SideBody({ tab, at: { cwd, projectId, actions, owner }, browserVisible,
     case "chat":
       return chat(tab.id);
     case "new":
-      return <NewTab tabKey={tab.key} cwd={cwd} projectId={projectId} canRun={owner !== null} canChat={canChat} coming={coming} actions={actions} />;
+      return <NewTab key={`${column}\n${tab.key}`} column={column} tabKey={tab.key} cwd={cwd} projectId={projectId} canRun={owner !== null} canChat={canChat} coming={coming} actions={actions} />;
   }
 }
 
@@ -177,10 +177,9 @@ function Choice({ icon: Icon, label, lines, read, onChoose }: { icon: LucideIcon
 /**
  * What a new tab can become, all in the middle of the column, in groups 12 apart: Side Chat (beside a chat with a worktree)
  * and Background (beside a chat; one open already goes to its tab); then in pairs Changes and Files, Terminal and Browser,
- * PR and CI (with no folder, Browser and PR alone). Its chat's worktree being made (`coming`), the same as once it's there,
- * from the first frame: one chosen then shows once the folder's there; a side chat, made once it can be.
+ * PR and CI (with no folder, Browser and PR alone). While the worktree is being made, its choices are already available.
  */
-function NewTab({ tabKey, cwd, projectId, canRun, canChat, coming, actions }: { tabKey: string; cwd: string | null; projectId: string | null; canRun: boolean; canChat: boolean; coming: boolean; actions: SideActions }) {
+function NewTab({ column, tabKey, cwd, projectId, canRun, canChat, coming, actions }: { column: string; tabKey: string; cwd: string | null; projectId: string | null; canRun: boolean; canChat: boolean; coming: boolean; actions: SideActions }) {
   // Changes says how many lines its worktree's branch has changed since it left its base, as its All changes counts them.
   const statuses = useProjectStatus(projectId);
   const total = cwd ? statuses?.[cwd]?.total : undefined;
@@ -188,7 +187,7 @@ function NewTab({ tabKey, cwd, projectId, canRun, canChat, coming, actions }: { 
   const choose = (kind: Kind) => {
     void api.trackPane(KINDS[kind].pane);
     if (kind === "browser") return actions.openBrowser(tabKey);
-    const chosen = () => actions.update((p) => chooseSide(p, tabKey, kind));
+    const chosen = () => actions.update((p) => chooseSide(p, tabKey, kind), column);
     const reading = read(kind);
     if (!reading) return chosen();
     // Once what it shows is read (as the pointer came to it, mostly), so it's drawn whole from its first frame; not waiting

@@ -37,7 +37,7 @@ export default function SiteFooter() {
                   <Link href="/blogs">Blog</Link>
                 </li>
                 <li>
-                  <a href={REPO} onClick={() => clicked("github_clicked")}>
+                  <a href={REPO} target="_blank" rel="noopener noreferrer" onClick={() => clicked("github_clicked")}>
                     GitHub
                   </a>
                 </li>

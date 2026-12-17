@@ -245,7 +245,8 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
           steers,
           ephemeral: false,
           signal: ctx.signal,
-          approve: ({ id, tool, summary }) => ctx.approve(id ?? randomUUID(), tool, summary),
+          // A command the user's GitHub instructions refuse (agent/shipping.ts gate) is declined: the agent's own shell can't be told why.
+          approve: ({ id, tool, summary }) => ctx.approve(id ?? randomUUID(), tool, summary).catch(() => false),
           write: (chunk) => {
             if (chunk.type === "tool-output-available" && ctx.cwd) worktreeChanged(ctx.cwd);
             write(chunk);

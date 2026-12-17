@@ -12,8 +12,8 @@ export type PrPart = "conversation" | "files";
 
 /**
  * A tab in the column beside the chat: a browser tab (`id` is its page's), a side chat (`id` is its chat's: docs/design.md, A
- * side chat), Running (what's open in it: Running), a pull request (null until one's chosen), or a new tab. (Its project's board
- * is the sidebar's, not a tab: Sidebar's Board.)
+ * side chat), Running (what's open in it: Running), a pull request (null until one's chosen; and its part in front), or a
+ * new tab.
  */
 export type SideTab = { key: string } & (
   | { kind: "changes" }
@@ -116,13 +116,6 @@ export function addSide(panes: Panes, kind: SingleKind): Panes {
 export function openSide(panes: Panes, kind: SingleKind | "new" | "pr", url: string | null = null): Panes {
   const open = kind !== "new" && tabsOf(panes).find((t) => t.kind === kind && (t.kind !== "pr" || (url !== null && t.url === url)));
   return show(panes, open || tabOf(kind, url));
-}
-
-/** `kind`'s tab at the end of the top half, behind the tab shown there; the column as it is if it has one already. */
-export function openBehind(panes: Panes, kind: SingleKind): Panes {
-  if (tabsOf(panes).some((t) => t.kind === kind)) return panes;
-  const tab = tabOf(kind);
-  return inHalf(panes, "top", (half) => ({ side: [...half.side, tab], shown: half.shown ?? tab.key }));
 }
 
 /** A new tab at the end of a half, shown (its + clicked). */

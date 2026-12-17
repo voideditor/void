@@ -1,10 +1,10 @@
 // A bot's page (docs/design.md, A bot): a bot's row on its board opens it, as a task's row opens a task's: its project ›
-// its name; Back first in the bar under it, then Instructions (picked as it opens: what it checks, as a chat: its words as
+// its name; Instructions first in the bar under it (picked as it opens: what it checks, as a chat: its words as
 // the user's message, edited in place and saved, and under it, as a reply's, what becomes of them) and Runs
 // (History's icon: the tasks it reviewed, newest first, each its verdict, task, commit and when; clicked, that task's Past
-// Reviews on that run; none, "No runs yet"). Back, ⌘W and the project's name go back to the board it came from (All
+// Reviews on that run; none, "No runs yet"). ⌘←, ⌘W and the project's name go back to the board it came from (All
 // projects too), ⌘→ forward to it again; the sidebar keeps its project picked out. A bot made in the box opens its page;
-// removed in its project's settings while it shows, its board shows. Bots and runs are seeded (review-runs.json); its
+// if removed while it shows, its board shows. Bots and runs are seeded (review-runs.json); its
 // tasks have no commits of their own, so nothing's reviewed meanwhile. Driven through the built app, hidden, --mock-ai.
 // Usage: node e2e/bot-page.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -139,9 +139,9 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       if (!inner) return null;
       return { message: inner.querySelector(".message .message-text")?.innerText ?? null, column: [...inner.children].map((c) => c.classList[0]), reply: inner.querySelector(":scope > .reply")?.innerText ?? null };
     });
-  const SAID = "A new instance of this agent will run automatically when you submit changes for review.";
+  const SAID = "The Swarm Manager can ask this reviewer to run tests and check your changes. You’ll see its findings in Runs.";
 
-  // ---- a bot clicked on its board: its page, not its project's settings. Its project › its name; Back, then its tabs,
+  // ---- a bot clicked on its board: its page, not its project's settings. Its project › its name and tabs,
   // Instructions (picked) and Runs (History's icon); what it checks, as typed; its project still picked out in the sidebar
   await openBoard();
   const names = await page.locator(".kanban .bot-row").evaluateAll((all) => all.map((r) => r.dataset.bot));
@@ -190,7 +190,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   check(
     // History's icon, lucide's RotateCcwClock now (History its old name).
     same(opened, { crumb: "demo", title: "Tests", facts: 0, backs: 0, tabs: ["Instructions", "Runs"], icons: [[], []], picked: "Instructions", adds: 0, settings: 0, composer: 0 }),
-    "a bot clicked: its page (not its project's settings): demo › Tests, no Back, Instructions (picked) and Runs (History); no text box",
+    "a bot clicked: its page (not its project's settings): demo › Tests, no Back, Instructions (picked) and Runs; no text box",
     opened,
   );
   check(same(await pickedOut(), ["demo"]), "its project picked out in the sidebar, as a task's page has it", await pickedOut());
@@ -281,7 +281,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   check(same(await pickedOut(), ["demo"]), "its project still picked out in the sidebar", await pickedOut());
 
   // ---- a column at the page's right, as a task's side column is beside its chat: under the title bar, its tab bar level
-  // with the page's (Back and the tabs over the list alone), the split's handle between, down to the page's foot
+  // with the page's (the tabs over the list alone), the split's handle between, down to the page's foot
   const placed = await page.evaluate(() => {
     const box = (selector) => document.querySelector(selector).getBoundingClientRect();
     const [title, tabs, side, sideTabs, list, whole] = [".bot-page .page-title", ".bot-page .main-header", ".bot-page .bot-transcript", ".bot-page .bot-transcript .side-tabs", ".bot-page .running-page", ".bot-page"].map(box);
@@ -289,7 +289,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   });
   check(
     same(placed, { under: 0, level: [0, 0], beside: 1, list: 1, foot: 0 }),
-    "its Transcript a column at the page's right, as a task's side column is: under the title bar, its tab bar level with the page's (Back and the tabs over the list alone), the split's handle between, down to the page's foot",
+    "its Transcript a column at the page's right, as a task's side column is: under the title bar, its tab bar level with the page's (the tabs over the list alone), the split's handle between, down to the page's foot",
     placed,
   );
 
@@ -400,10 +400,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // ---- a bot made in the box (its Makes, PR reviewer): its page once it's made, its first line its name, every line kept
   await openBoard();
   const desc = page.locator(".kanban .composer textarea");
-  await desc.click();
-  await desc.press("Shift+Enter");
-  await page.locator(".kanban .composer-props").waitFor();
-  await page.locator('.kanban .pill[aria-label="Makes"]').click();
+  await page.locator('.kanban .composer-footer .pill[aria-label="Makes"]').click();
   await page.locator(".select-menu .menu-item", { hasText: "Review bot" }).click();
   await page.locator(".select-menu").waitFor({ state: "detached" });
   await sleep(300);
@@ -425,15 +422,20 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     { madeShown, made, madePage, madeChat },
   );
 
-  // ---- removed in its project's settings while its page shows: its board shows
+  // Even with saved reviewers, the project's settings have no reviewer list.
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click({ button: "right" });
-  await page.locator(".menu .menu-item", { hasText: "Settings…" }).click();
-  await page.locator('.project-settings-modal button[aria-label="Remove Check the copy reads well"]').click();
-  const removed = await until(() => !reviewers().some((r) => r.name === "Check the copy reads well"), 5000);
+  await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
+  const settings = page.locator(".project-settings-modal");
+  await settings.waitFor();
+  check(!(await settings.locator('.setting-label:text-is("Reviewers")').count()), "Project settings omit Reviewers even with saved bots");
   await page.keyboard.press("Escape");
-  await page.locator(".project-settings-modal").waitFor({ state: "detached" });
+  await settings.waitFor({ state: "detached" });
+
+  // Simulate removal elsewhere while the bot page is open. The board's own Delete action is tested below.
+  await page.evaluate((id) => window.api.deleteRepoReviewer(id), made.id);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
   const afterRemoved = await boardShown("demo");
-  check(!!removed && !!afterRemoved && (await page.locator(".bot-page").count()) === 0 && (await botRow("Check the copy reads well").count()) === 0, "removed in its project's settings while its page shows: its board, without it", { removed, afterRemoved });
+  check(!!afterRemoved && !reviewers().some((r) => r.id === made.id) && (await page.locator(".bot-page").count()) === 0 && (await botRow("Check the copy reads well").count()) === 0, "Removing an open bot returns to its board without that bot");
 
   // ---- a bot's ⋯ where a task's is, its right-click the same: as a task's in no worktree, but for Status and Repeats
   const botMenu = async (name, how) => {

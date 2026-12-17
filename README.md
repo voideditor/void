@@ -34,7 +34,7 @@ your `node_modules`, `.env` and build caches, in a fraction of the time and disk
 Two places: usage data in PostHog (project 786865, US Cloud), and accounts in Supabase (the `void` project, in the
 VoidScript organization), with what people share with their org (and, from the site, enterprise inquiries: Enterprise
 inquiries, below). Nothing a person types, no file's name or contents, no
-path and no project, repository, branch or chat name goes to either, but for a task they share with their org (its eye
+path and no project, repository, branch or chat name goes to either, except for project memories (below) and a task they share with their org (its eye
 open, as new tasks start): its title, branch, pull request and chats go to Supabase, for their org to read (Sharing,
 below); its chats include what its agents did (tool calls, their output cut short), so they can quote code. A project's
 PR reviewers send each pull request's diff to Claude on Amazon Bedrock, as void-swarm, and keep what they said, which can
@@ -135,6 +135,39 @@ row level security lets an org's members read its rows, and only a task's creato
 | `pr_bots`, `pr_bot_runs` | A project's PR reviewers (name, color, system prompt, who last changed it), and each one's verdict on a pull request's commit (summary, comment, tokens used); not the diff, though a comment can quote it |
 
 The app keeps the org picked in `org.json` in its data folder (`apps/desktop/src/main/cloud.ts`).
+
+### Project memories
+
+Open **⋯ → Project settings** on a team project's board or sidebar row. **View memories** opens the folder containing
+`Project memories.txt` in your file manager. The file lists each memory, its author and its last update.
+Anyone with access to the project in that org can read those memories. The same repository in another
+org has a separate collection. Void refreshes the file from Supabase and overwrites local edits.
+
+**Automatic memories** starts off for each person and project. Turn it on to let your configured model
+extract a reusable fact when you finish a shared task. This can use model quota. Void sends recent user
+discussion and the visible outcome of the main task, including completed Spec items, plus that task's earlier memory when applicable.
+It skips private tasks, tool output, attachments and side chats. Keep secrets out of shared tasks.
+
+Each task can contribute one memory. Void skips duplicate names or identical content. A later completion
+can revise the same task's memory on the same topic. Removing a task from the shared board by unsharing
+or archiving it removes its memory too. Turning
+automatic creation off leaves existing memories available to the team.
+
+Project agents get a short index of recent names and authors. They can use `list_memories` and
+`read_memory` to read more. Void omits memory tool inputs and outputs from shared transcripts.
+Ordinary messages may still quote memories.
+
+The [schema migration](supabase/migrations/20261217075158_project_memories.sql) adds `memories` to
+Supabase Realtime and stores individual opt-ins in `memory_preferences`. The
+[write policies](supabase/migrations/20261217080946_automatic_project_memories.sql) require opt-in and
+a shared task belonging to the author. The desktop app syncs project memories on first use, then
+refreshes them on changes and reconnects. Local files live under the app's data folder in
+`memories/<account>/<org>/<project>/`. Void clears active copies when you switch teams or sign out.
+
+After building the desktop app, run
+`node apps/desktop/e2e/run.js memory-cloud memory-tools memory-extraction memory-dialog`.
+The [database checks](supabase/tests/project_memories.sql) use two existing account IDs inside a transaction
+that rolls back all test rows.
 
 ### Enterprise inquiries (Supabase)
 

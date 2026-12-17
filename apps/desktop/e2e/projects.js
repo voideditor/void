@@ -112,12 +112,12 @@ const threads = () =>
   /** A project's row in the sidebar (the No project row too), by its name: not a task's, in a project's list opened out. */
   const projectRow = (name) => page.locator(".tree .row:not(.project-tasks .row)", { has: page.locator(`.row-main .label:text-is("${name}")`) });
   const selected = (name) => projectRow(name).evaluate((el) => el.classList.contains("selected"));
-  /** A project's settings, from its ⋯: Settings…, a modal of their own. */
+  /** Project settings open in a modal from the project's ⋯ menu. */
   const repoModal = page.locator(".project-settings-modal");
   const projectSettings = async (name) => {
     await projectRow(name).hover();
     await projectRow(name).getByRole("button", { name: "More" }).click();
-    await page.getByRole("menuitem", { name: /^Settings…/ }).click();
+    await page.getByRole("menuitem", { name: /^Project settings/ }).click();
     await repoModal.waitFor({ timeout: 5000 });
   };
   const closeRepoModal = async () => {
@@ -240,7 +240,7 @@ const threads = () =>
   await page.getByRole("menuitem", { name: "New folder" }).click({ timeout: 5000 });
   await nameInput.waitFor({ timeout: 5000 });
   await page.waitForFunction(() => document.activeElement?.matches(".tree .row-input"));
-  check(same(await inList(), ["demo", "Research", "No project", "My Notes", "…"]), "double-clicking the space under them opens New project's menu; Local starts a new one there, as New project does", await inList());
+  check(same(await inList(), ["demo", "Research", "No project", "My Notes", "…"]), "double-clicking the space under them opens New project's menu; New folder starts a new one there, as New project does", await inList());
   await shot("double-click-naming");
   await page.keyboard.press("Escape");
   await nameInput.waitFor({ state: "detached" });
@@ -250,7 +250,7 @@ const threads = () =>
   await sleep(1000);
   check((await page.locator("[data-radix-popper-content-wrapper]").count()) === 0, "hovering a project shows nothing beside it");
   await projectSettings("demo");
-  check((await repoModal.locator(".modal-title").textContent()) === "demo" && (await settings.count()) === 0, "its ⋯'s Settings… opens the project's settings, in a modal (not the app's Settings)", await repoModal.locator(".modal-title").textContent());
+  check((await repoModal.locator(".modal-title").textContent()) === "demo" && (await settings.count()) === 0, "Project settings opens its own modal from the ⋯ menu", await repoModal.locator(".modal-title").textContent());
   check(
     (await repoModal.locator(".project-folder-setting .folder-name").textContent()) === "demo-repo" &&
       (await repoModal.locator(".project-folder-setting .folder-path").textContent()) === MAIN,
@@ -265,20 +265,20 @@ const threads = () =>
   }));
   check(same(buttons.labels, ["More"]) && buttons.atRight <= 4, "its buttons: just ⋯ (its settings in it), at its right (the row, clicked, opens its Kanban)", buttons);
   await projectSettings("Research");
-  check((await repoModal.locator(".modal-title").textContent()) === "Research", "Settings… opens the project's settings", await repoModal.locator(".modal-title").textContent());
+  check((await repoModal.locator(".modal-title").textContent()) === "Research", "Project settings shows the project name", await repoModal.locator(".modal-title").textContent());
   check(
     (await repoModal.locator("input").inputValue()) === "Research" && (await repoModal.getByRole("button", { name: "Add folder…" }).isVisible()),
     "showing its name, and its folder, none, to add",
   );
   await shot("project-settings");
   await closeRepoModal();
-  // The app's Settings lists its own sections alone: a project's are its Settings…'s (above), not a section of these.
+  // The app's Settings page lists only app sections.
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await settings.waitFor();
   const nav = await page.locator(".settings-nav-item").evaluateAll((items) => items.map((el) => `${el.textContent}${el.querySelector("svg") ? " +icon" : ""}`));
   check(
     same(nav, ["Account", "Team", "Providers", "Plugins", "Toggles", "Skills", "Closed chats", "Archived worktrees", "New projects"]),
-    "in Settings, the app's own sections alone, no project's (its Settings… has those) and no icons",
+    "The app's Settings sidebar shows only app sections and no icons",
     nav,
   );
   await closeSettings();

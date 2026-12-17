@@ -15,7 +15,7 @@
   --column: 1120px;
   --inset: 24px;
   /* the site's header's height (site-header.tsx) */
-  --bar: 72px;
+  --bar: 60px;
   --blog-width: 45rem;
   --blog-inset: 1.5rem;
   --blog-space: 0.25rem;
@@ -58,7 +58,7 @@ body > main {
 
 @media (max-width: 600px) {
   :root {
-    --bar: 64px;
+    --bar: 56px;
   }
 }
 
@@ -70,8 +70,8 @@ body > main {
 }
 
 /* ---- The site's header (site-header.tsx), on the page's black, a line at its foot, across the whole window (not held to the
-   page's column), its contents the page's inset from the window's sides: the lockup at the left; Enterprise, Blog and GitHub at
-   the right, each a button the header's full height, lit while hovered or while its page is open; then Download. */
+   page's column), its contents the page's inset from the window's sides: the lockup at the left; Enterprise, GitHub and Blog in
+   the center, each a button the header's full height, lit while hovered or while its page is open; then Download. */
 .site-header {
   position: sticky;
   top: 0;
@@ -81,10 +81,16 @@ body > main {
 }
 
 .site-header-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   height: var(--bar);
   padding: 0 var(--inset);
+}
+
+.site-header-links {
+  display: flex;
+  align-self: stretch;
 }
 
 /* The cube and Void, as voideditor.com has them: its cube picture (brand/cube.png, its logo_cube_noshadow.png) 24 by 27, Void
@@ -110,7 +116,7 @@ body > main {
   height: 27px;
 }
 
-/* A page's button: the header's height, less the line at its foot */
+/* The entire link gets the hover or current-page background. */
 .site-header-link {
   display: flex;
   align-items: center;
@@ -121,10 +127,10 @@ body > main {
   font-size: 16px;
   font-weight: 500;
   text-decoration: none;
-  transition: background 0.15s;
+  transition: background-color 0.15s;
 }
 
-.site-header-link:hover {
+.site-header-link:is(:hover, :focus-visible) {
   background: #161618;
 }
 
@@ -134,8 +140,8 @@ body > main {
 
 /* Download: the site's primary button, a size smaller than the page's */
 .site-header .button {
+  justify-self: end;
   height: 36px;
-  margin-left: 16px;
   padding: 0 14px;
   border-radius: 8px;
   font-size: 15px;
@@ -218,7 +224,7 @@ body > main {
   }
 
   .site-header-link {
-    padding: 0 10px;
+    padding-inline: 10px;
   }
 
   .site-header .button {
@@ -254,9 +260,13 @@ body > main {
   }
 }
 
-/* A narrow phone: GitHub in the footer only, so the header's words fit */
-@media (max-width: 359px) {
-  .site-header-github {
+/* Use the cube alone on narrow phones to keep the links centered. */
+@media (max-width: 480px) {
+  .site-header-row {
+    --inset: 14px;
+  }
+
+  .site-lockup span {
     display: none;
   }
 }
@@ -407,6 +417,66 @@ h1 {
   .copy {
     justify-content: flex-start;
     padding-top: 14cqh;
+  }
+}
+
+/* Under the hero, everything to the page's foot (page.tsx): over stars down its sides (side-stars.tsx). */
+.starry {
+  position: relative;
+  isolation: isolate;
+}
+
+/* The stars: behind the page, as the hero's sky has them (side-stars.tsx): a tile of still ones repeated (public/side-stars.svg,
+   scripts/render-side-stars.mjs), a few twinkling over them. Only along the window's edges, brightest at
+   the edge and thinning out gently, a faint few as far as 145px in; faded in
+   under the hero and out at the foot. None on a phone. */
+.side-stars {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0.7;
+  background: url(/side-stars.svg) 0 0 / 960px 1600px;
+  -webkit-mask-image: linear-gradient(90deg, #000 0px, rgb(0 0 0 / 0.7) 18px, rgb(0 0 0 / 0.43) 42px, rgb(0 0 0 / 0.22) 72px, rgb(0 0 0 / 0.08) 108px, transparent 145px, transparent calc(100% - 145px), rgb(0 0 0 / 0.08) calc(100% - 108px), rgb(0 0 0 / 0.22) calc(100% - 72px), rgb(0 0 0 / 0.43) calc(100% - 42px), rgb(0 0 0 / 0.7) calc(100% - 18px), #000 calc(100% - 0px)), linear-gradient(transparent, #000 360px, #000 calc(100% - 220px), transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, #000 0px, rgb(0 0 0 / 0.7) 18px, rgb(0 0 0 / 0.43) 42px, rgb(0 0 0 / 0.22) 72px, rgb(0 0 0 / 0.08) 108px, transparent 145px, transparent calc(100% - 145px), rgb(0 0 0 / 0.08) calc(100% - 108px), rgb(0 0 0 / 0.22) calc(100% - 72px), rgb(0 0 0 / 0.43) calc(100% - 42px), rgb(0 0 0 / 0.7) calc(100% - 18px), #000 calc(100% - 0px)), linear-gradient(transparent, #000 360px, #000 calc(100% - 220px), transparent);
+  mask-composite: intersect;
+}
+
+.side-stars svg {
+  position: absolute;
+  top: 0;
+  fill: url(#side-star);
+}
+
+.side-stars-left {
+  left: 0;
+}
+
+.side-stars-right {
+  right: 0;
+}
+
+.side-stars circle {
+  opacity: var(--o);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .side-stars circle {
+    animation: twinkle 5s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes twinkle {
+  to {
+    opacity: calc(var(--o) * 0.35);
+  }
+}
+
+@media (max-width: 700px) {
+  .side-stars {
+    display: none;
   }
 }
 

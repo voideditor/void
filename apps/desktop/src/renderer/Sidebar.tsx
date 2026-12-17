@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronRight, ChevronsUpDown, Download, LoaderCircle, Plus, Settings, SquarePen } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
-import { NO_PROJECT, type AppState, type CloudState, type NewProjectKind, type Project, type Thread } from "../shared/types";
+import { NO_PROJECT, type AppState, type CloudState, type Project, type Thread } from "../shared/types";
 import { api } from "./api";
 import { archivedOf, FOLDED, GROUPS, type GroupId } from "./boardStatus";
 import { useOpenIn } from "./fileMenu";
@@ -21,8 +21,8 @@ import { usePopupBounds } from "./popups";
 import { renameProject, renameThread, reorderProjects, statusQuery, switchTeam, useAppUpdate } from "./queries";
 import { DRAG } from "./sortableTabs";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
-import { seenBeside } from "./seen";
 import { readSettings } from "./SettingsModal";
+import { seenBeside } from "./seen";
 import type { ShellActions } from "./shellActions";
 import { ActivityDot, StateIcon } from "./stateIcons";
 import { activityOf, type Row as TaskRowData } from "./TaskRow";
@@ -42,8 +42,9 @@ type NewProject = { menu: ReturnType<typeof useNewProjectMenu>; open: boolean; s
  * but while it's opened out: then the task's own row is). Each project opened out by its arrow lists its tasks under it
  * (ProjectTasks), the task shown (`current`, of the chat shown: `thread`) marked there.
  */
-export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Scope | null; thread: Thread | null; current: string | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: NewProjectKind | null; actions: SidebarActions }) {
+export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Scope | null; thread: Thread | null; current: string | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: boolean; actions: SidebarActions }) {
   const { state, shown, thread, current, pending, pendingShown, naming, actions } = props;
+  // Opened out: by its arrow, or as one of its tasks is opened from a board (openProjects.ts).
   const opened = useOpenProjects();
   const [open, setOpen] = useState(false);
   const project: NewProject = { menu: useNewProjectMenu(actions.askNewProject), open, setOpen };
@@ -148,13 +149,13 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
       label: "New review bot",
       key: "b",
       run: () => {
-        askBox("reviewer", project.id);
+        askBox("reviewer", project.id, true);
         actions.newTaskIn(project.id);
       },
     },
     "separator",
     { label: "Rename", key: "r", run: () => setRenaming(project.id) },
-    { label: "Settings…", key: "s", run: () => actions.openProjectSettings(project.id) },
+    { label: "Project settings", key: "s", run: () => actions.openProjectSettings(project.id) },
     "separator",
     { label: "Remove…", run: () => actions.removeProject(project.id), danger: true, disabled: !removable },
   ];
@@ -255,9 +256,8 @@ const NO_STATUSES: Statuses = {};
 
 /**
  * A project's tasks, under its row while it's opened out: one flat list, In progress first, then the rest but the archived
- * (ORDER); each its
- * title, before it (In progress) its dot or (any other) its group's icon, and its ⋯ while it's pointed at (menuIn). PAGE at
- * a time, See more for the next. The task shown (`current`) marked, and in view: the list goes as
+ * (ORDER). Each title has its dot (In progress) or its group's icon, and its ⋯ while it's pointed at (menuIn).
+ * PAGE at a time, See more for the next. The task shown (`current`) marked, and in view: the list goes as
  * far as it, and is scrolled to it as it's shown.
  */
 function ProjectTasks({ state, project, thread, current, actions }: { state: AppState; project: Project; thread: Thread | null; current: string | null; actions: SidebarActions }) {

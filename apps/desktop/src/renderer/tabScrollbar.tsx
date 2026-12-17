@@ -124,6 +124,8 @@ export function useShownTabInView(list: RefObject<HTMLElement | null>, shown: st
     reveal();
     const observer = new ResizeObserver(reveal);
     observer.observe(el);
+    // Counts can widen this tab or one before it without resizing the list.
+    for (const item of el.querySelectorAll(".main-tab-item")) observer.observe(item);
     return () => observer.disconnect();
   }, [list, shown]);
 }

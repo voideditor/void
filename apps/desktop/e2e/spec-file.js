@@ -66,6 +66,7 @@ const threads = () => savedChats(DATA);
   // ---- a task started in Chat mode (as set here): no spec file; what it was asked is its first message, a message
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
   await page.fill(".kanban .composer textarea", "Write the notes\nWith a heading for each day.");
+  await page.locator(".kanban .composer-more").click();
   await page.fill(".kanban .composer-title", "Daily notes");
   await page.press(".kanban .composer textarea", "Enter");
   const chat = await until(() => threads().find((t) => t.messages?.[0]?.text?.includes("Write the notes")));

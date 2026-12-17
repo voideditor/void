@@ -14,6 +14,8 @@ import { TeamsSettings } from "./settings/ShareSettings";
 import { SkillsSettings } from "./settings/SkillsSettings";
 import type { SettingsLink } from "./settingsLinks";
 import { Tip } from "./Tip";
+import { DialogClose } from "./ui/DialogClose";
+import { NameIn } from "./ui/NameIn";
 
 declare module "react" {
   interface CSSProperties {
@@ -55,7 +57,7 @@ export function whenSettingsRead(open: () => void): void {
   void Promise.race([readSettings(), new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(open));
 }
 
-/** Settings' sections (sectionsOf). A project's own are its Settings…'s. */
+/** Settings' sections (sectionsOf). Project settings open in their own dialog. */
 export type SettingsSection = "account" | "share" | "providers" | "plugins" | "configurations" | "skills" | "archived" | "worktrees" | "projects";
 
 /**
@@ -109,17 +111,8 @@ export function SettingsModal({ open, onOpenChange, section, onSectionChange, st
   const sections = sectionsOf(state, actions, <ProviderSettings onUnsavedChange={setUnsaved} onEscapeChange={onEscapeChange} signIn={signIn} />);
   // Its column as wide as the sidebar it's over (to a whole pixel, so what's beside it is on one): the window's left stays put.
   const sidebar = open ? document.querySelector<HTMLElement>(".sidebar")?.getBoundingClientRect().width : undefined;
-  const back = (
-    <Dialog.Close asChild>
-      <button type="button" className="page-back" aria-disabled={unsaved || undefined}>
-        <ArrowLeft size={14} />
-        <span className="label">Back</span>
-      </button>
-    </Dialog.Close>
-  );
-
   return (
-    // Back ends up here, and Escape with no step back to take; with a sign-in unsaved, that's shown instead.
+    // Back, the header × and Escape all respect an unsaved sign-in.
     <Dialog.Root open={open} onOpenChange={(next) => (next || !unsaved ? onOpenChange(next) : onSectionChange("providers"))}>
       <Dialog.Portal>
         <Dialog.Content
@@ -134,11 +127,25 @@ export function SettingsModal({ open, onOpenChange, section, onSectionChange, st
           }}
         >
           <VisuallyHidden.Root asChild><Dialog.Title>Settings</Dialog.Title></VisuallyHidden.Root>
-          <SettingsPage sections={sections} shown={at.section} part={at.part} onShownChange={onSectionChange} back={unsaved ? <Tip label="Save or cancel first">{back}</Tip> : back} />
+          <SettingsPage sections={sections} shown={at.section} part={at.part} onShownChange={onSectionChange} unsaved={unsaved} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
   );
+}
+
+function SettingsExit({ back, unsaved }: { back?: boolean; unsaved: boolean }) {
+  const exit = (
+    <Dialog.Close asChild>
+      {back ? (
+        <button type="button" className="page-back" aria-disabled={unsaved || undefined}>
+          <ArrowLeft size={14} />
+          <span className="label">Back</span>
+        </button>
+      ) : <DialogClose aria-disabled={unsaved || undefined} />}
+    </Dialog.Close>
+  );
+  return unsaved ? <Tip label="Save or cancel first">{exit}</Tip> : exit;
 }
 
 /** Every section, in order. */
@@ -190,7 +197,7 @@ function ArchivedList({ items, empty, back }: { items: Archived[]; empty: string
       {items.length === 0 && <li className="empty"><span className="label">{empty}</span></li>}
       {items.map(({ key, label, where, onBack, onDelete }) => (
         <li key={key}>
-          <span className="label">{label}</span>
+          <NameIn id={key} className="label" text={label} />
           {where !== null && <span className="where">{where}</span>}
           <Tip label={back.label}>
             <button type="button" className="icon-button small" aria-label={`${back.label} ${label}`} onClick={onBack}><back.icon size={14} /></button>
@@ -267,7 +274,7 @@ function sectionAcross(view: HTMLElement, sections: Section[]): SettingsSection 
  * scrolled from there. `part`, a part of the one shown that a link points at (placeOf): its middle at the page's middle, or as
  * near as the page scrolls, and lit as it's there (it may come once its section's read).
  */
-function SettingsPage({ sections, shown, part, onShownChange, back }: { sections: Section[]; shown: SettingsSection; part: string | null; onShownChange: (section: SettingsSection) => void; back: ReactNode }) {
+function SettingsPage({ sections, shown, part, onShownChange, unsaved }: { sections: Section[]; shown: SettingsSection; part: string | null; onShownChange: (section: SettingsSection) => void; unsaved: boolean }) {
   const page = useRef<HTMLDivElement>(null);
   const inView = useRef<SettingsSection | null>(null);
   // The one last scrolled to here, where that left it in the view and down the page: while it's still there, it stays chosen
@@ -334,7 +341,7 @@ function SettingsPage({ sections, shown, part, onShownChange, back }: { sections
     <>
       <nav className="page-nav settings-nav" aria-label="Sections">
         <div className="titlebar" />
-        {back}
+        <SettingsExit back unsaved={unsaved} />
         {sections.map((s) => (
           <button key={s.id} type="button" className="settings-nav-item" data-state={state(s.id)} aria-current={s.id === shown || undefined} onClick={() => choose(s.id)}>
             <span className="label">{s.label}</span>
@@ -342,7 +349,7 @@ function SettingsPage({ sections, shown, part, onShownChange, back }: { sections
         ))}
       </nav>
       <div className="page-main">
-        <div className="titlebar" />
+        <div className="titlebar"><SettingsExit unsaved={unsaved} /></div>
         <div className="settings-page" ref={page} onScroll={onScroll} onPointerDown={stopKeeping} onKeyDown={stopKeeping} onWheel={stopKeeping}>
           {sections.map((s) => (
             <section key={s.id} className="settings-section" data-section={s.id} data-state={state(s.id)} aria-label={s.label}>

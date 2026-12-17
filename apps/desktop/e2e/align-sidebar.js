@@ -401,13 +401,12 @@ function newChat() {
       head: text(list.querySelector(".new-chat-agents-head")),
       items: [...list.querySelectorAll(".new-chat-agent")].map((b) => ({ box: box(b), icon: box(b.querySelector(".agent-icon")), label: text(b.querySelector(".label")) })),
       textLeft: textarea.getBoundingClientRect().left + parseFloat(getComputedStyle(textarea).paddingLeft),
-      // The first icon under the box (its arrows, then its pills').
-      pillIcon: box(document.querySelector(".new-chat .composer-footer .composer-options svg")),
+      options: text(document.querySelector(".new-chat .composer-more .pill-label")),
     }
   );
 }
 
-/** A project's Settings…: its folder's row (its icons, its name, its label) and its environment variables' rows. */
+/** Measure the folder and environment variable rows in Project settings. */
 function projectSettings() {
   const { box, text } = window.__align;
   const m = document.querySelector(".project-settings-modal");
@@ -717,7 +716,7 @@ function checkNewChat(theme, nc) {
         ...offBy([
           ["heading's left − logos'", nc.head.left, nc.items[0].icon.x],
           ["logos' left − the input box's text's", nc.items[0].icon.x, nc.textLeft],
-          ["logos' left − the first icon under the box's", nc.items[0].icon.x, nc.pillIcon.x],
+          ["logos' left − More options' left", nc.items[0].icon.x, nc.options.left],
         ]),
       ]
     : ["no chats to go on with"];
@@ -735,7 +734,7 @@ function checkProjectSettings(theme, s) {
     off.push(...offBy([["folder's name's baseline − its label's", s.folder.name.baseline, s.folder.label.baseline]]));
   }
   for (const v of s.envVars) off.push(...offCenter(v.icons.map((icon, i) => [`"${v.name.text}" icon ${i}`, icon, v.name])), ...offPixels([[`"${v.name.text}"`, v.box, "xyh"]]));
-  check(!!s.folder && s.envVars.length > 0 && off.length === 0, `${theme}: a project's Settings… on whole pixels, its icons on their words' lowercase letters`, off);
+  check(!!s.folder && s.envVars.length > 0 && off.length === 0, `${theme}: Project settings on whole pixels, its icons on their words' lowercase letters`, off);
 }
 
 function checkSettings(theme, page, s) {
@@ -906,12 +905,8 @@ function checkSettings(theme, page, s) {
     await openKanban("demo");
     checkMenu(theme, "the board's ⋯ menu", await menu(() => page.locator(".board-more").click()));
     checkMenu(theme, "a task's right-click menu", await menu(() => featureRow.click({ button: "right" })));
-    // The box opened out, its Makes: ↩ by Run, ⌘↩ by Backlog.
-    await page.fill(".kanban .composer textarea", "Line one");
-    await page.press(".kanban .composer textarea", "Shift+Enter");
-    await page.locator(".kanban .composer-props").waitFor();
-    checkMenu(theme, "the box's Makes", await menu(() => page.click('.kanban .composer button[aria-label="Makes"]')));
-    await page.fill(".kanban .composer textarea", "");
+    // In the footer, ↩ by Start and ⌘↩ by Backlog.
+    checkMenu(theme, "the box's Makes", await menu(() => page.click('.kanban .composer-footer button[aria-label="Makes"]')));
     checkMenu(
       theme,
       "a project's ⋯ menu",
@@ -1002,7 +997,7 @@ function checkSettings(theme, page, s) {
     checkSettings(theme, "closed chats", (await page.evaluate(dialogs)).settings);
     await page.keyboard.press("Escape");
     await page.locator(".page.settings").waitFor({ state: "detached" });
-    // A project's own settings: its Settings… (its row's right-click menu, S), a dialog of their own.
+    // Open Project settings with S in the project's context menu.
     await page.locator(".tree .row", { has: page.locator('.row-main > .label:text-is("demo")') }).click({ button: "right" });
     await page.locator('[role="menu"]').waitFor();
     await page.keyboard.press("s");

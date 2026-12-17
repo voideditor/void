@@ -4,7 +4,8 @@
 // going), one clicked opening its page in the tab (Back, Background › its name; a command's terminal as it prints, an agent's
 // steps as they come); its line in the chat the same (an arrow where a chevron is, turning while it works); Stop on its card
 // or its page. One its reply waited on isn't listed (it's a call in the chat). The New tab offers Running. A command's line
-// opens to what it printed; check_background's to its output. A reply that runs out of steps has Resume in Chat view too.
+// opens to what it printed; check_background's to its output. A reply that runs out of steps has Resume in Chat view too,
+// alone over the input box.
 // Replies come from the mock model (--mock-ai), with its steps capped at 6 (VOID_MAX_STEPS).
 // Usage: node e2e/running.js
 const { _electron: electron } = require("playwright-core");
@@ -288,17 +289,15 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const offered = await until(() => resume.count(), 5000);
   const line = await chatPane.locator(".ran-out .tool-call-title").innerText().catch(() => null);
   check(cut.ranOut === true && !cut.finished && !!offered && line === "Ran out of steps", "a reply out of steps: saved as having run out, a line at its end saying so, and Resume over the input box in Chat view", { ranOut: cut.ranOut, finished: cut.finished, line });
-  // The task's button stays, on the box as its tag (its turn isn't over), Resume 8 over it.
-  const stacked = await until(
-    () =>
-      page.evaluate(() => {
-        const r = document.querySelector('.thread .composer-suggestion .pr-suggestion[data-kind="resume"]');
-        const b = document.querySelector(".thread .composer-suggestion .ship-button");
-        return r && b && b.hasAttribute("data-attached") && Math.round(b.getBoundingClientRect().top - r.getBoundingClientRect().bottom) === 8 && b.querySelector(".ship-button-main").textContent;
-      }),
-    5000,
-  );
-  check(stacked === "Manual", "with Resume, the task's button stays on the box as its tag (Manual), Resume 8 over it", stacked);
+  // Resume alone floats there (the app takes no step of a task's work by itself: that's its Swarm Manager's), 8 over the box,
+  // nothing running over it now.
+  const floating = await page.evaluate((chat) => {
+    const thread = document.querySelector(`.thread[data-chat="${chat}"]`);
+    const resume = thread?.querySelector('.composer-suggestion .pr-suggestion[data-kind="resume"]')?.getBoundingClientRect();
+    const box = thread?.querySelector(".thread-composer")?.getBoundingClientRect();
+    return { shown: [...(thread?.querySelectorAll(".composer-suggestion > *") ?? [])].map((el) => el.dataset.kind ?? el.className), over: resume && box ? Math.round(box.top - resume.bottom) : null };
+  }, CHAT);
+  check(JSON.stringify(floating) === JSON.stringify({ shown: ["resume"], over: 8 }), "over the input box, Resume alone, 8 over it: nothing else floats there", floating);
   await resume.click();
   const done = await until(async () => {
     const last = saved().messages.at(-1);

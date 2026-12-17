@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { ChevronDown, ChevronRight, Ellipsis } from "lucide-react";
 import { ContextMenu, DropdownMenu } from "radix-ui";
-import { cloneElement, createContext, useCallback, useContext, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactElement, type ReactNode, type Ref } from "react";
+import { cloneElement, createContext, useCallback, useContext, useRef, useState, type ComponentProps, type KeyboardEvent, type PointerEvent, type ReactElement, type ReactNode, type Ref } from "react";
 import { MENU_INSET, usePopupBounds, type Align } from "./popups";
 import { useStableCallbacks } from "./queries";
 import { Keys } from "./ui/Keys";
@@ -12,7 +12,8 @@ import { Keys } from "./ui/Keys";
  * `key`: pressed while its menu's open (a submenu too), it's chosen. `keep`: chosen, the menu stays open, its entries changed
  * in place. `checked`: the one picked, or on (its background says so, as in every menu: no check). `read`: what it shows,
  * read as it's reached (pointed at, or by the keyboard), so it's drawn whole as it's chosen. `heading`: the name of the group
- * under it (`.menu-label`, docs/design.md). `empty`: a group with nothing in it saying so (No pull requests).
+ * under it (`.menu-label`, docs/design.md). `empty`: a group with nothing in it saying so (No pull requests), in its first
+ * entry's place, as tall, its words where an entry's are, in --muted, but no entry: nothing to point at or pick (Empty).
  */
 export type MenuEntry =
   | { label: string; run: () => void; key?: string; danger?: boolean; icon?: ReactNode; keep?: boolean; checked?: boolean; disabled?: boolean; detail?: ReactNode; id?: string; read?: () => void }
@@ -107,10 +108,7 @@ function onTheWay(level: Way, e: PointerEvent, moved = true): boolean {
   return false;
 }
 
-/**
- * An entry's pointer moves, and its leaving: none taken while the pointer's on its way to a submenu (its entry stays lit, the
- * submenu open: left, Radix would give the menu the focus, which shuts the submenu).
- */
+/** A move or exit across another entry on the way to a submenu leaves focus on the trigger. */
 const steady = (level: Way, moved = true) => (e: PointerEvent) => {
   if (e.pointerType === "mouse" && onTheWay(level, e, moved)) e.preventDefault();
 };
@@ -131,13 +129,15 @@ export function useInstantSub(levelRef: Way | null, onOpenChange?: (open: boolea
     onPointerMove(e: PointerEvent<HTMLElement>) {
       if (e.pointerType !== "mouse" || e.currentTarget.hasAttribute("data-disabled")) return;
       if (levelRef) {
-        // Its menu's own way to a submenu: none of Radix's taken.
+        // Its menu's own way to a submenu: none of Radix's taken. Crossed on the way to another's, it opens if the pointer
+        // comes to rest on it (onTheWay).
         e.preventDefault();
         if (onTheWay(levelRef, e)) return;
         e.currentTarget.focus({ preventScroll: true });
       }
-      // With Radix's way (no `level`: the model menu's Effort), the move's Radix's too: it lights the entry and keeps track of
-      // which way the pointer's going, which its way to the submenu goes by (taken here, Radix would shut the submenu).
+      // With Radix's way, the move's Radix's too: it lights the entry, and its menu keeps track of which way the pointer's
+      // going, which its way to the submenu goes by once the pointer's left the entry. (Taken here, the menu would still have
+      // the way the pointer came in by, and shut the submenu whenever that wasn't toward it.)
       if (!open) change(true);
     },
     onPointerLeave(e: PointerEvent<HTMLElement>) {
@@ -180,7 +180,6 @@ function SubEntry({ entry, kit, level, render }: { entry: Extract<MenuEntry, { s
  */
 function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
   const chosen = useRef(false);
-  const bounds = usePopupBounds();
   const [top] = useState<Way>(() => ({ current: null, trail: [] }));
   // Each menu's entries, with its own way to a submenu (`level`): a submenu's entries, its own.
   const render = (level: Way) => {
@@ -211,7 +210,6 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
       return (
         <kit.Item
           key={entry.id ?? entry.label}
-          onFocus={entry.read}
           onPointerMove={steady(level)}
           onPointerLeave={steady(level, false)}
           className={clsx("menu-item", entry.danger && "danger")}
@@ -219,6 +217,8 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
           data-key={entry.key}
           data-checked={entry.checked || undefined}
           aria-keyshortcuts={entry.key?.toUpperCase()}
+          onPointerEnter={entry.read}
+          onFocus={entry.read}
           onSelect={(event) => {
             if (entry.keep) event.preventDefault();
             else chosen.current = true;
@@ -234,9 +234,9 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
     };
     return item;
   };
+  // Where it stays is read by its content as it opens (ContextContent, DropdownContent).
   const content = {
     className: "menu",
-    ...bounds,
     // An entry's key chooses it, as a click would, in the menu it's pressed in: this one, or a submenu (shown elsewhere, its
     // keys come here). A submenu open from the entry the focus is on (opened by the pointer: the focus stays on its entry)
     // takes them first, as it's the one shown.
@@ -259,6 +259,20 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
   return { items: entries.map(render(top)), content };
 }
 
+/**
+ * A menu's content, where it stays (usePopupBounds) read as it opens: a closed one reads nothing, so a long chat's hundreds
+ * aren't all drawn again each time the browser comes beside it or goes.
+ */
+function ContextContent({ ref, ...props }: ComponentProps<typeof ContextMenu.Content>) {
+  const bounds = usePopupBounds();
+  return <ContextMenu.Content ref={ref} {...props} {...bounds} />;
+}
+
+function DropdownContent({ ref, ...props }: ComponentProps<typeof DropdownMenu.Content>) {
+  const bounds = usePopupBounds();
+  return <DropdownMenu.Content ref={ref} {...props} {...bounds} />;
+}
+
 export function RightClickMenu({ entries, disabled, onOpenChange, children }: { entries: MenuEntry[]; disabled?: boolean; onOpenChange?: (open: boolean) => void; children: ReactNode }) {
   const menu = useMenu(entries, ContextMenu);
   return (
@@ -267,7 +281,7 @@ export function RightClickMenu({ entries, disabled, onOpenChange, children }: { 
         {children}
       </ContextMenu.Trigger>
       <ContextMenu.Portal>
-        <ContextMenu.Content {...menu.content}>{menu.items}</ContextMenu.Content>
+        <ContextContent {...menu.content}>{menu.items}</ContextContent>
       </ContextMenu.Portal>
     </ContextMenu.Root>
   );
@@ -299,7 +313,7 @@ export function RightClickMenus({ children }: { children: ReactElement }) {
           {children}
         </ContextMenu.Trigger>
         <ContextMenu.Portal>
-          <ContextMenu.Content {...menu.content}>{menu.items}</ContextMenu.Content>
+          <ContextContent {...menu.content}>{menu.items}</ContextContent>
         </ContextMenu.Portal>
       </ContextMenu.Root>
     </Shared.Provider>
@@ -330,9 +344,9 @@ export function Dropdown({ entries, open, onOpenChange, trigger, align, picker =
     <DropdownMenu.Root open={open} onOpenChange={onOpenChange}>
       <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content align={align} sideOffset={picker ? 6 : 4} {...menu.content} className={clsx(menu.content.className, picker && "pill-menu")}>
+        <DropdownContent align={align} sideOffset={picker ? 6 : 4} {...menu.content} className={clsx(menu.content.className, picker && "pill-menu")}>
           {menu.items}
-        </DropdownMenu.Content>
+        </DropdownContent>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
   );

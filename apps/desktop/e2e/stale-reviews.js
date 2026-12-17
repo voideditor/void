@@ -1,7 +1,8 @@
-// Interrupt review bots at Cancel (docs/design.md, PR reviewers; main/prReviews.ts), as the app starts: only a branch's newest
-// commit is asked, and reviewed; those under it, never asked, have no run. Once its branch gets a newer commit (one on top of
-// its own, or its own amended), a review of it going is stopped and canceled, its worktree removed, what it read kept, and
-// each reviewer's that hadn't begun is canceled, never started (no chat); the newer one's reviewed instead. Its task's
+// Interrupt review bots at Cancel (docs/design.md, Review bots; main/prReviews.ts), as the app starts: only a branch's newest
+// commit is asked (its Swarm Manager's run_reviewers), and reviewed; those under it, never asked, have no run. Once its branch
+// gets a newer commit (one on top of its own, or its own amended), a review of it going is stopped and canceled, its worktree
+// removed, what it read kept, and each reviewer's that hadn't begun is canceled, never started (no chat), the Swarm Manager
+// told so (its reviewers' report: each canceled, a newer commit came); the newer one's reviewed instead. Its task's
 // Background tab lists every canceled run (a slashed magnifier) under Past, and opened, why. Settings › Toggles' dropdown
 // (its label's tooltip saying what it does) sets it to Don’t cancel: then every commit's asked, those under the newest too.
 // The mock reviews a commit whose changes say "review slowly" a minute late, so it's going when the newer one comes. A fake
@@ -73,9 +74,8 @@ else {
   { mode: 0o755 },
 );
 // Data used before (site, made elsewhere), so the app opens on itself; site wasn't made here, so it has no reviewers.
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-site", name: "site", path: SITE }]));
-// Reviewing every commit by itself: a mode that does (Push's Manual, the first for one with no pull requests on GitHub, reviews only what its Review click asks).
-fs.writeFileSync(path.join(DATA, "ship.json"), JSON.stringify({ mode: "pr" }));
+// Its pull requests made (its settings' AI GitHub instructions: the fake gh can't say the account has any), so its tasks' lines count from its base branch.
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-site", name: "site", path: SITE, gitPermissions: { prs: true } }]));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 const readJson = (file, empty) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : empty);
 const runs = () => readJson(path.join(DATA, "review-runs.json"), []);
@@ -123,12 +123,19 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
     const now = await looks();
     await until(async () => (await looks()) >= now + 2, 20000);
   };
-  // Its project's reviewers review nothing unasked: a task's swarm asks them (run_reviewers, as its Review does), here the mock's own call.
+  /** The task's own chat, its Swarm Manager's: its ID, once it's there. */
+  const managerOf = () => until(async () => (await state()).threads.find((t) => t.worktreePath === TASK && !t.role && !t.reviewRun)?.id, 10000);
+  /** Its reports of its reviewers' verdicts so far: a run_reviewers ask's, once they're all in (or canceled). */
+  const reportsOf = (id) => (thread(id)?.messages ?? []).filter((m) => m.role === "user" && m.text.startsWith("[agent report] Reviewers finished")).map((m) => m.text);
+  // Its project's reviewers review nothing unasked: a task's Swarm Manager asks them (run_reviewers), here the mock's own call.
+  let asked = 0;
   const askReviews = async () => {
-    const id = await until(async () => (await state()).threads.find((t) => t.worktreePath === TASK && !t.role && !t.reviewRun)?.id, 10000);
-    // Its last reply over first (run_reviewers waits on what it asked; a newer commit ends that), then a reply of its own,
-    // not waited for (as a chat's page asks one: its message saved, then replied to).
-    await until(async () => !(await state()).replying.includes(id), 30000);
+    const id = await managerOf();
+    // What it asked last reported first (a newer commit cancels a review going within a look) and its turn over (the report
+    // starts one), so no ask crosses a report; then a reply of its own, not waited for (as a chat's page asks one: its
+    // message saved, then replied to).
+    await until(async () => reportsOf(id).length === asked && !(await state()).replying.includes(id), 60000);
+    asked++;
     await page.evaluate((threadId) => window.api.sendMessage(threadId, "/tool run_reviewers {}").then(() => void window.api.reply(threadId)), id);
   };
   /** A commit's runs, once there are `count` and each is done. */
@@ -243,6 +250,13 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   }, 20000);
   const took = Date.now() - madeAt;
   check(!!canceled && took < 15000, "a newer commit on its branch: the reviews going of the one under it stop, canceled (not left the minute the review takes)", { took, runs: runsOf(draft).map((r) => [r.reviewer, r.review]) });
+  // Its Swarm Manager told, once they're all in (the third's never begun): each canceled, a newer commit came.
+  const draftReport = reportsOf(await managerOf())[2];
+  check(
+    draftReport === ["[agent report] Reviewers finished", "", ...["Code quality", "UI quality", "Flash"].map((name) => `- ${name} was canceled: a newer commit came`)].join("\n"),
+    "and its Swarm Manager's told, together: each of its reviewers canceled, a newer commit came",
+    draftReport,
+  );
   const removed = await until(() => whereDrafts.every(({ where, branch }) => !fs.existsSync(where) && !git(REPO, "worktree", "list", "--porcelain").includes(where) && git(REPO, "branch", "--list", branch) === ""), 15000);
   check(!!removed, "canceled, each one's worktree is removed: its folder, git's record of it and its branch", whereDrafts);
   const stopped = (drafting || []).map((r) => thread(r.chat));
@@ -292,7 +306,8 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await past.waitFor({ timeout: 5000 });
   if ((await past.getAttribute("aria-expanded")) === "false") await past.click();
   const pastCards = '.side-body .running-part[data-part="Past"] .running-card';
-  await page.locator(pastCards).first().waitFor({ timeout: 5000 });
+  // The final verdict reaches disk before the corresponding Running row moves into Past.
+  await page.waitForFunction(({ selector, count }) => document.querySelectorAll(selector).length === count, { selector: pastCards, count: runs().length }, { timeout: 10000 });
   const listed = await page.locator(pastCards).evaluateAll((all) =>
     all.map((c) => ({ verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, said: c.querySelector(".reviewer-icon")?.getAttribute("aria-label"), commit: c.querySelector(".list-detail")?.textContent })),
   );
@@ -338,6 +353,28 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   }));
   check(never.found === "Canceled due to a newer commit" && never.messages === 0 && never.loading === 0, "one canceled before it began, opened: why, and no chat (nothing left loading)", never);
   await shot("passed-over-run");
+
+  // Interrupt PR reviewers is at Cancel. A snapshot has no moving branch and must not be mistaken for a stale
+  // commit, even across multiple queue passes. Its own verdict should reach the manager, leaving HEAD and index alone.
+  const id = await managerOf();
+  const snapshotTip = git(TASK, "rev-parse", "HEAD");
+  fs.writeFileSync(path.join(TASK, "notes.md"), "Staged notes\n");
+  git(TASK, "add", "notes.md");
+  const index = git(TASK, "write-tree");
+  fs.writeFileSync(path.join(TASK, "pending.md"), "do not ship\n");
+  await askReviews();
+  const snapshotReport = await until(() => reportsOf(id)[asked - 1], 40000);
+  const snapshots = runs().filter((r) => r.commit.subject === "Work not committed yet");
+  check(
+    snapshots.length === 3 && snapshots.every((r) => r.commit.sha === snapshots[0].commit.sha && r.review.state === "failed") &&
+      snapshotReport?.match(/failed: It says do not ship/g)?.length === 3,
+    "the three bots review the same uncommitted snapshot, including untracked work, and report its verdict without stale cancellation",
+    { snapshots, snapshotReport },
+  );
+  check(
+    git(TASK, "rev-parse", "HEAD") === snapshotTip && git(TASK, "write-tree") === index && git(TASK, "status", "--porcelain").includes("?? pending.md"),
+    "reviewing the snapshot leaves the task's HEAD, staged changes and untracked files alone",
+  );
 
   check(logs.length === 0, "no errors in the page", logs);
   await app.close();

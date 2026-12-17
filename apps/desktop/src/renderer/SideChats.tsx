@@ -118,7 +118,7 @@ const noWork: WorkItem[] = [];
 export function KeptSideChats({ shell, actions, kept }: { shell: Shell; actions: ShellActions; kept: ReturnType<typeof useKeptChats> }) {
   return (
     <OpenAttachment.Provider value={actions.openAttachment}>
-      <KeptChats boxes={kept.boxes} kept={kept.kept}>
+      <KeptChats {...kept}>
         {(id) => {
           const chat = shell.state.threads.find((t) => t.id === id);
           return chat && <SideChat chat={chat} state={shell.state} actions={actions} />;
@@ -152,7 +152,7 @@ function SideChat({ chat, state, actions }: { chat: Thread; state: AppState; act
       onSendSpec={(text, files) => updateState(() => api.sendSpec(chat.id, text, files))}
       onModelChange={(model) => editThread(chat.id, () => api.setThreadModel(chat.id, model), (t) => ({ ...t, model }))}
       onOpenSettings={actions.openApiKeys}
-      suggestion={null}
+
       autoFocus={false}
     />
   );

@@ -3,6 +3,7 @@ import { useRef } from "react";
 import type { CloudState } from "../shared/types";
 import { ShareSettings } from "./settings/ShareSettings";
 import { reachLink } from "./settingsLinks";
+import { DialogClose } from "./ui/DialogClose";
 
 /**
  * Invite people… (the team switcher's): the team's settings in a dialog, as Settings › Team has them (its name, and Edit for
@@ -39,6 +40,7 @@ export function InviteDialog({ cloud, onClose, onNewTeam }: { cloud: CloudState;
               Done
             </Dialog.Close>
           </div>
+          <Dialog.Close asChild><DialogClose /></Dialog.Close>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

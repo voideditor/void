@@ -174,7 +174,7 @@ function justMeOf(board: Scope | null): string | null {
   return board.kind === "project" ? board.project.id : board.kind;
 }
 
-/** A page's board: its project's. Its name's before the page's title; Back goes to it, unless the page was opened from All projects or by a link on another page (goBack). */
+/** A page's board: its project's. Its name in the title bar leads to it. The All projects crumb returns to the board the page opened from. */
 function backOf(view: View, project: Project | undefined) {
   return view.kind === "new" || !project ? null : { name: project.name, target: projectTarget(project.id) };
 }
@@ -307,7 +307,7 @@ function behindOf(state: AppState, view: View, trail: View[]): { at: number; nam
 
 /**
  * What's shown of the view picked: none picked, the first project's board (with no projects, every project's); a bot's page
- * once the bot's gone (removed in its project's settings), its project's board.
+ * once the bot's gone, its project's board.
  */
 function shownView(chosen: View | null, gone: { bot: boolean; project: boolean }, firstProject: string | undefined): View {
   if (chosen?.kind === "bot" && gone.bot) return boxAt(projectTarget(chosen.projectId));
@@ -353,8 +353,8 @@ function useShellState(state: AppState) {
   const panes = useMemo(() => {
     const tabs = withChats(side.panes, sideChats);
     const placed = withoutBoard(tabs);
-    return located.cwd === null ? withoutFolder(placed) : placed;
-  }, [side.panes, sideChats, located.cwd]);
+    return located.cwd === null && !located.thread?.making ? withoutFolder(placed) : placed;
+  }, [side.panes, sideChats, located.cwd, located.thread?.making]);
   // The chats as last drawn, for a column changed later: its side chats then.
   const threadsNow = useRef(state.threads);
   useLayoutEffect(() => {

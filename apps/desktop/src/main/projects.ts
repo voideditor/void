@@ -11,6 +11,7 @@ import { store } from "./data";
 import { fileContents, findFiles, listFiles, saveFile } from "./files";
 import { archivedFrom, archiveFolder, deleteWorktree, listWorktrees, moveWorktree, projectRoot, worktreesOf } from "./git";
 import { createProjectRepo, pullRequest, repoName, repoPullRequests } from "./github";
+import { gitChange } from "./gitPermissions";
 import { appWindow, type Handlers } from "./ipc";
 import { inPlaces, serialized } from "./layout";
 import { forgetTask } from "./prReviews";
@@ -273,6 +274,11 @@ export const projectHandlers = {
       if (branch) project.mergeInto = oneLine(branch);
       else delete project.mergeInto;
     }),
+  // One of its AI GitHub instructions picked (main/gitPermissions.ts): kept on it, the rest as they were.
+  setGitPermissions: (projectId, change) => {
+    const kept = gitChange(change);
+    return changeProject(projectId, (project) => void (project.gitPermissions = { ...project.gitPermissions, ...kept }));
+  },
   setUpProject: async (projectId, how, dir) => {
     const team = shownTeam();
     if (!team) throw new Error("Project not found.");

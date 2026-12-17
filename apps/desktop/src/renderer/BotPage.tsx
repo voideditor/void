@@ -16,6 +16,7 @@ import { openFile, openRunning, type Panes } from "./sideTabs";
 import { useTabScrollbar } from "./tabScrollbar";
 import { chatsIn, folderName } from "./target";
 import { BotIcon, botColor } from "./ui/BotIcon";
+import { NameIn } from "./ui/NameIn";
 import { EditingContext, UserBubble, type Editing } from "./UserBubble";
 
 const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
@@ -24,13 +25,12 @@ const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
 ];
 
 /**
- * A bot's page (docs/design.md, A bot), as a task's is: its project › its name; under it, Back (to the board it was opened
- * from) and its tabs: Instructions, what it checks, as a chat; Runs, the tasks it reviewed, as the Background tab lists
- * them. One clicked opens its Transcript in a column at the page's right, as a task's side column is
+ * A bot's page (docs/design.md, A bot), as a task's is: its crumbs › its name; under it, its tabs: Instructions, what it checks as
+ * a chat, and Runs, the tasks it reviewed, as the Background tab lists them. One clicked opens its Transcript in a column at the page's right, as a task's side column is
  * beside its chat: under the title bar, its tab level with the page's, the split's handle between; it stays as the tabs
  * change, as that column does, till its × closes it, and as the page is left and come back to (KeptBots keeps it).
  */
-export function BotPage({ shell, view, crumb, back }: { shell: Shell; view: Extract<View, { kind: "bot" }>; crumb: ReactNode; back: ReactNode }) {
+export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<View, { kind: "bot" }>; crumb: ReactNode }) {
   const { state } = shell;
   const runs = useMemo(() => runsOf(state.reviewRuns, state.threads, view.botId), [state.reviewRuns, state.threads, view.botId]);
   const tabs = useDrawn(view.tab);
@@ -39,7 +39,7 @@ export function BotPage({ shell, view, crumb, back }: { shell: Shell; view: Extr
   const bot = state.repoReviewers.find((r) => r.id === view.botId);
   if (!bot) return null;
   const picked = open === null ? undefined : runs.find(({ run }) => run.id === open);
-  // Its task's page (Back comes back here), with this beside its chat, in its column.
+  // Its task's page (⌘← comes back here), with this beside its chat, in its column.
   const besideTask = (threadId: string, change: (panes: Panes) => Panes) => {
     shell.openFrom({ kind: "thread", threadId });
     shell.openBeside(change, threadId);
@@ -54,7 +54,6 @@ export function BotPage({ shell, view, crumb, back }: { shell: Shell; view: Extr
       <Group orientation="horizontal" className="main-split">
         <Panel id="bot" minSize="360px" className="main-pane bot-main">
           <header className="bar main-header">
-            {back}
             <BotTabs tab={view.tab} onPick={(tab) => shell.setView(botPage(bot, tab))} />
           </header>
           {/* Each tab kept as it was left while the other's shown: its runs folded, where each is scrolled, its instructions being changed. */}
@@ -108,7 +107,7 @@ function Instructions({ bot }: { bot: RepoReviewer }) {
     <EditingContext.Provider value={editing}>
       <UserBubble id={bot.id} title={null} text={asTyped(bot.instructions)} />
       <div className="reply">
-        <Markdown text="A new instance of this agent will run automatically when you submit changes for review." />
+        <Markdown text="The Swarm Manager can ask this reviewer to run tests and check your changes. You’ll see its findings in Runs." />
       </div>
     </EditingContext.Provider>
   );
@@ -122,11 +121,11 @@ const KEPT_BOTS = 4;
  * Transcript is open at its right, where each is scrolled, its instructions being changed. The one shown goes in the page,
  * in its board's place.
  */
-export function KeptBots({ shell, crumb, back }: { shell: Shell; crumb: ReactNode; back: ReactNode }) {
+export function KeptBots({ shell, crumb }: { shell: Shell; crumb: ReactNode }) {
   const { view, state } = shell;
   const shown = view.kind === "bot" ? view.botId : undefined;
   const { kept, boxes } = useKept(shown, (id) => state.repoReviewers.some((r) => r.id === id), KEPT_BOTS);
-  const page = (id: string) => (view.kind === "bot" && view.botId === id ? <BotPage shell={shell} view={view} crumb={crumb} back={back} /> : undefined);
+  const page = (id: string) => (view.kind === "bot" && view.botId === id ? <BotPage shell={shell} view={view} crumb={crumb} /> : undefined);
   return (
     <>
       {shown && <KeptPlace box={boxes.get(shown) ?? null} />}
@@ -222,7 +221,7 @@ function Transcript({ run, task, onGo, onClose, onOpenFile }: { run: ReviewRun; 
             {task !== null && (
               <div className="bar sub-bar">
                 <button type="button" className="crumb go-to" onClick={onGo}>
-                  <span className="label">Go to {task}</span>
+                  <NameIn id={run.task} className="label" text={`Go to ${task}`} />
                   <ArrowUpRight size={14} />
                 </button>
               </div>

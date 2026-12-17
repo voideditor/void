@@ -1,16 +1,17 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Folder, GitBranch, KeyRound, Repeat, X } from "lucide-react";
-import { Dialog } from "radix-ui";
+import { Folder, GitBranch, KeyRound, X } from "lucide-react";
+import { Dialog, Switch } from "radix-ui";
 import type { ReactNode } from "react";
-import type { Project } from "../../shared/types";
+import type { MemoryScope, Project } from "../../shared/types";
 import { api } from "../api";
-import { updateState, useAppState, useUpdateState } from "../queries";
+import { updateState, useAppState } from "../queries";
 import { PillMenu, type MenuEntry } from "../RightClickMenu";
-import { BotIcon, botColor } from "../ui/BotIcon";
-import { showError } from "../ui/ErrorPopups";
+import { Tip } from "../Tip";
+import { DialogClose } from "../ui/DialogClose";
+import { showError, useErrorPopup } from "../ui/ErrorPopups";
 import { folderName } from "../target";
-import { scheduleText } from "../Schedule";
+import { GitSettings } from "./GitSettings";
 import "./Settings.css";
 
 /** A row of Settings: its label, then what it shows and its buttons. */
@@ -42,8 +43,7 @@ interface ProjectSettingsProps {
   onSetFolder: (path?: string | null) => Promise<string | undefined>;
 }
 
-
-/** The board's and the sidebar row's ⋯ › Settings…, not the app's Settings. */
+/** Project settings opened from the board or a sidebar project. */
 export function ProjectSettingsModal({ project, onClose, ...props }: ProjectSettingsProps & { onClose: () => void }) {
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
@@ -52,11 +52,10 @@ export function ProjectSettingsModal({ project, onClose, ...props }: ProjectSett
         <Dialog.Content className="modal project-settings-modal" aria-describedby={undefined}>
           <div className="modal-header">
             <Dialog.Title className="modal-title">{project.name}</Dialog.Title>
-            <Dialog.Close asChild><button type="button" className="icon-button" aria-label="Close"><X size={16} /></button></Dialog.Close>
+            <Dialog.Close asChild><DialogClose /></Dialog.Close>
           </div>
           <div className="modal-body">
             <ProjectSettings project={project} {...props} />
-            <RepoSettings projectId={project.id} />
           </div>
         </Dialog.Content>
       </Dialog.Portal>
@@ -66,8 +65,8 @@ export function ProjectSettingsModal({ project, onClose, ...props }: ProjectSett
 
 const removing = (what: string, call: () => Promise<unknown>) => () => void call().catch((err: unknown) => showError(`Couldn’t remove ${what}`, err));
 
-/** A project's: saved as it loses focus (Enter); empty or the same, put back. (A team's is its words and Edit: TeamName.) */
-function NameSetting({ name, onRename }: { name: string; onRename: (name: string) => void }) {
+/** Saved as it loses focus (Enter); empty or the same, put back. `children`, after it (a team's Delete). */
+export function NameSetting({ name, onRename, children }: { name: string; onRename: (name: string) => void; children?: ReactNode }) {
   const done = (input: HTMLInputElement) => {
     const typed = input.value.replace(/\s+/g, " ").trim();
     if (typed && typed !== name) onRename(typed);
@@ -77,6 +76,7 @@ function NameSetting({ name, onRename }: { name: string; onRename: (name: string
     <label className="setting">
       <span className="setting-label">Name</span>
       <input defaultValue={name} onBlur={(e) => done(e.currentTarget)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
+      {children}
     </label>
   );
 }
@@ -84,6 +84,7 @@ function NameSetting({ name, onRename }: { name: string; onRename: (name: string
 /** Here and in Settings. */
 export function ProjectSettings({ project, onRename, onSetFolder }: ProjectSettingsProps) {
   const client = useQueryClient();
+  const cloud = useAppState()?.cloud;
   const envVars = useQuery({ queryKey: ["env-vars", project.id], queryFn: () => api.envVarNames(project.id) }).data ?? [];
   const setFolder = (path?: string | null) =>
     void onSetFolder(path).then(
@@ -105,7 +106,24 @@ export function ProjectSettings({ project, onRename, onSetFolder }: ProjectSetti
         )}
       </Setting>
       {project.git && project.path && <MergeInto project={project} />}
-      {envVars.length > 0 && <ListSetting label="Env variables" mono items={envVars.map((name) => ({ id: name, name, icon: <KeyRound size={14} />, onRemove: removeEnvVar(name) }))} />}
+      {envVars.length > 0 && (
+        <div className="setting list-setting" data-setting="Env variables">
+          <span className="setting-label">Env variables</span>
+          <ul className="setting-list">
+            {envVars.map((name) => (
+              <li key={name}>
+                <KeyRound size={14} />
+                <span className="setting-list-name">{name}</span>
+                <button type="button" className="icon-button" aria-label={`Remove ${name}`} onClick={removeEnvVar(name)}><X size={14} /></button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {project.repo && cloud?.available && cloud.currentTeam && cloud.me && (
+        <MemorySetting key={`${cloud.currentTeam}/${cloud.me.id}/${project.id}`} scope={{ projectId: project.id, teamId: cloud.currentTeam, userId: cloud.me.id }} />
+      )}
+      {project.git && project.path && <GitSettings project={project} />}
     </>
   );
 }
@@ -130,51 +148,30 @@ function MergeInto({ project }: { project: Project }) {
   );
 }
 
-function RepoSettings({ projectId }: { projectId: string }) {
-  const update = useUpdateState();
-  const state = useAppState();
-  const recurring = state?.recurring.filter((r) => r.projectId === projectId) ?? [];
-  // Its own, run on this computer: the team's in the cloud aren't in the app for now.
-  const saved = state?.repoReviewers.filter((r) => r.projectId === projectId) ?? [];
+/** A team's project, even before it's set up here. Only this account's completed shared tasks can contribute. */
+function MemorySetting({ scope }: { scope: MemoryScope }) {
+  const client = useQueryClient();
+  const queryKey = ["automatic-memories", scope];
+  const enabled = useQuery({ queryKey, queryFn: () => api.automaticMemoriesEnabled(scope), staleTime: 0, refetchOnWindowFocus: true });
+  const change = useMutation({
+    mutationFn: (next: boolean) => api.setAutomaticMemories(scope, next),
+    onSuccess: (_, next) => client.setQueryData(queryKey, next),
+  });
+  const view = useMutation({ mutationFn: () => api.viewMemories(scope) });
+  useErrorPopup(enabled.error, "Couldn’t load the memory setting", () => void enabled.refetch());
+  useErrorPopup(change.error, "Couldn’t change the memory setting");
+  useErrorPopup(view.error, "Couldn’t open the memories folder");
   return (
-    <>
-      <ListSetting
-        label="Review bots"
-        empty="No review bots"
-        items={saved.map((r) => ({
-          id: r.id,
-          name: r.name,
-          icon: <BotIcon color={botColor(r.id, saved)} />,
-          onRemove: removing(r.name, () => update(() => api.deleteRepoReviewer(r.id))),
-        }))}
-      />
-      <ListSetting
-        label="Recurring"
-        empty="No recurring tasks"
-        items={recurring.map((r) => ({ id: r.id, name: r.title, detail: scheduleText(r), icon: <Repeat size={14} />, onRemove: removing(r.title, () => update(() => api.deleteRecurring(r.id))) }))}
-      />
-    </>
-  );
-}
-
-function ListSetting({ label, items, empty = "None", mono = false }: { label: string; items: { id: string; name: string; detail?: string; icon: ReactNode; onRemove: () => void }[]; empty?: string; mono?: boolean }) {
-  return (
-    <div className="setting list-setting" data-setting={label}>
-      <span className="setting-label">{label}</span>
-      {items.length === 0 ? (
-        <span className="setting-value">{empty}</span>
-      ) : (
-        <ul className="setting-list">
-          {items.map((item) => (
-            <li key={item.id}>
-              {item.icon}
-              <span className={clsx("setting-list-name", mono && "mono")}>{item.name}</span>
-              {item.detail && <span className="setting-list-detail">{item.detail}</span>}
-              <button type="button" className="icon-button" aria-label={`Remove ${item.name}`} onClick={item.onRemove}><X size={14} /></button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <Setting label="Memories">
+      <button type="button" className="button" disabled={view.isPending} onClick={() => view.mutate()}>View memories</button>
+      <Tip label="Let your model save memories for the team when you finish shared tasks in this project.">
+        <label className="setting memory-toggle">
+          Automatic memories
+          <Switch.Root className="switch" aria-label="Automatic memories" checked={change.isPending ? change.variables : !!enabled.data} disabled={!enabled.isSuccess || change.isPending} onCheckedChange={(next) => change.mutate(next)}>
+            <Switch.Thumb className="switch-thumb" />
+          </Switch.Root>
+        </label>
+      </Tip>
+    </Setting>
   );
 }

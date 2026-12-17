@@ -1,19 +1,19 @@
 import type { FileUIPart, UIMessage } from "ai";
 import type { TaskStatus } from "./kanban";
 import type { ReviewRun } from "./reviewRuns";
-import type { ShipState } from "./ship";
 import type { CloudState } from "./teams";
 import type { WorkItem } from "./work";
+import type { GitPermissions, Proposal } from "./shipping";
+export type { GitAsk, GitPermissions, GitStep, Proposal } from "./shipping";
 
 /** The calls the page makes, the events it hears, and the bridge between (shared/api.ts). */
 export type { Api, Bridge, Events } from "./api";
 /** A PR reviewer's review of a commit (shared/reviewRuns.ts). */
 export type { ReviewRun } from "./reviewRuns";
-export type { ShipFlow, ShipMarks, ShipMode, ShipSettings, ShipState, ShipStep, ShipWork } from "./ship";
 /** A chat's background agents and commands, and what one did (shared/work.ts). */
 export type { WorkItem, WorkLog } from "./work";
 /** The account's teams, their members, and the one picked (shared/teams.ts). */
-export type { CloudState, Team, TeamMember } from "./teams";
+export type { CloudState, MemoryScope, ProjectMemory, Team, TeamMember } from "./teams";
 
 export interface Worktree {
   path: string;
@@ -100,6 +100,8 @@ export interface Project {
   defaultBranch: string | null;
   /** The branch picked in its settings for its pull requests to go into (Merge into); none, its repository's default. */
   mergeInto?: string;
+  /** What its tasks' Swarm Managers may do with their work (its settings' AI GitHub instructions), each as picked or as at first. */
+  gitPermissions: GitPermissions;
   /**
    * The branch its own checkout's on, which a new worktree's comes off (git.ts createWorktree): the box's Worktree picker names
    * a new one by it. Its folder's name in a plain folder or on a detached HEAD, as a worktree's label is; null without a folder
@@ -199,11 +201,13 @@ export interface Question {
  * A tool call waiting for the user: to allow it, to answer questions, or to type in a secret
  * (an environment variable) the agent's commands will have but the agent never sees.
  */
-export type UserRequest = { id: string; threadId: string } & (
+export type UserRequest = { id: string; threadId: string; reviewer?: string } & (
   | { kind: "approval"; tool: string; summary: string; always?: boolean }
   | { kind: "questions"; questions: Question[] }
   | { kind: "env"; name: string; reason: string }
+  | Proposal
 );
+
 
 /** A tool call waiting for the user to allow it. `id` is the tool call's. */
 export type Approval = Extract<UserRequest, { kind: "approval" }>;
@@ -374,8 +378,10 @@ export interface Thread {
   sideOf?: string;
   /** A PR review chat's verdict, as finish_review gives it, till its run has it (main/prReviews.ts). */
   review?: Review;
-  /** A PR reviewer's review chat (main/prReviews.ts): its run (ReviewRun's id). Never in the state's threads: its task's Past Reviews shows it. */
+  /** A PR reviewer's review chat (main/prReviews.ts): its run (ReviewRun's id). Never in the state's threads: its run's page shows it (the Background tab's, a bot's Runs'). */
   reviewRun?: string;
+  /** Visible Swarm Manager chat for this review's permission requests. */
+  reviewFor?: string;
   messages: Message[];
   /** What the user sent while its reply went, in order, not taken in yet (Steer). */
   steers?: Steer[];
@@ -546,8 +552,6 @@ export interface AppState {
   repoReviewers: RepoReviewer[];
   /** The projects' PR reviewers' reviews of their tasks' commits, oldest first. */
   reviewRuns: ReviewRun[];
-  /** What a task's green button does, its settings, and the tasks it's at work on (shared/ship.ts). */
-  ship: ShipState;
 }
 
 /** The state as sent to a page: the threads it has, unchanged since, by their ids; the rest whole (main/ipc.ts). */

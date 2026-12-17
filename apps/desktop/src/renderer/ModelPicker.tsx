@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { Command } from "cmdk";
 import { ChevronDown, ChevronRight, LayoutGrid, Plug, Plus, Zap } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import { Fragment, useEffect, useRef, useState, type RefObject } from "react";
+import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import type { AiSettings, Effort, ModelOption, ProviderStatus } from "../shared/types";
 import { MENU_INSET, usePopupBounds } from "./popups";
 import { ProviderIcon } from "./ProviderIcon";
@@ -35,6 +35,19 @@ type Groups = { provider: ProviderStatus; models: ModelOption[] }[];
 
 /** The provider clicked last in the menu's column, by its ID ("" for All providers), kept for it to open on (this Mac's). */
 const CLICKED = "void.model-menu-provider";
+const modelKey = (provider: string) => `void.model-menu-model.${provider}`;
+
+/** Remember picks from either model list, including All providers. Seed the original model on the first switch. */
+function rememberPicks(settings: AiSettings, current: ModelOption, onChange: (id: string) => void) {
+  return (id: string) => {
+    const next = settings.models.find((m) => m.id === id);
+    if (!next) return;
+    const from = modelKey(current.provider);
+    if (next.provider !== current.provider && !localStorage.getItem(from)) localStorage.setItem(from, current.id);
+    localStorage.setItem(modelKey(next.provider), next.id);
+    onChange(next.id);
+  };
+}
 
 /** What the menu opens on: the provider clicked last (All providers, null) while it's still there; else the picked model's. */
 function openedOn(groups: Groups, model: ModelOption): string | null {
@@ -96,6 +109,16 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
   const levels = model.efforts.length > 1;
   const groups = settings.providers.map((provider) => ({ provider, models: settings.models.filter((m) => m.provider === provider.id) })).filter((g) => g.models.length > 0);
   const { on, shown } = showing(groups, filter);
+  const pick = rememberPicks(settings, model, onChange);
+  const filterBy = (id: string | null) => {
+    setFilter(id);
+    if (!id || id === model.provider) return;
+    const choices = groups.find((g) => g.provider.id === id)?.models;
+    if (!choices) return;
+    const last = localStorage.getItem(modelKey(id));
+    const next = choices.find((m) => m.id === last) ?? choices.find((m) => m.id === settings.model) ?? choices[0];
+    if (next) pick(next.id);
+  };
   // Read again as it opens: an agent's models' levels are learned as they're used. It opens on the provider clicked last
   // (openedOn), lined up with its pill's right edge (the pill's at the box's right).
   const onOpenChange = (next: boolean) => {
@@ -123,7 +146,7 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
           <ProviderRail
             groups={groups}
             filter={on}
-            onFilter={setFilter}
+            onFilter={filterBy}
             onAdd={() => {
               setOpen(false);
               onOpenSettings();
@@ -131,7 +154,7 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
           />
           <div className="model-menu-main">
             <div className="model-menu-models">
-              {many ? <SearchedModels groups={shown} picked={model.id} search={search} onPick={onChange} /> : <ListedModels groups={shown} picked={model.id} onPick={onChange} />}
+              {many ? <SearchedModels groups={shown} picked={model.id} search={search} onPick={pick} /> : <ListedModels groups={shown} picked={model.id} onPick={pick} />}
             </div>
             <DropdownMenu.Separator className="menu-separator" />
             <EffortMenu model={model} effort={settings.efforts[model.id] ?? model.defaultEffort} disabled={!levels} />
@@ -145,8 +168,7 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
 
 /**
  * The providers' icons, a card floating at the menu's left (`.model-menu-rail`): All providers first, with two or more; one
- * clicked, its models alone, its icon's button on (clicked again, still: All providers shows every one's), and kept, for the
- * menu to open on next; last, + (AddProvider).
+ * clicked, its models alone and its last choice restored. All providers only changes the filter. Last, + (AddProvider).
  */
 function ProviderRail({ groups, filter, onFilter, onAdd }: { groups: Groups; filter: string | null; onFilter: (id: string | null) => void; onAdd: () => void }) {
   const click = (id: string | null) => {
@@ -262,6 +284,42 @@ function ListedModels({ groups, picked, onPick }: { groups: Groups; picked: stri
   );
 }
 
+/** Crossing the model list on the way to Effort's levels doesn't focus a Radix item. Give the pointer
+ * time to reach the submenu while it's moving toward it, then close if it settles anywhere else. */
+function useEffortTravel(sub: ReturnType<typeof useInstantSub>) {
+  const stop = useRef<() => void>(undefined);
+  const cancel = () => stop.current?.();
+  useEffect(() => cancel, [sub.open]);
+  const leave = (event: ReactPointerEvent) => {
+    if (!sub.open || event.pointerType !== "mouse") return;
+    cancel();
+    const box = sub.content.current?.getBoundingClientRect();
+    const close = () => {
+      cancel();
+      sub.onOpenChange(false);
+    };
+    if (!box) return close();
+    const center = box.left + box.width / 2;
+    let timer = window.setTimeout(close, 200);
+    let distance = Math.abs(event.clientX - center);
+    const move = (e: PointerEvent) => {
+      if (e.clientY < box.top || e.clientY > box.bottom) return;
+      const next = Math.abs(e.clientX - center);
+      if (next >= distance) return;
+      distance = next;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(close, 200);
+    };
+    document.addEventListener("pointermove", move);
+    stop.current = () => {
+      document.removeEventListener("pointermove", move);
+      window.clearTimeout(timer);
+      stop.current = undefined;
+    };
+  };
+  return { cancel, leave };
+}
+
 /**
  * How hard the model thinks: Effort, its level beside it, its levels in a small menu beside that (opening upward, its last
  * level with Effort), the one picked by its background (no check, as every menu); disabled where it has none. With none
@@ -285,15 +343,33 @@ function EffortMenu({ model, effort, disabled }: { model: ModelOption; effort: E
   };
   // Open the moment it's pointed at (Radix waits 100ms).
   const sub = useInstantSub(null, onOpenChange);
+  const travel = useEffortTravel(sub);
   return (
     <DropdownMenu.Sub open={sub.open} onOpenChange={sub.onOpenChange}>
-      <DropdownMenu.SubTrigger ref={row} className="menu-item" disabled={disabled} {...sub.trigger}>
+      <DropdownMenu.SubTrigger
+        ref={row}
+        className="menu-item"
+        disabled={disabled}
+        {...sub.trigger}
+        onPointerEnter={travel.cancel}
+        onPointerLeave={travel.leave}
+      >
         <span className="label">Effort</span>
         {!disabled && <span className="menu-value">{effort ? EFFORT_NAMES[effort] : "Default"}</span>}
         <ChevronRight size={12} className="menu-sub-chevron" />
       </DropdownMenu.SubTrigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.SubContent className="menu effort-menu" sideOffset={sideOffset} alignOffset={-(MENU_INSET + (model.efforts.length - 1) * LEVEL_ROW)} {...bounds}>
+        <DropdownMenu.SubContent
+          ref={sub.content}
+          className="menu effort-menu"
+          sideOffset={sideOffset}
+          alignOffset={-(MENU_INSET + (model.efforts.length - 1) * LEVEL_ROW)}
+          {...bounds}
+          onPointerEnter={travel.cancel}
+          onPointerLeave={(event) => {
+            if (event.pointerType === "mouse") sub.onOpenChange(false);
+          }}
+        >
           <DropdownMenu.RadioGroup value={effort ?? ""} onValueChange={pick}>
             {model.efforts.map((level) => (
               <DropdownMenu.RadioItem key={level} value={level} className="menu-item" onSelect={stayOpen}>

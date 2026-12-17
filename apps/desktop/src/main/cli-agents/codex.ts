@@ -6,6 +6,7 @@ import { app } from "electron";
 import { z } from "zod";
 import { SAID_NO } from "../../shared/saidNo";
 import { exec } from "../children";
+import { agentIdentity } from "../identity";
 import { asText } from "../json";
 import { isProgram, pathDirs } from "../which";
 import { ARGS, developer, NOT_ASKED, threadConfig, TOKEN_VAR } from "./codex-tools";
@@ -93,7 +94,7 @@ function codexEnv(env: Record<string, string>, extra: Record<string, string> = {
 
 async function initialize(codex: RpcProcess): Promise<void> {
   // Experimental: for its base instructions (the app's system prompt in place of its own).
-  await codex.request({ method: "initialize", params: { clientInfo: { name: "void", title: "Void", version: "1.0.0" }, capabilities: { experimentalApi: true, requestAttestation: false } }, schema: z.unknown() });
+  await codex.request({ method: "initialize", params: { clientInfo: agentIdentity(), capabilities: { experimentalApi: true, requestAttestation: false } }, schema: z.unknown() });
   codex.notify({ method: "initialized", params: {} });
 }
 

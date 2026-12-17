@@ -1,14 +1,17 @@
 import { ArrowUp, History, Play } from "lucide-react";
-import type { MouseEvent, ReactNode } from "react";
-import type { Priority, PullRequestSummary, Recurring, RemoteTask, Thread } from "../shared/types";
+import { useRef, useState, type MouseEvent, type ReactNode } from "react";
+import type { Priority, Project, PullRequestSummary, Recurring, RemoteTask, Thread } from "../shared/types";
 import type { Drag } from "./boardOrder";
 import { readChangesOf } from "./changesFirst";
 import type { GroupId, Status } from "./boardStatus";
+import type { Statuses } from "./Kanban";
+import { LineCounts } from "./LineCounts";
+import { linesOf } from "./taskTabs";
 import { NameInput } from "./NameInput";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu } from "./priorityMenu";
 import { PullRequestIcon } from "./PullRequestIcon";
-import { readPr, startTask } from "./queries";
+import { readPr, startTask, whenPrRead } from "./queries";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { RowPeople } from "./RowPeople";
 import { ActivityDot, type Activity } from "./stateIcons";
@@ -31,6 +34,41 @@ export type Row = { key: string; title: string; group: GroupId; status: Status; 
   | { kind: "local"; chat: Thread; worktreePath: string | null }
   | { kind: "remote"; task: RemoteTask }
 );
+
+/**
+ * A task's history, newest first: its worktree's and its agents' branches' pull requests (its earlier branches' too), each once,
+ * when it was merged (else opened); with none, their pushes.
+ */
+export function historyOf(projects: Project[], statuses: Statuses, task: string): RowEvent[] {
+  const paths = [task, ...projects.flatMap((p) => p.worktrees).filter((w) => w.task === task).map((w) => w.path)];
+  const pushes = paths.flatMap((path) => (statuses[path]?.pushes ?? []).map((at): RowEvent => ({ kind: "push", at })));
+  const all = paths.flatMap((path) => statuses[path]?.prs ?? []);
+  const prs = all.filter((pr, i) => all.findIndex((other) => other.url === pr.url) === i).map((pr): RowEvent => ({ kind: "pr", at: pr.mergedAt || pr.createdAt, pr }));
+  // Once it has a pull request (open or merged), those alone: its pushes say no more.
+  return [...(prs.length > 0 ? [] : pushes), ...prs].sort((a, b) => b.at - a.at);
+}
+
+/** A teammate's task's pull request, as the team's cloud has it: open, or merged once its task's done (when, its task's last change). */
+export const remoteHistory = (task: RemoteTask): RowEvent[] =>
+  task.prNumber && task.prUrl ? [{ kind: "pr", at: task.updatedAt, pr: { number: task.prNumber, title: task.title, url: task.prUrl, state: task.status === "done" ? "MERGED" : "OPEN", isDraft: false } }] : [];
+
+/**
+ * A started task's lines (+N −M), each worktree's as its tab counts them (what it hasn't committed yet): the Swarm Manager's,
+ * or its agents' added up, whichever's more.
+ */
+export function linesOfRow(row: Row, projects: Project[], statuses: Statuses): ReactNode {
+  if (row.kind !== "local" || !row.worktreePath) return null;
+  const task = row.worktreePath;
+  const own = linesOf(statuses[task]);
+  const agents = projects
+    .flatMap((p) => p.worktrees)
+    .filter((w) => w.task === task)
+    .reduce((all, w) => {
+      const lines = linesOf(statuses[w.path]);
+      return { added: all.added + lines.added, removed: all.removed + lines.removed };
+    }, { added: 0, removed: 0 });
+  return <LineCounts lines={agents.added + agents.removed > own.added + own.removed ? agents : own} />;
+}
 
 export function since(at: number, now = Date.now()): string {
   const seconds = Math.max(0, (now - at) / 1000);
@@ -59,9 +97,9 @@ interface TaskRowProps {
 }
 
 /**
- * As Linear's: its state's dot under its heading's icon (what its agents are doing); its title where its heading's name is, taking the room (over the cells after it with nothing in them), Run
- * right after it on one not started; then its pull requests, as far right as the rest lets them; its lines not committed,
-  * its priority, who sees it and who made it, and when it last changed; its ⋯ at its right end, over that, while it's pointed at.
+ * A task's dot under its heading's icon, its title under its heading's name, Run just after it on one not started.
+ * Its pull requests sit as far right as the rest allows. Then its uncommitted lines, priority, who sees it, who
+ * made it and when it last changed. While it's pointed at, its ⋯ covers the time at the right end.
  */
 export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, onOpenPr, onOpenChanges, lines }: TaskRowProps) {
   const line = (
@@ -98,7 +136,7 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
         {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
-      <RowHistory history={row.history} projectId={row.kind === "local" ? row.chat.projectId : null} onOpen={onOpenPr} onChanges={onOpenChanges} />
+      <RowHistory row={row} onOpen={onOpenPr} onChanges={onOpenChanges} />
       <span className="task-lines">{lines}</span>
       <RowPriority row={row} />
       <RowPeople shared={row.shared} person={row.person} />
@@ -148,13 +186,30 @@ const EventIcon = ({ event }: { event: RowEvent }) => (event.kind === "push" ? <
  * name, "See history", for screen readers); a menu of its pushes ("Pushed", opening its Changes) and its pull requests (`#N`
  * and its title, each opening it), newest first, how long ago at their right.
  */
-function RowHistory({ history, projectId, onOpen, onChanges }: { history: RowEvent[]; projectId: string | null; onOpen: (url: string) => void; onChanges: () => void }) {
+function RowHistory({ row, onOpen, onChanges }: { row: Row; onOpen: (url: string) => void; onChanges: () => void }) {
+  const [open, setOpen] = useState(false);
+  const pending = useRef<string | null>(null);
+  const { history } = row;
   const [newest] = history;
   if (!newest) return <span className="task-prs" />;
+  const change = (next: boolean) => {
+    pending.current = null;
+    setOpen(next);
+  };
+  // Keep the menu over the board until the PR opens, so the row under the pointer never flashes in between.
+  const pick = (url: string) => {
+    if (row.kind === "remote") return onOpen(url);
+    pending.current = url;
+    whenPrRead(url, row.chat.projectId, () => {
+      if (pending.current !== url) return;
+      change(false);
+      onOpen(url);
+    });
+  };
   const entries: MenuEntry[] = history.map((event) =>
     event.kind === "push"
       ? { id: `push ${event.at}`, label: "Pushed", icon: <EventIcon event={event} />, detail: since(event.at), run: onChanges }
-      : { id: event.pr.url, label: `#${event.pr.number} ${event.pr.title}`, icon: <EventIcon event={event} />, detail: since(event.at), read: () => readPr(event.pr.url, projectId), run: () => onOpen(event.pr.url) },
+      : { id: event.pr.url, label: `#${event.pr.number} ${event.pr.title}`, icon: <EventIcon event={event} />, detail: since(event.at), keep: row.kind === "local", read: () => row.kind === "local" && readPr(event.pr.url, row.chat.projectId), run: () => pick(event.pr.url) },
   );
   const button = (
     <button type="button" className="row-button row-pr" aria-label="See history">
@@ -163,7 +218,7 @@ function RowHistory({ history, projectId, onOpen, onChanges }: { history: RowEve
   );
   return (
     <span className="task-prs">
-      <Dropdown entries={entries} trigger={button} align="end" />
+      <Dropdown entries={entries} open={open} onOpenChange={change} trigger={button} align="end" />
     </span>
   );
 }

@@ -24,7 +24,7 @@
 }
 
 /*
- * A bar's tabs (and the chat's +), 2 apart (as Back is from the first): more than fit scroll sideways in their list (its own
+ * A bar's tabs (and the chat's +), 2 apart: more than fit scroll sideways in their list (its own
  * scrollbar hidden: useTabScrollbar's), never the page.
  */
 .main-tab-list,
@@ -158,6 +158,7 @@
   padding-left: 0;
 }
 
+/* The inset scrolls away with the first tab, so tabs reach the bar's edge as the list scrolls. */
 .side-tabs > .side-tab-list {
   padding-left: 4px;
 }
@@ -338,6 +339,10 @@
   padding-inline: var(--inset);
 }
 
+.side-body .messages {
+  padding-inline-end: calc(var(--inset) - var(--scrollbar-size));
+}
+
 /* Its next step lined up with its input box, as wide (a side chat's, `--inset` in). */
 .side-body .thread-suggestion > .composer-suggestion {
   right: var(--inset);
@@ -356,7 +361,7 @@
   justify-content: safe center;
   gap: 12px;
   min-height: 0;
-  padding: var(--inset);
+  padding: var(--inset) calc(var(--inset) - var(--scrollbar-size)) var(--inset) var(--inset);
   overflow-y: auto;
 }
 

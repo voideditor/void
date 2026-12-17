@@ -7,6 +7,7 @@ import { app } from "electron";
 import { z } from "zod";
 import { exec } from "../children";
 import { opt } from "../chats/shared";
+import { agentIdentity } from "../identity";
 import { asText, parseAs } from "../json";
 import { isProgram, pathDirs } from "../which";
 import { within } from "./rpc";
@@ -45,6 +46,11 @@ const WHOLE_WINDOW = 1_000_000;
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 type Effort = (typeof EFFORTS)[number];
 const isEffort = (effort: string | null): effort is Effort => EFFORTS.some((e) => e === effort);
+
+function sdkEnv(env: Record<string, string>): Record<string, string> {
+  const { name, version } = agentIdentity();
+  return { ...agentEnv(env, DROP), CLAUDE_AGENT_SDK_CLIENT_APP: `${name}/${version}` };
+}
 
 /** Every model it offers, in its own picker's order, the default named for the model it is now: "Default (Opus 5.5)". */
 function labels(listed: z.infer<typeof Listed>, fast: boolean): AgentModel[] {
@@ -108,7 +114,7 @@ export function options(found: Found, turn: AgentTurn & { stderr: string[]; abor
   return {
     cwd: turn.cwd,
     pathToClaudeCodeExecutable: found.path,
-    env: agentEnv(turn.env, DROP),
+    env: sdkEnv(turn.env),
     ...(turn.model === "default" || !turn.model ? {} : { model: turn.model }),
     ...(isEffort(turn.effort) && { effort: turn.effort }),
     // Its flag settings (none of the user's own are read): fast mode, opted in to as the Agent SDK has it be; and the whole
@@ -312,7 +318,7 @@ async function listModels(found: Found, env: Record<string, string>): Promise<Ag
     yield* [];
   }
   // Opted in to fast mode, it says whether this sign-in can have it.
-  const options: Options = { pathToClaudeCodeExecutable: found.path, cwd: os.tmpdir(), env: agentEnv(env, DROP), settingSources: [], persistSession: false, settings: { fastMode: true } };
+  const options: Options = { pathToClaudeCodeExecutable: found.path, cwd: os.tmpdir(), env: sdkEnv(env), settingSources: [], persistSession: false, settings: { fastMode: true } };
   const q = query({ prompt: idle(), options });
   try {
     const [listed, initialized] = await within(Promise.all([q.supportedModels(), q.initializationResult()]), ASK_MS);

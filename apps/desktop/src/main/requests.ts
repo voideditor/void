@@ -1,8 +1,8 @@
-import type { Approval, Question, RequestAnswer, UserRequest } from "../shared/types";
+import type { Approval, GitStep, Proposal, Question, RequestAnswer, UserRequest } from "../shared/types";
 
 const pending = new Map<string, { request: UserRequest; resolve: (answer: RequestAnswer) => void }>();
 
-/** Tool calls waiting for the user: to allow them, to answer questions, or for a secret. */
+/** Tool calls waiting for the user: to allow them, to answer questions, for a secret, or a step proposed. */
 export const pendingRequests = (): UserRequest[] => [...pending.values()].map((p) => p.request);
 
 const ALLOW: Record<string, string> = {
@@ -15,11 +15,16 @@ const ALLOW: Record<string, string> = {
   browser_upload: "Allow an upload",
 };
 
+/** A step proposed, in a few words. */
+const PROPOSED: Record<GitStep, string> = { push: "Approve a push", create_pr: "Approve a pull request", merge_pr: "Approve a merge" };
+
 /** A request in a few words, as its notification says it. */
-export function requestLabel(request: { kind: "approval"; tool: string } | { kind: "questions"; questions: Question[] } | { kind: "env"; name: string }): string {
+export function requestLabel(request: { kind: "approval"; tool: string } | { kind: "questions"; questions: Question[] } | { kind: "env"; name: string } | Proposal): string {
   switch (request.kind) {
     case "approval":
       return ALLOW[request.tool] ?? "Allow a tool";
+    case "proposal":
+      return PROPOSED[request.step];
     case "env":
       return `Enter ${request.name}`;
     case "questions":
@@ -53,6 +58,8 @@ function taken(request: UserRequest, answer: RequestAnswer): RequestAnswer {
   switch (request.kind) {
     case "approval":
       return answer === true || (answer === "always" && request.always === true) ? answer : false;
+    case "proposal":
+      return answer === true;
     case "env": {
       const value = typeof answer === "object" && answer !== null && "value" in answer ? answer.value : "";
       return value ? { value } : null;

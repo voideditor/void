@@ -274,7 +274,7 @@ function launch() {
   await page.locator('.thread .composer-files .file-card[data-name="shot.png"] .file-card-open').click();
   await page.locator(".image-viewer-image").waitFor({ timeout: 5000 });
   check((await page.locator(".image-viewer-image").getAttribute("src")) === SHOT_URL, "chat: an image in the reply box opens over the window as itself");
-  await page.keyboard.press("Escape");
+  await page.locator(".image-viewer").getByRole("button", { name: "Close" }).click();
   await page.locator(".image-viewer").waitFor({ state: "detached", timeout: 5000 });
 
   // ---- sent: the same cards, over the message, at its right as it is

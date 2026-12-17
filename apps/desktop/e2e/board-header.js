@@ -131,13 +131,13 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOPROJ}.json`), JSON.stringify({ 
   const docs = await sharing("docs");
   const all = await sharing("All");
   check(
-    Object.values(shop.icons).every((i) => i !== null) && JSON.stringify(shop.more) === JSON.stringify(["Settings…", "Just me"]),
-    "a project on GitHub: each row says who sees it; its ⋯, Settings… and Just me",
+    Object.values(shop.icons).every((i) => i !== null) && JSON.stringify(shop.more) === JSON.stringify(["Project settings", "Just me"]),
+    "a project on GitHub: each row says who sees it; its ⋯, Project settings and Just me",
     shop,
   );
   check(
-    JSON.stringify(docs.icons) === JSON.stringify({ "Index the docs": null }) && JSON.stringify(docs.more) === JSON.stringify(["Settings…", "Just me"]),
-    "a project not on GitHub: its row says nothing (never shared); its ⋯, Settings… and Just me, as every board's",
+    JSON.stringify(docs.icons) === JSON.stringify({ "Index the docs": null }) && JSON.stringify(docs.more) === JSON.stringify(["Project settings", "Just me"]),
+    "a project not on GitHub: its row says nothing (never shared); its ⋯, Project settings and Just me, as every board's",
     docs,
   );
   check(all.icons["Index the docs"] === null && typeof all.icons["Add checkout"] === "string", "on All projects, the same: only a GitHub project's rows say who sees them", all.icons);

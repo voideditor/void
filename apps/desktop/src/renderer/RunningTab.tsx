@@ -17,6 +17,7 @@ import { Tip } from "./Tip";
 import { commandPreview } from "./ToolCall";
 import { ago } from "./time";
 import { BotIcon, botColor } from "./ui/BotIcon";
+import { NameIn } from "./ui/NameIn";
 import { Caret } from "./ui/Caret";
 import { EmptyState } from "./ui/EmptyState";
 import { report } from "./ui/ErrorPopups";
@@ -119,7 +120,7 @@ function Card({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen
       <Tip label={entry.kindName}>
         <span className="running-kind">{entry.kind}</span>
       </Tip>
-      <span className="label">{entry.title}</span>
+      <NameIn id={entry.key} className="label" text={entry.title} />
       {entry.preview && <code className="list-detail running-preview">{entry.preview}</code>}
       {entry.detail && <span className="list-detail">{entry.detail}</span>}
       {entry.going ? <Stopwatch since={entry.since} className="list-time" /> : <span className="list-time">{ago(entry.ended ?? entry.since, true)}</span>}

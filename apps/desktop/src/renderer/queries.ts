@@ -112,7 +112,9 @@ export const readPr = (url: string, projectId: string | null) => void queryClien
  * never its spinner first; not waiting long for a slow read (it comes in after).
  */
 export function whenPrRead(url: string, projectId: string | null, open: () => void): void {
-  void Promise.race([queryClient.ensureQueryData(prQuery(url, projectId)).catch(() => {}), new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(open));
+  const query = prQuery(url, projectId);
+  if (queryClient.getQueryData(query.queryKey) !== undefined) return open();
+  void Promise.race([queryClient.ensureQueryData(query).catch(() => {}), new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(open));
 }
 
 /**
@@ -162,7 +164,7 @@ export const agentThreadQuery = (thread: Pick<AgentThread, "agent" | "id">) =>
  * own (its branch at the task's commit).
  */
 export const copiedStatus = (task: WorktreeStatus | undefined): WorktreeStatus | undefined =>
-  task && { added: task.added, removed: task.removed, total: { added: task.added, removed: task.removed }, merge: "none", pushed: false, pushes: [], prs: [], activeAt: task.activeAt, head: task.head, changedAt: task.changedAt };
+  task && { added: task.added, removed: task.removed, total: { added: task.added, removed: task.removed }, merge: "none", pushed: false, pushes: [], prs: [], activeAt: task.activeAt };
 
 export function useProjectStatus(projectId: string | null): Record<string, WorktreeStatus> | undefined {
   return useQuery({ ...statusQuery(projectId ?? ""), enabled: projectId !== null, refetchInterval: STATUS_EVERY, refetchOnWindowFocus: true }).data;
@@ -278,7 +280,7 @@ export const renameProject = (projectId: string, name: string) =>
 export const reorderProjects = (ids: string[]) =>
   save(() => api.reorder("project", null, ids), (s) => ({ ...s, projects: [...s.projects].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)) }));
 
-/** A recurring task taken out (its row's Stop repeating, as its × in the project's settings): gone at once, then saved. */
+/** A recurring task taken out (its row's Repeats › Never): gone at once, then saved. */
 export const removeRecurring = (id: string) => save(() => api.deleteRecurring(id), (s) => ({ ...s, recurring: s.recurring.filter((r) => r.id !== id) }));
 
 const started = ({ unassigned: _, todo: __, shelved: ___, doneAt: ____, canceledAt: _____, ...chat }: Thread): Thread => chat;

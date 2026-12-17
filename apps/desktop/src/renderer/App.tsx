@@ -3,23 +3,22 @@ import { ChevronRight, LoaderCircle } from "lucide-react";
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef, type Layout } from "react-resizable-panels";
-import { atWork } from "../shared/kanban";
 import type { AppState, ChatMode, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
-import { ImageViewer, useWindowDrops } from "./FileCards";
+import { ImageViewer, useImageViewerOpen, useWindowDrops } from "./FileCards";
 import { KeptBots } from "./BotPage";
+import { boardState } from "./Kanban";
 import { PanelToggles, useRowWidths } from "./rowLayout";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
 import { agentsAtWork, agentTabs, linesOf } from "./taskTabs";
 import { useConfirming } from "./ConfirmDialog";
 import { useConnectingGitHub } from "./ConnectGitHub";
 import { useIncognito } from "./incognito";
-import { boardState, Kanban, TaskFacts, type Scope } from "./Kanban";
+import { Kanban, TaskFacts, type Scope } from "./Kanban";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { NewChat } from "./NewChat";
 import { PopupBoundary } from "./popups";
-import { ShipButton, ShipTag, type PrPlace, type PrTab } from "./ShipButton";
 import { answer, editThread, renameProject, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus } from "./queries";
 import { RemoteTaskPage } from "./RemoteTask";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
@@ -61,7 +60,6 @@ export function App() {
 interface PageProps {
   shell: ShellModel;
   actions: ShellActions;
-  suggestion: ReactNode;
 }
 
 interface ChatProps {
@@ -95,19 +93,18 @@ function Shell({ state }: { state: AppState }) {
   useTeamsRead(state.cloud);
   // Files dropped anywhere on the window go to the box they're for (Attachments).
   useWindowDrops();
-  // Over the input box, the task's green button: what's done with its work (ShipButton).
-  const page = { shell, actions, suggestion: shipSuggestion(shell, actions) };
+  const page = { shell, actions };
   return (
     <>
       <Group orientation="horizontal" className={clsx("app", incognito && "incognito")} defaultLayout={sidebarLayout.defaultLayout} onLayoutChanged={sidebarLayout.onLayoutChanged}>
         <Panel id="sidebar" defaultSize="264px" minSize="200px" maxSize="480px" groupResizeBehavior="preserve-pixel-size">
-          <Sidebar state={state} shown={shell.here} thread={shell.thread ?? null} current={view.kind === "remote" ? view.taskId : (shell.taskRoot?.id ?? null)} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming?.kind ?? null} actions={actions} />
+          <Sidebar state={state} shown={shell.here} thread={shell.thread ?? null} current={view.kind === "remote" ? view.taskId : (shell.taskRoot?.id ?? null)} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
         </Panel>
         <Separator className="split-handle" />
         <Panel id="main" minSize="400px">
           <main className="main">
             <Page {...page} sideActions={sideActions} kept={kept} sideKept={sideKept} tabsKept={tabsKept} chatPane={chatPane} onChatPane={onChatPane} />
-            <KeptBots shell={shell} crumb={<Crumb shell={shell} />} back={null} />
+            <KeptBots shell={shell} crumb={<Crumb shell={shell} />} />
             {/* The chats kept drawn, out of the page but the shown one's, which ChatPlace puts in it; after it, so its box is in it first. */}
             <OpenAttachment.Provider value={actions.openAttachment}>
               <PopupBoundary.Provider value={popupBoundaryOf(shell, chatPane)}>
@@ -153,57 +150,13 @@ function BoardBox({ scope, box, shell, actions }: PageProps & ChatProps & { scop
     const { id } = scope.project;
     return <SetUp onSetUp={(how) => actions.setUpProject(id, how)} />;
   }
-  return <NewChat key={box.send?.id} shell={shell} box={box} actions={actions} suggestion={null} />;
-}
-
-/**
- * The shown task, for its green button: its place, and whether its turn's over (atWork: none of its chats, its agents' too,
- * at work or stopped on an approval). One that ended waiting on your words is over: your step pops up all the same.
- */
-function prPlaceOf({ atPlace, task, state }: ShellModel): PrPlace | null {
-  if (!atPlace || !task) return null;
-  const paths = [task.worktreePath, ...task.branches.map((b) => b.path)];
-  const chats = state.threads.filter((t) => t.worktreePath !== null && paths.includes(t.worktreePath) && !t.archivedAt);
-  const done = !atWork(chats, { replying: new Set(state.replying), requests: state.requests, subagents: state.subagents });
-  return { projectId: task.projectId, task: task.worktreePath, branches: task.branches, done };
-}
-
-/**
- * The tab shown, for its green button (ShipButton): the Swarm Manager's (the task's worktree, its changes and every agent's
- * branch's), or an agent's (its own worktree, its name as its tab says it); none for an agent with no worktree (the mode's
- * tag alone: ShipTag).
- */
-function prTabOf(shell: ShellModel, place: PrPlace | null): PrTab | null {
-  if (!place) return null;
-  const { shownAgent } = headerOf(shell);
-  if (!shownAgent) return { key: place.task, worktree: place.task, paths: [place.task, ...place.branches.map((b) => b.path)], task: place.task, agent: null, idle: place.done };
-  const worktree = shownAgent.branch?.path ?? shownAgent.chat.worktreePath;
-  if (!worktree) return null;
-  const { id } = shownAgent.chat;
-  const agents = shell.agentChats ?? [];
-  const idle = !shell.state.replying.includes(id) && !shell.state.requests.some((r) => r.threadId === id);
-  return { key: id, worktree, paths: [worktree], task: place.task, agent: `Agent ${agents.indexOf(shownAgent) + 1}`, idle };
-}
-
-/** A task not started yet (Backlog's), in a repository: its worktree's made as it's first written to. */
-const unstarted = ({ thread, state }: ShellModel): boolean => thread?.unassigned === true && state.projects.some((p) => p.id === thread.projectId && p.git);
-
-/**
- * The tab shown's green button, over the input box of a task in a repository (ShipButton), in its branches too; a tab with
- * no work of its own to ship (an agent's whose worktree isn't made yet, a task not started), the mode's tag on
- * its box all the same (ShipTag). Never over a board's box.
- */
-function shipSuggestion(shell: ShellModel, actions: ShellActions) {
-  const place = prPlaceOf(shell);
-  const tab = prTabOf(shell, place);
-  if (place && tab) return <ShipButton key={tab.key} projectId={place.projectId} tab={tab} ship={shell.state.ship} actions={actions} />;
-  return place || unstarted(shell) ? <ShipTag ship={shell.state.ship} /> : null;
+  return <NewChat key={box.send?.id} shell={shell} box={box} actions={actions} />;
 }
 
 /**
  * A page's crumbs, before its title (docs/design.md, Project › title): All projects, if it was opened from there (All
- * projects the last board shown), to it as it was left; then its project's name, to its board; a chevron after each. No
- * Back: they, ⌘← and ⌘W go back.
+ * projects the last board shown), to it as it was left; then its project's name, to its board; a chevron after each.
+ * ⌘← returns to the previous page.
  */
 function Crumb({ shell: { back, allBoard, setView, showBoard } }: { shell: ShellModel }) {
   return (
@@ -273,9 +226,10 @@ function ChatPage(props: PageProps & ChatProps) {
 
 /**
  * The chat and the column beside it, one row (its widths: useRowWidths); the side panel's button in its top right corner: in
- * the column's bar while it's shown, else in the chat's header. No board beside a chat: the board is its own page.
+ * the column's bar while it's shown, else in the chat's header. No board beside a chat: tasks are the sidebar's and the
+ * board page's (the user's call).
  */
-function ChatRow({ shell, actions, suggestion, sideActions, kept, sideKept, tabsKept, chatPane, onChatPane }: PageProps & ChatProps) {
+function ChatRow({ shell, actions, sideActions, kept, sideKept, tabsKept, chatPane, onChatPane }: PageProps & ChatProps) {
   const { thread, agentThread, sideShown } = shell;
   const toggles = <PanelToggles side={{ shown: sideShown, onToggle: shell.toggleSide }} />;
   const split = useGroupRef();
@@ -301,10 +255,10 @@ function ChatRow({ shell, actions, suggestion, sideActions, kept, sideKept, tabs
                 <TaskTabs shell={shell} actions={actions} />
                 {!sideShown && toggles}
               </header>
-              <ChatPlace box={(thread && kept.boxes.get(thread.id)) ?? null} />
+              <ChatPlace chats={kept} id={thread?.id} />
               {!thread && agentThread && (
                 <Suspense fallback={null}>
-                  <AgentThreadView key={agentKey(agentThread)} thread={agentThread} onRun={actions.runCommand} onOpenFile={actions.openFile} onContinue={actions.continueChat} suggestion={suggestion} />
+                  <AgentThreadView key={agentKey(agentThread)} thread={agentThread} onRun={actions.runCommand} onOpenFile={actions.openFile} onContinue={actions.continueChat} />
                 </Suspense>
               )}
             </Panel>
@@ -319,6 +273,8 @@ function ChatRow({ shell, actions, suggestion, sideActions, kept, sideKept, tabs
 function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel; toggles: ReactNode; actions: SideActions; kept: ReturnType<typeof useKeptChats>; tabs: KeptTabs }) {
   const asking = useConfirming();
   const connecting = useConnectingGitHub();
+  const viewingImage = useImageViewerOpen();
+  const projectSettingsOpen = shell.projectSettingsFor && shell.state.projects.some((p) => p.id === shell.projectSettingsFor);
   const { thread } = shell;
   // A side chat goes beside a chat with a worktree, once it's made (docs/design.md, A side chat).
   const canChat = !!thread && thread.worktreePath !== null && !thread.making;
@@ -332,11 +288,11 @@ function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel
             panes={shell.panes}
             toggles={toggles}
             at={columnOf(shell, actions)}
-            browserVisible={!shell.settingsOpen && !asking && !connecting}
+            browserVisible={!shell.settingsOpen && !projectSettingsOpen && !shell.inviting && !viewingImage && !asking && !connecting}
             chats={shell.sideChats}
-            canChat={canChat}
             coming={!!thread?.making && shell.state.projects.some((p) => p.id === thread.projectId && !!p.path)}
-            chat={(id) => <ChatPlace box={kept.boxes.get(id) ?? null} focus={false} />}
+            canChat={canChat}
+            chat={(id) => <ChatPlace chats={kept} id={id} focus={false} />}
             kept={(key) => <KeptPlace box={tabs.boxes.get(keptTabId(shell.sideKey, key)) ?? null} />}
           />
         </Suspense>
@@ -360,7 +316,7 @@ function headerOf({ thread, taskRoot, agentChats, agentThread, aiSettings }: She
  * The chat's tab, Swarm Manager over a chat of the app's, for its mode (switched under its input box: ModeSwitch).
  * Over a task, its agents' tabs, + for another.
  */
-function TaskTabs({ shell, actions }: Omit<PageProps, "suggestion">) {
+function TaskTabs({ shell, actions }: PageProps) {
   const { shownAgent, chat, foreign, mode } = headerOf(shell);
   // Each tab's branch's lines (its Changes tab's All), at its end.
   const statuses = useProjectStatus(shell.task?.projectId ?? null);
@@ -385,7 +341,7 @@ function TaskTabs({ shell, actions }: Omit<PageProps, "suggestion">) {
   );
 }
 
-function KeptThreads({ shell, actions, suggestion, kept }: PageProps & Pick<ChatProps, "kept">) {
+function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept">) {
   const { state, thread, aiSettings } = shell;
   // The same array while they're the same: its messages don't draw again for each change elsewhere.
   const requests = useMemo(() => {
@@ -401,7 +357,7 @@ function KeptThreads({ shell, actions, suggestion, kept }: PageProps & Pick<Chat
       return request();
     });
   return (
-    <KeptChats boxes={kept.boxes} kept={kept.kept}>
+    <KeptChats {...kept}>
       {(id) => {
         const chat = state.threads.find((t) => t.id === id);
         const shown = chat?.id === thread?.id;
@@ -426,7 +382,6 @@ function KeptThreads({ shell, actions, suggestion, kept }: PageProps & Pick<Chat
                 onModelChange={(model) => editThread(chat.id, () => api.setThreadModel(chat.id, model), (t) => ({ ...t, model }))}
                 onOpenSettings={actions.openApiKeys}
                 onModeChange={(mode) => editThread(chat.id, () => api.setThreadMode(chat.id, mode), (t) => ({ ...t, mode }))}
-                suggestion={shown ? suggestion : undefined}
                 restore={restoreOf(state, chat)}
               />
             </Suspense>

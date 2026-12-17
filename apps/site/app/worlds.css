@@ -47,6 +47,15 @@
   overflow: hidden;
 }
 
+/* Tint the rim with each planet's atmosphere and scale it down for the little gas giant in Orbits. */
+.pv-world-rim {
+  background: var(--air);
+}
+
+.pv-world-rim > .pv-world-face {
+  inset: min(1px, calc(var(--r) * 0.045));
+}
+
 .pv-world-face > i {
   position: absolute;
   top: 0;

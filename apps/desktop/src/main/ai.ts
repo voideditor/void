@@ -9,6 +9,7 @@ import type { AiSettings, ChatMode, ChatRole, ConnectMethod, Effort, Message, Mo
 import { modelChoices, NAMING, systemPrompt, type ToolContext } from "./agent";
 import { apiChunks, historyOf, howItEnded, nativeTools, NO_NATIVE, steerIn, type Produced } from "./agent/loop";
 import { promptContext } from "./agent/promptContext";
+import { gate } from "./agent/shipping";
 import { teamPrompt } from "./agent/team";
 import { providerOf, track, trackReply } from "./analytics";
 import { isBackgroundChat, onBusy } from "./backgroundChats";
@@ -171,17 +172,19 @@ async function modelFor(thread: Thread) {
 
 const languageModel = (option: ModelOption, effort: Effort | null, fast: boolean) => app().providers.languageModel(option, effort, fast, mockAi ? mockModel : undefined);
 
-/** The default model's short answer, told by `system`, within `ms`: a coding agent's in a turn of its own with no tools, not kept. */
-async function quickAsk(system: string, prompt: string, ms: number): Promise<string | null> {
+/** A short answer in a fresh turn without tools. For a task, never fall back to another provider if its model is gone. */
+export async function quickAsk(system: string, prompt: string, ms: number, task?: Pick<Thread, "model">): Promise<string | null> {
+  if (task && mockAi) return null;
   const { model: id, models, efforts } = await settings();
-  const option = models.find((m) => m.id === id);
+  const option = models.find((m) => m.id === (task?.model ?? id));
   if (!option) return null;
   const signal = AbortSignal.timeout(ms);
   const via = await app().providers.agentFor(option);
   // Its usual speed: fast mode's for the user's chats.
   if (via) return (await agentAnswer(via, { system, prompt, signal })).trim() || null;
   const { streamText } = await import("ai");
-  return (await streamText({ model: await languageModel(option, efforts[option.id] ?? null, false), system, prompt, abortSignal: signal }).text).trim() || null;
+  const bounds = task ? { maxOutputTokens: 1200, maxRetries: 0 } : {};
+  return (await streamText({ model: await languageModel(option, efforts[option.id] ?? null, false), system, prompt, abortSignal: signal, ...bounds }).text).trim() || null;
 }
 
 /** A short name for a task by what it asks: the default model's; null with none, or no answer in time. */
@@ -319,14 +322,28 @@ export async function reply(id: string): Promise<void> {
 /** A project's environment variables, which its agents' commands get: a preview's server's too, started again from its link. */
 export const projectEnv = async (projectId: string | null | undefined): Promise<Record<string, string>> => (projectId ? app().envVars.values(projectId) : {});
 
+/** Reviews and their background helpers wait in the task chat. The review transcript has no input. */
+async function requestDestination(thread: Thread) {
+  const { store } = app();
+  const window = appWindow();
+  const owner = (thread.role === "background" && thread.parentId && (await store.thread(thread.parentId))) || thread;
+  const shownIn = owner.reviewFor ? await store.need(owner.reviewFor) : owner;
+  const notify = (what: string) => notifyWaiting(window, shownIn.id, shownIn.title, owner.reviewFor ? `${owner.title} · ${what}` : what);
+  return { requestTarget: { threadId: shownIn.id, ...(owner.reviewFor && { reviewer: owner.title }) }, notify };
+}
+
+/** A provider may reuse a tool call id across simultaneous reviews in the same task. */
+function requestAddress(ctx: ToolContext, toolCallId: string) {
+  return { ...ctx.requestTarget, id: ctx.requestTarget.reviewer ? `${ctx.threadId}:${toolCallId}` : toolCallId };
+}
+
 /** Asks the user to allow a tool call (offering "always", for a plugin's), unless asking's off. */
 const approval =
   (ctx: ToolContext, always: boolean) =>
   (toolCallId: string, tool: string, summary: string): Promise<boolean | "always"> => {
     if (autoApprove) return Promise.resolve(true);
     ctx.notify(`${requestLabel({ kind: "approval", tool })}: ${summary}`);
-    // A background agent's: asked in its parent's chat, as a background agent's call (no window shows its own).
-    return requestApproval({ id: toolCallId, threadId: (ctx.background && ctx.parent) || ctx.threadId, tool, summary, ...(always && { always }) }, ctx.signal, app().onChange);
+    return requestApproval({ ...requestAddress(ctx, toolCallId), tool, summary, ...(always && { always }) }, ctx.signal, app().onChange);
   };
 
 /** A reply being made: its chat as it began, its model, its tools' context, how it's going, and what makes its chunks. */
@@ -337,20 +354,20 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   const { option, effort, fast, mode, ...listed } = await modelFor(thread);
   if (!option) throw new Error(PROVIDER_WANTED.toReply);
   const via = await providers.agentFor(option);
-  const window = appWindow();
   const { id, projectId } = thread;
   const { signal } = entry.controller;
-  // A background agent's waits on the user in its parent's chat, which a notification opens.
-  const shownIn = (thread.role === "background" && thread.parentId && (await store.thread(thread.parentId))) || thread;
-  const notify = (what: string) => notifyWaiting(window, shownIn.id, shownIn.title, what);
+  const { requestTarget, notify } = await requestDestination(thread);
   const ctx: ToolContext = {
     threadId: id,
+    requestTarget,
     model: via ? agentOnly(option) : await providerModel(option, effort, fast),
     signal,
-    approve: async (toolCallId, tool, summary) => (await approval(ctx, false)(toolCallId, tool, summary)) !== false,
+    // A command shipping a task's work, held to the user's GitHub instructions first (agent/shipping.ts gate): refused, or
+    // run unasked once they've said yes to its step on its card.
+    approve: async (toolCallId, tool, summary) => (await gate(ctx, tool, summary)) === "pass" || (await approval(ctx, false)(toolCallId, tool, summary)) !== false,
     ask: (toolCallId, request) => {
       notify(requestLabel(request));
-      return ask({ id: toolCallId, threadId: shownIn.id, ...request }, signal, onChange);
+      return ask({ ...requestAddress(ctx, toolCallId), ...request }, signal, onChange);
     },
     native: via ? NO_NATIVE : await nativeTools(option, mockAi),
     plugins: {},

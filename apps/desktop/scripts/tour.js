@@ -354,7 +354,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await sleep(300);
     await shot("kanban-reviewer");
     await page.click('.kanban .composer button[aria-label="Makes"]');
-    await page.locator("[role=option]", { hasText: "Task" }).click();
+    await page.locator("[role=option]", { hasText: "Swarm" }).click();
     // Emptied, it's one line again (its arrows don't fold it while it's more than a line).
     await page.fill(".kanban .composer textarea", "");
   }

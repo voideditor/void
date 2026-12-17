@@ -140,8 +140,8 @@ const byId = (id) => saved().find((t) => t.id === id);
       return [h.querySelector(".label")?.textContent, icon?.dataset.state, icon && getComputedStyle(icon).color];
     }),
   );
-  const GROUPS = { Done: "done", "In progress": "in_progress", Todo: "todo", Backlog: "backlog", Recurring: "recurring", Archived: "archived", Bots: "bots" };
-  // Light or dark: every heading's but Done's the one shade, --muted (Backlog's and Archived's, Bots' too); Done the check,
+  const GROUPS = { Done: "done", "In progress": "in_progress", Todo: "todo", Backlog: "backlog", Recurring: "recurring", Canceled: "canceled", Bots: "bots" };
+  // Light or dark: every heading's but Done's the one shade, --muted (Backlog's and Canceled's, Bots' too); Done the check,
   // --added (green). A row's dot: one asking you
   // --busy (orange), one new to you --unread (blue), one at work the void's static on --faint.
   const COLOR = {
@@ -150,7 +150,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     bots: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     recurring: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     backlog: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
-    archived: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
+    canceled: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     done: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
     asking: ["rgb(234, 122, 12)", "rgb(245, 154, 60)"],
     new: ["rgb(9, 105, 218)", "rgb(68, 147, 248)"],
@@ -168,7 +168,7 @@ const byId = (id) => saved().find((t) => t.id === id);
       statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)) &&
       rowIcons.every(([state, color]) => COLOR[state]?.includes(color)) &&
       sameAsHeading,
-    "45. The board's groups and Bots, each its icon in its color, top to bottom: Done, In progress, Todo, Backlog, Recurring, Archived, Bots; no row with an icon, only its dot in its color (asking you orange, new to you blue)",
+    "45. The board's groups and Bots, each its icon in its color, top to bottom: Done, In progress, Todo, Backlog, Recurring, Canceled, Bots; no row with an icon, only its dot in its color (asking you orange, new to you blue)",
     { statuses, rowIcons, sameAsHeading },
   );
   // A row with none: its priority's menu from its right-click menu's Priority.
@@ -253,7 +253,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     ts: await page.locator('.kanban .composer-props button[aria-label="Title"]').count(),
     pills: await page.locator(".kanban .composer-props .pill .pill-label").allInnerTexts(),
   });
-  check(!!box && box.titles === 1 && box.placeholder === "Title" && box.ts === 0 && same(box.pills.map((p) => p.trim()), ["No priority", "You", "Task"]), "11. The task box, ⇧↩: a title (“Title”), a description, a priority, You, and what it makes (Run)", box);
+  check(!!box && box.titles === 1 && box.placeholder === "Title" && box.ts === 0 && same(box.pills.map((p) => p.trim()), ["No priority", "You", "Swarm"]), "11. The task box, ⇧↩: a title (“Title”), a description, a priority, You, and what it makes (Run)", box);
   const arrow = await page.evaluate(() => {
     const first = document.querySelector(".kanban .composer-footer .composer-options")?.firstElementChild;
     return { arrow: first?.classList.contains("composer-more") ?? false, open: first?.querySelector("svg")?.getAttribute("class") ?? null };
@@ -356,8 +356,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     { keptFocus, ...openedEmpty, lineIn, stayedOut, keptByName, foldedEmpty, closedWords, openWords },
   );
   check(
-    makes === "Task" && arrow.makesClosed === 0 && same(kinds, [["Task", "↩"], ["Backlog", "⌘↩"], ["Review bot", null], ["Recurring", null]]),
-    "13. What it makes, in the box opened out (not under it; Task till then): Task, Backlog, Review bot, Recurring, on every board; its menu shows their keys: ↩, ⌘↩",
+    makes === "Swarm" && arrow.makesClosed === 0 && same(kinds, [["Swarm", "↩"], ["Backlog", "⌘↩"], ["Review bot", null], ["Recurring", null]]),
+    "13. What it makes, in the box opened out (not under it; Swarm till then): Swarm, Backlog, Review bot, Recurring, on every board; its menu shows their keys: ↩, ⌘↩",
     { makes, makesClosed: arrow.makesClosed, kinds },
   );
   check(

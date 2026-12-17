@@ -248,8 +248,8 @@ function RenameRow({ children, ...trigger }: ComponentProps<"div">) {
 
 /** How many of a project's tasks show at a time; See more shows as many again. */
 const PAGE = 10;
-/** In progress first; then the board's other groups as it orders them, Done (folded there) last; archived tasks not at all. */
-const ORDER: readonly GroupId[] = ["in_progress", ...GROUPS.map(([id]) => id).filter((id) => id !== "in_progress" && !FOLDED.includes(id)), "done"];
+/** In progress first; then the board's other groups as it orders them, Done and Canceled (folded there) last; archived tasks not at all. */
+const ORDER: readonly GroupId[] = ["in_progress", ...GROUPS.map(([id]) => id).filter((id) => id !== "in_progress" && !FOLDED.includes(id)), "done", "canceled"];
 const NO_STATUSES: Statuses = {};
 
 /**
@@ -292,6 +292,7 @@ function ProjectTasks({ state, project, thread, current, actions }: { state: App
             if (title) renameThread(row.key, title);
           }}
           onOpen={() => openRow(row, actions)}
+          onRename={() => setRenaming(row.key)}
         />
       ))}
       {rows.length > pages * PAGE && <Row icon={<span className="row-mark" />} label="See more" className="see-more" onClick={() => setPages(pages + 1)} />}
@@ -311,8 +312,12 @@ function menuIn(row: TaskRowData, board: () => void, context: MenuContext): Menu
   return [edit, "separator", ...readOf(row, context), rename, "separator", ...awayOf(row, context)];
 }
 
-/** A task in its project's list: its dot or its group's icon, its title, its ⋯ while it's pointed at (and on a right-click). */
-function TaskItem({ row, selected, menu, renaming, onRenamed, onOpen }: { row: TaskRowData; selected: boolean; menu: MenuEntry[] | null; renaming: boolean; onRenamed: (title: string | null) => void; onOpen: () => void }) {
+/**
+ * A task in its project's list: its dot or its group's icon, its title, its ⋯ while it's pointed at (and on a right-click);
+ * double-clicked, renamed in place, as its ⋯'s Rename does (a teammate's, with no menu, not: it's theirs).
+ */
+function TaskItem(props: { row: TaskRowData; selected: boolean; menu: MenuEntry[] | null; renaming: boolean; onRenamed: (title: string | null) => void; onOpen: () => void; onRename: () => void }) {
+  const { row, selected, menu, renaming, onRenamed, onOpen, onRename } = props;
   const mark = <span className="row-mark">{row.group === "in_progress" ? <ActivityDot activity={activityOf(row)} /> : <StateIcon state={row.group} />}</span>;
   if (renaming) {
     return (
@@ -322,7 +327,9 @@ function TaskItem({ row, selected, menu, renaming, onRenamed, onOpen }: { row: T
       </RenameRow>
     );
   }
-  const item = <Row icon={mark} label={row.title} selected={selected} onClick={onOpen} buttons={menu && <MoreMenu entries={menu} />} data-title={row.title} data-group={row.group} />;
+  const item = (
+    <Row icon={mark} label={row.title} selected={selected} onClick={onOpen} {...(menu && { onDoubleClick: onRename })} buttons={menu && <MoreMenu entries={menu} />} data-title={row.title} data-group={row.group} />
+  );
   return menu ? <RightClickMenu entries={menu}>{item}</RightClickMenu> : item;
 }
 

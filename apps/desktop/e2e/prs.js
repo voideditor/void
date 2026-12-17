@@ -389,11 +389,11 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
    * What the task's row on the Kanban shows it needs next, once it's `kind`: from the Kanban; then the task again, its pull
    * request's files shown beside it as they were.
    */
-  /** The task's row on the board: See history, the open pull request's icon (the next step's the pill's, in the task). */
+  /** The task's row on the board: its history (its name See history, its icon alone), the open pull request's icon (the next step's the pill's, in the task). */
   const rowAction = async () => {
     await showKanban();
     await feature.locator(".row-pr").waitFor({ timeout: 10000 }).catch(() => {});
-    const got = await feature.locator(".row-pr").evaluate((b) => `${b.querySelector(".label")?.textContent} ${b.querySelector(".pr-icon")?.classList.contains("open") ? "open" : "?"}`).catch(() => null);
+    const got = await feature.locator(".row-pr").evaluate((b) => `${b.getAttribute("aria-label")} ${b.querySelector(".pr-icon")?.classList.contains("open") ? "open" : "?"}`).catch(() => null);
     await feature.click();
     await page.locator(".pr-title").waitFor({ timeout: 10000 });
     if ((await page.locator(".pr-tab[data-state=active]", { hasText: "Files changed" }).count()) === 0) await page.locator(".pr-tab", { hasText: "Files changed" }).click();

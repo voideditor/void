@@ -529,9 +529,8 @@ cell. A task not started (Backlog, Todo) has Run right after its title while it'
 "Run"; no room kept for it else), which starts it: it goes to In progress (one started before and moved back, to In
 progress again, as it was). Nothing else after its title (no tags: no pull request's number, no "Every day"), but on
 every project's board its project's name, plain (`--text-sm`, `--faint`), at its title column's right end so every row's
-line up there (such a title keeps to its own column). Then, as far right as the rest lets them, its history (92, from its left edge), once it has
-one: See history, a row button with its words (`--text-sm`, `--muted`, pointed at or not: nothing darkens), its newest's
-icon (after a push, lucide's `History`, a clock's, not the green button's `ArrowUp`, which would read as a button that
+line up there (such a title keeps to its own column). Then, as far right as the rest lets them, its history (24, a row button), once it has
+one: its newest's icon alone, no words (its name and tooltip "See history"; pointed at, the row button's `--selected`) (after a push, lucide's `History`, a clock's, not the green button's `ArrowUp`, which would read as a button that
 pushes; a pull request's in its color, `PullRequestIcon`: open `--pr-open`, merged `--pr-merged`, closed `--pr-closed`, draft
 `--muted`). It opens a menu, lined up with its right edge, of every pull request of its branches and, while they have
 none, every push of theirs from this computer (their remote branch's log: "Pushed", `ArrowUp` before it, opening its Changes beside
@@ -566,16 +565,16 @@ group, `--selected` behind them; dragging one of them takes them all, as one: th
 list till it's let go (so only the rest make way, none of them for each other), and land with it, in their order; its
 copy is its row alone, with how many go (a Count where its title's in from). Esc, or a click elsewhere on the board, lets
 them go. A click with neither opens the task; right-clicking it, or its ⋯, gives its menu: Priority (its menu, as the
-icon's), Status (any to any, as Linear's, its keys 0 to 4: Backlog, Todo, In progress, Done, Archived; no Archived on
-one that can't be archived, a chat on its project's own folder, rather than one there and dimmed), Repeats (its schedule,
+icon's), Status (any to any, as Linear's, its keys 0 to 4: Backlog, Todo, In progress, Done, Canceled; archiving isn't a status:
+its Archive is in its menu's last part), Repeats (its schedule,
 Schedule), Mark as unread (U; one with something finished to read: its agents' last finish new to you again, its blue dot
 back, every chat of its as if never shown; while it's unread, Mark as read; none on one with nothing finished yet), Merge
 branches (while its agents' branches have work it hasn't), Open in (the editors installed, then Finder, each by its number's key, 1, 2… in order, Finder's after the editors'; never the
 system's default app), Copy worktree name, then Rename (its name typed in place), then Archive, Delete…; a chat's with no
-worktree: Priority, Status, Repeats, Mark as unread, Rename, Delete…. Start makes a backlog task a task of its own, in a new worktree
+worktree: Priority, Status, Repeats, Mark as unread, Rename, Archive (its chat closed), Delete…. Start makes a backlog task a task of its own, in a new worktree
 (in a repository), and its agent starts on it; it's never put in another task's swarm.
 
-A task goes on as long as it's written to. Written to once it's Done, it's not Done any more (back in In progress).
+A task goes on as long as it's written to. Written to once it's Done (or Canceled), it's not Done any more (back in In progress).
 Its pull request merged (its swarm's turn over, as its green button's Merge ends; or written to after one merged by hand),
 it goes on at once on a branch of its own off the default branch's newest as origin has it now (0 changes, the repository
 as it is) (its name and
@@ -588,7 +587,7 @@ request has only what's new (GitHub takes no more commits on a merged one); its 
 The board's states, each one icon, in one place (stateIcons.tsx), drawn the same wherever it's shown: on its group's
 heading, on each row under it, and by its name in a Status menu; 14, in its color. Done's `CircleCheck` (`--added`); In
 progress's ring (`Circle`, `--muted`) with a dot in it; Todo's `Circle` (`--muted`); Backlog's `CircleDashed` (`--muted`);
-Recurring's cycle (`RotateCw`, `--muted`) with a dot in it; Archived's `Archive` (`--muted`): every one but Done's in one shade,
+Recurring's cycle (`RotateCw`, `--muted`) with a dot in it; Canceled's `CircleX` (a ring with an x in it, Linear's; `--muted`): every one but Done's in one shade,
 so no heading looks brighter than another; Bots' robot, our own (one
 soft rounded head, a short antenna with a dot on it, two upright eyes, round caps and joins, lucide's weight, drawn as
 Claude's icons are), `--muted`. The dot (`--dot`, 6, round, inside its ring) says what a task's agents are doing: at work,
@@ -931,13 +930,14 @@ last change, as it's left, and as it closes; no Save button.
   (`ChevronRight` 14 in --muted, a row button's box and hover, that box 4 from the name's words so it never touches them, the
   chevron 14 from them; pointing down while it's open),
   which opens it out: its tasks under it, one flat list, all of In progress first, then the rest by their group as the
-  board orders them, Done (folded there) last; no archived ones (its board has them); each a sidebar row, its title, before it in a row icon's
+  board orders them, Done and Canceled (folded there) last; no archived ones (Settings has them); each a sidebar row, its title, before it in a row icon's
   place (20 with its room, so every title starts at one edge) its dot while it's In progress (Board, a row's dot: none,
   nothing) or else its group's icon; its ⋯ while it's pointed at (on a right-click too), short: first Edit in project
   board (`ArrowUpRight` before it, E): its board, the task's row there scrolled to and flashing, as a moved row does (its
   group opened if it was folded, let through the board's filter); then Mark as unread (as on its board), Rename, Archive
   (wherever it can be archived) and Delete…; a teammate's, none; nothing that only its board shows (Priority, Status,
-  Repeats). Clicked, its task's page. Ten at a time, See more (in --muted, where a title starts) for ten more; open with none,
+  Repeats). Clicked, its task's page; double-clicked, its name in place to type over, as Rename (Enter keeps it; a teammate's,
+  with no ⋯, not). Ten at a time, See more (in --muted, where a title starts) for ten more; open with none,
   No tasks there. The task shown is marked (--selected) in its project's list while that's open, the project's row then
   not (it is while it's closed, and while the task shown is an archived one, not listed), and the list goes as far as it and is scrolled to show it, as it's shown from anywhere.
   A task opened from a board opens its project out here if it's closed (as its arrow would), so it's shown there, marked,
@@ -961,20 +961,20 @@ last change, as it's left, and as it closes; no Save button.
   (500) and its count (`--faint`); its rows' titles start where its name does; each group's icon its State icon, the
   same on its rows. Its groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those
   marked done (its Status; In progress takes one back, and so does writing to it); In progress, every started task, its
-  icon's dot saying what its agents are doing, its history a button (See history: its pushes and pull requests); Todo, those moved there;
+  icon's dot saying what its agents are doing, its history a button (its newest's icon alone, "See history" its tooltip: its pushes and pull requests); Todo, those moved there;
   Backlog, those not started, and those moved back there. A row's Status (a submenu under its Priority) is the same on
-  every task's menu, archived and recurring ones' too, as Linear's, its keys by them: 0 Backlog, 1 Todo, 2 In progress,
-  3 Done, 4 Archived, each with its group's icon, the one it's in picked out (a recurring one in Recurring, In progress).
+  every task's menu, recurring ones' too, as Linear's, its keys by them: 0 Backlog, 1 Todo, 2 In progress, 3 Done,
+  4 Canceled, each with its group's icon, the one it's in picked out (a recurring one in Recurring, In progress).
   Any task goes to any of them: one started, moved to Backlog or Todo, is shelved there (`shelved`: its worktree, chats
   and work kept as they are; Run there, In progress, or writing to it, and it's in progress as it was); one not started,
-  moved to In progress, starts as Run starts it; one archived is brought back first (its worktree, or its own chat);
-  Archived archives it as its Archive does (its worktree, the app's; or its own chat closed, one in no worktree or in no
-  repository; one in a worktree the app didn't make can't be, so it's off there). Then those out of that line:
-  Recurring, the tasks asked again on a schedule (in progress: one moved to Done, Backlog or Todo shows there till it's
-  next asked, and comes back); Archived, the archived tasks (their worktrees archived, or their chats closed): one clicked opens, only
-  to read, a bar in its input box's place (its icon, Archived, and Restore, its task's worktree back, or its own
-  chat), its menu its Status, Restore and Delete…; then Bots. Done and Archived are folded at first. A task moves on its own only from Backlog (or Todo) to In progress, as
-  it's started; Done is only ever yours to mark. Its state as it's worked out and shared with the team (`TaskStatus`:
+  moved to In progress, starts as Run starts it; Done and Canceled mark it so (`doneAt`, `canceledAt`: its worktree and
+  work kept; writing to it, it's in progress again). Then those out of that line: Recurring, the tasks asked again on a
+  schedule (in progress: one moved to Done, Canceled, Backlog or Todo shows there till it's next asked, and comes back);
+  Canceled, those marked so (Linear's: closed, not done); then Bots. Done and Canceled are folded at first. An archived
+  task (its menu's Archive: its worktree archived, the app's, or its own chat closed) isn't on the board, nor in the
+  sidebar: Settings has them, to restore or delete (Archived worktrees, Closed chats); one shown (from a link) opens only to
+  read, a bar in its input box's place (its icon, Archived, and Restore, its task's worktree back, or its own chat). A task moves on its own only from Backlog (or Todo) to In progress, as
+  it's started; Done and Canceled are only ever yours to mark. Its state as it's worked out and shared with the team (`TaskStatus`:
   working, needs you, ready, in PR, backlog, done) stays the same; Todo, Done and shelved are this computer's. A recurring task is a task as any other (its row a task's: its
   priority, dragged into order, opened, its whole menu), asked its words again in its chat on its schedule, in
   Recurring; its menu's Repeats, after its Status, is its schedule (Schedule: Never, Hourly, Daily, Weekly, then its
@@ -992,7 +992,7 @@ last change, as it's left, and as it closes; no Save button.
   (their Avatar), where a task's are; clicked, its page (A bot). No column names, no
   tabs; the column
   beside it doesn't show. Under the column, kept at the bottom, the task box, as wide as it and as far in (each at least 28 from
-  the board's sides, `--kanban-inset`; `--text-md`): one line at first, "↩ to run, ⌘↩ adds to backlog" while Task's picked ("Enter", "Ctrl+Enter" off a Mac; Backlog or Recurring picked, "⌘↩ adds to backlog" alone; a review bot's, "Check each PR for…"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
+  the board's sides, `--kanban-inset`; `--text-md`): one line at first, "↩ to run, ⌘↩ adds to backlog" while Swarm's picked ("Enter", "Ctrl+Enter" off a Mac; Backlog or Recurring picked, "⌘↩ adds to backlog" alone; a review bot's, "Check each PR for…"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
   restart too; another board shows its own as it is, at once, never easing open. It's opened out, everything shown, while what's typed is more than a line (⇧↩ adds
   one; folded with nothing typed, ⇧↩ opens it putting no line in; opened out, it's a new line, as anywhere; opened out
   and fully empty, no name either, ⌫ folds it) or once its arrows open it (`Maximize2`, two at an angle, at the bottom left under it, in `--text` as the pills beside them are; its tooltip "Expand ⇧↩"; clicked, the cursor stays in the description); nothing else opens or folds it. Opening, it grows up into place, nothing in it jumping (one grid either
@@ -1003,7 +1003,7 @@ last change, as it's left, and as it closes; no Save button.
   where it shows (its row, its page's title: left to right, 25ms a letter, 0.8s at most; none where motion's turned down);
   one typed is kept, as is one renamed since), the description a few lines at least, and along
   its bottom: its Priority (a pill, "No priority" and its icon till one's picked, as every priority's; then its icon and name) and who's making it (You, your Avatar; only
-  to read), then at its right end, right by Send, what it makes (Makes: Task, `Play`, at first; Backlog,
+  to read), then at its right end, right by Send, what it makes (Makes: Swarm, `Play`, at first; Backlog,
   `CircleDashed`; Review bot, Bots' robot (`BotIcon`, as its group's): a bot of its project's that reviews every commit in its tasks, the title
   its name (blank, its first line), the description what it checks, in its board's Bots once it's made; Recurring,
   `RotateCw` (as its group's), with its schedule before it (a pill saying it, "Every day at 3:42 PM", at first every day
@@ -1014,10 +1014,10 @@ last change, as it's left, and as it closes; no Save button.
   Linear's: 0 none, 1 urgent to 4 low). Once out it stays out as it's typed in (a second line taken back too): its arrows, turned in
   (`Minimize2`), fold it, but not while it's more than a line (they're off then), as ⌫ does in it fully empty (no name
   either); sending folds it, its title, priority and what it makes cleared. Under the box: its arrows, its Worktree picker (in a repository; its project's on All projects), then the model and permissions; nothing says what
-  it makes (Task, till it's opened out). Every board has the same box, every choice in it (where one can't be made, sending says why:
-  a review bot or a recurring task is a project's). Enter makes it as picked: Task starts a task and opens it; Backlog adds it
+  it makes (Swarm, till it's opened out). Every board has the same box, every choice in it (where one can't be made, sending says why:
+  a review bot or a recurring task is a project's). Enter makes it as picked: Swarm starts a task (its swarm) and opens it; Backlog adds it
   to the board's Backlog (⌘Enter does, whatever's picked); a review bot opens its page once it's made (A bot); a
-  recurring task opens its task, as Task does. A recurring
+  recurring task opens its task, as Swarm does. A recurring
   task is made now, as a task started, then again on its schedule while the app's open (one missed while it was
   closed, once, within a minute of it opening). ⌘W on a task's page closes the tab in front as its × does (an agent's, a
   reviewer's: asking first, its dialog as the ×'s); on one with no × (the Swarm Manager's), it goes back, as ⌘← does.

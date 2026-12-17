@@ -1,11 +1,11 @@
-import { Archive, Circle, CircleCheck, CircleDashed, createLucideIcon, RotateCw, type LucideIcon } from "lucide-react";
+import { Circle, CircleCheck, CircleDashed, CircleX, createLucideIcon, RotateCw, type LucideIcon } from "lucide-react";
 
 /**
  * The board's states, each one icon, drawn the same wherever it's shown: on its group's heading and by its name in a Status
  * menu, never on a row (a row has its dot, ActivityDot; docs/design.md, State icon). Lucide's at 14, Bots' our own, each in
  * its color (styles.css). In progress's and Recurring's are a ring with a dot in it, --muted.
  */
-export type BoardState = "done" | "in_progress" | "todo" | "backlog" | "recurring" | "archived" | "bots";
+export type BoardState = "done" | "in_progress" | "todo" | "backlog" | "recurring" | "canceled" | "bots";
 
 /** What a task's agents are doing, by its row's dot: at work (the void's static), asking you, or done since you last looked. */
 export type Activity = "running" | "asking" | "new";
@@ -22,7 +22,7 @@ export const BotIcon = createLucideIcon("Bot", [
   ["path", { d: "M9.25 13.25v1.5M14.75 13.25v1.5", key: "eyes" }],
 ]);
 
-const NAMES: Record<BoardState, string> = { done: "Done", in_progress: "In progress", todo: "Todo", backlog: "Backlog", recurring: "Recurring", archived: "Archived", bots: "Bots" };
+const NAMES: Record<BoardState, string> = { done: "Done", in_progress: "In progress", todo: "Todo", backlog: "Backlog", recurring: "Recurring", canceled: "Canceled", bots: "Bots" };
 const ACTIVITY: Record<Activity, string> = { running: "Running", asking: "Needs feedback", new: "New" };
 
 const ICONS: Record<BoardState, LucideIcon> = {
@@ -31,7 +31,8 @@ const ICONS: Record<BoardState, LucideIcon> = {
   todo: Circle,
   backlog: CircleDashed,
   recurring: RotateCw,
-  archived: Archive,
+  // Linear's: a ring with an x in it.
+  canceled: CircleX,
   bots: BotIcon,
 };
 /** Those with a dot in them: In progress's ring, Recurring's cycle. */

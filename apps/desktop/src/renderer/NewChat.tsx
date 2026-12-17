@@ -30,7 +30,7 @@ const NEW_WORKTREE = "__new_worktree__";
 type Kind = "run" | "backlog" | "reviewer" | "recurring";
 // Each its tooltip in Makes' menu: what it makes.
 const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
-  run: { label: "Task", icon: <Play size={14} />, tip: "Adds to In progress" },
+  run: { label: "Swarm", icon: <Play size={14} />, tip: "Adds to In progress" },
   backlog: { label: "Backlog", icon: <CircleDashed size={14} />, tip: "Queues for later" },
   reviewer: { label: "Review bot", icon: <BotIcon size={14} />, tip: "Reviews new PRs" },
   recurring: { label: "Recurring", icon: <RotateCw size={14} />, tip: "Runs on a schedule" },
@@ -38,7 +38,7 @@ const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
 /** What ⌘↩ does, at the end of the box's placeholder (Ctrl+Enter off a Mac). */
 const TO_BACKLOG = `${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to backlog`;
-/** The box's placeholder, as what's picked has ↩ do: a Task, ↩ runs it (Enter off a Mac); a Review bot, what to ask of it. */
+/** The box's placeholder, as what's picked has ↩ do: a Swarm, ↩ runs it (Enter off a Mac); a Review bot, what to ask of it. */
 const HINT: Record<Kind, string> = {
   run: `${platform === "darwin" ? "↩" : "Enter"} to run, ${TO_BACKLOG}`,
   backlog: TO_BACKLOG,

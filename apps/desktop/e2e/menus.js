@@ -234,7 +234,11 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   check(kept.buttons === "visible" && kept.background === kept.hover, "while it's open, the row keeps its ⋯ and hover look", kept);
   await shot("worktree-menu");
   await closeMenu();
-  check(same(await rightClickMenu(task("Jot it down")), ["Priority", "Status", "Repeats", "Rename R", "Delete… D"]), "a chat with no worktree has no folder to open, nor worktree to copy or archive: Priority, Status, Repeats, Rename, Delete…", await entries());
+  check(
+    same(await rightClickMenu(task("Jot it down")), ["Priority", "Status", "Repeats", "Rename R", "Archive A", "Delete… D"]),
+    "a chat with no worktree has no folder to open, nor worktree to copy: Priority, Status, Repeats, Rename, Archive (its chat closed), Delete…",
+    await entries(),
+  );
   check((await menu.locator(".menu-separator").count()) === 2, "with a line under Priority and above Delete…");
   await closeMenu();
   check((await task("Spare parts").count()) === 0, "a worktree whose chats are all closed is no task: it has no row");

@@ -238,6 +238,7 @@ async function start(threadId: string) {
     delete t.unassigned;
     delete t.todo;
     delete t.doneAt;
+    delete t.canceledAt;
   });
   // Its agents, made while it waited, go with it: each on a branch of its own off its worktree, as its + makes them now.
   await makingAgents(async () => {

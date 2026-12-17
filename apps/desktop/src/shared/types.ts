@@ -275,6 +275,11 @@ export interface Thread {
   shelved?: true;
   /** When it was marked done (the Kanban's Done): only ever yours to mark; written to again, it's not done any more. */
   doneAt?: number;
+  /**
+   * When it was marked canceled (the Kanban's Canceled, Linear's: closed, not done): only ever yours to mark; written to
+   * again, it's in progress again, as a done one is.
+   */
+  canceledAt?: number;
   /** When its agent last finished a reply: a task's newer than when it was last seen has its row's blue dot. */
   finishedAt?: number;
   /** When it was last shown (any chat of its task's, on this computer): its task's agents finishing after that are new to you. */

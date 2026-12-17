@@ -591,14 +591,14 @@
  * a row button under its heading's icon (its center 35 in: the heading's inset, caret and gap, then half the icon), its dot
  * in it. Its title where its heading's name is (--title-in), taking the
  * room, and the room of every cell after it with nothing in it, up to the first with something (only what shows cuts it
- * short). Then, as far right as the rest lets them: its history (92, See history from its left edge, its newest's icon), its
+ * short). Then, as far right as the rest lets them: its history (24, a row button: its newest's icon alone), its
  * lines (56, +N −M at its right end), its priority (24), who sees it (14: the team, or just them), who made it (20, their
  * face), and when it last changed (32), 12 in from the row's end; pointed at, its ⋯ over that (its menu from its right edge).
  */
 .list-item:is(.task-row, .bot-row) {
   --row-bg: 34px;
   display: grid;
-  grid-template-columns: [state] calc(var(--title-in, 50px) - var(--inset-row) - 10px) [title] minmax(0, 1fr) [prs] 92px [lines] 56px [priority] 24px [share] 14px [person] 20px [time] 32px [end];
+  grid-template-columns: [state] calc(var(--title-in, 50px) - var(--inset-row) - 10px) [title] minmax(0, 1fr) [prs] var(--control-sm) [lines] 56px [priority] 24px [share] 14px [person] 20px [time] 32px [end];
   gap: 10px;
   height: auto;
   min-height: 36px;
@@ -714,21 +714,11 @@
   font-size: var(--text-sm);
 }
 
-/* Its history: See history, a row button with its words, its text from the column's left edge; the newest's icon (a pull request's in its color). */
+/* Its history: a row button, its newest's icon alone (a pull request's in its color), "See history" its tooltip. */
 .task-prs {
   display: flex;
   align-items: center;
   min-width: 0;
-}
-
-.row-button.row-pr {
-  display: inline-flex;
-  gap: 6px;
-  width: auto;
-  margin-left: -8px;
-  padding: 0 8px;
-  font-size: var(--text-sm);
-  white-space: nowrap;
 }
 
 

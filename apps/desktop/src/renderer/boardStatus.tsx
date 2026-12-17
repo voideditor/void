@@ -3,7 +3,6 @@ import { isSideChat, type AppState, type Project, type Thread } from "../shared/
 import { api } from "./api";
 import { restoreWorktree, unarchive, updateState } from "./queries";
 import type { MenuEntry } from "./RightClickMenu";
-import type { ShellActions } from "./shellActions";
 import { StateIcon } from "./stateIcons";
 import { watchMove } from "./moved";
 import { showError } from "./ui/ErrorPopups";
@@ -19,22 +18,25 @@ export const STATUS: Record<TaskStatus, Status> = { needs_you: "needs_you", work
 /**
  * The board's groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those you marked so
  * (a task moves on its own only from Backlog, or Todo, to In progress, as it's started or written to); In progress; Todo;
- * Backlog. Then those out of that line: Recurring, those asked again on a schedule (in progress); Archived; then Bots
- * (BoardBots: its PR reviewers). Done and Archived folded at first, as Linear folds what's finished.
+ * Backlog. Then those out of that line: Recurring, those asked again on a schedule (in progress); Canceled, those you marked
+ * so (Linear's: closed, not done); then Bots (BoardBots: its review bots). Done and Canceled folded at first, as Linear folds
+ * what's finished. An archived task isn't on it: Settings has those (Archived worktrees, Closed chats), to restore.
  */
-export const GROUPS = [["done", "Done"], ["in_progress", "In progress"], ["todo", "Todo"], ["backlog", "Backlog"], ["recurring", "Recurring"], ["archived", "Archived"]] as const;
+export const GROUPS = [["done", "Done"], ["in_progress", "In progress"], ["todo", "Todo"], ["backlog", "Backlog"], ["recurring", "Recurring"], ["canceled", "Canceled"]] as const;
 export type GroupId = (typeof GROUPS)[number][0];
-export const FOLDED: GroupId[] = ["done", "archived"];
-/** Its group: Done or Backlog or Todo as its Status put it (a recurring one too, till it's asked again), else Recurring or In progress. */
+export const FOLDED: GroupId[] = ["done", "canceled"];
+/** Its group: Done, Canceled, Backlog or Todo as its Status put it (a recurring one too, till it's asked again), else Recurring or In progress. */
 export const groupOf = (status: Status, chat?: Thread, repeats = false): GroupId => {
   if (chat?.doneAt) return "done";
+  if (chat?.canceledAt) return "canceled";
   if (status === "backlog" || chat?.shelved) return chat?.todo ? "todo" : "backlog";
   return repeats ? "recurring" : "in_progress";
 };
 
 /**
- * A project's archived tasks (Archived): its worktrees archived, a task's (not an agent's branch), each its swarm manager's
- * chat; and its tasks' own chats closed, those with no worktree (in a repository) or any (elsewhere).
+ * A project's archived tasks (on no board, nor in the sidebar: an archived one shown marks its project's row there): its
+ * worktrees archived, a task's (not an agent's branch), each its swarm manager's chat; and its tasks' own chats closed,
+ * those with no worktree (in a repository) or any (elsewhere).
  */
 export function archivedOf(state: AppState, project: Project) {
   const chats = state.threads.filter((t) => t.projectId === project.id && !isSideChat(t));
@@ -63,28 +65,21 @@ function setStatus(chat: Thread, to: WorkState) {
   ).catch((err: unknown) => showError("Couldn’t change the status", err));
 }
 
-/** What a Status takes besides: archiving it (null: it can't be, in a worktree the app didn't make), and, archived, bringing it back. */
-export type StatusMoves = { archive: (() => void) | null; restore: (() => Promise<unknown>) | null };
-
-/** The Status menu's places, Linear's keys by them (0 to 4), the same for every task. */
-const PLACES = [["backlog", "Backlog"], ["todo", "Todo"], ["in_progress", "In progress"], ["done", "Done"], ["archived", "Archived"]] as const;
+/** The Status menu's places, Linear's keys by them (0 to 4, Canceled's 4), the same for every task. */
+const PLACES = [["backlog", "Backlog"], ["todo", "Todo"], ["in_progress", "In progress"], ["done", "Done"], ["canceled", "Canceled"]] as const;
 
 /**
- * A task's Status, the same for every task, as Linear's (its keys 0 to 4): Backlog, Todo, In progress, Done, Archived, each
+ * A task's Status, the same for every task, as Linear's (its keys 0 to 4): Backlog, Todo, In progress, Done, Canceled, each
  * with its group's icon, the one it's in picked out (a recurring one's In progress: Recurring is where that shows). Any one
- * picked moves it there, whatever it was: archived, it's brought back first; Archived, it's archived. One that can't be
- * archived (a chat on its project's own folder) has no Archived: never there and dimmed.
+ * picked moves it there, whatever it was. Archiving isn't a status: its menu's Archive puts it away, off the board.
  */
-export function statusMenu({ group, chat }: { group: GroupId; chat: Thread }, { archive, restore }: StatusMoves): MenuEntry[] {
+export function statusMenu({ group, chat }: { group: GroupId; chat: Thread }): MenuEntry[] {
   const now = group === "recurring" ? "in_progress" : group;
   const move = (to: (typeof PLACES)[number][0]) => {
     watchMove(chat.id);
-    if (to === "archived") return archive?.();
-    if (!restore) return setStatus(chat, to);
-    restore().then(() => setStatus(chat, to), (err: unknown) => showError("Couldn’t change the status", err));
+    setStatus(chat, to);
   };
-  const can = (id: (typeof PLACES)[number][0]) => id !== "archived" || now === id || !!archive;
-  return PLACES.flatMap(([id, label], i) => (can(id) ? [{ label, key: String(i), icon: <StateIcon state={id} />, checked: now === id, run: () => now !== id && move(id) }] : []));
+  return PLACES.map(([id, label], i) => ({ label, key: String(i), icon: <StateIcon state={id} />, checked: now === id, run: () => now !== id && move(id) }));
 }
 
 /**
@@ -97,13 +92,4 @@ export function restoreOf(state: AppState, chat: Thread): { label: string; run: 
   const archived = chat.worktreePath === null ? undefined : project?.archived.find((w) => w.path === chat.worktreePath);
   if (!project || !archived) return null;
   return { label: "Restore", run: () => restoreWorktree(project.id, archived.task ?? archived.path) };
-}
-
-/** An archived task's: back on the board (its worktree restored, or its chat reopened), or deleted. */
-export function archivedMenu({ chat, worktreePath }: { chat: Thread; worktreePath: string | null }, actions: Pick<ShellActions, "deleteWorktree" | "remove">): MenuEntry[] {
-  const { projectId } = chat;
-  if (worktreePath && projectId) {
-    return [{ label: "Restore", run: () => restoreWorktree(projectId, worktreePath) }, "separator", { label: "Delete…", key: "d", run: () => actions.deleteWorktree(projectId, worktreePath), danger: true }];
-  }
-  return [{ label: "Restore", run: () => unarchive(chat.id) }, "separator", { label: "Delete…", key: "d", run: () => actions.remove(chat.id), danger: true }];
 }

@@ -6,7 +6,7 @@ import { taskStatus } from "../shared/kanban";
 import { isSideChat, type AppState, type Project, type RemoteTask, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { BoardBots } from "./BoardBots";
-import { archivedMenu, archivedOf, FOLDED, GROUPS, groupOf, STATUS, statusMenu, type GroupId, type StatusMoves } from "./boardStatus";
+import { FOLDED, GROUPS, groupOf, STATUS, statusMenu, type GroupId } from "./boardStatus";
 import { byOrder, Group, useBoardOrder, type Drag } from "./boardOrder";
 import { useOpenIn } from "./fileMenu";
 import { setIncognito, useIncognito } from "./incognito";
@@ -18,7 +18,7 @@ import { priorityMenu, repeatMenu } from "./priorityMenu";
 import { usePopupBounds } from "./popups";
 import { useRevealing } from "./moved";
 import { openProject } from "./openProjects";
-import { editThread, markRead, markUnread, renameProject, renameThread, STATUS_EVERY, statusQuery, updateState } from "./queries";
+import { editThread, markRead, markUnread, renameProject, renameThread, STATUS_EVERY, statusQuery } from "./queries";
 import { MoreMenu, type MenuEntry } from "./RightClickMenu";
 import type { ShellActions } from "./shellActions";
 import { openSide } from "./sideTabs";
@@ -102,11 +102,8 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
   const remote = state.remoteTasks
     .filter((t) => projects.some((p) => p.id === t.projectId))
     .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, group: groupOf(STATUS[task.status]), status: STATUS[task.status], repeats: null, at: task.updatedAt, since: task.createdAt, person: task.creatorName, shared: true, priority: undefined, rank: task.rank, place: placeOf(task.projectId), unread: false, history: remoteHistory(task) }));
-  const archived = projects.flatMap((p) => archivedOf(state, p)).map(({ chat, worktreePath }): Row => {
-    const shared = projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
-    return { kind: "local", chat, worktreePath, repeats: null, at: chat.archivedAt ?? chat.updatedAt, since: chat.startedAt ?? chat.createdAt, status: "backlog", group: "archived", key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, place: placeOf(chat.projectId), unread: false, history: [] };
-  });
-  return [...local, ...remote, ...archived].sort(byOrder);
+  // An archived task isn't on the board (Settings has it, to restore).
+  return [...local, ...remote].sort(byOrder);
 }
 
 /**
@@ -148,7 +145,7 @@ export function TaskFacts({ state, task }: { state: AppState; task: Thread }) {
   );
 }
 
-export type BoardActions = Pick<ShellActions, "openChat" | "viewChat" | "openBesideChat" | "openRemote" | "openBot" | "openSettings" | "openProjectSettings" | "mergeBranches" | "archiveWorktree" | "deleteWorktree" | "remove" | "askWithSkill">;
+export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openBot" | "openSettings" | "openProjectSettings" | "mergeBranches" | "archiveWorktree" | "deleteWorktree" | "remove" | "askWithSkill">;
 
 export type LocalRow = Extract<Row, { kind: "local" }>;
 
@@ -184,7 +181,7 @@ function worktreeMenu(where: Project, worktree: Worktree, rename: MenuEntry, { s
  * added up, whichever's more (what an agent's merged into the task's branch is the Swarm Manager's too: never counted twice).
  */
 function linesOfRow(row: Row, { projects, statuses }: MenuContext): ReactNode {
-  if (row.kind !== "local" || !row.worktreePath || row.group === "archived") return null;
+  if (row.kind !== "local" || !row.worktreePath) return null;
   const task = row.worktreePath;
   const own = linesOf(statuses[task]);
   const agents = projects
@@ -197,16 +194,12 @@ function linesOfRow(row: Row, { projects, statuses }: MenuContext): ReactNode {
   return <LineCounts lines={agents.added + agents.removed > own.added + own.removed ? agents : own} />;
 }
 
-/**
- * A task's row clicked, on a board or in the sidebar: its page; a teammate's, theirs to read. An archived one's shown only to
- * read, as it is: its page's Restore (or Reopen) brings it back.
- */
-export function openRow(row: Row, actions: Pick<BoardActions, "openChat" | "viewChat" | "openRemote">) {
+/** A task's row clicked, on a board or in the sidebar: its page; a teammate's, theirs to read. */
+export function openRow(row: Row, actions: Pick<BoardActions, "openChat" | "openRemote">) {
   // Its project opened out in the sidebar, so it's shown there too, marked (openProjects.ts).
   const projectId = row.kind === "remote" ? row.task.projectId : row.chat.projectId;
   if (projectId) openProject(projectId);
   if (row.kind === "remote") actions.openRemote(row.task.id);
-  else if (row.group === "archived") actions.viewChat(row.chat.id);
   else actions.openChat(row.chat.id);
 }
 
@@ -225,20 +218,15 @@ function openChanges(row: Row, actions: BoardActions) {
 }
 
 /**
- * What its Status takes besides moving it: archived, it's brought back first (its worktree, or its own chat); else Archived
- * archives it as its menu's Archive does (its worktree, the app's), or closes its own chat (one in no worktree, or in no
- * repository); one in a worktree the app didn't make can't be.
+ * Its Archive: its worktree archived (the app's own), or its own chat closed (one in no worktree, or in no repository); one
+ * in a worktree the app didn't make can't be (null). Archived, it's off the board: Settings has it, to restore.
  */
-function movesOf({ chat, worktreePath, group }: LocalRow, { projects, actions }: MenuContext): StatusMoves {
+function archiveOf({ chat, worktreePath }: LocalRow, { projects, actions }: MenuContext): (() => void) | null {
   const where = projects.find((p) => p.id === chat.projectId);
-  if (group === "archived") {
-    const restore = worktreePath && where ? () => api.archiveWorktree(where.id, worktreePath, false) : () => api.archiveThread(chat.id, false);
-    return { archive: null, restore: () => updateState(restore) };
-  }
   const worktree = where?.worktrees.find((w) => w.path === worktreePath);
-  if (where && worktree?.own) return { archive: () => actions.archiveWorktree(where.id, worktree.path), restore: null };
+  if (where && worktree?.own) return () => actions.archiveWorktree(where.id, worktree.path);
   const loose = worktreePath === null || !where?.path || !where.git;
-  return { archive: loose ? () => editThread(chat.id, () => api.archiveThread(chat.id, true), (t) => ({ ...t, archivedAt: Date.now() })) : null, restore: null };
+  return loose ? () => editThread(chat.id, () => api.archiveThread(chat.id, true), (t) => ({ ...t, archivedAt: Date.now() })) : null;
 }
 
 /**
@@ -253,11 +241,11 @@ export function readOf(row: LocalRow, { state }: MenuContext): MenuEntry[] {
 }
 
 /**
- * The sidebar's Archive and Delete… for a task: Archive wherever it can be archived (its Status's Archived: its worktree,
- * the app's own, or its own chat), Delete… as its board row's menu has it (never a repository's checkout).
+ * The sidebar's Archive and Delete… for a task: Archive wherever it can be archived (its worktree, the app's own, or its own
+ * chat), Delete… as its board row's menu has it (never a repository's checkout).
  */
 export function awayOf(row: LocalRow, context: MenuContext): MenuEntry[] {
-  const { archive } = movesOf(row, context);
+  const archive = archiveOf(row, context);
   const remove = removeOf(row, context);
   return [...(archive ? [{ label: "Archive", key: "a", run: archive }] : []), ...(remove ? [{ label: "Delete…", key: "d", run: remove, danger: true }] : [])];
 }
@@ -273,13 +261,13 @@ function removeOf({ chat, worktreePath }: LocalRow, { projects, actions }: MenuC
 export function menuOf(row: Row, context: MenuContext): MenuEntry[] | null {
   if (row.kind === "remote") return null;
   // The same Status on every task's menu: any to any.
-  const status: MenuEntry = { label: "Status", submenu: statusMenu(row, movesOf(row, context)) };
-  if (row.group === "archived") return [status, "separator", ...archivedMenu(row, context.actions)];
+  const status: MenuEntry = { label: "Status", submenu: statusMenu(row) };
   const { chat } = row;
   const rename: MenuEntry = { label: "Rename", key: "r", run: () => context.rename(chat.id) };
   const where = context.projects.find((p) => p.id === chat.projectId);
   const worktree = where?.worktrees.find((w) => w.path === row.worktreePath);
-  const own: MenuEntry[] = where && worktree ? worktreeMenu(where, worktree, rename, context) : [rename, "separator", { label: "Delete…", key: "d", run: () => context.actions.remove(chat.id), danger: true }];
+  // One with no worktree: Archive (its own chat closed, as the sidebar's does) and Delete…, in Delete's part.
+  const own: MenuEntry[] = where && worktree ? worktreeMenu(where, worktree, rename, context) : [rename, "separator", ...awayOf(row, context)];
   // Every task's Repeats: when it's asked again (Never, if it doesn't), after its Status.
   const repeats: MenuEntry = { label: "Repeats", submenu: repeatMenu(chat, row.repeats) };
   return [{ label: "Priority", submenu: priorityMenu(chat) }, status, repeats, ...readOf(row, context), "separator", ...own];

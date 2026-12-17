@@ -140,8 +140,9 @@ function RunButton({ row }: { row: Row }) {
 const EventIcon = ({ event }: { event: RowEvent }) => (event.kind === "push" ? <ArrowUp size={14} className="push-icon" /> : <PullRequestIcon pr={event.pr} />);
 
 /**
- * Its history, once it has one: See history, with its newest's icon (a clock's, not the green button's, after a push), a menu of its pushes ("Pushed", opening its Changes)
- * and its pull requests (`#N` and its title, each opening it), newest first, how long ago at their right.
+ * Its history, once it has one: its newest's icon alone (a clock's, not the green button's, after a push), "See history" its
+ * tooltip; a menu of its pushes ("Pushed", opening its Changes) and its pull requests (`#N` and its title, each opening it),
+ * newest first, how long ago at their right.
  */
 function RowHistory({ history, onOpen, onChanges }: { history: RowEvent[]; onOpen: (url: string) => void; onChanges: () => void }) {
   const [newest] = history;
@@ -152,14 +153,13 @@ function RowHistory({ history, onOpen, onChanges }: { history: RowEvent[]; onOpe
       : { id: event.pr.url, label: `#${event.pr.number} ${event.pr.title}`, icon: <EventIcon event={event} />, detail: since(event.at), run: () => onOpen(event.pr.url) },
   );
   const button = (
-    <button type="button" className="row-button row-pr">
+    <button type="button" className="row-button row-pr" aria-label="See history">
       {newest.kind === "push" ? <History size={14} className="history-icon" /> : <EventIcon event={newest} />}
-      <span className="label">See history</span>
     </button>
   );
   return (
     <span className="task-prs">
-      <Dropdown entries={entries} trigger={button} align="end" />
+      <Dropdown entries={entries} trigger={button} align="end" tip="See history" />
     </span>
   );
 }

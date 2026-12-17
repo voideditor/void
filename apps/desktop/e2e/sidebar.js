@@ -523,7 +523,7 @@ const savedThreads = () =>
   await page.locator(".select-menu").waitFor({ state: "detached" });
   await page.locator(".kanban .composer-more").click();
   check(
-    same(noProjectBox, { props: ["No priority", "You", "Task"], makes: ["Task", "Backlog", "Review bot", "Recurring"] }),
+    same(noProjectBox, { props: ["No priority", "You", "Swarm"], makes: ["Swarm", "Backlog", "Review bot", "Recurring"] }),
     "No project's box is a project's: opened out, what it makes, a priority and you",
     noProjectBox,
   );
@@ -556,7 +556,7 @@ const savedThreads = () =>
   for (const title of ["Sketch an idea", "Call the bank"]) {
     await taskRow(title).click({ button: "right" });
     await page.getByRole("menu").waitFor();
-    if (title === "Sketch an idea") check(same(await menuEntries(), ["Priority", "Status", "Repeats", "Rename R", "Delete… D"]), "a chat in no project's menu, on its row: Priority, Status, Repeats, Rename, Delete…", await menuEntries());
+    if (title === "Sketch an idea") check(same(await menuEntries(), ["Priority", "Status", "Repeats", "Rename R", "Archive A", "Delete… D"]), "a chat in no project's menu, on its row: Priority, Status, Repeats, Rename, Archive, Delete…", await menuEntries());
     await page.getByRole("menuitem", { name: "Delete…" }).click();
     await alert.getByRole("button", { name: "Delete" }).click();
     await taskRow(title).waitFor({ state: "detached", timeout: 5000 });
@@ -809,8 +809,8 @@ const savedThreads = () =>
   await outline.click({ button: "right" });
   await page.getByRole("menu").waitFor();
   check(
-    JSON.stringify(await menuEntries()) === JSON.stringify(["Priority", "Status", "Repeats", "Rename R", "Delete… D"]),
-    "a chat's task's menu: Priority, Rename, Delete…, each with its key (no Copy worktree name: it has no worktree)",
+    JSON.stringify(await menuEntries()) === JSON.stringify(["Priority", "Status", "Repeats", "Rename R", "Archive A", "Delete… D"]),
+    "a chat's task's menu: Priority, Rename, Archive, Delete…, each with its key (no Copy worktree name: it has no worktree)",
     await menuEntries(),
   );
   await away();

@@ -160,7 +160,7 @@ function specLines(folder: boolean, lead: boolean): string[] {
     "- [keep going]: they stopped you: go on from where you were",
     "Messages can come in while you work: you get them between your steps.",
     "They see the spec, with what these tools show under each item, by its number, and not your replies' text or your other tool calls:",
-    "- item_status(3, in_progress | done): in_progress when you start on item 3 or go back to it (after [text 3], say); done as soon as it's finished, each time, before you go on to anything else: only then does it show as done. Done too when it no longer needs doing, or was a question you've answered",
+    "- item_status(3, in_progress | done): in_progress when you start on item 3, hand it off, or go back to it (after [text 3], say); done as soon as it's finished, each time, before you go on to anything else: only then does it show as done, whatever you tell_user or show_widget about it. Done too when it no longer needs doing, or wanted only a word from you: a question you've answered, a greeting",
     "- tell_user(3, text): what they should see about item 3: the answer to what they asked, a decision they'd want to know of, a problem, something only they can do. It shows under item 3, as your reply to it. Never a question; briefly",
     "- ask_user_options(3, questions): questions with options to pick; their answers come as [text 3]",
     "- ask_user_text(3, what, message): what you need from them to go on with item 3, to reply to in their own words: message is all of it, as they see nothing else; their reply comes as [text 3]; go on with the others",
@@ -171,7 +171,7 @@ function specLines(folder: boolean, lead: boolean): string[] {
     lead
       ? "By default, each item goes to an agent of its own (start_agent, as above), unless it's quick (a question you can answer, a small fix) or they say otherwise; items that make one change share one. Start those that can go on side by side together, and one that needs another's work once that's merged. Mark each done the moment it's finished, not once you've done them all: one you handed off, once its agent is done and its branch merged."
       : "Hand items to background agents where they can go on side by side (start_background_agent), and work on the rest in order, unless they say otherwise. Mark each done the moment it's finished, not once you've done them all: one you handed off, once its background agent's done.",
-    "Before you end your turn, every item is marked done with item_status or has your response under it (tell_user, ask_user_options, ask_user_text or show_widget): leave none in progress, or without a word from you.",
+    `Before you end your turn, every item is marked done with item_status (after what you tell_user or show_widget about it) or waits on their answer (${folder ? "ask_user_options, ask_user_text or ask_user_env_var" : "ask_user_options or ask_user_text"}), but one you handed off, in progress till its agent's done: a note or a visual alone settles none.`,
   ];
 }
 

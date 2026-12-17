@@ -1,5 +1,4 @@
 import { Chat } from "@ai-sdk/react";
-import { useSyncExternalStore } from "react";
 import type { ChatStatus, ChatTransport, FileUIPart, UIMessage, UIMessageChunk } from "ai";
 import { savedLog } from "../shared/specState";
 import type { AppState, Thread } from "../shared/types";
@@ -63,42 +62,42 @@ function asSaved(thread: Thread): Chat<UIMessage> | null {
 }
 
 /**
- * The chats whose reply the main process asked for, not started here yet: shown going from then (useReplying), so a spec's
- * message (an item taken back, say) shows with its reply started, never a frame of it paused, Resume over the input box.
+ * Whether a reply's going in the chat: streaming here (its AI SDK Chat's `status`), or going as the app has it (`going`,
+ * AppState.replying: asked for, which the main process does before it answers with what's sent; or its stream here over but
+ * not saved and over there yet). So it starts in the frame the chat shows what's sent in, and ends in the frame it's shown
+ * saved in, as the rest of the app (its task's row) does: never a frame of a spec's message paused, Resume over the input
+ * box, between.
  */
-const asked = new Set<string>();
-const askedListeners = new Set<() => void>();
-const setAsked = (threadId: string, on: boolean) => {
-  if (asked.has(threadId) === on) return;
-  if (on) asked.add(threadId);
-  else asked.delete(threadId);
-  for (const listener of askedListeners) listener();
-};
-const subscribe = (listener: () => void) => {
-  askedListeners.add(listener);
-  return () => void askedListeners.delete(listener);
-};
-
-/**
- * Whether a reply's going in the chat (its AI SDK Chat's `status`): streaming, or asked for by the main process, once what it's
- * to (the user's last message) is here, so it's going from the frame what's sent shows in.
- */
-export function useReplying(thread: Thread, status: ChatStatus): boolean {
-  const asking = useSyncExternalStore(subscribe, () => asked.has(thread.id));
-  return status === "submitted" || status === "streaming" || (asking && thread.messages.at(-1)?.role === "user");
-}
+export const isReplying = (status: ChatStatus, going: boolean): boolean => status === "submitted" || status === "streaming" || going;
 
 /** A chat saved with a message to reply to (a task's branch's first, or one the task sent it): its reply starts, as saved. */
 export async function replyToSaved(threadId: string): Promise<void> {
-  setAsked(threadId, true);
-  try {
-    // The last reply may still be closing (a spec's next one asked for as it ends, say): this one waits for it.
-    for (let waited = 0; replyGoing(threadId) && waited < 10_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
-    const saved = (await api.getState()).threads.find((t) => t.id === threadId);
-    if (saved?.messages.at(-1)?.role === "user") void asSaved(saved)?.regenerate();
-  } finally {
-    setAsked(threadId, false);
-  }
+  // The last reply may still be closing (a spec's next one asked for as it ends, say): this one waits for it.
+  for (let waited = 0; replyGoing(threadId) && waited < 10_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
+  const saved = (await api.getState()).threads.find((t) => t.id === threadId);
+  const to = saved?.messages.at(-1);
+  if (!saved || to?.role !== "user") return;
+  // Once the page's state has what it's to (and has it going: AppState.replying), so it starts in the frame that shows it,
+  // never its Working first: this read can be ahead of the page's (a spec's message, before its send's answer).
+  await inState(threadId, to.id);
+  void asSaved(saved)?.regenerate();
+}
+
+/** Once the page's state has the message `id` in the chat `threadId`; or 2s on, so one that never comes holds nothing up. */
+function inState(threadId: string, id: string): Promise<void> {
+  const has = () => queryClient.getQueryData<AppState>(stateKey)?.threads.some((t) => t.id === threadId && t.messages.some((m) => m.id === id)) === true;
+  return new Promise((resolve) => {
+    if (has()) return resolve();
+    const done = () => {
+      stop();
+      clearTimeout(timer);
+      resolve();
+    };
+    const stop = queryClient.getQueryCache().subscribe(() => {
+      if (has()) done();
+    });
+    const timer = setTimeout(done, 2000);
+  });
 }
 
 /**

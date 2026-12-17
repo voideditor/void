@@ -1,6 +1,6 @@
 import { itemIds } from "./spec";
 import { fieldsOf, savedLog, specOf } from "./specState";
-import type { MergeState, Thread, UserRequest } from "./types";
+import type { AppState, MergeState, Thread, UserRequest } from "./types";
 
 /** Where a task is on its project's Kanban, and as the cloud shares it (`tasks.status`): worked out from its chats and its pull request. */
 export type TaskStatus = "needs_you" | "working" | "ready" | "in_pr" | "unassigned" | "done";
@@ -33,6 +33,13 @@ export type Live = { replying: ReadonlySet<string>; requests: readonly UserReque
  */
 export const atWork = (chats: readonly Thread[], { replying, requests, subagents }: Live): boolean =>
   chats.some((t) => replying.has(t.id) || (subagents[t.id] ?? 0) > 0 || requests.some((r) => r.threadId === t.id));
+
+/**
+ * Whether an agent the chat `chat` set working is at work: a task's (start_agent's) on a turn it began (`owed`) or any, or a
+ * background agent. What the chat left open may be theirs, so Spec view marks none of it done meanwhile (shownState).
+ */
+export const agentsAtWork = (chat: string, { threads, replying, subagents }: Pick<AppState, "threads" | "replying" | "subagents">): boolean =>
+  (subagents[chat] ?? 0) > 0 || threads.some((t) => t.parentId === chat && !t.archivedAt && (t.owed === true || replying.includes(t.id)));
 
 /**
  * A task's status, from all its chats (its first one first): Unassigned until it's started; then Needs you while any waits on

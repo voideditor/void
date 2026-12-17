@@ -1483,8 +1483,12 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   4 down, at the column's left its state (`.spec-mark`, 12), at its right its Copy and pencil as a chat's message has them
   (Editing a message; while it's edited, its state hidden), their middles on one line: what it asked waiting on the user, an orange dot (`--busy`, 8, as a chat
   waiting on them has in the sidebar), over all else; done, `Check` in `--added`; else, while a reply's going,
-  `LoaderCircle` turning in `--busy`, and with none, `CirclePause` in `--faint`; dropped (an earlier version's),
-  `CircleStop` in `--faint`. Under each that has any, its followups (`.spec-followups`): a line at the column's left, as a
+  `LoaderCircle` turning in `--busy`; with none, done once a turn's ended as its agent ended it (every turn ends with each
+  message done or waiting on the user: one answered with a note alone, a greeting, is done), but cut short (stopped,
+  failed, out of steps), or while agents it set working are at work (it may be theirs: which, the app can't tell),
+  `CirclePause` in `--faint`; dropped (an earlier version's), `CircleStop` in `--faint`. A reply starts in the frame
+  its message shows and ends in the frame it's shown saved, its marks, Working and the input box's Stop as the app has it
+  going, as its task's row does: never a frame of it paused, or Resume, between. Under each that has any, its followups (`.spec-followups`): a line at the column's left, as a
   run of tool calls' is (`MessagesSquare`, "3 followups", its Caret; `--hover` behind it pointed at), closed at first, that
   opens at once to them along a thin rule, a line each, in the order they went: the agent's notes (tell_user, `Info`, in
   Markdown, the line's size) and visuals (show_widget, `Shapes`) about it, and what it asked them about it once answered
@@ -1495,7 +1499,7 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   whole; each stays open or closed as it was left. What it asks and waits on is under them (Asks), and what names no
   message after the last; under it all, while the agent works, Working. Nothing else of its replies (its words, its tool
   calls) shows, nor anything to act on a message by but its pencil (Editing a message): no numbers or other buttons, and
-  nothing marks one done, drops or replies to it (the agent marks it done, item_status). A note or a visual waits on no
+  nothing marks one done, drops or replies to it (the agent marks it done, item_status, or ends its turn with it open). A note or a visual waits on no
   one. Someone else's task's is the same, its asks among its followups, nothing to answer or edit.
 - **Editing a message** (`UserBubble`, `main/edits.ts`): a message the user typed, in Chat view and Spec view alike (an
   answer too, in Chat view: in Spec view it's a followup; not an agent's report, a command's output, or files sent with no words), has a pencil

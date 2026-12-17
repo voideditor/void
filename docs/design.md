@@ -450,7 +450,7 @@ is. In a setting's row it's at the row's right, its list lined up with its right
 list is a select's (`Picker`), or, where one of its entries leads to more (the project picker's New project), a menu's
 (`PillMenu`): the same, 6 under it, at least as wide, the one picked by its background, the focus back on it once one's picked
 (a key typed then picks nothing: it goes to the chat's input box, as one typed on any button does). One
-only to read (`.static`: the task box's You, Just me, a task's maker) is pointed at the same, with no text cursor and
+only to read (`.static`: Just me, a task's maker) is pointed at the same, with no text cursor and
 nothing to select. A × in one (Just me's), as anywhere (a file chip's, a pending comment's, an error's, a search's, a
 setting's, a dialog's), shows only while what it removes or closes is pointed at, as a tab's does, its room kept.
 
@@ -494,8 +494,8 @@ list), the chevron, and its title, as a page's are.
 
 Every task in a project on GitHub (its folder's origin there: the only ones sync sends) is shared with the team, unless
 it's made in Just me (not "incognito" or "private": nothing's deleted or kept from anything, it's only not shared):
-every board's ⋯ has Just me (a project's, No project's, All projects'; picked out while it's on), its own, for the next
-task sent from it: sending it turns Just me off again. While its board shows in Just me, the whole window is violet
+each local board offers Just me in both its ⋯ and right-click menus. The choice applies to the next task sent from
+that board and turns off once the task is sent. While its board shows in Just me, the whole window is violet
 (`.app.incognito`: the page, the sidebar a shade deeper, the lines, the input box, hover and picked rows all of that hue,
 nothing plain white or black) and the task box says it (its Just me pill); nothing at the board's top does. Each task's
 row says who sees it, quietly, after its title (`.task-share`, 14 wide, `--faint`): the team (`Users`, "Shared with
@@ -763,12 +763,14 @@ icon) in a card of their own floating at its left, 4 apart (on `--input`, outlin
 its search) down only as far as its icons go, never past its bottom (scrolled then): All providers (`LayoutGrid`) first,
 with two or more only (with one it'd list the same: that one's on instead, even if All providers was clicked last, which
 is kept for when there's a second), then each provider's, and last + (`Plus`, named Add provider): clicked, it says what it's for, a menu of one at its left,
-level with it (centered on it), Add provider (`Plug`), which shuts the model menu and opens Settings on Providers to add one;
-each an `.icon-button.small` named by its tooltip (at its left); one clicked, its models alone (its button `.on`;
-clicked again, still: only All providers shows every one's); it opens on the one clicked last (All providers too: kept,
-this Mac's, in every chat's box), till one is (or once it's gone) the picked model's provider's; All providers, every one's. Its search
-searches the models shown, the provider picked's (every one's on All providers): typing never changes which is picked,
-and another clicked, its models are searched for the same. A model's name cut short, pointed at, is said whole in a tooltip (`Tip`'s `cut`). After a
+level with it (centered on it), Add provider (`Plug`), which shuts the model menu and opens Settings on Providers to add one.
+
+Each provider button has a tooltip on the left. Clicking a provider filters the list and selects the last model
+picked for that provider on this device, including choices made under All providers. If no saved choice is
+available, the picker uses the app default when it belongs to that provider, otherwise the first available model.
+Clicking All providers shows the full list and keeps the active model. The menu opens on the last filter used across chats, falling back to
+the active model's provider if the saved filter is unavailable. Search applies within the visible list. Typing in
+search keeps the selected model and switching providers keeps the query. A model's name cut short, pointed at, is said whole in a tooltip (`Tip`'s `cut`). After a
 separator, what the one picked can be told, always there, disabled (40%) where it can't be: Effort, its level beside it
 (`.menu-value`; Default where none's known, an agent's own), a small menu (`.effort-menu`, 112 wide) of the model's
 levels, opening upward, its last level with Effort, the one picked by its background; then Fast, a checkbox item with a
@@ -1008,7 +1010,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   name typed in place (as every name is: no box or background, its text where it was, all of it picked out to type
   over, as Claude renames); dragged, it moves among the others (each team's in its own order: the projects here in the order they were
   added, whichever team showed first, a teammate's not here after them). Its menu, right-clicked or from
-  its ⋯: Rename (on GitHub, its name on the team's list, for everyone in it: another team's name for it stays); Settings…
+  its ⋯: Rename (on GitHub, its name on the team's list, for everyone in it: another team's name for it stays); Project settings
   (the project's own settings, in a modal); Remove… (asked first; on GitHub, off the team's list, for everyone in it: "Removes it for everyone in Acme. Nothing on disk is deleted."; in no team then, out of the app,
   nothing on disk gone). One on the team's list that isn't on this computer is a row as any other: its board has the team's
   tasks in it, and Set up in its box's place (Notice). No project is a project as any other
@@ -1024,8 +1026,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   place; while Just me's on, the window violet (the task box says it; nothing up here does); nothing at its right; that
   bar moves the window. Under it, its header, every board's, with tasks or none: at the top right of its column (as far
   in as its tasks), kept there as they scroll, the same on every board and as tall on each, so nothing moves between them
-  and every board's tasks start as high: its filter, quiet, then ⋯ (Settings…: its project's, else the app's; Just me,
-  picked out while it's on, every board's own). Its filter: Filter by creator (Facepile, Everyone's E at least; its menu,
+  and every board's tasks start as high. The filter comes first, then ⋯. Right-clicking the board background opens
+  the same menu, including in a side board. Project settings opens that project's dialog. On All projects, Settings
+  opens app settings. Just me is checked while on and is available where you can create tasks. Task and bot rows
+  keep their own menus. Its filter: Filter by creator (Facepile, Everyone's E at least; its menu,
   Everyone and each one who made a task there); none of who sees them. With none, "Send a task to get started" in its middle
   (Empty); with none left by its filter, "No tasks match" in its first heading's place, its words where that heading's
   name would be (`.empty`). Under it,
@@ -1053,8 +1057,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   working, needs you, ready, in PR, backlog, done) stays the same; Todo, Done and shelved are this computer's. A recurring task is a task as any other (its row a task's: its
   priority, dragged into order, opened, its whole menu), asked its words again in its chat on its schedule, in
   Recurring; its menu's Repeats, after its Status, is its schedule (Schedule: Never, Hourly, Daily, Weekly, then its
-  days and time, and when it's next asked, then Save; changed, next as the new one has it, from now); Never (as its × in the
-  project's settings) makes it a task as any, out of Recurring into its own group; deleted, it's gone, not made again.
+  days and time, and when it's next asked, then Save; changed, next as the new one has it, from now); Never makes it a task as any, out of Recurring into its own group; deleted, it's gone, not made again.
   Every task's menu has Repeats (Never picked, till it repeats): Hourly, Daily or Weekly picked, it repeats from then on,
   at now's minute, time and day till they're changed, in Recurring, asked its words (its first message) again at the
   schedule's next time, not now (it's run); so one taken out of Recurring is put back the same way. Then Bots, its project's PR reviewers (every
@@ -1086,7 +1089,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   "Queues for later", "Reviews new PRs" and "Runs on a schedule". A PR reviewer uses the title or first line as its name
   and the description as its instructions. Recurring shows its schedule just before the task type, initially every day at
   the current time. Both run on this computer.
-  Just me is available from the board's ⋯. While enabled, its pill (`User`, "Just me", × to turn it off) sits by Send,
+  Just me is available from the board's ⋯ or by right-clicking the board. While enabled, its pill (`User`, "Just me", × to turn it off) sits by Send,
   on the priority row when options are open. Sending folds the box and resets the title, priority and task type.
   The Worktree picker lists its project's worktrees (each `GitBranch`, its branches'
   `CornerDownRight` under it), then a new one's, `Plus`, named by the branch it comes off (its project's own checkout's, the
@@ -1101,16 +1104,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   closed, once, within a minute of it opening). ⌘W on a task's page closes the tab in front as its × does, asking first,
   its dialog as the ×'s (an agent's, a reviewer's; the Swarm Manager's, Close Swarm Manager?); on a page with no tab, it
   goes back, as Back does.
-- **A project's settings** (`ProjectSettingsModal`, Settings… from its board's ⋯ or its sidebar row's): a modal, its name
-  over its rows, each a label (104) and what it is: Name, Folder, Merge into (a git project's: the branch its pull
-  requests go into, so where its tasks' work is merged, and what its tasks' lines are counted from; a pill with its name
-  and `GitBranch`, its menu the repository's branches here and on origin, read as the settings open (so it opens whole,
-never "Loading…"; read again as it opens, a branch made since joining in place), its default first, "Default"
-  at its right, none of its worktrees' own; picked, every Create PR, merge, Merge branches and status after goes by it;
-  the default picked, it follows the repository's again; a branch that's gone, the default till it's back), Env variables (while its agents have asked for some),
-  Reviewers (its PR reviewers: a magnifier, its name, ×; none, "No reviewers"), Recurring (each: its title, its
-  schedule in words, "Every day at 9:15 AM", ×; none, "No recurring tasks"). Nothing that's to come is listed (no "Coming soon" rows).
-- **PR reviewers** (`main/repoReviewers.ts`, `main/prReviews.ts`): a project's own reviewers (its settings' Reviewers), each
+- **Project settings** (`ProjectSettingsModal`) opens from the board or sidebar project via ⋯ or right-click.
+  It shows Name, Folder, Merge into for a Git repository, and Env variables when the project has any. Merge into
+  sets the target for new pull requests and the comparison branch for task changes and reviews. The menu lists
+  the repository default first, then branches available locally or on origin, excluding branches in other worktrees.
+  Picking the default clears the override. If the selected branch disappears, Void uses the repository default until
+  that branch is available again.
+- **PR reviewers** (`main/repoReviewers.ts`, `main/prReviews.ts`): a project's own reviewers, each with
   a name and what it checks, its instructions, each made in the box (its Makes, PR reviewer): a new project has none,
   however it's made (new, an added folder, No project). Earlier versions gave each three (Code quality, UI quality and
   Flash, "Ensure tests exist (and relevant ones were run) to …"): those still as they were made are gone (one changed
@@ -1199,8 +1199,7 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   Sandbox, `Box`, "Coming soon" at its right, off: the app has nowhere else to run it for now); its model is its input
   box's, as every chat's; at the right, Save to project (`.button.ghost.small`; clicked, a check and "Saved" a moment,
   1.5s, as Copy says Copied). Saved, it's every task's in the project: a `RepoReviewer` (its instructions, `when`, `model`;
-  named by its instructions' first line; in the project's settings' Reviewers, its when at its right, not on the board's
-  Bots, which are PR reviewers of every commit) and its folder (`reviewers/<id>`, `main/reviewerFiles.ts`), never its chat:
+  named by its instructions' first line and separate from the board's PR reviewer bots) and its folder (`reviewers/<id>`, `main/reviewerFiles.ts`), never its chat:
   `instructions.md`, its instructions as first written (its spec before its Follow-ups), and `memories/`, made as it's
   first saved, empty till it's taught: what the user said to it in its chat after its instructions (not what the app sent
   it: rounds, the Swarm Manager's words, `Message.app`) is kept there as a memory, a Markdown file for that chat
@@ -1208,7 +1207,7 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   project gets a copy (a reviewer agent linked to it, `repoReviewer`, its instructions, when and model), as each new task
   does as it starts; Save to project again, from any copy, saves it as that copy is (its instructions to its folder, which
   every copy reads; its model to every copy; what was said in its chat to its memories); its when changed on any copy is the saved one's and every copy's at
-  once. Taken off the project (its × in the project's settings), its folder goes too: copies that never ran go, the others
+  once. Taken off the project, its folder goes too: copies that never ran go, the others
   stay their tasks' alone. The Swarm Manager says when one it adds reviews (start_reviewer's `when`: done, the default, or pr).
   Its reviewers review in the task's Review, a round of all its reviewers (Shipping): those that review when agents finish
   in every round, those that review its pull request once it has one open. Given the work ("Round N", the diff since its
@@ -1270,7 +1269,7 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   as the tabs change (Instructions beside it), as a task's column does, and as the page is left and come back to (As it
   was left); its × closes it. A
   file it names opens beside its task's chat. With none yet, "No runs yet" in its
-  middle (Empty). Its project's settings remove it; removed while it shows, its project's board shows.
+  middle (Empty). Deleting the bot from the board closes its page and returns to the board.
 - **The side column** (`SidePanel`, `SideTabBar`, `sideTabs.ts`): beside a chat, its tabs in the bar under the title bar
   (Board, side chats, Browser, Background, Changes, Files, Terminal, PR, CI, a new tab), + for a new tab (the task tabs' own +: a small icon button,
   `Plus` 14, looking and pointed at the same), and at its right the button that shows or hides it
@@ -1400,8 +1399,7 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   down and 24 apart, each part under a section label, 4 apart: In your other apps, the servers set up there, each an option
   (checked), the apps it's in and its command or address as its detail; and Popular, the curated ones' first six, as the
   Plugins page lists them; Continue (primary, large) last, 32 down, at the left.
-- **Settings**: a page; its sections down its column as list items, Account first, New projects last (a project's own
-  settings are its Settings…'s dialog, not a section here). Beside them, every section, one under the other, 24 apart (32 under the last), in a column at most 640 wide in
+- **Settings**: a page; its sections down its column as list items, Account first, New projects last (Project settings opens in its own dialog). Beside them, every section, one under the other, 24 apart (32 under the last), in a column at most 640 wide in
   the middle, each as tall as what's in it: its name in a divider, then its rows, undivided; each setting a row 36 tall:
   its name (104 wide; 150 where the names are longer, as in Providers and New projects), then its control. A section
   chosen is scrolled to 24 down, just under the page's top fade. Its sections' list follows the page: the one across the
@@ -1482,12 +1480,13 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   `.terminal-ran`: `SquareTerminal`, "Ran npm test in the terminal", its exit code too unless 0) that opens to what it
   printed; nothing in Spec view.
 - **A spec's messages** (Spec view, `SpecView`): the chat as what the user asked for, each of their messages a message as in
-  Chat view (`.message`, its number not shown) but as wide as the column, not at its right, nothing beside it; under it,
-  4 down, at the column's left its state (`.spec-mark`, 12), at its right its Copy and pencil as a chat's message has them
-  (Editing a message; while it's edited, its state hidden), their middles on one line: what it asked waiting on the user, an orange dot (`--busy`, 8, as a chat
-  waiting on them has in the sidebar), over all else; done, `Check` in `--added`; else, while a reply's going,
-  `LoaderCircle` turning in `--busy`, and with none, `CirclePause` in `--faint`; dropped (an earlier version's),
-  `CircleStop` in `--faint`. Under each that has any, its followups (`.spec-followups`): a line at the column's left, as a
+  Chat view (`.message`, its number not shown) that spans the column. A row 4px below the message starts at the left
+  with its status (`.spec-mark`, 12), followed by Edit and Copy, vertically centered and 4px apart. On read-only items,
+  Copy follows the status directly. While editing, Send and Cancel take the place of this group.
+  A question waiting on the user takes priority and shows an orange dot (`--busy`, 8). Completed items show a
+  `Check` in `--added`. An active reply shows a spinning `LoaderCircle` in `--busy`, a paused item shows `CirclePause`
+  in `--faint`, and a dropped item from an earlier version shows `CircleStop` in `--faint`.
+  Under each that has any, its followups (`.spec-followups`): a line at the column's left, as a
   run of tool calls' is (`MessagesSquare`, "3 followups", its Caret; `--hover` behind it pointed at), closed at first, that
   opens at once to them along a thin rule, a line each, in the order they went: the agent's notes (tell_user, `Info`, in
   Markdown, the line's size) and visuals (show_widget, `Shapes`) about it, and what it asked them about it once answered
@@ -1496,15 +1495,15 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   in `--text`, theirs (answers to questions asked together, each under its own): a followup, never a message of the
   chat's. Closed, they're there all the same, laid out (a visual measured), taking no room and out of reach, so they open
   whole; each stays open or closed as it was left. What it asks and waits on is under them (Asks), and what names no
-  message after the last; under it all, while the agent works, Working. Nothing else of its replies (its words, its tool
-  calls) shows, nor anything to act on a message by but its pencil (Editing a message): no numbers or other buttons, and
-  nothing marks one done, drops or replies to it (the agent marks it done, item_status). A note or a visual waits on no
+  message after the last. Working appears below the items while the agent works. The only message actions are Edit
+  and Copy. The agent marks items done with `item_status`. A note or a visual waits on no
   one. Someone else's task's is the same, its asks among its followups, nothing to answer or edit.
 - **Editing a message** (`UserBubble`, `main/edits.ts`): a message the user typed, in Chat view and Spec view alike (an
   answer too, in Chat view: in Spec view it's a followup; not an agent's report, a command's output, or files sent with no words), has a pencil
-  under it (`Pencil` 12, a small icon button, `.message-edit`), 4 down, at the very right (in Spec view too, its state at
-  its left), Copy 4 before it (`Copy` 12, `.message-copy`: its words as typed, its name their first line; a check in
-  `--added` for 1.5s once copied, as a Code block's), their middles on one line: shown while the message is pointed at,
+  under it (`Pencil` 12, a small icon button, `.message-edit`). In Chat view, Copy and Edit sit on the right. In Spec
+  view, Edit and Copy follow the status on the left. The buttons sit 4px apart and 4px below the message. Copy
+  (`Copy` 12, `.message-copy`) copies the words as typed, with the title on the first line when present. A check in
+  `--added` confirms the copy for 1.5s. Both buttons appear on hover, with
   their space kept while hidden (Hover buttons), no tooltip. Any message the user typed has its Copy, one they can't edit
   too. Their row is as tall as they are whether they're there or not, so nothing under the message moves. In Chat view the
   message and its row are at the column's right, as wide as its words, at least 160, at most 85%; in Spec view, as wide as

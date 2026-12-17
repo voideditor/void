@@ -209,16 +209,12 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
     { allRun, allBot, allBoard },
   );
 
-  // ---- a page gone since is passed over: the bot removed (its project's settings) while its run's page shows: Back names
-  // the board, and goes there
+  // Remove the bot externally so the run stays open. Back should skip the missing bot and return to the board.
   await openBoard();
   await openRuns();
   await openRun();
-  await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click({ button: "right" });
-  await page.locator(".menu .menu-item", { hasText: "Settings…" }).click();
-  await page.locator('.project-settings-modal button[aria-label="Remove Tests"]').click();
-  await page.keyboard.press("Escape");
-  await page.locator(".project-settings-modal").waitFor({ state: "detached" });
+  await page.evaluate(() => window.api.deleteRepoReviewer("b-tests"));
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
   const gone = await until(async () => {
     const now = await where();
     return now.back === "Back to demo" ? now : null;

@@ -735,10 +735,10 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.locator('.kanban .task-row[data-title="Plan the launch"]').waitFor();
   await sleep(300);
   await shot("no-project");
-  // Its settings (the board's ⋯ › Settings…): its PR reviewers, none (a project starts with none).
+  // Open project settings from the board's ⋯ menu.
   if (!ONLY.length || ONLY.includes("project-settings")) {
     await page.locator(".board-more").click();
-    await page.locator(".menu .menu-item", { hasText: "Settings…" }).click();
+    await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
     await page.locator(".project-settings-modal").waitFor();
     await shot("project-settings");
     await page.keyboard.press("Escape");

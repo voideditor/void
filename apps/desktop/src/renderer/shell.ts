@@ -312,7 +312,7 @@ function behindOf(state: AppState, view: View, trail: View[]): { at: number; nam
 
 /**
  * What's shown of the view picked: none picked, the first project's board (with no projects, every project's); a bot's page
- * once the bot's gone (removed in its project's settings), its project's board.
+ * once the bot's gone, its project's board.
  */
 function shownView(chosen: View | null, gone: { bot: boolean; project: boolean }, firstProject: string | undefined): View {
   if (chosen?.kind === "bot" && gone.bot) return boxAt(projectTarget(chosen.projectId));

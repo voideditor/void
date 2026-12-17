@@ -59,7 +59,7 @@
   color: var(--muted);
 }
 
-.list-setting:has(.setting-list) {
+.list-setting {
   align-items: flex-start;
   height: auto;
   padding-top: 8px;
@@ -87,28 +87,12 @@
 }
 
 /* A pixel up, as words beside icons are. */
-.setting-list-name,
-.setting-list-detail {
+.setting-list-name {
   position: relative;
   top: -1px;
+  flex: 1;
   min-width: 0;
-}
-
-.setting-list-name {
-  flex: none;
-  max-width: 60%;
-}
-
-.setting-list-name.mono {
-  flex: 1;
-  max-width: none;
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
-}
-
-.setting-list-detail {
-  flex: 1;
-  color: var(--faint);
   font-size: var(--text-sm);
 }
 

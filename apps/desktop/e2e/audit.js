@@ -251,7 +251,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   // The window's buttons are 13 down, 14 tall: their middle 20 down.
   check(placed.titleBar === 41 && Math.abs(placed.windowButtons - 20) <= 2, "38. The title bar not as tall: 40 over its line (it was 52, then 44), its name level with the window's buttons", placed);
   await page.locator(".board-more").click();
-  check(same(await menu(), ["Settings…", "Just me"]), "5. Incognito is named Just me (nothing's deleted, nothing's kept from training)", await menu());
+  check(same(await menu(), ["Project settings", "Just me"]), "5. Incognito is named Just me (nothing's deleted, nothing's kept from training)", await menu());
   const plain = { page: (await style(".kanban", "backgroundColor")).backgroundColor, sidebar: (await style(".sidebar", "backgroundColor")).backgroundColor };
   await page.locator(".menu .menu-item", { hasText: "Just me" }).click();
   // On: the window tinted (its colors at once: nothing eases them).
@@ -521,7 +521,7 @@ const byId = (id) => saved().find((t) => t.id === id);
 
   // ---- The project's settings
   await page.locator(".board-more").click();
-  await page.locator(".menu .menu-item", { hasText: "Settings…" }).click();
+  await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
   await page.locator(".project-settings-modal").waitFor();
   const repo = await page.locator(".project-settings-modal .setting-label").allInnerTexts();
   // Each pill's chevron in its middle, as its icon is (Merge into's main ⌄)
@@ -535,8 +535,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   const soon = await page.locator('.project-settings-modal [data-setting="Memories"], .project-settings-modal [data-setting="Skills"]').allInnerTexts();
   check(
-    same(repo, ["Name", "Folder", "Merge into", "Reviewers", "Recurring"]) && soon.length === 0 && (await page.locator(".page.settings").count()) === 0 && chevrons.length > 0 && chevrons.every((off) => off < 0.6),
-    "16. The project's ⋯ › Settings…: the repo's own, in a modal: where it merges, its reviewers, recurring tasks; no Coming soon rows; each pill's chevron in its middle",
+    same(repo, ["Name", "Folder", "Merge into"]) && soon.length === 0 && (await page.locator(".page.settings").count()) === 0 && chevrons.length > 0 && chevrons.every((off) => off < 0.6),
+    "16. Project settings show just Name, Folder and Merge into for this repository, with a centered picker chevron",
     { repo, soon, chevrons },
   );
   await page.keyboard.press("Escape");
@@ -605,7 +605,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   const drafted = await until(() => saved().find((t) => t.messages?.[0]?.text?.includes("Draft the refund email")), 15000);
   const offAgain = await until(async () => (await page.locator(".kanban .composer .just-me").count()) === 0, 3000);
   check(
-    same(allMenu, ["Settings…", "Just me"]) && !!justMeOn.pill && justMeOn.tinted && drafted?.projectId === "p-demo" && drafted?.visibility === "private" && !!offAgain,
+    same(allMenu, ["Settings", "Just me"]) && !!justMeOn.pill && justMeOn.tinted && drafted?.projectId === "p-demo" && drafted?.visibility === "private" && !!offAgain,
     "58. Just me on every project's board too, for the project its box makes the next task in: on, the box says so and the window's tinted; sent, that task alone not shared, Just me off again",
     { allMenu, justMeOn, projectId: drafted?.projectId, visibility: drafted?.visibility, offAgain },
   );

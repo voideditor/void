@@ -1,4 +1,4 @@
-// The board (docs/design.md, The Kanban): a project's home, its name with ⋯ (Settings…, Just me), its tasks in groups
+// The board (docs/design.md, The Kanban): a project's home, its name with ⋯ (Project settings, Just me), its tasks in groups
 // from the top and the new task's input box kept at the bottom, no tabs and no column beside it. Enter starts a task and
 // opens it; ⌘Enter adds it to the board (its Backlog), whose rows have Start on hover. Tasks are shared with the team unless
 // made in Just me, which tints the window and shows a person by its name till the next task's sent; each row says who sees it
@@ -157,7 +157,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   check(runButtons === 1 && runTip === "Run", "its row has Run (shown on hover), its tooltip Run", { runButtons, runTip });
   check(!(await page.evaluate(() => window.api.getState())).replying.includes(docs?.id), "and nothing's working on it yet");
 
-  // ---- Just me, from the board's ⋯ (with Settings…): a person by its name and the window tinted; the next task made isn't
+  // ---- Just me, from the board's ⋯ (with Project settings): a person by its name and the window tinted; the next task made isn't
   // shared (its row says just you), and sending it turns Just me off
   /** The board's ⋯ menu, opened: its entries, one that's on marked ✓ (its background says so, as in every menu; no check drawn). */
   const boardMenu = async () => {
@@ -168,14 +168,14 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const background = () => page.locator(".kanban").evaluate((el) => getComputedStyle(el).backgroundColor);
   const plain = await background();
   const offMenu = await boardMenu();
-  check(JSON.stringify(offMenu) === JSON.stringify(["Settings…", "Just me"]), "the board's ⋯: Settings…, and Just me (off)", offMenu);
+  check(JSON.stringify(offMenu) === JSON.stringify(["Project settings", "Just me"]), "the board's ⋯: Project settings, and Just me (off)", offMenu);
   await page.locator(".menu .menu-item", { hasText: "Just me" }).click();
   const said = await page.locator(".kanban .composer .just-me").waitFor({ timeout: 5000 }).then(() => true, () => false);
   const top = await page.locator(".kanban .board-bar svg").count();
   const tinted = await background();
   check(said && top === 0 && tinted !== plain && tinted !== "rgba(0, 0, 0, 0)", "Just me on: the task box says it (nothing at the board's top), the board tinted", { said, top, plain, tinted });
   const onMenu = await boardMenu();
-  check(JSON.stringify(onMenu) === JSON.stringify(["Settings…", "Just me ✓"]), "Just me is checked in the ⋯ while it's on", onMenu);
+  check(JSON.stringify(onMenu) === JSON.stringify(["Project settings", "Just me ✓"]), "Just me is checked in the ⋯ while it's on", onMenu);
   await page.keyboard.press("Escape");
   await page.fill(box, "Private chore");
   await page.press(box, `${mod}+Enter`);
@@ -190,9 +190,9 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     unghosted && (await background()) === plain && (await page.evaluate(() => localStorage.getItem("task-visibility:p-demo"))) === "shared",
     "sent, Just me's off again: the box no longer says it, the board's own background",
   );
-  check(JSON.stringify(await boardMenu()) === JSON.stringify(["Settings…", "Just me"]), "and unchecked in the ⋯");
-  // ⋯ › Settings…: the project's own settings in a modal, not the app's Settings.
-  await page.locator(".menu .menu-item", { hasText: "Settings…" }).click();
+  check(JSON.stringify(await boardMenu()) === JSON.stringify(["Project settings", "Just me"]), "and unchecked in the ⋯");
+  // ⋯ › Project settings: the project's own settings in a modal, not the app's Settings.
+  await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
   const modal = page.locator(".project-settings-modal");
   await modal.waitFor({ timeout: 5000 });
   const repo = await modal.evaluate((el) => ({
@@ -200,7 +200,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     rows: [...el.querySelectorAll(".setting-label")].map((l) => l.textContent),
     page: !!document.querySelector(".page.settings"),
   }));
-  check(repo.title === "demo" && JSON.stringify(repo.rows.slice(0, 2)) === JSON.stringify(["Name", "Folder"]) && !repo.page, "⋯ › Settings… opens the project's settings in a modal: its name, folder…, not the app's Settings", repo);
+  check(repo.title === "demo" && JSON.stringify(repo.rows.slice(0, 2)) === JSON.stringify(["Name", "Folder"]) && !repo.page, "Project settings opens a modal with the project name and folder", repo);
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });
 

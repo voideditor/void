@@ -28,18 +28,17 @@
   opacity: var(--dimmed);
 }
 
-/*
- * A message as a chat's (styles.css, .message-row) but as wide as the column, not at its right, nothing beside it; under it,
- * 4 down, at the column's left its state, at its right Copy and its pencil, 4 apart, their middles on one line; while it's
- * edited, its action and Cancel alone, at its left, where its state was (docs/design.md, A spec's messages; Editing a message). Placed
- * by area, whatever their order, with no gaps between them, so one that isn't there takes no room. Their row as tall as the
- * pencil whether it's there or not, so nothing under the message moves.
- */
+/* A full-width bubble, with its state, Edit and Copy together on the left. Keep the row the same height when editing. */
 .spec-message {
   display: grid;
-  grid-template: "message message message message" auto "mark . copy edit" var(--control-sm) / auto 1fr auto auto;
+  grid-template: "message message message message" auto "mark edit copy ." var(--control-sm) / auto auto auto 1fr;
   align-items: center;
   row-gap: 4px;
+}
+
+/* Read-only items have no Edit button, so Copy sits immediately after the state. */
+.spec-message > :is(.message-edit, .message-copy) {
+  margin-left: 4px;
 }
 
 .spec-message > .message {

@@ -155,6 +155,29 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   // ---- tasks, on the project's Kanban (the app opens on it), each row named for its chat: ⋯ instead of an archive button,
   // the same menu as right-clicking
   await task("Plan the store").waitFor({ timeout: 15000 });
+  // Use the board's left inset so the click misses every task and group heading.
+  const boardMenu = async () => {
+    await page.locator(".kanban .kanban-scroll").click({ button: "right", position: { x: 6, y: 16 } });
+    await menu.waitFor();
+    return entries();
+  };
+  const boardEntries = await boardMenu();
+  check(same(boardEntries, ["Project settings", "Just me"]), "Right-clicking the board offers Project settings and Just me", boardEntries);
+  await page.getByRole("menuitem", { name: "Project settings" }).click();
+  const settings = page.locator(".project-settings-modal");
+  await settings.waitFor();
+  check((await settings.locator(".modal-title").innerText()) === "shop", "The board opens its own project's settings");
+  await settings.getByRole("button", { name: "Close" }).click();
+  await settings.waitFor({ state: "detached" });
+  await boardMenu();
+  await page.getByRole("menuitem", { name: "Just me" }).click();
+  await page.locator(".new-chat .just-me").waitFor();
+  await page.locator(".kanban .board-more").click();
+  const justMe = page.getByRole("menuitem", { name: "Just me" });
+  check((await justMe.getAttribute("data-checked")) === "true", "Just me is shared by the board context menu and the More menu");
+  await justMe.click();
+  await page.locator(".new-chat .just-me").waitFor({ state: "detached" });
+
   check(same(await buttons(task("Plan the store")), ["More"]), "a task's hover buttons: just ⋯, no archive button", await buttons(task("Plan the store")));
   const frontRight = await rightClickMenu(task("Plan the store"));
   await closeMenu();
@@ -236,15 +259,15 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const shopMore = await moreMenu(project("shop"));
   await rows("opened project ⋯");
   check(
-    same(shopMore, ["Rename R", "Settings… S", "Remove…"]) && same(shopMore, shopRight),
-    "its ⋯ and right-click menus: everything its buttons do, plus Rename, Settings… and Remove…",
+    same(shopMore, ["Rename R", "Project settings S", "Remove…"]) && same(shopMore, shopRight),
+    "its ⋯ and right-click menus: everything its buttons do, plus Rename, Project settings and Remove…",
     { shopMore, shopRight },
   );
   await shot("project-menu");
   await page.keyboard.press("s");
   await page.locator(".project-settings-modal").waitFor();
   await rows("after s");
-  check((await page.locator(".project-settings-modal .modal-title").textContent()) === "shop", "S chooses Settings…: the project's own settings, in a modal");
+  check((await page.locator(".project-settings-modal .modal-title").textContent()) === "shop", "S opens Project settings in a modal");
   await page.keyboard.press("Escape");
   await page.locator(".project-settings-modal").waitFor({ state: "detached" });
   check(

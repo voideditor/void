@@ -55,7 +55,7 @@ export function whenSettingsRead(open: () => void): void {
   void Promise.race([readSettings(), new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(open));
 }
 
-/** Settings' sections (sectionsOf). A project's own are its Settings…'s. */
+/** Settings' sections (sectionsOf). Project settings open in their own dialog. */
 export type SettingsSection = "account" | "share" | "providers" | "plugins" | "configurations" | "skills" | "archived" | "worktrees" | "projects";
 
 /**

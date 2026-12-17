@@ -17,7 +17,7 @@ import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu, repeatMenu } from "./priorityMenu";
 import { usePopupBounds } from "./popups";
 import { editThread, renameProject, renameThread, STATUS_EVERY, statusQuery, updateState, whenPrRead } from "./queries";
-import { MoreMenu, type MenuEntry } from "./RightClickMenu";
+import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import type { ShellActions } from "./shellActions";
 import { openSide } from "./sideTabs";
 import { StateIcon } from "./stateIcons";
@@ -238,6 +238,17 @@ function menuOf(row: Row, context: MenuContext): MenuEntry[] | null {
   return [{ label: "Priority", submenu: priorityMenu(chat) }, status, repeats, "separator", ...own];
 }
 
+/** The board background and ⋯ offer the same actions. A side board shares its project's next task preference. */
+function useBoardMenu(project: Project | null, justMeFor: string | null, actions: BoardActions) {
+  const key = justMeFor ?? project?.id;
+  const incognito = useIncognito(key);
+  const menu: MenuEntry[] = [
+    project ? { label: "Project settings", run: () => actions.openProjectSettings(project.id) } : { label: "Settings", run: actions.openSettings },
+  ];
+  if (key && !project?.remote) menu.push({ label: "Just me", checked: incognito, run: () => setIncognito(key, !incognito) });
+  return { menu, incognito };
+}
+
 /**
  * A board, as Linear's: its name; its filters and ⋯ (its settings, and Just me, which keeps the next task sent from it off
  * the team: `justMeFor`, whose it is); its tasks in groups, in the order they were dragged into (those not dragged yet first,
@@ -257,7 +268,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions, condensed =
   // A project's own board keeps its worktrees' pull requests and merges fresh.
   const statuses = useQueries({ queries: projects.map((p) => ({ ...statusQuery(p.id), refetchInterval: project ? STATUS_EVERY : false, refetchOnWindowFocus: true })), combine: statusesOf });
   const context = { projects, statuses, actions, openIn: useOpenIn(), rename: setRenaming };
-  const incognito = useIncognito(justMeFor ?? undefined);
+  const { menu, incognito } = useBoardMenu(project, justMeFor, actions);
   const rows = useMemo(() => rowsOf(state, scope.kind, projects, statuses), [state, scope.kind, projects, statuses]);
   const order = useBoardOrder(rows);
   const { root, shown } = useShown(current, rows, folded, (id) => setFolded((was) => new Set([...was].filter((g) => g !== id))));
@@ -272,51 +283,53 @@ export function Kanban({ state, scope, justMeFor, composer, actions, condensed =
   );
   return (
     <div ref={root} className={clsx({ kanban: !condensed, "side-board": condensed, incognito })}>
-      {!condensed && <BoardBar scope={scope} justMeFor={justMeFor} incognito={incognito} person={person} people={people} onFilter={(next) => setFilters((all) => ({ ...all, [scopeKey]: next }))} actions={actions} />}
-      <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()}>
-        <div className="kanban-tasks">
-          {groups.length === 0 && (rows.length > 0 ? <p className="empty kanban-empty">No tasks match</p> : <EmptyState>Send a task to get started</EmptyState>)}
-          {groups.map(({ id, label, rows: inGroup }) => (
-            <Group
-              key={id}
-              id={id}
-              label={label}
-              icon={<StateIcon state={id} />}
-              rows={inGroup}
-              folded={folded.has(id)}
-              order={order}
-              renaming={renaming}
-              row={(row: Row, drag?: Drag) => (
-                <TaskRow
-                  key={row.key}
-                  row={row}
-                  menu={menuOf(row, context)}
-                  renaming={renaming === row.key}
-                  selected={order.selected.has(row.key)}
-                  current={row.key === shown}
-                  {...(drag && { drag })}
-                  onRenamed={(title) => {
-                    setRenaming(null);
-                    renameThread(row.key, title);
-                  }}
-                  onOpen={(e) => {
-                    if (e && order.pick(inGroup, row.key, e)) return;
-                    if (row.kind === "remote") actions.openRemote(row.task.id);
-                    // An archived one's shown only to read, as it is: its page's Restore (or Reopen) brings it back.
-                    else if (row.group === "archived") actions.viewChat(row.chat.id);
-                    else actions.openChat(row.chat.id);
-                  }}
-                  onOpenPr={(url) => openPr(row, url, actions)}
-                  onOpenChanges={() => openChanges(row, actions)}
-                  lines={linesOfRow(row, context)}
-                />
-              )}
-              onFold={fold(id)}
-            />
-          ))}
-          {bots}
+      {!condensed && <BoardBar project={project} menu={menu} person={person} people={people} onFilter={(next) => setFilters((all) => ({ ...all, [scopeKey]: next }))} />}
+      <RightClickMenu entries={menu}>
+        <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()}>
+          <div className="kanban-tasks">
+            {groups.length === 0 && (rows.length > 0 ? <p className="empty kanban-empty">No tasks match</p> : <EmptyState>Send a task to get started</EmptyState>)}
+            {groups.map(({ id, label, rows: inGroup }) => (
+              <Group
+                key={id}
+                id={id}
+                label={label}
+                icon={<StateIcon state={id} />}
+                rows={inGroup}
+                folded={folded.has(id)}
+                order={order}
+                renaming={renaming}
+                row={(row: Row, drag?: Drag) => (
+                  <TaskRow
+                    key={row.key}
+                    row={row}
+                    menu={menuOf(row, context)}
+                    renaming={renaming === row.key}
+                    selected={order.selected.has(row.key)}
+                    current={row.key === shown}
+                    {...(drag && { drag })}
+                    onRenamed={(title) => {
+                      setRenaming(null);
+                      renameThread(row.key, title);
+                    }}
+                    onOpen={(e) => {
+                      if (e && order.pick(inGroup, row.key, e)) return;
+                      if (row.kind === "remote") actions.openRemote(row.task.id);
+                      // An archived one's shown only to read, as it is: its page's Restore (or Reopen) brings it back.
+                      else if (row.group === "archived") actions.viewChat(row.chat.id);
+                      else actions.openChat(row.chat.id);
+                    }}
+                    onOpenPr={(url) => openPr(row, url, actions)}
+                    onOpenChanges={() => openChanges(row, actions)}
+                    lines={linesOfRow(row, context)}
+                  />
+                )}
+                onFold={fold(id)}
+              />
+            ))}
+            {bots}
+          </div>
         </div>
-      </div>
+      </RightClickMenu>
       {composer}
     </div>
   );
@@ -351,10 +364,9 @@ function peopleOf(state: AppState, rows: Row[]): string[] {
 
 /**
  * A board's name (a project's renamed in place, double-clicked); and, kept at the top right of its column as its tasks scroll,
- * its filter (who made them) and ⋯: Settings… (a project's, else the app's), and Just me (every board's).
+ * its creator filter and the same menu available by right-clicking the board.
  */
-function BoardBar({ scope, justMeFor, incognito, person, people, onFilter, actions }: { scope: Scope; justMeFor: string | null; incognito: boolean; person: string | null; people: string[]; onFilter: (person: string | null) => void; actions: BoardActions }) {
-  const project = scope.kind === "project" ? scope.project : null;
+function BoardBar({ project, menu, person, people, onFilter }: { project: Project | null; menu: MenuEntry[]; person: string | null; people: string[]; onFilter: (person: string | null) => void }) {
   const [renaming, setRenaming] = useState(false);
   return (
     <>
@@ -378,13 +390,7 @@ function BoardBar({ scope, justMeFor, incognito, person, people, onFilter, actio
       </header>
       <div className="board-tools">
         <Filters person={person} people={people} onChange={onFilter} />
-        <MoreMenu
-          className="icon-button board-more"
-          entries={[
-            { label: "Settings…", run: () => (project ? actions.openProjectSettings(project.id) : actions.openSettings()) },
-            ...(justMeFor && !project?.remote ? [{ label: "Just me", checked: incognito, run: () => setIncognito(justMeFor, !incognito) }] : []),
-          ]}
-        />
+        <MoreMenu className="icon-button board-more" entries={menu} />
       </div>
     </>
   );

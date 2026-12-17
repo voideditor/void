@@ -1490,8 +1490,8 @@ svg {
   grid-area: copy;
 }
 
-/* Copy, then its pencil, 4 apart. */
-.message-edit ~ .message-copy {
+/* Chat view places Copy just before Edit at the right edge. */
+.message-row > .message-edit ~ .message-copy {
   margin-right: 4px;
 }
 

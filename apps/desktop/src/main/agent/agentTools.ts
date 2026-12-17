@@ -248,7 +248,7 @@ function reviewerTools(ctx: ToolContext, store: Store, task: string) {
     }),
     run_reviewers: tool({
       description:
-        "Have this task's reviewers review the work now, as often as you like (not only in its Review's rounds): its own reviewer agents that run here, each given the changes since the task's base branch, and its project's reviewers (its settings' Reviewers), each given this branch's newest commit (they review nothing unasked); you get each one's verdict once it's given (passed, or failed with what it found).",
+        "Have this task's reviewers review the work now, as often as you like (not only in its Review's rounds): its own reviewer agents that run here, each given the changes since the task's base branch, and its project's PR reviewers, each given this branch's newest commit (they review nothing unasked); you get each one's verdict once it's given (passed, or failed with what it found).",
       inputSchema: z.object({
         reviewers: z.array(z.string()).optional().describe("Only these, by name (Reviewer 1…); by default, all that run here"),
         timeout_seconds: z.number().int().min(30).max(1800).optional().describe("How long to wait at most (default 900)"),

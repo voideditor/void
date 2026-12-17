@@ -35,6 +35,19 @@ type Groups = { provider: ProviderStatus; models: ModelOption[] }[];
 
 /** The provider clicked last in the menu's column, by its ID ("" for All providers), kept for it to open on (this Mac's). */
 const CLICKED = "void.model-menu-provider";
+const modelKey = (provider: string) => `void.model-menu-model.${provider}`;
+
+/** Remember picks from either model list, including All providers. Seed the original model on the first switch. */
+function rememberPicks(settings: AiSettings, current: ModelOption, onChange: (id: string) => void) {
+  return (id: string) => {
+    const next = settings.models.find((m) => m.id === id);
+    if (!next) return;
+    const from = modelKey(current.provider);
+    if (next.provider !== current.provider && !localStorage.getItem(from)) localStorage.setItem(from, current.id);
+    localStorage.setItem(modelKey(next.provider), next.id);
+    onChange(next.id);
+  };
+}
 
 /** What the menu opens on: the provider clicked last (All providers, null) while it's still there; else the picked model's. */
 function openedOn(groups: Groups, model: ModelOption): string | null {
@@ -96,6 +109,16 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
   const levels = model.efforts.length > 1;
   const groups = settings.providers.map((provider) => ({ provider, models: settings.models.filter((m) => m.provider === provider.id) })).filter((g) => g.models.length > 0);
   const { on, shown } = showing(groups, filter);
+  const pick = rememberPicks(settings, model, onChange);
+  const filterBy = (id: string | null) => {
+    setFilter(id);
+    if (!id || id === model.provider) return;
+    const choices = groups.find((g) => g.provider.id === id)?.models;
+    if (!choices) return;
+    const last = localStorage.getItem(modelKey(id));
+    const next = choices.find((m) => m.id === last) ?? choices.find((m) => m.id === settings.model) ?? choices[0];
+    if (next) pick(next.id);
+  };
   // Read again as it opens: an agent's models' levels are learned as they're used. It opens on the provider clicked last
   // (openedOn), lined up with its pill's right edge (the pill's at the box's right).
   const onOpenChange = (next: boolean) => {
@@ -123,7 +146,7 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
           <ProviderRail
             groups={groups}
             filter={on}
-            onFilter={setFilter}
+            onFilter={filterBy}
             onAdd={() => {
               setOpen(false);
               onOpenSettings();
@@ -131,7 +154,7 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
           />
           <div className="model-menu-main">
             <div className="model-menu-models">
-              {many ? <SearchedModels groups={shown} picked={model.id} search={search} onPick={onChange} /> : <ListedModels groups={shown} picked={model.id} onPick={onChange} />}
+              {many ? <SearchedModels groups={shown} picked={model.id} search={search} onPick={pick} /> : <ListedModels groups={shown} picked={model.id} onPick={pick} />}
             </div>
             <DropdownMenu.Separator className="menu-separator" />
             <EffortMenu model={model} effort={settings.efforts[model.id] ?? model.defaultEffort} disabled={!levels} />
@@ -145,8 +168,7 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
 
 /**
  * The providers' icons, a card floating at the menu's left (`.model-menu-rail`): All providers first, with two or more; one
- * clicked, its models alone, its icon's button on (clicked again, still: All providers shows every one's), and kept, for the
- * menu to open on next; last, + (AddProvider).
+ * clicked, its models alone and its last choice restored. All providers only changes the filter. Last, + (AddProvider).
  */
 function ProviderRail({ groups, filter, onFilter, onAdd }: { groups: Groups; filter: string | null; onFilter: (id: string | null) => void; onAdd: () => void }) {
   const click = (id: string | null) => {

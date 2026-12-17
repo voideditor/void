@@ -168,7 +168,7 @@ export async function messageReviewer(task: string, name: string, text: string):
 export async function runReviewers(task: string, names: string[] | undefined, signal: AbortSignal, timeoutMs: number): Promise<{ name: string; verdict: Review }[]> {
   const chats = await chatsOf(task);
   const picked = chats.filter((t) => runsHere(t) && (!names?.length || names.map(asName).includes(nameOf(t, chats))));
-  if (picked.length === 0) throw new Error("No reviewer that runs here: add one with start_reviewer, or to the project (its settings' Reviewers).");
+  if (picked.length === 0) throw new Error("No local reviewer is available. Add one with start_reviewer or create a PR reviewer on the board.");
   const work = await workOf(task);
   if (!work.trim()) throw new Error("Nothing to review yet: the task's worktree has no changes since its base branch.");
   await startReviews(picked, askFor(work));

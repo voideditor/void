@@ -152,7 +152,7 @@ const litIn = (page, selector) =>
   const tabs = await page.locator(".settings-nav-item").allTextContents();
   check(
     JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "Providers", "Plugins", "Toggles", "Skills", "Closed chats", "Archived worktrees", "New projects"]),
-    "settings: a sidebar of sections, none a project's own (those are its Settings…'s)",
+    "The Settings sidebar lists only app sections. Project settings open separately.",
     tabs,
   );
   check((await page.locator('.settings-nav-item[aria-current="true"]').textContent()) === "Providers", "settings: Add provider opens it on Providers");

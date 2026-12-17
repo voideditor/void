@@ -270,7 +270,7 @@ export const renameProject = (projectId: string, name: string) =>
 export const reorderProjects = (ids: string[]) =>
   save(() => api.reorder("project", null, ids), (s) => ({ ...s, projects: [...s.projects].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)) }));
 
-/** A recurring task taken out (its row's Stop repeating, as its × in the project's settings): gone at once, then saved. */
+/** A recurring task taken out (its row's Repeats › Never): gone at once, then saved. */
 export const removeRecurring = (id: string) => save(() => api.deleteRecurring(id), (s) => ({ ...s, recurring: s.recurring.filter((r) => r.id !== id) }));
 
 const started = ({ unassigned: _, todo: __, shelved: ___, doneAt: ____, ...chat }: Thread): Thread => chat;

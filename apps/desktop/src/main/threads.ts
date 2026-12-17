@@ -467,7 +467,7 @@ export const threadHandlers = {
   renameRepoReviewer: (id, name) => stated(repoReviewers.rename(id, name)),
   setRepoReviewerPriority: (id, priority) => stated(repoReviewers.setPriority(id, priority)),
   // A task's reviewer saved to its project, every task's there (named by what it checks), or saved again: its instructions,
-  // when it reviews, its model and what was said to it (its memories), never its chat. Taken off: the project's settings.
+  // when it reviews, its model and what was said to it (its memories), never its chat.
   saveReviewer: async (threadId) => {
     const thread = await store.need(threadId);
     if (thread.role !== "reviewer") throw new Error("Only a reviewer can be saved to its project.");

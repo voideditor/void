@@ -4,7 +4,7 @@
 // (History's icon: the tasks it reviewed, newest first, each its verdict, task, commit and when; clicked, that task's Past
 // Reviews on that run; none, "No runs yet"). Back, ⌘W and the project's name go back to the board it came from (All
 // projects too), ⌘→ forward to it again; the sidebar keeps its project picked out. A bot made in the box opens its page;
-// removed in its project's settings while it shows, its board shows. Bots and runs are seeded (review-runs.json); its
+// if removed while it shows, its board shows. Bots and runs are seeded (review-runs.json); its
 // tasks have no commits of their own, so nothing's reviewed meanwhile. Driven through the built app, hidden, --mock-ai.
 // Usage: node e2e/bot-page.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -411,15 +411,20 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     { madeShown, made, madePage, madeChat },
   );
 
-  // ---- removed in its project's settings while its page shows: its board shows
+  // Even with saved reviewers, the project's settings have no reviewer list.
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click({ button: "right" });
-  await page.locator(".menu .menu-item", { hasText: "Settings…" }).click();
-  await page.locator('.project-settings-modal button[aria-label="Remove Check the copy reads well"]').click();
-  const removed = await until(() => !reviewers().some((r) => r.name === "Check the copy reads well"), 5000);
+  await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
+  const settings = page.locator(".project-settings-modal");
+  await settings.waitFor();
+  check(!(await settings.locator('.setting-label:text-is("Reviewers")').count()), "Project settings omit Reviewers even with saved bots");
   await page.keyboard.press("Escape");
-  await page.locator(".project-settings-modal").waitFor({ state: "detached" });
+  await settings.waitFor({ state: "detached" });
+
+  // Simulate removal elsewhere while the bot page is open. The board's own Delete action is tested below.
+  await page.evaluate((id) => window.api.deleteRepoReviewer(id), made.id);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
   const afterRemoved = await boardShown("demo");
-  check(!!removed && !!afterRemoved && (await page.locator(".bot-page").count()) === 0 && (await botRow("Check the copy reads well").count()) === 0, "removed in its project's settings while its page shows: its board, without it", { removed, afterRemoved });
+  check(!!afterRemoved && !reviewers().some((r) => r.id === made.id) && (await page.locator(".bot-page").count()) === 0 && (await botRow("Check the copy reads well").count()) === 0, "Removing an open bot returns to its board without that bot");
 
   // ---- a bot's ⋯ where a task's is, its right-click the same: as a task's in no worktree, but for Status and Repeats
   const botMenu = async (name, how) => {

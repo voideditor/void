@@ -120,7 +120,7 @@ const ProjectRow = memo(function ProjectRow({ project, selected, removable, rena
   const sortable = useSortable({ id: project.id });
   const menu: MenuEntry[] = [
     { label: "Rename", key: "r", run: () => setRenaming(project.id) },
-    { label: "Settings…", key: "s", run: () => actions.openProjectSettings(project.id) },
+    { label: "Project settings", key: "s", run: () => actions.openProjectSettings(project.id) },
     "separator",
     { label: "Remove…", run: () => actions.removeProject(project.id), danger: true, disabled: !removable },
   ];

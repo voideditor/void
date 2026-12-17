@@ -166,7 +166,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     return !!s && s.top === (got.scrolled === 0 ? 0 : got.padding) && s.top >= got.fade && same(got.chosen, [label]) && got;
   }, 4000);
 
-  // ---- a project's Settings… (its menu's S): its own settings in a modal, not this page
+  // ---- S on a project menu opens Project settings in its own modal
   for (const name of ["shop", "blog"]) {
     await projectRow(name).click({ button: "right" });
     await page.locator('[role="menu"]').waitFor();
@@ -174,7 +174,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     const repo = page.locator(".project-settings-modal");
     await repo.waitFor();
     const title = await repo.locator(".modal-title").textContent();
-    check(title === name && (await modal.count()) === 0, `${name}'s Settings… (S): its own settings in a modal, not the app's Settings`, title);
+    check(title === name && (await modal.count()) === 0, `Project settings (S) opens the modal for ${name}`, title);
     await page.keyboard.press("Escape");
     await repo.waitFor({ state: "detached" });
   }
@@ -186,7 +186,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   got = (await atTop("account", "Account")) || (await layout());
   check(
     same(got.sections.map((s) => s.id), ["account", "share", "providers", "plugins", "configurations", "skills", "archived", "worktrees", "projects"]),
-    "every section, in the sidebar's order, New projects last: no project's own (those are its Settings…'s)",
+    "The app settings sidebar ends with New projects and excludes project-specific settings",
     got.sections.map((s) => s.id),
   );
   check(

@@ -1,17 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Folder, GitBranch, KeyRound, Repeat, X } from "lucide-react";
+import { Folder, GitBranch, KeyRound, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import type { ReactNode } from "react";
 import type { Project } from "../../shared/types";
 import { api } from "../api";
-import { updateState, useAppState, useUpdateState } from "../queries";
-import { WHEN } from "../ReviewerBar";
+import { updateState } from "../queries";
 import { PillMenu, type MenuEntry } from "../RightClickMenu";
-import { BotIcon, botColor } from "../ui/BotIcon";
 import { showError } from "../ui/ErrorPopups";
 import { folderName } from "../target";
-import { scheduleText } from "../Schedule";
 import "./Settings.css";
 
 /** A row of Settings: its label, then what it shows and its buttons. */
@@ -43,8 +40,7 @@ interface ProjectSettingsProps {
   onSetFolder: (path?: string | null) => Promise<string | undefined>;
 }
 
-
-/** The board's and the sidebar row's ⋯ › Settings…, not the app's Settings. */
+/** Project settings opened from the board or a sidebar project. */
 export function ProjectSettingsModal({ project, onClose, ...props }: ProjectSettingsProps & { onClose: () => void }) {
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
@@ -57,7 +53,6 @@ export function ProjectSettingsModal({ project, onClose, ...props }: ProjectSett
           </div>
           <div className="modal-body">
             <ProjectSettings project={project} {...props} />
-            <RepoSettings projectId={project.id} />
           </div>
         </Dialog.Content>
       </Dialog.Portal>
@@ -107,7 +102,20 @@ export function ProjectSettings({ project, onRename, onSetFolder }: ProjectSetti
         )}
       </Setting>
       {project.git && project.path && <MergeInto project={project} />}
-      {envVars.length > 0 && <ListSetting label="Env variables" mono items={envVars.map((name) => ({ id: name, name, icon: <KeyRound size={14} />, onRemove: removeEnvVar(name) }))} />}
+      {envVars.length > 0 && (
+        <div className="setting list-setting" data-setting="Env variables">
+          <span className="setting-label">Env variables</span>
+          <ul className="setting-list">
+            {envVars.map((name) => (
+              <li key={name}>
+                <KeyRound size={14} />
+                <span className="setting-list-name">{name}</span>
+                <button type="button" className="icon-button" aria-label={`Remove ${name}`} onClick={removeEnvVar(name)}><X size={14} /></button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </>
   );
 }
@@ -129,56 +137,5 @@ function MergeInto({ project }: { project: Project }) {
     <Setting label="Merge into">
       <PillMenu label="Merge into" icon={<GitBranch size={14} />} text={picked ?? "None"} entries={entries} onOpenChange={(open) => open && void refetch()} />
     </Setting>
-  );
-}
-
-function RepoSettings({ projectId }: { projectId: string }) {
-  const update = useUpdateState();
-  const state = useAppState();
-  const recurring = state?.recurring.filter((r) => r.projectId === projectId) ?? [];
-  // Its own, run on this computer: the team's in the cloud aren't in the app for now.
-  const saved = state?.repoReviewers.filter((r) => r.projectId === projectId) ?? [];
-  return (
-    <>
-      <ListSetting
-        label="Reviewers"
-        empty="No reviewers"
-        items={saved.map((r) => ({
-          id: r.id,
-          name: r.name,
-          // One saved from a task's reviewers: when it reviews, in every task.
-          ...(r.when && { detail: WHEN[r.when].label }),
-          icon: <BotIcon color={botColor(r.id, saved)} />,
-          onRemove: removing(r.name, () => update(() => api.deleteRepoReviewer(r.id))),
-        }))}
-      />
-      <ListSetting
-        label="Recurring"
-        empty="No recurring tasks"
-        items={recurring.map((r) => ({ id: r.id, name: r.title, detail: scheduleText(r), icon: <Repeat size={14} />, onRemove: removing(r.title, () => update(() => api.deleteRecurring(r.id))) }))}
-      />
-    </>
-  );
-}
-
-function ListSetting({ label, items, empty = "None", mono = false }: { label: string; items: { id: string; name: string; detail?: string; icon: ReactNode; onRemove: () => void }[]; empty?: string; mono?: boolean }) {
-  return (
-    <div className="setting list-setting" data-setting={label}>
-      <span className="setting-label">{label}</span>
-      {items.length === 0 ? (
-        <span className="setting-value">{empty}</span>
-      ) : (
-        <ul className="setting-list">
-          {items.map((item) => (
-            <li key={item.id}>
-              {item.icon}
-              <span className={clsx("setting-list-name", mono && "mono")}>{item.name}</span>
-              {item.detail && <span className="setting-list-detail">{item.detail}</span>}
-              <button type="button" className="icon-button" aria-label={`Remove ${item.name}`} onClick={item.onRemove}><X size={14} /></button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }

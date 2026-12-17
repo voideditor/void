@@ -314,7 +314,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
 
   // ---- Recurring: a task as any other (in the board's Recurring group), made now and opened, as a run task is, then asked
   // its words again on its schedule. Its row a task's (its priority, its icon, Recurring's, dragged into order, its menu:
-  // Status, then Repeats, its schedule or Never); the project's settings list it, their × stopping it too; deleted, it's gone.
+  // Status, then Repeats, its schedule or Never). Stopping repeats keeps the task. Deleting the task stops repeats too.
   /** Into a menu's part as a hand goes (a jump straight there closes a submenu, as Radix reads it), then clicked. */
   const into = async (target) => {
     await target.waitFor();
@@ -449,24 +449,25 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     { its, options, daily, nextLine, held, hour, saveFirst },
   );
   await page.locator(".board-more").click();
-  await page.locator(".menu .menu-item", { hasText: "Settings…" }).click();
-  const items = page.locator('.project-settings-modal [data-setting="Recurring"] li');
-  await items.first().waitFor({ timeout: 5000 });
-  const inSettings = (await items.allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim()).sort();
-  await page.locator('.project-settings-modal button[aria-label="Remove Update dependencies"]').click();
-  const stopped = await until(() => recurring().length === 1, 5000);
+  await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
+  const settings = page.locator(".project-settings-modal");
+  await settings.waitFor();
+  check(recurring().length === 2 && !(await settings.locator('.setting-label:text-is("Recurring")').count()), "Project settings omit Recurring even with active schedules");
   await page.keyboard.press("Escape");
-  await page.locator(".project-settings-modal").waitFor({ state: "detached" });
+  await settings.waitFor({ state: "detached" });
+
+  const stopRepeating = async (title) => {
+    await row(title).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Repeats" }).hover();
+    await into(panel.locator(".schedule-option", { hasText: "Never" }));
+    await into(page.locator(".menu .menu-button", { hasText: "Save" }));
+  };
+  await stopRepeating("Update dependencies");
+  const stopped = await until(() => recurring().length === 1 && recurring()[0].title === "Check the logs", 5000);
+  await page.keyboard.press("Escape");
   const kept = await until(async () => !(await row("Update dependencies").getAttribute("data-every")) && (await shown()).includes("Update dependencies"), 5000);
-  check(
-    inSettings.length === 2 && /^Check the logs Every hour (at \d+ minutes? past|on the hour)$/.test(inSettings[0]) && /^Update dependencies .* at 9:30 AM$/.test(inSettings[1]) && !!stopped && !!kept,
-    "the project's settings list them, each its schedule in words; × stops one repeating: its task stays, among the others",
-    { inSettings, left: recurring() },
-  );
-  await row("Check the logs").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Repeats" }).hover();
-  await into(panel.locator(".schedule-option", { hasText: "Never" }));
-  await into(page.locator(".menu .menu-button", { hasText: "Save" }));
+  check(!!stopped && !!kept, "Stopping one task's schedule keeps its task and the other schedule", recurring());
+  await stopRepeating("Check the logs");
   const none = await until(() => recurring().length === 0, 5000);
   // Moved out of Recurring: its row flashes where it went (a film over it, fading).
   const flashed = await until(() => row("Check the logs").evaluate((r) => r.getAnimations({ subtree: true }).some((a) => a.effect?.pseudoElement === "::before")).catch(() => false), 1200);

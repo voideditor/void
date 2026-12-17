@@ -6,8 +6,8 @@ import { updateState } from "./queries";
 import { PillMenu, type MenuEntry } from "./RightClickMenu";
 import { showError } from "./ui/ErrorPopups";
 
-/** When a reviewer reviews, as its pill and the project's settings say it. */
-export const WHEN: Record<ReviewWhen, { label: string; icon: ReactNode }> = {
+/** Options for the reviewer's timing menu. */
+const WHEN: Record<ReviewWhen, { label: string; icon: ReactNode }> = {
   done: { label: "After agents finish", icon: <Users size={14} /> },
   pr: { label: "After a PR opens", icon: <GitPullRequestArrow size={14} /> },
 };

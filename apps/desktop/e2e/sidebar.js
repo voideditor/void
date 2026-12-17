@@ -1055,8 +1055,8 @@ const savedThreads = () => savedChats(DATA);
   await blogRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();
   check(
-    JSON.stringify(await menuItems()) === JSON.stringify(["Rename R", "Settings… S", "Remove…"]),
-    "a project's menu: Rename, Settings…, Remove (clicked, it opens its Kanban)",
+    JSON.stringify(await menuItems()) === JSON.stringify(["Rename R", "Project settings S", "Remove…"]),
+    "a project's menu: Rename, Project settings, Remove (clicked, it opens its Kanban)",
     await menuItems(),
   );
   await page.getByRole("menuitem", { name: "Remove…" }).click();

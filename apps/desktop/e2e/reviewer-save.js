@@ -185,7 +185,7 @@ const kept = () => {
   const rounds = chat(reviewer.id).messages.filter((m) => m.role === "user" && /\bRound \d+\n/.test(m.text)).length;
   check(rounds === 1, "the same work: not given it again", rounds);
 
-  // ---- taken off the project (its × in the project's settings): its copy that never ran goes, its folder too; it stays the
+  // ---- taken off the project: its copy that never ran goes, its folder too; it stays the
   // task's reviewer
   const folder = path.join(DATA, "reviewers", one?.id ?? "none");
   await page.evaluate((id) => window.api.deleteRepoReviewer(id), one?.id);

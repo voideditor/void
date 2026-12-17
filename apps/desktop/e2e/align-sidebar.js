@@ -404,7 +404,7 @@ function newChat() {
   );
 }
 
-/** A project's Settings…: its folder's row (its icons, its name, its label) and its environment variables' rows. */
+/** Measure the folder and environment variable rows in Project settings. */
 function projectSettings() {
   const { box, text } = window.__align;
   const m = document.querySelector(".project-settings-modal");
@@ -731,7 +731,7 @@ function checkProjectSettings(theme, s) {
     off.push(...offBy([["folder's name's baseline − its label's", s.folder.name.baseline, s.folder.label.baseline]]));
   }
   for (const v of s.envVars) off.push(...offCenter(v.icons.map((icon, i) => [`"${v.name.text}" icon ${i}`, icon, v.name])), ...offPixels([[`"${v.name.text}"`, v.box, "xyh"]]));
-  check(!!s.folder && s.envVars.length > 0 && off.length === 0, `${theme}: a project's Settings… on whole pixels, its icons on their words' lowercase letters`, off);
+  check(!!s.folder && s.envVars.length > 0 && off.length === 0, `${theme}: Project settings on whole pixels, its icons on their words' lowercase letters`, off);
 }
 
 function checkSettings(theme, page, s) {
@@ -994,7 +994,7 @@ function checkSettings(theme, page, s) {
     checkSettings(theme, "closed chats", (await page.evaluate(dialogs)).settings);
     await page.keyboard.press("Escape");
     await page.locator(".page.settings").waitFor({ state: "detached" });
-    // A project's own settings: its Settings… (its row's right-click menu, S), a dialog of their own.
+    // Open Project settings with S in the project's context menu.
     await page.locator(".tree .row", { has: page.locator('.row-main > .label:text-is("demo")') }).click({ button: "right" });
     await page.locator('[role="menu"]').waitFor();
     await page.keyboard.press("s");

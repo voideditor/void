@@ -57,7 +57,7 @@ export interface Api {
   /** Made now and again on its schedule: its task, made now, too. */
   addRecurring: (recurring: Omit<Recurring, "id" | "nextAt">) => Promise<{ state: AppState; threadId: string | null }>;
   deleteRecurring: (id: string) => Promise<AppState>;
-  /** When a recurring task's asked again, changed (its project's settings): next as its new schedule has it, from now. */
+  /** When a recurring task's asked again, changed from Repeats: next as its new schedule has it, from now. */
   setRecurringSchedule: (id: string, schedule: Schedule) => Promise<AppState>;
   /**
    * Any task made to repeat (its row's Repeats): its words asked again on `schedule`, from its next time on (not now: it's

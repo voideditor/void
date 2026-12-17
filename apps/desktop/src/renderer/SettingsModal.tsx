@@ -127,7 +127,8 @@ export function SettingsModal({ open, onOpenChange, section, onSectionChange, st
           aria-describedby={undefined}
           style={sidebar ? { "--page-nav-width": `${Math.round(sidebar)}px` } : undefined}
           onEscapeKeyDown={(e) => {
-            if (!stepBack.current) return;
+            // Taken by a field for itself (a name typed: useOwnEscape), it steps nothing back either.
+            if (e.defaultPrevented || !stepBack.current) return;
             e.preventDefault();
             stepBack.current();
           }}
@@ -164,7 +165,7 @@ function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactN
   }));
   return [
     { id: "account", label: "Account", content: <AccountSettings me={state.cloud.me?.name ?? null} /> },
-    { id: "share", label: "Team", content: <TeamsSettings cloud={state.cloud} /> },
+    { id: "share", label: "Team", content: <TeamsSettings cloud={state.cloud} show={showLit} /> },
     { id: "providers", label: "Providers", content: providers },
     { id: "plugins", label: "Plugins", content: <Suspense fallback={null}><PluginsPage /></Suspense> },
     { id: "configurations", label: "Toggles", content: <><ChatSettings /><ReviewSettings /><CaffeinateSettings /><AppearanceSettings /><BrowserSettings /><PrivacySettings /><UpdateSettings /></> },
@@ -208,9 +209,9 @@ const LINE = 36;
 let putOut: (() => void) | null = null;
 
 /**
- * Lights what a link into Settings points at (Lit: ui.css's `[data-linked]`, its ring flashing three times), from its start
- * again if it's lit already; what was lit before goes out at once. It goes out by itself once its third flash is over. Then nothing's left to
- * light (null).
+ * Lights what a link into Settings points at (Lit: ui.css's `[data-linked]`, its ring flashing three times), as Team's Add
+ * a member lights its invite link (showLit), from its start again if it's lit already; what was lit before goes out at
+ * once. It goes out by itself once its third flash is over. Then nothing's left to light (null).
  */
 function light(el: HTMLElement): null {
   putOut?.();
@@ -234,6 +235,24 @@ const middleOf = (el: HTMLElement) => {
   const box = el.getBoundingClientRect();
   return box.top + box.height / 2;
 };
+
+/** Whether `el` is all in `view`'s sight, clear of its fades (its scroll padding: docs/design.md, Nothing under a fade). */
+function inSight(view: HTMLElement, el: HTMLElement): boolean {
+  const box = el.getBoundingClientRect();
+  const port = view.getBoundingClientRect();
+  const style = getComputedStyle(view);
+  return box.top >= port.top + (parseFloat(style.scrollPaddingTop) || 0) && box.bottom <= port.bottom - (parseFloat(style.scrollPaddingBottom) || 0);
+}
+
+/**
+ * `el`, in Settings' page, shown as what a link points at is (Lit): out of sight, its middle brought to the page's middle
+ * (as near as the page scrolls; at once), and lit. Team's Add a member's: its team's invite link.
+ */
+function showLit(el: HTMLElement) {
+  const view = el.closest<HTMLElement>(".settings-page");
+  if (view && !inSight(view, el)) view.scrollTop += middleOf(el) - middleOf(view);
+  light(el);
+}
 
 /** The section across the line: the last whose top is above it; once scrolled to the end, the last. */
 function sectionAcross(view: HTMLElement, sections: Section[]): SettingsSection {

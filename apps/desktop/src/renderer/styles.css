@@ -357,6 +357,7 @@ svg {
 .main-tab > .label,
 .main-tab-lines,
 .side-tab-main > .label,
+.board-tab-main > .label,
 .ship-button-face > .label,
 .pill .pill-label,
 .review-bar .pill-label,
@@ -562,7 +563,7 @@ svg {
  */
 .main,
 .kanban,
-.side-board,
+.board-pane,
 .page-pending,
 .remote-task {
   display: flex;
@@ -572,7 +573,7 @@ svg {
 }
 
 .kanban,
-.side-board,
+.board-pane,
 .page-pending,
 .remote-task {
   background: var(--bg);
@@ -601,93 +602,93 @@ svg {
  * least 28 in from its sides; then the new task's input box, as wide and as far in, kept at the bottom.
  */
 .kanban,
-.side-board {
+.board-pane {
   --kanban-width: 1100px;
   --kanban-inset: 28px;
 }
 
 /*
- * In a task's side column (Kanban `condensed`, `.side-board`, not `.kanban`: that's the page's): its tasks only, no header
- * (the task's bar says where it is), 12 in from its sides, the task it's beside marked. As it narrows its columns go, least
+ * The board panel (Kanban `condensed`, `.board-pane`, not `.kanban`: that's the page's): its tasks only, under its Board
+ * tab's bar, no title bar (the task's says where it is), 12 in from its sides, the task it's beside marked. As it narrows its columns go, least
  * needed first, keeping what Linear's list keeps (its state, title, priority, people and when): See history under 560 wide,
  * then its lines under 480, then under 380 who sees it and when it last changed (its title's room). A cell gone, its title's
  * end is past it as past one with nothing in it.
  */
-.side-board {
+.board-pane {
   --kanban-inset: 12px;
   container-type: inline-size;
 }
 
 @container (max-width: 560px) {
-  .side-board .list-item:is(.task-row, .bot-row) {
+  .board-pane .list-item:is(.task-row, .bot-row) {
     grid-template-columns: [state] calc(var(--title-in, 50px) - var(--inset-row) - 10px) [title] minmax(0, 1fr) [prs lines] 56px [priority] 24px [share] 14px [person] 20px [time] 32px [end];
   }
 
-  .side-board .task-prs {
+  .board-pane .task-prs {
     display: none;
   }
 
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty)) > .task-title {
+  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty)) > .task-title {
     grid-column: title / priority;
   }
 
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty)) > .task-title {
+  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty)) > .task-title {
     grid-column: title / share;
   }
 
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty)) > .task-title {
+  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty)) > .task-title {
     grid-column: title / person;
   }
 
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty)) > .task-title {
+  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty)) > .task-title {
     grid-column: title / time;
   }
 
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty):has(> .task-time:empty)) > .task-title {
+  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty):has(> .task-time:empty)) > .task-title {
     grid-column: title / end;
   }
 }
 
 @container (max-width: 480px) {
-  .side-board .list-item:is(.task-row, .bot-row) {
+  .board-pane .list-item:is(.task-row, .bot-row) {
     grid-template-columns: [state] calc(var(--title-in, 50px) - var(--inset-row) - 10px) [title] minmax(0, 1fr) [prs lines priority] 24px [share] 14px [person] 20px [time] 32px [end];
   }
 
-  .side-board .task-lines {
+  .board-pane .task-lines {
     display: none;
   }
 
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty)) > .task-title {
+  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty)) > .task-title {
     grid-column: title / share;
   }
 
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-share:empty)) > .task-title {
+  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-share:empty)) > .task-title {
     grid-column: title / person;
   }
 
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty)) > .task-title {
+  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty)) > .task-title {
     grid-column: title / time;
   }
 
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty):has(> .task-time:empty)) > .task-title {
+  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty):has(> .task-time:empty)) > .task-title {
     grid-column: title / end;
   }
 }
 
 @container (max-width: 380px) {
-  .side-board .list-item:is(.task-row, .bot-row) {
+  .board-pane .list-item:is(.task-row, .bot-row) {
     grid-template-columns: [state] calc(var(--title-in, 50px) - var(--inset-row) - 10px) [title] minmax(0, 1fr) [prs lines priority] 24px [share person] 20px [time end];
   }
 
-  .side-board :is(.task-share, .task-time) {
+  .board-pane :is(.task-share, .task-time) {
     display: none;
   }
 
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty)) > .task-title {
+  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty)) > .task-title {
     grid-column: title / person;
   }
 
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-person:empty)) > .task-title {
+  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-person:empty)) > .task-title {
     grid-column: title / end;
   }
 }
@@ -701,11 +702,6 @@ svg {
   /* Count the gutter as part of the inset so the rows line up with the task box. */
   --edge: max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px));
   padding: 12px calc(var(--edge) - var(--scrollbar-size)) 16px var(--edge);
-}
-
-/* Under its filters, closer. */
-.board-tools + .kanban-scroll {
-  padding-top: 4px;
 }
 
 .kanban-scroll > * {
@@ -736,19 +732,14 @@ svg {
   user-select: text;
 }
 
-/*
- * Every board's header, tasks or none: its filters, then a project's ⋯, under its title bar, at the top right of its column
- * (as far in as its tasks), on its own background; they stay as its tasks scroll. As tall with its ⋯ as without (All
- * projects', No project's), so every board's tasks start as high.
- */
+/* Every board's filters, then its ⋯, at its title bar's right (which moves the window: not they). */
 .board-tools {
   display: flex;
   flex: none;
-  justify-content: flex-end;
   align-items: center;
   gap: 4px;
-  height: calc(8px + var(--control-md));
-  padding: 8px max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px)) 0;
+  margin-left: auto;
+  -webkit-app-region: no-drag;
 }
 
 /* Who sees them, then who made them. */
@@ -764,7 +755,7 @@ svg {
 
 /*
  * No tasks at all: its empty state (docs/design.md, Empty) fills the board, where its tasks would start and on; out over
- * the padding above and below them (4 under the filters, 16 over the box), so its line is in the board's very middle.
+ * the padding above and below them (12 under its title bar, 16 over the box), so its line is in the board's very middle.
  */
 .kanban-tasks:has(> .empty-state) {
   position: relative;
@@ -777,7 +768,7 @@ svg {
 /* Over all of it, Bots (its only group then) at its top and clickable through it. */
 .kanban-tasks > .empty-state {
   position: absolute;
-  inset: -4px 0 -16px;
+  inset: -12px 0 -16px;
   pointer-events: none;
 }
 
@@ -805,7 +796,8 @@ svg {
 }
 
 /*
- * What's dragged, over the board (a drag's copy, with the pointer): the task held, as its row is (not picked out, nothing
+ * What's dragged, over the board (a drag's copy, with the pointer, in the board's element: laid out as its rows are there, the
+ * board panel's fewer columns too): the task held, as its row is (not picked out, nothing
  * pointed at), on a lifted card (a raised surface, as a menu's: --input, --shadow-md, no outline); picked with others, how many go in all, a Count where
  * its title's in from (as a heading's caret is, its row's middle). Its own box is the held task's, which is what's measured
  * for where they land; the card hangs from its top, over what's under it.
@@ -1469,7 +1461,7 @@ svg {
   flex-direction: column;
 }
 
-/* Its Copy and pencil, their Copy and Pencil 12: shown as the message is pointed at, their space kept; Copy, once it's copied, a check in --added for 1.5s, shown as it is (never on its own, so it never goes while something else is done). */
+/* Its Copy and pencil, their Copy and Pencil 12: shown as the message is pointed at, their space kept; Copy, once it's copied, a check in --muted for 1.5s, shown as it is (never on its own, so it never goes while something else is done). */
 .message-edit,
 .message-copy {
   opacity: 0;
@@ -1502,7 +1494,7 @@ svg {
 }
 
 .message-copy.done {
-  color: var(--added);
+  color: var(--muted);
 }
 
 /*

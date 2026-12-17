@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { flushSync } from "react-dom";
 import { isSideChat, type AgentThread, type AiSettings, type AppState, type NewProjectKind, type Project, type RepoReviewer, type Thread, type Worktree } from "../shared/types";
 import { api } from "./api";
+import { useBoardPanel } from "./boardPanel";
 import { agentKey, NEW_TAB } from "./ChatTabs";
 import { useChoose, useConfirm } from "./ConfirmDialog";
 import { useConnectGitHub } from "./ConnectGitHub";
@@ -14,7 +15,7 @@ import { draftKey } from "./newChatDrafts";
 import { aiSettingsKey, chatOriginQuery, copiedStatus, editThread, queryClient, stateKey, statusQuery, useAgentThreads, useAiSettings } from "./queries";
 import { readSettings, whenSettingsRead, type SettingsSection } from "./SettingsModal";
 import { followLinksWith, type SettingsLink } from "./settingsLinks";
-import { closeSide, firstSideOf, isLoneNewTab, noPanes, openChat, tabsOf, withChats, withFirstTab, withoutBoard, withoutFolder, type Panes, type Side } from "./sideTabs";
+import { closedSide, closeSide, isLoneNewTab, noPanes, openChat, tabsOf, withChats, withFirstTab, withoutFolder, type Panes, type Side } from "./sideTabs";
 import { chatsIn, isPlace, projectTarget, type Target } from "./target";
 import { report } from "./ui/ErrorPopups";
 
@@ -115,9 +116,9 @@ export interface AgentChat {
 }
 
 /**
- * A task's agents, as its header's tabs have them: its agents, then its reviewers, each oldest first; every task's (so any can
- * have more): in its worktree, its chats but its own, and on each of its branches, the first; those linked to its own chat
- * (a task with no worktree's, `task` none).
+ * A task's agents, as its header's tabs have them, oldest first; every task's (so any can have more): in its worktree, its
+ * chats but its own, and on each of its branches, the first; those linked to its own chat (a task with no worktree's, `task`
+ * none).
  */
 function agentsOf(threads: Thread[], task: Task | null, root: Thread): AgentChat[] {
   const linked = threads.filter((t) => t.taskId === root.id && !t.archivedAt).map((chat) => ({ key: chat.id, branch: null, chat }));
@@ -127,18 +128,13 @@ function agentsOf(threads: Thread[], task: Task | null, root: Thread): AgentChat
         ...task.branches.flatMap((branch) => chatsIn(threads, branch.path).slice(0, 1).map((chat) => ({ key: branch.path, branch, chat }))),
       ]
     : [];
-  const reviewer = (a: AgentChat) => Number(a.chat.role === "reviewer");
-  return [...inWorktree, ...linked].sort((a, b) => reviewer(a) - reviewer(b) || a.chat.createdAt - b.chat.createdAt);
+  return [...inWorktree, ...linked].sort((a, b) => a.chat.createdAt - b.chat.createdAt);
 }
 
-/** A task's agents' tabs' names (docs/design.md, A task), by their chats: Agent 1, 2… by age, then its reviewers', Reviewer 1, 2… */
-export function tabNames(agents: AgentChat[]): Map<string, string> {
-  const reviewing = (a: AgentChat) => a.chat.role === "reviewer";
-  const named = (some: AgentChat[], word: string) => some.map((a, i): [string, string] => [a.chat.id, `${word} ${i + 1}`]);
-  return new Map([...named(agents.filter((a) => !reviewing(a)), "Agent"), ...named(agents.filter(reviewing), "Reviewer")]);
-}
+/** A task's agents' tabs' names (docs/design.md, A task), by their chats: Agent 1, 2… by age. */
+export const tabNames = (agents: AgentChat[]): Map<string, string> => new Map(agents.map((a, i) => [a.chat.id, `Agent ${i + 1}`]));
 
-/** A chat's tab's name on its task's page, as its tab has it (Agent 1, Reviewer 2…): none for a task's own chat, or one in no task. */
+/** A chat's tab's name on its task's page, as its tab has it (Agent 1, 2…): none for a task's own chat, or one in no task. */
 export function tabNameOf(state: AppState, chatId: string): string | null {
   const chat = state.threads.find((t) => t.id === chatId);
   const root = chat && taskRootOf(state, chat);
@@ -184,7 +180,7 @@ function backOf(view: View, project: Project | undefined) {
   return view.kind === "new" || !project ? null : { name: project.name, target: projectTarget(project.id) };
 }
 
-/** A task's PR reviewers' reviews of its commits, newest first (its column's Background tab lists them). */
+/** A task's PR reviewers' reviews of its commits, newest first (its column's Running tab lists them). */
 function reviewsOf(state: AppState, task: Task | null) {
   return { reviewRuns: task ? state.reviewRuns.filter((r) => r.task === task.worktreePath).reverse() : [] };
 }
@@ -351,17 +347,16 @@ function useShellState(state: AppState) {
   // The page Back goes back to, if a link on one opened this one.
   const behind = useMemo(() => behindOf(state, view, trail), [state, view, trail]);
   const { agentThread, shownKey, shownTab, sideKey } = shownOf(view, located, useAgentThreads(located.at?.projectId ?? null));
-  // A task's chat in a project starts with its column shown (its board above a new tab); any other, with none.
-  const inProject = state.projects.some((p) => p.id === located.at?.projectId);
-  const firstSide = firstSideOf(state.projects, state.threads, sideKey);
-  const side = sides[sideKey] ?? firstSide;
+  // Each chat's column starts hidden, with no tabs.
+  const side = sides[sideKey] ?? closedSide;
+  // The board panel at its right (docs/design.md, The board panel): the window's, on a chat's page in a project.
+  const boardPanel = useBoardPanel(state, view.kind === "thread" || view.kind === "agent", located.at?.projectId ?? null);
   // Its side chats are always among its tabs (docs/design.md, The side column).
   const sideChats = useMemo(() => sideChatsOf(state.threads, sideKey), [state.threads, sideKey]);
   const panes = useMemo(() => {
     const tabs = withChats(side.panes, sideChats);
-    const placed = inProject ? tabs : withoutBoard(tabs);
-    return located.cwd === null ? withoutFolder(placed) : placed;
-  }, [side.panes, sideChats, located.cwd, inProject]);
+    return located.cwd === null ? withoutFolder(tabs) : tabs;
+  }, [side.panes, sideChats, located.cwd]);
   // The chats as last drawn, for a column changed later: its side chats then.
   const threadsNow = useRef(state.threads);
   useLayoutEffect(() => {
@@ -374,7 +369,7 @@ function useShellState(state: AppState) {
   }, [shownTab]);
   const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, projectSettingsFor, setProjectSettingsFor };
   const shown = { view, setView, openFrom, behind, backTo, allBoard, ahead, setAhead, viewNow, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
-  return { state, ...dialogs, ...shown, sides, setSides, sideKey, firstSide, sideChats, sideSize: side.size, threadsNow, panes, sideShown: side.open && panes.side.length > 0 };
+  return { state, ...dialogs, ...shown, ...boardPanel, sides, setSides, sideKey, sideChats, sideSize: side.size, threadsNow, panes, sideShown: side.open && panes.side.length > 0 };
 }
 
 type ShellState = ReturnType<typeof useShellState>;
@@ -387,7 +382,7 @@ function sideColumn(s: ShellState) {
   const updatePanes = (change: (panes: Panes) => Panes, key = s.sideKey, open?: boolean) =>
     s.setSides((all) => {
       const shown = key === s.sideKey;
-      const first = all[key] ?? { ...(shown ? s.firstSide : firstSideOf(s.state.projects, s.threadsNow.current, key)), offScreen: !shown };
+      const first = all[key] ?? { ...closedSide, offScreen: !shown };
       // Changed where it's shown, it's no longer changed off screen alone.
       const { offScreen: _, ...onScreen } = first;
       const was = shown ? onScreen : first;
@@ -408,7 +403,7 @@ function sideColumn(s: ShellState) {
   /** The shown column's width, dragged: its tab's own from then on (a percent of the chat's row). */
   const sizeSide = (size: number) =>
     s.setSides((all) => {
-      const was = all[s.sideKey] ?? s.firstSide;
+      const was = all[s.sideKey] ?? closedSide;
       return was.size === size ? all : { ...all, [s.sideKey]: { ...was, size } };
     });
   return { updatePanes, openBeside, hideSide, toggleSide, closeSideTab, sizeSide };

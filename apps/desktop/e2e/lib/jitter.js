@@ -9,9 +9,23 @@
 // control is done once, wherever it shows first; a menu's items too. Screens whose controls are in the same place (each
 // board's, a task's chats', each tab beside the chat's, Settings' sections', a bot's) are one group, gone over in turn, as
 // that's what makes a kind's first screen the same every time; groups share no control, so each can run apart (--parts).
+// Settings › Team is signed in (to the checks' stand-in for Void's cloud, fakes/cloud.js), so its teams are there to go over.
+const fs = require("node:fs");
+const path = require("node:path");
 const { seed, launch, registry } = require("./world");
 const { selfTest, describe, watch } = require("./frames");
 const { crawl } = require("./crawl");
+const { fakeCloud } = require("../fakes/cloud");
+
+// Signed in, the account's teams: one it owns, others in it, and one it was invited to.
+const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const [ME, LEE, ACME, SIDE] = [id(1), id(2), id(100), id(101)];
+const PEOPLE = ["Sam Rivera", "Priya Shah"].map((name, i) => ({ id: id(10 + i), display_name: name }));
+const TEAMS = {
+  profiles: [{ id: ME, display_name: "Andrew", email: "me@example.com" }, { id: LEE, display_name: "Lee Park", github_login: "leep" }, ...PEOPLE],
+  orgs: [{ id: ACME, name: "Acme" }, { id: SIDE, name: "Side project" }],
+  org_members: [{ org_id: ACME, user_id: ME, role: "owner" }, ...PEOPLE.map((p) => ({ org_id: ACME, user_id: p.id, role: "member" })), { org_id: SIDE, user_id: LEE, role: "owner" }, { org_id: SIDE, user_id: ME, role: "member" }],
+};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // What isn't done anywhere: what can't be undone, or starts an agent's work.
@@ -40,10 +54,21 @@ async function sweep(part, names, only = []) {
   let page = null;
   // Each launch's errors in its page.
   const logs = [];
-  const boot = async (empty = false) => {
+  // The stand-in cloud a screen that's signed in (`teams`) is launched on.
+  let cloud = null;
+  const boot = async ({ empty = false, teams = false } = {}) => {
     await app?.close();
+    cloud?.close();
+    cloud = null;
     const world = seed(`jitter-${part}`);
-    const launched = await launch(world, { registryUrl: plugins.url, empty });
+    let extra = {};
+    if (teams) {
+      cloud = await fakeCloud(TEAMS);
+      cloud.signIn(world.DATA, ME);
+      fs.writeFileSync(path.join(world.DATA, "team.json"), JSON.stringify({ current: ACME }));
+      extra = { VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" };
+    }
+    const launched = await launch(world, { registryUrl: plugins.url, empty, extra });
     ({ app, page } = launched);
     logs.push(launched.errors);
   };
@@ -69,9 +94,15 @@ async function sweep(part, names, only = []) {
     if ((await page.locator(".side").count()) > 0 !== open) await page.click('.panel-toggles button[aria-label="Side panel"]');
     await page.waitForFunction((open) => !!document.querySelector(".side") === open, open);
   };
+  /** The board panel at the chat's right (docs/design.md, The board panel), shown or hidden. */
+  const boardPanel = async (open) => {
+    if ((await page.locator(".board-pane").count()) > 0 !== open) await page.click('button[aria-label="Board panel"]');
+    await page.waitForFunction((open) => !!document.querySelector(".board-pane") === open, open);
+  };
   /** The checkout's chat, its column open on a tab of `kind` (made from a new tab's `choice` if there's none). */
   const sideTab = async (kind, choice) => {
     await task("Add the checkout flow");
+    await boardPanel(false);
     await side(true);
     const tab = page.locator(`.side-tab[data-side-tab="${kind}"]`);
     if (kind !== "new" && (await tab.count()) === 0) {
@@ -83,9 +114,11 @@ async function sweep(part, names, only = []) {
     await page.waitForFunction((k) => [...document.querySelectorAll(".side-tab.selected")].some((t) => t.dataset.sideTab === k), kind);
     await sleep(400);
   };
+  // A task's page, its board panel hidden (its own screen goes over it: a board's rows, among the boards'), its column too
+  // or on a tab of `sideKind`.
   const onTask = (title, sideKind = null) => [
     ([t, k]) =>
-      document.querySelector(".page-title .bar-title")?.textContent === t && !!document.querySelector(".thread") && !document.querySelector(".page.settings") && (k === null ? !document.querySelector(".side") : [...document.querySelectorAll(".side-tab.selected")].some((t) => t.dataset.sideTab === k)),
+      document.querySelector(".page-title .bar-title")?.textContent === t && !!document.querySelector(".thread") && !document.querySelector(".page.settings") && !document.querySelector(".board-pane") && (k === null ? !document.querySelector(".side") : [...document.querySelectorAll(".side-tab.selected")].some((t) => t.dataset.sideTab === k)),
     [title, sideKind],
   ];
   // A screen's `here`, a function and its argument, as page.waitForFunction takes them.
@@ -110,27 +143,36 @@ async function sweep(part, names, only = []) {
     screen("chat", async () => {
       await task("Add the checkout flow");
       await side(false);
+      await boardPanel(false);
     }, onTask("Add the checkout flow"), ["main"], { group: "a task's chats" }),
     screen("spec", async () => {
       await task("Fix totals");
       await side(false);
+      await boardPanel(false);
     }, onTask("Fix totals"), ["main"], { group: "a task's chats" }),
     screen("agent", async () => {
       await task("Add the checkout flow");
       await side(false);
       await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
       await page.waitForFunction(() => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === "Agent 1");
-      // Its own column (its branch's changes open beside it): closed.
+      // Its own column (its branch's changes open beside it) and board panel: closed.
       await side(false);
-    }, [() => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === "Agent 1" && !document.querySelector(".side") && !document.querySelector(".page.settings"), null], ["main"], { group: "a task's chats" }),
+      await boardPanel(false);
+    }, [() => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === "Agent 1" && !document.querySelector(".side") && !document.querySelector(".board-pane") && !document.querySelector(".page.settings"), null], ["main"], { group: "a task's chats" }),
+    // A task's board panel, at its chat's right: its Board tab, its rows; and its button, just left of the side panel's.
+    screen("board panel", async () => {
+      await task("Add the checkout flow");
+      await side(false);
+      await boardPanel(true);
+    }, [() => !!document.querySelector(".board-pane .task-row[data-current]") && !document.querySelector(".side") && !document.querySelector(".page.settings"), null], [".board-pane", 'button[aria-label="Board panel"]'], { group: "the boards" }),
     // The column beside the chat, each kind of tab.
-    ...[["new", "New tab"], ["changes", "Changes"], ["files", "Files"], ["terminal", "Terminal"], ["browser", "Browser"], ["pr", "PR"], ["ci", "CI"], ["chat", "Side Chat"], ["running", "Background"]].map(([kind, choice]) =>
+    ...[["new", "New tab"], ["changes", "Changes"], ["files", "Files"], ["terminal", "Terminal"], ["browser", "Browser"], ["pr", "PR"], ["ci", "CI"], ["chat", "Side Chat"], ["running", "Running"]].map(([kind, choice]) =>
       screen(`side: ${choice}`, () => sideTab(kind, choice), onTask("Add the checkout flow", kind), [".side"], { group: "the column beside the chat" }),
     ),
     // Settings, each section.
     // Settings, each section. A theme picked: the system recolors the window a frame or two after its name shows (it's main's).
     ...Object.entries(SECTIONS).map(([id, label]) =>
-      screen(`Settings › ${label}`, () => settings(label), [(id) => !!document.querySelector(`.page.settings [data-section="${id}"]`) && document.querySelector(".settings-nav-item[aria-current]")?.textContent === document.querySelector(`.page.settings [data-section="${id}"]`)?.getAttribute("aria-label"), id], [`.page.settings [data-section="${id}"]`, ".page.settings .settings-nav", ".page.settings > .bar, .page.settings .page-back"], { slow: { Theme: true }, group: "Settings", ...(id === "plugins" && { deny: PLUGINS_DENY }) }),
+      screen(`Settings › ${label}`, () => settings(label), [(id) => !!document.querySelector(`.page.settings [data-section="${id}"]`) && document.querySelector(".settings-nav-item[aria-current]")?.textContent === document.querySelector(`.page.settings [data-section="${id}"]`)?.getAttribute("aria-label"), id], [`.page.settings [data-section="${id}"]`, ".page.settings .settings-nav", ".page.settings > .bar, .page.settings .page-back"], { slow: { Theme: true }, group: "Settings", ...(id === "plugins" && { deny: PLUGINS_DENY }), ...(id === "share" && { teams: true }) }),
     ),
     // The first run's Welcome screen (on a data folder with nothing in it): its account step, signing up and logging in, a
     // password forgotten; nothing's sent (the account's calls are stubbed), Google's sign-in isn't started.
@@ -175,6 +217,9 @@ async function sweep(part, names, only = []) {
     await sleep(300);
     await watched("⌥⌘B: the column beside the chat opens", () => shortcut("B", "meta", "alt"));
     await watched("⌥⌘B again: it closes", () => shortcut("B", "meta", "alt"));
+    await boardPanel(true);
+    await watched("⌘B: the board panel closes", () => shortcut("B", "meta"));
+    await watched("⌘B again: it opens", () => shortcut("B", "meta"));
     await watched("⌘J: the terminal opens beside the chat", () => shortcut("J", "meta"), { skip: SHELL });
     await watched("⌘J again: it closes", () => shortcut("J", "meta"), { skip: SHELL });
     await side(true);
@@ -205,8 +250,12 @@ async function sweep(part, names, only = []) {
   const drags = async () => {
     await task("Add the checkout flow");
     await side(true);
+    // The sidebar's edge (the board panel hidden), then the board panel's (between the chat and it), then the column's.
+    await boardPanel(false);
     await drag("the sidebar's edge", page.locator(".split-handle").first(), 60);
-    await drag("the column beside the chat's edge", page.locator(".split-handle").nth(1), -60);
+    await boardPanel(true);
+    await drag("the board panel's edge", page.locator(".main-split > .board-handle"), 60);
+    await drag("the column beside the chat's edge", page.locator(".main-split > .split-handle"), -60);
     await sideTab("files", "Files");
     await page.locator('.file-node[data-path="src"]').click();
     await page.locator('.file-node[data-path="src/cart.ts"]').click();
@@ -264,7 +313,7 @@ async function sweep(part, names, only = []) {
   // The watcher's check leaves the world as it was made: the screen after it goes on in its app.
   let fresh = false;
   for (const s of picked) {
-    if (!fresh || s.empty) await boot(!!s.empty);
+    if (!fresh || s.empty || s.teams) await boot({ empty: !!s.empty, teams: !!s.teams });
     fresh = s.run === watcher;
     const t = Date.now();
     try {
@@ -285,6 +334,7 @@ async function sweep(part, names, only = []) {
   check(errors.length === 0, "no errors in the page", errors.slice(0, 10));
   await app.close();
   plugins.close();
+  cloud?.close();
   console.log(failures ? `\n${failures} of ${checks} failed` : `\nall ${checks} passed`);
   return failures;
 }

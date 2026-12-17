@@ -167,9 +167,9 @@ async function crawl(page, screen, check, { typing = true, hover = true, tried =
     } catch (err) {
       check(false, `${label}: could be done`, err.message.split("\n")[0]);
     }
-    // A copy's check goes back by itself (1.5s on): gone before another control's watched, where it'd land as that one's
-    // (Copy's own Copied, done next, aside).
-    if (next.name !== "Copy") await page.waitForFunction(() => !document.querySelector('[aria-label="Copied"]'), null, { timeout: 5000 }).catch(() => {});
+    // A copy's check goes back by itself (1.5s on), and what's lit goes out (Lit: Team's Add a member lights its invite link,
+    // 2.4s on): gone before another control's watched, where it'd land as that one's (Copy's own Copied, done next, aside).
+    await page.waitForFunction((copy) => !document.querySelector("[data-linked]") && (copy || !document.querySelector('[aria-label="Copied"]')), next.name === "Copy", { timeout: 5000 }).catch(() => {});
   }
   await closePopups(page);
   return { done, skipped, kinds: kinds.size };
@@ -268,7 +268,9 @@ async function exercise(page, screen, c, label, check, { typing, hover }) {
     await settle(page, { skip: ARRIVING });
     const popups = await page.evaluate(() => window.__crawl.popups());
     const press = how === "right" ? () => page.mouse.click(at.x, at.y, { button: "right" }) : how === "double" ? () => page.mouse.dblclick(at.x, at.y) : () => page.mouse.click(at.x, at.y);
-    const r = await watch(page, press);
+    // What it opens may be under the still pointer (a task's page, its board panel's rows where the board's were): the
+    // browser's :hover moves there a frame after, not the app's (lib/frames.js).
+    const r = await watch(page, press, { hoverLag: true });
     result(r, how === "right" ? "right-clicked" : how === "double" ? "double-clicked" : "clicked");
     const opened = (await page.evaluate(() => window.__crawl.popups())) > popups;
     if (opened) await popup(page, screen, c, label, how, result);

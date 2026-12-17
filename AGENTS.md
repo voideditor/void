@@ -3,6 +3,10 @@
 The desktop app (Electron, React) is `apps/desktop`; its site is `apps/site`; the copy-on-write worktree tool is
 `packages/cow-worktree`.
 
+Run the app from source with `pnpm --filter @void/desktop start`, or `node apps/desktop/scripts/dev-sign.mjs` before
+`electron .`: on a Mac with Glass Devtools' Developer ID, it signs the checkout's Electron as Void once, so it and the
+installed app share their Keychain key with no password asked.
+
 ## UI
 
 Build every screen from the style guide, [docs/design.md](docs/design.md): its tokens (`apps/desktop/src/renderer/tokens.css`)

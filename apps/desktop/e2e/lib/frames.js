@@ -21,8 +21,9 @@
 // before or after draws, however it looks. A view transition's frames are its snapshots, not the page: skipped. Tooltips (shown a while after
 // the pointer stops) and the macOS scrollbar aren't looked at.
 // Where a check says so: a stop on the way, whole and kept (a submenu opening a moment after its item's pointed at, as
-// Radix has it; the theme, whose colors the system brings a frame or two after its name); and, where a menu's gone from
-// under the still pointer, the browser's :hover moving a frame after (a row's buttons shown on hover), not the app's. And
+// Radix has it; the theme, whose colors the system brings a frame or two after its name); and, where what was under the
+// still pointer is gone (a menu picked from or shut, a page a click opened), the browser's :hover moving a frame after (a
+// row's buttons shown on hover), not the app's. And
 // where a check waits on what the page says is busy (`busy`, aria-busy: what's typed not answered yet, as Plugins' search
 // till its wait's up and the registry's replied), the watch lasts till nothing is, the answer part of it however long it
 // takes; a frame shown meanwhile, kept a while, whole, is a stop (what's typed, the last answer still under it).
@@ -451,9 +452,9 @@ function analyze({ first, firstHover, log }, { stops = 0, minStop = 50, hoverLag
       states.push("stop");
       continue;
     }
-    // The browser's own, where a menu's gone from under the still pointer (`hoverLag`: one picked from, or shut): its :hover
-    // moves a frame after (or its styles do), that frame the frame after, what's between a few things shown on hover (a row's
-    // buttons, its background). Not the app's to draw sooner.
+    // The browser's own, where what was under the still pointer is gone (`hoverLag`: a menu picked from, or shut; a page a
+    // click opened): its :hover moves a frame after (or its styles do), that frame the frame after, what's between a few
+    // things shown on hover (a row's buttons, its background). Not the app's to draw sooner.
     const next = frames[i + 1];
     const was = i > 0 ? frames[i - 1].hover : firstHover;
     const few = minus(atoms, after).length + minus(after, atoms).length <= 6;
@@ -502,6 +503,32 @@ function analyze({ first, firstHover, log }, { stops = 0, minStop = 50, hoverLag
   const stopAt = states.indexOf("stop");
   if ((afterAt >= 0 && states.slice(afterAt).some((s) => s === "before" || s === "stop")) || (stopAt >= 0 && states.slice(stopAt).includes("before"))) problems.push({ kind: "flicker", states: runs(states) });
   return { ok: problems.length === 0, problems, states: runs(states), frames: frames.length, changed: !same(before, after), before, after };
+}
+
+/** Each frame `stop` gave (`f`, `t`) and its atoms (atom → how many), the first (what was there as it started) first, at 0. */
+function framesOf({ first, log }) {
+  let now = count(first);
+  const frames = [{ f: 0, t: 0, atoms: now }];
+  for (const { f, t, add, del } of log) {
+    now = new Map(now);
+    for (const a of add) now.set(a, (now.get(a) ?? 0) + 1);
+    for (const a of del) {
+      const n = (now.get(a) ?? 0) - 1;
+      if (n > 0) now.set(a, n);
+      else now.delete(a);
+    }
+    frames.push({ f, t, atoms: now });
+  }
+  return frames;
+}
+
+/**
+ * What `stop` gave from its `i`th frame on (framesOf's), that frame the one before: for analyze at a point in what was kept,
+ * as a reply's end is in what was kept as it streamed.
+ */
+function from(recording, i) {
+  const { atoms } = framesOf(recording)[i];
+  return { first: [...atoms].flatMap(([a, n]) => Array(n).fill(a)), firstHover: recording.log[i - 1]?.hover ?? recording.firstHover, log: recording.log.slice(i) };
 }
 
 /** A late frame: which of what comes it has (the after's), which it hasn't yet, and which of what goes is still there. */
@@ -618,4 +645,4 @@ async function selfTest(page) {
   return results;
 }
 
-module.exports = { recorder, analyze, watch, settle, describe, selfTest, BUSY };
+module.exports = { recorder, analyze, watch, settle, describe, selfTest, framesOf, from, BUSY };

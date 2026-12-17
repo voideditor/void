@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { ChevronDown, ChevronRight, Ellipsis } from "lucide-react";
 import { ContextMenu, DropdownMenu } from "radix-ui";
-import { cloneElement, createContext, useCallback, useContext, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactElement, type ReactNode, type Ref } from "react";
+import { cloneElement, createContext, useCallback, useContext, useRef, useState, type ComponentProps, type KeyboardEvent, type PointerEvent, type ReactElement, type ReactNode, type Ref } from "react";
 import { MENU_INSET, usePopupBounds, type Align } from "./popups";
 import { useStableCallbacks } from "./queries";
 import { Keys } from "./ui/Keys";
@@ -165,7 +165,6 @@ function SubEntry({ entry, kit, level, render }: { entry: Extract<MenuEntry, { s
  */
 function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
   const chosen = useRef(false);
-  const bounds = usePopupBounds();
   const [top] = useState<Way>(() => ({ current: null }));
   // Each menu's entries, with its own way to a submenu (`level`): a submenu's entries, its own.
   const render = (level: Way) => {
@@ -219,9 +218,9 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
     };
     return item;
   };
+  // Where it stays is read by its content as it opens (ContextContent, DropdownContent).
   const content = {
     className: "menu",
-    ...bounds,
     // An entry's key chooses it, as a click would, in the menu it's pressed in: this one, or a submenu (shown elsewhere, its
     // keys come here). A submenu open from the entry the focus is on (opened by the pointer: the focus stays on its entry)
     // takes them first, as it's the one shown.
@@ -244,6 +243,20 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
   return { items: entries.map(render(top)), content };
 }
 
+/**
+ * A menu's content, where it stays (usePopupBounds) read as it opens: a closed one reads nothing, so a long chat's hundreds
+ * aren't all drawn again each time the browser comes beside it or goes.
+ */
+function ContextContent({ ref, ...props }: ComponentProps<typeof ContextMenu.Content>) {
+  const bounds = usePopupBounds();
+  return <ContextMenu.Content ref={ref} {...props} {...bounds} />;
+}
+
+function DropdownContent({ ref, ...props }: ComponentProps<typeof DropdownMenu.Content>) {
+  const bounds = usePopupBounds();
+  return <DropdownMenu.Content ref={ref} {...props} {...bounds} />;
+}
+
 export function RightClickMenu({ entries, disabled, onOpenChange, children }: { entries: MenuEntry[]; disabled?: boolean; onOpenChange?: (open: boolean) => void; children: ReactNode }) {
   const menu = useMenu(entries, ContextMenu);
   return (
@@ -252,7 +265,7 @@ export function RightClickMenu({ entries, disabled, onOpenChange, children }: { 
         {children}
       </ContextMenu.Trigger>
       <ContextMenu.Portal>
-        <ContextMenu.Content {...menu.content}>{menu.items}</ContextMenu.Content>
+        <ContextContent {...menu.content}>{menu.items}</ContextContent>
       </ContextMenu.Portal>
     </ContextMenu.Root>
   );
@@ -284,7 +297,7 @@ export function RightClickMenus({ children }: { children: ReactElement }) {
           {children}
         </ContextMenu.Trigger>
         <ContextMenu.Portal>
-          <ContextMenu.Content {...menu.content}>{menu.items}</ContextMenu.Content>
+          <ContextContent {...menu.content}>{menu.items}</ContextContent>
         </ContextMenu.Portal>
       </ContextMenu.Root>
     </Shared.Provider>
@@ -315,9 +328,9 @@ export function Dropdown({ entries, open, onOpenChange, trigger, align, picker =
     <DropdownMenu.Root open={open} onOpenChange={onOpenChange}>
       <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content align={align} sideOffset={picker ? 6 : 4} {...menu.content} className={clsx(menu.content.className, picker && "pill-menu")}>
+        <DropdownContent align={align} sideOffset={picker ? 6 : 4} {...menu.content} className={clsx(menu.content.className, picker && "pill-menu")}>
           {menu.items}
-        </DropdownMenu.Content>
+        </DropdownContent>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
   );

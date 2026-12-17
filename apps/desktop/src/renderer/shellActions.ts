@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { isSideChat, SKILL_FROM, type AgentThread, type AppCommand, type Attachment, type BrowserState, type Project, type RepoReviewer, type SkillId, type Thread } from "../shared/types";
 import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
+import { useBackKeys } from "./backKeys";
 import { showSaved } from "./chat";
 import { textDataUrl } from "./attachments";
 import { makeTask } from "./boxTasks";
@@ -194,7 +195,7 @@ function closeManager(s: Shell) {
     const root = s.taskRoot;
     if (!root) return;
     const names = tabNames(s.agentChats ?? []);
-    const agents = (s.agentChats ?? []).filter((a) => a.chat.role !== "reviewer");
+    const agents = s.agentChats ?? [];
     let picked: string | null;
     if (agents.length > 0) {
       const choices = agents.map((a) => ({ value: a.chat.id, label: names.get(a.chat.id) ?? a.chat.title }));
@@ -279,7 +280,7 @@ function taskActions(s: Shell) {
     },
     /** An archived task's chat shown as it is, only to read (its bar's Restore or Reopen brings it back). */
     viewChat: (threadId: string) => s.pickThread(threadId),
-    /** A chat deleted, asked first: "Delete Reviewer 1?" (`name`, its tab's), or "Delete “its title”?". */
+    /** A chat deleted, asked first: "Delete Agent 1?" (`name`, its tab's), or "Delete “its title”?". */
     remove: (threadId: string, name?: string) => {
       const gone = s.state.threads.find((t) => t.id === threadId);
       if (!gone) return;
@@ -369,6 +370,7 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
       else s.openBeside((p) => openSide(p, "terminal"));
     },
     "toggle-side": s.toggleSide,
+    "toggle-board": s.toggleBoard,
     "new-task": s.newTask,
     "new-agent": s.addAgent,
     // The column beside the chat, when it has the focus (a browser tab's page has it outside this page).
@@ -426,6 +428,8 @@ export function useShellActions(s: Shell) {
   // made): clicked again, the link brings that tab to the front, as a browser goes to a page that's open.
   const [linkTabs] = useState(() => new Map<string, { id: string | null }>());
   const actions = useStableCallbacks({ ...projectActions(s), ...taskActions(s), ...besideActions(s, linkTabs), ...boxActions(s), closeBrowser: (id: string) => withoutBrowser(s, id), closeManager: () => closeManager(s) });
+  // ⌘← and ⌘→: back and forward, wherever the keys aren't a field's or a menu's.
+  useBackKeys(s);
   const sideActions = useStableCallbacks({
     /** A tab of the column's, picked: in front; a side chat's, its input box ready to type in. */
     show: (key: string) => {

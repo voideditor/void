@@ -1,11 +1,13 @@
 import type { DynamicToolUIPart, FileUIPart, ToolUIPart, UIMessage } from "ai";
+import { SAYS, reportedAs } from "./reports";
 import { forAgent, itemless, userCall, weave, type Action } from "./spec";
 import type { Question, Thread } from "./types";
 
 /**
  * A spec's items and what's become of each, read from its chat (nothing here loads the ESM-only AI SDK, so main can use it).
  * queued: not started, or opened again (more about it, [undone n]); in_progress: the agent's on it; stopped: it was, and no
- * reply's going; done: the agent said so, or (an earlier version's) the user marked it; revoked: dropped, till taken back
+ * reply's going; done: the agent said so, or ended its turn with it open and with no agent of its (a greeting answered with a
+ * note alone), or (an earlier version's) the user marked it; revoked: dropped, till taken back
  * ([unrevoke n]), as an earlier version let the user. Apart from that, what the agent asked the user about it waits on them
  * (`awaiting`), done or not.
  */
@@ -35,6 +37,11 @@ export interface Item {
   awaiting: Followup[];
   /** Sent with its message: over it, as in Chat view (FileCards). */
   files: FileUIPart[];
+  /**
+   * The agent it's with (its chat's ID): handed to it (start_agent's, start_background_agent's or message_agent's items; the
+   * newest's), its report or its line (stopped, archived, deleted) not in the chat yet.
+   */
+  agent: string | null;
 }
 
 /** A message's files, as sent. */
@@ -55,6 +62,7 @@ const toolName = (part: ToolPart): string => {
 /** A tool call's input or output, which the model wrote: each field unknown until it's checked. */
 export const fieldsOf = (value: unknown): Fields => (typeof value === "object" && value !== null ? { ...value } : {});
 const isQuestions = (value: unknown): value is Question[] => Array.isArray(value);
+const isNumbers = (value: unknown): value is number[] => Array.isArray(value) && value.every((n) => typeof n === "number");
 
 export function toldText(part: ToolPart): string | null {
   if (toolName(part) !== "tell_user" || part.state === "input-streaming") return null;
@@ -72,12 +80,24 @@ export function waitingFor(log: UIMessage[]): { key: string; what: string } | nu
   return typeof awaiting === "string" && typeof id !== "number" ? { key: call.toolCallId, what: awaiting } : null;
 }
 
-/** A message's state as Spec view marks it: waiting on the user (its secret asked for, `asking`, too) over done; else in progress while a reply's going, paused while none is. */
-export function shownState(item: Item, replying: boolean, asking = false): "revoked" | "awaiting" | "done" | "in_progress" | "paused" {
+/** How a spec's chat stands, for its messages' marks (shownState). */
+export interface Standing {
+  /** A reply's going. */
+  replying: boolean;
+  /** The agents it handed messages to (Item.agent) that are at work: replying, or owing it a report (AppState.owing). */
+  working?: { has: (agent: string) => boolean };
+}
+
+/**
+ * A message's state as Spec view marks it: waiting on the user (its secret asked for, `asking`, too) over done (as the agent
+ * marked it, or as a turn it ended left it: specOf); else in progress while a reply's going, or while the agent it's with is at
+ * work (its turn going, or its report held); else paused: cut short (stopped, failed, out of steps), or not replied to yet.
+ */
+export function shownState(item: Item, { replying, working }: Standing, asking = false): "revoked" | "awaiting" | "done" | "in_progress" | "paused" {
   if (item.state === "revoked") return "revoked";
   if (asking || item.awaiting.length > 0) return "awaiting";
   if (item.state === "done") return "done";
-  return replying ? "in_progress" : "paused";
+  return replying || (item.agent !== null && working?.has(item.agent) === true) ? "in_progress" : "paused";
 }
 
 /** Work left for the agent: not done or dropped, nor waiting on the user's answer. */
@@ -89,8 +109,12 @@ export function interrupted(messages: Thread["messages"]): boolean {
   return !messages[last]?.finished || messages.slice(last + 1).some((m) => m.role === "user" && forAgent(userCall(m.text)));
 }
 
+/** The chat as saved, as the AI SDK has a chat: a task's name typed with its first message, and a reply its agent ended (`finished`), in its metadata. */
 export function savedLog(messages: Thread["messages"]): UIMessage[] {
-  return messages.map((m) => ({ id: m.id, role: m.role, parts: m.parts ?? [{ type: "text", text: m.text }], ...(m.title ? { metadata: { title: m.title } } : {}) }));
+  return messages.map((m) => {
+    const metadata = { ...(m.title && { title: m.title }), ...(m.finished && { finished: true }) };
+    return { id: m.id, role: m.role, parts: m.parts ?? [{ type: "text", text: m.text }], ...(Object.keys(metadata).length > 0 && { metadata }) };
+  });
 }
 
 /** The chat as saved, with the reply going (`live`, unless it's saved already) where it took in the messages added as it ran. */
@@ -175,6 +199,25 @@ const TOOLS: Partial<Record<string, (item: Item, part: ToolPart, input: Fields) 
   },
 };
 
+/** The calls that hand an agent spec items (their input's `items`), the agent by their output's `id`: its chat's. */
+const HANDING: ReadonlySet<string> = new Set(["start_agent", "start_background_agent", "message_agent"]);
+
+/** Each item a call hands an agent, its agent's from then (the newest hand-off's). */
+function handOff(part: ToolPart, { items }: Fields, byId: ReadonlyMap<number, Item>): void {
+  if (!HANDING.has(toolName(part)) || part.state !== "output-available" || !isNumbers(items)) return;
+  const { id } = fieldsOf(part.output);
+  if (typeof id !== "string") return;
+  for (const n of items) {
+    const item = byId.get(n);
+    if (item) item.agent = id;
+  }
+}
+
+/** Whose an agent's report or line is: an agent's by its chat's link, a background agent's by its ID (agent/agents.ts whose). */
+function reportedAgent(text: string): string | null {
+  return /\]\((?:void-desktop|void|dispatch):\/\/chat\/([\w-]+)\)/.exec(text)?.[1] ?? /^- Id: ([\w-]+)$/m.exec(text)?.[1] ?? null;
+}
+
 /** How an earlier version went on with an item. */
 const RESUMED = "Go on with this, from where you stopped:\n\n";
 const textOf = (m: UIMessage) => m.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
@@ -203,7 +246,7 @@ export function specOf(log: UIMessage[], replying: boolean): Item[] {
         item.state = "done";
       }
       const resumed = text.startsWith(RESUMED) ? items.filter((i) => i.id === null && i.text === text.slice(RESUMED.length)).at(-1) : undefined;
-      const item: Item = resumed ?? { key: m.id, id: null, text: call.text, state: "stopped", followups: [], awaiting: [], files: filesOf(m) };
+      const item: Item = resumed ?? { key: m.id, id: null, text: call.text, state: "stopped", followups: [], awaiting: [], files: filesOf(m), agent: null };
       item.state = "stopped";
       if (!resumed) items.push(item);
       unread.push((answering = unnumbered = item));
@@ -217,22 +260,33 @@ export function specOf(log: UIMessage[], replying: boolean): Item[] {
     }
     answering = null;
     // Going on from where it was stopped: the agent says what it's on again. An agent's report: no item of the user's.
-    if (itemless(call)) return;
+    if (itemless(call)) {
+      reported(call);
+      return;
+    }
     const item = byId.get(call.id);
     if (call.name !== "text") {
       if (item) act(item, call.name, before);
     } else if (item) said(item, m.id, call.text);
     else {
-      const made: Item = { key: m.id, id: call.id, text: call.text, state: "queued", followups: [], awaiting: [], files: filesOf(m) };
+      const made: Item = { key: m.id, id: call.id, text: call.text, state: "queued", followups: [], awaiting: [], files: filesOf(m), agent: null };
       items.push(made);
       byId.set(call.id, made);
     }
+  };
+
+  // An agent's report, or its line (stopped, archived, deleted): what it had is with it no more (not its message as it works).
+  const reported = (call: ReturnType<typeof userCall>) => {
+    if (call.name !== "report" || reportedAs(call.text.split("\n", 1)[0] ?? "").ended === SAYS) return;
+    const agent = reportedAgent(call.text);
+    for (const item of items) if (agent !== null && item.agent === agent) item.agent = null;
   };
 
   const agentDid = (m: UIMessage) => {
     for (const part of m.parts) {
       if (!isTool(part) || part.state === "input-streaming") continue;
       const input = fieldsOf(part.input);
+      handOff(part, input, byId);
       // By its number; with none, in a reply to a message with no number, that message.
       const item = typeof input.id === "number" ? byId.get(input.id) : answering;
       if (item && item.state !== "revoked") TOOLS[toolName(part)]?.(item, part, input);
@@ -240,6 +294,9 @@ export function specOf(log: UIMessage[], replying: boolean): Item[] {
     // Messages with no number, once replied to: done with, unless they wait on the user.
     for (const item of answering ? [...unread, answering] : unread) if (item.awaiting.length === 0) item.state = "done";
     unread = [];
+    // Its turn ended as its agent ended it: every message left open is done with (each turn ends with each done, waiting on
+    // the user, or handed off), but one with an agent still.
+    if (fieldsOf(m.metadata).finished === true) for (const item of items) if (open(item) && item.agent === null) item.state = "done";
   };
 
   for (const m of log) (m.role === "user" ? userSaid : agentDid)(m);

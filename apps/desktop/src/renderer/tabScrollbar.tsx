@@ -4,14 +4,22 @@ import { flushSync } from "react-dom";
 /** How long its thumb stays once the tabs are scrolled while not pointed at, before it fades (slowly: styles, .tab-thumb). */
 const LINGER_MS = 800;
 
+/** How long a thumb fades out for once it's hidden (.tab-thumb's transition). */
+const FADE_MS = 800;
+
+/** Each thumb's time it can be seen till: shown, for as long as it is; hidden, as it fades out. */
+const seenUntil = new WeakMap<HTMLElement, number>();
+
 /**
  * The thumb of a list of tabs (its parent's .tab-thumb) placed for the list as it is now: its place and length, none while the
  * tabs fit. Written as the tabs are drawn, scrolled or resized, in that frame, never the one after: a tab opened or closed (and
- * the list scrolled to the one shown) moves it with them.
+ * the list scrolled to the one shown) moves it with them. Only while it can be seen (or `now`, as it's about to be): reading
+ * where the tabs are lays the page out first, wherever it's just changed, and a window resized beside a chat of 500 messages
+ * did so each frame for each bar of tabs.
  */
-function placeThumb(list: HTMLElement): void {
+function placeThumb(list: HTMLElement, now = false): void {
   const bar = list.parentElement?.querySelector<HTMLElement>(":scope > .tab-thumb");
-  if (!bar) return;
+  if (!bar || (!now && (seenUntil.get(bar) ?? 0) < performance.now())) return;
   const { offsetLeft, scrollLeft, scrollWidth, clientWidth } = list;
   bar.hidden = scrollWidth <= clientWidth;
   bar.style.left = `${offsetLeft + (scrollLeft / scrollWidth) * clientWidth}px`;
@@ -30,6 +38,12 @@ export function useTabScrollbar(list: RefObject<HTMLElement | null>) {
   const [shown, setShown] = useState(false);
   const over = useRef(false);
   const fading = useRef(0);
+  const thumb = useRef<HTMLSpanElement>(null);
+  // Hidden, it can still be seen as it fades out.
+  const hide = () => {
+    if (thumb.current) seenUntil.set(thumb.current, performance.now() + FADE_MS);
+    setShown(false);
+  };
   // As the tabs are drawn (each time: one opened or closed), and as their list's resized.
   useLayoutEffect(() => {
     if (list.current) placeThumb(list.current);
@@ -43,9 +57,10 @@ export function useTabScrollbar(list: RefObject<HTMLElement | null>) {
   }, [list]);
   const show = () => {
     window.clearTimeout(fading.current);
-    if (list.current) placeThumb(list.current);
+    if (thumb.current) seenUntil.set(thumb.current, Infinity);
+    if (list.current) placeThumb(list.current, true);
     flushSync(() => setShown(true));
-    if (!over.current) fading.current = window.setTimeout(() => setShown(false), LINGER_MS);
+    if (!over.current) fading.current = window.setTimeout(hide, LINGER_MS);
   };
   const events = {
     onScroll: (e: UIEvent<HTMLElement>) => {
@@ -62,13 +77,13 @@ export function useTabScrollbar(list: RefObject<HTMLElement | null>) {
     onPointerLeave: () => {
       over.current = false;
       window.clearTimeout(fading.current);
-      setShown(false);
+      hide();
     },
     onWheel: (e: WheelEvent<HTMLElement>) => {
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
     },
   };
-  const bar = <span className="tab-thumb" data-shown={shown || undefined} aria-hidden />;
+  const bar = <span ref={thumb} className="tab-thumb" data-shown={shown || undefined} aria-hidden />;
   return { events, bar };
 }
 

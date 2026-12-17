@@ -219,11 +219,13 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   );
 
   // ---- the column's +: the task tabs' own (a small icon button, Plus 14): as big, its icon as big, the same gray behind it
-  // pointed at. The task's column is shown from the start, split, its project's board above a new tab: its own tabs, and the +
-  // here, its top half's.
+  // pointed at. The task's column starts hidden (its project's board is the board panel's, at the chat's right): opened by its
+  // button, on a new tab, and the + here.
   const halves = () => page.locator(".side-tabs").evaluateAll((bars) => bars.map((bar) => [...bar.querySelectorAll(".side-tab")].map((t) => t.textContent)));
+  const startedHidden = (await page.locator(".side").count()) === 0 && (await page.locator(".board-pane").count()) === 1;
+  await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor({ timeout: 5000 }).catch(() => {});
-  check(same(await halves(), [["Board"], ["New tab"]]), "the task's column starts shown: its project's board above a new tab", await halves());
+  check(startedHidden && same(await halves(), [["New tab"]]), "the task's column starts hidden, its board at the chat's right (the board panel); its button opens it on a new tab", { startedHidden, halves: await halves() });
   const plus = page.locator('.side-tabs[data-place="top"] .tab-add');
   await plus.waitFor();
   const looks = () =>
@@ -313,14 +315,15 @@ const appMode = () => readJson("chat-settings.json")?.mode;
 
   // A tab cut off at the bar's right, clicked: its list scrolls it whole into sight (its × too), a generous 64 before it and
   // 32 after (or the list's end), only the list scrolling.
-  // The first tab past the bar's right edge, scrolled to show 40 of it there: cut off, whatever the tabs' widths.
+  // The first tab past the list's right edge, scrolled so 40 of it shows there (cut off, whatever the tabs' widths).
   const cut = await list.evaluate((el) => {
     el.scrollLeft = 0;
-    const edge = el.getBoundingClientRect().right;
     const tabs = [...el.querySelectorAll(".main-tab-item")];
-    const index = tabs.findIndex((t) => t.getBoundingClientRect().right > edge + 1);
-    if (index > 0) el.scrollLeft += Math.max(0, tabs[index].getBoundingClientRect().left - (edge - 40));
-    return index;
+    const i = tabs.findIndex((t) => t.getBoundingClientRect().right > el.getBoundingClientRect().right + 1);
+    if (i < 0) return -1;
+    el.scrollLeft += tabs[i].getBoundingClientRect().left - (el.getBoundingClientRect().right - 40);
+    const edge = el.getBoundingClientRect().right;
+    return tabs[i].getBoundingClientRect().right > edge + 1 && tabs[i].getBoundingClientRect().left < edge - 24 ? i : -1;
   });
   await page.locator(".main-header .main-tab-item").nth(cut).locator(".main-tab").click({ position: { x: 8, y: 10 } });
   const shownWhole = await until(() =>

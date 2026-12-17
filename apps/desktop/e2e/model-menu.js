@@ -507,11 +507,13 @@ const threads = () => savedChats(DATA);
   check(same(gemini, ['"high"', "{}"]), "sent as the AI SDK's reasoning, which Google's package sends as its own", gemini);
 
   // ---- with the column beside the chat open (not the browser), Effort's levels open at the menu's right, over that column,
-  // not over the chat: menus stay in the chat's pane only while the browser's beside it. The chat's column is open from the
-  // start, as a task's in a project is (No project's too): its project's board above a new tab.
+  // not over the chat: menus stay in the chat's pane only while the browser's beside it. The chat's column starts hidden, as
+  // every chat's does (its project's board is the board panel's, at its left): its button opens it, on a new tab.
+  const startedHidden = (await page.locator(".side").count()) === 0;
+  await page.click('button[aria-label="Side panel"]');
   await page.locator(".side").waitFor({ timeout: 5000 });
   const column = await page.locator(".side-tabs").evaluateAll((bars) => bars.map((bar) => [...bar.querySelectorAll(".side-tab")].map((t) => t.innerText.trim())));
-  check(same(column, [["Board"], ["New tab"]]), "the chat's column is open from the start, as a task's: its project's board above a new tab", column);
+  check(startedHidden && same(column, [["New tab"]]), "the chat's column starts hidden, as every chat's; its button opens it on a new tab", { startedHidden, column });
   await openMenu();
   await levels();
   const placed = await page.evaluate(() => {

@@ -6,8 +6,8 @@ const mod = process.platform === "darwin" ? "meta" : "ctrl";
 
 /**
  * Claude's desktop shortcuts, for what this app has, and ⌘J for the terminal as in VS Code; ⌥⌘B shows the column beside the
- * chat, as VS Code's secondary side bar. By physical key, so they work on any keyboard layout; "mod" is ⌘ on macOS, Ctrl
- * elsewhere; modifiers in the order ctrl, meta, alt, shift.
+ * chat, as VS Code's secondary side bar, and ⌘B the board's panel before it, as its primary one. By physical key, so they
+ * work on any keyboard layout; "mod" is ⌘ on macOS, Ctrl elsewhere; modifiers in the order ctrl, meta, alt, shift.
  */
 const SHORTCUTS = new Map<string, AppCommand>(
   Object.entries({
@@ -16,6 +16,7 @@ const SHORTCUTS = new Map<string, AppCommand>(
     "ctrl+Tab": "next-chat",
     "ctrl+shift+Tab": "previous-chat",
     "mod+alt+KeyB": "toggle-side",
+    "mod+KeyB": "toggle-board",
     "mod+KeyJ": "toggle-terminal",
     "ctrl+Backquote": "toggle-terminal",
     "mod+Backslash": "close-pane",

@@ -39,11 +39,14 @@ export async function projectStatus(repo: string, worktrees: Worktree[]): Promis
       const taskBranches = worktrees.flatMap((b) => (b.task === w.path && b.branch ? [b.branch] : []));
       // Its branch's base: its task's branch, for an agent's; else the default one.
       const baseBranch = (w.task && worktrees.find((t) => t.path === w.task)?.branch) || defaultBranch;
+      // Its files not tracked, listed once for all three that count them; its lines not committed, once for both that are them.
+      const loose = untracked(w.path);
+      const uncommitted = linesSince(w.path, "HEAD", loose);
       const [lines, changedAt, total, merge, committedAt, pushes] = await Promise.all([
-        uncommittedLines(w.path),
-        uncommittedAt(w.path),
-        baseOf(w.path, baseBranch).then((base) => (base ? linesSince(w.path, base) : uncommittedLines(w.path))),
-        mergeState(repo, branch, own[0], [...taskBranches, ...reviewing]),
+        uncommitted,
+        uncommittedAt(w.path, loose),
+        baseOf(w.path, baseBranch, refs).then((base) => (base ? linesSince(w.path, base, loose) : uncommitted)),
+        mergeState(repo, branch, { pr: own[0], others: [...taskBranches, ...reviewing], head: (branch && refs.get(`refs/heads/${branch}`)) || null }),
         git(w.path, "log", "-1", "--format=%ct").then((out) => Number(out.trim()) * 1000 || 0, () => 0),
         pushesOf(w.path, [...mine].filter((b): b is string => !!b), since),
       ]);
@@ -74,8 +77,8 @@ async function pushesOf(dir: string, branches: string[], since: number): Promise
 const untracked = async (dir: string) => (await git(dir, "ls-files", "--others", "--exclude-standard", "-z").catch(() => "")).split("\0").filter(Boolean).slice(0, 500);
 
 /** Lines added and removed since HEAD, untracked files' counted as added (as far as 8 MB of them). */
-/** Lines added and removed since a commit, committed or not: tracked files against it, then untracked files, as new. */
-async function linesSince(dir: string, since: string): Promise<{ added: number; removed: number }> {
+/** Lines added and removed since a commit, committed or not: tracked files against it, then untracked files (`loose`), as new. */
+async function linesSince(dir: string, since: string, loose: Promise<string[]> = untracked(dir)): Promise<{ added: number; removed: number }> {
   let added = 0;
   let removed = 0;
   // A binary file's counts are "-\t-".
@@ -84,7 +87,7 @@ async function linesSince(dir: string, since: string): Promise<{ added: number; 
     removed += Number(minus);
   }
   let budget = 8 * 1024 * 1024;
-  for (const file of await untracked(dir)) {
+  for (const file of await loose) {
     if (budget <= 0) break;
     const text = (await readStart(path.join(dir, file), Math.min(budget, 1024 * 1024)).catch(() => Buffer.alloc(0))).toString("latin1");
     budget -= text.length;
@@ -95,10 +98,10 @@ async function linesSince(dir: string, since: string): Promise<{ added: number; 
 
 const uncommittedLines = (dir: string) => linesSince(dir, "HEAD");
 
-/** When its lines not committed last changed: its newest such file's (changed, staged or not tracked), the first 500; 0 with none. */
-async function uncommittedAt(dir: string): Promise<number> {
-  const [tracked, loose] = await Promise.all([git(dir, "diff", "--name-only", "-z", "HEAD").then((out) => out.split("\0").filter(Boolean), () => []), untracked(dir)]);
-  const times = await Promise.all([...tracked, ...loose].slice(0, 500).map((file) => stat(path.join(dir, file)).then((s) => s.mtimeMs, () => 0)));
+/** When its lines not committed last changed: its newest such file's (changed, staged or not tracked: `loose`), the first 500; 0 with none. */
+async function uncommittedAt(dir: string, loose: Promise<string[]> = untracked(dir)): Promise<number> {
+  const [tracked, notTracked] = await Promise.all([git(dir, "diff", "--name-only", "-z", "HEAD").then((out) => out.split("\0").filter(Boolean), () => []), loose]);
+  const times = await Promise.all([...tracked, ...notTracked].slice(0, 500).map((file) => stat(path.join(dir, file)).then((s) => s.mtimeMs, () => 0)));
   return Math.round(Math.max(0, ...times));
 }
 
@@ -136,16 +139,18 @@ export async function branchRefs(repo: string): Promise<Map<string, string>> {
   );
 }
 
-/** Its newest pull request's state, else whether another branch (`others` aside) has all its commits. */
-async function mergeState(repo: string, branch: string | null, pr: PullRequestSummary | undefined, others: string[]): Promise<Pick<WorktreeStatus, "merge" | "pr">> {
+/**
+ * Its newest pull request's state, else whether another branch (`others` aside) has all its commits; `head`, its commit (as
+ * branchRefs read it).
+ */
+async function mergeState(repo: string, branch: string | null, { pr, others, head }: { pr: PullRequestSummary | undefined; others: string[]; head: string | null }): Promise<Pick<WorktreeStatus, "merge" | "pr">> {
   if (!branch) return { merge: "none" };
   if (pr?.state === "MERGED" || pr?.state === "OPEN") return { merge: pr.state === "MERGED" ? "merged" : "pr-open", pr: { number: pr.number, url: pr.url } };
   const ref = `refs/heads/${branch}`;
   const mine = [branch, ...others];
-  const [unique, head, created] = await Promise.all([
+  const [unique, created] = await Promise.all([
     // Commits no other local or remote branch has (its own upstream aside).
     git(repo, "rev-list", "--count", ref, "--not", ...mine.map((b) => `--exclude=${b}`), "--branches", ...mine.map((b) => `--exclude=*/${b}`), "--remotes").then(Number, () => 0),
-    git(repo, "rev-parse", ref).then((out) => out.trim(), () => null),
     // Its oldest reflog entry is where it was created.
     git(repo, "reflog", "show", "--format=%H", ref, "--").then((out) => out.trim().split("\n").pop() || null, () => null),
   ]);
@@ -222,9 +227,14 @@ async function pushedRef(worktree: string, baseBranch: string): Promise<string |
  * never pulled after work merged on GitHub (fetched, so origin's is ahead) would otherwise make all that merged work look
  * like this branch's own: thousands of lines for one.
  */
-export async function baseOf(worktree: string, baseBranch: string | null): Promise<string | null> {
+export async function baseOf(worktree: string, baseBranch: string | null, known?: Map<string, string>): Promise<string | null> {
   if (!baseBranch) return null;
-  const has = (ref: string) => git(worktree, "rev-parse", "--verify", "--quiet", `${ref}^{commit}`).then(() => ref, () => null);
+  // Its branches and origin's read already (`known`: branchRefs, as a project's status has them), which there are is told
+  // without asking git for each.
+  const has = async (ref: string) => {
+    if (known) return known.has(ref.startsWith("origin/") ? `refs/remotes/${ref}` : `refs/heads/${ref}`) ? ref : null;
+    return git(worktree, "rev-parse", "--verify", "--quiet", `${ref}^{commit}`).then(() => ref, () => null);
+  };
   const pushed = await pushedRef(worktree, baseBranch);
   const refs = (await Promise.all([has(baseBranch), has(`origin/${baseBranch}`), ...(pushed ? [has(pushed)] : [])])).filter((ref): ref is string => ref !== null);
   if (refs.length === 0) return null;

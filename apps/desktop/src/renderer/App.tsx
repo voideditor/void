@@ -1,16 +1,17 @@
 import clsx from "clsx";
-import { ArrowLeft, ChevronRight, LoaderCircle, PanelRight } from "lucide-react";
-import { Suspense, useMemo, useState, type ReactNode } from "react";
+import { ArrowLeft, ChevronRight, LoaderCircle } from "lucide-react";
+import { Suspense, useMemo, useRef, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
-import { Group, Panel, Separator, useDefaultLayout, useGroupRef } from "react-resizable-panels";
+import { Group, Panel, Separator, useDefaultLayout, useGroupRef, usePanelRef, type Layout } from "react-resizable-panels";
 import { atWork } from "../shared/kanban";
-import { isSideChat, type AppState, type ChatMode, type Thread, type UserRequest, type WorkItem } from "../shared/types";
-import { api, platform } from "./api";
+import type { AppState, ChatMode, Thread, UserRequest, WorkItem } from "../shared/types";
+import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { ImageViewer, useWindowDrops } from "./FileCards";
 import { KeptBots } from "./BotPage";
+import { BoardColumn, boardState, PanelToggles, useRowWidths } from "./BoardColumn";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
-import { agentTabs, linesOf } from "./taskTabs";
+import { agentsAtWork, agentTabs, linesOf } from "./taskTabs";
 import { useConfirming } from "./ConfirmDialog";
 import { useConnectingGitHub } from "./ConnectGitHub";
 import { useIncognito } from "./incognito";
@@ -29,16 +30,15 @@ import { SetUp } from "./SetUp";
 import { useTeamsRead } from "./settings/ShareSettings";
 import { useShell, type Box, type Shell as ShellModel, type View } from "./shell";
 import { useShellActions, type ShellActions, type SideActions } from "./shellActions";
-import { columnOf, KeptSideChats, KeptSideTabs, keptTabId, shownSideChats, SIDE_WIDTH, useKeptTabs, useSideWidth, type KeptTabs } from "./SideChats";
+import { columnOf, KeptSideChats, KeptSideTabs, keptTabId, shownSideChats, SIDE_WIDTH, useKeptTabs, type KeptTabs } from "./SideChats";
 import { KeptPlace } from "./kept";
 import { openRunning, shownTabs } from "./sideTabs";
 import { Sidebar } from "./Sidebar";
 import { Tip } from "./Tip";
 import { EmptyState } from "./ui/EmptyState";
-import { Keys } from "./ui/Keys";
 import { NameIn } from "./ui/NameIn";
 import "./panels.css";
-import { pastMerge, seenBeside, useSeen } from "./seen";
+import { pastMerge, useSeen } from "./seen";
 import { restoreOf } from "./boardStatus";
 import { readChangesOf, useChangesFirst } from "./changesFirst";
 
@@ -126,9 +126,6 @@ function Shell({ state }: { state: AppState }) {
   );
 }
 
-/** The board's state: no side chats, which are no task's rows (docs/design.md, A side chat). */
-const boardState = (state: AppState): AppState => (state.threads.some(isSideChat) ? { ...state, threads: state.threads.filter((t) => !isSideChat(t)) } : state);
-
 function Page(props: PageProps & ChatProps) {
   const { shell, actions } = props;
   const { view, board, box } = shell;
@@ -174,17 +171,17 @@ function prPlaceOf({ atPlace, task, state }: ShellModel): PrPlace | null {
 
 /**
  * The tab shown, for its green button (ShipButton): the Swarm Manager's (the task's worktree, its changes and every agent's
- * branch's), or an agent's (its own worktree, its name as its tab says it); none for a reviewer's, or an agent with no
- * worktree (the mode's tag alone: ShipTag).
+ * branch's), or an agent's (its own worktree, its name as its tab says it); none for an agent with no worktree (the mode's
+ * tag alone: ShipTag).
  */
 function prTabOf(shell: ShellModel, place: PrPlace | null): PrTab | null {
   if (!place) return null;
   const { shownAgent } = headerOf(shell);
   if (!shownAgent) return { key: place.task, worktree: place.task, paths: [place.task, ...place.branches.map((b) => b.path)], task: place.task, agent: null, idle: place.done };
   const worktree = shownAgent.branch?.path ?? shownAgent.chat.worktreePath;
-  if (shownAgent.chat.role === "reviewer" || !worktree) return null;
+  if (!worktree) return null;
   const { id } = shownAgent.chat;
-  const agents = (shell.agentChats ?? []).filter((a) => a.chat.role !== "reviewer");
+  const agents = shell.agentChats ?? [];
   const idle = !shell.state.replying.includes(id) && !shell.state.requests.some((r) => r.threadId === id);
   return { key: id, worktree, paths: [worktree], task: place.task, agent: `Agent ${agents.indexOf(shownAgent) + 1}`, idle };
 }
@@ -194,7 +191,7 @@ const unstarted = ({ thread, state }: ShellModel): boolean => thread?.unassigned
 
 /**
  * The tab shown's green button, over the input box of a task in a repository (ShipButton), in its branches too; a tab with
- * no work of its own to ship (a reviewer's, an agent's whose worktree isn't made yet, a task not started), the mode's tag on
+ * no work of its own to ship (an agent's whose worktree isn't made yet, a task not started), the mode's tag on
  * its box all the same (ShipTag). Never over a board's box.
  */
 function shipSuggestion(shell: ShellModel, actions: ShellActions) {
@@ -261,26 +258,14 @@ function PendingPage({ shell, view }: PageProps & { view: Extract<View, { kind: 
   );
 }
 
-/** Kept in the window's top right corner: in the chat's header while the column's hidden, else in the column's. */
-function Toggles({ shown, onToggle }: { shown: boolean; onToggle: () => void }) {
-  return (
-    <div className="panel-toggles">
-      <Tip label={<>Side panel<Keys keys={platform === "darwin" ? "⌥⌘B" : "Ctrl+Alt+B"} className="tip-keys" /></>} side="bottom">
-        <button type="button" className={clsx("icon-button", shown && "on")} aria-label="Side panel" aria-pressed={shown} onClick={onToggle}>
-          <PanelRight size={16} />
-        </button>
-      </Tip>
-    </div>
-  );
-}
-
-function ChatPage({ shell, actions, suggestion, sideActions, kept, sideKept, tabsKept, chatPane, onChatPane }: PageProps & ChatProps) {
-  const { state, thread, agentThread, taskRoot, sideShown } = shell;
-  const toggles = <Toggles shown={sideShown} onToggle={shell.toggleSide} />;
+/**
+ * A chat's page: its title bar; under it, the chat, the board panel at its right (docs/design.md, The board panel), then the
+ * column beside them (ChatRow).
+ */
+function ChatPage(props: PageProps & ChatProps) {
+  const { shell, actions } = props;
+  const { state, thread, agentThread, taskRoot } = shell;
   const named = taskRoot ?? agentThread;
-  // The column's width, its tab's own (docs/design.md, The side column).
-  const split = useGroupRef();
-  useSideWidth(split, shell);
   useSeen(state, thread ?? null);
   useChangesFirst(shell);
   return (
@@ -290,49 +275,65 @@ function ChatPage({ shell, actions, suggestion, sideActions, kept, sideKept, tab
         <NameIn id={named?.id ?? ""} className="bar-title" text={named?.title ?? "New task"} />
         {taskRoot && <TaskFacts state={state} task={taskRoot} />}
       </header>
-      <Group orientation="horizontal" className="main-split" groupRef={split} onLayoutChanged={(layout, { isUserInteraction }) => isUserInteraction && layout.side !== undefined && shell.sizeSide(layout.side)}>
-        {/* Menus and tooltips opened in the chat's pane stay in it while the browser's beside it (popupBoundaryOf). */}
-        <Panel id="chat" minSize="360px" className="main-pane" elementRef={onChatPane}>
-          <PopupBoundary.Provider value={popupBoundaryOf(shell, chatPane)}>
-            <Group orientation="vertical" className="chat-split">
-              <Panel id="conversation" minSize="160px" className="conversation">
-                <header className="bar main-header">
-                  <Back shell={shell} />
-                  <TaskTabs shell={shell} actions={actions} />
-                  {!sideShown && toggles}
-                </header>
-                <ChatPlace chats={kept} id={thread?.id} />
-                {!thread && agentThread && (
-                  <Suspense fallback={null}>
-                    <AgentThreadView key={agentKey(agentThread)} thread={agentThread} onRun={actions.runCommand} onOpenFile={actions.openFile} onContinue={actions.continueChat} suggestion={suggestion} />
-                  </Suspense>
-                )}
-              </Panel>
-            </Group>
-          </PopupBoundary.Provider>
-        </Panel>
-        {sideShown && <SideColumn shell={shell} toggles={toggles} actions={sideActions} kept={sideKept} tabs={tabsKept} boardActions={actions} />}
-      </Group>
+      <ChatRow {...props} />
     </OpenAttachment.Provider>
   );
 }
 
 /**
- * The column's Board (docs/design.md, The side column): the task's project's board as its page has it (its name, filter and
- * ⋯, its groups and rows), condensed, and no box under it: the task's own input box is beside it.
+ * The chat, the column beside it, then the board panel, one row (its widths: useRowWidths); the panels' buttons together in
+ * its top right corner: in the board panel's bar while it's shown, else in the column's while that is, else in the chat's
+ * header.
  */
-function SideBoard({ shell, actions }: { shell: ShellModel; actions: ShellActions }) {
-  const project = shell.state.projects.find((p) => p.id === shell.at?.projectId);
-  // The task it's beside is seen (it's being looked at): its row never blue for the frames till that's saved.
-  const boards = useMemo(() => seenBeside(boardState(shell.state), shell.thread), [shell.state, shell.thread]);
-  const scope = useMemo((): Scope | null => (project ? { kind: "project", project } : null), [project]);
-  return scope && <Kanban state={boards} scope={scope} justMeFor={shell.justMeFor} actions={actions} composer={null} condensed current={shell.thread?.id ?? null} />;
+function ChatRow({ shell, actions, suggestion, sideActions, kept, sideKept, tabsKept, chatPane, onChatPane }: PageProps & ChatProps) {
+  const { thread, agentThread, sideShown, boardShown } = shell;
+  const toggles = <PanelToggles board={shell.canBoard ? { shown: boardShown, onToggle: shell.toggleBoard } : null} side={{ shown: sideShown, onToggle: shell.toggleSide }} />;
+  const split = useGroupRef();
+  const row = useRef<HTMLDivElement>(null);
+  const board = usePanelRef();
+  // The panels the row's laid out for: as they change, it's laid out anew for them (the library's), then as they're kept.
+  const [panels, setPanels] = useState("");
+  useRowWidths(split, row, panels, shell);
+  // Its first frame as it's kept, before the library's laid it out (a chat put back in it is scrolled where it was then): the
+  // chat and the column sharing what the board panel's pixels leave (its default), as they grow into it.
+  const share = shell.sideSize ?? SIDE_WIDTH;
+  const first = useMemo(() => (sideShown ? { chat: 100 - share, side: share } : { chat: 100 }), [sideShown, share]);
+  // Dragged: the column's width its tab's own (its share of the room the chat and it have), the board panel's the window's
+  // (whole pixels).
+  const dragged = (layout: Layout) => {
+    if (layout.side !== undefined) shell.sizeSide((100 * layout.side) / (layout.side + (layout.chat ?? 0)));
+    if (board.current && layout.board !== undefined) shell.sizeBoard(Math.round(board.current.getSize().inPixels));
+  };
+  return (
+    <Group orientation="horizontal" className="main-split" groupRef={split} elementRef={row} defaultLayout={first} onLayoutChange={(layout) => setPanels(Object.keys(layout).join())} onLayoutChanged={(layout, { isUserInteraction }) => isUserInteraction && dragged(layout)}>
+      {/* Menus and tooltips opened in the chat's pane stay in it while the browser's beside it (popupBoundaryOf). */}
+      <Panel id="chat" minSize="360px" className="main-pane" elementRef={onChatPane}>
+        <PopupBoundary.Provider value={popupBoundaryOf(shell, chatPane)}>
+          <Group orientation="vertical" className="chat-split">
+            <Panel id="conversation" minSize="160px" className="conversation">
+              <header className="bar main-header">
+                <Back shell={shell} />
+                <TaskTabs shell={shell} actions={actions} />
+                {!sideShown && !boardShown && toggles}
+              </header>
+              <ChatPlace chats={kept} id={thread?.id} />
+              {!thread && agentThread && (
+                <Suspense fallback={null}>
+                  <AgentThreadView key={agentKey(agentThread)} thread={agentThread} onRun={actions.runCommand} onOpenFile={actions.openFile} onContinue={actions.continueChat} suggestion={suggestion} />
+                </Suspense>
+              )}
+            </Panel>
+          </Group>
+        </PopupBoundary.Provider>
+      </Panel>
+      {sideShown && <SideColumn shell={shell} toggles={!boardShown && toggles} actions={sideActions} kept={sideKept} tabs={tabsKept} />}
+      {boardShown && <BoardColumn shell={shell} panel={board} actions={actions} toggles={toggles} />}
+    </Group>
+  );
 }
 
-function SideColumn({ shell, toggles, actions, kept, tabs, boardActions }: { shell: ShellModel; toggles: ReactNode; actions: SideActions; kept: ReturnType<typeof useKeptChats>; tabs: KeptTabs; boardActions: ShellActions }) {
+function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel; toggles: ReactNode; actions: SideActions; kept: ReturnType<typeof useKeptChats>; tabs: KeptTabs }) {
   const asking = useConfirming();
-  // Its project's board, in a project.
-  const board = shell.state.projects.some((p) => p.id === shell.at?.projectId) ? <SideBoard shell={shell} actions={boardActions} /> : null;
   const connecting = useConnectingGitHub();
   const { thread } = shell;
   // A side chat goes beside a chat with a worktree, once it's made (docs/design.md, A side chat).
@@ -352,7 +353,6 @@ function SideColumn({ shell, toggles, actions, kept, tabs, boardActions }: { she
             canChat={canChat}
             chat={(id) => <ChatPlace chats={kept} id={id} focus={false} />}
             kept={(key) => <KeptPlace box={tabs.boxes.get(keptTabId(shell.sideKey, key)) ?? null} />}
-            board={board}
           />
         </Suspense>
       </Panel>
@@ -360,7 +360,6 @@ function SideColumn({ shell, toggles, actions, kept, tabs, boardActions }: { she
   );
 }
 
-/** In a repository, a task's agents: a tab each (Agent 1, 2…), then its reviewers' (docs/design.md, A task). */
 /** A task's tab's lines before its branch's are read: none, its slot kept from the first frame (TabItem). */
 /** The header's chat (over a task with one of its agents shown, the task's own: its Swarm Manager), and the mode it shows. */
 function headerOf({ thread, taskRoot, agentChats, agentThread, aiSettings }: ShellModel) {
@@ -432,6 +431,8 @@ function KeptThreads({ shell, actions, suggestion, kept }: PageProps & Pick<Chat
                 onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { kind: "work", chat: chat.id, id }))}
                 onOpenRunning={() => actions.openBesideChat(chat.id, (p) => openRunning(p, null))}
                 since={state.replyingSince[chat.id]}
+                going={state.replying.includes(chat.id)}
+                working={agentsAtWork(state, chat.id)}
                 onAnswer={answer}
                 onRun={chat.worktreePath !== null ? actions.runCommand : undefined}
                 onOpenFile={actions.openFile}
@@ -439,7 +440,6 @@ function KeptThreads({ shell, actions, suggestion, kept }: PageProps & Pick<Chat
                 onSendSpec={(text, files) => sendTo(chat, () => api.sendSpec(chat.id, text, files))}
                 onModelChange={(model) => editThread(chat.id, () => api.setThreadModel(chat.id, model), (t) => ({ ...t, model }))}
                 onOpenSettings={actions.openApiKeys}
-                onBack={shell.goBack}
                 onModeChange={(mode) => editThread(chat.id, () => api.setThreadMode(chat.id, mode), (t) => ({ ...t, mode }))}
                 suggestion={shown ? suggestion : undefined}
                 restore={restoreOf(state, chat)}

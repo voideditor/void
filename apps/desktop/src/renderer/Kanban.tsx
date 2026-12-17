@@ -1,7 +1,8 @@
 import { useQueries } from "@tanstack/react-query";
 import clsx from "clsx";
+import { LayoutList } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { taskStatus } from "../shared/kanban";
 import { type AppState, type Project, type RemoteTask, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
@@ -13,6 +14,7 @@ import { setIncognito, useIncognito } from "./incognito";
 import { LineCounts } from "./LineCounts";
 import { linesOf } from "./taskTabs";
 import { NameInput } from "./NameInput";
+import { askBox, newEntries } from "./NewChat";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu, repeatMenu } from "./priorityMenu";
 import { usePopupBounds } from "./popups";
@@ -38,15 +40,6 @@ const isChats = (chats: Thread[]): chats is [Thread, ...Thread[]] => chats.lengt
  * A project's tasks. In a repository, a task is a worktree the app made (not a task's branch): its chats and its branches'
  * agents'. Elsewhere, and for a chat without a folder (one in the backlog), each chat, with the agents linked to it.
  */
-/**
- * When a task's chat last changed, as its row's time says: a reviewer's, its last review (its instructions, put there as it's
- * made or saved to its project, and its link to the project's, aren't the task's work).
- */
-function changedAt(t: Thread): number {
-  if (t.role !== "reviewer") return t.updatedAt;
-  return t.messages.length > 1 ? (t.messages.at(-1)?.createdAt ?? 0) : 0;
-}
-
 function tasksOf(state: AppState, project: Project, statuses: Statuses) {
   const replying = new Set(state.replying);
   const open = state.threads.filter((t) => t.projectId === project.id && !t.archivedAt);
@@ -70,7 +63,7 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses) {
       worktreePath,
       group: taskStatus(chats, { replying, requests: state.requests, subagents: state.subagents, merge: worktreePath === null ? undefined : statuses[worktreePath]?.merge }),
       // When it last changed, what its row says; when it was made or started, its place (byOrder).
-      at: Math.max(...chats.map(changedAt)),
+      at: Math.max(...chats.map((t) => t.updatedAt)),
       since: chat.startedAt ?? chat.createdAt,
       // Its agents finished since any of its chats was last shown: new to you (its row's blue dot).
       unread: Math.max(...chats.map((t) => t.finishedAt ?? 0)) > Math.max(...chats.map((t) => t.seenAt ?? 0)),
@@ -104,15 +97,16 @@ function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[], stat
 }
 
 /**
- * A task's history, newest first: its worktree's and its agents' branches' pushes (its earlier branches' too), and their pull
- * requests, each once, when it was merged (else opened).
+ * A task's history, newest first: its worktree's and its agents' branches' pull requests (its earlier branches' too), each once,
+ * when it was merged (else opened); with none, their pushes.
  */
 function historyOf(projects: Project[], statuses: Statuses, task: string): RowEvent[] {
   const paths = [task, ...projects.flatMap((p) => p.worktrees).filter((w) => w.task === task).map((w) => w.path)];
   const pushes = paths.flatMap((path) => (statuses[path]?.pushes ?? []).map((at): RowEvent => ({ kind: "push", at })));
   const all = paths.flatMap((path) => statuses[path]?.prs ?? []);
   const prs = all.filter((pr, i) => all.findIndex((other) => other.url === pr.url) === i).map((pr): RowEvent => ({ kind: "pr", at: pr.mergedAt || pr.createdAt, pr }));
-  return [...pushes, ...prs].sort((a, b) => b.at - a.at);
+  // Once it has a pull request (open or merged), those alone: its pushes say no more.
+  return [...(prs.length > 0 ? [] : pushes), ...prs].sort((a, b) => b.at - a.at);
 }
 
 /** A teammate's task's pull request, as the team's cloud has it: open, or merged once its task's done (when, its task's last change). */
@@ -141,7 +135,7 @@ export function TaskFacts({ state, task }: { state: AppState; task: Thread }) {
   );
 }
 
-type BoardActions = Pick<ShellActions, "openChat" | "viewChat" | "openBesideChat" | "openRemote" | "openBot" | "removeBot" | "renameBot" | "openSettings" | "openProjectSettings" | "mergeBranches" | "archiveWorktree" | "deleteWorktree" | "remove" | "askWithSkill">;
+type BoardActions = Pick<ShellActions, "openChat" | "viewChat" | "openBesideChat" | "openRemote" | "openBot" | "removeBot" | "renameBot" | "openSettings" | "openProjectSettings" | "openKanban" | "mergeBranches" | "archiveWorktree" | "deleteWorktree" | "remove" | "askWithSkill">;
 
 type LocalRow = Extract<Row, { kind: "local" }>;
 
@@ -250,13 +244,35 @@ function useBoardMenu(project: Project | null, justMeFor: string | null, actions
 }
 
 /**
+ * The board's own right-click menu (docs/design.md, The board), on its tasks' scroll (`children`): New ›, what its box makes;
+ * one picked, its box asked for it (askBox). The board panel's (beside a task's chat: no box) shows its board, whose box is
+ * drawn asked. Remote boards offer settings without the New submenu.
+ */
+function BoardMenu({ project, condensed, actions, menu, children }: { menu: MenuEntry[]; project: Project | null; condensed: boolean; actions: BoardActions; children: ReactNode }) {
+  const kinds = newEntries((kind) => {
+    if (condensed && project) actions.openKanban(project.id);
+    askBox(kind);
+  });
+  return (
+    <RightClickMenu entries={project?.remote ? menu : [{ label: "New", submenu: kinds }, "separator", ...menu]}>
+      {children}
+    </RightClickMenu>
+  );
+}
+
+/** A row right-clicked: its own menu (the innermost's, which opens first), or none (a teammate's task), never the board's. */
+const offRows = (e: MouseEvent) => e.target instanceof Element && e.target.closest(".task-row") && e.preventDefault();
+
+/**
  * A board, as Linear's: its name; its filters and ⋯ (its settings, and Just me, which keeps the next task sent from it off
  * the team: `justMeFor`, whose it is); its tasks in groups, in the order they were dragged into (those not dragged yet first,
- * newest first), those shared from elsewhere too (to read); then the box that makes another. `condensed`, in a task's side
- * column: only its tasks, closer in, its columns going as it narrows (ui.css), no header (the task's bar says where it is), no
+ * newest first), those shared from elsewhere too (to read); then the box that makes another. Right-clicked anywhere but a row
+ * (its own menu, or none: a teammate's task) or the box, its own menu (BoardMenu). Its filters and ⋯ at its title bar's right.
+ * `condensed`, the board panel at a task's chat's right (docs/design.md, The board panel): its bar, its Board tab (BoardTabs),
+ * then only its tasks, closer in, its columns going as it narrows (styles.css), no title bar (the task's says where it is), no
  * box; the task it's beside (`current`) marked, in view as it comes (its group opened, if it was folded).
  */
-export function Kanban({ state, scope, justMeFor, composer, actions, condensed = false, current = null }: { state: AppState; scope: Scope; justMeFor: string | null; composer: ReactNode; actions: BoardActions; condensed?: boolean; current?: string | null }) {
+export function Kanban({ state, scope, justMeFor, composer, actions, condensed = false, current = null, bar }: { state: AppState; scope: Scope; justMeFor: string | null; composer: ReactNode; actions: BoardActions; condensed?: boolean; current?: string | null; bar?: ReactNode }) {
   const project = scope.kind === "project" ? scope.project : null;
   const projects = useMemo(() => (scope.kind === "all" ? state.projects : [project].filter((p) => p !== null)), [scope.kind, project, state.projects]);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -271,21 +287,21 @@ export function Kanban({ state, scope, justMeFor, composer, actions, condensed =
   const { menu, incognito } = useBoardMenu(project, justMeFor, actions);
   const rows = useMemo(() => rowsOf(state, scope.kind, projects, statuses), [state, scope.kind, projects, statuses]);
   const order = useBoardOrder(rows);
-  const { root, shown } = useShown(current, rows, folded, (id) => setFolded((was) => new Set([...was].filter((g) => g !== id))));
+  const { root, board, shown } = useShown(current, rows, folded, (id) => setFolded((was) => new Set([...was].filter((g) => g !== id))));
   const people = peopleOf(state, rows);
   const groups = GROUPS.map(([id, label]) => ({ id, label, rows: rows.filter((r) => r.group === id && (!person || r.person === person)) })).filter((g) => g.rows.length > 0);
   const fold = (id: GroupId | "bots") => () => setFolded((was) => new Set(was.has(id) ? [...was].filter((g) => g !== id) : [...was, id]));
   const placeOf = (projectId: string) => (scope.kind === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
   // Its projects' PR reviewers, after its tasks, while there are any, as a group of tasks is (one's made in the box: its Makes, PR reviewer).
-  const reviewers = state.repoReviewers.filter((r) => !r.when && projects.some((p) => p.id === r.projectId));
+  const reviewers = state.repoReviewers.filter((r) => projects.some((p) => p.id === r.projectId));
   const bots = reviewers.length > 0 && (
     <BoardBots key="bots" bots={reviewers} me={state.cloud.me?.name ?? null} placeOf={placeOf} folded={folded.has("bots")} onFold={fold("bots")} renaming={renaming} setRenaming={setRenaming} actions={actions} />
   );
   return (
-    <div ref={root} className={clsx({ kanban: !condensed, "side-board": condensed, incognito })}>
-      {!condensed && <BoardBar project={project} menu={menu} person={person} people={people} onFilter={(next) => setFilters((all) => ({ ...all, [scopeKey]: next }))} />}
-      <RightClickMenu entries={menu}>
-        <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()}>
+    <div ref={root} className={clsx({ kanban: !condensed, "pane board-pane": condensed, incognito })} {...paneOf(condensed)}>
+      <BoardHead condensed={condensed} bar={bar} project={project} menu={menu} person={person} people={people} onFilter={(next) => setFilters((all) => ({ ...all, [scopeKey]: next }))} />
+      <BoardMenu menu={menu} project={project} condensed={condensed} actions={actions}>
+        <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()} onContextMenu={offRows}>
           <div className="kanban-tasks">
             {groups.length === 0 && (rows.length > 0 ? <p className="empty kanban-empty">No tasks match</p> : <EmptyState>Send a task to get started</EmptyState>)}
             {groups.map(({ id, label, rows: inGroup }) => (
@@ -298,6 +314,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions, condensed =
                 folded={folded.has(id)}
                 order={order}
                 renaming={renaming}
+                layer={board}
                 row={(row: Row, drag?: Drag) => (
                   <TaskRow
                     key={row.key}
@@ -329,7 +346,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions, condensed =
             {bots}
           </div>
         </div>
-      </RightClickMenu>
+      </BoardMenu>
       {composer}
     </div>
   );
@@ -338,11 +355,12 @@ export function Kanban({ state, scope, justMeFor, composer, actions, condensed =
 const statusesOf = (all: { data?: Statuses | undefined }[]): Statuses => Object.fromEntries(all.flatMap((q) => Object.entries(q.data ?? {})));
 
 /**
- * The row of the task a board's beside (a task's side column's, `current`), if it's on it: its group opened if it was folded,
- * and scrolled to as the board comes or the task changes, as little as brings it in view. Its key, to mark it.
+ * The row of the task a board's beside (the board panel's, `current`), if it's on it: its group opened if it was folded,
+ * and scrolled to as the board comes or the task changes, as little as brings it in view. Its key, to mark it; the board's
+ * element (`board`, once it's there: `root` sets it), where it's scrolled in and where a drag's copy goes.
  */
-function useShown(current: string | null, rows: Row[], folded: ReadonlySet<GroupId | "bots">, unfold: (id: GroupId) => void): { root: RefObject<HTMLDivElement | null>; shown: string | null } {
-  const root = useRef<HTMLDivElement>(null);
+function useShown(current: string | null, rows: Row[], folded: ReadonlySet<GroupId | "bots">, unfold: (id: GroupId) => void): { root: (board: HTMLDivElement | null) => void; board: HTMLDivElement | null; shown: string | null } {
+  const [board, root] = useState<HTMLDivElement | null>(null);
   const row = current ? rows.find((r) => r.kind !== "remote" && r.chat.id === current) : undefined;
   const [seen, setSeen] = useState<string | null>(null);
   if (row && seen !== row.key) {
@@ -351,9 +369,9 @@ function useShown(current: string | null, rows: Row[], folded: ReadonlySet<Group
   }
   const key = row?.key ?? null;
   useLayoutEffect(() => {
-    if (key) root.current?.querySelector(".task-row[data-current]")?.scrollIntoView({ block: "nearest" });
-  }, [key]);
-  return { root, shown: key };
+    if (key) board?.querySelector(".task-row[data-current]")?.scrollIntoView({ block: "nearest" });
+  }, [key, board]);
+  return { root, board, shown: key };
 }
 
 /** Who made its tasks, you first: the filter's faces. */
@@ -362,37 +380,76 @@ function peopleOf(state: AppState, rows: Row[]): string[] {
   return [...new Set([me, ...rows.map((r) => r.person)])].filter((p): p is string => !!p && rows.some((r) => r.person === p));
 }
 
+/** The board panel's own: a pane, named. */
+const paneOf = (condensed: boolean) => (condensed ? { role: "region", "aria-label": "Board panel", "data-pane": "board" } : {});
+
+type ToolsProps = { project: Project | null; menu: MenuEntry[]; person: string | null; people: string[]; onFilter: (person: string | null) => void };
+
 /**
- * A board's name (a project's renamed in place, double-clicked); and, kept at the top right of its column as its tasks scroll,
- * its creator filter and the same menu available by right-clicking the board.
+ * Over its tasks: its page's title bar, its filter and ⋯ at its right (BoardTools); the board panel's, its bar, the panels'
+ * buttons at its right while they're there (`bar`).
  */
-function BoardBar({ project, menu, person, people, onFilter }: { project: Project | null; menu: MenuEntry[]; person: string | null; people: string[]; onFilter: (person: string | null) => void }) {
+function BoardHead({ condensed, bar, ...tools }: ToolsProps & { condensed: boolean; bar?: ReactNode }) {
+  if (condensed) return <BoardTabs>{bar}</BoardTabs>;
+  return (
+    <BoardTitle project={tools.project}>
+      <BoardTools {...tools} />
+    </BoardTitle>
+  );
+}
+
+/** A board's title bar: its name (a project's renamed in place, double-clicked); at its right, its tools (`children`). */
+function BoardTitle({ project, children }: { project: Project | null; children: ReactNode }) {
   const [renaming, setRenaming] = useState(false);
   return (
-    <>
-      {/* The page's title bar. */}
-      <header className="bar board-bar page-title">
-        {renaming && project ? (
-          <NameInput
-            className="board-rename"
-            label="Name"
-            value={project.name}
-            onDone={(next) => {
-              setRenaming(false);
-              if (next) renameProject(project.id, next);
-            }}
-          />
-        ) : (
-          <span className="bar-title board-title" onDoubleClick={() => project && setRenaming(true)}>
-            {project ? project.name : "All projects"}
-          </span>
-        )}
-      </header>
-      <div className="board-tools">
-        <Filters person={person} people={people} onChange={onFilter} />
-        <MoreMenu className="icon-button board-more" entries={menu} />
+    <header className="bar board-bar page-title">
+      {renaming && project ? (
+        <NameInput
+          className="board-rename"
+          label="Name"
+          value={project.name}
+          onDone={(next) => {
+            setRenaming(false);
+            if (next) renameProject(project.id, next);
+          }}
+        />
+      ) : (
+        <span className="bar-title board-title" onDoubleClick={() => project && setRenaming(true)}>
+          {project ? project.name : "All projects"}
+        </span>
+      )}
+      {children}
+    </header>
+  );
+}
+
+/**
+ * The board panel's bar (docs/design.md, The board panel): its one tab, Board, drawn as a side column's tab is, in front, at
+ * its left; at its right, the panels' buttons while they're there (`children`).
+ */
+function BoardTabs({ children }: { children?: ReactNode }) {
+  return (
+    <div className="bar board-tabs">
+      <div className="board-tab-list" role="tablist" aria-label="Board">
+        <div className="board-tab selected">
+          <button type="button" className="board-tab-main" role="tab" aria-selected="true">
+            <LayoutList size={13} />
+            <span className="label">Board</span>
+          </button>
+        </div>
       </div>
-    </>
+      {children}
+    </div>
+  );
+}
+
+/** The board's creator filter and the same project actions as its context menu. */
+function BoardTools({ menu, person, people, onFilter }: ToolsProps) {
+  return (
+    <div className="board-tools">
+      <Filters person={person} people={people} onChange={onFilter} />
+      <MoreMenu className="icon-button board-more" entries={menu} />
+    </div>
   );
 }
 

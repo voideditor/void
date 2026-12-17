@@ -1,7 +1,7 @@
-// What a chat has running (docs/design.md, Running), over its input box, and the side column's Background tab: a background
+// What a chat has running (docs/design.md, Running), over its input box, and the side column's Running tab: a background
 // command and a background agent; over the input box, one line, "1 background agent and 1 command running", which opens the
-// Background tab: Running now and Past (folded at first), a card each (its kind's icon named by a tooltip; Stop on those still
-// going), one clicked opening its page in the tab (Back, Background › its name; a command's terminal as it prints, an agent's
+// Running tab: Running now and Past (folded at first), a card each (its kind's icon named by a tooltip; Stop on those still
+// going), one clicked opening its page in the tab (Back, Running › its name; a command's terminal as it prints, an agent's
 // steps as they come); its line in the chat the same (an arrow where a chevron is, turning while it works); Stop on its card
 // or its page. One its reply waited on isn't listed (it's a call in the chat). The New tab offers Running. A command's line
 // opens to what it printed; check_background's to its output. A reply that runs out of steps has Resume in Chat view too.
@@ -67,11 +67,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   await page.waitForSelector(".sidebar .row");
   await page.locator('.kanban .task-row[data-title="Work"]').click();
   await page.locator(".thread-composer textarea").waitFor();
-  // Its column starts split, its board above a new tab: the new tab closed, the column's whole, so the Background tab opened in it has all its height.
-  const lowNew = page.locator('.side .side-tabs[data-place="low"] .side-tab[data-side-tab="new"]');
-  await lowNew.hover();
-  await lowNew.locator(".side-tab-close").click();
-  await page.locator('.side .side-tabs[data-place="low"]').waitFor({ state: "detached", timeout: 5000 });
+  // Its column starts hidden (its worktree has no changes): the Running tab opens it, alone in it, with all its height.
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), CHAT);
   const ask = async (text, ms = 30000) => {
     const before = saved().messages.length;
@@ -105,7 +101,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const commandLine = lines.find((l) => l.work === command);
   check(lines.length === 2 && lines.every((l) => l.spins && l.arrow) && commandLine?.title === "Running command" && commandLine.preview?.startsWith("for i in $(seq 1 20)"), "their lines in the chat: an arrow for their page, turning while they work; the command's, Running command and a short preview of it", lines);
 
-  // ---- the line clicked: the side column's Background tab, Running now, a card each, newest first, with Stop
+  // ---- the line clicked: the side column's Running tab, Running now, a card each, newest first, with Stop
   await strip.locator(".running-line").click();
   const runningTab = page.locator('.side-tab.selected[data-side-tab="running"]');
   await runningTab.waitFor({ timeout: 5000 });
@@ -118,11 +114,11 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     return got.length === 2 && got;
   }, 5000);
   check(
-    (await runningTab.innerText()).trim() === "Background" &&
+    (await runningTab.innerText()).trim() === "Running" &&
       now?.[0]?.key === `work:${agent}` && now[0].label === "Look around" && now[0].preview === null &&
       now[1]?.key === `work:${command}` && now[1].label === "Running command" && now[1].preview?.startsWith("for i in $(seq 1 20)") && /mono|Menlo|monospace/i.test(now[1].mono ?? "") &&
       now.every((c) => c.stop && /^\d+s$/.test(c.time ?? "") && c.height === 36) && now[1].top - now[0].bottom === 6 && (await page.locator('.side-body .running-part[data-part="Past"]').count()) === 0,
-    "its Background tab, Running now: a card each (36 tall, 6 apart), the newest first, what each is (a command's preview in mono), how long, and Stop; no Past yet",
+    "its Running tab, Running now: a card each (36 tall, 6 apart), the newest first, what each is (a command's preview in mono), how long, and Stop; no Past yet",
     now,
   );
   // Its heading: its name, how many, its caret turned down (open).
@@ -138,7 +134,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   }
   check(JSON.stringify(tips) === JSON.stringify(["Background agent", "Background command"]), "each card's kind, its icon's tooltip: Background agent (Sparkles), Background command", tips);
 
-  // ---- the command's card clicked: its page in the tab, Back and Background › the command, how it stands (no Stop: that's on its
+  // ---- the command's card clicked: its page in the tab, Back and Running › the command, how it stands (no Stop: that's on its
   // card); its terminal, the command after a prompt, then its output as it prints it, in a box as tall as what it shows up to
   // 14 rows, which it then scrolls in (the page doesn't grow)
   await page.locator(`.side-body .running-card[data-running="work:${command}"]`).click();
@@ -155,7 +151,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     return {
       crumb: document.querySelector(".side-body .sub-bar .crumb")?.textContent,
       title: document.querySelector(".side-body .sub-bar .bar-title")?.textContent,
-      back: document.querySelector('.side-body .sub-bar .bar-back[aria-label="Back to Background"]') !== null,
+      back: document.querySelector('.side-body .sub-bar .bar-back[aria-label="Back to Running"]') !== null,
       head: document.querySelector(".side-body .running-item .run-head")?.innerText ?? "",
       buttons: document.querySelectorAll(".side-body .running-item .run-head button").length,
       tabs: [...document.querySelectorAll(".side-tab .label")].map((l) => l.textContent),
@@ -165,8 +161,8 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     };
   }, terminal);
   check(
-    !!output && page1.crumb === "Background" && page1.title?.startsWith("for i in") && page1.back && page1.head.includes("Running") && !page1.head.includes("Stop") && page1.buttons === 0 && JSON.stringify(page1.tabs) === JSON.stringify(["Board", "Background"]) && page1.rows === 14 && Math.abs(page1.tall ?? 99) <= 2 && (page1.room ?? 0) > 100,
-    "its card clicked: its page in the Background tab (Back, Background › the command), Running (no Stop), then its terminal: its output as it prints it, its box 14 rows tall at most (21 lines here), the page not grown",
+    !!output && page1.crumb === "Running" && page1.title?.startsWith("for i in") && page1.back && page1.head.includes("Running") && !page1.head.includes("Stop") && page1.buttons === 0 && JSON.stringify(page1.tabs) === JSON.stringify(["Running"]) && page1.rows === 14 && Math.abs(page1.tall ?? 99) <= 2 && (page1.room ?? 0) > 100,
+    "its card clicked: its page in the Running tab (Back, Running › the command), Running (no Stop), then its terminal: its output as it prints it, its box 14 rows tall at most (21 lines here), the page not grown",
     { output: output && output.slice(-120), ...page1 },
   );
   // Back, to the list.
@@ -181,7 +177,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   }, 8000);
   check(
     !!steps && (await page.locator(".side-body .sub-bar .bar-title").innerText()) === "Look around" && (await page.locator('.side-tab[data-side-tab="running"]').count()) === 1 && (await page.locator(".side-body .running-item .run-head button").count()) === 0,
-    "its line clicked: the background agent's page, in the same Background tab, its steps as they come, no Stop on it",
+    "its line clicked: the background agent's page, in the same Running tab, its steps as they come, no Stop on it",
     steps,
   );
 
@@ -235,10 +231,10 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   check(JSON.stringify(kept) === JSON.stringify(["false", "true"]), "how each part was left (Running now folded, Past open) stays as a page is opened and Back comes", kept);
   await page.locator('.side-body .running-part[data-part="Running now"] > .running-fold').click();
 
-  // ---- the New tab offers Background; one open already, it shows, and the new tab goes
+  // ---- the New tab offers Running; one open already, it shows, and the new tab goes
   await page.click('.side-tabs button[aria-label="New tab"]');
-  await page.locator(".side-new-option", { hasText: "Background" }).click();
-  check(JSON.stringify(await page.locator(".side-tabs .side-tab .label").allInnerTexts()) === JSON.stringify(["Board", "Background"]) && (await page.locator(".side-body .running-page").count()) === 1, "the New tab's Background, with one open: it shows, on its list, and the new tab goes", await page.locator(".side-tabs .side-tab .label").allInnerTexts());
+  await page.locator(".side-new-option", { hasText: "Running" }).click();
+  check(JSON.stringify(await page.locator(".side-tabs .side-tab .label").allInnerTexts()) === JSON.stringify(["Running"]) && (await page.locator(".side-body .running-page").count()) === 1, "the New tab's Running, with one open: it shows, on its list, and the new tab goes", await page.locator(".side-tabs .side-tab .label").allInnerTexts());
 
   // ---- a short command: its page, the command after a prompt, what it printed, Done; its box only as tall as those lines
   await ask(tool("bash", { command: "echo short-one", run_in_background: true }));

@@ -32,7 +32,7 @@ export const tagOf = (mode: ShipMode): ShipView => quiet(mode, SHIP[mode].kind =
 /** Resume's over the input box (ThreadView): the turn isn't over, so the button stays on the box as its tag, Resume over it. */
 export const ShipHeld = createContext(false);
 
-/** Who failed its work, with no colon or comma: one or two by name ("Code quality and Reviewer 2 failed"), more by how many. */
+/** Who failed its work, with no colon or comma: one or two by name ("Code quality and UI quality failed"), more by how many. */
 const failedTip = (failed: string[]): string | null => (failed.length === 0 ? null : `${failed.length > 2 ? `${failed.length} reviewers` : failed.join(" and ")} failed`);
 
 /** Popped up, the green button: the step yours to click, its words the step's; its tooltip who failed its work, if a round did. */
@@ -102,7 +102,7 @@ export const withMarks = (state: AppState, worktree: string, change: (marks: Shi
 export const reviewing = (marks: ShipMarks | undefined, work: ShipWork): ShipMarks => ({
   ...marks,
   asked: { step: "review", head: work.head ?? "" },
-  review: { state: "going", n: 0, sign: work.sign ?? "", head: work.head ?? "", at: Date.now(), agents: [], bots: [], fix: false },
+  review: { state: "going", n: 0, sign: work.sign ?? "", head: work.head ?? "", at: Date.now(), bots: [], fix: false },
 });
 
 /** Review's Skip clicked, drawn at once: the work as it is skipped, so its next step shows. */

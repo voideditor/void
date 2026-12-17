@@ -50,7 +50,7 @@ export function StateIcon({ item }: { item: WorkItem }) {
 }
 
 /**
- * Its line, under its page's crumb (Background › what it is, which names it; a command's whole is in its terminal): its state's
+ * Its line, under its page's crumb (Running › what it is, which names it; a command's whole is in its terminal): its state's
  * icon, how it stands, and for how long (Stop is on its card, in the Running tab's list).
  */
 export function WorkHead({ item }: { item: WorkItem }) {

@@ -69,6 +69,7 @@
 .pr-comment-delete:hover,
 .main-tab-item.selected,
 .side-tab.selected,
+.board-tab.selected,
 .settings-nav-item[data-state="active"],
 .file-node.selected,
 .file-tab.selected,
@@ -113,6 +114,7 @@
 .row-main > svg,
 .settings-nav-item > svg,
 .side-tab-main > svg,
+.board-tab-main > svg,
 .file-card-open > svg,
 .setting-list li > svg,
 .project-folder-setting > svg,
@@ -264,7 +266,7 @@
 /*
  * A value to copy, in a field (a team's invite link): read-only, cut short at its end, Copy (a small icon button) inside it
  * at its right, as far in from its end as from its top and bottom (2), what's shown stopping short of it. A click on either
- * copies it: its words picked out, Copy a check in --added for 1.5s.
+ * copies it: its words picked out, Copy a check in --muted (its icon's color) for 1.5s.
  */
 .copy-field {
   position: relative;
@@ -288,7 +290,7 @@
   right: calc((var(--control-md) - var(--control-sm)) / 2);
 }
 
-/* Copied: a check, then "Copied", in --added, over the field's end (what's under it hidden), its background as the field's. */
+/* Copied: a check, then "Copied", in --muted as its icon was, over the field's end (what's under it hidden), its background as the field's. */
 .copy-field > .icon-button.done,
 .copy-field > .icon-button.done:hover {
   display: flex;
@@ -296,7 +298,7 @@
   width: auto;
   padding: 0 6px;
   background: var(--input);
-  color: var(--added);
+  color: var(--muted);
   font-size: var(--text-sm);
 }
 
@@ -830,7 +832,8 @@
 
 /*
  * A × that removes or closes something shows only while that thing is pointed at (or holds the keyboard's focus, never just
- * because it was clicked: nothing stays shown once the pointer's gone; or its menu's open), as a tab's does, its room kept:
+ * because it was clicked: nothing stays shown once the pointer's gone; or its menu's open), as a tab's does (a tab's over the tab's
+ * end, no room kept for it; the rest, their room kept):
  * a tab's, Just me's, a file chip's, a pending comment's, an error's, a provider search's, a project setting's, a dialog's.
  */
 :is(.just-me .pill-remove, .file-card-remove, .pr-comment-delete, .error-popup-close, .command-search > .icon-button, .project-folder-setting > .icon-button, .setting-list li > .icon-button, .modal-header > .icon-button),
@@ -892,6 +895,7 @@
 .tab,
 .main-tab-item,
 .side-tab,
+.board-tab,
 .file-tab {
   position: relative;
   display: flex;
@@ -904,7 +908,8 @@
 }
 
 .main-tab-item,
-.side-tab {
+.side-tab,
+.board-tab {
   height: var(--control-md);
 }
 
@@ -953,7 +958,7 @@
   border-radius: var(--radius-md);
 }
 
-/* Nothing in its place (`.empty`, the Background tab's Nothing running): as tall, its words where a card's are, but no
+/* Nothing in its place (`.empty`, the Running tab's Nothing running): as tall, its words where a card's are, but no
    outline: it's no card (docs/design.md, Empty). */
 .list-item.card.empty {
   border-color: transparent;
@@ -1421,9 +1426,8 @@
 }
 
 /*
- * A pane's bar under its tabs (docs/design.md, The side column; A task): Changes' (ChangesBar: what shows, its files, its
- * lines at its right) and a reviewer's (ReviewerBar: when it reviews, where it runs, Save to project at its right). 36
- * tall over its line, its pills in --text; never wrapping, a long pill cut short first.
+ * A pane's bar under its tabs (docs/design.md, The side column): Changes' (ChangesBar: what shows, its files, its lines at
+ * its right). 36 tall over its line, its pills in --text; never wrapping, a long pill cut short first.
  */
 .review-bar {
   display: flex;
@@ -1447,12 +1451,6 @@
 .review-bar .pill-label {
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-/* A reviewer's Save to project: a bar's action, at its right end. */
-.review-bar > .reviewer-save {
-  flex: none;
-  margin-left: auto;
 }
 
 /*
@@ -2698,6 +2696,21 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* What a menu or a dialog (Radix's, modal) opens over can't be pointed at or clicked, till it shuts. Radix does that with
+   pointer-events: none on <body>, which every element inherits: the whole page restyled as one opens, and again as it shuts
+   (11ms beside a chat of 500 messages and a long diff, three times that on CI's Mac). <body> keeps its own instead, and a pane
+   over the page, under every layer (the lowest, an overlay, is 40), takes the pointer meanwhile, as <body>'s. */
+body {
+  pointer-events: auto !important;
+}
+
+body[style*="pointer-events: none"]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 39;
 }
 
 /* Dialogs (Radix's): over a dimmed page; an alert over everything, Settings included. Neither is part of the window's drag

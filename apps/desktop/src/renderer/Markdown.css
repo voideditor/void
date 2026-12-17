@@ -129,9 +129,9 @@
   gap: 4px;
 }
 
-/* Copied: a check in --added for 1.5s, pointed at or not. */
+/* Copied: a check in --muted as its icon was, for 1.5s, pointed at or not. */
 .code-block-actions .icon-button.done {
-  color: var(--added);
+  color: var(--muted);
 }
 
 /*

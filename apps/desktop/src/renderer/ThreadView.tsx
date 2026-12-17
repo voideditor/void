@@ -9,7 +9,7 @@ import type { ChatMode, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api, errorMessage } from "./api";
 import { AgentReport, Compacted, TerminalRan } from "./AppLines";
 import { AsksDock, requestAsk, specAsks, waitingAsk, type Ask } from "./Asks";
-import { chatFor, retryReply, sentAsSaved, useReplying } from "./chat";
+import { chatFor, isReplying, retryReply, sentAsSaved } from "./chat";
 import { useChatScroll } from "./chatScroll";
 import { useChatEditing } from "./chatEditing";
 import { FileCards } from "./FileCards";
@@ -24,7 +24,6 @@ import { useStableCallbacks } from "./queries";
 import { RanOut, useResume } from "./Resume";
 import { RightClickMenus } from "./RightClickMenu";
 import { Running, useWorkLinks } from "./Running";
-import { ReviewerBar } from "./ReviewerBar";
 import { ShipHeld } from "./shipView";
 import { SpecView, Working } from "./SpecView";
 import { useSteers, withSent } from "./Steers";
@@ -49,8 +48,6 @@ interface ThreadViewProps {
   onOpenFile: (file: string, line: number | null) => void;
   onModelChange: (model: string) => void;
   onOpenSettings: () => void;
-  /** ⌘← with nothing in its box: back, as the page's Back. */
-  onBack: () => void;
   suggestion: ReactNode;
   /** What it has running beside its replies (docs/design.md, Running): its background agents and commands. */
   work: WorkItem[];
@@ -59,6 +56,10 @@ interface ThreadViewProps {
   /** The side column's Running tab, on its list. */
   onOpenRunning: () => void;
   since: number | undefined;
+  /** A reply's going in it, as the app has it (AppState.replying): asked for, or begun and not saved and over yet. */
+  going: boolean;
+  /** The agents it set working that are at work, named as they show (taskTabs.ts agentsAtWork): what it handed them is theirs. */
+  working: ReadonlyMap<string, string>;
   /** Its input box takes the focus as it's drawn: not a side chat's, which takes it once it's picked (SideChats.tsx). */
   autoFocus?: boolean;
   /** Its mode switched, from the pill under its input box (ModeSwitch); none, no pill (a side chat's). */
@@ -82,7 +83,7 @@ function Suggestion({ resume, children }: { resume: ReactNode; children: ReactNo
   ) : null;
 }
 
-export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, onBack, suggestion, work, onOpenWork, onOpenRunning, since, autoFocus = true, onModeChange, restore }: ThreadViewProps) {
+export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, suggestion, work, onOpenWork, onOpenRunning, since, going, working, autoFocus = true, onModeChange, restore }: ThreadViewProps) {
   const spec = mode === "spec";
   // Once shown, the chat and its spec each stay drawn, hidden under the other: back on one, it shows at once, as it was.
   const [drawn, setDrawn] = useState<ReadonlySet<ChatMode>>(() => new Set([mode]));
@@ -91,7 +92,7 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
   const draft = useDraft();
   const chatScroll = useChatScroll(true, spec);
   const specScroll = useChatScroll(true, !spec);
-  const replying = useReplying(thread, status);
+  const replying = isReplying(status, going);
   const { reply } = useStableCallbacks({ reply: (said: string) => onSendSpec(said, []) });
   const pinned = useMemo(() => pinnedTodo(messages), [messages]);
   const last = messages.at(-1);
@@ -132,12 +133,10 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
     <WorkLinks.Provider value={links}>
       <EditingContext.Provider value={editing}>
         <div className="thread" data-chat={thread.id}>
-          {/* A reviewer's bar, under its tabs: over its chat, in either view, never scrolled away. */}
-          <ReviewerBar thread={thread} />
           {drawn.has("legacy") && <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}><ChatLog {...log} /></ChatPane>}
           {drawn.has("spec") && (
             <ChatPane scroll={specScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={!spec}>
-              <SpecView thread={thread} messages={messages} replying={replying} requests={requests} onAnswer={onAnswer} onSend={reply} />
+              <SpecView thread={thread} messages={messages} replying={replying} requests={requests} onAnswer={onAnswer} onSend={reply} working={working} />
               <Working replying={replying} reply={replying ? answering : undefined} since={since} requests={requests} />
             </ChatPane>
           )}
@@ -150,8 +149,8 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
               <Composer
                 {...draft.composer}
                 placeholder={spec ? "Add to spec" : "Reply"}
-                onStop={replying ? () => void stop() : undefined}
-                onBack={onBack}
+                // Its stream here stopped stops it there too (chat.ts); with none here (closing, or going there alone), there.
+                onStop={replying ? () => void (status === "ready" || status === "error" ? api.stopReply(thread.id) : stop()) : undefined}
                 autoFocus={autoFocus}
                 onSubmit={submit}
                 trailing={<><ModelPicker value={thread.model ?? ""} onChange={onModelChange} onOpenSettings={onOpenSettings} /><PermissionPicker /></>}

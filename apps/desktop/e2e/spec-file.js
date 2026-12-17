@@ -1,5 +1,5 @@
-// Chat mode (docs/design.md, A chat's messages; Swarm Managers set to start in it here): a task started in it is plain messages, no spec file and no note
-// (a reviewer's neither). What it was asked is its first message, a message as any other; a task name typed with it shows
+// Chat mode (docs/design.md, A chat's messages; Swarm Managers set to start in it here): a task started in it is plain messages, no spec file and no note.
+// What it was asked is its first message, a message as any other; a task name typed with it shows
 // atop it, bold, and the agent gets it first. In Spec mode, no note either. Driven through the built app, hidden, with --mock-ai.
 // Usage: node e2e/spec-file.js
 const { _electron: electron } = require("playwright-core");

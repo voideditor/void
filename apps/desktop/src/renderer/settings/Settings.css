@@ -253,9 +253,28 @@
   font-size: var(--text-sm);
 }
 
-/* Settings › Team's New team: a button under the teams, a little apart, at their left (its name typed in its place). */
+/* A team's name typed over in place (its Edit's), as every name is (docs/design.md): its text where its words were, no box or
+   background. */
+.setting > .setting-rename {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* Settings › Team's Add a member: under the team's members, at their left, as Providers' Add a provider is under those. */
+.share-add {
+  margin-top: 4px;
+}
+
+/* Settings › Team's New team: a button under the teams, a little apart, at their left (its form in its place). */
 .share-new {
   margin-top: 16px;
+}
+
+/* New team's form: a field for the team's name, Create team beside it. */
+.share-new-form {
+  display: flex;
+  gap: 8px;
 }
 
 /* Settings › Team's teams, each its rows, apart from the one before it. */

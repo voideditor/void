@@ -13,8 +13,8 @@ export function clip(text: string, max = 30_000): string {
 
 /**
  * A command that works on for a chat after the tool that started it returns (bash's run_in_background, a preview's server), as
- * Claude Code has it. The chat shows its agent's own (AppState.work): over its input box while they go, each in its Background
- * tab (docs/design.md, Running; A run). Background agents are chats of their own (agent/agents.ts), not these.
+ * Claude Code has it. The chat shows its agent's own (AppState.work): over its input box while they go, each in its Running tab
+ * (docs/design.md, Running; A run). Background agents are chats of their own (agent/agents.ts), not these.
  */
 interface Task {
   threadId: string;

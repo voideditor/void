@@ -3,7 +3,7 @@ import type { FileUIPart } from "ai";
 import { moveTo } from "../shared/kanban";
 import { chatTitle, givenOf, namedAfter, savedFiles } from "../shared/newChat";
 import { itemIds } from "../shared/spec";
-import { hasSpec, isAside, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
+import { isAside, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
 import { branchOf } from "./agent/agentTools";
 import { cutOff } from "./agent/agents";
 import { defaultChatMode, isModel, nameTask, replyTo, specSent, startsInSpec } from "./ai";
@@ -20,8 +20,7 @@ import { origin } from "./origin";
 import { deleteTask, noProject } from "./projects";
 import * as recurring from "./recurring";
 import * as repoReviewers from "./repoReviewers";
-import { userWrote } from "./reviewers";
-import { appendSpec, ensureSpec, firstSaid, readSpec } from "./specFiles";
+import { userWrote } from "./reviewLoop";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, steered, stopChat } from "./state";
 import { reorder, takeBack } from "./steering";
 import { isThreadId, type StoredProject } from "./store";
@@ -103,7 +102,6 @@ export async function createThread(input: CreateThreadInput): Promise<string> {
   const { thread, worktree, given, text, files, fresh, backlog } = await saving;
   // A new task with no name given: its first line's till the model names it, unless it's renamed meanwhile.
   if (fresh && given === "" && text) void nameByModel(thread.id, thread.title, text);
-  if (fresh && worktree) await repoReviewers.forNewSwarm(thread);
   track("chat_created", { mode: input.spec ? "spec" : "chat", new_worktree: fresh && worktree?.isMain === false, with_files: files.length > 0 });
   // A chat's first reply is asked for by the window that made it (one it gave an ID, which it shows, as it's shown); a spec
   // made otherwise, here.
@@ -140,16 +138,15 @@ export async function makeRecurring(r: Recurring): Promise<void> {
   stateChanged();
 }
 
-/** The user's message, saved in the chat, and in a reviewer's spec file too: it, the spec's items before it, and the chat's mode. */
+/** The user's message, saved in the chat: it, the spec's items before it, and the chat's mode. */
 async function send(threadId: string, value: string, attached: FileUIPart[] | undefined) {
   const { text, files } = message(value, attached);
   const sent = await store.update(threadId, (thread) => {
     thread.updatedAt = Date.now();
-    const said = { message: userMessage(text, files, thread.updatedAt, thread.messages), items: itemIds(thread.messages), mode: thread.mode, toSpec: thread.mode === "legacy" && hasSpec(thread) };
+    const said = { message: userMessage(text, files, thread.updatedAt, thread.messages), items: itemIds(thread.messages), mode: thread.mode };
     thread.messages.push(said.message);
     return said;
   });
-  if (sent.toSpec && text) await appendSpec(threadId, text);
   return { ...sent, withFiles: files.length > 0 };
 }
 
@@ -275,7 +272,6 @@ async function start(threadId: string) {
       });
     }
   });
-  if (worktree) await repoReviewers.forNewSwarm(await store.need(threadId));
   replyTo(threadId);
   return loadState();
 }
@@ -389,8 +385,7 @@ export const threadHandlers = {
   setThreadMode: async (threadId, mode) => {
     const was = await defaultChatMode();
     // Its own first: if it's picked again meanwhile, this mustn't be saved over that.
-    const thread = await store.update(threadId, (t) => Object.assign(t, { mode }));
-    if (mode === "legacy" && hasSpec(thread)) await ensureSpec(thread);
+    await store.update(threadId, (t) => Object.assign(t, { mode }));
     if (mode !== was) for (const t of await store.threads()) if (!t.mode) await store.update(t.id, (saved) => void (saved.mode ??= was));
     return loadState();
   },
@@ -466,19 +461,4 @@ export const threadHandlers = {
   deleteRepoReviewer: (id) => stated(repoReviewers.remove(id)),
   renameRepoReviewer: (id, name) => stated(repoReviewers.rename(id, name)),
   setRepoReviewerPriority: (id, priority) => stated(repoReviewers.setPriority(id, priority)),
-  // A task's reviewer saved to its project, every task's there (named by what it checks), or saved again: its instructions,
-  // when it reviews, its model and what was said to it (its memories), never its chat.
-  saveReviewer: async (threadId) => {
-    const thread = await store.need(threadId);
-    if (thread.role !== "reviewer") throw new Error("Only a reviewer can be saved to its project.");
-    // Its instructions as first said: what was typed to it since is its memories, not its instructions.
-    const instructions = firstSaid((await readSpec(thread.id)) ?? "");
-    if (!instructions) throw new Error("Say what it checks first: its instructions are empty.");
-    return stated(repoReviewers.save(thread, oneLine(instructions.split("\n").find((l) => l.trim()) ?? "").replace(/^#+\s*/, "").slice(0, 60), instructions));
-  },
-  setReviewerWhen: async (threadId, when) => {
-    const thread = await store.need(threadId);
-    if (thread.role !== "reviewer") throw new Error("Only a reviewer reviews.");
-    return stated(repoReviewers.setWhen(thread, when));
-  },
 } satisfies Partial<Handlers>;

@@ -85,7 +85,7 @@ function Pre({ children, node: _node, ...props }: ComponentProps<"pre"> & ExtraP
 }
 
 /**
- * Copies its words: a check in --added for 1.5s once it has, "Copied" its tooltip, as CopyField's. A code block's; and, with
+ * Copies its words: a check in --muted (its icon's color) for 1.5s once it has, "Copied" its tooltip, as CopyField's. A code block's; and, with
  * no tooltip (as its pencil has none), a user's message's (UserBubble), `what` naming it if it can't.
  */
 export function CopyButton({ text, className, what = "the code", tip = true }: { text: string; className?: string; what?: string; tip?: boolean }) {
@@ -123,7 +123,7 @@ function Anchor({ children, href, node: _node, ...props }: ComponentProps<"a"> &
   return <ChatLink chat={chat}>{children}</ChatLink>;
 }
 
-/** An agent's name as its tab on its task's page has it (Agent 1, Reviewer 2…), if it's one of a task's agents here. */
+/** An agent's name as its tab on its task's page has it (Agent 1, 2…), if it's one of a task's agents here. */
 function useTabName(chat: string): string | null {
   const state = useAppState();
   return state ? tabNameOf(state, chat) : null;

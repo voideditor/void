@@ -2,7 +2,7 @@
   "name": "@void/desktop",
   "productName": "Dispatch",
   "private": true,
-  "version": "0.2.29",
+  "version": "0.2.30",
   "description": "Void: chats with coding agents, each in its own git worktree.",
   "homepage": "https://void-dispatch.com",
   "desktopName": "void-desktop.desktop",
@@ -13,7 +13,7 @@
     "build": "tsc -p tsconfig.json && tsc -p src/renderer && vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p src/renderer",
     "lint": "oxlint src",
-    "start": "pnpm run build && electron .",
+    "start": "pnpm run build && node scripts/dev-sign.mjs && electron .",
     "smoke": "pnpm run build && electron . --smoke-test",
     "e2e": "pnpm run build && node e2e/run.js",
     "dist": "pnpm run build && node scripts/dist.mjs"

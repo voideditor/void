@@ -377,9 +377,8 @@ export function ChatSettings() {
   );
 }
 
-/** The view each new chat starts in, by who it is: at first, Swarm Managers' Spec view, agents' and reviewers' Chat view. */
+/** The view each new chat starts in, by who it is: at first, Swarm Managers' Spec view, agents' Chat view. */
 const DEFAULTS: { role: ChatRole; label: string; byDefault: ChatMode }[] = [
   { role: "manager", label: "Swarm Manager default", byDefault: "spec" },
   { role: "agent", label: "Agent default", byDefault: "legacy" },
-  { role: "reviewer", label: "Reviewer default", byDefault: "legacy" },
 ];

@@ -2,7 +2,7 @@ import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query"
 import clsx from "clsx";
 import { ArrowUpRight, ChevronRight } from "lucide-react";
 import { Collapsible } from "radix-ui";
-import { memo, useEffect, useMemo, useReducer, useRef, useState, type ReactNode, type RefObject } from "react";
+import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { Decoration, Diff, Hunk, parseDiff, type ChangeData, type EventMap, type FileData, type HunkData, type HunkTokens } from "react-diff-view";
 import "react-diff-view/style/index.css";
@@ -11,7 +11,7 @@ import { api } from "./api";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { FileIcon } from "./FileIcon";
 import { useFileMenu } from "./fileMenu";
-import { queryClient, readFile, readPr, useProjectStatus } from "./queries";
+import { queryClient, readFile, readPr, useProjectStatus, useStableCallbacks } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { Tip } from "./Tip";
 import "./DiffView.css";
@@ -82,7 +82,10 @@ async function loadHighlighter(name: string): Promise<void> {
   highlighters.set(name, await highlighterFor(name).catch(() => null));
 }
 
-/** A worktree's changes, its files' highlighters loaded, so their lines show colored from the first frame. */
+/**
+ * A worktree's changes, its files' highlighters loaded, so their lines show colored from the first frame; parsed, and the
+ * lines of those it opens on colored, as it's read (as what shows it is reached), not once it's chosen.
+ */
 export const diffQuery = (cwd: string, scope: ChangesScope) =>
   queryOptions({
     queryKey: ["diff", cwd, scope],
@@ -90,11 +93,27 @@ export const diffQuery = (cwd: string, scope: ChangesScope) =>
       const diff = await api.getDiff(cwd, scope);
       const names = new Set([...diff.matchAll(/^(?:\+\+\+ b|--- a)\/(.+)$/gm)].map(([, path = ""]) => nameOf(path)));
       await Promise.all([...names].filter((name) => !highlighters.has(name)).map(loadHighlighter));
+      for (const file of firstOf(diffFiles(diff))) {
+        const run = highlighters.get(nameOf(pathOf(file)));
+        if (run) tokensOf(file, run);
+      }
       return diff;
     },
   });
 
 export const commitsQuery = (cwd: string) => queryOptions({ queryKey: ["commits", cwd], queryFn: () => api.branchCommits(cwd) });
+
+/** The files in the first two window heights of the changes, as far as that's told before they're drawn: those it opens on. */
+function firstOf(files: FileData[]): FileData[] {
+  const first: FileData[] = [];
+  let top = 0;
+  for (const file of files) {
+    if (top > 2 * window.innerHeight) break;
+    first.push(file);
+    top += HEADER + (startsOpen(file) ? statsOf(file).height : 0);
+  }
+  return first;
+}
 
 /**
  * Which files' lines are drawn: those near the view (a view's height either way), so a long diff shows at once; to start with,
@@ -104,16 +123,7 @@ function useDrawn(files: FileData[] | undefined) {
   const nodes = useRef(new Map<string, HTMLElement>());
   const scroller = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState<ReadonlySet<string>>(() => new Set());
-  const first = useMemo(() => {
-    const keys = new Set<string>();
-    let top = 0;
-    for (const file of files ?? []) {
-      if (top > 2 * window.innerHeight) break;
-      keys.add(keyOf(file));
-      top += HEADER + (startsOpen(file) ? statsOf(file).height : 0);
-    }
-    return keys;
-  }, [files]);
+  const first = useMemo(() => new Set(firstOf(files ?? []).map(keyOf)), [files]);
   useEffect(() => {
     const root = scroller.current;
     if (!root) return;
@@ -132,7 +142,7 @@ function useDrawn(files: FileData[] | undefined) {
    * The files near the view now (a view's height either way) drawn in this frame: those a file folded, or one gone to, brings
    * in sight, there with their lines at once, not blank till the observer says so (a frame after).
    */
-  const drawNear = () => {
+  const drawNear = useCallback(() => {
     const root = scroller.current;
     if (!root) return;
     const view = root.getBoundingClientRect();
@@ -141,13 +151,22 @@ function useDrawn(files: FileData[] | undefined) {
       return at.bottom >= view.top - view.height && at.top <= view.bottom + view.height ? [key] : [];
     });
     flushSync(() => setNear((now) => (seen.every((key) => now.has(key)) ? now : new Set([...now, ...seen]))));
-  };
+  }, []);
+  // Each file's ref the same from one drawing to the next, so a file nothing's changed for isn't drawn again (FileChanges).
+  const refs = useRef(new Map<string, (el: HTMLElement | null) => void>());
   return {
     scroller,
     drawn: (key: string) => near.has(key) || first.has(key),
-    node: (key: string) => (el: HTMLElement | null) => {
-      if (el) nodes.current.set(key, el);
-      else nodes.current.delete(key);
+    node: (key: string) => {
+      let ref = refs.current.get(key);
+      if (!ref) {
+        ref = (el: HTMLElement | null) => {
+          if (el) nodes.current.set(key, el);
+          else nodes.current.delete(key);
+        };
+        refs.current.set(key, ref);
+      }
+      return ref;
     },
     /** A file gone to: drawn, at the view's top, in one frame, with those round it there. */
     reveal: (key: string) => {
@@ -193,8 +212,11 @@ export function DiffView({ cwd, projectId, onEdit, onOpenPr }: { cwd: string; pr
   const listed = useMemo(() => files?.map(listedOf), [files]);
   // Files opened or closed by hand, by key; the others open unless they're long.
   const [opened, setOpened] = useState<Record<string, boolean>>({});
-  const setOpen = (key: string, open: boolean) => setOpened((current) => ({ ...current, [key]: open }));
+  const setOpen = useCallback((key: string, open: boolean) => setOpened((current) => (current[key] === open ? current : { ...current, [key]: open })), []);
+  // The same from one drawing to the next: a file picked, or one opened, draws that file alone again (FileChanges).
+  const stable = useStableCallbacks({ onEdit });
   const { scroller, drawn, node, reveal, drawNow } = useDrawn(files);
+  useColoredWhileIdle(files);
   const read = (next: ChangesScope) => queryClient.ensureQueryData(diffQuery(cwd, next));
   const show = (next: ChangesScope) => {
     const chosen = () => {
@@ -217,8 +239,9 @@ export function DiffView({ cwd, projectId, onEdit, onOpenPr }: { cwd: string; pr
         <div className="changes" ref={scroller}>
           {files.map((file) => {
             const key = keyOf(file);
-            const control = { open: opened[key] ?? startsOpen(file), onOpenChange: (open: boolean) => setOpen(key, open) };
-            return <FileChanges key={key} file={file} cwd={cwd} path={`${cwd}/${pathOf(file)}`} fileMenu={fileMenu} onEdit={onEdit} node={node(key)} lines={drawn(key)} control={control} onToggled={drawNow} />;
+            return (
+              <FileChanges key={key} fileKey={key} file={file} cwd={cwd} path={`${cwd}/${pathOf(file)}`} fileMenu={fileMenu} onEdit={stable.onEdit} node={node(key)} lines={drawn(key)} open={opened[key] ?? startsOpen(file)} setOpen={setOpen} onToggled={drawNow} />
+            );
           })}
         </div>
       )}
@@ -233,19 +256,25 @@ function listedOf(file: FileData): ListedFile {
   return { key: keyOf(file), name: nameOf(path), folder: path.slice(0, Math.max(path.lastIndexOf("/"), 0)), added, removed };
 }
 
-type FileChangesProps = Pick<ChangedFileProps, "file" | "lines" | "control" | "onToggled"> & {
+type FileChangesProps = Pick<ChangedFileProps, "file" | "lines" | "onToggled"> & {
+  fileKey: string;
   cwd: string;
   path: string;
   fileMenu: ReturnType<typeof useFileMenu>;
   onEdit: (file: string, line: number | null) => void;
   node: (el: HTMLElement | null) => void;
+  /** Whether its lines show; and opening or folding a file, by its key. */
+  open: boolean;
+  setOpen: (key: string, open: boolean) => void;
 };
 
 /**
  * A file in the changes: its ↗ edits it in the Files tab; its ⋯ (or right-click) menu does too, at the line clicked. Either,
- * reached, reads the file first: chosen, the Files tab shows it in that frame.
+ * reached, reads the file first: chosen, the Files tab shows it in that frame. Drawn again only when what it shows changes
+ * (its lines drawn, opened or folded), not for another file's: a long diff's thousands of lines aren't gone over for each.
  */
-function FileChanges({ file, cwd, path, fileMenu, onEdit, node, ...shown }: FileChangesProps) {
+const FileChanges = memo(function FileChanges({ fileKey, file, cwd, path, fileMenu, onEdit, node, open, setOpen, ...shown }: FileChangesProps) {
+  const control = useMemo(() => ({ open, onOpenChange: (to: boolean) => setOpen(fileKey, to) }), [open, setOpen, fileKey]);
   const [clicked, setClicked] = useState<number | null>(null);
   const read = () => void readFile(queryClient, path, cwd);
   const menu = (line: number | null): MenuEntry[] =>
@@ -268,11 +297,11 @@ function FileChanges({ file, cwd, path, fileMenu, onEdit, node, ...shown }: File
           setClicked(Number(row?.querySelectorAll(".diff-gutter")[1]?.textContent.trim()) || null);
         }}
       >
-        <ChangedFile file={file} {...shown} actions={actions} />
+        <ChangedFile file={file} {...shown} control={control} actions={actions} />
       </div>
     </RightClickMenu>
   );
-}
+});
 
 /** A changed file's icon, name (green when it's new, red when it's deleted), folder and line counts. */
 function FileLabel({ file }: { file: FileData }) {
@@ -426,6 +455,39 @@ function FileLines({ file, widgets = NO_WIDGETS, onLineClick }: { file: FileData
 /** Each file's lines' colors once worked out, by its hunks: the same while its diff is (see diffFiles). */
 const tokenized = new WeakMap<HunkData[], HunkTokens | null>();
 
+/** A file's lines' colors, worked out once (`run`, its language's highlighter). */
+function tokensOf(file: FileData, run: (hunks: HunkData[]) => HunkTokens): HunkTokens | null {
+  if (!tokenized.has(file.hunks)) {
+    try {
+      tokenized.set(file.hunks, run(file.hunks));
+    } catch {
+      tokenized.set(file.hunks, null);
+    }
+  }
+  return tokenized.get(file.hunks) ?? null;
+}
+
+/**
+ * The files that show their lines colored while the page is idle, from the top, a file at a time: one gone to, scrolled
+ * to or shown again in another scope then draws without working them out first (tens of ms a file, on a slow computer).
+ */
+function useColoredWhileIdle(files: FileData[] | undefined) {
+  useEffect(() => {
+    const left = (files ?? []).filter((file) => startsOpen(file) && !tokenized.has(file.hunks));
+    let handle = 0;
+    const next = (deadline: IdleDeadline) => {
+      while (left.length > 0 && deadline.timeRemaining() > 10) {
+        const file = left.shift();
+        const run = file && highlighters.get(nameOf(pathOf(file)));
+        if (file && run) tokensOf(file, run);
+      }
+      if (left.length > 0) handle = requestIdleCallback(next);
+    };
+    handle = requestIdleCallback(next);
+    return () => cancelIdleCallback(handle);
+  }, [files]);
+}
+
 /** The file's lines colored by its language's syntax, once that's loaded; plain until then. */
 function useHighlighted(file: FileData): HunkTokens | null {
   const name = nameOf(pathOf(file));
@@ -434,15 +496,5 @@ function useHighlighted(file: FileData): HunkTokens | null {
     if (!highlighters.has(name)) void loadHighlighter(name).then(loaded);
   }, [name]);
   const run = highlighters.get(name);
-  return useMemo(() => {
-    if (!run) return null;
-    if (!tokenized.has(file.hunks)) {
-      try {
-        tokenized.set(file.hunks, run(file.hunks));
-      } catch {
-        tokenized.set(file.hunks, null);
-      }
-    }
-    return tokenized.get(file.hunks) ?? null;
-  }, [run, file.hunks]);
+  return useMemo(() => (run ? tokensOf(file, run) : null), [run, file]);
 }

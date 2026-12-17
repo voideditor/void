@@ -87,6 +87,16 @@ const server = http.createServer((req, res) => {
   res.end(req.url === "/second" ? "<!doctype html><title>Second</title><p>Second page here</p>" : PAGE);
 });
 
+/** --muted as the page has it, rgb(…): an icon's color. */
+const mutedNow = (page) => page.evaluate(() => {
+  const probe = document.createElement("div");
+  probe.style.color = "var(--muted)";
+  document.body.append(probe);
+  const color = getComputedStyle(probe).color;
+  probe.remove();
+  return color;
+});
+
 (async () => {
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const site = `http://127.0.0.1:${server.address().port}`;
@@ -334,6 +344,8 @@ const server = http.createServer((req, res) => {
   await reply.locator(".code-block").filter({ hasText: 'const reply = "done";' }).getByRole("button", { name: "Copy" }).click();
   const copied = await page.evaluate(() => window.copied);
   check(copied.join("|") === 'const reply = "done";' && (await reply.locator('.code-block button[aria-label="Copied"]').count()) === 1, "Copy copies the block's words, and says Copied", copied);
+  const copiedColor = { check: await reply.locator('.code-block button[aria-label="Copied"]').evaluate((el) => getComputedStyle(el).color), muted: await mutedNow(page) };
+  check(copiedColor.check === copiedColor.muted, "its Copied check in --muted, its icon's own color (not green), pointed at or not", copiedColor);
   // Its column closed and opened again (by its button, then by ▶, running it again), the terminal shows what its shell's screen
   // has: it's fitted once the column's laid out, not first to the sliver the column opens as, which the shell redraws its line for.
   const sideButton = () => page.click('.panel-toggles button[aria-label="Side panel"]');
@@ -366,9 +378,9 @@ const server = http.createServer((req, res) => {
   check(shows.same, "closed, then opened by ▶ on the block, it shows both runs and their output, as its shell's screen does", shows);
 
   // ---- the browser: each page the agent opens gets a tab of its own beside the chat
-  // The column's own tabs, its top half's, its project's board first (Changes, which opens by itself once the agent's written
-  // something, if the column's not been changed before, goes under them, in its new tab's place).
-  const sideTabs = () => page.locator('.side-tabs[data-place="top"] .side-tab .label').allInnerTexts();
+  // The column's own tabs, its top half's; Changes aside: it opens by itself once the agent's written something, if the column's
+  // not been changed before.
+  const sideTabs = async () => (await page.locator('.side-tabs[data-place="top"] .side-tab .label').allInnerTexts()).filter((t) => t !== "Changes");
   const shownSide = () => page.locator('.side-tabs[data-place="top"] .side-tab.selected .label').innerText();
   ({ reply } = await ask(tool("browser_navigate", { url: `${site}/` })));
   await page.locator(".side .browser-view").waitFor({ timeout: 5000 });
@@ -376,8 +388,8 @@ const server = http.createServer((req, res) => {
   check((await replyText(reply)).includes("Test page"), "browser_navigate opens the page", await replyText(reply));
   await until(async () => (await page.inputValue(".browser-address")) === `${site}/`, "the address bar");
   check(true, "the address bar follows it");
-  await until(async () => JSON.stringify(await sideTabs()) === '["Board","Terminal","Test page"]', "the page's tab");
-  check(JSON.stringify(await sideTabs()) === '["Board","Terminal","Test page"]' && (await shownSide()) === "Test page", "its tab is named for the page and in front, after the others", await sideTabs());
+  await until(async () => JSON.stringify(await sideTabs()) === '["Terminal","Test page"]', "the page's tab");
+  check(JSON.stringify(await sideTabs()) === '["Terminal","Test page"]' && (await shownSide()) === "Test page", "its tab is named for the page and in front, after the others", await sideTabs());
   ({ reply } = await ask(tool("browser_snapshot", {})));
   let snap = await replyText(reply);
   check(snap.includes("Hello agent") && snap.includes('[e1] textbox "Your name"') && snap.includes('[e2] button "Greet"') && snap.includes("[e3] link"), "browser_snapshot reads the page and numbers its controls", snap);
@@ -394,14 +406,14 @@ const server = http.createServer((req, res) => {
   check((await reply.locator(".tool-call-image").count()) === 1, "and shows it in the chat");
   ({ reply } = await ask(tool("browser_click", { ref: "e3" })));
   check((await replyText(reply)).includes("Second"), "clicking a link navigates inside the tab", await replyText(reply));
-  await until(async () => JSON.stringify(await sideTabs()) === '["Board","Terminal","Second"]', "the tab's new name");
-  check(JSON.stringify(await sideTabs()) === '["Board","Terminal","Second"]', "and the tab takes the new page's name", await sideTabs());
+  await until(async () => JSON.stringify(await sideTabs()) === '["Terminal","Second"]', "the tab's new name");
+  check(JSON.stringify(await sideTabs()) === '["Terminal","Second"]', "and the tab takes the new page's name", await sideTabs());
 
   // A second page, in a tab of its own; tools can name the tab they work on.
   ({ saved, reply } = await ask(tool("browser_open", { url: `${site}/` })));
   const second = saved.parts.find((p) => p.type === "tool-browser_open")?.output;
-  await until(async () => (await sideTabs()).length === 4, "another tab");
-  check(JSON.stringify(await sideTabs()) === '["Board","Terminal","Second","Test page"]' && (await shownSide()) === "Test page", "browser_open opens another page in a new tab, in front", await sideTabs());
+  await until(async () => (await sideTabs()).length === 3, "another tab");
+  check(JSON.stringify(await sideTabs()) === '["Terminal","Second","Test page"]' && (await shownSide()) === "Test page", "browser_open opens another page in a new tab, in front", await sideTabs());
   check((await reply.locator(".tool-call-title").first().textContent()) === `Opened ${new URL(site).host} in a new tab`, "the call says so, with the page's site", await reply.locator(".tool-call-title").first().textContent());
   ({ saved } = await ask(tool("browser_tabs", {})));
   const listed = saved.parts.find((p) => p.type === "tool-browser_tabs")?.output?.tabs ?? [];
@@ -430,7 +442,7 @@ const server = http.createServer((req, res) => {
   const divider = await page.locator(".main-header").evaluate((el) => ({ style: getComputedStyle(el).borderBottomStyle, width: parseFloat(getComputedStyle(el).borderBottomWidth) }));
   check(divider.style === "solid" && divider.width > 0, "with a divider line under it", divider);
   const headerButtons = await page.locator(".panel-toggles button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-  check(JSON.stringify(headerButtons) === '["Side panel"]', "the header's one button: the side panel (no Terminal, Changes or Browser)", headerButtons);
+  check(JSON.stringify(headerButtons) === '["Board panel","Side panel"]', "the header's buttons: the board panel's then the side panel's (no Terminal, Changes or Browser)", headerButtons);
   // A tab's × shows while it's hovered.
   const closeTab = async (label) => {
     const tab = page.locator(".side-tabs .side-tab", { hasText: label });
@@ -445,19 +457,19 @@ const server = http.createServer((req, res) => {
   await openByHand(page);
   await page.click('.side-body[data-place="top"] .side-new-option:has-text("Terminal")');
   await terminalTab.waitFor();
-  check(JSON.stringify(await sideTabs()) === '["Board","Second","Test page","Terminal"]' && (await shownSide()) === "Terminal", "+ then Terminal opens it again, at the end", await sideTabs());
+  check(JSON.stringify(await sideTabs()) === '["Second","Test page","Terminal"]' && (await shownSide()) === "Terminal", "+ then Terminal opens it again, at the end", await sideTabs());
   await page.locator(".side-tabs .side-tab", { hasText: "Second" }).locator(".side-tab-main").click();
   await closeTab("Second");
-  await until(async () => JSON.stringify(await sideTabs()) === '["Board","Test page","Terminal"]', "the tab to go");
-  check(JSON.stringify(await sideTabs()) === '["Board","Test page","Terminal"]' && (await shownSide()) === "Test page", "a browser tab's × closes it; the next one shows", await sideTabs());
+  await until(async () => JSON.stringify(await sideTabs()) === '["Test page","Terminal"]', "the tab to go");
+  check(JSON.stringify(await sideTabs()) === '["Test page","Terminal"]' && (await shownSide()) === "Test page", "a browser tab's × closes it; the next one shows", await sideTabs());
   const pages = () => app.evaluate(({ webContents }) => webContents.getAllWebContents().filter((w) => w.getURL().startsWith("http://127.0.0.1")).length);
   check((await until(async () => (await pages()) === 1, "its page to close")) && (await terminalTab.count()) === 1, "and its page closes with it, the terminal's tab staying");
   await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor({ state: "detached" });
-  check((await page.locator(".pane").count()) === 0, "the side panel button hides the column, the terminal's tab with it: the chat has the whole width");
+  check((await page.locator(".pane:not(.board-pane)").count()) === 0, "the side panel button hides the column, the terminal's tab with it: the chat has the rest of the width");
   await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor();
-  check(JSON.stringify(await sideTabs()) === '["Board","Test page","Terminal"]', "and shows it again, with its tabs as they were", await sideTabs());
+  check(JSON.stringify(await sideTabs()) === '["Test page","Terminal"]', "and shows it again, with its tabs as they were", await sideTabs());
   await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor({ state: "detached" });
 
@@ -488,7 +500,7 @@ const server = http.createServer((req, res) => {
   check(openedByJ && (await columnGone()), "⌘J does too, from inside the terminal as well");
   await shortcut("B", "meta", "alt");
   const sideByKey = await page.locator(".side").waitFor({ timeout: 5000 }).then(() => true, () => false);
-  check(sideByKey && JSON.stringify(await sideTabs()) === '["Board","Test page","Terminal"]', "⌥⌘B shows the side panel", await sideTabs());
+  check(sideByKey && JSON.stringify(await sideTabs()) === '["Test page","Terminal"]', "⌥⌘B shows the side panel", await sideTabs());
   await page.locator(".side-tabs .side-tab", { hasText: "Test page" }).locator(".side-tab-main").click();
   await page.locator(".browser-address").focus();
   await shortcut("\\", "meta");
@@ -499,8 +511,8 @@ const server = http.createServer((req, res) => {
   // ⌘W: the tab in front where the user last was, beside the chat or the chat's own.
   await page.click('.side-tabs[data-place="top"] button[aria-label="New tab"]');
   await page.click('.side-body[data-place="top"] .side-new-option:has-text("Browser")');
-  await until(async () => JSON.stringify(await sideTabs()) === '["Board","Terminal","Browser"]', "a new browser tab");
-  check(JSON.stringify(await sideTabs()) === '["Board","Terminal","Browser"]' && (await shownSide()) === "Browser", "+ then Browser opens an empty browser tab, at the end", await sideTabs());
+  await until(async () => JSON.stringify(await sideTabs()) === '["Terminal","Browser"]', "a new browser tab");
+  check(JSON.stringify(await sideTabs()) === '["Terminal","Browser"]' && (await shownSide()) === "Browser", "+ then Browser opens an empty browser tab, at the end", await sideTabs());
   await page.fill(".browser-address", `${site}/second`);
   await page.press(".browser-address", "Enter");
   await until(async () => (await shownSide()) === "Second", "the page's name");

@@ -1,9 +1,24 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
+
+/**
+ * Escape in `field` is its own (it puts back what's typed there): what the field's in (Settings, a dialog) stays open. Radix
+ * shuts its layers on an Escape the document hears first, unless it's been handled; the window hears it before that.
+ */
+export function useOwnEscape(field: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const own = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && e.target === field.current) e.preventDefault();
+    };
+    window.addEventListener("keydown", own, true);
+    return () => window.removeEventListener("keydown", own, true);
+  }, [field]);
+}
 
 /** A name typed in place: Enter or clicking away saves, Escape cancels. `onDone`: null when cancelled, emptied or unchanged. */
 export function NameInput({ value, className, label, placeholder, onDone }: { value: string; className: string; label: string; placeholder?: string; onDone: (next: string | null) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const finished = useRef(false);
+  useOwnEscape(input);
   const finish = (raw: string | null) => {
     if (finished.current) return;
     finished.current = true;

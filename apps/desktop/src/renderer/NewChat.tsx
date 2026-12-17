@@ -1,5 +1,5 @@
 import { CircleDashed, CornerDownRight, Folder, GitBranch, Play, Plus, RotateCw, User, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, type Schedule, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage, platform } from "./api";
@@ -32,6 +32,41 @@ const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
   recurring: { label: "Recurring", icon: <RotateCw size={14} />, tip: "Runs on a schedule" },
 };
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
+/** What the board's right-click menu's New › calls each: what it makes. */
+const NEW: Record<Kind, string> = { run: "Task", backlog: "Backlog item", reviewer: "PR reviewer", recurring: "Recurring" };
+
+/** New ›'s entries (docs/design.md, The board): what the box makes, in Makes' order, each with Makes' icon; one picked, `pick` told which. */
+export const newEntries = (pick: (kind: Kind) => void): MenuEntry[] => Object.keys(KIND).filter(isKind).map((kind) => ({ label: NEW[kind], icon: KIND[kind].icon, run: () => pick(kind) }));
+
+/** The board's box shown, to ask (`useAsked`); and what's asked of the one about to be drawn, with no box shown (askBox). */
+let asking: ((kind: Kind) => void) | null = null;
+let waiting: Kind | null = null;
+
+/**
+ * New › picked on a board: its box making `kind`, its description focused, what's typed in it kept, folded or out as it was.
+ * With none shown (a narrow board's, beside a task's chat, which shows its own board), the box drawn with that board takes it
+ * as it's drawn; none drawn then, it's forgotten.
+ */
+export function askBox(kind: Kind) {
+  if (asking) return asking(kind);
+  waiting = kind;
+  window.setTimeout(() => {
+    waiting = null;
+  });
+}
+
+/** How the box shown is asked (askBox): `asked` told what's asked of it, while it's shown. */
+function useAsked(asked: (kind: Kind) => void) {
+  const latest = useEffectEvent(asked);
+  useEffect(() => {
+    const ask = (kind: Kind) => latest(kind);
+    asking = ask;
+    return () => {
+      if (asking === ask) asking = null;
+    };
+  }, []);
+}
+
 /** What ⌘↩ does, at the end of the box's placeholder (Ctrl+Enter off a Mac). */
 const TO_BACKLOG = `${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to backlog`;
 /** The box's placeholder, as what's picked has ↩ do: Start, ↩ runs it (Enter off a Mac); a PR reviewer, what to ask of it. */
@@ -60,7 +95,7 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
   const key = send === null ? draftKey(target) : null;
   const [text, setText] = useState(() => send ?? (key ? draftOf(key) : ""));
   const [typedFor, setTypedFor] = useState(key);
-  const [fields, setFields] = useState(NO_FIELDS);
+  const [fields, setFields] = useState<Fields>(() => (waiting ? { ...NO_FIELDS, kind: waiting } : NO_FIELDS));
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   if (key !== typedFor) {
@@ -82,6 +117,11 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
     setText(typed);
     if (key) setDraft(key, typed);
   };
+  // New picks a task type and returns focus after its menu closes. Keep the draft and the current options.
+  useAsked((kind) => {
+    setFields((was) => ({ ...was, kind }));
+    window.setTimeout(() => area.current?.querySelector("textarea")?.focus());
+  });
   return {
     area, text, fields, open, shown: open || closing, fold, write,
     change: (next: Partial<Fields>) => setFields((was) => ({ ...was, ...next })),
@@ -100,7 +140,7 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
 }
 
 /** The task type stays available beside the model. More options shows the optional title and priority. */
-export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, box: { target, send, files }, actions, suggestion }: { shell: Shell; box: Box; actions: ShellActions; suggestion: ReactNode }) {
+export function NewChat({ shell: { state, view, justMeFor }, box: { target, send, files }, actions, suggestion }: { shell: Shell; box: Box; actions: ShellActions; suggestion: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const project = state.projects.find((p) => p.id === target.projectId);
@@ -151,7 +191,6 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
         <Composer
           placeholder={HINT[making]}
           // ⌘→ with nothing in it: the page Back left, again.
-          onForward={ahead ? goForward : undefined}
           busy={busy}
           error={error}
           onClearError={() => setError(null)}

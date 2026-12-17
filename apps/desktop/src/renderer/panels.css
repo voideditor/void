@@ -22,7 +22,8 @@
  * scrollbar hidden: useTabScrollbar's), never the page.
  */
 .main-tab-list,
-.side-tab-list {
+.side-tab-list,
+.board-tab-list {
   display: flex;
   gap: 2px;
   min-width: 0;
@@ -36,7 +37,8 @@
   align-items: center;
 }
 
-.side-tab-list {
+.side-tab-list,
+.board-tab-list {
   align-self: stretch;
 }
 
@@ -70,6 +72,7 @@
    file's tab's too (FilesView.css). */
 .main-tab,
 .side-tab-main,
+.board-tab-main,
 .file-tab-main {
   display: flex;
   align-items: center;
@@ -78,8 +81,7 @@
   cursor: pointer;
 }
 
-.main-tab:has(+ :is(.main-tab-close, .main-tab-end)),
-.side-tab-main:has(+ .side-tab-close) {
+.main-tab:has(+ .main-tab-end) {
   padding-right: 6px;
 }
 
@@ -111,7 +113,7 @@
   background-color: var(--hover);
 }
 
-/* With no counts, the button stays in flow so it never covers the tab label. */
+/* When counts are present, the close button fades in over them. */
 .main-tab-lines + .main-tab-close {
   position: absolute;
   right: 0;
@@ -128,8 +130,12 @@
   }
 }
 
-/* The column beside the chat's tabs: they move the window, as the chat's header does, but for its tabs and buttons. */
-.side-tabs {
+/*
+ * The column beside the chat's tabs, and a board's bar (its page's and the board panel's), its one tab drawn as theirs are:
+ * they move the window, as the chat's header does, but for their tabs and buttons.
+ */
+.side-tabs,
+.board-tabs {
   position: relative;
   align-self: stretch;
   gap: 2px;
@@ -137,18 +143,20 @@
   padding-left: 4px;
 }
 
-.side-tab {
+.side-tab,
+.board-tab {
   min-width: 64px;
   max-width: 220px;
 }
 
-.side-tab-main {
+.side-tab-main,
+.board-tab-main {
   flex: 1;
   gap: 6px;
   min-width: 0;
 }
 
-/* Shown only while its tab's pointed at (or has the focus), its room kept meanwhile, so nothing moves; pointed at, --selected behind it (ui.css). */
+/* Shown only while its tab's pointed at (or has the focus), over its end (below), so nothing moves; pointed at, --selected behind it (ui.css). */
 .side-tab-close,
 .main-tab-close {
   display: grid;
@@ -162,12 +170,31 @@
   cursor: pointer;
 }
 
+/*
+ * A tab's ×, over its end (a main tab with lines, over them in its end's slot): no room kept for it, so a tab's as wide as its
+ * words (no empty room at its end, picked out or not), and nothing moves as the × comes and goes; while it shows, what
+ * it's over fades out under it.
+ */
+.main-tab-item > .main-tab-close,
+.side-tab > .side-tab-close {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  margin-right: 0;
+  translate: 0 -50%;
+}
+
+.main-tab-item:has(> .main-tab-close):is(:hover, :has(:focus-visible)) > .main-tab,
+.side-tab:is(:hover, :has(:focus-visible)) > .side-tab-main {
+  mask-image: linear-gradient(to left, transparent 20px, #000 28px);
+}
+
 /* + after the column's tabs: the task tabs' own (a small icon button, Plus 14), looking and pointed at the same. */
 .icon-button.tab-add {
   margin-left: 2px;
 }
 
-/* What fills the rest of a column: the split under the chat's header, a pane's body, Files' split, Plugins' list. */
+/* What fills the rest of a column: the split under the chat's title bar, a pane's body, Files' split, Plugins' list. */
 .main-split,
 .side-body,
 .files-split,
@@ -194,7 +221,9 @@
   height: 100%;
 }
 
-.split-handle {
+/* The lines between panes (the board panel's at its left too), dragged to size them. */
+.split-handle,
+.board-handle {
   position: relative;
   width: 1px;
   background: var(--border);
@@ -208,6 +237,7 @@
 
 /* Easier to grab than the 1px lines. */
 .split-handle::after,
+.board-handle::after,
 .split-handle-row::after {
   position: absolute;
   inset: 0 -4px;
@@ -302,12 +332,6 @@
  */
 .side-tabs[data-dragging] .side-tab:not(.selected):hover {
   background: none;
-}
-
-/* Its project's board, as the tab's body. */
-.side-body > .side-board {
-  flex: 1;
-  min-height: 0;
 }
 
 /* A side chat (docs/design.md, A side chat): a chat as any, its messages and input box inset as a pane's content is. */
@@ -446,8 +470,8 @@
 }
 
 /*
- * A reviewer's verdict (docs/design.md, A task; a PR review's, Background): a magnifier, a check (--added) once it passed
- * the work, a cross (--removed) once it failed it. On a tab, 6 before its words, as any icon on a tab is (a bot's Runs').
+ * A PR review's verdict (docs/design.md, Running): a magnifier, a check (--added) once it passed the commit, a cross
+ * (--removed) once it failed it. An icon on a tab (a bot's Runs'), 6 before its words.
  */
 .reviewer-icon,
 .tab-icon {
@@ -455,7 +479,7 @@
   color: var(--muted);
 }
 
-.main-tab > :is(.reviewer-icon, .tab-icon) {
+.main-tab > .tab-icon {
   margin-right: 6px;
 }
 
@@ -471,11 +495,6 @@
 .bot-icon {
   flex: none;
   color: var(--muted);
-}
-
-.reviewer-cloud {
-  margin-left: 6px;
-  color: var(--faint);
 }
 
 /*

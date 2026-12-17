@@ -1,4 +1,4 @@
-import { Layers, MessageSquare, type LucideIcon } from "lucide-react";
+import { Activity, MessageSquare, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { flushSync } from "react-dom";
@@ -26,7 +26,6 @@ import { LineCounts } from "./LineCounts";
  * worktree's, `cwd`, null without one; or the project's), so it's drawn whole.
  */
 const KINDS: Record<Kind, { label: string; icon: LucideIcon; pane: Pane; read?: (cwd: string | null, projectId: string | null) => Promise<unknown> | undefined }> = {
-  board: { ...NAMES.board, pane: "board" },
   changes: { ...NAMES.changes, pane: "changes", read: (cwd) => (cwd === null ? undefined : readChanges(cwd)) },
   files: { ...NAMES.files, pane: "files", read: (cwd) => (cwd === null ? undefined : queryClient.ensureQueryData(filesQuery(cwd))) },
   browser: { ...NAMES.browser, pane: "browser" },
@@ -35,8 +34,8 @@ const KINDS: Record<Kind, { label: string; icon: LucideIcon; pane: Pane; read?: 
   terminal: { ...NAMES.terminal, pane: "terminal" },
 };
 
-/** The New tab's choices for working by hand, in pairs under its chat's: with no folder, Browser and PR alone; with a project, its Board first. */
-const NEW_TAB_GROUPS: Kind[][] = [["board"], ["changes", "files"], ["terminal", "browser"], ["pr", "ci"]];
+/** The New tab's choices for working by hand, in pairs under its chat's: with no folder, Browser and PR alone. */
+const NEW_TAB_GROUPS: Kind[][] = [["changes", "files"], ["terminal", "browser"], ["pr", "ci"]];
 
 interface SidePanelProps {
   panes: Panes;
@@ -53,13 +52,10 @@ interface SidePanelProps {
   chat: (id: string) => ReactNode;
   /** Where a tab kept as it was left goes, in front (isKept): it's drawn and kept elsewhere too (KeptTabViews). */
   kept: (key: string) => ReactNode;
-  /** Its project's board, condensed (none, no project). */
-  board: ReactNode;
 }
 
 /**
- * Beside the chat: tabs of its project's board, changes, the terminal, the browser, pull requests, CI, files, side chats and
- * Running; split (a tab dragged to its bottom: SideTabBar), two halves one over the other, each its own tabs, the line between
+ * Beside the chat: tabs of its changes, the terminal, the browser, pull requests, CI, files, side chats and Running; split (a tab dragged to its bottom: SideTabBar), two halves one over the other, each its own tabs, the line between
  * them dragged to size them; one half's last tab dragged to the other, it's one again.
  */
 export function SidePanel({ panes, toggles, chats, ...props }: SidePanelProps) {
@@ -90,19 +86,16 @@ function SideHalf({ place, panes, chats, toggles, ...props }: Omit<SidePanelProp
     <>
       <SideTabs panes={panes} place={place} chats={chats} actions={props.at.actions} toggles={toggles} />
       <div className="side-body" data-place={place}>
-        {/* Its Board once: none to choose in a new tab while one's open (in either half). */}
-        {tab && <SideBody tab={tab} canBoard={props.board !== null && ![panes, panes.low].some((h) => h?.side.some((t) => t.kind === "board"))} {...props} />}
+        {tab && <SideBody tab={tab} {...props} />}
         {panes.low ? <DropZone place={place} /> : <DropZone place="low" below />}
       </div>
     </>
   );
 }
 
-function SideBody({ tab, canBoard, at: { cwd, projectId, actions, owner }, browserVisible, canChat, chat, kept, board }: Omit<SidePanelProps, "panes" | "toggles" | "chats"> & { tab: SideTab; canBoard: boolean }): ReactNode {
+function SideBody({ tab, at: { cwd, projectId, actions, owner }, browserVisible, canChat, chat, kept }: Omit<SidePanelProps, "panes" | "toggles" | "chats"> & { tab: SideTab }): ReactNode {
   if (isKept(tab)) return kept(tab.key);
   switch (tab.kind) {
-    case "board":
-      return board;
     case "terminal":
       return cwd !== null && <TerminalView key={cwd} cwd={cwd} />;
     case "browser":
@@ -110,12 +103,12 @@ function SideBody({ tab, canBoard, at: { cwd, projectId, actions, owner }, brows
     case "chat":
       return chat(tab.id);
     case "new":
-      return <NewTab tabKey={tab.key} cwd={cwd} projectId={projectId} canRun={owner !== null} canChat={canChat} canBoard={canBoard} actions={actions} />;
+      return <NewTab tabKey={tab.key} cwd={cwd} projectId={projectId} canRun={owner !== null} canChat={canChat} actions={actions} />;
   }
 }
 
 /**
- * What a tab kept as it was left shows (isKept), for its column (`at`): its changes, files, pull request, CI or Background.
+ * What a tab kept as it was left shows (isKept), for its column (`at`): its changes, files, pull request, CI or Running.
  * What it opens or picks goes to its own column, wherever the user is by then.
  */
 function keptView(tab: KeptTab, { column, cwd, projectId, actions, owner, runs }: Column): ReactNode {
@@ -181,10 +174,10 @@ function Choice({ icon: Icon, label, lines, read, onChoose }: { icon: LucideIcon
 
 /**
  * What a new tab can become, all in the middle of the column, in groups 12 apart: Side Chat (beside a chat with a worktree)
- * and Background (beside a chat; one open already goes to its tab); then its project's Board (with one, and none open); then in pairs
- * Changes and Files, Terminal and Browser, PR and CI (with no folder, Browser and PR alone).
+ * and Running (beside a chat; one open already goes to its tab); then in pairs Changes and Files, Terminal and Browser,
+ * PR and CI (with no folder, Browser and PR alone).
  */
-function NewTab({ tabKey, cwd, projectId, canRun, canChat, canBoard, actions }: { tabKey: string; cwd: string | null; projectId: string | null; canRun: boolean; canChat: boolean; canBoard: boolean; actions: SideActions }) {
+function NewTab({ tabKey, cwd, projectId, canRun, canChat, actions }: { tabKey: string; cwd: string | null; projectId: string | null; canRun: boolean; canChat: boolean; actions: SideActions }) {
   // Changes says how many lines its worktree's branch has changed since it left its base, as its All changes counts them.
   const statuses = useProjectStatus(projectId);
   const total = cwd ? statuses?.[cwd]?.total : undefined;
@@ -200,7 +193,7 @@ function NewTab({ tabKey, cwd, projectId, canRun, canChat, canBoard, actions }: 
     void Promise.race([reading, new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(chosen));
   };
   const choice = (kind: Kind) => <Choice key={kind} icon={KINDS[kind].icon} label={KINDS[kind].label} lines={kind === "changes" ? total : undefined} read={() => void read(kind)?.catch(() => {})} onChoose={() => choose(kind)} />;
-  const can = (kind: Kind) => (kind === "board" ? canBoard : cwd !== null || kind === "browser" || kind === "pr");
+  const can = (kind: Kind) => cwd !== null || kind === "browser" || kind === "pr";
   const groups = NEW_TAB_GROUPS.map((group) => group.filter(can)).filter((group) => group.length > 0);
   const running = () => {
     void api.trackPane("running");
@@ -215,7 +208,7 @@ function NewTab({ tabKey, cwd, projectId, canRun, canChat, canBoard, actions }: 
       {(canChat || canRun) && (
         <div className="side-new-group">
           {canChat && <Choice icon={MessageSquare} label="Side Chat" onChoose={newChat} />}
-          {canRun && <Choice icon={Layers} label="Background" onChoose={running} />}
+          {canRun && <Choice icon={Activity} label="Running" onChoose={running} />}
         </div>
       )}
       {groups.map((group) => (

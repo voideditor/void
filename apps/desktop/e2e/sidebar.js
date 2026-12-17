@@ -1055,8 +1055,8 @@ const savedThreads = () =>
   await blogRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();
   check(
-    JSON.stringify(await menuItems()) === JSON.stringify(["Rename R", "Settings… S", "Remove…"]),
-    "a project's menu: Rename, Settings…, Remove (clicked, it opens its Kanban)",
+    JSON.stringify(await menuItems()) === JSON.stringify(["New swarm N", "Rename R", "Settings… S", "Remove…"]),
+    "a project's menu: New swarm, Rename, Settings…, Remove (clicked, it opens its Kanban)",
     await menuItems(),
   );
   await page.getByRole("menuitem", { name: "Remove…" }).click();
@@ -1205,7 +1205,7 @@ const savedThreads = () =>
   await rightClickEmpty();
   check(JSON.stringify(await menuItems()) === JSON.stringify(["New project"]), "right-clicking empty space offers New project", await menuItems());
   await page.getByRole("menuitem", { name: "New project" }).click();
-  await page.getByRole("menuitem", { name: "Local" }).click();
+  await page.getByRole("menuitem", { name: "New folder" }).click();
   const nameInput = page.locator(".tree .row-input");
   await nameInput.waitFor();
   await page.waitForFunction(() => document.activeElement?.matches(".row-input"));

@@ -907,7 +907,7 @@ last change, as it's left, and as it closes; no Save button.
   board, and the worktree picker lists its worktrees (No project's board has the same picker, No project picked at first:
   another picked, the board stays No project's, what's sent going in that one); the row's `--hover` behind it pointed at,
   `--selected` while that board shows (its words as they were: clicking darkens nothing), as a project's row) with + at its right, shown only while the heading's pointed at or its menu's open, as a row's ⋯ (New
-  project's menu: Existing GitHub Repo, New GitHub Repo, Local), and under it a row per project of the team picked's (a
+  project's menu: Existing GitHub Repo, New GitHub Repo, Existing folder, New folder), and under it a row per project of the team picked's (a
   team's projects are one list its members share, `main/teamProjects.ts`: one on GitHub on the team's list in the cloud,
   followed live, by its repository, so a teammate's added project is everyone's; one not on GitHub in the teams it's been put
   in on this computer alone; No project on every team's; one added, made or set up while a team's picked, in that team; the
@@ -917,7 +917,7 @@ last change, as it's left, and as it closes; no Save button.
   name typed in place (as every name is: no box or background, its text where it was, all of it picked out to type
   over, as Claude renames); dragged, it moves among the others (each team's in its own order: the projects here in the order they were
   added, whichever team showed first, a teammate's not here after them). Its menu, right-clicked or from
-  its ⋯: Rename (on GitHub, its name on the team's list, for everyone in it: another team's name for it stays); Settings…
+  its ⋯: New swarm (N: its board, its box's input focused, as New task's for the project shown), then Rename (on GitHub, its name on the team's list, for everyone in it: another team's name for it stays); Settings…
   (the project's own settings, in a modal); Remove… (asked first; on GitHub, off the team's list, for everyone in it: "Removes it for everyone in Acme. Nothing on disk is deleted."; in no team then, out of the app,
   nothing on disk gone). One on the team's list that isn't on this computer is a row as any other: its board has the team's
   tasks in it, and Set up in its box's place (Notice). No project is a project as any other
@@ -1369,9 +1369,11 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   related, a line, and it goes on; nothing, it says nothing of it.
 - **The sidebar's top and bottom**: at its top, the team switcher and New task (`SquarePen`); at
   its bottom, Settings, the update button, while there's one, over it. New project (Projects' +) opens a menu (as
-  right-clicking or double-clicking under the projects does): Existing GitHub Repo, New GitHub Repo, Local (no repository on GitHub). Existing
-  GitHub Repo lists, in the menu's place, the repositories suggested (the input box's project picker's, `Folder` their icons),
-  then Choose folder… (`FolderPlus`, the system's folder picker), which it opens at once when none are suggested. New GitHub Repo and Local then name it, in a row under the projects; named, its row
+  right-clicking or double-clicking under the projects does): Existing GitHub Repo (E), New GitHub Repo (N); then, under a
+  line, Existing folder (O: the system's folder picker, any folder, a repository or not) and New folder (F: made in the
+  projects' folder, no repository on GitHub). Existing GitHub Repo lists, in the menu's place, the repositories suggested
+  (the input box's project picker's, `Folder` their icons), then Choose folder… (`FolderPlus`, the system's folder
+  picker), which it opens at once when none are suggested. New GitHub Repo and New folder then name it, in a row under the projects; named, its row
   is there at once, as a project's, and its Kanban, quiet until it's made.
 - **An update, ready**: a small round button over the sidebar's bottom rows (New project, Settings), at their right (centered on the rows' ⋯, in a
   row's height), in `--text` with the page's color for its icon, named by its tooltip.

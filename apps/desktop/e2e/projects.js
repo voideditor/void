@@ -1,4 +1,4 @@
-// Projects, a row each in the sidebar, with a folder or none: New project (Local) named in place, made with a folder of
+// Projects, a row each in the sidebar, with a folder or none: New project (New folder) named in place, made with a folder of
 // its own (a git repository; New GitHub Repo's on GitHub too, as github.js checks); its Existing GitHub Repo, the
 // repositories suggested in its menu's place; its settings (name, folder), the ⋯ on its row, and chats with no folder, in a
 // project without one (from before new projects had folders), its Kanban's tasks. No project, a project as any other (its
@@ -158,7 +158,7 @@ const threads = () =>
     await page.waitForSelector('.composer button[aria-label="Send"]', { timeout: 15000 });
   };
 
-  // ---- New project, a row at the sidebar's top: how it's made (Existing GitHub Repo, New GitHub Repo, Local), then, made
+  // ---- New project, a row at the sidebar's top: how it's made (Existing GitHub Repo, New GitHub Repo, Existing folder, New folder), then, made
   // here, its name
   /** New project's row, clicked, then how: its menu's entries, as they are before one's chosen. */
   const newProject = async (how) => {
@@ -171,8 +171,8 @@ const threads = () =>
   const top = await page.locator(".sidebar-top .row .label").allInnerTexts();
   const bottom = await page.locator(".sidebar-bottom .row .label").allInnerTexts();
   check(same(top, ["New task"]) && same(bottom, ["Settings"]), "New project is the + by Projects; New task at the sidebar's top, Settings at its bottom", { top, bottom });
-  const ways = await newProject("Local");
-  check(same(ways, ["Existing GitHub Repo", "New GitHub Repo", "Local"]), "it's made from an existing GitHub repo, a new one, or locally", ways);
+  const ways = await newProject("New folder");
+  check(same(ways, ["Existing GitHub Repo", "New GitHub Repo", "Existing folder", "New folder"]), "it's made from an existing GitHub repo, a new one, an existing folder or a new one", ways);
   const nameInput = page.locator(".tree .row-input");
   /** The sidebar's list, top to bottom: each project's name (No project's, a project), then the one being typed ("…"). */
   const inList = () => page.locator(".tree .tree-projects > .group").evaluateAll((groups) => groups.map((g) => (g.querySelector(".row-input") ? "…" : g.querySelector(".label")?.textContent)));
@@ -183,7 +183,7 @@ const threads = () =>
   await page.keyboard.press("Escape");
   await nameInput.waitFor({ state: "detached" });
   check(same(await projectNames(), ["demo", "Research", "No project"]) && readJson("projects.json").length === 3, "Escape: no project made");
-  await newProject("Local");
+  await newProject("New folder");
   await page.waitForFunction(() => document.activeElement?.matches(".tree .row-input"));
   await page.keyboard.type("My Notes");
   await shot("naming");
@@ -237,7 +237,7 @@ const threads = () =>
   // (The projects start right under their heading, whose + is New project: there's no space over them.)
   const under = await spot("under");
   await page.mouse.dblclick(under.x, under.y);
-  await page.getByRole("menuitem", { name: "Local" }).click({ timeout: 5000 });
+  await page.getByRole("menuitem", { name: "New folder" }).click({ timeout: 5000 });
   await nameInput.waitFor({ timeout: 5000 });
   await page.waitForFunction(() => document.activeElement?.matches(".tree .row-input"));
   check(same(await inList(), ["demo", "Research", "No project", "My Notes", "…"]), "double-clicking the space under them opens New project's menu; Local starts a new one there, as New project does", await inList());
@@ -439,9 +439,9 @@ const threads = () =>
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached", timeout: 5000 });
   await page.locator('.sidebar-head button[aria-label="New project"]').click();
-  await page.getByRole("menuitem", { name: "Local" }).waitFor({ timeout: 5000 });
+  await page.getByRole("menuitem", { name: "New folder" }).waitFor({ timeout: 5000 });
   const reopened = await menuShown();
-  check(same(reopened.map((e) => e.split(" ")[0]), ["Existing", "New", "Local"]), "closed and opened again, it's how a project's made again", reopened);
+  check(same(reopened.map((e) => e.split(" ")[0]), ["Existing", "New", "—", "Existing", "New"]), "closed and opened again, it's how a project's made again", reopened);
 
   // ---- a folder with no commits yet (a project from its folder, a repository suggested in Existing GitHub Repo): nothing to
   // branch a worktree from, so its chats work in the folder itself
@@ -582,6 +582,17 @@ const threads = () =>
   const afterwards = await menuList();
   await page.keyboard.press("Escape");
   check(!afterwards.includes("[Suggested]") && afterwards.includes("other-repo folder"), "and it's suggested no more: it's one of the projects", afterwards);
+
+  // ---- Existing folder: the system's folder picker (any folder, here one with no repository), the folder a project at once
+  const plainFolder = path.join(WORK, "plain-notes");
+  fs.mkdirSync(plainFolder, { recursive: true });
+  fs.writeFileSync(path.join(plainFolder, "notes.txt"), "notes\n");
+  await pickFolder(plainFolder);
+  await page.locator('.sidebar-head button[aria-label="New project"]').click();
+  await page.getByRole("menuitem", { name: "Existing folder" }).click();
+  await projectRow("plain-notes").waitFor({ timeout: 5000 }).catch(() => {});
+  const plainAdded = { row: await projectRow("plain-notes").count(), saved: readJson("projects.json").some((p) => p.path === plainFolder) };
+  check(plainAdded.row === 1 && plainAdded.saved, "Existing folder: the system's folder picker; the folder picked (one with no repository too) a project at once", plainAdded);
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

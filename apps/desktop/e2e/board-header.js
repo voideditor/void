@@ -150,26 +150,26 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOPROJ}.json`), JSON.stringify({ 
     await pill.click();
     const item = page.locator(".menu .menu-item", { hasText: "New project" });
     await item.hover();
-    await page.locator(".menu .menu-item", { hasText: "Local" }).waitFor();
+    await page.locator(".menu .menu-item", { hasText: "New folder" }).waitFor();
     await sleep(300);
     const placed = await page.evaluate(() => {
       const items = [...document.querySelectorAll(".menu .menu-item")];
       const trigger = items.find((i) => i.textContent.trim() === "New project").getBoundingClientRect();
-      const sub = items.find((i) => i.textContent.includes("Local")).closest(".menu").getBoundingClientRect();
+      const sub = items.find((i) => i.textContent.includes("New folder")).closest(".menu").getBoundingClientRect();
       const plus = document.querySelector('.sidebar-head button[aria-label="New project"]').getAttribute("data-state");
       return { menus: document.querySelectorAll(".menu").length, gap: Math.round(sub.left - trigger.right), top: Math.round(sub.top - trigger.top), plus, sub: items.filter((i) => i.closest(".menu").getBoundingClientRect().left === sub.left).map((i) => i.textContent.replace(/[A-Z]$/, "").trim()) };
     });
-    check(placed.menus === 2 && placed.gap >= 0 && placed.gap <= 8 && placed.top <= 0 && placed.top > -120 && placed.plus !== "open" && JSON.stringify(placed.sub) === JSON.stringify(["Existing GitHub Repo", "New GitHub Repo", "Local"]), "the task box's New project opens its menu (Projects' +'s) beside it, not at the +", placed);
+    check(placed.menus === 2 && placed.gap >= 0 && placed.gap <= 8 && placed.top <= 0 && placed.top > -120 && placed.plus !== "open" && JSON.stringify(placed.sub) === JSON.stringify(["Existing GitHub Repo", "New GitHub Repo", "Existing folder", "New folder"]), "the task box's New project opens its menu (Projects' +'s) beside it, not at the +", placed);
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await sleep(200);
   }
-  // Local, chosen there: the sidebar's list asks its name, the field focused.
+  // New folder, chosen there: the sidebar's list asks its name, the field focused.
   await pill.click();
   await page.locator(".menu .menu-item", { hasText: "New project" }).hover();
-  await page.locator(".menu .menu-item", { hasText: "Local" }).click();
+  await page.locator(".menu .menu-item", { hasText: "New folder" }).click();
   const naming = await page.waitForFunction(() => document.activeElement?.matches(".tree .row-input"), null, { timeout: 5000 }).then(() => true, () => false);
-  check(naming, "Local, chosen there: the sidebar's list asks its name, its field focused");
+  check(naming, "New folder, chosen there: the sidebar's list asks its name, its field focused");
   await page.keyboard.press("Escape");
   await app.close();
   process.exit(failures ? 1 : 0);

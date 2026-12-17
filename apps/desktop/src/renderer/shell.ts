@@ -445,6 +445,12 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     s.setView({ kind: "thread", threadId: beside ?? threadId });
   };
   const showBoard = (target: Target) => (s.boxPlaces.has(draftKey(target)) ? s.setView(boxAt(target)) : startNew(target));
+  /** A project's board (none: every project's), its box's input focused once it's drawn: New task's, a project's New swarm. */
+  const newTaskIn = (projectId: string | null) => {
+    if (projectId) showBoard(projectTarget(projectId));
+    else s.setView({ kind: "all" });
+    requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".kanban .new-chat textarea")?.focus());
+  };
   /**
    * Where a page's Back goes (as ⌘W does, and ⌘← with its box empty): the page a link on it opened this one from, if one
    * did; else All projects if it was opened from there, else its board; the page it leaves kept for ⌘→.
@@ -472,12 +478,8 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
   return {
     markBox, startNew, openThread, showBoard, goBack, goForward,
     /** The board of the chat shown, its box's input focused: its project's; else the first project's; with none, every project's. */
-    newTask: () => {
-      const projectId = s.at?.projectId ?? s.state.projects.at(0)?.id ?? null;
-      if (projectId) showBoard(projectTarget(projectId));
-      else s.setView({ kind: "all" });
-      requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".kanban .new-chat textarea")?.focus());
-    },
+    newTask: () => newTaskIn(s.at?.projectId ?? s.state.projects.at(0)?.id ?? null),
+    newTaskIn,
     /** The chat shown, deleted: the place's tab shown before it, else its neighbor, else its project's board. */
     leaveChat: (threadId: string) => {
       if (threadId !== s.shownKey || !s.at || !s.atPlace) return;

@@ -899,7 +899,7 @@ function installRecorder() {
   // A new project (New project, at the sidebar's top), named in the sidebar: its row and its page at once, quiet until it's
   // made, then its Kanban.
   await page.locator('.sidebar-head button[aria-label="New project"]').click();
-  await menuItem("Local").click();
+  await menuItem("New folder").click();
   await page.waitForFunction(() => document.activeElement?.matches(".tree .row-input"));
   await page.keyboard.type("fresh");
   {

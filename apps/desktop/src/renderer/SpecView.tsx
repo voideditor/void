@@ -4,10 +4,11 @@ import { Check, ChevronRight, CirclePause, CircleStop, CornerDownRight, Hourglas
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { compactionShown } from "../shared/compacting";
 import { callText } from "../shared/spec";
-import { interrupted, logOf, shownState, specOf, type Followup, type Item } from "../shared/specState";
+import { logOf, shownState, specOf, type Followup, type Item, type Standing } from "../shared/specState";
 import type { UserRequest, Thread } from "../shared/types";
 import { Asks, requestAsk, specAsks, waitingAsk } from "./Asks";
 import { Markdown } from "./Markdown";
+import { Tip } from "./Tip";
 import { describeCall, inputOf, isTodo, PlanSteps, running, type OnAnswer, type Part, type Reply } from "./ToolCall";
 import { VoidBraille } from "./ui/VoidBraille";
 import { UserBubble } from "./UserBubble";
@@ -15,6 +16,7 @@ import { Widget } from "./Widget";
 import "./SpecView.css";
 
 const none: UserRequest[] = [];
+const nobody: ReadonlyMap<string, string> = new Map();
 
 type Shown = ReturnType<typeof shownState>;
 
@@ -38,8 +40,8 @@ interface SpecViewProps {
   onSend: Reply;
   /** Someone else's task: nothing to answer. */
   readOnly?: boolean;
-  /** Agents it set working are at work (shared/kanban.ts agentsAtWork): what it left open may be theirs, not done. */
-  agentsAtWork?: boolean;
+  /** The agents it set working that are at work, named as they show (taskTabs.ts agentsAtWork): what it handed them is theirs. */
+  working?: ReadonlyMap<string, string>;
 }
 
 /**
@@ -47,14 +49,13 @@ interface SpecViewProps {
  * under it (what the agent put to them about it, and what they said back), and what it asks about it (Asks); then what it asks
  * that names no message.
  */
-export function SpecView({ thread, messages, replying, requests, onAnswer, onSend, readOnly = false, agentsAtWork = false }: SpecViewProps) {
+export function SpecView({ thread, messages, replying, requests, onAnswer, onSend, readOnly = false, working = nobody }: SpecViewProps) {
   // The reply going, or one just ended until the chat as saved has it: else what it did would drop out of the items for a moment.
   const last = messages.at(-1);
   const live = last?.role === "assistant" ? last : null;
   const log = useMemo(() => logOf(thread, live), [thread, live]);
   const items = useMemo(() => specOf(log, replying), [log, replying]);
-  // Its turn ended as its agent ended it, none of its agents at work: what it left open is done with (shownState).
-  const ended = useMemo(() => !agentsAtWork && !interrupted(thread.messages), [agentsAtWork, thread.messages]);
+  const standing = useMemo(() => ({ replying, working }), [replying, working]);
   const calls = useMemo(() => new Map(log.flatMap((m) => m.parts.filter(isToolUIPart)).map((part) => [part.toolCallId, part])), [log]);
   // What the agent asks for under the item its call names (a secret); the rest (commands to allow, a chat's questions), after them all.
   const [byItem, rest] = useMemo(() => {
@@ -75,17 +76,17 @@ export function SpecView({ thread, messages, replying, requests, onAnswer, onSen
   return (
     <div className="spec-view">
       {items.map((item) => (
-        <SpecItem key={item.key} item={item} replying={replying} ended={ended} requests={byItem.get(item.id) ?? none} calls={calls} readOnly={readOnly} onAnswer={onAnswer} onSend={onSend} />
+        <SpecItem key={item.key} item={item} standing={standing} requests={byItem.get(item.id) ?? none} calls={calls} readOnly={readOnly} onAnswer={onAnswer} onSend={onSend} />
       ))}
       {after.length > 0 && <Asks asks={after} />}
     </div>
   );
 }
 
-interface SpecItemProps extends Pick<SpecViewProps, "replying" | "onAnswer" | "onSend"> {
+interface SpecItemProps extends Pick<SpecViewProps, "onAnswer" | "onSend"> {
   item: Item;
-  /** Its chat's turn ended as its agent ended it, none of its agents at work: open, it's done (shownState). */
-  ended: boolean;
+  /** How its chat stands: a reply going, its agents at work (shownState), those named as they show. */
+  standing: Standing & { working: ReadonlyMap<string, string> };
   /** What the agent's reply waits for about it (a secret). */
   requests: UserRequest[];
   calls: ReadonlyMap<string, Part>;
@@ -93,7 +94,7 @@ interface SpecItemProps extends Pick<SpecViewProps, "replying" | "onAnswer" | "o
 }
 
 /** A message, as the user sent it, its state at its left; under it, its followups (what the agent put to them about it and what they said back), folded; then what it asks of them about it. */
-function SpecItem({ item, replying, ended, requests, calls, readOnly, onAnswer, onSend }: SpecItemProps) {
+function SpecItem({ item, standing, requests, calls, readOnly, onAnswer, onSend }: SpecItemProps) {
   // An answer about it: "[text n] …"; with no number (from before every message was numbered), "[response] …".
   const send: Reply = (text) => onSend(callText(item.id !== null ? { name: "text", id: item.id, text } : { name: "reply", text }));
   const asks = readOnly ? [] : [...specAsks(item, send), ...requests.map((request) => requestAsk(request, calls.get(request.id), onAnswer))];
@@ -101,19 +102,24 @@ function SpecItem({ item, replying, ended, requests, calls, readOnly, onAnswer, 
   const followups = readOnly ? [...item.followups, ...item.awaiting] : item.followups;
   return (
     // Its number and state as read from the chat, for checks: its number doesn't show, its state as its mark does (shownState:
-    // open once a turn's ended with it so, done).
+    // one with an agent at work, in progress).
     <div className="spec-item" data-item={item.id ?? undefined} data-state={item.state}>
-      <UserBubble id={item.key} title={null} text={item.text} files={item.files} row="spec-message" before={<Mark shown={shownState(item, replying, requests.length > 0, ended)} />} />
+      <UserBubble id={item.key} title={null} text={item.text} files={item.files} row="spec-message" before={<Mark shown={shownState(item, standing, requests.length > 0)} agent={item.agent === null ? undefined : standing.working.get(item.agent)} />} />
       {followups.length > 0 && <Followups followups={followups} />}
       {asks.length > 0 && <Asks asks={asks} />}
     </div>
   );
 }
 
-/** A message's state, under it at its left: an orange dot while what it asked waits on the user, a check once done, else turning while a reply's going, paused while none is. */
-function Mark({ shown }: { shown: Shown }) {
-  const [Icon, label, className] = MARKS[shown];
-  return Icon ? <Icon size={12} className={className} role="img" aria-label={label} /> : <span className={className} role="img" aria-label={label} />;
+/**
+ * A message's state, under it at its left: an orange dot while what it asked waits on the user, a check once done, else
+ * turning while a reply's going or the agent it's handed to (`agent`, named as it shows) works, its tooltip naming it; paused.
+ */
+function Mark({ shown, agent }: { shown: Shown; agent: string | undefined }) {
+  const [Icon, said, className] = MARKS[shown];
+  const label = agent !== undefined && shown === "in_progress" ? `${said} with ${agent}` : said;
+  const mark = Icon ? <Icon size={12} className={className} role="img" aria-label={label} /> : <span className={className} role="img" aria-label={label} />;
+  return label === said ? mark : <Tip label={label}>{mark}</Tip>;
 }
 
 /**

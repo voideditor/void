@@ -486,7 +486,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await shot("question");
 
   // ---- a message answered with a note alone (tell_user, no item_status), as a greeting is: once the turn's ended as its agent
-  // ended it, done, never paused, its mark from turning to its check in one frame; as read from the chat, still in line
+  // ended it, done, never paused, its mark from turning to its check in one frame, and done as read from the chat too
   const greeting = nextNumber();
   await page.evaluate((n) => {
     window.__marks = [];
@@ -506,8 +506,8 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await until(async () => (await markOf(greeting))?.label === "Done", 3000);
   const greeted = { marks: await page.evaluate(() => ((window.__marking = false), window.__marks)), state: await stateOf(greeting), lines: (await followupsOf(greeting))?.lines };
   check(
-    same(greeted, { marks: [null, "In progress", "Done"], state: "queued", lines: ["info:Hi! What should we build?"] }),
-    "a message answered with a note alone: turning while its reply goes, then done once the turn's ended as the agent ended it, never paused; as read from the chat, in line",
+    same(greeted, { marks: [null, "In progress", "Done"], state: "done", lines: ["info:Hi! What should we build?"] }),
+    "a message answered with a note alone: turning while its reply goes, then done once the turn's ended as the agent ended it, never paused, as read from the chat too",
     greeted,
   );
 
@@ -648,9 +648,9 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await until(() => saved().messages.at(-1)?.role === "assistant" && saved().messages.at(-1).text.includes("spec"), 15000);
   const system = saved().messages.at(-1).text;
   check(
-    ["- [text 3] Add a settings page: item 3, if there's none yet", "- [keep going]: they stopped you", "item_status(3, in_progress | done)", "tell_user(3, text)", "It shows under item 3, as your reply to it", "ask_user_options(3, questions)", "ask_user_text(3, what, message)", "ask_user_env_var(3, name, reason)", "list_items(states?)", "You can use several of these at once", "By default, each item goes to an agent of its own (start_agent", "Mark each done the moment it's finished", "Before you end your turn, every item is marked done with item_status (after what you tell_user or show_widget about it) or waits on their answer (ask_user_options, ask_user_text or ask_user_env_var), but one you handed off", "wanted only a word from you: a question you've answered, a greeting"].every((line) => system.includes(line)) &&
-      !["answer_question", "[add to", "[response", "irrelevant", "[revoke 3]", "[done 3]", "mark it done", "waits on them as tell_user"].some((gone) => system.includes(gone)),
-    "the system prompt lists the messages and what shows under each item (nothing the user can no longer do), each item going to a branch by default (the chat's a task)",
+    ["- [text 3] Add a settings page: item 3, if there's none yet", "- [keep going]: they stopped you", "They see none of the text you write, and none of your other tool calls: only the spec.", "reaches them only through tell_user, show_widget, ask_user_options, ask_user_text or ask_user_env_var, under its item; text you write anywhere else is lost to them.", "What shows under each item, by its number:", "item_status(3, in_progress | done)", "tell_user(3, text)", "It shows under item 3, as your reply to it", "ask_user_options(3, questions)", "ask_user_text(3, what, message)", "ask_user_env_var(3, name, reason)", "list_items(states?)", "You can use several of these at once", "By default, each item goes to an agent of its own (start_agent", "Mark each done the moment it's finished", "Before you end your turn, every item is marked done with item_status (after what you tell_user or show_widget about it) or waits on their answer (ask_user_options, ask_user_text or ask_user_env_var), but one you handed off", "wanted only a word from you: a question you've answered, a greeting"].every((line) => system.includes(line)) &&
+      !["answer_question", "[add to", "[response", "irrelevant", "[revoke 3]", "[done 3]", "mark it done", "waits on them as tell_user", "not your replies' text"].some((gone) => system.includes(gone)),
+    "the system prompt lists the messages, says the user sees none of the agent's words or other calls (only what its tools for it show, under its item: else it's lost to them) and what shows under each item (nothing the user can no longer do), each item going to a branch by default (the chat's a task)",
     system.slice(-900),
   );
   await until(async () => !(await replying()), 15000);
@@ -751,6 +751,75 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await until(async () => (await waitAfter.count()) === 0, 5000);
   check((await waitAfter.count()) === 0, "a message sent, it no longer waits");
   await until(async () => !(await replying()), 15000);
+
+  // ---- messages handed to agents (start_agent's items, each marked in progress as it's handed): each turning, its mark's
+  // tooltip naming its agent as its tab does, while that agent works, after the Swarm Manager's turn's over too, and once it's
+  // done but its report's held (its siblings still at work), never paused; marked done meanwhile, done; its agent stopped by
+  // the user, as any other message (its line in the chat: cut short, paused); its report in and replied to, done
+  const handedOff = [nextNumber(), nextNumber() + 1, nextNumber() + 2];
+  const [quick, slow, stopping] = handedOff;
+  const sleeper = (seconds) => tools(["bash", { command: `sleep ${seconds}` }]);
+  // Two messages, each replied to, then a third: all three handed off in the reply to it.
+  await add("A quick one (quiet)");
+  await until(async () => !(await replying()), 15000);
+  await add("A slow one (quiet)");
+  await until(async () => !(await replying()), 15000);
+  await pageIdle();
+  await page.evaluate((n) => {
+    window.__marks = [];
+    window.__marking = true;
+    const tick = () => {
+      if (!window.__marking) return;
+      const label = document.querySelector(`.messages:not([hidden]) .spec-view > .spec-item[data-item="${n}"] .spec-mark`)?.getAttribute("aria-label") ?? null;
+      if (window.__marks.at(-1) !== label) window.__marks.push(label);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }, quick);
+  const handing = (title, n, seconds) => ["start_agent", { title, prompt: sleeper(seconds), items: [n] }];
+  await add(tools(...handedOff.map((n) => status(n, "in_progress")), handing("Quick", quick, 4), handing("Slow", slow, 120), handing("Stopping", stopping, 120)));
+  await until(async () => !(await replying()), 30000);
+  await pageIdle();
+  const agentsOf = () => page.evaluate((id) => window.api.getState().then((s) => Object.fromEntries(s.threads.filter((t) => t.parentId === id).map((t) => [t.title, t.id]))), CHAT);
+  const agents = await until(async () => {
+    const all = await agentsOf();
+    return ["Quick", "Slow", "Stopping"].every((title) => all[title]) && all;
+  }, 10000);
+  const handedMarks = async () => Promise.all(handedOff.map((n) => markOf(n)));
+  const turning = (label) => ({ label, spin: true });
+  const theirs = [turning("In progress with Agent 1"), turning("In progress with Agent 2"), turning("In progress with Agent 3")];
+  await until(async () => same(await handedMarks(), theirs), 10000);
+  check(same(await handedMarks(), theirs) && !(await replying()), "handed to agents, the Swarm Manager's turn over: each message turning while its agent works, named as its tab is", { marks: await handedMarks(), agents });
+  // Pointed at where it is (it turns, so it's never still enough for a hover's wait).
+  const markBox = await item(quick).locator(".spec-mark").boundingBox();
+  await page.mouse.move(markBox.x + markBox.width / 2, markBox.y + markBox.height / 2);
+  const tip = page.locator(".tooltip", { hasText: "In progress with Agent 1" });
+  await tip.waitFor({ timeout: 5000 }).catch(() => {});
+  check((await tip.count()) === 1, "its mark pointed at: a tooltip naming its agent, In progress with Agent 1", await page.locator(".tooltip").allInnerTexts());
+  await page.mouse.move(0, 0);
+  // The quick one's agent done, its report held till its siblings' turns end: it owes it still, so the message is still its.
+  await until(() => page.evaluate((id) => window.api.getState().then((s) => !s.replying.includes(id) && s.owing.includes(id)), agents.Quick), 30000);
+  check(same(await markOf(quick), theirs[0]), "its agent done, its report held while the others work: still turning, its agent's", await markOf(quick));
+  // Its agent stopped by the user: its line in the chat (which wakes nothing), the message as any other: cut short, paused.
+  await page.evaluate((id) => window.api.stopReply(id), agents.Stopping);
+  await until(async () => (await markOf(stopping))?.label === "Paused", 10000);
+  check(same(await markOf(stopping), { label: "Paused", spin: false }), "its agent stopped by the user: as any other message, paused, its turn cut short", await markOf(stopping));
+  // Marked done while its agent's still at work: done.
+  await add(tools(status(slow, "done")));
+  await until(async () => (await stateOf(slow)) === "done", 15000);
+  await until(async () => !(await replying()), 15000);
+  await pageIdle();
+  check(same(await markOf(slow), { label: "Done", spin: false }) && same(await markOf(quick), theirs[0]), "marked done by the Swarm Manager, its agent still at work: done; the quick one's still its agent's", await handedMarks());
+  // The last one stopped too: the quick one's report goes in, the Swarm Manager's turn on it ends, and it's done.
+  await page.evaluate((id) => window.api.stopReply(id), agents.Slow);
+  await until(() => page.evaluate((id) => window.api.getState().then((s) => !s.owing.includes(id)), agents.Quick), 30000);
+  await until(async () => (await markOf(quick))?.label === "Done" && !(await replying()), 30000);
+  const quickMarks = await page.evaluate(() => ((window.__marking = false), window.__marks));
+  check(
+    same(quickMarks, ["Done", "In progress", "In progress with Agent 1", "In progress", "Done"]),
+    "the quick one, every frame from its hand-off: done, then turning (its reply), its agent's while it works and its report's held, turning as its report's replied to, then done; never paused",
+    quickMarks,
+  );
 
   // ---- a new chat in spec mode (a task, from the project's Kanban, which its row in the sidebar opens) starts as a spec,
   // numbered from 1

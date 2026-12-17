@@ -3,7 +3,7 @@ import { ArrowLeft, ChevronRight, LoaderCircle } from "lucide-react";
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef, usePanelRef } from "react-resizable-panels";
-import { agentsAtWork, atWork } from "../shared/kanban";
+import { atWork } from "../shared/kanban";
 import type { AppState, ChatMode, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
@@ -11,7 +11,7 @@ import { ImageViewer, useWindowDrops } from "./FileCards";
 import { KeptBots } from "./BotPage";
 import { BoardColumn, boardState, PanelToggle, useBoardWidth } from "./BoardColumn";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
-import { agentTabs, linesOf } from "./taskTabs";
+import { agentsAtWork, agentTabs, linesOf } from "./taskTabs";
 import { useConfirming } from "./ConfirmDialog";
 import { useConnectingGitHub } from "./ConnectGitHub";
 import { useIncognito } from "./incognito";
@@ -425,7 +425,7 @@ function KeptThreads({ shell, actions, suggestion, kept }: PageProps & Pick<Chat
                 onOpenRunning={() => actions.openBesideChat(chat.id, (p) => openRunning(p, null))}
                 since={state.replyingSince[chat.id]}
                 going={state.replying.includes(chat.id)}
-                agentsAtWork={agentsAtWork(chat.id, state)}
+                working={agentsAtWork(state, chat.id)}
                 onAnswer={answer}
                 onRun={chat.worktreePath !== null ? actions.runCommand : undefined}
                 onOpenFile={actions.openFile}

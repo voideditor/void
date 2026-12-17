@@ -1,7 +1,6 @@
 import { Suspense, useLayoutEffect, useMemo, type RefObject } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import type { GroupImperativeHandle } from "react-resizable-panels";
-import { agentsAtWork } from "../shared/kanban";
 import type { AppState, ReviewRun, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
@@ -12,6 +11,7 @@ import { answer, chatOriginQuery, editThread, queryClient, stateKey, updateState
 import type { Shell } from "./shell";
 import type { ShellActions, SideActions } from "./shellActions";
 import { chooseChat, isKept, openRunning, shownTabs, tabsOf, unchooseChat } from "./sideTabs";
+import { agentsAtWork } from "./taskTabs";
 import { ThreadView } from "./ThreadView";
 import { report } from "./ui/ErrorPopups";
 
@@ -159,7 +159,7 @@ function SideChat({ chat, state, onBack, actions }: { chat: Thread; state: AppSt
       onOpenRunning={() => actions.openBesideChat(chat.id, (p) => openRunning(p, null))}
       since={state.replyingSince[chat.id]}
       going={state.replying.includes(chat.id)}
-      agentsAtWork={agentsAtWork(chat.id, state)}
+      working={agentsAtWork(state, chat.id)}
       onAnswer={answer}
       onRun={actions.runCommand}
       onOpenFile={actions.openFile}

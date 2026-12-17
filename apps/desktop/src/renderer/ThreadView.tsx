@@ -61,8 +61,8 @@ interface ThreadViewProps {
   since: number | undefined;
   /** A reply's going in it, as the app has it (AppState.replying): asked for, or begun and not saved and over yet. */
   going: boolean;
-  /** Agents it set working are at work (shared/kanban.ts agentsAtWork): in Spec view, what it left open isn't done. */
-  agentsAtWork: boolean;
+  /** The agents it set working that are at work, named as they show (taskTabs.ts agentsAtWork): what it handed them is theirs. */
+  working: ReadonlyMap<string, string>;
   /** Its input box takes the focus as it's drawn: not a side chat's, which takes it once it's picked (SideChats.tsx). */
   autoFocus?: boolean;
   /** Its mode switched, from the pill under its input box (ModeSwitch); none, no pill (a side chat's). */
@@ -86,7 +86,7 @@ function Suggestion({ resume, children }: { resume: ReactNode; children: ReactNo
   ) : null;
 }
 
-export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, onBack, suggestion, work, onOpenWork, onOpenRunning, since, going, agentsAtWork, autoFocus = true, onModeChange, restore }: ThreadViewProps) {
+export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, onBack, suggestion, work, onOpenWork, onOpenRunning, since, going, working, autoFocus = true, onModeChange, restore }: ThreadViewProps) {
   const spec = mode === "spec";
   // Once shown, the chat and its spec each stay drawn, hidden under the other: back on one, it shows at once, as it was.
   const [drawn, setDrawn] = useState<ReadonlySet<ChatMode>>(() => new Set([mode]));
@@ -141,7 +141,7 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
           {drawn.has("legacy") && <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}><ChatLog {...log} /></ChatPane>}
           {drawn.has("spec") && (
             <ChatPane scroll={specScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={!spec}>
-              <SpecView thread={thread} messages={messages} replying={replying} requests={requests} onAnswer={onAnswer} onSend={reply} agentsAtWork={agentsAtWork} />
+              <SpecView thread={thread} messages={messages} replying={replying} requests={requests} onAnswer={onAnswer} onSend={reply} working={working} />
               <Working replying={replying} reply={replying ? answering : undefined} since={since} requests={requests} />
             </ChatPane>
           )}

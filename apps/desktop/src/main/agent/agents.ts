@@ -33,6 +33,14 @@ const waiting = new Map<string, (report: string) => void>();
 
 /** Each parent's reports so far, held till none of the turns it began goes on. */
 const batches = new Map<string, { of: string; at: number; text: string }[]>();
+/** Children done with a turn their parent began, their reports held for it (batches) till they're in its chat. */
+const unreported = new Set<string>();
+
+/**
+ * The chats owing their parent a report (AppState.owing): on a turn it began (`owed`), or done with it, their report not in its
+ * chat yet. At work, as their parent sees them: what it handed them (a spec's items) shows in progress till then.
+ */
+export const owing = (threads: readonly Thread[]): string[] => threads.filter((t) => !t.archivedAt && (t.owed === true || unreported.has(t.id))).map((t) => t.id);
 
 /** Where a child is (list_agents, its report). */
 export type AgentState = "working" | "waiting" | "stopped" | "failed" | "done";
@@ -201,7 +209,12 @@ async function sendBatch(store: Store, parent: string): Promise<void> {
   if (isBusy(parent) || (await store.threads()).some((t) => t.parentId === parent && t.owed && !t.archivedAt && !waiting.has(t.id))) return;
   const batch = batches.get(parent) ?? [];
   batches.delete(parent);
-  if (batch.length > 0) await reportAll(parent, batch);
+  try {
+    if (batch.length > 0) await reportAll(parent, batch);
+  } finally {
+    // In its chat now (or it's been shown what they'd say since: check_background).
+    for (const r of batch) unreported.delete(r.of);
+  }
 }
 
 const clearOwed = (store: Store, id: string) =>
@@ -217,14 +230,19 @@ async function settleOwed(store: Store, id: string, by: StopBy | null, at: numbe
   const chat = await store.thread(id);
   if (!chat?.owed || !chat.parentId) return;
   if (!by && stateOf(chat) === "working") return;
+  // Done with it by itself: owing its parent its report from now till it's in its chat (sendBatch), as it's owed no more.
+  if (!by) unreported.add(id);
   await clearOwed(store, id);
   const heard = waiting.get(id);
   waiting.delete(id);
   if (by) await stoppedTurn(chat, chat.parentId, { by, at, heard });
   else {
     const text = reportOf(chat, await describe(store, chat));
-    if (heard) heard(text);
-    else batches.set(chat.parentId, [...(batches.get(chat.parentId) ?? []).filter((r) => r.of !== id), { of: id, at, text }]);
+    // Its parent's turn waits on it: the report's that call's result, now.
+    if (heard) {
+      unreported.delete(id);
+      heard(text);
+    } else batches.set(chat.parentId, [...(batches.get(chat.parentId) ?? []).filter((r) => r.of !== id), { of: id, at, text }]);
   }
   await sendBatch(store, chat.parentId);
   const parent = await store.thread(chat.parentId);

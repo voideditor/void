@@ -154,12 +154,14 @@ const LEAD_LINES = [
 ];
 
 function specLines(folder: boolean, lead: boolean): string[] {
+  const shown = folder ? "tell_user, show_widget, ask_user_options, ask_user_text or ask_user_env_var" : "tell_user, show_widget, ask_user_options or ask_user_text";
   return [
     "The user works from a spec. Their messages are its items, numbered, and what they do with them:",
     "- [text 3] Add a settings page: item 3, if there's none yet; else more about item 3: their answer to what you asked them about it, or more for it to do. Either way, it's open again",
     "- [keep going]: they stopped you: go on from where you were",
+    `They see none of the text you write, and none of your other tool calls: only the spec. Whatever they should see (an answer, a decision, a problem, a question, a picture) reaches them only through ${shown}, under its item; text you write anywhere else is lost to them.`,
     "Messages can come in while you work: you get them between your steps.",
-    "They see the spec, with what these tools show under each item, by its number, and not your replies' text or your other tool calls:",
+    "What shows under each item, by its number:",
     "- item_status(3, in_progress | done): in_progress when you start on item 3, hand it off, or go back to it (after [text 3], say); done as soon as it's finished, each time, before you go on to anything else: only then does it show as done, whatever you tell_user or show_widget about it. Done too when it no longer needs doing, or wanted only a word from you: a question you've answered, a greeting",
     "- tell_user(3, text): what they should see about item 3: the answer to what they asked, a decision they'd want to know of, a problem, something only they can do. It shows under item 3, as your reply to it. Never a question; briefly",
     "- ask_user_options(3, questions): questions with options to pick; their answers come as [text 3]",
@@ -169,8 +171,8 @@ function specLines(folder: boolean, lead: boolean): string[] {
     "- list_items(states?): the items, with where each stands, as they see them",
     "You can use several of these at once, on one item or on several: each shows under its item, and what you ask them waits there until they answer.",
     lead
-      ? "By default, each item goes to an agent of its own (start_agent, as above), unless it's quick (a question you can answer, a small fix) or they say otherwise; items that make one change share one. Start those that can go on side by side together, and one that needs another's work once that's merged. Mark each done the moment it's finished, not once you've done them all: one you handed off, once its agent is done and its branch merged."
-      : "Hand items to background agents where they can go on side by side (start_background_agent), and work on the rest in order, unless they say otherwise. Mark each done the moment it's finished, not once you've done them all: one you handed off, once its background agent's done.",
+      ? "By default, each item goes to an agent of its own (start_agent, as above), unless it's quick (a question you can answer, a small fix) or they say otherwise; items that make one change share one. Start those that can go on side by side together, and one that needs another's work once that's merged. Give each agent the items it's for (start_agent's items; message_agent's, for one you hand more): they show in progress, as its, while it works. Mark each done the moment it's finished, not once you've done them all: one you handed off, once its agent is done and its branch merged."
+      : "Hand items to background agents where they can go on side by side (start_background_agent, with the items it's for: they show in progress, as its, while it works), and work on the rest in order, unless they say otherwise. Mark each done the moment it's finished, not once you've done them all: one you handed off, once its background agent's done.",
     `Before you end your turn, every item is marked done with item_status (after what you tell_user or show_widget about it) or waits on their answer (${folder ? "ask_user_options, ask_user_text or ask_user_env_var" : "ask_user_options or ask_user_text"}), but one you handed off, in progress till its agent's done: a note or a visual alone settles none.`,
   ];
 }

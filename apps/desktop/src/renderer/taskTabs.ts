@@ -1,7 +1,7 @@
-import type { WorktreeStatus } from "../shared/types";
+import type { AppState, WorktreeStatus } from "../shared/types";
 import { readChangesOf } from "./changesFirst";
 import type { AgentTab } from "./ChatTabs";
-import { tabNames, type AgentChat, type Shell } from "./shell";
+import { tabNameOf, tabNames, type AgentChat, type Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
 
 const NO_LINES = { added: 0, removed: 0 };
@@ -43,3 +43,14 @@ export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<
   return [...all.filter((a) => !reviewing(a)), ...all.filter(reviewing)].map((a) => toTab(a, names.get(a.chat.id) ?? ""));
 }
 
+/**
+ * The agents the chat `chat` set working that are at work (replying, or owing it a report: AppState.owing), by their chats'
+ * IDs, each named as it shows: a task's agent as its tab (Agent 1), a background agent as its card is. What it handed them (a
+ * spec's items) is theirs, in progress, meanwhile (shared/specState.ts shownState).
+ */
+export function agentsAtWork(state: AppState, chat: string): ReadonlyMap<string, string> {
+  const busy = (id: string) => state.owing.includes(id) || state.replying.includes(id);
+  const agents = state.threads.filter((t) => t.parentId === chat && !t.archivedAt && busy(t.id)).map((t): [string, string] => [t.id, tabNameOf(state, t.id) ?? t.title]);
+  const background = (state.work[chat] ?? []).filter((w) => w.kind === "agent" && (w.endedAt === null || busy(w.id))).map((w): [string, string] => [w.id, `background agent ${w.title}`]);
+  return new Map([...agents, ...background]);
+}

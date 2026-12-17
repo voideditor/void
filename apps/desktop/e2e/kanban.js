@@ -276,7 +276,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.keyboard.press("Escape");
   check((await page.locator(".kanban .task-row[data-selected]").count()) === 0, "Esc lets them go");
 
-  // ---- four picked and dragged: over the board (not in it), the one held, then two more, "+1 more"; all four dimmed in the
+  // ---- four picked and dragged: over the board's scroll (not in it), the one held, then two more, "+1 more"; all four dimmed in the
   // list as it goes; Esc, before it's let go, puts it back
   for (const title of ["Plan the beta", "Write the FAQ"]) {
     await page.fill(box, title);
@@ -296,7 +296,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     const s = document.querySelector(".drag-stack");
     const card = s?.querySelector(".drag-stack-card");
     const look = card && getComputedStyle(card);
-    return s && { titles: [...s.querySelectorAll(".task-row")].map((r) => r.dataset.title), count: s.querySelector(".drag-count")?.textContent ?? null, inBoard: !!s.closest(".kanban"), lifted: look && { bg: look.backgroundColor, image: look.backgroundImage, shadow: look.boxShadow } };
+    return s && { titles: [...s.querySelectorAll(".task-row")].map((r) => r.dataset.title), count: s.querySelector(".drag-count")?.textContent ?? null, inScroll: !!s.closest(".kanban-scroll"), lifted: look && { bg: look.backgroundColor, image: look.backgroundImage, shadow: look.boxShadow } };
   });
   const listed = await backlog();
   const dimmed = await page.locator(".kanban .task-drag.moving > .task-row").evaluateAll((rows) => rows.map((r) => r.dataset.title));
@@ -312,8 +312,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.mouse.up();
   await sleep(300);
   check(
-    !!stack && JSON.stringify(stack.titles) === JSON.stringify([held]) && stack.count === "4" && !stack.inBoard && !!stack.lifted && stack.lifted.image === "none" && stack.lifted.bg !== "rgba(0, 0, 0, 0)" && stack.lifted.shadow !== "none" && !/ 0px 0px 0px 1px/.test(stack.lifted.shadow) && JSON.stringify(listed) === JSON.stringify([held, five[4]]) && JSON.stringify(dimmed) === JSON.stringify([held]) && spot.visibility === "hidden" && spot.height >= 36 && headingLook === restLook,
-    "four picked and dragged: over the board its row alone, 4 on it, lifted (its surface, a shadow, no outline, no gray); the other three fold into it, out of the list (only the rest make way); where it'll land, its room kept with nothing in it; no heading pointed at meanwhile",
+    !!stack && JSON.stringify(stack.titles) === JSON.stringify([held]) && stack.count === "4" && !stack.inScroll && !!stack.lifted && stack.lifted.image === "none" && stack.lifted.bg !== "rgba(0, 0, 0, 0)" && stack.lifted.shadow !== "none" && !/ 0px 0px 0px 1px/.test(stack.lifted.shadow) && JSON.stringify(listed) === JSON.stringify([held, five[4]]) && JSON.stringify(dimmed) === JSON.stringify([held]) && spot.visibility === "hidden" && spot.height >= 36 && headingLook === restLook,
+    "four picked and dragged: over the board's scroll its row alone, 4 on it, lifted (its surface, a shadow, no outline, no gray); the other three fold into it, out of the list (only the rest make way); where it'll land, its room kept with nothing in it; no heading pointed at meanwhile",
     { stack, listed, dimmed, spot, headingLook, restLook, five },
   );
   check(JSON.stringify(await backlog()) === JSON.stringify(five) && (await page.locator(".drag-stack").count()) === 0, "Esc while dragging: nothing moved, the stack gone", await backlog());
@@ -374,6 +374,33 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     JSON.stringify(await side()) === JSON.stringify({ shown: true, tabs: 2, pressed: "true" }) && JSON.stringify(await halves()) === JSON.stringify([["board"], ["new"]]),
     "its column starts shown, split: its project's board above, a new tab below",
     { side: await side(), halves: await halves() },
+  );
+  // A row dragged in the board there goes with the pointer as it is there: the column's fewer columns, its title cut where its
+  // row's is (not the page's columns, its title squeezed).
+  const layoutOf = (selector) =>
+    page.evaluate((sel) => {
+      const r = document.querySelector(sel);
+      const label = r?.querySelector(".task-title > .label");
+      const cells = r ? [...r.children].filter((c) => getComputedStyle(c).display !== "none").map((c) => `${c.className.split(" ")[0]} ${Math.round(c.getBoundingClientRect().width)}`) : [];
+      return r && { columns: getComputedStyle(r).gridTemplateColumns, cells, title: label && Math.round(label.getBoundingClientRect().width) };
+    }, selector);
+  const sideRow = '[data-pane="side"] .side-board .task-row[data-title="Plan the beta"]';
+  const sideWidth = await page.locator('[data-pane="side"] .side-board').evaluate((el) => Math.round(el.getBoundingClientRect().width));
+  const atRest = await layoutOf(sideRow);
+  const grip = await page.locator(`${sideRow} .task-title > .label`).boundingBox();
+  await page.mouse.move(grip.x + 10, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + 10, grip.y + grip.height / 2 + 8, { steps: 3 });
+  await page.mouse.move(grip.x + 10, grip.y + grip.height / 2 + 20, { steps: 6 });
+  await sleep(200);
+  const carried = await layoutOf(".drag-stack-card .task-row");
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await sleep(200);
+  check(
+    sideWidth < 560 && !!atRest && JSON.stringify(carried) === JSON.stringify(atRest) && (await page.locator(".drag-stack").count()) === 0,
+    "a row dragged in the column's board goes as it is there: its columns, its cells, its title's room",
+    { sideWidth, atRest, carried },
   );
   await page.locator('button[aria-label="Side panel"]').click();
   await until(async () => !(await side()).shown);

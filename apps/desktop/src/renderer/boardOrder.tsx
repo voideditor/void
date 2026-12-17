@@ -163,6 +163,8 @@ interface GroupProps<R extends Ordered> {
   folded: boolean;
   order: ReturnType<typeof useBoardOrder>;
   renaming: string | null;
+  /** Its board's element, where a drag's copy goes (over the board's scroll, in the board, so it's laid out as its rows are). */
+  layer: HTMLElement | null;
   /** A row of it (`drag` its handle). */
   row: (row: R, drag?: Drag) => ReactNode;
   onFold: () => void;
@@ -172,7 +174,7 @@ interface GroupProps<R extends Ordered> {
  * A group of the board: its heading, a row as its tasks' are (its caret, which folds it, its state's icon, its name and
  * count); its tasks, dragged into order in it.
  */
-export function Group<R extends Ordered>({ id, label, icon, rows, folded, order, renaming, row, onFold }: GroupProps<R>) {
+export function Group<R extends Ordered>({ id, label, icon, rows, folded, order, renaming, layer, row, onFold }: GroupProps<R>) {
   // What's dragged: the task held; it picked, those picked with it too, folded into it (out of the list till it's let go), so
   // only the rest make way as it goes, and they land together, in their order, where it does.
   const held = rows.find((r) => r.key === order.dragging);
@@ -205,8 +207,9 @@ export function Group<R extends Ordered>({ id, label, icon, rows, folded, order,
               ))}
             </div>
           </SortableContext>
-          {/* Over everything (the board's scroll clips nothing of it): it goes with the pointer, what it's over making way. */}
-          {createPortal(<DragOverlay dropAnimation={null}>{held && <DragRow task={held} count={1 + along.length} row={row} />}</DragOverlay>, document.body)}
+          {/* In its board, over its scroll (which clips nothing of it), so it's laid out as its rows are there (a side column's
+              fewer columns too): it goes with the pointer, what it's over making way. */}
+          {layer && createPortal(<DragOverlay dropAnimation={null}>{held && <DragRow task={held} count={1 + along.length} row={row} />}</DragOverlay>, layer)}
         </DndContext>
       )}
     </section>
@@ -214,7 +217,7 @@ export function Group<R extends Ordered>({ id, label, icon, rows, folded, order,
 }
 
 /**
- * What's dragged, over the board: the task held, as its row is, on a lifted card; picked with
+ * What's dragged, over the board: the task held, as its row is there, on a lifted card; picked with
  * others, how many go in all, a Count where its title's in from. Its box is the held task's own, which where they land is
  * measured by; the card hangs from its top.
  */

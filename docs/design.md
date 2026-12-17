@@ -550,7 +550,8 @@ bottom, the rows touching. In its group, in the order the team dragged them into
 cloud, the same for everyone), those not dragged yet first, newest first by when each was made (one from the Backlog, when
 it was started); a row keeps its place as its task changes (a reply, a question, its status: only its dot, its pull
 requests, its +N −M and its time tell), and a priority doesn't move it either. Dragged by its
-row (5 along first, so a click still opens it), a copy of its row goes along its group with the pointer, lifted over the
+row (5 along first, so a click still opens it), a copy of its row, as the row is there (in its board, over its scroll: a side
+column's fewer columns too), goes along its group with the pointer, lifted over the
 rows it passes (lifted, as Material, Atlassian and NN/g draw a dragged item: its own surface, `--input`, white in light,
 as a menu's; `--shadow-md` for its lift; no outline and no gray, a hover's at rest), while where it'll land its room's kept
 with nothing in it, so only what's dragged shows; nothing under the pointer's pointed at meanwhile (no row's or heading's
@@ -1139,7 +1140,8 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   shown is) and in view as it comes (as little scrolled as brings it in, its group opened if it was folded); and as it
   narrows its columns go, least needed first, keeping what Linear's list
   keeps, its state, title, priority, people and when: See history under 560 wide, then its lines under 480, then under 380
-  who sees it and when it last changed, its title's room (a cell gone, a title's end is past it as past an empty one); no box under it,
+  who sees it and when it last changed, its title's room (a cell gone, a title's end is past it as past an empty one), a row
+  dragged going with the pointer as it is there (those columns, its title cut where its row's is); no box under it,
   the task's own input box being beside it; a row clicked opens its task), a new tab under it; once its branch has changes
   (its lines since it left its base, as its tab counts them), Changes in that new tab's place, as it's shown or as they
   come; from then on, as it's left. That's so however it's first changed, on screen or not (an agent's page opened in it):

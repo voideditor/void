@@ -1,7 +1,7 @@
 import { useQueries } from "@tanstack/react-query";
 import clsx from "clsx";
 import { DropdownMenu } from "radix-ui";
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { taskStatus } from "../shared/kanban";
 import { type AppState, type Project, type RemoteTask, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
@@ -256,7 +256,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions, condensed =
   const incognito = useIncognito(justMeFor ?? undefined);
   const rows = useMemo(() => rowsOf(state, scope.kind, projects, statuses), [state, scope.kind, projects, statuses]);
   const order = useBoardOrder(rows);
-  const { root, shown } = useShown(current, rows, folded, (id) => setFolded((was) => new Set([...was].filter((g) => g !== id))));
+  const { root, board, shown } = useShown(current, rows, folded, (id) => setFolded((was) => new Set([...was].filter((g) => g !== id))));
   const people = peopleOf(state, rows);
   const groups = GROUPS.map(([id, label]) => ({ id, label, rows: rows.filter((r) => r.group === id && (!person || r.person === person)) })).filter((g) => g.rows.length > 0);
   const fold = (id: GroupId | "bots") => () => setFolded((was) => new Set(was.has(id) ? [...was].filter((g) => g !== id) : [...was, id]));
@@ -289,6 +289,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions, condensed =
               folded={folded.has(id)}
               order={order}
               renaming={renaming}
+              layer={board}
               row={(row: Row, drag?: Drag) => (
                 <TaskRow
                   key={row.key}
@@ -329,10 +330,11 @@ const statusesOf = (all: { data?: Statuses | undefined }[]): Statuses => Object.
 
 /**
  * The row of the task a board's beside (a task's side column's, `current`), if it's on it: its group opened if it was folded,
- * and scrolled to as the board comes or the task changes, as little as brings it in view. Its key, to mark it.
+ * and scrolled to as the board comes or the task changes, as little as brings it in view. Its key, to mark it; the board's
+ * element (`board`, once it's there: `root` sets it), where it's scrolled in and where a drag's copy goes.
  */
-function useShown(current: string | null, rows: Row[], folded: ReadonlySet<GroupId | "bots">, unfold: (id: GroupId) => void): { root: RefObject<HTMLDivElement | null>; shown: string | null } {
-  const root = useRef<HTMLDivElement>(null);
+function useShown(current: string | null, rows: Row[], folded: ReadonlySet<GroupId | "bots">, unfold: (id: GroupId) => void): { root: (board: HTMLDivElement | null) => void; board: HTMLDivElement | null; shown: string | null } {
+  const [board, root] = useState<HTMLDivElement | null>(null);
   const row = current ? rows.find((r) => r.kind !== "remote" && r.chat.id === current) : undefined;
   const [seen, setSeen] = useState<string | null>(null);
   if (row && seen !== row.key) {
@@ -341,9 +343,9 @@ function useShown(current: string | null, rows: Row[], folded: ReadonlySet<Group
   }
   const key = row?.key ?? null;
   useLayoutEffect(() => {
-    if (key) root.current?.querySelector(".task-row[data-current]")?.scrollIntoView({ block: "nearest" });
-  }, [key]);
-  return { root, shown: key };
+    if (key) board?.querySelector(".task-row[data-current]")?.scrollIntoView({ block: "nearest" });
+  }, [key, board]);
+  return { root, board, shown: key };
 }
 
 /** Who made its tasks, you first: the filter's faces. */

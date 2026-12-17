@@ -12,7 +12,7 @@ export default function TeamFeatures() {
     <>
       <section className="feature" id="auto-review">
         <h2>Intelligent review</h2>
-        <p className="feature-line">All changes are reviewed locally by capable reviewer bots that live in your project.</p>
+        <p className="feature-line">All changes are checked by reviewer bots that run locally in your project before a push is finalized.</p>
         <div className="showcase-frame">
           <ReviewDemo />
         </div>

@@ -487,7 +487,8 @@ A row's ⋯ (and the other small buttons at its end: a changed file's Edit file,
 hover (and while its menu is open), their space kept while hidden. The last one is as far in from the row's end as from
 the top and bottom of the row's background: (its height − 24) / 2, so 4 in a sidebar row's (32: Projects' + too), 5 in a
 Kanban task's (34), 2 in a changed file's header (28) and 4 in a plugin's (32). An icon alone at a row's end (the team
-switcher's chevron) is placed by the same rule, its middle on the ⋯' column.
+switcher's chevron) is placed by the same rule, its middle on the ⋯' column. Each shows the pointing hand (a project's
+arrow too), as every button on a row that's clicked itself does: its click is its own, not the row's.
 
 ### Avatar — `Avatar`, `.avatar`
 
@@ -521,7 +522,7 @@ its heading's icon (a box as wide as a row button, its center where the heading'
 to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, gray, the void's static; asking you, `--busy` (it
 wins over at work); done since you last looked, `--unread`; none once you've seen it. Never its group's icon: that's its
 heading's alone. Pointed at (or its menu open), its ⋯ is at the row's right end, over its time (its time hidden the
-while; the time gone, as a narrow board drops it, over who made it), its menu from its right edge (Hover buttons): no room
+while), its menu from its right edge (Hover buttons): no room
 of its own. Then its title, where its heading's name is, taking the room, and the room of every cell after it with nothing in it
 (no history, no lines, no priority…), up to the first that shows something: only what shows cuts it short, never an empty
 cell. A task not started (Backlog, Todo) has Run right after its title while it's pointed at (`Play`, 14; its tooltip
@@ -921,12 +922,16 @@ last change, as it's left, and as it closes; no Save button.
   (`NO_PROJECT`, made the first time the app runs, `main/projects.ts` ensureNoProject): its own repository in the app's
   folder, so its tasks get worktrees, agents, files and a terminal as any project's; chats saved in none are its (from
   before it was a project). Its Remove… is off while it has tasks (the app refuses it then too); empty, it's removed as
-  any project is, and a task sent with no project picked brings it back. Under the projects, while one's picked (its board or
-  a page of it shows), Board: a heading as Projects is (a row of its own, its word in a row's words; clicked, the project's
-  board; pressed while that's the page), owning the project's tasks under it as Projects owns the projects: its board,
-  condensed (The side column: the sidebar's Board), as tall as the room left, on the sidebar's own background, no line
-  between; the projects over it then as tall as they are. While that board's the page, its tasks aren't there (the page
-  shows them: not twice). None on All projects. At the bottom, Settings. Plugins is in Settings.
+  any project is, and a task sent with no project picked brings it back. Right after a project's name, its arrow
+  (`ChevronRight` 14 in --muted, 5 from the name's words, a row button's box and hover; pointing down while it's open),
+  which opens it out: its tasks under it, one flat list, all of In progress first, then the rest by their group as the
+  board orders them, the groups it folds (Done, Archived) last; each a sidebar row, its title, before it in a row icon's
+  place (20 with its room, so every title starts at one edge) its dot while it's In progress (Board, a row's dot: none,
+  nothing) or else its group's icon; its ⋯ while it's pointed at (the menu its row has on the board, on a right-click
+  too); clicked, its task's page. Ten at a time, See more (in --muted, where a title starts) for ten more; open with none,
+  No tasks there. The task shown is marked (--selected) in its project's list while that's open, the project's row then
+  not (it is while it's closed), and the list goes as far as it and is scrolled to show it, as it's shown from anywhere.
+  Which projects are open is kept as they're left. At the bottom, Settings. Plugins is in Settings.
 - **A pane**: its bar, then its content inset 16, or a list inset 6 so its words line up with the bar's title.
 - **Nothing in a pane**: `EmptyState`, in its middle.
 - **The board** (`Kanban`): a project's home in the main area, which its row in the sidebar opens, as Linear's is. Its
@@ -1139,8 +1144,8 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   Runs. With none yet, "No runs yet" in its
   middle (Empty). Its project's settings remove it; removed while it shows, its project's board shows.
 - **The side column** (`SidePanel`, `SideTabBar`, `sideTabs.ts`): beside a chat, its tabs in the bar under the title bar
-  (side chats, Browser, Background, Changes, Files, Terminal, PR, CI, a new tab; its project's board is the sidebar's Board,
-  never a tab), + for a new tab (the task tabs' own +: a small icon button,
+  (side chats, Browser, Background, Changes, Files, Terminal, PR, CI, a new tab; no board: a project's tasks are under it in
+  the sidebar), + for a new tab (the task tabs' own +: a small icon button,
   `Plus` 14, looking and pointed at the same), and at its right the button that shows or hides it
   (⌥⌘B). Every tab of a task's (Swarm Manager, each agent, each reviewer) has its own, as every chat outside a task does
   (`sideKey`, the tab's chat), all of it its own: shown or hidden; its tabs and the one in front; its files open, its
@@ -1150,15 +1155,8 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   project (its own, each agent's, a tab made with +, one a box just started) starts with its column shown: a new tab; once
   its branch has changes (its lines since it left its base, as its tab counts them), Changes in that new tab's place (with
   none, after its tabs, behind the one shown, never over what's been opened there: a pull request picked in See history,
-  an agent's terminal), as it's shown or as they come; from then on, as it's left. (A Board tab saved before the board moved to the sidebar goes as
-  it's read.) The sidebar's Board (under the projects, while one's picked: The sidebar): the project's board as its page has
-  it, its groups and rows, no header (its name nor its filter and ⋯), condensed: on the sidebar's background, 8 in from its
-  sides as the sidebar's rows are; the task shown marked (`--selected`, as a row shown is) and in view as it comes (as
-  little scrolled as brings it in, its group opened if it was folded); and as it narrows its columns go, least needed first,
-  keeping what Linear's list keeps, its state, title, priority, people and when, each only once its title would have less
-  than 120 left with it: See history under 504 wide, then its lines under 402, then under 336 who sees it and when it last
-  changed (a cell gone, a title's end is past it as past an empty one); a row dragged going with the pointer as it is there
-  (those columns, its title cut where its row's is); no box under it; a row clicked opens its task. That's so however it's first changed, on screen or not (an agent's page opened in it):
+  an agent's terminal), as it's shown or as they come; from then on, as it's left. (A Board tab saved before goes as it's
+  read.) That's so however it's first changed, on screen or not (an agent's page opened in it):
   a task started from the board's box keeps the board's column only if it had tabs. A chat in no project starts with none. What's opened in a
   column that's a lone new tab (a file, a page, Changes, its side chats) takes that tab's place. A new tab's choices are the
   same from its first frame while its chat's worktree is being made (its project has a folder): one chosen then shows once
@@ -1240,8 +1238,7 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   gone (what its report said, or task_output gave, stays in the chat).
 - **The New tab**: its choices as large list items, 240 wide, 2 apart, all of them at once (nothing folded), together in
   the pane's middle, its groups 12 apart: Side Chat (`MessageSquare`, beside a chat with a worktree) and Background
-  (`Layers`, beside a chat; one open already shows, and the new tab goes); then Board (`LayoutList`, with a project: its
-  board, condensed); then in pairs Changes (with its branch's lines at its right, +N −M, as its task's tabs count them) and
+  (`Layers`, beside a chat; one open already shows, and the new tab goes); then in pairs Changes (with its branch's lines at its right, +N −M, as its task's tabs count them) and
   Files, Terminal and Browser, PR and CI (without a folder, Browser and PR alone). In the middle when there's room, else
   from the top, scrolled (a short half).
 - **A side chat** (Side Chat, from the New tab; `Thread.role` "side", `Thread.sideOf` the chat it's beside): a chat in the column, its

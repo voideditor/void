@@ -558,12 +558,15 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await pickMode("pr");
   }
 
-  // Its column, shown as a task opens: its project's board above, condensed; its changes under it (with none, a new tab).
+  // Its project opened out in the sidebar (its arrow): its tasks under it, this one marked; then closed again.
+  const projectArrow = page.locator('.tree .row-expand[aria-label="Tasks"]').first();
+  if ((await projectArrow.getAttribute("aria-expanded")) !== "true") await projectArrow.click();
+  await page.locator(".project-tasks").waitFor();
+  await sleep(600);
+  await shot("sidebar-tasks");
+  await projectArrow.click();
+  // Its column, shown as a task opens: a new tab (its changes in its place, once it has some); its bottom half shut, and +.
   if ((await page.locator('.panel-toggles button[aria-label="Side panel"][aria-pressed="true"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
-  await page.locator('.side .side-tab[data-side-tab="board"]').waitFor();
-  await sleep(1200);
-  await shot("side-board");
-  // Its bottom half shut (its tabs' ×): the column one again, its board in it; a new tab, +.
   const lowClose = page.locator('.side-tabs[data-place="low"] .side-tab-close');
   while ((await lowClose.count()) > 0) await lowClose.first().click();
   await page.click('.side-tabs button[aria-label="New tab"]');

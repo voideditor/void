@@ -57,10 +57,10 @@
  */
 .icon-button:is(.on, [aria-expanded="true"]),
 .tab:is([data-state="active"], [aria-selected="true"], .selected),
-.list-item.task-row:is([data-selected], [data-current])::before,
+.list-item.task-row[data-selected]::before,
 .list-item:is(.selected, [aria-selected="true"], [data-state="active"]),
 .menu-item:is([data-checked], [data-state="checked"]),
-.sidebar-head:has(:is(.sidebar-head-label, .board-head-label)[aria-pressed="true"])::before,
+.sidebar-head:has(.sidebar-head-label[aria-pressed="true"])::before,
 .row.selected::before,
 .row-button:is(:hover, [aria-expanded="true"]),
 .file-chip:has(.file-chip-open:hover),

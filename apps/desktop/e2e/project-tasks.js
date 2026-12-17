@@ -1,0 +1,180 @@
+// A project's tasks in the sidebar (docs/design.md, The sidebar): its arrow right after its name opens it out; its tasks
+// under it, flat, In progress first (a dot, or none, before each), then the rest by group, the board's folded ones (Done,
+// Archived) last, each its group's icon; ten at a time, See more for ten more; a task's ⋯ while it's pointed at, its board
+// row's menu; clicked, its page, its row marked (the project's not, while it's open); one shown from elsewhere past the
+// ten, the list goes as far as it, scrolled to it; open kept over a restart. The pointing hand over the sidebar's buttons.
+// Driven through the built app, hidden, --mock-ai.
+// Usage: node e2e/project-tasks.js
+const { _electron: electron } = require("playwright-core");
+const { execFileSync } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const APP = path.join(__dirname, "..");
+const ELECTRON = require("electron");
+const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "project-tasks");
+const DATA = path.join(WORK, "data");
+const BIN = path.join(WORK, "bin");
+const REPO = path.join(WORK, "demo");
+const HOME = path.join(WORK, "home");
+
+let failures = 0;
+function check(ok, what, got) {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 800)}`}`);
+  if (!ok) failures++;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+fs.rmSync(WORK, { recursive: true, force: true });
+for (const dir of [path.join(DATA, "threads"), REPO, BIN, HOME]) fs.mkdirSync(dir, { recursive: true });
+const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
+const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString().trim();
+fs.writeFileSync(path.join(REPO, "README.md"), "# Demo\n");
+git(REPO, "init", "-qb", "main");
+git(REPO, "add", ".");
+git(REPO, "commit", "-qm", "init");
+fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
+const at = Date.now() - 3 * 3600_000;
+let n = 0;
+const thread = (title, extra = {}) => {
+  n++;
+  const id = `aaaaaaaa-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const started = { messages: [{ id: `m-${id}`, role: "user", text: `[text 1] ${title}`, createdAt: at }, { id: `r-${id}`, role: "assistant", text: "Done.", createdAt: at + 1 }], finishedAt: at + 1, seenAt: at + 1 };
+  fs.writeFileSync(path.join(DATA, "threads", `${id}.json`), JSON.stringify({ id, projectId: "p-demo", worktreePath: null, worktreeLabel: "", title, createdAt: at - n * 60_000, updatedAt: at - n * 60_000, readAt: at, mode: "legacy", ...started, ...extra }));
+};
+// Three started (In progress), the second done since it was last seen (its blue dot); eight to do; twelve in the backlog;
+// six archived.
+thread("Started one");
+thread("Started two", { finishedAt: at + 5, seenAt: at });
+thread("Started three");
+for (let i = 1; i <= 8; i++) thread(`To do ${i}`, { messages: [], todo: true, unassigned: true });
+for (let i = 1; i <= 12; i++) thread(`Backlog ${i}`, { messages: [], unassigned: true });
+for (let i = 1; i <= 6; i++) thread(`Archived ${i}`, { archivedAt: at + i });
+
+const launch = async () => {
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
+  const page = await app.firstWindow();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1200, 900));
+  await page.waitForSelector(".sidebar");
+  return { app, page };
+};
+
+(async () => {
+  let { app, page } = await launch();
+  const logs = [];
+  page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
+  const until = async (fn, ms = 8000) => {
+    const end = Date.now() + ms;
+    let got;
+    while (Date.now() < end) {
+      got = await fn();
+      if (got) return got;
+      await sleep(100);
+    }
+    return got;
+  };
+  const project = () => page.locator(".tree .group", { has: page.locator('.row-main > .label:text-is("demo")') });
+  const arrow = () => project().locator('button[aria-label="Tasks"]');
+  /** The project's tasks as listed: each its mark (its group's icon, a dot, or none) and title, * on the one marked. */
+  const listed = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll(".project-tasks > .row:not(.see-more)")].map((r) => {
+        const icon = r.querySelector(".row-mark .state-icon")?.dataset.state;
+        const dot = r.querySelector(".row-mark .activity-dot")?.dataset.activity;
+        return `${r.classList.contains("selected") ? "*" : ""}${icon ?? (dot ? `dot:${dot}` : "-")} ${r.querySelector(".label").textContent}`;
+      }),
+    );
+  const seeMore = () => page.locator(".project-tasks .see-more").count();
+
+  // ---- its arrow, right after its name; the pointing hand over the sidebar's buttons
+  await page.locator(".tree .row-main", { hasText: "demo" }).click();
+  await page.locator(".kanban").waitFor();
+  const looks = await project().evaluate((group) => {
+    const row = group.querySelector(":scope > .row");
+    const arrowButton = row.querySelector(".row-expand");
+    return {
+      expanded: arrowButton.getAttribute("aria-expanded"),
+      gap: Math.round(arrowButton.querySelector("svg").getBoundingClientRect().left - row.querySelector(".row-main > .label").getBoundingClientRect().right),
+      arrow: getComputedStyle(arrowButton).cursor,
+      more: getComputedStyle(row.querySelector(".row-buttons button")).cursor,
+      plus: getComputedStyle(document.querySelector('.sidebar-head button[aria-label="New project"]')).cursor,
+    };
+  });
+  check(looks.expanded === "false" && Math.abs(looks.gap - 5) <= 1, "a project's arrow right after its name, 5 from its words, closed", looks);
+  check(looks.arrow === "pointer" && looks.more === "pointer" && looks.plus === "pointer", "the pointing hand over a project's arrow and ⋯, and over Projects' +", looks);
+
+  // ---- opened out: ten of its tasks, In progress first, then to do; See more
+  await arrow().click();
+  await page.locator(".project-tasks").waitFor();
+  const first = await listed();
+  const turned = await arrow().evaluate((b) => getComputedStyle(b.querySelector("svg")).rotate);
+  check(
+    same(first, ["- Started one", "dot:new Started two", "- Started three", "todo To do 1", "todo To do 2", "todo To do 3", "todo To do 4", "todo To do 5", "todo To do 6", "todo To do 7"]) && (await seeMore()) === 1 && turned === "90deg",
+    "opened (its arrow pointing down): ten of its tasks, In progress first (a dot or none), then to do (their icon), and See more",
+    { first, turned },
+  );
+  await page.locator(".project-tasks .see-more").click();
+  const second = await listed();
+  check(second.length === 20 && same(second.slice(10, 12), ["todo To do 8", "backlog Backlog 1"]) && (await seeMore()) === 1, "See more: ten more, the backlog after the rest to do", second.slice(8, 20));
+  await page.locator(".project-tasks .see-more").click();
+  const all = await listed();
+  check(all.length === 29 && all.slice(-6).every((l) => l.startsWith("archived Archived")) && (await seeMore()) === 0, "again: the rest, the archived last, and no See more", all.slice(18));
+
+  // ---- a task's ⋯: there while it's pointed at, its board row's menu
+  const toDo = page.locator(".project-tasks .row", { has: page.locator('.label:text-is("To do 3")') });
+  await toDo.hover();
+  const shown = await toDo.locator(".row-buttons").evaluate((el) => getComputedStyle(el).visibility);
+  await toDo.locator('.row-buttons button[aria-label="More"]').click();
+  const sideMenu = await page.locator(".menu .menu-item > .label").allTextContents();
+  await page.keyboard.press("Escape");
+  await page.locator(".kanban .task-row", { hasText: "To do 3" }).hover();
+  await page.locator('.kanban .task-row[data-title="To do 3"] .row-buttons button[aria-label="More"]').click();
+  const boardMenu = await page.locator(".menu .menu-item > .label").allTextContents();
+  await page.keyboard.press("Escape");
+  check(shown === "visible" && sideMenu.length > 0 && same(sideMenu, boardMenu), "a task's ⋯ while it's pointed at: the menu its row has on the board", { shown, sideMenu, boardMenu });
+
+  // ---- clicked: its page, its row marked, the project's not; closed, the project's
+  await toDo.locator(".row-main").click();
+  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "To do 3");
+  const marked = (await listed()).filter((l) => l.startsWith("*"));
+  const projectMarked = () => project().locator(":scope > .row").evaluate((r) => r.classList.contains("selected"));
+  check(same(marked, ["*todo To do 3"]) && !(await projectMarked()), "clicked: its page, its row marked, the project's not", { marked, project: await projectMarked() });
+  await arrow().click();
+  await page.locator(".project-tasks").waitFor({ state: "detached" });
+  check(await projectMarked(), "closed: the project's row marked");
+
+  // ---- one shown from elsewhere, past the ten: the list goes as far as it, scrolled to it, marked
+  await arrow().click();
+  await page.locator(".tree .row-main", { hasText: "demo" }).click();
+  await page.locator(".kanban").waitFor();
+  check(same(await listed().then((l) => l.length), 10), "opened again: ten, as at first");
+  await page.locator('.kanban .task-row[data-title="Backlog 9"]').click();
+  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Backlog 9");
+  const deep = await until(async () => {
+    const got = await page.evaluate(() => {
+      const row = document.querySelector(".project-tasks .row.selected");
+      const tree = document.querySelector(".tree").getBoundingClientRect();
+      const box = row?.getBoundingClientRect();
+      return { rows: document.querySelectorAll(".project-tasks > .row:not(.see-more)").length, marked: row?.querySelector(".label").textContent ?? null, inView: !!box && box.top >= tree.top && box.bottom <= tree.bottom };
+    });
+    return got.marked && got.inView ? got : null;
+  }, 3000);
+  check(!!deep && deep.rows === 20 && deep.marked === "Backlog 9", "a task past the ten, opened from the board: the list as far as it (twenty), it marked and scrolled into view", deep);
+
+  // ---- kept as it's left, over a restart
+  await app.close();
+  ({ app, page } = await launch());
+  await page.locator(".project-tasks").waitFor({ timeout: 5000 }).catch(() => {});
+  check((await page.locator(".project-tasks").count()) === 1 && (await arrow().getAttribute("aria-expanded")) === "true", "opened, it stays open over a restart");
+
+  check(logs.length === 0, "no page errors", logs);
+  await app.close();
+  console.log(failures ? `\n${failures} failed` : "\nall passed");
+  process.exit(failures ? 1 : 0);
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

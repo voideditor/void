@@ -1,7 +1,7 @@
 import { useQueries } from "@tanstack/react-query";
 import clsx from "clsx";
 import { DropdownMenu } from "radix-ui";
-import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { taskStatus } from "../shared/kanban";
 import { type AppState, type Project, type RemoteTask, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
@@ -30,7 +30,7 @@ import { report } from "./ui/ErrorPopups";
 
 export type Scope = { kind: "project"; project: Project } | { kind: "all" };
 
-type Statuses = Record<string, WorktreeStatus>;
+export type Statuses = Record<string, WorktreeStatus>;
 
 const isChats = (chats: Thread[]): chats is [Thread, ...Thread[]] => chats.length > 0;
 
@@ -78,7 +78,7 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses) {
   });
 }
 
-function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[], statuses: Statuses): Row[] {
+export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[], statuses: Statuses): Row[] {
   const me = state.cloud.me?.name ?? null;
   const placeOf = (projectId: string | null) => (scope === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
   // When each recurring task's asked again: its row has it, as long as it repeats.
@@ -142,11 +142,11 @@ export function TaskFacts({ state, task }: { state: AppState; task: Thread }) {
   );
 }
 
-type BoardActions = Pick<ShellActions, "openChat" | "viewChat" | "openBesideChat" | "openRemote" | "openBot" | "openSettings" | "openProjectSettings" | "mergeBranches" | "archiveWorktree" | "deleteWorktree" | "remove" | "askWithSkill">;
+export type BoardActions = Pick<ShellActions, "openChat" | "viewChat" | "openBesideChat" | "openRemote" | "openBot" | "openSettings" | "openProjectSettings" | "mergeBranches" | "archiveWorktree" | "deleteWorktree" | "remove" | "askWithSkill">;
 
 type LocalRow = Extract<Row, { kind: "local" }>;
 
-interface MenuContext {
+export interface MenuContext {
   projects: Project[];
   statuses: Statuses;
   actions: BoardActions;
@@ -189,6 +189,16 @@ function linesOfRow(row: Row, { projects, statuses }: MenuContext): ReactNode {
   return <LineCounts lines={agents.added + agents.removed > own.added + own.removed ? agents : own} />;
 }
 
+/**
+ * A task's row clicked, on a board or in the sidebar: its page; a teammate's, theirs to read. An archived one's shown only to
+ * read, as it is: its page's Restore (or Reopen) brings it back.
+ */
+export function openRow(row: Row, actions: Pick<BoardActions, "openChat" | "viewChat" | "openRemote">) {
+  if (row.kind === "remote") actions.openRemote(row.task.id);
+  else if (row.group === "archived") actions.viewChat(row.chat.id);
+  else actions.openChat(row.chat.id);
+}
+
 /** One of a task's pull requests: beside its chat (its page opened); a teammate's, on GitHub. */
 function openPr(row: Row, url: string, actions: BoardActions) {
   if (row.kind === "remote") return void api.openExternal(url).catch(report);
@@ -220,7 +230,7 @@ function movesOf({ chat, worktreePath, group }: LocalRow, { projects, actions }:
   return { archive: loose ? () => editThread(chat.id, () => api.archiveThread(chat.id, true), (t) => ({ ...t, archivedAt: Date.now() })) : null, restore: null };
 }
 
-function menuOf(row: Row, context: MenuContext): MenuEntry[] | null {
+export function menuOf(row: Row, context: MenuContext): MenuEntry[] | null {
   if (row.kind === "remote") return null;
   // The same Status on every task's menu: any to any.
   const status: MenuEntry = { label: "Status", submenu: statusMenu(row, movesOf(row, context)) };
@@ -238,11 +248,9 @@ function menuOf(row: Row, context: MenuContext): MenuEntry[] | null {
 /**
  * A board, as Linear's: its name; its filters and ⋯ (its settings, and Just me, which keeps the next task sent from it off
  * the team: `justMeFor`, whose it is); its tasks in groups, in the order they were dragged into (those not dragged yet first,
- * newest first), those shared from elsewhere too (to read); then the box that makes another. `condensed`, in a task's side
- * column: only its tasks, closer in, its columns going as it narrows (ui.css), no header (the task's bar says where it is), no
- * box; the task it's beside (`current`) marked, in view as it comes (its group opened, if it was folded).
+ * newest first), those shared from elsewhere too (to read); then the box that makes another.
  */
-export function Kanban({ state, scope, justMeFor, composer, actions, condensed = false, current = null }: { state: AppState; scope: Scope; justMeFor: string | null; composer: ReactNode; actions: BoardActions; condensed?: boolean; current?: string | null }) {
+export function Kanban({ state, scope, justMeFor, composer, actions }: { state: AppState; scope: Scope; justMeFor: string | null; composer: ReactNode; actions: BoardActions }) {
   const project = scope.kind === "project" ? scope.project : null;
   const projects = useMemo(() => (scope.kind === "all" ? state.projects : [project].filter((p) => p !== null)), [scope.kind, project, state.projects]);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -257,7 +265,8 @@ export function Kanban({ state, scope, justMeFor, composer, actions, condensed =
   const incognito = useIncognito(justMeFor ?? undefined);
   const rows = useMemo(() => rowsOf(state, scope.kind, projects, statuses), [state, scope.kind, projects, statuses]);
   const order = useBoardOrder(rows);
-  const { root, board, shown } = useShown(current, rows, folded, (id) => setFolded((was) => new Set([...was].filter((g) => g !== id))));
+  // Where a dragged row's copy goes: the board's own element, so it's laid out as its rows are.
+  const [board, root] = useState<HTMLDivElement | null>(null);
   const people = peopleOf(state, rows);
   const groups = GROUPS.map(([id, label]) => ({ id, label, rows: rows.filter((r) => r.group === id && (!person || r.person === person)) })).filter((g) => g.rows.length > 0);
   const fold = (id: GroupId | "bots") => () => setFolded((was) => new Set(was.has(id) ? [...was].filter((g) => g !== id) : [...was, id]));
@@ -275,8 +284,8 @@ export function Kanban({ state, scope, justMeFor, composer, actions, condensed =
     />
   );
   return (
-    <div ref={root} className={clsx({ kanban: !condensed, "side-board": condensed, incognito })}>
-      {!condensed && <BoardBar scope={scope} justMeFor={justMeFor} incognito={incognito} person={person} people={people} onFilter={(next) => setFilters((all) => ({ ...all, [scopeKey]: next }))} actions={actions} />}
+    <div ref={root} className={clsx("kanban", incognito && "incognito")}>
+      <BoardBar scope={scope} justMeFor={justMeFor} incognito={incognito} person={person} people={people} onFilter={(next) => setFilters((all) => ({ ...all, [scopeKey]: next }))} actions={actions} />
       <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()}>
         <div className="kanban-tasks">
           {groups.length === 0 && (rows.length > 0 ? <p className="empty kanban-empty">No tasks match</p> : <EmptyState>Send a task to get started</EmptyState>)}
@@ -298,7 +307,6 @@ export function Kanban({ state, scope, justMeFor, composer, actions, condensed =
                   menu={menuOf(row, context)}
                   renaming={renaming === row.key}
                   selected={order.selected.has(row.key)}
-                  current={row.key === shown}
                   {...(drag && { drag })}
                   onRenamed={(title) => {
                     setRenaming(null);
@@ -306,10 +314,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions, condensed =
                   }}
                   onOpen={(e) => {
                     if (e && order.pick(inGroup, row.key, e)) return;
-                    if (row.kind === "remote") actions.openRemote(row.task.id);
-                    // An archived one's shown only to read, as it is: its page's Restore (or Reopen) brings it back.
-                    else if (row.group === "archived") actions.viewChat(row.chat.id);
-                    else actions.openChat(row.chat.id);
+                    openRow(row, actions);
                   }}
                   onOpenPr={(url) => openPr(row, url, actions)}
                   onOpenChanges={() => openChanges(row, actions)}
@@ -328,26 +333,6 @@ export function Kanban({ state, scope, justMeFor, composer, actions, condensed =
 }
 
 const statusesOf = (all: { data?: Statuses | undefined }[]): Statuses => Object.fromEntries(all.flatMap((q) => Object.entries(q.data ?? {})));
-
-/**
- * The row of the task a board's beside (a task's side column's, `current`), if it's on it: its group opened if it was folded,
- * and scrolled to as the board comes or the task changes, as little as brings it in view. Its key, to mark it; the board's
- * element (`board`, once it's there: `root` sets it), where it's scrolled in and where a drag's copy goes.
- */
-function useShown(current: string | null, rows: Row[], folded: ReadonlySet<GroupId | "bots">, unfold: (id: GroupId) => void): { root: (board: HTMLDivElement | null) => void; board: HTMLDivElement | null; shown: string | null } {
-  const [board, root] = useState<HTMLDivElement | null>(null);
-  const row = current ? rows.find((r) => r.kind !== "remote" && r.chat.id === current) : undefined;
-  const [seen, setSeen] = useState<string | null>(null);
-  if (row && seen !== row.key) {
-    setSeen(row.key);
-    if (folded.has(row.group)) unfold(row.group);
-  }
-  const key = row?.key ?? null;
-  useLayoutEffect(() => {
-    if (key) board?.querySelector(".task-row[data-current]")?.scrollIntoView({ block: "nearest" });
-  }, [key, board]);
-  return { root, board, shown: key };
-}
 
 /** Who made its tasks, you first: the filter's faces. */
 function peopleOf(state: AppState, rows: Row[]): string[] {

@@ -37,7 +37,7 @@ import { EmptyState } from "./ui/EmptyState";
 import { Keys } from "./ui/Keys";
 import { NameIn } from "./ui/NameIn";
 import "./panels.css";
-import { pastMerge, seenBeside, useSeen } from "./seen";
+import { pastMerge, useSeen } from "./seen";
 import { restoreOf } from "./boardStatus";
 import { useChangesFirst } from "./changesFirst";
 
@@ -103,7 +103,7 @@ function Shell({ state }: { state: AppState }) {
     <>
       <Group orientation="horizontal" className={clsx("app", incognito && "incognito")} defaultLayout={sidebarLayout.defaultLayout} onLayoutChanged={sidebarLayout.onLayoutChanged}>
         <Panel id="sidebar" defaultSize="264px" minSize="200px" maxSize="480px" groupResizeBehavior="preserve-pixel-size">
-          <Sidebar state={state} shown={shell.here} board={shell.board?.kind === "project" ? null : <SideBoard shell={shell} actions={actions} />} boardShown={shell.board?.kind === "project"} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming} actions={actions} />
+          <Sidebar state={state} shown={shell.here} thread={shell.thread ?? null} current={view.kind === "remote" ? view.taskId : (shell.taskRoot?.id ?? null)} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming} actions={actions} />
         </Panel>
         <Separator className="split-handle" />
         <Panel id="main" minSize="400px">
@@ -304,18 +304,6 @@ function ChatPage({ shell, actions, suggestion, sideActions, kept, sideKept, cha
       </Group>
     </OpenAttachment.Provider>
   );
-}
-
-/**
- * The sidebar's Board (docs/design.md, The sidebar): the project picked's board as its page has it (its groups and rows, the
- * task shown marked), condensed, with no box: its tasks under the Board heading, as the projects are under Projects.
- */
-function SideBoard({ shell, actions }: { shell: ShellModel; actions: ShellActions }) {
-  const project = shell.here?.kind === "project" ? shell.here.project : undefined;
-  // The task it's beside is seen (it's being looked at): its row never blue for the frames till that's saved.
-  const boards = useMemo(() => seenBeside(boardState(shell.state), shell.thread), [shell.state, shell.thread]);
-  const scope = useMemo((): Scope | null => (project ? { kind: "project", project } : null), [project]);
-  return scope && <Kanban state={boards} scope={scope} justMeFor={shell.justMeFor} actions={actions} composer={null} condensed current={shell.thread?.id ?? null} />;
 }
 
 function SideColumn({ shell, toggles, actions, kept }: { shell: ShellModel; toggles: ReactNode; actions: SideActions; kept: ReturnType<typeof useKeptChats> }) {

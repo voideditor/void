@@ -368,35 +368,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await until(async () => (await side()).shown, 3000);
   check(
     JSON.stringify(await side()) === JSON.stringify({ shown: true, tabs: 1, pressed: "true" }) && JSON.stringify(await halves()) === JSON.stringify([["new"]]),
-    "its column starts shown: a new tab (its board is the sidebar's)",
+    "its column starts shown: a new tab",
     { side: await side(), halves: await halves() },
-  );
-  // A row dragged in the sidebar's board goes with the pointer as it is there: its fewer columns, its title cut where its
-  // row's is (not the page's columns, its title squeezed).
-  const layoutOf = (selector) =>
-    page.evaluate((sel) => {
-      const r = document.querySelector(sel);
-      const label = r?.querySelector(".task-title > .label");
-      const cells = r ? [...r.children].filter((c) => getComputedStyle(c).display !== "none").map((c) => `${c.className.split(" ")[0]} ${Math.round(c.getBoundingClientRect().width)}`) : [];
-      return r && { columns: getComputedStyle(r).gridTemplateColumns, cells, title: label && Math.round(label.getBoundingClientRect().width) };
-    }, selector);
-  const sideRow = '.sidebar .side-board .task-row[data-title="Plan the beta"]';
-  const sideWidth = await page.locator(".sidebar .side-board").evaluate((el) => Math.round(el.getBoundingClientRect().width));
-  const atRest = await layoutOf(sideRow);
-  const grip = await page.locator(`${sideRow} .task-title > .label`).boundingBox();
-  await page.mouse.move(grip.x + 10, grip.y + grip.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(grip.x + 10, grip.y + grip.height / 2 + 8, { steps: 3 });
-  await page.mouse.move(grip.x + 10, grip.y + grip.height / 2 + 20, { steps: 6 });
-  await sleep(200);
-  const carried = await layoutOf(".drag-stack-card .task-row");
-  await page.keyboard.press("Escape");
-  await page.mouse.up();
-  await sleep(200);
-  check(
-    sideWidth < 560 && !!atRest && JSON.stringify(carried) === JSON.stringify(atRest) && (await page.locator(".drag-stack").count()) === 0,
-    "a row dragged in the sidebar's board goes as it is there: its columns, its cells, its title's room",
-    { sideWidth, atRest, carried },
   );
   await page.locator('button[aria-label="Side panel"]').click();
   await until(async () => !(await side()).shown);

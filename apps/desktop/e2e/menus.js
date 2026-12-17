@@ -171,6 +171,54 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     "Priority first, on its own; Open in and Copy worktree name; Rename; Archive in Delete's section, just above it",
     sections,
   );
+  // Its entries light as the pointer reaches them, however fast: none kept dark for an open submenu but by a pointer heading
+  // across to it (docs/design.md, Menus). Stopped on the entry above one whose submenu's open, it lights in a moment; down the
+  // menu past one, the next lights as it's passed; heading across to Priority's submenu, the entry crossed stays dark, it open.
+  const entryAt = async (label) => {
+    const b = await menu.first().locator(":scope > .menu-item", { has: page.locator(`.label:text-is("${label}")`) }).boundingBox();
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+  /** From now, which entries light and when (ms from now). */
+  const watchLit = () =>
+    page.evaluate(() => {
+      window.__litWatch?.disconnect();
+      window.__lit = [];
+      window.__litWatch = new MutationObserver((muts) => {
+        for (const m of muts) if (m.target.hasAttribute?.("data-highlighted")) window.__lit.push([performance.now(), m.target.querySelector(":scope > .label")?.textContent]);
+      });
+      window.__litWatch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-highlighted"] });
+      return performance.now();
+    });
+  const litSince = (t0) => page.evaluate((t) => window.__lit.map(([at, label]) => ({ ms: Math.round(at - t), label })), t0);
+  const menus = () => page.getByRole("menu").count();
+  const [priority, status, openIn, rename] = [await entryAt("Priority"), await entryAt("Status"), await entryAt("Open in"), await entryAt("Rename")];
+  await page.mouse.move(status.x, status.y);
+  await page.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 2);
+  let t0 = await watchLit();
+  await page.mouse.move(priority.x, priority.y, { steps: 3 });
+  await page.waitForFunction(() => document.querySelector('[role="menuitem"][data-highlighted] > .label')?.textContent === "Priority", null, { timeout: 2000 }).catch(() => {});
+  const stopped = (await litSince(t0)).find((l) => l.label === "Priority");
+  check(!!stopped && stopped.ms <= 200, "up from Status, its submenu open, to Priority, and stopped: Priority lights at once (not 300ms on)", { stopped, lit: await litSince(t0) });
+  await page.mouse.move(openIn.x, openIn.y, { steps: 4 });
+  await page.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 2);
+  t0 = await watchLit();
+  await page.mouse.move(rename.x, rename.y, { steps: 6 });
+  await sleep(150);
+  const passed = (await litSince(t0)).map((l) => l.label);
+  check(passed.includes("Copy worktree name") && passed.at(-1) === "Rename", "down from Open in, its submenu open, to Rename: the entry passed lights as it's passed", passed);
+  await page.mouse.move(priority.x, priority.y, { steps: 4 });
+  await page.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 2 && document.querySelectorAll('[role="menu"]')[1].textContent.includes("No priority"));
+  const sub = await page.getByRole("menu").nth(1).boundingBox();
+  const right = sub.x > priority.x;
+  const into = { x: right ? sub.x + 24 : sub.x + sub.width - 24, y: priority.y + 40 };
+  t0 = await watchLit();
+  await page.mouse.move(into.x, into.y, { steps: 10 });
+  await sleep(150);
+  const across = (await litSince(t0)).map((l) => l.label);
+  const still = await page.getByRole("menu").nth(1).textContent().catch(() => "");
+  check(!across.includes("Status") && (await menus()) === 2 && still.includes("No priority"), "heading across to Priority's submenu over Status: Status stays dark, the submenu open, the pointer in it", { across, still });
+  await page.mouse.move(rename.x, rename.y, { steps: 4 });
+  await page.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 1);
   await page.mouse.move(700, 400);
   await sleep(200);
   // Its hover look is its background, 1 in from its top and bottom (its ::before), as when it's pointed at.

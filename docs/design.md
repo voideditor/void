@@ -453,10 +453,11 @@ nothing, and its board's filters count it as only yours.
 Words in `--text` (an icon by them `--muted`), as a row's are, shown or not, pointed at or not: nothing darkens or gets
 bolder. As rows have it, `--hover` behind one pointed at and `--selected` behind the one shown (`--radius-sm`, 28 tall in
 a bar, 24 in a pane's `.tab-bar`), no line under it; dragged, on `--bg`. Tabs are 2 apart, the first 2 in from the
-bar's left; more than fit scroll sideways in their bar (the page never scrolls for them), their scrollbar VS Code's (the
-list's own hidden): a thumb 3 high, `--scrollbar`, floating over the bar's bottom edge, taking no room, fading in quickly
-as they're pointed at or scrolled, and out as soon as the pointer leaves them (scrolled while not pointed at, a moment
-after); a wheel turned up or down scrolls them sideways. The tab shown is kept in sight, whole (its × and its lines too),
+bar's left (a side column's, 4); more than fit scroll sideways in their bar (the page never scrolls for them), out to
+its edges: scrolled, they run right to the bar's edge (or to the buttons after them), never cut off short of it over a
+strip of the bar, the insets inside what scrolls. Their scrollbar VS Code's (the list's own hidden): a thumb 3 high,
+`--scrollbar`, floating over the bar's bottom edge, taking no room, fading in quickly as they're pointed at or scrolled,
+and out as soon as the pointer leaves them (scrolled while not pointed at, a moment after); a wheel turned up or down scrolls them sideways. The tab shown is kept in sight, whole (its × and its lines too),
 with a generous 64 of what's before it and 32 of what's after (the + after the last) in sight with it: picked, or as the
 bar narrows (the column beside the chat opening as it's clicked), it's scrolled no further than that needs, at once, only
 its bar scrolling. The tabs' bar is as wide as its tabs and their +, no wider (narrowing, as more than fit, to scroll). Its ×
@@ -683,7 +684,7 @@ Radix's menus, selects and context menus, and cmdk's lists: on `--input`, outlin
 `--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too), as Keys draws it. Every menu, select and list
 alike: the item pointed at (or come to by the keys) on `--hover`; the one picked, or on, on `--selected`, darker, never
 a check; and as wide as what's in it, never narrowed to what opened it; taller than the room there is (Radix's available
-height), it scrolls inside its border, never past the window's edge. A submenu opens the moment its entry's pointed at, and the entry pointed at is the one lit, always: moving on, the next lights at once (only a pointer heading for an open submenu, inside the triangle from where it left its entry to the submenu's near edge, leaves the entries it crosses dark, 300ms at most, so it gets there; one stopped on an entry then lights it as that's over, with no move needed). One from a button lines up with the button's edge
+height), it scrolls inside its border, never past the window's edge. A submenu opens the moment its entry's pointed at, and the entry pointed at is the one lit, always: moving on, the next lights at once (only a pointer heading for an open submenu, its line of travel meeting the submenu's near edge, as Amazon's menus judge it, leaves the entries it crosses dark, 300ms at most, so it gets there; one moving down or up the menu never is, however near the submenu it passes; stopped on an entry, 60ms without a move, it lights it). One from a button lines up with the button's edge
 on the side of what it's in the button is at: at its right (a sidebar row's ⋯, a task row's priority and See history,
 Projects' +, the board's ⋯ and filter, a task's title bar's priority, the task box's model, permissions, schedule and what
 it makes, a task row's ⋯), the button's right edge, the menu opening leftward; at its left (the team

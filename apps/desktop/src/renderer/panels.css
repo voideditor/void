@@ -5,7 +5,9 @@
 /*
  * 2 in from the bar's left, as its tabs are from its top and bottom (no Back before them: the title bar's crumbs go back). As
  * wide as its tabs and their +, no wider, so what follows them (Create PR) is right after them, the bar's own room (moving
- * the window) after that; more tabs than fit, it narrows and they scroll.
+ * the window) after that; more tabs than fit, it narrows and they scroll. Its list runs out to the bar's edges (or to what
+ * follows it), the bar's insets inside it: scrolled, its tabs go right to them, never cut off short of them over a strip of
+ * the bar.
  */
 .main-tabs {
   position: relative;
@@ -13,8 +15,12 @@
   flex: 0 1 auto;
   align-self: stretch;
   min-width: 0;
-  margin-left: -6px;
+  margin: 0 -8px;
   -webkit-app-region: no-drag;
+}
+
+.main-tabs:last-child {
+  margin-right: -6px;
 }
 
 /*
@@ -34,6 +40,11 @@
 .main-tab-list {
   flex: 1;
   align-items: center;
+  padding: 0 8px 0 2px;
+}
+
+.main-tabs:last-child > .main-tab-list {
+  padding-right: 6px;
 }
 
 .side-tab-list {
@@ -135,12 +146,19 @@
   opacity: 0;
 }
 
-/* The column beside the chat's tabs: they move the window, as the chat's header does, but for its tabs and buttons. */
+/*
+ * The column beside the chat's tabs: they move the window, as the chat's header does, but for its tabs and buttons. Its
+ * tabs 4 in from its left, inside their list: scrolled, they go right to the column's edge.
+ */
 .side-tabs {
   position: relative;
   align-self: stretch;
   gap: 2px;
   min-width: 0;
+  padding-left: 0;
+}
+
+.side-tabs > .side-tab-list {
   padding-left: 4px;
 }
 

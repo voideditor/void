@@ -320,6 +320,11 @@ svg {
   margin: 0 3px;
 }
 
+/* An open task of the project picked, under its row (Sidebar): its title 16 further in than the project's name. */
+.row.sidebar-task > .row-main {
+  padding-left: 24px;
+}
+
 .agent-icon {
   display: inline-flex;
   flex: none;
@@ -790,7 +795,8 @@ svg {
 }
 
 /*
- * What's dragged, over the board (a drag's copy, with the pointer): the task held, as its row is (not picked out, nothing
+ * What's dragged, over the board (a drag's copy, with the pointer, in the board's element: laid out as its rows are there, the
+ * board panel's fewer columns too): the task held, as its row is (not picked out, nothing
  * pointed at), on a lifted card (a raised surface, as a menu's: --input, --shadow-md, no outline); picked with others, how many go in all, a Count where
  * its title's in from (as a heading's caret is, its row's middle). Its own box is the held task's, which is what's measured
  * for where they land; the card hangs from its top, over what's under it.

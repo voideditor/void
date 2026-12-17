@@ -551,7 +551,12 @@ const byId = (id) => saved().find((t) => t.id === id);
   await until(() => name.evaluate((el) => el === document.activeElement));
   const nameLook = await name.evaluate((el) => ({ border: getComputedStyle(el).borderTopWidth, background: getComputedStyle(el).backgroundColor, picked: el.selectionStart === 0 && el.selectionEnd === el.value.length }));
   await page.keyboard.press("Escape");
-  await page.locator(".tree .row-main", { hasText: "site" }).dblclick();
+  // Picked first: picking a project shows its tasks under it and hides the last one's, moving the rows under that (a try:
+  // docs/design.md), which a double-click's second press would miss.
+  const siteRow = page.locator(".tree .row:not(.sidebar-task) .row-main", { has: page.locator('.label:text-is("site")') });
+  await siteRow.click();
+  await page.locator(".kanban .board-title", { hasText: "site" }).waitFor();
+  await siteRow.dblclick();
   const rowName = page.locator(".tree .row-input");
   await rowName.waitFor();
   await until(() => rowName.evaluate((el) => el === document.activeElement));
@@ -665,8 +670,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   // ---- A task's page
   await openTask();
   const title = await page.evaluate(() => [...document.querySelector(".page-title").children].map((el) => (el.matches(".crumb") ? `crumb:${el.textContent}` : el.matches(".crumb-sep") ? "›" : el.className)));
-  const backFirst = await page.evaluate(() => document.querySelector(".main-header")?.firstElementChild?.getAttribute("aria-label") ?? null);
-  check(same(title, ["crumb:demo", "›", "bar-title", "task-facts"]) && backFirst === "Back to demo", "19. A task's title: its project › its title, then its facts; Back first in the bar under it", { title, backFirst });
+  const backs = await page.locator(".main-header .bar-back").count();
+  check(same(title, ["crumb:demo", "›", "bar-title", "task-facts"]) && backs === 0, "19. A task's title: its project › its title, then its facts; no Back in the bar under it (its crumbs go back)", { title, backs });
   // Its facts at its title bar's right, as its row on the board has them: its priority (its menu changes it), who made it; no status.
   const facts = await page.evaluate(() => {
     const bar = document.querySelector(".page-title").getBoundingClientRect();
@@ -687,8 +692,16 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".page-title .crumb").hover();
   const crumbHover = (await style(".page-title .crumb", "backgroundColor")).backgroundColor;
   check(crumb.fontSize === sizes.title.fontSize && crumb.borderTopLeftRadius !== "0px" && crumbHover !== "rgba(0, 0, 0, 0)", "20. Its project's name as big as on its board, a rounded background pointed at (Linear's breadcrumb)", { crumb, crumbHover });
-  const inTask = { crumb: (await page.locator(".page-title .crumb").textContent())?.trim() ?? null, selected: await page.locator(".tree .row.selected .label").allTextContents() };
-  check(!!inTask.crumb && same(inTask.selected, [inTask.crumb]), "21. In a task, its project's row picked out in the sidebar (the one its title says)", inTask);
+  const inTask = await page.evaluate(() => {
+    const picked = document.querySelector(".tree .row.selected");
+    return {
+      crumb: document.querySelector(".page-title .crumb")?.textContent?.trim() ?? null,
+      title: document.querySelector(".page-title .bar-title")?.textContent ?? null,
+      selected: [...document.querySelectorAll(".tree .row.selected .label")].map((l) => l.textContent),
+      under: picked?.closest(".group")?.querySelector(".row:not(.sidebar-task) .label")?.textContent ?? null,
+    };
+  });
+  check(!!inTask.crumb && same(inTask.selected, [inTask.title]) && inTask.under === inTask.crumb, "21. In a task, its row picked out in the sidebar, under its project (the one its title says)", inTask);
   const hidden = await page.evaluate((id) => window.api.getState().then((s) => !s.threads.some((t) => t.id === id)), REVIEWER.id);
   check(same(await tabs(), ["Swarm Manager", "Agent 1"]) && hidden && !!byId(REVIEWER.id), "22. Spec Manager is the Swarm Manager; its agents as tabs (a reviewer agent's chat from before: no tab, nor among the app's chats, kept on disk)", { tabs: await tabs(), hidden });
   check(!/Spec Manager|\bTests\b/.test(await page.locator(".main-header").innerText()), "23. No Tests tab");

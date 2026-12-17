@@ -121,14 +121,14 @@ export function KeptSideChats({ shell, actions, kept }: { shell: Shell; actions:
       <KeptChats boxes={kept.boxes} kept={kept.kept}>
         {(id) => {
           const chat = shell.state.threads.find((t) => t.id === id);
-          return chat && <SideChat chat={chat} state={shell.state} onBack={shell.goBack} actions={actions} />;
+          return chat && <SideChat chat={chat} state={shell.state} actions={actions} />;
         }}
       </KeptChats>
     </OpenAttachment.Provider>
   );
 }
 
-function SideChat({ chat, state, onBack, actions }: { chat: Thread; state: AppState; onBack: () => void; actions: ShellActions }) {
+function SideChat({ chat, state, actions }: { chat: Thread; state: AppState; actions: ShellActions }) {
   // The same array while they're the same: its messages don't draw again for each change elsewhere.
   const requests = useMemo(() => {
     const mine = state.requests.filter((r) => r.threadId === chat.id);
@@ -152,7 +152,6 @@ function SideChat({ chat, state, onBack, actions }: { chat: Thread; state: AppSt
       onSendSpec={(text, files) => updateState(() => api.sendSpec(chat.id, text, files))}
       onModelChange={(model) => editThread(chat.id, () => api.setThreadModel(chat.id, model), (t) => ({ ...t, model }))}
       onOpenSettings={actions.openApiKeys}
-      onBack={onBack}
       suggestion={null}
       autoFocus={false}
     />

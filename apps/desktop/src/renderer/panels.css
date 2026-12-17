@@ -3,7 +3,7 @@
 }
 
 /*
- * 2 in from the bar's left, as its tabs are from its top and bottom (Back, when it's there, the same: ui.css .bar-back). As
+ * 2 in from the bar's left, as its tabs are from its top and bottom (no Back before them: the title bar's crumbs go back). As
  * wide as its tabs and their +, no wider, so what follows them (Create PR) is right after them, the bar's own room (moving
  * the window) after that; more tabs than fit, it narrows and they scroll.
  */
@@ -81,14 +81,13 @@
   cursor: pointer;
 }
 
-.main-tab:has(+ :is(.main-tab-close, .main-tab-end)),
-.side-tab-main:has(+ .side-tab-close) {
+.main-tab:has(+ .main-tab-end) {
   padding-right: 6px;
 }
 
 /*
- * A tab's end (TabItem): one slot, the ×'s (18 and a little: 24), whatever's in it: a tab's as wide with its lines as with
- * its × alone. A tab with a branch has its lines there once it has some, side by side on one line, added (--added, +) then
+ * A tab's end (TabItem), while it has lines to show: one slot, the ×'s (18 and a little: 24), its × over them while it's
+ * pointed at (with none, no slot: its × over the tab's end, below). A tab with a branch has its lines there once it has some, side by side on one line, added (--added, +) then
  * removed (--removed, −), 1.5 apart, no zero said (+4 alone, −3 alone), each two figures at most after its sign (7, 42, .3k,
  * 12k), --text-2xs, digits tabular, in the middle of a room from 2 past the slot's right (3 in from the tab's edge) into
  * its words' padding but never nearer them than 4 (28 in all), all of it theirs, one alone too: in the font's own width while
@@ -164,7 +163,7 @@
   min-width: 0;
 }
 
-/* Shown only while its tab's pointed at (or has the focus), its room kept meanwhile, so nothing moves; pointed at, --selected behind it (ui.css). */
+/* Shown only while its tab's pointed at (or has the focus), over its end (below), so nothing moves; pointed at, --selected behind it (ui.css). */
 .side-tab-close,
 .main-tab-close {
   display: grid;
@@ -176,6 +175,25 @@
   border-radius: var(--radius-xs);
   color: var(--muted);
   cursor: pointer;
+}
+
+/*
+ * A tab's ×, over its end (a main tab with lines, over them in its end's slot): no room kept for it, so a tab's as wide as its
+ * words (no empty room at its end, picked out or not), and nothing moves as the × comes and goes; while it shows, what
+ * it's over fades out under it.
+ */
+.main-tab-item > .main-tab-close,
+.side-tab > .side-tab-close {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  margin-right: 0;
+  translate: 0 -50%;
+}
+
+.main-tab-item:has(> .main-tab-close):is(:hover, :has(:focus-visible)) > .main-tab,
+.side-tab:is(:hover, :has(:focus-visible)) > .side-tab-main {
+  mask-image: linear-gradient(to left, transparent 20px, #000 28px);
 }
 
 /* + after the column's tabs: the task tabs' own (a small icon button, Plus 14), looking and pointed at the same. */

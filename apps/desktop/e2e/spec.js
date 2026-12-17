@@ -226,14 +226,13 @@ const status = (id, state) => ["item_status", { id, status: state }];
       // Each against the one before it.
       // Side by side, 2 apart (as tabs are).
       inRow: items.every((r, i) => i < 1 || Math.abs(r.left - items[i - 1].right - 2) < 0.5),
-      // Its project › its title in the title bar; Back (to its board) first in the header under it, as asked for again (the board
-      // panel's button is the sidebar's).
-      back: !!document.querySelector(".page-title > .crumb:first-child") && document.querySelector(".main-header")?.firstElementChild?.matches(".bar-back") === true,
+      // Its project › its title in the title bar (the crumb goes back to its board); no Back in the header under it.
+      back: !!document.querySelector(".page-title > .crumb:first-child") && !document.querySelector(".main-header .bar-back"),
     };
   });
   check(
     (await onItem()) === "Swarm Manager" && (await onView()) === "chat" && same(placed.order, ["Swarm Manager", "+"]) && placed.allLeft && placed.inRow && placed.back,
-    "its project › its title in the title bar, Back first under it; the chat's header has its mode's tab and + side by side at its left, on Chat",
+    "its project › its title in the title bar, no Back under it; the chat's header has its mode's tab and + side by side at its left, on Chat",
     { on: await onItem(), placed },
   );
   await switchTo("Spec");

@@ -137,20 +137,18 @@ const appMode = () => readJson("chat-settings.json")?.mode;
     const [spec] = [...document.querySelectorAll(".main-header .main-tab-item")].map(box);
     const add = box(document.querySelector('.main-header button[aria-label="New agent"]'));
     return {
-      // Its project's name, a chevron, its title, its facts; Back first in the bar under it.
+      // Its project's name, a chevron, its title, its facts; no Back: its tabs first in the bar under it.
       title: [...titleBar.children].map((el) => (el.matches(".crumb") ? `project ${el.textContent}` : el.matches(".crumb-sep") ? "›" : el.matches(".bar-title") ? "title" : el.className)),
-      backs: document.querySelectorAll(".bar-back").length,
-      backFirst: document.querySelector(".main-header")?.firstElementChild?.matches(".bar-back") ?? false,
-      specAfterBack: Math.round(spec.left - box(document.querySelector(".main-header .bar-back")).right),
-      backIn: Math.round(box(document.querySelector(".main-header .bar-back")).left - header.left),
+      backs: document.querySelectorAll(".main-header .bar-back").length,
+      specIn: Math.round(spec.left - header.left),
       tabsApart: getComputedStyle(document.querySelector(".main-tab-list")).columnGap,
       addAfterSpec: Math.round(add.left - spec.right),
       spaceAfter: Math.round(header.right - add.right),
     };
   });
   check(
-    JSON.stringify(placed.title) === JSON.stringify(["project demo", "›", "title", "task-facts"]) && placed.backs === 1 && placed.backFirst && placed.backIn === 2 && placed.specAfterBack === 2 && placed.tabsApart === "2px" && placed.addAfterSpec === 2 && placed.spaceAfter > 200,
-    "the title bar: its project's name, ›, its title, its facts; under it, Back first (2 in), then Swarm Manager, then +, the very last, each 2 apart",
+    JSON.stringify(placed.title) === JSON.stringify(["project demo", "›", "title", "task-facts"]) && placed.backs === 0 && placed.specIn === 2 && placed.tabsApart === "2px" && placed.addAfterSpec === 2 && placed.spaceAfter > 200,
+    "the title bar: its project's name, ›, its title, its facts; under it, no Back: Swarm Manager first (2 in), then +, the very last, 2 apart",
     placed,
   );
 
@@ -315,14 +313,15 @@ const appMode = () => readJson("chat-settings.json")?.mode;
 
   // A tab cut off at the bar's right, clicked: its list scrolls it whole into sight (its × too), a generous 64 before it and
   // 32 after (or the list's end), only the list scrolling.
-  // The first tab past the bar's right edge, scrolled to show 40 of it there: cut off, whatever the tabs' widths.
+  // The first tab past the list's right edge, scrolled so 40 of it shows there (cut off, whatever the tabs' widths).
   const cut = await list.evaluate((el) => {
     el.scrollLeft = 0;
-    const edge = el.getBoundingClientRect().right;
     const tabs = [...el.querySelectorAll(".main-tab-item")];
-    const index = tabs.findIndex((t) => t.getBoundingClientRect().right > edge + 1);
-    if (index > 0) el.scrollLeft += Math.max(0, tabs[index].getBoundingClientRect().left - (edge - 40));
-    return index;
+    const i = tabs.findIndex((t) => t.getBoundingClientRect().right > el.getBoundingClientRect().right + 1);
+    if (i < 0) return -1;
+    el.scrollLeft += tabs[i].getBoundingClientRect().left - (el.getBoundingClientRect().right - 40);
+    const edge = el.getBoundingClientRect().right;
+    return tabs[i].getBoundingClientRect().right > edge + 1 && tabs[i].getBoundingClientRect().left < edge - 24 ? i : -1;
   });
   await page.locator(".main-header .main-tab-item").nth(cut).locator(".main-tab").click({ position: { x: 8, y: 10 } });
   const shownWhole = await until(() =>

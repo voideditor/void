@@ -268,10 +268,12 @@ function fresh(schedule: Schedule | null): Schedule | null {
 
 /**
  * Repeats' fields, as a task's menu has them (docs/design.md, Schedule): what's picked held till Save, which closes the menu
- * and only then changes when it's asked (its row moving, if it does, once the menu's gone); Escape leaves it as it was.
+ * and only then changes when it's asked (its row moving, if it does, once the menu's gone); Escape leaves it as it was. A
+ * task that doesn't repeat opens on Daily picked (at now's time), as if it had just been clicked: its fields, not an empty
+ * panel, and Save.
  */
 export function ScheduleDraft({ schedule, onSave }: { schedule: Schedule | null; onSave: (schedule: Schedule | null) => void }) {
-  const [draft, setDraft] = useState(schedule);
+  const [draft, setDraft] = useState<Schedule | null>(() => schedule ?? newSchedule());
   // Save, once there's something to save.
   const save = keyOf(draft) !== keyOf(schedule) && <MenuButton label="Save" onSelect={() => onSave(draft)} />;
   return <ScheduleFields never next schedule={draft} onChange={(changed) => setDraft(fresh(changed))} footer={save} />;

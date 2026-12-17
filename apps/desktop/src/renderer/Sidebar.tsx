@@ -8,7 +8,7 @@ import { DropdownMenu } from "radix-ui";
 import { memo, useMemo, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { NO_PROJECT, type AppState, type CloudState, type Project } from "../shared/types";
 import { api } from "./api";
-import type { Scope } from "./Kanban";
+import { openTasksOf, type Scope } from "./Kanban";
 import { NameInput } from "./NameInput";
 import { useNewProjectMenu } from "./newProject";
 import { usePopupBounds } from "./popups";
@@ -19,20 +19,30 @@ import { readSettings } from "./SettingsModal";
 import type { ShellActions } from "./shellActions";
 import { Tip } from "./Tip";
 
-type SidebarActions = Pick<ShellActions, "openKanban" | "removeProject" | "openSettings" | "openShare" | "newTask" | "askNewProject" | "nameProject" | "openPendingProject" | "openProjectSettings" | "openAll">;
+type SidebarActions = Pick<ShellActions, "openKanban" | "openChat" | "removeProject" | "openSettings" | "openShare" | "newTask" | "askNewProject" | "nameProject" | "openPendingProject" | "openProjectSettings" | "openAll">;
 
 // The same object each time (DRAG's too): dnd-kit's sensors are made from them, and new ones would draw every row again.
 const VERTICAL = [restrictToVerticalAxis];
+
+/** A project's open tasks (Kanban's openTasksOf): one each, by its chat. */
+type Tasks = { id: string; title: string }[];
+// The same empty list each time: a project row with none draws no more for a change elsewhere.
+const NO_TASKS: Tasks = [];
 
 /** New project's menu, and whether it's open (from its +, or from elsewhere: double-clicking under the projects). */
 type NewProject = { menu: ReturnType<typeof useNewProjectMenu>; open: boolean; setOpen: (open: boolean) => void };
 
 /**
  * The projects (dragged into order), No project, the projects being made (`pending`) and the one being named (`naming`), and
- * the app's own rows; `shown`, where the page is: a board, or the project of the task it shows (its row picked out then too).
+ * the app's own rows; `shown`, where the page is: a board, or the project of the task it shows. Under the project picked, its
+ * open tasks as its board lists them (none on All projects), the one shown (`current`) picked out; its project's row picked
+ * out while its board shows (or a page of it with no row here).
  */
-export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Scope | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: boolean; actions: SidebarActions }) {
-  const { state, shown, pending, pendingShown, naming, actions } = props;
+export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Scope | null; current: string | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: boolean; actions: SidebarActions }) {
+  const { state, shown, current, pending, pendingShown, naming, actions } = props;
+  const picked = shown?.kind === "project" ? shown.project : null;
+  const tasks = useMemo(() => (picked ? openTasksOf(state, picked) : NO_TASKS), [state, picked]);
+  const taskShown = tasks.some((t) => t.id === current);
   const [open, setOpen] = useState(false);
   const project: NewProject = { menu: useNewProjectMenu(actions.askNewProject), open, setOpen };
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -58,7 +68,7 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Sc
             <div className="tree-projects">
               <SortableContext items={projectIds} strategy={verticalListSortingStrategy}>
                 {state.projects.map((p) => (
-                  <ProjectRow key={p.id} project={p} selected={shown?.kind === "project" && shown.project.id === p.id} removable={removable(state, p.id)} renaming={renaming === p.id} setRenaming={setRenaming} actions={actions} />
+                  <ProjectRow key={p.id} project={p} selected={picked?.id === p.id && !taskShown} tasks={picked?.id === p.id ? tasks : NO_TASKS} current={picked?.id === p.id ? current : null} removable={removable(state, p.id)} renaming={renaming === p.id} setRenaming={setRenaming} actions={actions} />
                 ))}
               </SortableContext>
               {pending.map((p) => (
@@ -116,7 +126,7 @@ function ProjectsHead({ all, onAll, project }: { all: boolean; onAll: () => void
 /** Any project can be removed but No project while it has tasks (`main/projects.ts` removeProject). */
 const removable = (state: AppState, projectId: string) => projectId !== NO_PROJECT || !state.threads.some((t) => t.projectId === projectId && !t.archivedAt);
 
-const ProjectRow = memo(function ProjectRow({ project, selected, removable, renaming, setRenaming, actions }: { project: Project; selected: boolean; removable: boolean; renaming: boolean; setRenaming: (id: string | null) => void; actions: SidebarActions }) {
+const ProjectRow = memo(function ProjectRow({ project, selected, tasks, current, removable, renaming, setRenaming, actions }: { project: Project; selected: boolean; tasks: Tasks; current: string | null; removable: boolean; renaming: boolean; setRenaming: (id: string | null) => void; actions: SidebarActions }) {
   const sortable = useSortable({ id: project.id });
   const menu: MenuEntry[] = [
     { label: "Rename", key: "r", run: () => setRenaming(project.id) },
@@ -150,6 +160,10 @@ const ProjectRow = memo(function ProjectRow({ project, selected, removable, rena
           />
         )}
       </RightClickMenu>
+      {/* Its open tasks, under it (the project picked's): each opens its task. */}
+      {tasks.map((t) => (
+        <Row key={t.id} className="sidebar-task" label={t.title} selected={t.id === current} onClick={() => actions.openChat(t.id)} />
+      ))}
     </div>
   );
 });
@@ -172,11 +186,11 @@ type RowProps = {
 // Anywhere on the row is a click on it but its buttons, and its ⋯ menu's entries, whose clicks React passes up to it.
 const onRow = (e: MouseEvent<HTMLElement>, skip: string) => e.target instanceof Element && e.currentTarget.contains(e.target) && !e.target.closest(skip);
 
-function Row({ icon, label, selected = false, onClick, onDoubleClick, dragProps, end, buttons, ...trigger }: RowProps) {
+function Row({ icon, label, selected = false, onClick, onDoubleClick, dragProps, end, buttons, className, ...trigger }: RowProps) {
   return (
     <div
       {...trigger}
-      className={clsx("row", selected && "selected")}
+      className={clsx("row", className, selected && "selected")}
       onClick={(e) => onRow(e, "button") && onClick?.()}
       onDoubleClick={(e) => onRow(e, ".row-buttons") && onDoubleClick?.()}
     >

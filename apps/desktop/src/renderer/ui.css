@@ -485,7 +485,7 @@
   padding-left: 16px;
 }
 
-/* Back, at the very left of the bar under a page's title bar (a task opened from its board): 2 in from it, and 2 before its tabs. */
+/* Back, at the very left of a pane's page's own bar (one of Running's, .sub-bar): 2 in from it. A page's main bar has none. */
 .bar-back {
   margin-left: -6px;
 }
@@ -814,7 +814,8 @@
 
 /*
  * A × that removes or closes something shows only while that thing is pointed at (or holds the keyboard's focus, never just
- * because it was clicked: nothing stays shown once the pointer's gone; or its menu's open), as a tab's does, its room kept:
+ * because it was clicked: nothing stays shown once the pointer's gone; or its menu's open), as a tab's does (a tab's over the tab's
+ * end, no room kept for it; the rest, their room kept):
  * a tab's, Just me's, a file chip's, a pending comment's, an error's, a provider search's, a project setting's, a dialog's.
  */
 :is(.just-me .pill-remove, .file-card-remove, .pr-comment-delete, .error-popup-close, .command-search > .icon-button, .project-folder-setting > .icon-button, .setting-list li > .icon-button, .modal-header > .icon-button),

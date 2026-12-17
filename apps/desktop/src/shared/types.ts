@@ -13,7 +13,7 @@ export type { ReviewRun } from "./reviewRuns";
 /** A chat's background agents and commands, and what one did (shared/work.ts). */
 export type { WorkItem, WorkLog } from "./work";
 /** The account's teams, their members, and the one picked (shared/teams.ts). */
-export type { CloudState, Team, TeamMember } from "./teams";
+export type { CloudState, MemoryScope, ProjectMemory, Team, TeamMember } from "./teams";
 
 export interface Worktree {
   path: string;

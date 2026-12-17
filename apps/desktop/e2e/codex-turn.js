@@ -96,6 +96,8 @@ async function turn(mcp) {
 
 (async () => {
   const { said, parts, of } = await turn({ name: "void", url: "http://127.0.0.1:9/mcp", token: "t0ken" });
+  const { clientInfo } = of("initialize");
+  check(clientInfo.name === "void" && clientInfo.title === "Void" && clientInfo.version === require("../package.json").version, "Codex receives Void's name and the desktop app's version", clientInfo);
   check(JSON.stringify(said[0].argv) === JSON.stringify(["app-server", "--disable", "code_mode_host"]), "run as its app-server with its code mode's host off (exec and wait run nothing)", said[0].argv);
   const { config, developerInstructions } = of("thread/start");
   const off = ["shell_tool", "unified_exec", "view_image", "image_generation", "computer_use", "browser_use", "in_app_browser", "apps", "plugins", "goals", "sleep_tool", "tool_suggest", "hooks"].filter((f) => config[`features.${f}`] !== false);

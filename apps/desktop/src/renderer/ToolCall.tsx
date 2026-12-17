@@ -1,6 +1,6 @@
 import { getToolName, type DynamicToolUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
-import { Blocks, Camera, ChevronRight, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
+import { Blocks, BookOpen, Camera, ChevronRight, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
 import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, Sparkles, SquareTerminal, Timer, Type, Wrench, type LucideIcon } from "lucide-react";
 import { AppWindow, ArrowDownUp, ArrowUp, ArrowUpRight, Braces, GitMerge, GitPullRequestArrow, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
@@ -174,6 +174,8 @@ const TOOLS: [string, Describe][] = [
   ["browser_console", () => step(ScrollText, "Read", "the console")],
   ["read_lints", () => step(ScrollText, "Check", "for errors")],
   ["list_chats", chatsListed],
+  ["list_memories", () => step(BookOpen, "List", "project memories")],
+  ["read_memory", () => step(BookOpen, "Read", "a project memory")],
   ["read_chat", () => step(MessagesSquare, "Read", "a chat")],
   ["search_chats", (i) => step(MessagesSquare, "Search for", `"${clip(str(i.query))}" in ${whose(i)}chats`, `"${str(i.query)}" in ${whose(i)}chats`)],
   // An earlier version's team tools: list_chats, search_chats and read_chat read the team's chats now.

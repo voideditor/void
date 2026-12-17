@@ -116,7 +116,7 @@ export async function listedIn(team: string, stored: StoredProject[]): Promise<L
 }
 
 /** The list's row for a project here (by its repository) or not on this computer (by its own id). */
-async function rowOf(team: string, projectId: string): Promise<{ row: TeamProject | undefined; stored: StoredProject | undefined }> {
+export async function rowOf(team: string, projectId: string): Promise<{ row: TeamProject | undefined; stored: StoredProject | undefined }> {
   const stored = (await store.projects()).find((p) => p.id === projectId && !p.removedAt);
   const repo = stored?.path ? await repoOf(stored.path) : null;
   const row = rows.find((r) => r.org_id === team && onList(r) && (stored ? r.repo === repo : r.id === projectId));

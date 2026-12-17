@@ -118,7 +118,7 @@ export function backgroundTools(ctx: ToolContext, store: Store) {
         const made = input.worktree === "new" && ctx.cwd ? await backgroundWorktree(id, ctx.cwd, name) : null;
         const now = Date.now();
         const place = made ? { worktreePath: made.path, worktreeLabel: made.label } : { worktreePath: ctx.cwd, worktreeLabel: ctx.worktreeLabel };
-        const thread: Thread = { id, projectId: me.projectId, ...place, title: name, createdAt: now, updatedAt: now, ...(model !== undefined && { model }), mode: "legacy", role: "background", parentId: me.id, owed: true, startCall: toolCallId, ...(input.read_only && { readOnly: true as const }), ...(input.wait && { waited: true as const }), messages: firstMessages(me, input.prompt, input.fork, now) };
+        const thread: Thread = { id, projectId: me.projectId, ...place, title: name, createdAt: now, updatedAt: now, ...(model !== undefined && { model }), mode: "legacy", role: "background", parentId: me.id, owed: true, ...(await origin(me)), startCall: toolCallId, ...(input.read_only && { readOnly: true as const }), ...(input.wait && { waited: true as const }), messages: firstMessages(me, input.prompt, input.fork, now) };
         await store.saveThread(thread);
         noteBackgroundChat(id, me.id);
         emit("state:changed");

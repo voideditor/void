@@ -9,6 +9,7 @@ import { useConfirm } from "../ConfirmDialog";
 import { Picker } from "../Picker";
 import { MoreMenu } from "../RightClickMenu";
 import { Caret } from "../ui/Caret";
+import { DialogClose } from "../ui/DialogClose";
 import { showError, useErrorPopup } from "../ui/ErrorPopups";
 import { SearchField } from "../ui/SearchField";
 import { LOGOS } from "./logos";
@@ -126,6 +127,7 @@ function AddDialog({ asking, onClose }: { asking: Asking; onClose: () => void })
             {button("Cancel", onClose, "button")}
             <button type="submit" form="plugin-add" className="button primary" disabled={!ready} autoFocus={inputs.length === 0}>Add</button>
           </div>
+          <Dialog.Close asChild><DialogClose /></Dialog.Close>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

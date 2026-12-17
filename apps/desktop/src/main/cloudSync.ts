@@ -5,6 +5,7 @@ import { ok, type Cloud } from "./account";
 import { runningSubagents } from "./backgroundChats";
 import { exec } from "./children";
 import { store } from "./data";
+import { rememberCompletedTask } from "./memoryExtraction";
 import { pendingRequests } from "./requests";
 
 // This computer's shared tasks, sent to their teams as they change (cloud.ts follows the team's): each task, its chats and their
@@ -115,6 +116,11 @@ async function sharedTasks() {
 function trimmed(parts: UIMessage["parts"]): object[] {
   return parts.map((part) => {
     if (part.type === "file") return { type: "text", text: `(${part.filename ?? "a file"})` };
+    // Keep retrieved notes and drafts from earlier versions out of the searchable shared transcript.
+    const tool = part.type === "dynamic-tool" ? part.toolName : part.type;
+    if (/^(?:tool-)?(?:(?:add|update|read)_memory|(?:list|search)_memories)$/.test(tool)) {
+      return { type: "text", text: `(${tool.replace(/^tool-/, "")})` };
+    }
     const cut: Record<string, unknown> = { ...part };
     for (const [key, limit] of Object.entries(LIMITS)) {
       const value = cut[key];
@@ -280,6 +286,14 @@ async function sendTask(s: Session, { root, agents, project, repo }: LocalTask, 
   };
   const { client } = s;
   await sync(sentTasks, [task], (rows) => client.from("tasks").upsert(rows));
+  await sendChats(client, chats, root, { deps, replying });
+  // Only after the shared chat itself made it to the cloud. Neither sharing nor the task waits for extraction.
+  if (team === s.current) void rememberCompletedTask(root, task.status, s.me.id);
+  // Last, so nothing else waits on it.
+  await sendRank(s, root);
+}
+
+async function sendChats(client: Cloud, chats: Thread[], root: Thread, { deps, replying }: { deps: Deps; replying: ReadonlySet<string> }) {
   const chatRows = chats.map((chat, i) => ({ id: chat.id, task_id: root.id, kind: i === 0 ? ("manager" as const) : ("agent" as const), ordinal: i, title: chat.title, branch: branch(chat) }));
   const keptChats = await keptOf(sentChats, root.id, (from, to) => client.from("task_chats").select("id").eq("task_id", root.id).order("id").range(from, to));
   const gone = await sync(keptChats, chatRows, (rows) => client.from("task_chats").upsert(rows), (ids) => client.from("task_chats").delete().in("id", ids));
@@ -288,8 +302,6 @@ async function sendTask(s: Session, { root, agents, project, repo }: LocalTask, 
     const kept = await keptOf(sentMessages, chat.id, (from, to) => client.from("messages").select("id").eq("chat_id", chat.id).order("id").range(from, to));
     await sync(kept, messageRows(chat, deps, replying), (rows) => client.from("messages").upsert(rows), (ids) => client.from("messages").delete().in("id", ids));
   }
-  // Last, so nothing else waits on it.
-  await sendRank(s, root);
 }
 
 /** A task's rank, as it was dragged here: the cloud's to say from then on, once the team drags it (cloud.ts ownRank). */

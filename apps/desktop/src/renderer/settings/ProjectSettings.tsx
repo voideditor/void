@@ -1,13 +1,15 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Folder, GitBranch, KeyRound, X } from "lucide-react";
-import { Dialog } from "radix-ui";
+import { Dialog, Switch } from "radix-ui";
 import type { ReactNode } from "react";
-import type { Project } from "../../shared/types";
+import type { MemoryScope, Project } from "../../shared/types";
 import { api } from "../api";
-import { updateState } from "../queries";
+import { updateState, useAppState } from "../queries";
 import { PillMenu, type MenuEntry } from "../RightClickMenu";
-import { showError } from "../ui/ErrorPopups";
+import { Tip } from "../Tip";
+import { DialogClose } from "../ui/DialogClose";
+import { showError, useErrorPopup } from "../ui/ErrorPopups";
 import { folderName } from "../target";
 import { GitSettings } from "./GitSettings";
 import "./Settings.css";
@@ -50,7 +52,7 @@ export function ProjectSettingsModal({ project, onClose, ...props }: ProjectSett
         <Dialog.Content className="modal project-settings-modal" aria-describedby={undefined}>
           <div className="modal-header">
             <Dialog.Title className="modal-title">{project.name}</Dialog.Title>
-            <Dialog.Close asChild><button type="button" className="icon-button" aria-label="Close"><X size={16} /></button></Dialog.Close>
+            <Dialog.Close asChild><DialogClose /></Dialog.Close>
           </div>
           <div className="modal-body">
             <ProjectSettings project={project} {...props} />
@@ -82,6 +84,7 @@ export function NameSetting({ name, onRename, children }: { name: string; onRena
 /** Here and in Settings. */
 export function ProjectSettings({ project, onRename, onSetFolder }: ProjectSettingsProps) {
   const client = useQueryClient();
+  const cloud = useAppState()?.cloud;
   const envVars = useQuery({ queryKey: ["env-vars", project.id], queryFn: () => api.envVarNames(project.id) }).data ?? [];
   const setFolder = (path?: string | null) =>
     void onSetFolder(path).then(
@@ -117,6 +120,9 @@ export function ProjectSettings({ project, onRename, onSetFolder }: ProjectSetti
           </ul>
         </div>
       )}
+      {project.repo && cloud?.available && cloud.currentTeam && cloud.me && (
+        <MemorySetting key={`${cloud.currentTeam}/${cloud.me.id}/${project.id}`} scope={{ projectId: project.id, teamId: cloud.currentTeam, userId: cloud.me.id }} />
+      )}
       {project.git && project.path && <GitSettings project={project} />}
     </>
   );
@@ -138,6 +144,34 @@ function MergeInto({ project }: { project: Project }) {
   return (
     <Setting label="Merge into">
       <PillMenu label="Merge into" icon={<GitBranch size={14} />} text={picked ?? "None"} entries={entries} onOpenChange={(open) => open && void refetch()} />
+    </Setting>
+  );
+}
+
+/** A team's project, even before it's set up here. Only this account's completed shared tasks can contribute. */
+function MemorySetting({ scope }: { scope: MemoryScope }) {
+  const client = useQueryClient();
+  const queryKey = ["automatic-memories", scope];
+  const enabled = useQuery({ queryKey, queryFn: () => api.automaticMemoriesEnabled(scope), staleTime: 0, refetchOnWindowFocus: true });
+  const change = useMutation({
+    mutationFn: (next: boolean) => api.setAutomaticMemories(scope, next),
+    onSuccess: (_, next) => client.setQueryData(queryKey, next),
+  });
+  const view = useMutation({ mutationFn: () => api.viewMemories(scope) });
+  useErrorPopup(enabled.error, "Couldn’t load the memory setting", () => void enabled.refetch());
+  useErrorPopup(change.error, "Couldn’t change the memory setting");
+  useErrorPopup(view.error, "Couldn’t open the memories folder");
+  return (
+    <Setting label="Memories">
+      <button type="button" className="button" disabled={view.isPending} onClick={() => view.mutate()}>View memories</button>
+      <Tip label="Let your model save memories for the team when you finish shared tasks in this project.">
+        <label className="setting memory-toggle">
+          Automatic memories
+          <Switch.Root className="switch" aria-label="Automatic memories" checked={change.isPending ? change.variables : !!enabled.data} disabled={!enabled.isSuccess || change.isPending} onCheckedChange={(next) => change.mutate(next)}>
+            <Switch.Thumb className="switch-thumb" />
+          </Switch.Root>
+        </label>
+      </Tip>
     </Setting>
   );
 }

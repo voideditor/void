@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import type { Attachment } from "../shared/types";
 import { OpenAttachment } from "./attachmentFiles";
 import { attachmentsOf, TURNED_AWAY } from "./attachments";
+import { DialogClose } from "./ui/DialogClose";
 import "./FileCards.css";
 
 /**
@@ -95,6 +96,7 @@ const watch = (changed: () => void) => {
 
 /** Whether `file`'s open over the window, till it's shrunk back: its card's image hidden meanwhile, so it moves, never two of it. */
 const useViewed = (file: FileUIPart) => useSyncExternalStore(watch, () => viewing?.file === file);
+export const useImageViewerOpen = () => useSyncExternalStore(watch, () => viewing !== null);
 
 /** Opens `file` over the window, grown from `from`, its card's image. */
 export const viewImage = (file: FileUIPart, from: HTMLImageElement) => setViewing({ file, from });
@@ -143,13 +145,13 @@ export function ImageViewer() {
 function Viewer({ file, from }: { file: FileUIPart; from: HTMLImageElement }) {
   const image = useRef<HTMLImageElement>(null);
   const dim = useRef<HTMLDivElement>(null);
-  const frame = useRef<HTMLDivElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const closing = useRef(false);
   const [at] = useState(() => placed({ width: from.naturalWidth || from.width, height: from.naturalHeight || from.height }));
   const ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : MS;
   useLayoutEffect(() => {
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    frame.current?.focus();
+    closeButton.current?.focus({ preventScroll: true });
     if (from.isConnected) image.current?.animate([asCard(from.getBoundingClientRect(), at), AS_ITSELF], { duration: ms, easing: EASE });
     dim.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: EASE });
     return () => before?.focus({ preventScroll: true });
@@ -164,22 +166,22 @@ function Viewer({ file, from }: { file: FileUIPart; from: HTMLImageElement }) {
   };
   return (
     <div
-      ref={frame}
       className="image-viewer"
       role="dialog"
       aria-modal="true"
       aria-label={file.filename ?? "Image"}
-      tabIndex={-1}
       onClick={close}
       onKeyDown={(e) => {
-        if (e.key !== "Escape") return;
+        // Close is the only tab stop in the viewer.
+        if (e.key !== "Escape" && e.key !== "Tab") return;
         e.preventDefault();
         e.stopPropagation();
-        close();
+        if (e.key === "Escape") close();
       }}
     >
       <div ref={dim} className="overlay image-viewer-dim" />
       <img ref={image} className="image-viewer-image" src={file.url} alt={file.filename ?? ""} draggable={false} style={at} />
+      <DialogClose ref={closeButton} />
     </div>
   );
 }

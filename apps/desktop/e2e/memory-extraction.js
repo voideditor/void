@@ -1,0 +1,203 @@
+// node e2e/memory-extraction.js after building. No network, model, Electron, repository or user data.
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const { randomUUID } = require("node:crypto");
+
+function replace(name, exported) {
+  const filename = require.resolve("../dist/main/" + name);
+  require.cache[filename] = { id: filename, filename, loaded: true, exports: exported };
+}
+
+const tasks = new Map();
+const memory = { name: "Project rendering", content: "Rendering happens in the desktop process for offline access." };
+const user = (text, extra = {}) => ({ id: randomUUID(), role: "user", text, ...extra });
+const answer = (extra = {}) => ({ id: randomUUID(), role: "assistant", text: memory.content, finished: true, ...extra });
+
+function task(extra = {}) {
+  const root = {
+    id: randomUUID(), visibility: "shared", teamId: "team", projectId: "project", creator: { id: "me" }, model: "picked",
+    messages: [user("[text 1] Why is rendering local?"), answer()], ...extra,
+  };
+  const state = { root, rows: [], saved: [], calls: [], enabled: true, result: () => JSON.stringify(memory) };
+  tasks.set(root.id, state);
+  return state;
+}
+
+replace("data", { store: { thread: async (id) => tasks.get(id)?.root } });
+replace("ai", {
+  projectEnv: async () => ({ PROJECT_TOKEN: "local-only-value" }),
+  quickAsk: async (_system, prompt, _timeout, thread) => {
+    const state = tasks.get(thread.id);
+    state.calls.push({ model: thread.model, prompt: JSON.parse(prompt) });
+    return state.result();
+  },
+});
+replace("memories", {
+  automaticMemories: async (id) => {
+    const t = tasks.get(id);
+    return t.enabled ? { rows: t.rows, save: async (name, content, prior) => t.saved.push({ name, content, prior }) } : null;
+  },
+});
+const { rememberCompletedTask } = require("../dist/main/memoryExtraction");
+const share = (t, status = "done") => rememberCompletedTask(t.root, status, "me");
+async function complete(t) {
+  await share(t, "working");
+  await share(t);
+}
+
+test("only a newly completed shared root is eligible, including manual Done once idle", async () => {
+  const archived = task();
+  await share(archived);
+  await share(archived);
+  assert.equal(archived.calls.length, 0);
+  const t = task();
+  for (const status of ["working", "ready", "in_pr", "needs_you"]) await share(t, status);
+  assert.equal(t.calls.length, 0);
+  t.root.doneAt = 40;
+  for (const status of ["working", "needs_you", "ready", "in_pr"]) await share(t, status);
+  assert.equal(t.calls.length, 0);
+  await Promise.all([share(t), share(t)]);
+  assert.deepEqual(t.saved, [{ ...memory, prior: undefined }]);
+  assert.equal(t.calls.length, 1);
+  assert.equal(t.calls[0].model, "picked");
+});
+
+test("no provider call for ineligible, private, opted-out, or simulated tasks", async () => {
+  for (const extra of [
+    { visibility: "private" }, { creator: { id: "other" } }, { role: "side" }, { role: "agent" }, { parentId: "parent" },
+    { taskId: "parent" }, { archivedAt: 1 }, { reviewRun: "review" }, { stopped: {} }, { teamId: undefined },
+    { unassigned: true }, { messages: [user("My request"), answer({ finished: false })] },
+    { messages: [user("Original"), answer(), user("Keep going")] },
+    { messages: [user("Don't remember this discussion."), answer()] },
+    { messages: [user("[text 1] Original"), user("[revoke 1]"), answer()] },
+    { messages: [user("Save"), answer({ parts: [{ type: "tool-add_memory", state: "output-error" }] }), answer()] },
+    { messages: [user("Update"), answer({ parts: [{ type: "dynamic-tool", toolName: "update_memory" }] }), answer()] },
+  ]) {
+    const t = task(extra);
+    await complete(t);
+    assert.equal(t.calls.length, 0, JSON.stringify(extra));
+  }
+  const optedOut = task();
+  optedOut.enabled = false;
+  await complete(optedOut);
+  assert.equal(optedOut.calls.length, 0);
+  const simulated = task();
+  process.argv.push("--mock-ai");
+  try {
+    await complete(simulated);
+  } finally {
+    process.argv.pop();
+  }
+  assert.equal(simulated.calls.length, 0);
+});
+
+test("only shared user text and the answer reach extraction", async () => {
+  const t = task({
+    messages: [
+      user("[terminal] dropped"), user("[agent report] dropped"), user("dropped", { app: true }),
+      user("dropped", { summary: true }), user("[text 1] dropped"), user("[revoke 1]"),
+      user("[text 2] Why local?\nPassword: dropped\nlocal-only-value\n~~~\ndropped\n~~~\n$ dropped"),
+      answer({ parts: [{ type: "text", text: "dropped" }, { type: "tool-shell", toolCallId: "shell", output: "dropped" }, { type: "reasoning", text: "dropped" }, { type: "text", text: memory.content }] }),
+      { role: "assistant", parts: [{ type: "data-compaction", data: "dropped" }] },
+    ],
+  });
+  t.rows = [{ name: "Other memory", content: "dropped", mine: false }];
+  await complete(t);
+  assert.deepEqual(t.calls[0].prompt, { requests: ["Why local?"], outcome: memory.content, prior: null });
+});
+
+test("only a successful trailing Done mark preserves the preceding answer", async () => {
+  const mark = { type: "tool-set_task_status", toolCallId: randomUUID(), state: "output-available", input: { status: "done" }, output: "dropped" };
+  const withTool = (tool) => task({ messages: [user("Why local?"), answer({ parts: [{ type: "text", text: memory.content }, tool] })] });
+  for (const tool of [mark, { ...mark, type: "dynamic-tool", toolName: "set_task_status" }]) {
+    const t = withTool(tool);
+    await complete(t);
+    assert.deepEqual(t.calls[0].prompt, { requests: ["Why local?"], outcome: memory.content, prior: null });
+  }
+  for (const tool of [{ ...mark, state: "output-error" }, { ...mark, state: "input-available" }, { ...mark, input: { status: "in_progress" } }, { ...mark, type: "tool-shell" }]) {
+    const t = withTool(tool);
+    await complete(t);
+    assert.equal(t.calls.length, 0);
+  }
+});
+
+test("Spec mode extracts confirmed notes for explicit and inferred Done items", async () => {
+  const call = (name, input, state = "output-available") => ({ type: "tool-" + name, toolCallId: randomUUID(), state, input, output: "dropped" });
+  const told = (id, text, state) => call("tell_user", { id, text }, state);
+  const done = (id, state) => call("item_status", { id, status: "done" }, state);
+  const t = task({
+    mode: "spec",
+    messages: [
+      user("[text 1] Why local?"), user("[text 2] Revoked"),
+      answer({ parts: [told(2, "dropped"), done(2)] }), user("[revoke 2]"),
+      user("[text 3] Waiting"), user("[text 4] Failed"), user("[text 5] Pending"),
+      user("[text 6] Delegated"), user("[text 7] Unconfirmed"), user("[text 8] No network?"), user("[text 9] Still pending"),
+      answer({ text: "", parts: [
+        told(3, "dropped"), done(3), call("ask_user_text", { id: 3, awaiting: "dropped" }),
+        told(4, "dropped", "output-error"), done(4), told(5, "dropped", "input-available"), done(5),
+        told(6, "dropped"), { ...call("start_agent", { items: [6] }), output: { id: "agent" } },
+        told(7, "dropped"), done(7, "output-error"), told(8, "Rendering works offline."), told(9, "dropped"), done(9, "input-available"),
+        call("shell", { id: 1, command: "dropped" }), call("show_widget", { id: 1, html: "dropped" }),
+        { ...told(1, memory.content + "\nlocal-only-value\nPassword: dropped"), type: "dynamic-tool", toolName: "tell_user" },
+        done(1),
+      ] }),
+    ],
+  });
+  await complete(t);
+  assert.deepEqual(t.calls[0].prompt, { requests: ["Why local?", "No network?"], outcome: memory.content + "\n\nRendering works offline.", prior: null });
+  assert.equal(t.saved.length, 1);
+  const hidden = task({ mode: "spec", messages: [user("[text 1] Question"), answer({ parts: [done(1), { type: "text", text: "dropped" }] })] });
+  await complete(hidden);
+  assert.equal(hidden.calls.length, 0);
+});
+
+test("an update can only consolidate its original automatic memory for its author", async () => {
+  const t = task();
+  const prior = { ...memory, content: "Old choice", mine: true, createdBy: "me", origin: "automatic", sourceTaskId: t.root.id };
+  t.rows = [prior];
+  await complete(t);
+  assert.deepEqual(t.saved, [{ ...memory, prior }]);
+  for (const difference of [
+    { origin: "manual" }, { mine: false, createdBy: "other" }, { sourceTaskId: "another" }, { ...memory, name: "Another topic" },
+  ]) {
+    const other = task();
+    other.rows = [{ ...prior, sourceTaskId: other.root.id, ...difference }];
+    await complete(other);
+    assert.deepEqual(other.saved, []);
+    if (difference.origin || difference.createdBy) assert.equal(other.calls.length, 0);
+  }
+  t.root.messages.push(user("More work"), answer());
+  t.rows = [{ ...prior, ...memory }];
+  await complete(t);
+  assert.equal(t.calls.length, 2);
+  assert.equal(t.saved.length, 1);
+});
+
+test("empty, malformed or sensitive outputs and revoked access cannot publish", async () => {
+  for (const result of ["{}", "bad", '{"name":"Topic","content":"local-only-value"}', '{"name":"Topic","content":"token=dropped"}']) {
+    const t = task();
+    t.result = () => result;
+    await complete(t);
+    assert.deepEqual(t.saved, []);
+  }
+  const t = task();
+  t.result = () => {
+    t.root = { ...t.root, visibility: "private" };
+    return JSON.stringify(memory);
+  };
+  await complete(t);
+  assert.deepEqual(t.saved, []);
+});
+
+test("a provider failure does not block sync, retry every poll or stop the next task", async (context) => {
+  const warning = context.mock.method(console, "warn", () => {});
+  const broken = task();
+  broken.result = () => { throw new Error("provider failure"); };
+  const other = task();
+  await Promise.all([complete(broken), complete(other)]);
+  await share(broken);
+  assert.equal(broken.calls.length, 1);
+  assert.equal(broken.saved.length, 0);
+  assert.equal(warning.mock.callCount(), 1);
+  assert.equal(other.saved.length, 1);
+});

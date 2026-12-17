@@ -305,9 +305,8 @@ list is a select's (`Picker`), or, where one of its entries leads to more (the p
 (`PillMenu`): the same, 6 under it, at least as wide, the one picked by its background, the focus back on it once one's picked
 (a key typed then picks nothing: it goes to the chat's input box, as one typed on any button does). One
 only to read (`.static`: Just me, a task's maker) is pointed at the same, with no text cursor and
-nothing to select. A × in one (Just me's), as anywhere (a file chip's, a pending comment's, an error's, a search's, a
-setting's, a dialog's), shows only while what it removes or closes is pointed at, as a tab's does (a tab's over the tab's end,
-no room kept for it; the rest, their room kept).
+nothing to select. The × on Just me, file chips, pending comments, errors, search fields and individual settings
+shows on hover, with its space reserved. On tabs it overlays the end of the tab.
 
 ### Bar — `.bar`
 
@@ -638,7 +637,8 @@ lightning bolt (`Zap`, 12) at its right end (`.menu-icon`, `--muted`), filled wh
 model, and its pill says them after its name: its effort, where it has levels (picked, else its default), then the bolt,
 filled, while Fast's on: "Claude Opus 5.5 High ⚡". It lines up with its pill's right edge, as every menu from a button at
 the right of what it's in, its Effort levels at its right where there's room, else at its left, outside it, as every
-submenu. A model, a level or Fast picked, the menu stays open: it closes only when clicked off (or on Escape).
+submenu. The levels stay open while the pointer travels toward them and close when it leaves them.
+Picking a model, a level or Fast keeps the model menu open until a click outside or Escape.
 
 ### Keys — `Keys`, `.keys`
 
@@ -665,6 +665,9 @@ model menu's long name). Over its thing's middle; on a row as wide as the sideba
 shows every project's tasks), `align` end: its right edge at the row's.
 
 ### Dialog — `.alert`, `.modal`
+
+Dialogs have an always-visible × at the upper right, a 16px icon in a 28px button. Long titles wrap before the button.
+The × dismisses a confirmation or sign-in prompt like Escape. The image viewer has the same button above the image.
 
 Radix's. Centered on whole pixels, on `--bg`, outlined, `--radius-lg`, `--shadow-lg`, over a dimmed page. While one's
 open (a menu too), what it's over can't be pointed at or clicked: a pane over the page takes the pointer (`ui.css`), never
@@ -727,8 +730,8 @@ its board has its box again.
 
 ### Page — `.page`
 
-The whole window, in place of the app (Settings), nothing dimmed: Radix's Dialog, so Escape closes it as Back does, once
-there's no step back to take in it first (a provider being connected: from its form to the list, then out of it). At
+Settings fills the window. Its upper-right × and Back both return to an unsaved sign-in if one needs attention.
+Escape steps back from a provider form to the list before closing Settings. At
 the left, where the sidebar is, as wide and on `--sidebar`, a column of what's in it as list items: Back (its arrow, 14,
 in `--muted`) at the top, 12 over the rest. Beside it, what's chosen. Both start under the title bar's
 height, and only that moves the window.
@@ -977,11 +980,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   its dialog as the ×'s (an agent's; the Swarm Manager's, Close Swarm Manager?); on a page with no tab, it
   goes back, as Back does.
 - **Project settings** (`ProjectSettingsModal`) opens from the board or sidebar project via ⋯ or right-click.
+  The header shows the project name and an always-visible ×. Click the ×, press Escape or click outside to close.
   It shows Name, Folder, Merge into for a Git repository, and Env variables when the project has any. Merge into
   sets the target for new pull requests and the comparison branch for task changes and reviews. The menu lists
   the repository default first, then branches available locally or on origin, excluding branches in other worktrees.
   Picking the default clears the override. If the selected branch disappears, Void uses the repository default until
   that branch is available again.
+  On team projects, **View memories** opens the synced folder and **Automatic memories** toggles
+  creation for this user and project. It defaults to off.
   **AI GitHub instructions** apply to this project. Commits defaults to Make commits. Don’t commit hides Push
   and Pull requests and leaves the work uncommitted. Make PRs enables Create and Merge. Push, Create, and Merge
   each default to Ask first and can be set to run without asking. The initial PR preference follows whether
@@ -1357,9 +1363,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   printed; nothing in Spec view.
 - **A spec's messages** (Spec view, `SpecView`): the chat as what the user asked for, each of their messages a message as in
   Chat view (`.message`, its number not shown) that spans the column. A row 4px below the message starts at the left
-  with its status (`.spec-mark`, 12), followed by Edit and Copy, vertically centered and 4px apart. On read-only items,
+  with its status (`.spec-mark`, 14), followed by Edit and Copy, vertically centered and 4px apart. On read-only items,
   Copy follows the status directly. While editing, Send and Cancel take the place of this group.
-  A question waiting on the user takes priority and shows an orange dot (`--busy`, 8). Completed items show a
+  A question waiting on the user takes priority and shows an orange dot (`--busy`, 10). Completed items show a
   `Check` in `--added`. An active reply shows a spinning `LoaderCircle` in `--busy`, a paused item shows `CirclePause`
   in `--faint`, and a dropped item from an earlier version shows `CircleStop` in `--faint`.
   Under each that has any, its followups (`.spec-followups`): a line at the column's left, as a
@@ -1376,9 +1382,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   one. Someone else's task's is the same, its asks among its followups, nothing to answer or edit.
 - **Editing a message** (`UserBubble`, `main/edits.ts`): a message the user typed, in Chat view and Spec view alike (an
   answer too, in Chat view: in Spec view it's a followup; not an agent's report, a command's output, or files sent with no words), has a pencil
-  under it (`Pencil` 12, a small icon button, `.message-edit`). In Chat view, Copy and Edit sit on the right. In Spec
+  under it (`Pencil` 14, a small icon button, `.message-edit`). In Chat view, Copy and Edit sit on the right. In Spec
   view, Edit and Copy follow the status on the left. The buttons sit 4px apart and 4px below the message. Copy
-  (`Copy` 12, `.message-copy`) copies the words as typed, with the title on the first line when present. A check in
+  (`Copy` 14, `.message-copy`) copies the words as typed, with the title on the first line when present. A check in
   `--added` confirms the copy for 1.5s. Both buttons appear on hover, with
   their space kept while hidden (Hover buttons), no tooltip. Any message the user typed has its Copy, one they can't edit
   too. Their row is as tall as they are whether they're there or not, so nothing under the message moves. In Chat view the
@@ -1387,11 +1393,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Clicked, the pencil makes the message its edit box in place: the bubble as it was, as wide as it was (in Chat view at the
   column's right, its words wrapped in it as they were; in Spec view, as wide as the column), its files atop
   it just where they were, each with its × (Attachments: files dropped while it's the box they're for are added; a bot's
-  instructions have none), its words where they were, nothing atop them moved, in
-  a field that grows with them, taller, never wider (words typed past its edge wrap in it), focused at their end; in its
-  row under it, at its left (the box's), Send (primary) and Cancel alone,
-  the main one first (its pencil, Copy and, in Spec view, its state gone: they're where its state was), small (24 tall, as
-  its pencil and Copy are), 4 apart, so nothing under it moves. ↩ sends, ⇧↩ is a new line, Escape cancels. While it's edited, what sending it will take away is dimmed
+  instructions have none), its words where they were, nothing atop them moved, in a field focused at their end.
+  In Chat view, the original bubble width is the minimum while editing. The box grows with the draft up to 85% of the
+  current column, then wraps. In Spec view it keeps filling the column. At the left of the row below the box, Send
+  (primary) and Cancel replace the pencil, Copy and, in Spec view, the message's state. Both buttons are small (24 tall,
+  as the pencil and Copy are), 4 apart, so nothing under the box moves. ↩ sends, ⇧↩ is a new line, Escape cancels.
+  While it's edited, what sending it will take away is dimmed
   (`--dimmed`): in Chat view, all after it (a reply going too) but what waits to be steered in; in Spec view, what's under it
   in its item and, for an item's own message, the items after it. Nothing is crossed out or hides. Sent, the chat goes back
   to before it (what came after it gone, a reply going stopped first, what waited to be steered in left waiting for the

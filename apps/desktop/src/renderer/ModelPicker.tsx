@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { Command } from "cmdk";
 import { ChevronDown, ChevronRight, LayoutGrid, Plug, Plus, Zap } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import { Fragment, useEffect, useRef, useState, type RefObject } from "react";
+import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import type { AiSettings, Effort, ModelOption, ProviderStatus } from "../shared/types";
 import { MENU_INSET, usePopupBounds } from "./popups";
 import { ProviderIcon } from "./ProviderIcon";
@@ -284,6 +284,42 @@ function ListedModels({ groups, picked, onPick }: { groups: Groups; picked: stri
   );
 }
 
+/** Crossing the model list on the way to Effort's levels doesn't focus a Radix item. Give the pointer
+ * time to reach the submenu while it's moving toward it, then close if it settles anywhere else. */
+function useEffortTravel(sub: ReturnType<typeof useInstantSub>) {
+  const stop = useRef<() => void>(undefined);
+  const cancel = () => stop.current?.();
+  useEffect(() => cancel, [sub.open]);
+  const leave = (event: ReactPointerEvent) => {
+    if (!sub.open || event.pointerType !== "mouse") return;
+    cancel();
+    const box = sub.content.current?.getBoundingClientRect();
+    const close = () => {
+      cancel();
+      sub.onOpenChange(false);
+    };
+    if (!box) return close();
+    const center = box.left + box.width / 2;
+    let timer = window.setTimeout(close, 200);
+    let distance = Math.abs(event.clientX - center);
+    const move = (e: PointerEvent) => {
+      if (e.clientY < box.top || e.clientY > box.bottom) return;
+      const next = Math.abs(e.clientX - center);
+      if (next >= distance) return;
+      distance = next;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(close, 200);
+    };
+    document.addEventListener("pointermove", move);
+    stop.current = () => {
+      document.removeEventListener("pointermove", move);
+      window.clearTimeout(timer);
+      stop.current = undefined;
+    };
+  };
+  return { cancel, leave };
+}
+
 /**
  * How hard the model thinks: Effort, its level beside it, its levels in a small menu beside that (opening upward, its last
  * level with Effort), the one picked by its background (no check, as every menu); disabled where it has none. With none
@@ -307,15 +343,33 @@ function EffortMenu({ model, effort, disabled }: { model: ModelOption; effort: E
   };
   // Open the moment it's pointed at (Radix waits 100ms).
   const sub = useInstantSub(null, onOpenChange);
+  const travel = useEffortTravel(sub);
   return (
     <DropdownMenu.Sub open={sub.open} onOpenChange={sub.onOpenChange}>
-      <DropdownMenu.SubTrigger ref={row} className="menu-item" disabled={disabled} {...sub.trigger}>
+      <DropdownMenu.SubTrigger
+        ref={row}
+        className="menu-item"
+        disabled={disabled}
+        {...sub.trigger}
+        onPointerEnter={travel.cancel}
+        onPointerLeave={travel.leave}
+      >
         <span className="label">Effort</span>
         {!disabled && <span className="menu-value">{effort ? EFFORT_NAMES[effort] : "Default"}</span>}
         <ChevronRight size={12} className="menu-sub-chevron" />
       </DropdownMenu.SubTrigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.SubContent className="menu effort-menu" sideOffset={sideOffset} alignOffset={-(MENU_INSET + (model.efforts.length - 1) * LEVEL_ROW)} {...bounds}>
+        <DropdownMenu.SubContent
+          ref={sub.content}
+          className="menu effort-menu"
+          sideOffset={sideOffset}
+          alignOffset={-(MENU_INSET + (model.efforts.length - 1) * LEVEL_ROW)}
+          {...bounds}
+          onPointerEnter={travel.cancel}
+          onPointerLeave={(event) => {
+            if (event.pointerType === "mouse") sub.onOpenChange(false);
+          }}
+        >
           <DropdownMenu.RadioGroup value={effort ?? ""} onValueChange={pick}>
             {model.efforts.map((level) => (
               <DropdownMenu.RadioItem key={level} value={level} className="menu-item" onSelect={stayOpen}>

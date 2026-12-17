@@ -24,6 +24,14 @@ export interface PromptContext {
   review: ReviewAccess | null;
   /** Signed in to a team: its shared tasks are the agent's to read. */
   team: TeamPrompt | null;
+  /** The project memory index for this reply. Keep the account and team fixed if the user switches while a tool waits. */
+  memories?: MemoryPrompt | null;
+}
+
+export interface MemoryPrompt {
+  accountId: string;
+  teamId: string;
+  index: string;
 }
 
 /** What the system prompt says of the user's team: in a task's own chat, the check that no teammate is on it (Settings › Skills). */

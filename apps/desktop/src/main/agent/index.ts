@@ -9,6 +9,7 @@ import { backgroundTools, childTools, leadTools, listTool, parentTools } from ".
 import type { PromptContext, ToolContext } from "./context";
 import { editTools, fileTools, searchTools } from "./files";
 import { historyTools } from "./history";
+import { memoryLines, memoryTools } from "./memories";
 import { browserTools } from "./browser";
 import { terminalTools } from "./panels";
 import { previewTools } from "./preview";
@@ -35,14 +36,15 @@ export const NAMING = "You name a task on a software project's board by what it 
 export function createTools(ctx: ToolContext, store: Store): ToolSet {
   const worktree = ctx.cwd === null ? null : { ...ctx, cwd: ctx.cwd };
   const family = { ...listTool(ctx, store), ...((ctx.parent !== null || ctx.branch) && childTools(ctx, store)) };
-  if (ctx.background?.readOnly) return { ...(worktree && { read_file: editTools(worktree).read_file, ...searchTools(worktree) }), ...webTools(ctx), ...historyTools(ctx, store), ...family };
+  const history = { ...historyTools(ctx, store), ...memoryTools(ctx) };
+  if (ctx.background?.readOnly) return { ...(worktree && { read_file: editTools(worktree).read_file, ...searchTools(worktree) }), ...webTools(ctx), ...history, ...family };
   const tools = {
     ...(worktree && { ...fileTools(worktree), ...shellTools(worktree), ...terminalTools(worktree) }),
     ...taskTools(ctx),
     ...webTools(ctx),
     ...browserTools(ctx),
     ...previewTools(ctx),
-    ...historyTools(ctx, store),
+    ...history,
     ...ctx.plugins,
     ...(ctx.review && reviewerTools(ctx.review)),
   };
@@ -69,6 +71,7 @@ export function systemPrompt(ctx: PromptContext): string {
     ...placeLines(ctx.cwd, ctx.worktreeLabel, background),
     ...(background ? [] : workLines(ctx)),
     ...(ctx.team ? teamLines(ctx.team, background) : []),
+    ...memoryLines(ctx),
     "Be concise.",
     ...(ctx.instructions ? ["", ctx.instructions] : []),
   ].join("\n");

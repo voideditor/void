@@ -235,6 +235,11 @@ const litIn = (page, selector) =>
   // Providers shown, it's stayed open.
   check(await page.isVisible(".page.settings"), "settings: an unsaved key keeps it open");
   check((await page.getAttribute(".page-back", "aria-disabled")) === "true", "settings: Back is grayed out meanwhile");
+  const closeSettings = page.locator(".page-main > .titlebar .dialog-close");
+  await section("Toggles");
+  await closeSettings.click({ force: true });
+  await page.locator('.settings-nav-item[aria-current="true"]', { hasText: /^Providers$/ }).waitFor({ timeout: 3000 });
+  check((await page.inputValue('input[aria-label="OpenAI API key"]')) === "sk-e2e-fake-openai-WXYZ", "settings: the X also protects an unsaved sign-in");
   await page.mouse.move(4, 300); // a click closes a tooltip until the pointer comes back
   await page.hover(".page-back");
   const why = page.getByRole("tooltip").filter({ hasText: "Save or cancel" });
@@ -251,7 +256,7 @@ const litIn = (page, selector) =>
   await typeKey("OpenAI", "sk-e2e-fake-openai-WXYZ");
   await page.click('button[aria-label="Connect OpenAI"]');
   await page.waitForSelector("text=API key ••••WXYZ");
-  await page.click(".page-back");
+  await closeSettings.click();
   await page.waitForSelector(".page.settings", { state: "detached" });
   check(true, "settings: closes once nothing is unsaved");
 

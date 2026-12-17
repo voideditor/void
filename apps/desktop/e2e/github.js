@@ -189,7 +189,7 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   const asked = async () => ({
     title: await dialog.locator(".alert-title").textContent(),
     words: await dialog.locator(".alert-description").textContent(),
-    buttons: (await dialog.locator("button").allTextContents()).map((b) => b.trim()),
+    buttons: (await dialog.locator(".alert-buttons button").allTextContents()).map((b) => b.trim()),
   });
   await newProject("Hello World");
   await dialog.waitFor({ timeout: 5000 });
@@ -205,6 +205,10 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   await dialog.waitFor({ state: "detached" });
   await sleep(300);
   check(!projects().some((p) => p.name === "Hello World") && (await projectRow("Hello World").count()) === 0 && !calls().some((c) => c.startsWith("repo create") || c.startsWith("auth login")), "Cancel: nothing made, and nothing asked of GitHub", calls());
+  await newProject("Hello World");
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await dialog.waitFor({ state: "detached" });
+  check(!projects().some((p) => p.name === "Hello World") && !calls().some((c) => c.startsWith("repo create") || c.startsWith("auth login")), "Close declines the request too");
 
   // ---- again, Connect GitHub: 1 of 2, the GitHub CLI's code, copied and GitHub's page opened, approved there
   await newProject("Hello World");

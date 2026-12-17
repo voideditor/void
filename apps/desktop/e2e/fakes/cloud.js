@@ -12,7 +12,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
 
-const TABLES = ["profiles", "devices", "orgs", "org_members", "projects", "tasks", "task_chats", "messages", "pr_bots", "pr_bot_runs"];
+const TABLES = ["profiles", "devices", "orgs", "org_members", "projects", "tasks", "task_chats", "messages", "pr_bots", "pr_bot_runs", "memories", "memory_preferences"];
 /** What an embed joins on: the row's column and the embedded table's. */
 const JOINS = { "tasks.projects": ["project_id", "id"], "messages.task_chats": ["chat_id", "id"], "task_chats.tasks": ["task_id", "id"] };
 const RESERVED = new Set(["select", "order", "limit", "offset", "on_conflict", "columns", "or"]);
@@ -173,6 +173,8 @@ async function fakeCloud(seed) {
     orgs: (who, r) => member(who, r.id),
     org_members: (who, r) => member(who, r.org_id),
     projects: (who, r) => member(who, r.org_id),
+    memories: (who, r) => member(who, r.org_id) && db.projects.some((p) => p.id === r.project_id && p.org_id === r.org_id && !p.removed_at),
+    memory_preferences: (who, r) => r.user_id === who && member(who, r.org_id),
     tasks: (who, r) => member(who, r.org_id),
     task_chats: (who, r) => db.tasks.some((t) => t.id === r.task_id && member(who, t.org_id)),
     messages: (who, r) => db.task_chats.some((c) => c.id === r.chat_id && readable.task_chats(who, c)),
@@ -231,6 +233,8 @@ async function fakeCloud(seed) {
   const DEFAULTS = {
     tasks: (who) => ({ creator_id: who, created_at: now(), updated_at: now(), deleted_at: null, rank: null, device_id: null, branch: null, pr_number: null, pr_url: null, status: "unassigned" }),
     projects: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), removed_at: null }),
+    memories: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), updated_at: now(), version: 1, origin: "manual", source_task_id: null }),
+    memory_preferences: (who) => ({ id: randomUUID(), user_id: who }),
     task_chats: () => ({ created_at: now(), updated_at: now(), branch: null, ordinal: 0 }),
     messages: () => ({ created_at: now(), updated_at: now(), done: false, parts: [] }),
     devices: (who) => ({ id: randomUUID(), user_id: who }),
@@ -242,6 +246,11 @@ async function fakeCloud(seed) {
     const keys = params.get("on_conflict")?.split(",") ?? ["id"];
     return (Array.isArray(body) ? body : [body]).map((input) => {
       const row = { ...(DEFAULTS[table]?.(who) ?? {}), ...input };
+      if (table === "memories") {
+        if (row.created_by !== who || !readable.memories(who, row)) throw Object.assign(new Error("Not your project"), { code: "42501" });
+        if (db.memories.some((m) => m.project_id === row.project_id && m.created_by === who && m.name.toLowerCase() === row.name.toLowerCase()))
+          throw Object.assign(new Error("Duplicate memory"), { code: "23505" });
+      }
       const i = upsert ? db[table].findIndex((r) => keys.every((k) => r[k] === row[k])) : -1;
       if (i < 0) {
         db[table].push(row);
@@ -256,6 +265,7 @@ async function fakeCloud(seed) {
     const gone = new Set(ids);
     db[table] = db[table].filter((r) => !gone.has(r.id));
     if (table === "tasks") remove("task_chats", db.task_chats.filter((c) => gone.has(c.task_id)).map((c) => c.id));
+    if (table === "tasks") remove("memories", db.memories.filter((m) => gone.has(m.source_task_id)).map((m) => m.id));
     if (table === "task_chats") remove("messages", db.messages.filter((m) => gone.has(m.chat_id)).map((m) => m.id));
   }
 
@@ -327,7 +337,12 @@ async function fakeCloud(seed) {
     else if (req.method === "POST") rows = atOnce(name, () => write(name, body, url.searchParams, prefer, who));
     else {
       rows = read(name, url.searchParams, who);
-      if (req.method === "PATCH") atOnce(name, () => rows.forEach((row) => Object.assign(db[name].find((r) => r === row || r.id === row.id) ?? {}, body)));
+      if (name === "memories") rows = rows.filter((row) => row.created_by === who);
+      if (req.method === "PATCH") atOnce(name, () => rows.forEach((row) => {
+        const updated = name === "memories" ? { ...body, version: row.version + 1, updated_at: now() } : body;
+        Object.assign(db[name].find((r) => r === row || r.id === row.id) ?? {}, updated);
+        Object.assign(row, updated);
+      }));
       if (req.method === "DELETE") remove(name, rows.map((r) => r.id));
     }
     if (req.method !== "GET" && !/return=representation/.test(prefer)) return { status: req.method === "POST" ? 201 : 204 };

@@ -10,6 +10,7 @@ import { existingProjectRow, forgetSent, gitHubProjects, isSent, projectRow, sen
 import { store } from "./data";
 import { emit, type Handlers } from "./ipc";
 import { oneAtATime } from "./layout";
+import { clearMemoryCache, retainMemoryProjects } from "./memoryCache";
 import { readJson, writeJson } from "./store";
 import { keepTeamProjects, listedRepos, placeProjects, readTeamProjects, teamProjects, type TeamProject } from "./teamProjects";
 
@@ -191,6 +192,7 @@ function ownRank({ id, rank }: Pick<TaskRow, "id" | "rank">): void {
 
 /** Its tasks stay shown till another team's (or the same, again) are read in their place: nothing's ever shown gone a while. */
 async function unfollow(): Promise<void> {
+  clearMemoryCache();
   await Promise.all([tasksChannel?.unsubscribe(), projectsChannel?.unsubscribe()]);
   tasksChannel = null;
   projectsChannel = null;
@@ -213,7 +215,10 @@ async function relist(s: Session): Promise<void> {
   const before = JSON.stringify(teamProjects());
   await readTeamProjects(s);
   await remap(s.current);
-  if (JSON.stringify(teamProjects()) !== before) changed();
+  if (JSON.stringify(teamProjects()) !== before) {
+    retainMemoryProjects(s, new Set(teamProjects().filter((row) => row.org_id === s.current && !row.removed_at).map((row) => row.id)));
+    changed();
+  }
 }
 
 async function follow(s: Session): Promise<void> {

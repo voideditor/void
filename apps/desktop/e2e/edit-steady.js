@@ -2,7 +2,7 @@
 // place, its files, its name and its words just where they were in it, the box as big as the bubble was and where it was (in
 // Chat view at the column's right, as wide as the bubble; in Spec view, as the column), the row under it as tall, Send and
 // Cancel there alone at its left (its pencil and Copy gone; in Spec view its state hidden), and what's under it where it was;
-// a line typed, the box a line taller, nothing atop it moved, and words typed past its edge wrapped in it, the box no wider;
+// the box grows with the draft up to its usual limit, then wraps, and never shrinks below its original width;
 // Escape or Cancel, all as it was. In Chat view and Spec view alike, for a task's first message (its name over two lines), a
 // one-line message, one with two files, one of three lines with a file, and a long one over two lines (its words wrapped just
 // as they were). Measured against the chat's column, so a scroll (or its scrollbar coming, the column moved over by half
@@ -47,7 +47,7 @@ fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: {
 
 // The chat: a task's first message (its name, then two lines), a one-line message, one with two files, one of three lines with
 // a file, each answered.
-const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAAABJRU5ErkJggg==";
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 const shot = { type: "file", mediaType: "image/png", filename: "shot.png", url: `data:image/png;base64,${PNG}` };
 const notes = { type: "file", mediaType: "text/plain", filename: "notes.txt", url: `data:text/plain;base64,${Buffer.from("the shelves").toString("base64")}` };
 const at = Date.now() - 3600_000;
@@ -112,7 +112,7 @@ const CASES = [
       ({ words, spec }) => {
         const r = (v) => Math.round(v * 2) / 2;
         const inner = document.querySelector(".thread .messages:not([hidden]) .messages-inner");
-        const { top: base, left: side } = inner.getBoundingClientRect();
+        const { top: base, left: side, width: column } = inner.getBoundingClientRect();
         const holders = [...inner.querySelectorAll(spec ? ".spec-view > .spec-item" : ":scope > .user-message")];
         const holder = holders.find((el) => el.textContent.includes(words) || [...el.querySelectorAll("textarea")].some((t) => t.value.includes(words)));
         if (!holder) return null;
@@ -126,7 +126,8 @@ const CASES = [
         const mark = holder.querySelector(".spec-mark");
         return {
           editing,
-          box: { top: r(b.top - base), height: r(b.height), left: r(b.left - side), width: r(b.width) },
+          limit: r(column * (spec ? 1 : 0.85)),
+          box: { top: r(b.top - base), height: r(b.height), left: r(b.left - side), right: r(b.right - side), width: r(b.width) },
           title: inBox(box.querySelector(".message-title")),
           // Where its words start: under its name, if it has one (inside its words' block when shown, over the field when edited).
           words: ((title, text) => ({ top: r((title ? title.getBoundingClientRect().bottom : text.getBoundingClientRect().top) - b.top), left: r(text.getBoundingClientRect().left - b.left), under: r(b.bottom - text.getBoundingClientRect().bottom) }))(box.querySelector(".message-title"), box.querySelector(editing ? "textarea" : ".message-text")),
@@ -197,6 +198,18 @@ const CASES = [
         editing && { buttons: editing.buttons, at: editing.buttonsAt, others: editing.others, state: editing.state },
       );
       if (!spec || c.files) {
+        const field = page.locator(".thread .messages:not([hidden]) .message.editing textarea");
+        if (!spec && c.words === "One line") {
+          const original = await field.inputValue();
+          await field.fill(original + " with several more words");
+          const wider = await measure(c.words, spec);
+          check(
+            !!wider && wider.box.width > before.box.width && wider.box.width < wider.limit && wider.box.height === before.box.height && wider.box.right === before.box.right,
+            `${what}: a longer line grows to the left before it wraps`,
+            { before: before.box, wider: wider?.box },
+          );
+          await field.fill(original);
+        }
         // A line typed at its end: the box a line taller, nothing atop its words moved.
         const line = await lineHeight(c.words, spec);
         await page.keyboard.press("Shift+Enter");
@@ -209,13 +222,20 @@ const CASES = [
           `${what}: a line typed, the box a line (${line}) taller, as wide, nothing atop its words moved`,
           { editing: editing.box, grown: grown?.box, line },
         );
-        // Words typed on past its edge (even the column's): wrapped in it, the box taller still, never wider.
+        // At the width limit the box wraps, growing down instead of out.
         await page.keyboard.type(", and then a good many more words besides, typed on and on past the edge of the box, till at last they wrap onto a line of their own");
         const wrapped = await measure(c.words, spec);
         check(
-          !!wrapped && wrapped.box.top === grown.box.top && wrapped.box.left === grown.box.left && wrapped.box.width === grown.box.width && wrapped.box.height > grown.box.height && atop(wrapped, grown),
-          `${what}: words typed past its edge, wrapped in it: the box taller, no wider, nothing atop its words moved`,
+          !!wrapped && wrapped.box.top === grown.box.top && wrapped.box.right === grown.box.right && Math.abs(wrapped.box.width - wrapped.limit) <= 0.5 && wrapped.box.height > grown.box.height && atop(wrapped, grown),
+          `${what}: wraps at the width limit, keeping its right edge in place`,
           { grown: grown?.box, wrapped: wrapped?.box },
+        );
+        await field.fill(c.words);
+        const shorter = await measure(c.words, spec);
+        check(
+          !!shorter && shorter.box.width === before.box.width && shorter.box.right === before.box.right,
+          `${what}: a shorter draft returns to the original width`,
+          { before: before.box, shorter: shorter?.box },
         );
       }
       // Left by Escape or by Cancel, in turn.

@@ -216,6 +216,12 @@ const threads = () => savedChats(DATA);
     // Lit once the pointer's there (a moment, under load), or never, its levels shut.
     await until(async () => (await page.locator(".effort-menu .menu-item[data-highlighted]").count()) > 0 || (await page.locator(".effort-menu").count()) === 0, 2000);
     const got = { first: name, open: await page.locator(".effort-menu").count(), lit: await page.locator(".effort-menu .menu-item[data-highlighted]").allTextContents() };
+    if (at && got.open) {
+      // Leave straight up into empty space, without crossing another item that would close Effort on its own.
+      await page.mouse.move(at.x + at.width / 2, Math.min(mb.y, at.y) - 16, { steps: 6 });
+      const shut = await until(async () => (await page.locator(".effort-menu").count()) === 0, 2000);
+      check(shut && (await menu.isVisible()), "leaving Effort's levels closes them and keeps the model menu open");
+    }
     await closeMenu();
     return got;
   };
@@ -522,6 +528,11 @@ const threads = () => savedChats(DATA);
   });
   check(placed.levels.left >= placed.menu.right - 8 && placed.levels.right > placed.pane.right, "Effort's levels at the menu's right, past the chat's pane, over the column beside it", placed);
   await shot("levels-right");
+  // Back up from Effort to the model list without ever entering the levels.
+  const modelsBox = await menu.locator(".model-menu-models").boundingBox();
+  await page.mouse.move(modelsBox.x + modelsBox.width / 2, modelsBox.y + modelsBox.height / 2, { steps: 8 });
+  const levelsClosed = await until(async () => (await page.locator(".effort-menu").count()) === 0, 2000);
+  check(levelsClosed && (await menu.isVisible()), "leaving Effort for the model list closes only the levels");
   await closeMenu();
   for (const from of ["left", "right"]) {
     const got = await reachLevels(from);

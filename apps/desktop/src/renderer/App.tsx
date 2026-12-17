@@ -6,7 +6,7 @@ import { Group, Panel, Separator, useDefaultLayout, useGroupRef, usePanelRef, ty
 import type { AppState, ChatMode, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
-import { ImageViewer, useWindowDrops } from "./FileCards";
+import { ImageViewer, useImageViewerOpen, useWindowDrops } from "./FileCards";
 import { KeptBots } from "./BotPage";
 import { BoardColumn, boardState, PanelToggles, useRowWidths } from "./BoardColumn";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
@@ -287,6 +287,8 @@ function ChatRow({ shell, actions, sideActions, kept, sideKept, tabsKept, chatPa
 function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel; toggles: ReactNode; actions: SideActions; kept: ReturnType<typeof useKeptChats>; tabs: KeptTabs }) {
   const asking = useConfirming();
   const connecting = useConnectingGitHub();
+  const viewingImage = useImageViewerOpen();
+  const projectSettingsOpen = shell.projectSettingsFor && shell.state.projects.some((p) => p.id === shell.projectSettingsFor);
   const { thread } = shell;
   // A side chat goes beside a chat with a worktree, once it's made (docs/design.md, A side chat).
   const canChat = !!thread && thread.worktreePath !== null && !thread.making;
@@ -300,7 +302,7 @@ function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel
             panes={shell.panes}
             toggles={toggles}
             at={columnOf(shell, actions)}
-            browserVisible={!shell.settingsOpen && !asking && !connecting}
+            browserVisible={!shell.settingsOpen && !projectSettingsOpen && !shell.inviting && !viewingImage && !asking && !connecting}
             chats={shell.sideChats}
             canChat={canChat}
             chat={(id) => <ChatPlace chats={kept} id={id} focus={false} />}

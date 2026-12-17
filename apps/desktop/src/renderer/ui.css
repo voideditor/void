@@ -836,9 +836,9 @@
  * A × that removes or closes something shows only while that thing is pointed at (or holds the keyboard's focus, never just
  * because it was clicked: nothing stays shown once the pointer's gone; or its menu's open), as a tab's does (a tab's over the tab's
  * end, no room kept for it; the rest, their room kept):
- * a tab's, Just me's, a file chip's, a pending comment's, an error's, a provider search's, a project setting's, a dialog's.
+ * a tab's, Just me's, a file chip's, a pending comment's, an error's, a provider search's, a project setting's.
  */
-:is(.just-me .pill-remove, .file-card-remove, .pr-comment-delete, .error-popup-close, .command-search > .icon-button, .project-folder-setting > .icon-button, .setting-list li > .icon-button, .modal-header > .icon-button),
+:is(.just-me .pill-remove, .file-card-remove, .pr-comment-delete, .error-popup-close, .command-search > .icon-button, .project-folder-setting > .icon-button, .setting-list li > .icon-button),
 .side-tab-close,
 .main-tab-close,
 .file-tab-close {
@@ -852,7 +852,6 @@
 .command-search:is(:hover, :has(:focus-visible)) > .icon-button,
 .project-folder-setting:is(:hover, :has(:focus-visible)) > .icon-button,
 .setting-list li:is(:hover, :has(:focus-visible)) > .icon-button,
-.modal:hover .modal-header > .icon-button,
 .side-tab:is(:hover, :has(:focus-visible), [data-state="open"]) .side-tab-close,
 .main-tab-item:is(:hover, :has(:focus-visible), [data-state="open"]) .main-tab-close,
 .file-tab:is(:hover, :has(:focus-visible), [data-state="open"]) .file-tab-close {
@@ -1950,11 +1949,23 @@ body[style*="pointer-events: none"]::before {
   line-height: var(--leading-xl);
 }
 
-/* A dialog's words, its title and what it says, can be selected and copied (a branch's name in them), as a message's can. */
 .alert-title {
+  padding-right: var(--control-md);
+}
+
+.alert-title,
+.modal-title {
   overflow-wrap: anywhere;
 }
 
+/* Keep the close button beside the first line, including for long titles that wrap. */
+.alert > .dialog-close {
+  position: absolute;
+  top: calc(20px + (var(--leading-xl) - var(--control-md)) / 2);
+  right: 14px;
+}
+
+/* A dialog's words, its title and what it says, can be selected and copied (a branch's name in them), as a message's can. */
 .alert-title,
 .alert-description {
   cursor: auto;
@@ -2115,6 +2126,22 @@ body[style*="pointer-events: none"]::before {
   margin: 0 0 -2px -8px;
 }
 
+/* Reserve the same title strip in both columns, even on platforms with a short window drag area. */
+.page .titlebar {
+  min-height: var(--title-bar);
+}
+
+.page-main > .titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 14px;
+}
+
+.titlebar .dialog-close {
+  -webkit-app-region: no-drag;
+}
+
 .page-main {
   display: flex;
   flex: 1;
@@ -2202,4 +2229,36 @@ body[style*="pointer-events: none"]::before {
 
 .menu-button[data-disabled] {
   opacity: 0.4;
+}
+
+/* On or off, changed where it is: Radix's Switch (a setting's). */
+.switch {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  width: 32px;
+  height: 18px;
+  border-radius: var(--radius-full);
+  background: var(--selected);
+}
+
+.switch[data-state="checked"] {
+  background: var(--accent);
+}
+
+.switch-thumb {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  transform: translateX(2px);
+  transition: transform 0.15s;
+}
+
+.switch-thumb[data-state="checked"] {
+  background: var(--on-accent);
+  transform: translateX(16px);
 }

@@ -118,7 +118,7 @@ function SpecItem({ item, standing, requests, calls, readOnly, onAnswer, onSend 
 function Mark({ shown, agent }: { shown: Shown; agent: string | undefined }) {
   const [Icon, said, className] = MARKS[shown];
   const label = agent !== undefined && shown === "in_progress" ? `${said} with ${agent}` : said;
-  const mark = Icon ? <Icon size={12} className={className} role="img" aria-label={label} /> : <span className={className} role="img" aria-label={label} />;
+  const mark = Icon ? <Icon size={14} className={className} role="img" aria-label={label} /> : <span className={className} role="img" aria-label={label} />;
   return label === said ? mark : <Tip label={label}>{mark}</Tip>;
 }
 

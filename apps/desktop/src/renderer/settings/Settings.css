@@ -47,6 +47,10 @@
   width: 104px;
 }
 
+.memory-toggle {
+  margin-left: auto;
+}
+
 /* A picker that's a setting's value: at the row's right, as a button is (its menu lined up with its right). */
 .setting > .pill {
   margin-left: auto;

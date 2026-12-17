@@ -172,17 +172,19 @@ async function modelFor(thread: Thread) {
 
 const languageModel = (option: ModelOption, effort: Effort | null, fast: boolean) => app().providers.languageModel(option, effort, fast, mockAi ? mockModel : undefined);
 
-/** The default model's short answer, told by `system`, within `ms`: a coding agent's in a turn of its own with no tools, not kept. */
-async function quickAsk(system: string, prompt: string, ms: number): Promise<string | null> {
+/** A short answer in a fresh turn without tools. For a task, never fall back to another provider if its model is gone. */
+export async function quickAsk(system: string, prompt: string, ms: number, task?: Pick<Thread, "model">): Promise<string | null> {
+  if (task && mockAi) return null;
   const { model: id, models, efforts } = await settings();
-  const option = models.find((m) => m.id === id);
+  const option = models.find((m) => m.id === (task?.model ?? id));
   if (!option) return null;
   const signal = AbortSignal.timeout(ms);
   const via = await app().providers.agentFor(option);
   // Its usual speed: fast mode's for the user's chats.
   if (via) return (await agentAnswer(via, { system, prompt, signal })).trim() || null;
   const { streamText } = await import("ai");
-  return (await streamText({ model: await languageModel(option, efforts[option.id] ?? null, false), system, prompt, abortSignal: signal }).text).trim() || null;
+  const bounds = task ? { maxOutputTokens: 1200, maxRetries: 0 } : {};
+  return (await streamText({ model: await languageModel(option, efforts[option.id] ?? null, false), system, prompt, abortSignal: signal, ...bounds }).text).trim() || null;
 }
 
 /** A short name for a task by what it asks: the default model's; null with none, or no answer in time. */

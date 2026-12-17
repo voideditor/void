@@ -324,7 +324,7 @@ const savedThreads = () => savedChats(DATA);
   const alertText = async () => ({
     title: await alert.locator(".alert-title").textContent(),
     detail: await alert.locator(".alert-description").textContent(),
-    buttons: await alert.getByRole("button").allTextContents(),
+    buttons: await alert.locator(".alert-buttons button").allTextContents(),
   });
   const shopRow = projectRow("shop");
   const blogRow = projectRow("blog");
@@ -1021,6 +1021,11 @@ const savedThreads = () => savedChats(DATA);
   await alert.getByRole("button", { name: "Cancel" }).click();
   await alert.waitFor({ state: "detached" });
   check((await dbRow.count()) === 1 && fs.existsSync(db) && fs.existsSync(threadFile("Refactor the DB")), "Cancel keeps everything");
+  await dbRow.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Delete…" }).click();
+  await alert.getByRole("button", { name: "Close", exact: true }).click();
+  await alert.waitFor({ state: "detached" });
+  check((await dbRow.count()) === 1 && fs.existsSync(db) && fs.existsSync(threadFile("Refactor the DB")), "Closing the dialog also keeps everything");
   await dbRow.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Delete…" }).click();
   await alert.getByRole("button", { name: "Delete" }).click();

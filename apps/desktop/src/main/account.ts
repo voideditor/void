@@ -4,7 +4,7 @@ import { readdir } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { TaskStatus } from "../shared/kanban";
+import type { MemoryRow, TaskRow } from "./cloudRows";
 import { NO_PROJECT, type BotColor, type CodeKind, type SetupState, type Team } from "../shared/types";
 import { identify, installId, onPrivacyChange, privacyMode, track, usageAsked } from "./analytics";
 import { gitHubHandlers, signOutOurCli } from "./github";
@@ -20,28 +20,13 @@ const CALLBACK_PATH = "/auth/callback";
 const backPage = (done: string) =>
   `<!doctype html><meta charset="utf-8"><title>Void</title><body style="margin:0;display:grid;place-items:center;height:100vh;background:#141416;color:#ececf0;font:15px/22px system-ui,sans-serif"><p>${done} You can close this tab and go back to Void.</p>`;
 
+export type { MemoryRow, TaskRow } from "./cloudRows";
+
 type Columns<Row> = { Row: Row; Insert: Partial<Row>; Update: Partial<Row>; Relationships: [] };
 /** A table whose rows point at another's: its foreign key `Key`, from `From` to `Table`'s `To` (so a select can embed it). */
 type Pointing<Row, Key extends string, From extends string[], Table extends string, To extends string[]> = Omit<Columns<Row>, "Relationships"> & { Relationships: [{ foreignKeyName: Key; columns: From; isOneToOne: false; referencedRelation: Table; referencedColumns: To }] };
 type Rpc<Args, Returns> = { Args: Args; Returns: Returns };
 type Nothing = Record<string, never>;
-export type TaskRow = {
-  id: string;
-  project_id: string;
-  org_id: string;
-  creator_id: string;
-  device_id: string | null;
-  title: string;
-  status: TaskStatus;
-  branch: string | null;
-  pr_number: number | null;
-  pr_url: string | null;
-  created_at: string;
-  updated_at: string;
-  deleted_at: string | null;
-  /** Where it is on its board, as the team dragged it (Thread's rank); null, not dragged yet. Set only by set_task_ranks. */
-  rank: string | null;
-};
 type Member = { user_id: string; display_name: string | null; github_login: string | null; role: Team["role"] };
 type Device = ReturnType<typeof device>;
 /** The tables and functions the app uses (supabase/migrations), as far as it uses them. */
@@ -49,6 +34,8 @@ type Database = {
   public: {
     Tables: {
       profiles: Columns<{ id: string; display_name: string | null; analytics_enabled: boolean }>;
+      memories: Columns<MemoryRow>;
+      memory_preferences: Columns<{ project_id: string; org_id: string; user_id: string }>;
       devices: Columns<{ id: string; install_id: string }>;
       // removed_at: taken off its team's list (none before supabase/migrations' team_projects).
       projects: Columns<{ id: string; org_id: string; repo: string; name: string; removed_at?: string | null }>;

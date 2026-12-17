@@ -73,7 +73,7 @@ function EditableBubble({ editing, id, title, text, files, row, before }: UserBu
   const [busy, setBusy] = useState(false);
   // What it was sent as, shown till it's saved so (a bot's) or the chat's rewound past it (a chat's).
   const [sent, setSent] = useState<{ from: string; to: string; files: FileUIPart[] } | null>(null);
-  // The bubble's width as its pencil's clicked: its edit box's in a chat's row (styles.css, .message-row > .message.editing).
+  // The chat row's minimum width while editing, measured before the textarea replaces the bubble.
   const held = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const shown = sent?.from === text ? sent.to : text;
@@ -164,8 +164,7 @@ interface EditBoxProps {
 }
 
 /**
- * The message as its edit box: the bubble as it was, as wide as it was (in Spec view, the column), its files atop it, its
- * words in a field that grows with them, taller, never wider, focused at their end.
+ * The message as its edit box, with its files atop it. The field grows with its words, focused at their end.
  */
 function EditBox({ value, title, busy, files, onFiles, onChange, onCancel, onSend }: EditBoxProps) {
   const field = useRef<HTMLTextAreaElement>(null);

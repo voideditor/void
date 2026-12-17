@@ -16,6 +16,7 @@ import { caffeinateHandlers, keepAwake } from "./caffeinate";
 import { forget } from "./checkpoints";
 import { exec, startReaper, stopChildren } from "./children";
 import { registerCloud } from "./cloud";
+import { memoryHandlers } from "./memories";
 import { openStore, store } from "./data";
 import { editorHandlers } from "./editors";
 import { createWorktree } from "./git";
@@ -115,6 +116,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   return {
     ...ai,
     ...registerCloud({ replying: replyingThreads, liveReply, status: projectWorktreeStatus }),
+    ...memoryHandlers,
     ...pluginHandlers(store.dir),
     ...terminalHandlers,
     ...(await browserHandlers(store.dir)),

@@ -2,6 +2,7 @@ import clsx from "clsx";
 import { ChevronDown } from "lucide-react";
 import { AlertDialog, DropdownMenu } from "radix-ui";
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { DialogClose } from "./ui/DialogClose";
 
 /**
  * `action`: the button that goes ahead, red if `danger`; `cancel`, the one that doesn't (Cancel, unless it says otherwise).
@@ -131,7 +132,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       <ChooseContext.Provider value={choose}>
         <ConfirmingContext.Provider value={question !== null}>{children}</ConfirmingContext.Provider>
       </ChooseContext.Provider>
-      {/* Escape and Cancel answer no; clicking outside does nothing. */}
+      {/* Escape, Cancel and the header × decline. Only the footer Cancel takes initial focus. */}
       <AlertDialog.Root open={question !== null} onOpenChange={(open) => !open && answer(false)}>
         <AlertDialog.Portal>
           <AlertDialog.Overlay className="overlay alert-overlay" />
@@ -140,6 +141,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             <AlertDialog.Description className="alert-description">{question?.description}</AlertDialog.Description>
             {question?.typed && <TypedField typed={question.typed} value={typed} onChange={setTyped} onDone={() => answer(true)} />}
             {question && <AlertButtons question={question} ready={ready} onAnswer={answer} />}
+            <DialogClose onClick={() => answer(false)} />
           </AlertDialog.Content>
         </AlertDialog.Portal>
       </AlertDialog.Root>

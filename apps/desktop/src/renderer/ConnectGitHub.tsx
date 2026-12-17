@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { GitHubAccount } from "../shared/types";
 import { api, on } from "./api";
 import { accountQuery, linkedQuery, queryClient } from "./queries";
+import { DialogClose } from "./ui/DialogClose";
 import { showError } from "./ui/ErrorPopups";
 import { GitHubMark } from "./ui/GitHubMark";
 
@@ -45,7 +46,10 @@ export const useConnectGitHub = () => useContext(ConnectContext);
 /** The dialog's open: the browser, a view drawn over the app, hides meanwhile. */
 export const useConnectingGitHub = () => useContext(OpenContext);
 
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+function accountMismatch(cli: string | null, linked: string | undefined): Step | null {
+  return cli && linked && cli.toLowerCase() !== linked.toLowerCase() ? { kind: "accounts", cli, linked } : null;
+}
+
 const cliNow = () => queryClient.fetchQuery({ ...accountQuery, staleTime: 0 });
 /** The account's GitHub as known; undefined when Void's servers can't say, and then nothing waits on it. */
 const linkedNow = (): Promise<string | null | undefined> => queryClient.ensureQueryData(linkedQuery).catch((): undefined => {});
@@ -92,18 +96,21 @@ function useConnecting() {
       };
       try {
         const cli = await cliNow();
+        if (!live()) return;
         if (!cli.gh) return show({ kind: "install" });
         if (cliOnly.current) {
           await signedIn(cli, false, show);
           return live() ? finish(true) : undefined;
         }
         const known = relink ? null : await linkedNow();
+        if (!live()) return;
         const both = !cli.signedIn && known === null;
         const account = await signedIn(cli, both, show);
         const login = live() ? await linked(known, both, show) : undefined;
         if (!live()) return;
         if (login === null) return finish(false);
-        if (login && account.login && !same(login, account.login)) return show({ kind: "accounts", cli: account.login, linked: login });
+        const mismatch = accountMismatch(account.login, login);
+        if (mismatch) return show(mismatch);
         finish(true);
       } catch (err) {
         if (!live()) return;
@@ -156,6 +163,7 @@ export function ConnectGitHubProvider({ children }: { children: ReactNode }) {
           <AlertDialog.Content className="alert">
             <AlertDialog.Title className="alert-title">Connect GitHub</AlertDialog.Title>
             {step && <StepView step={step} connecting={connecting} />}
+            <DialogClose onClick={cancel} />
           </AlertDialog.Content>
         </AlertDialog.Portal>
       </AlertDialog.Root>

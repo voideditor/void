@@ -17,3 +17,25 @@ export interface CloudState {
   teams: Team[];
   currentTeam: string | null;
 }
+
+/** A project as the user opened it. A team or account switch must never redirect a pending write. */
+export interface MemoryScope {
+  projectId: string;
+  teamId: string;
+  userId: string;
+}
+
+/** Shared project knowledge. The database assigns the author, timestamps and revision. */
+export interface ProjectMemory {
+  id: string;
+  name: string;
+  content: string;
+  author: string;
+  createdBy: string;
+  mine: boolean;
+  version: number;
+  createdAt: number;
+  updatedAt: number;
+  origin: "manual" | "automatic";
+  sourceTaskId: string | null;
+}

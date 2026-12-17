@@ -591,11 +591,11 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   });
   check(apart.over >= 0 && apart.over < 16 && apart.bar === 0 && apart.inTitle && apart.bots === 0, "few, the tasks are from the top all the same, just under its title bar (its filters in it; no bar under it); no PR Reviewers", apart);
 
-  // ---- New project: how it's made first; Local, named, there at once (its row, its page), then made, with no GitHub remote
+  // ---- New project: how it's made first; New folder, named, there at once (its row, its page), then made, with no GitHub remote
   await page.locator('.sidebar-head button[aria-label="New project"]').click();
   const how = await page.locator(".menu .menu-item .label").allInnerTexts();
-  check(JSON.stringify(how) === JSON.stringify(["Existing GitHub Repo", "New GitHub Repo", "Local"]), "New project asks how first: Existing GitHub Repo, New GitHub Repo, Local", how);
-  await page.locator(".menu .menu-item", { hasText: "Local" }).click();
+  check(JSON.stringify(how) === JSON.stringify(["Existing GitHub Repo", "New GitHub Repo", "Existing folder", "New folder"]), "New project asks how first: Existing GitHub Repo, New GitHub Repo, Existing folder, New folder", how);
+  await page.locator(".menu .menu-item", { hasText: "New folder" }).click();
   await page.locator('.sidebar input[placeholder="Project name"]').fill("Notes");
   await page.locator('.sidebar input[placeholder="Project name"]').press("Enter");
   const at = await page.evaluate(() => ({

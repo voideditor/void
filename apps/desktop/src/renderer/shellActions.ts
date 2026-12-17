@@ -145,6 +145,7 @@ function projectActions(s: Shell) {
     /** Invite people…'s New team: Settings › Team, its New team lit. */
     openNewTeam: () => s.settingsAt({ to: "new-team" }),
     newTask: s.newTask,
+    newTaskIn: s.newTaskIn,
     // Settings' (its Closed chats, Worktrees and Projects).
     renameProject, setProjectFolder, restoreWorktree, unarchive,
   };

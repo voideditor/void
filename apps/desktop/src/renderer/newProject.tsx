@@ -10,7 +10,9 @@ export type NewProjectAsk = { name: NewProjectKind } | { add: string | undefined
 /**
  * New project's menu, the same wherever it opens (the sidebar's +, right-clicking under its projects, the task box's
  * project picker): Existing GitHub Repo (the repositories worked in with other agents in its place, then Choose folder…;
- * with none, the folder picker at once), New GitHub Repo, Local. Closed, it's back to its first entries.
+ * with none, the folder picker at once), New GitHub Repo; then Existing folder (the folder picker: any folder, a
+ * repository or not) and New folder (named in place, made in the projects' folder; no repository on GitHub). Closed, it's
+ * back to its first entries.
  */
 export function useNewProjectMenu(ask: (what: NewProjectAsk) => void): { entries: MenuEntry[]; onOpenChange: (open: boolean) => void } {
   const [picking, setPicking] = useState(false);
@@ -25,7 +27,9 @@ export function useNewProjectMenu(ask: (what: NewProjectAsk) => void): { entries
     : [
         { label: "Existing GitHub Repo", key: "e", keep: picked, run: () => (picked ? setPicking(true) : ask({ add: undefined })) },
         { label: "New GitHub Repo", key: "n", run: () => ask({ name: "github" }) },
-        { label: "Local", key: "l", run: () => ask({ name: "local" }) },
+        "separator",
+        { label: "Existing folder", key: "o", run: () => ask({ add: undefined }) },
+        { label: "New folder", key: "f", run: () => ask({ name: "local" }) },
       ];
   const onOpenChange = (open: boolean) => {
     if (!open) setPicking(false);

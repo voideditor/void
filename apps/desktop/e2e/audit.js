@@ -646,17 +646,17 @@ const byId = (id) => saved().find((t) => t.id === id);
   check(nonePlace === "No project", "59. Every project's board has No project's tasks too, each said to be in it", nonePlace);
   await projectPill.click();
   await page.locator(".menu .menu-item", { hasText: "New project" }).hover();
-  await page.locator(".menu .menu-item", { hasText: "Local" }).waitFor({ timeout: 5000 });
+  await page.locator(".menu .menu-item", { hasText: "New folder" }).waitFor({ timeout: 5000 });
   const beside = await page.evaluate(() => {
     const items = [...document.querySelectorAll(".menu .menu-item")];
     const trigger = items.find((i) => i.textContent.trim() === "New project").getBoundingClientRect();
-    const sub = items.find((i) => i.textContent.includes("Local")).closest(".menu");
+    const sub = items.find((i) => i.textContent.includes("New folder")).closest(".menu");
     return { menus: document.querySelectorAll(".menu").length, gap: Math.round(sub.getBoundingClientRect().left - trigger.right), entries: [...sub.querySelectorAll(".menu-item > .label")].map((l) => l.textContent) };
   });
   await page.keyboard.press("Escape");
   if (await page.locator(".menu").count()) await page.keyboard.press("Escape");
   check(
-    beside.menus === 2 && beside.gap >= 0 && beside.gap <= 8 && JSON.stringify(beside.entries) === JSON.stringify(["Existing GitHub Repo", "New GitHub Repo", "Local"]),
+    beside.menus === 2 && beside.gap >= 0 && beside.gap <= 8 && JSON.stringify(beside.entries) === JSON.stringify(["Existing GitHub Repo", "New GitHub Repo", "Existing folder", "New folder"]),
     "57. New project, there, opens New project's menu (Projects' +'s) beside it, not at the +",
     beside,
   );

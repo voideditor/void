@@ -27,7 +27,7 @@ import { ActivityDot, StateIcon } from "./stateIcons";
 import { activityOf, type Row as TaskRowData } from "./TaskRow";
 import { Tip } from "./Tip";
 
-type SidebarActions = Pick<ShellActions, "openKanban" | "removeProject" | "openSettings" | "openShare" | "newTask" | "askNewProject" | "nameProject" | "openPendingProject" | "openProjectSettings" | "openAll"> & BoardActions;
+type SidebarActions = Pick<ShellActions, "openKanban" | "removeProject" | "openSettings" | "openShare" | "newTask" | "newTaskIn" | "askNewProject" | "nameProject" | "openPendingProject" | "openProjectSettings" | "openAll"> & BoardActions;
 
 // The same object each time (DRAG's too): dnd-kit's sensors are made from them, and new ones would draw every row again.
 const VERTICAL = [restrictToVerticalAxis];
@@ -139,7 +139,10 @@ const removable = (state: AppState, projectId: string) => projectId !== NO_PROJE
 const ProjectRow = memo(function ProjectRow(props: { project: Project; selected: boolean; removable: boolean; renaming: boolean; setRenaming: (id: string | null) => void; open: boolean; onToggle: () => void; actions: SidebarActions; children: ReactNode }) {
   const { project, selected, removable, renaming, setRenaming, open, onToggle, actions, children } = props;
   const sortable = useSortable({ id: project.id });
+  // New swarm first: a task started there (its board, its box ready to type in).
   const menu: MenuEntry[] = [
+    { label: "New swarm", key: "n", run: () => actions.newTaskIn(project.id) },
+    "separator",
     { label: "Rename", key: "r", run: () => setRenaming(project.id) },
     { label: "Project settings", key: "s", run: () => actions.openProjectSettings(project.id) },
     "separator",

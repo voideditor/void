@@ -248,7 +248,7 @@ const RECORDER = `(() => {
 
   // ---- a new project (New project, at the sidebar's top): its name stays until its row takes its place
   await page.locator('.sidebar-head button[aria-label="New project"]').click();
-  await menuItem("Local").click();
+  await menuItem("New folder").click();
   await typing();
   await page.keyboard.type("fresh");
   {

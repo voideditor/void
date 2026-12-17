@@ -223,6 +223,14 @@ const launch = async () => {
   }, 3000);
   check(!!deep && deep.rows === 20 && deep.marked === "Backlog 9", "a task past the ten, opened from the board: the list as far as it (twenty), it marked and scrolled into view", deep);
 
+  // ---- a project's New swarm (its row's ⋯): its board, its box ready to type in
+  await project().locator(":scope > .row").hover();
+  await project().locator(':scope > .row .row-buttons button[aria-label="More"]').click();
+  const projectMenu = await page.locator(".menu .menu-item > .label").allTextContents();
+  await page.locator(".menu .menu-item", { hasText: "New swarm" }).click();
+  const swarm = await until(() => page.evaluate(() => (document.activeElement?.matches(".kanban .new-chat textarea") ? document.querySelector(".kanban .board-title")?.textContent : null)), 3000);
+  check(projectMenu[0] === "New swarm" && swarm === "demo", "a project's ⋯: New swarm first, which opens its board, its box focused", { projectMenu, swarm });
+
   // ---- kept as it's left, over a restart
   await app.close();
   ({ app, page } = await launch());

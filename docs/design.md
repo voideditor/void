@@ -874,7 +874,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   another picked, that project's board shows in its place, what's typed going with it; New project, or a repository
   suggested, its page at once, then its board, what's typed going with it, as from the +); the row's `--hover` behind it pointed at,
   `--selected` while that board shows (its words as they were: clicking darkens nothing), as a project's row) with + at its right, shown only while the heading's pointed at or its menu's open, as a row's ⋯ (New
-  project's menu: Existing GitHub Repo, New GitHub Repo, Local), and under it a row per project of the team picked's (a
+  project's menu: Existing GitHub Repo, New GitHub Repo, Existing folder, New folder), and under it a row per project of the team picked's (a
   team's projects are one list its members share, `main/teamProjects.ts`: one on GitHub on the team's list in the cloud,
   followed live, by its repository, so a teammate's added project is everyone's; one not on GitHub in the teams it's been put
   in on this computer alone; No project on every team's; one added, made or set up while a team's picked, in that team; the
@@ -884,7 +884,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   name typed in place (as every name is: no box or background, its text where it was, all of it picked out to type
   over, as Claude renames); dragged, it moves among the others (each team's in its own order: the projects here in the order they were
   added, whichever team showed first, a teammate's not here after them). Its menu, right-clicked or from
-  its ⋯: Rename (on GitHub, its name on the team's list, for everyone in it: another team's name for it stays); Project settings
+  its ⋯: New swarm (N: its board, its box's input focused, as New task's for the project shown), then Rename (on GitHub, its name on the team's list, for everyone in it: another team's name for it stays); Project settings
   (the project's own settings, in a modal); Remove… (asked first; on GitHub, off the team's list, for everyone in it: "Removes it for everyone in Acme. Nothing on disk is deleted."; in no team then, out of the app,
   nothing on disk gone). One on the team's list that isn't on this computer is a row as any other: its board has the team's
   tasks in it, and Set up in its box's place (Notice). No project is a project as any other
@@ -1502,9 +1502,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   related, a line, and it goes on; nothing, it says nothing of it.
 - **The sidebar's top and bottom**: at its top, the team switcher and New task (`SquarePen`); at
   its bottom, Settings, the update button, while there's one, over it. New project (Projects' +) opens a menu (as
-  right-clicking or double-clicking under the projects does): Existing GitHub Repo, New GitHub Repo, Local (no repository on GitHub). Existing
-  GitHub Repo lists, in the menu's place, the repositories suggested (the input box's project picker's, `Folder` their icons),
-  then Choose folder… (`FolderPlus`, the system's folder picker), which it opens at once when none are suggested. New GitHub Repo and Local then name it, in a row under the projects; named, its row
+  right-clicking or double-clicking under the projects does): Existing GitHub Repo (E), New GitHub Repo (N); then, under a
+  line, Existing folder (O: the system's folder picker, any folder, a repository or not) and New folder (F: made in the
+  projects' folder, no repository on GitHub). Existing GitHub Repo lists, in the menu's place, the repositories suggested
+  (the input box's project picker's, `Folder` their icons), then Choose folder… (`FolderPlus`, the system's folder
+  picker), which it opens at once when none are suggested. New GitHub Repo and New folder then name it, in a row under the projects; named, its row
   is there at once, as a project's, and its Kanban, quiet until it's made; a folder picked, the same, its folder's name its
   name till it's added (never waiting on it to show its page). Asked for from a task box's project picker, what the box had
   (its words, its files) goes to the new project's box.

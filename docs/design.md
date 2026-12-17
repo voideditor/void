@@ -1310,14 +1310,13 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   characters as say each, lowercase: 128, 1.2k). Each of a task's tabs (its Swarm Manager's, each agent's) says what its worktree hasn't committed yet (its lines since its last commit: none once all's committed) at its end, where its × is, once it has
   some: each tab its own worktree's alone (an agent's, its branch's; never its task's, which is the Swarm Manager's), and
   none till that worktree's status is read (one still being made has none, so a new agent never shows another's counts
-  first). Never making the tab wider: its slot's the ×'s (24) whatever's in it, so a tab's as wide with its lines as with its
-  × alone. On one line, added then removed, 1.5 apart (`--added` +, then `--removed` −, the signs saying it without the
-  colors too, `--text-2xs`, digits tabular), in the middle of a room from 2 past the slot's right (3 in from
-  the tab's edge) into its words' padding but never nearer them than 4 (28 in all), all of it theirs, one alone too: in the
-  font's own width while they fit in it, else its condensed width; no zero said (+4 alone, −3 alone; nothing with no lines); each two figures at
-  most after its sign (+7, +42, +.3k for hundreds, +1k, +12k; +.1M, +1M); the rare few longer than the room even condensed shrunk to fit,
-  never cut short. Pointed at, its × takes their place. All of the slot
-  picks the tab, as its words do (a tab with an × has the × there, pointed at). The bar is always there (its totals empty while they're read, its changes read as the column opens), and another scope
+  first). Show counts on one line in the tab's text size, with tabular digits and a 4px gap between counts
+  (`--added` +403, `--removed` −12.3k). Show whole numbers below 1,000 and compact counts with at most one decimal
+  above that (1k, 1.2k, 12.3k, 1.2m). Keep exact counts in the accessible label. Omit zeros. The space at the
+  end of the tab fits the counts exactly. On hover or keyboard focus, the counts fade into the tab background over
+  the 24px leading up to the ×. The counts stay in place and clicking outside the × selects the tab. Without counts
+  the × follows the label.
+  The bar is always there (its totals empty while they're read, its changes read as the column opens), and another scope
   picked keeps what was shown till its changes are read: nothing blanks or moves. Among a new tab's choices, Changes says
   its worktree's lines (+N −M) right after its word, as a row's indicators follow its words. A changed file's row, pointed at, has `--hover` over its fill, its ↗ and ⋯
   shown only then (or its menu open), their room kept; a file's name cut short keeps its end ("che…kout.ts"). Its row sticks

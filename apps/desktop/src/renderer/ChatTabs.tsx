@@ -1,8 +1,9 @@
 import clsx from "clsx";
 import { Cloud, LoaderCircle, Plus, Search, SearchCheck, SearchSlash, SearchX, X, type LucideIcon } from "lucide-react";
 import { Tabs } from "radix-ui";
-import { useLayoutEffect, useRef, type HTMLAttributes, type MouseEvent, type ReactNode, type Ref } from "react";
+import { useRef, type HTMLAttributes, type MouseEvent, type ReactNode, type Ref } from "react";
 import type { AgentThread, Review } from "../shared/types";
+import { compact } from "./LineCounts";
 import { RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
 import { Tip } from "./Tip";
@@ -117,54 +118,17 @@ interface TabItemProps extends HTMLAttributes<HTMLDivElement> {
   selected: boolean;
   onPick: () => void;
   onClose?: (() => void) | undefined;
-  /** Its lines (AgentTab's): at its end, where its × is, which takes their place while it's pointed at. */
+  /** The close button overlays the end of these counts on hover or keyboard focus. */
   lines?: Lines | undefined;
-}
-
-/**
- * A count in two figures at most, rounded, never cut short, so a tab's two fit side by side in its end: 7, 42; hundreds
- * .1k to .9k; 1k to 99k; .1M to .9M; 1M.
- */
-export function few(n: number): string {
-  if (n < 100) return String(n);
-  if (n < 950) return `.${Math.round(n / 100)}k`;
-  if (n < 99_500) return `${Math.round(n / 1000)}k`;
-  if (n < 950_000) return `.${Math.round(n / 100_000)}M`;
-  return `${Math.round(n / 1_000_000)}M`;
 }
 
 /**
  * Picked as it's clicked, not as it's pressed (as a Radix tab is). In a right-click menu, it's its trigger: what that gives it
  * goes on its box. A bot's page's tabs are these too (BotPage).
  */
-/** How wide a tab's lines may be (CSS pixels): its ×'s slot, 2 of its margin, and its words' padding but 4 (28), never more. */
-const LINES_ROOM = 28;
-
-/**
- * Its lines fitted to the ×'s slot, never widening the tab, and as big as the room lets them be: in the font's own width
- * while they fit in it, else its condensed width, else (the rare few too long even so, +12k −12k) shrunk till they fit;
- * whatever's said (one alone too) in the middle of all the room. Measured as they change, before they're drawn.
- */
-function useFitted(counts: { added: number; removed: number } | null) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const [added, removed] = [counts?.added ?? 0, counts?.removed ?? 0];
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    // As wide as they are unshrunk, to the fraction of a pixel.
-    const width = () => el.getBoundingClientRect().width;
-    el.style.setProperty("--fit", "1");
-    el.style.setProperty("--wdth", "100");
-    if (width() > LINES_ROOM) el.style.setProperty("--wdth", "60");
-    el.style.setProperty("--fit", String(Math.min(1, LINES_ROOM / Math.max(1, width()))));
-  }, [added, removed]);
-  return ref;
-}
-
 export function TabItem({ value, label, icon, after, selected, onPick, onClose, lines, ...trigger }: TabItemProps) {
   // Its branch's lines, once it has some: no zero said (+4 alone, −3 alone).
   const counts = lines && lines.added + lines.removed > 0 ? lines : null;
-  const fitted = useFitted(counts);
   // Clicked anywhere but its ×, the tab's picked, as its words are.
   const pick = (e: MouseEvent) => {
     if (!(e.target instanceof Element && e.target.closest(".main-tab-close"))) onPick();
@@ -176,12 +140,12 @@ export function TabItem({ value, label, icon, after, selected, onPick, onClose, 
         <span className="label">{label}</span>
         {after}
       </Tabs.Trigger>
-      {(onClose || lines) && (
+      {(onClose || counts) && (
         <span className="main-tab-end" role="presentation" onClick={pick}>
           {counts && (
-            <span ref={fitted} className="main-tab-lines" role="img" aria-label={`${counts.added} lines added, ${counts.removed} removed`}>
-              {counts.added > 0 && <span className="added">+{few(counts.added)}</span>}
-              {counts.removed > 0 && <span className="removed">−{few(counts.removed)}</span>}
+            <span className="main-tab-lines" role="img" aria-label={`${counts.added} lines added, ${counts.removed} removed`}>
+              {counts.added > 0 && <span className="added">+{compact.format(counts.added)}</span>}
+              {counts.removed > 0 && <span className="removed">−{compact.format(counts.removed)}</span>}
             </span>
           )}
           {onClose && <button type="button" className="main-tab-close" aria-label={`Close ${label}`} onClick={onClose}><X size={12} /></button>}

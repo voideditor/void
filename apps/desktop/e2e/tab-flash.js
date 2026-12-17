@@ -1,6 +1,6 @@
 // Clicking a task's row on its project's Kanban, or an agent's tab over its task's chat, shows its chat at its bottom from
 // the first frame: no frame shows the chat's top, or nothing while the first chat's view draws (pressing alone changes
-// nothing).
+// nothing). Chats left partway up come back where they were read.
 // Usage: node e2e/tab-flash.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -168,6 +168,27 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
       `clicking "${title}" (${i + 1}, ${tab === "Swarm Manager" ? "its task's row on the Kanban" : `its tab, ${tab}`}) shows it at its bottom from the first frame (pressing alone changes nothing)`,
       frames.map((f) => (f.mark ? `-- ${f.mark}` : `${Math.round(f.t - frames[0].t)}ms ${f.state}`)),
     );
+  }
+
+  // Leave three different positions. Check after the resize observers have seen the tab return, as well as on its first frame.
+  const positions = [["Agent 1", 403], ["Agent 2", 0], ["Swarm Manager", 987]];
+  const pickTab = async (label) => {
+    await page.locator(".main-header .main-tab", { hasText: label }).click();
+    await page.locator(".main-header .main-tab-item.selected", { hasText: label }).waitFor();
+  };
+  const messages = page.locator(".chat-place .messages:not([hidden])");
+  for (const [label, top] of positions) {
+    await pickTab(label);
+    await messages.evaluate((el, y) => (el.scrollTop = y), top);
+  }
+  for (const [label, top] of positions) {
+    await page.evaluate(() => (window.frames_ = []));
+    await pickTab(label);
+    const frames = await page.evaluate(async (tab) => {
+      for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+      return window.frames_.filter((f) => f.state).map((f) => JSON.parse(f.state)).filter((f) => f.tab === tab);
+    }, label);
+    check(frames.length > 0 && frames.every((f) => f.top === top), `${label} keeps its own scroll position from the first frame`, frames);
   }
 
   // ---- a task's row's ⋯, on the Kanban: in its dot's place at the row's left, room kept while it's hidden, no fade over the title

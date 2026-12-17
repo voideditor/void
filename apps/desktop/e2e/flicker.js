@@ -656,6 +656,8 @@ function installRecorder() {
     await toggle(`${label}: a group of tool calls, at the chat's bottom`, ".tool-group-head", -1, "bottom");
     await toggle(`${label}: a tool call's results, at the chat's bottom`, "button.tool-call-head", -1, "bottom");
     await toggle(`${label}: a group of tool calls, scrolled up`, ".tool-group-head", -3, 200);
+    // The following checks visit chats left at the bottom. tab-flash.js also checks ones left partway up.
+    await pick(".tool-group-head", -1, "bottom");
     for (const [what, act, isShown] of [
       ["a chat's tab in the same task (its agent's)", agentTab("Alpha two"), shown("Alpha two")],
       ["Back, from an agent's chat: the project's Kanban", back, kanban()],

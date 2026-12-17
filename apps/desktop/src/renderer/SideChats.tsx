@@ -132,7 +132,7 @@ const noWork: WorkItem[] = [];
 export function KeptSideChats({ shell, actions, kept }: { shell: Shell; actions: ShellActions; kept: ReturnType<typeof useKeptChats> }) {
   return (
     <OpenAttachment.Provider value={actions.openAttachment}>
-      <KeptChats boxes={kept.boxes} kept={kept.kept}>
+      <KeptChats {...kept}>
         {(id) => {
           const chat = shell.state.threads.find((t) => t.id === id);
           return chat && <SideChat chat={chat} state={shell.state} onBack={shell.goBack} actions={actions} />;

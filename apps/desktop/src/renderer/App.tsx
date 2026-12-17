@@ -301,7 +301,7 @@ function ChatPage({ shell, actions, suggestion, sideActions, kept, sideKept, tab
                   <TaskTabs shell={shell} actions={actions} />
                   {!sideShown && toggles}
                 </header>
-                <ChatPlace box={(thread && kept.boxes.get(thread.id)) ?? null} />
+                <ChatPlace chats={kept} id={thread?.id} />
                 {!thread && agentThread && (
                   <Suspense fallback={null}>
                     <AgentThreadView key={agentKey(agentThread)} thread={agentThread} onRun={actions.runCommand} onOpenFile={actions.openFile} onContinue={actions.continueChat} suggestion={suggestion} />
@@ -350,7 +350,7 @@ function SideColumn({ shell, toggles, actions, kept, tabs, boardActions }: { she
             browserVisible={!shell.settingsOpen && !asking && !connecting}
             chats={shell.sideChats}
             canChat={canChat}
-            chat={(id) => <ChatPlace box={kept.boxes.get(id) ?? null} focus={false} />}
+            chat={(id) => <ChatPlace chats={kept} id={id} focus={false} />}
             kept={(key) => <KeptPlace box={tabs.boxes.get(keptTabId(shell.sideKey, key)) ?? null} />}
             board={board}
           />
@@ -417,7 +417,7 @@ function KeptThreads({ shell, actions, suggestion, kept }: PageProps & Pick<Chat
       return request();
     });
   return (
-    <KeptChats boxes={kept.boxes} kept={kept.kept}>
+    <KeptChats {...kept}>
       {(id) => {
         const chat = state.threads.find((t) => t.id === id);
         const shown = chat?.id === thread?.id;

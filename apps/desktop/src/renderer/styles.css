@@ -352,6 +352,7 @@ svg {
 .task-time,
 .modal-title,
 .main-tab > .label,
+.main-tab-lines,
 .side-tab-main > .label,
 .ship-button-face > .label,
 .pill .pill-label,
@@ -460,7 +461,7 @@ svg {
   color: var(--removed);
 }
 
-/* Lines added and removed (+N −M, LineCounts), wherever they're shown (a row, a tab, Changes): `--text-sm` (a tab's a size down), digits tabular. */
+/* Lines added and removed (+N −M, LineCounts), in a row or in Changes, with tabular digits. */
 .line-counts {
   display: inline-flex;
   flex: none;

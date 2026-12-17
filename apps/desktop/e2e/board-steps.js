@@ -379,16 +379,17 @@ const reviewers = () => {
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
 
-  // ---- each of a task's tabs says what its worktree hasn't committed yet at its end (the Swarm Manager's: its 3 lines, its
-  // commit not counted; Agent 1's: its 2), where its × is: pointed at, the × takes their place, the tab neither growing nor
-  // shrinking
+  // Hundreds stay exact. Thousands use the same compact format as the board, with exact totals for screen readers.
+  fs.writeFileSync(path.join(IN_PR, "notes.md"), "new line\n".repeat(403));
+  fs.writeFileSync(path.join(IN_PR_AGENT, "agent.md"), "new line\n".repeat(12345));
+  fs.writeFileSync(path.join(IN_PR_AGENT, "README.md"), "");
   await row("Fix the totals").click();
   const agentTab = page.locator(".main-tab-item", { hasText: "Agent 1" });
   await agentTab.waitFor({ timeout: 5000 });
-  await until(async () => (await page.locator(".main-tab-item .main-tab-lines").count()) === 2, 8000);
+  await agentTab.getByRole("img", { name: "12345 lines added, 1 removed", exact: true }).waitFor({ timeout: 15000 });
   await page.mouse.move(0, 0);
   const tabLines = await page.locator(".main-tab-item").evaluateAll((tabs) =>
-    tabs.map((t) => [t.querySelector(".label")?.textContent, t.querySelector(".main-tab-lines .added")?.textContent ?? null, t.querySelector(".main-tab-lines .removed")?.textContent ?? null, Math.round(t.querySelector(".main-tab-end")?.getBoundingClientRect().width ?? 0)]),
+    tabs.map((t) => [t.querySelector(".label")?.textContent, t.querySelector(".main-tab-lines .added")?.textContent ?? null, t.querySelector(".main-tab-lines .removed")?.textContent ?? null, t.querySelector(".main-tab-end").offsetWidth === Math.ceil(t.querySelector(".main-tab-lines").getBoundingClientRect().width)]),
   );
   // On one line, side by side, no zero said (−0 nowhere), 4 clear of its words at least and inside the tab.
   const sideBySide = await page.locator(".main-tab-item .main-tab-lines").evaluateAll((all) =>
@@ -396,27 +397,38 @@ const reviewers = () => {
       const said = [...lines.children].map((el) => ({ text: el.textContent, top: el.getBoundingClientRect().top }));
       const tab = lines.closest(".main-tab-item");
       const [box, words, edge] = [lines.getBoundingClientRect(), tab.querySelector(".label").getBoundingClientRect(), tab.getBoundingClientRect()];
-      return said.every((s) => s.text !== "+0" && s.text !== "−0" && Math.abs(s.top - said[0].top) < 1) && box.left - words.right >= 3.9 && edge.right - box.right >= 2.9;
+      const style = getComputedStyle(lines);
+      const readable = style.fontSize === getComputedStyle(tab.querySelector(".label")).fontSize && style.transform === "none" && style.maskImage === "none";
+      return readable && said.every((s) => s.text !== "+0" && s.text !== "−0" && Math.abs(s.top - said[0].top) < 1) && box.left - words.right >= 3.9 && edge.right - box.right >= 2.9;
     }),
   );
   const restWidth = (await agentTab.boundingBox()).width;
   await agentTab.hover();
-  await sleep(250);
-  const hovered = await agentTab.evaluate((t) => ({ lines: getComputedStyle(t.querySelector(".main-tab-lines")).opacity, close: getComputedStyle(t.querySelector(".main-tab-close")).opacity }));
+  const hovered = await agentTab.evaluate(async (t) => {
+    const lines = t.querySelector(".main-tab-lines");
+    const close = t.querySelector(".main-tab-close");
+    await Promise.all(close.getAnimations().map((animation) => animation.finished));
+    return {
+      lines: getComputedStyle(lines).opacity,
+      masked: getComputedStyle(lines).maskImage.startsWith("linear-gradient("),
+      close: getComputedStyle(close).opacity,
+      overlays: Math.abs(lines.getBoundingClientRect().right - close.getBoundingClientRect().right) < 1,
+      background: getComputedStyle(close).backgroundColor !== "rgba(0, 0, 0, 0)",
+    };
+  });
   const hoverWidth = (await agentTab.boundingBox()).width;
   await page.mouse.move(0, 0);
   check(
-    same(tabLines, [["Swarm Manager", "+3", null, 24], ["Agent 1", "+2", null, 24]]) && sideBySide && same(hovered, { lines: "0", close: "1" }) && Math.abs(hoverWidth - restWidth) < 0.5,
-    "each tab's lines not committed at its end, on one line, no zero said (+3, +2, no −0), in the ×'s slot (24: the tab as wide as with its × alone), 4 clear of its words; pointed at, its × in their place, the tab as wide",
+    same(tabLines, [["Swarm Manager", "+403", null, true], ["Agent 1", "+12.3k", "−1", true]]) && sideBySide && same(hovered, { lines: "1", masked: true, close: "1", overlays: true, background: true }) && Math.abs(hoverWidth - restWidth) < 0.5,
+    "each tab shows readable counts in the label's size (+403, +12.3k −1), omits zeros and fades the counts under the × only on hover",
     { tabLines, sideBySide, hovered, restWidth, hoverWidth },
   );
-  // Agent 1 shown, the Swarm Manager's counts clicked: its tab picked, as its words would.
-  await agentTab.locator(".main-tab").click();
-  await until(async () => (await page.locator(".main-tab-item.selected .label").textContent()) === "Agent 1", 3000);
-  // Its counts' slot clicked where its × (over them, pointed at) isn't: its left end.
-  await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).locator(".main-tab-end").click({ position: { x: 2, y: 10 } });
-  const pickedByCounts = await until(async () => (await page.locator(".main-tab-item.selected .label").textContent()) === "Swarm Manager", 3000);
+  // Click the exposed part of the longer count, clear of the close button.
+  await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).locator(".main-tab").click();
+  await agentTab.locator(".main-tab-end").click({ position: { x: 2, y: 10 } });
+  const pickedByCounts = await until(async () => (await page.locator(".main-tab-item.selected .label").textContent()) === "Agent 1", 3000);
   check(!!pickedByCounts, "a tab's counts, clicked, pick it, as its words do", await page.locator(".main-tab-item.selected .label").textContent());
+  await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).locator(".main-tab").click();
   // The Swarm Manager's ×: asked first as a tab's × is, its red Replace a menu of the agents (Agent 1 here); Cancel keeps it.
   await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).hover();
   await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).locator(".main-tab-close").click();

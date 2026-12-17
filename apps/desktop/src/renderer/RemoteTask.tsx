@@ -5,6 +5,7 @@ import type { RemoteChat, RemoteTask, Thread } from "../shared/types";
 import { api, on } from "./api";
 import { agentTabValue, MainTabs } from "./ChatTabs";
 import { useChatScroll } from "./chatScroll";
+import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { queryClient } from "./queries";
 import { EmptyState } from "./ui/EmptyState";
 import { useErrorPopup } from "./ui/ErrorPopups";
@@ -46,8 +47,7 @@ export function RemoteTaskPage({ task, crumb, back }: { task: RemoteTask; crumb:
   const manager = chats?.find((c) => c.kind === "manager") ?? chats?.at(0);
   const agents = chats?.filter((c) => c.kind === "agent") ?? [];
   const shown = chats?.find((c) => c.id === shownId) ?? manager;
-  const messages = useMemo((): UIMessage[] => (shown?.messages ?? []).map((m) => ({ id: m.id, role: m.role, parts: m.parts ?? [{ type: "text", text: m.text }] })), [shown]);
-  const { scrollRef, contentRef } = useChatScroll(chats !== undefined);
+  const kept = useKeptChats(shown?.id, chats ?? []);
   return (
     <div className="remote-task" data-title={task.title}>
       <header className="bar page-title">
@@ -64,23 +64,36 @@ export function RemoteTaskPage({ task, crumb, back }: { task: RemoteTask; crumb:
         />
       </header>
       <div className="thread">
-        <div className="messages" ref={scrollRef}>
-          <RightClickMenus>
-            {/* What's in it came from them: its visuals aren't drawn here (Widget.tsx). */}
-            <Remote.Provider value>
-              <div className="messages-inner" ref={contentRef}>
-                {shown &&
-                  (shown === manager ? (
-                    <SpecView thread={asThread(task, shown)} messages={messages} replying={task.status === "working"} requests={[]} onAnswer={noop} onSend={nothing} readOnly />
-                  ) : (
-                    <MessageList messages={messages} />
-                  ))}
-              </div>
-            </Remote.Provider>
-          </RightClickMenus>
-        </div>
+        <ChatPlace chats={kept} id={shown?.id} focus={false} />
+        <KeptChats {...kept}>
+          {(id) => {
+            const chat = chats?.find((c) => c.id === id);
+            return chat && <SharedChat task={task} chat={chat} manager={chat === manager} />;
+          }}
+        </KeptChats>
         {chats?.length === 0 && <EmptyState>Nothing shared yet</EmptyState>}
       </div>
+    </div>
+  );
+}
+
+function SharedChat({ task, chat, manager }: { task: RemoteTask; chat: RemoteChat; manager: boolean }) {
+  const messages = useMemo((): UIMessage[] => chat.messages.map((m) => ({ id: m.id, role: m.role, parts: m.parts ?? [{ type: "text", text: m.text }] })), [chat]);
+  const { scrollRef, contentRef } = useChatScroll(true);
+  return (
+    <div className="messages" ref={scrollRef}>
+      <RightClickMenus>
+        {/* What's in it came from them: its visuals aren't drawn here (Widget.tsx). */}
+        <Remote.Provider value>
+          <div className="messages-inner" ref={contentRef}>
+            {manager ? (
+              <SpecView thread={asThread(task, chat)} messages={messages} replying={task.status === "working"} requests={[]} onAnswer={noop} onSend={nothing} readOnly />
+            ) : (
+              <MessageList messages={messages} />
+            )}
+          </div>
+        </Remote.Provider>
+      </RightClickMenus>
     </div>
   );
 }

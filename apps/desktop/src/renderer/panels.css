@@ -83,56 +83,49 @@
   padding-right: 6px;
 }
 
-/*
- * A tab's end (TabItem): one slot, the ×'s (18 and a little: 24), whatever's in it: a tab's as wide with its lines as with
- * its × alone. A tab with a branch has its lines there once it has some, side by side on one line, added (--added, +) then
- * removed (--removed, −), 1.5 apart, no zero said (+4 alone, −3 alone), each two figures at most after its sign (7, 42, .3k,
- * 12k), --text-2xs, digits tabular, in the middle of a room from 2 past the slot's right (3 in from the tab's edge) into
- * its words' padding but never nearer them than 4 (28 in all), all of it theirs, one alone too: in the font's own width while
- * they fit, else its condensed width, the few longer than that shrunk to fit. Its × over them takes their place while it's
- * pointed at. All of it picks the tab, as the tab's words do.
- */
+/* The counts set the width. The close button overlays their right edge. */
 .main-tab-end {
   position: relative;
-  display: grid;
+  display: flex;
   flex: none;
   align-items: center;
-  width: 24px;
+  width: calc-size(max-content, round(up, size, 1px));
   height: 100%;
   margin-right: 5px;
   cursor: pointer;
-}
-
-.main-tab-end > * {
-  grid-area: 1 / 1;
-  justify-self: end;
 }
 
 .main-tab-end > .main-tab-close {
   margin-right: 0;
 }
 
-/*
- * Only to read: the × over them takes the click (faded, they'd still be on top: a faded thing is drawn over). Their middle
- * the room's (14 in from 2 past the slot's right); their width (--wdth) and, the few too long, shrink (--fit) set as they're
- * measured (useFitted).
- */
 .main-tab-lines {
-  position: absolute;
-  top: 50%;
-  right: 12px;
   display: flex;
-  gap: 1.5px;
+  gap: 4px;
   pointer-events: none;
-  font-size: var(--text-2xs);
   font-variant-numeric: tabular-nums;
-  font-variation-settings: "wdth" var(--wdth, 60);
   white-space: nowrap;
-  transform: translate(50%, -50%) scale(var(--fit, 1));
 }
 
-.main-tab-item:is(:hover, :has(:focus-visible), [data-state="open"]) .main-tab-end:has(.main-tab-close) > .main-tab-lines {
-  opacity: 0;
+.main-tab-item:is(:hover, :has(:focus-visible), [data-state="open"]) .main-tab-close:not(:hover) {
+  background-color: var(--hover);
+}
+
+/* With no counts, the button stays in flow so it never covers the tab label. */
+.main-tab-lines + .main-tab-close {
+  position: absolute;
+  right: 0;
+}
+
+/* Fade into the tab's own background over the 24px before the 18px close button. */
+.main-tab-item:is(:hover, :has(:focus-visible), [data-state="open"]) .main-tab-lines:has(+ .main-tab-close) {
+  mask-image: linear-gradient(to left, transparent 18px, #000 42px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .main-tab-close {
+    transition: background-color 120ms ease-out;
+  }
 }
 
 /* The column beside the chat's tabs: they move the window, as the chat's header does, but for its tabs and buttons. */

@@ -14,6 +14,7 @@ import { TeamsSettings } from "./settings/ShareSettings";
 import { SkillsSettings } from "./settings/SkillsSettings";
 import type { SettingsLink } from "./settingsLinks";
 import { Tip } from "./Tip";
+import { NameIn } from "./ui/NameIn";
 
 declare module "react" {
   interface CSSProperties {
@@ -190,7 +191,7 @@ function ArchivedList({ items, empty, back }: { items: Archived[]; empty: string
       {items.length === 0 && <li className="empty"><span className="label">{empty}</span></li>}
       {items.map(({ key, label, where, onBack, onDelete }) => (
         <li key={key}>
-          <span className="label">{label}</span>
+          <NameIn id={key} className="label" text={label} />
           {where !== null && <span className="where">{where}</span>}
           <Tip label={back.label}>
             <button type="button" className="icon-button small" aria-label={`${back.label} ${label}`} onClick={onBack}><back.icon size={14} /></button>

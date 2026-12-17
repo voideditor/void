@@ -134,6 +134,13 @@ error popups, `--shadow-lg` for dialogs. Anything raised has a 1px `--border` to
 `--dimmed` (50%): what's not, or no longer, in a chat's conversation but still there to read: a message waiting to be
 steered in (Steering a reply), what an edit will take away (Editing a message). Disabled is 40% (Button).
 
+### Motion
+
+`--swap` (250ms, eased by `--swap-ease`, ease-in-out): one thing faded into another in place, the old fading out as the new
+fades in, their opacities adding up to one all the way (never a blink, both gone, nor a flash, both whole), in the same
+spot, nothing around them moving: a task's name, the model's for its first line (Names). With less motion asked for, at
+once.
+
 ## Components
 
 ### Button — `.button`
@@ -286,6 +293,16 @@ A task's row moved by what was picked in its menu (Status, Priority, Repeats' Sa
 goes to it at once if it's out of view (no smooth scroll), and a film of `--flash` (a little darker than `--selected`)
 over it holds a moment and fades away over 1.4 s, ease-out, as Apple's lists show a moved item. One that stays put
 doesn't flash; one moved again as its change is saved flashes again where it went.
+
+### Names — `NameIn`, `.name-swap`
+
+A task's name, wherever it shows: its row (on its board, in the board panel), its page's title (a task's, another agent's
+chat's, a teammate's shared task's), a bot's runs (a run's card, Go to atop its Transcript), Closed chats. Changed while it's
+shown (the model's name for its first line, a moment after it's made; renamed in its row, every other place it shows; a
+teammate's, as it's synced), it's swapped in place (`--swap`, Motion): the old fading out as the new fades in, the two in one
+cell, each cut short as the name is, so nothing moves and neither's cut where it wasn't, what they share (the same letters in
+the same place) staying as it was. Shown first, another task's, or changed while it's out of sight (a page kept), it's just
+there; in its row, renamed, it's as it was typed. With less motion asked for, at once.
 
 ### Lit — `[data-linked]`, `SettingsLink`
 
@@ -1082,8 +1099,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   way: the title grows in atop, the description to a few lines and the box's whole width, as wide as the title, its
   scrollbar at the box's right; the choices in along its bottom; Send stays at its bottom right); opening or folding it (its arrows, a second line typed, New ›, ⌫ in it emptied, sent) eases, a fifth of a second (`ease`): the description from the height it had, the title and choices growing in from nothing or shrinking away; nothing else does (another board's shown open, coming back to one, a narrow board's New › showing it; typed in; or narrowed by Just me, it's as
   it'll be at once): a title atop (`--text-lg` 600; its placeholder "Title": left blank, the task's named by the default
-  model (two to six words, a coding agent's in a turn with no tools), its first line till then, the model's typing itself in
-  where it shows (its row, its page's title: left to right, 25ms a letter, 0.8s at most; none where motion's turned down);
+  model (two to six words, a coding agent's in a turn with no tools), its first line till then, the model's swapped in for
+  it where it shows (Names: the first fading out as it fades in, in its place);
   one typed is kept, as is one renamed since), the description a few lines at least, and along
   its bottom: its Priority (a pill, "No priority" and its icon till one's picked, as every priority's; then its icon and name) and who's making it (You, your Avatar; only
   to read), then at its right end, right by Send, what it makes (Makes: Start, `Play`, at first; Backlog,

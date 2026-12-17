@@ -18,7 +18,9 @@
 // sliding, an error popup sliding in: what it's on is looked at for whether it's there and what it says, not where it is or
 // its opacity); while one grows something (a spec's item opening), what's drawn may be between where it was and where it
 // goes, nothing new in it, and what fades as it grows (the task box's title and choices, easing in from nothing) is what
-// before or after draws, however it looks. A view transition's frames are its snapshots, not the page: skipped. Tooltips (shown a while after
+// before or after draws, however it looks; a cross-fade in place (a task's name swapped for another, docs/design.md's Names)
+// is the frame after, what it replaces still there fading out where the new one fades in, nothing else of before's. A view
+// transition's frames are its snapshots, not the page: skipped. Tooltips (shown a while after
 // the pointer stops) and the macOS scrollbar aren't looked at.
 // Where a check says so: a stop on the way, whole and kept (a submenu opening a moment after its item's pointed at, as
 // Radix has it; the theme, whose colors the system brings a frame or two after its name); and, where a menu's gone from
@@ -365,10 +367,11 @@ const split = (atom) => {
 const look = (atom) => atom.replace(/^([A-Z])\|[^|]*\|/, "$1||");
 /**
  * A frame's atoms with each one an animation's on (somewhere, ~, or looking some way, *) as the one before or after it is,
- * where there's one that it is.
+ * where there's one that it is; and which of those it was fading as (*, in its place): what a cross-fade may be swapping.
  */
 function resolve(atoms, pool) {
   let out = atoms;
+  const fading = new Set();
   for (const [atom, n] of atoms) {
     if (pool.atoms.has(atom)) continue;
     const a = split(atom);
@@ -381,8 +384,9 @@ function resolve(atoms, pool) {
     if (out === atoms) out = new Map(atoms);
     out.delete(atom);
     out.set(match.atom, (out.get(match.atom) ?? 0) + n);
+    if (a.where !== "~") fading.add(match.atom);
   }
-  return out;
+  return { atoms: out, fading };
 }
 /** Before's and after's atoms that aren't any (no ~ or *), by kind and what they are. */
 function poolOf(before, after) {
@@ -424,7 +428,17 @@ function analyze({ first, firstHover, log }, { stops = 0, minStop = 50, hoverLag
   }
   const after = frames.length ? frames.at(-1).atoms : before;
   const pool = poolOf(before, after);
-  for (const f of frames) f.atoms = resolve(f.atoms, pool);
+  for (const f of frames) ({ atoms: f.atoms, fading: f.fading } = resolve(f.atoms, pool));
+  // A cross-fade in place (docs/design.md, Names: a name swapped for another): the frame after, but for what before drew
+  // where after draws something new (the same kind, starting at the same place), still there fading out; the new one
+  // fading in there, or not drawn yet (under 2% as it starts). Nothing else of before's, nor anything of neither's.
+  const startOf = (a) => split(a).where.split(",").slice(0, 2).join(",");
+  const news = minus(after, before);
+  const inPlace = (a, b) => split(a).kind === split(b).kind && startOf(a) === startOf(b);
+  const crossFade = (atoms, fading) => {
+    const going = minus(atoms, after);
+    return going.length > 0 && going.every((a) => fading.has(a) && before.has(a) && news.some((n) => inPlace(a, n))) && minus(after, atoms).every((n) => news.includes(n) && going.some((a) => inPlace(a, n)));
+  };
   // A stop on the way, where one's allowed (a submenu opening a moment after its item's pointed at): a frame that's neither
   // before nor after, kept at least `minStop` ms, whole. And one shown while the page said it was busy (what's typed, its
   // answer not in yet), where that was waited on, besides.
@@ -438,7 +452,7 @@ function analyze({ first, firstHover, log }, { stops = 0, minStop = 50, hoverLag
   const states = [];
   const beforeLooks = looks(before);
   const afterLooks = looks(after);
-  for (const [i, { f, t, atoms, layout, hover }] of frames.entries()) {
+  for (const [i, { f, t, atoms, fading, layout, hover }] of frames.entries()) {
     if (same(atoms, before)) {
       states.push("before");
       continue;
@@ -449,6 +463,10 @@ function analyze({ first, firstHover, log }, { stops = 0, minStop = 50, hoverLag
     }
     if (allowed.some((a) => same(atoms, a))) {
       states.push("stop");
+      continue;
+    }
+    if (crossFade(atoms, fading)) {
+      states.push("swap");
       continue;
     }
     // The browser's own, where a menu's gone from under the still pointer (`hoverLag`: one picked from, or shut): its :hover
@@ -617,6 +635,10 @@ async function selfTest(page) {
     });
   // Something asked for (its words shown at once), the page busy, kept so ten steps: long enough for a stop.
   const ASKED = "next(() => { a.textContent = 'asked'; box.setAttribute('aria-busy', 'true'); }); for (let i = 0; i < 10; i++) next(() => {});";
+  // Words swapped for others as a name is (NameIn): the two in one cell, the old fading out as the new fades in (`aside` that
+  // far to the right, and so after), then the new alone.
+  const SWAP = (aside) =>
+    `next(() => { a.textContent = ''; a.style.display = 'grid'; const [was, now] = ['first', 'one'].map((t) => Object.assign(document.createElement('span'), { textContent: t })); for (const s of [was, now]) s.style.gridArea = '1 / 1'; now.style.marginLeft = '${aside}'; a.append(was, now); now.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 }); was.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: 'forwards' }).finished.then(() => { a.style.display = ''; a.style.paddingLeft = '${aside}'; a.replaceChildren('one'); }); });`;
   const cases = [
     ["a change drawn whole in one frame", "next(() => { a.textContent = 'one'; b.textContent = 'two'; })", []],
     ["a box shown for a frame, then gone", "next(() => { const x = document.createElement('div'); x.id = 'ft-x'; x.style.cssText = 'height:9px;background:red'; box.append(x); }); next(() => box.querySelector('#ft-x').remove());", ["flash"]],
@@ -629,6 +651,8 @@ async function selfTest(page) {
     ["a row growing and fading in at once", "next(() => { const x = document.createElement('div'); x.id = 'ft-x'; x.textContent = 'grown'; x.style.cssText = 'height:16px;overflow:hidden'; box.insertBefore(x, c); x.animate([{ height: '0px', opacity: 0 }, { height: '16px', opacity: 1 }], { duration: 200 }); });", []],
     ["new words fading in while a box grows", "c.style.transition = 'height 0.2s linear'; next(() => { c.style.height = '80px'; const x = document.createElement('div'); x.id = 'ft-x'; x.textContent = 'never'; box.append(x); x.animate([{ opacity: 0.5 }, { opacity: 1 }], { duration: 400 }); }); next(() => {}); next(() => box.querySelector('#ft-x').remove());", ["flash"]],
     ["a spinner turning", "c.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 300, iterations: Infinity });", []],
+    ["words swapped for others in their place, cross-faded", SWAP("0px"), []],
+    ["words cross-faded into others somewhere else", SWAP("30px"), ["late"]],
     // What's typed shown at once, its answer a while after, whole, the page busy till then (waited on): a stop on the way.
     ["an answer a while after, the page busy till then", `${ASKED} next(() => { b.textContent = 'answer'; box.removeAttribute('aria-busy'); });`, [], { busy: BUSY }],
     ["words in the answer's place while the page is busy", `${ASKED} next(() => { b.textContent = 'loading'; }); next(() => { b.textContent = 'answer'; box.removeAttribute('aria-busy'); });`, ["flash"], { busy: BUSY }],

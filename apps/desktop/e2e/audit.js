@@ -11,6 +11,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { savedChats } = require("./lib/saved");
+const { watchSwaps, stopSwaps, swapProblems } = require("./lib/swap");
 const WORK = path.join(TMP, "audit");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -474,25 +475,21 @@ const byId = (id) => saved().find((t) => t.id === id);
     eases,
   );
   // Sent, the model names it (the checks' model says the name an "AI title:" line gives it): its row's there at once, its
-  // first line its name, then the model's types itself in (.name-in), not the first.
-  await page.evaluate(() => {
-    window.seen = { rows: [], typed: [] };
-    const note = () => {
-      for (const el of document.querySelectorAll(".kanban .task-row .task-title > .label")) if (!window.seen.rows.includes(el.textContent)) window.seen.rows.push(el.textContent);
-      for (const el of document.querySelectorAll(".name-in")) if (!window.seen.typed.includes(el.textContent)) window.seen.typed.push(el.textContent);
-    };
-    new MutationObserver(note).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class"] });
-  });
+  // first line its name; then the model's swapped in (docs/design.md, Names): each frame the first fading out as it fades in,
+  // in its place, their opacities adding up to one, nothing in the row moving or changing size; then the model's alone.
+  const tidyRow = `.kanban .task-row:is([data-title="Tidy the footer links"], [data-title="Footer links tidy"])`;
+  const cells = [".task-state", ".task-title", ".task-prs", ".task-lines", ".task-priority", ".task-share", ".task-person", ".task-time"];
+  await watchSwaps(page, { row: { name: `${tidyRow} .task-title > .label`, still: [tidyRow, ...cells.map((c) => `${tidyRow} > ${c}`)] } });
   await page.fill(".kanban .composer textarea", "Tidy the footer links\nAI title: Footer links tidy");
   await page.press(".kanban .composer textarea", "Meta+Enter");
   const tidied = await until(() => saved().find((t) => t.messages?.[0]?.text?.includes("Tidy the footer links")), 8000);
   const renamed = await until(() => byId(tidied?.id)?.title === "Footer links tidy" && byId(tidied.id), 15000);
-  await until(async () => (await row("Footer links tidy").count()) === 1, 5000);
-  const seen = await page.evaluate(() => window.seen);
+  await until(async () => (await row("Footer links tidy").count()) === 1 && (await page.locator(`${tidyRow} .name-swap`).count()) === 0, 5000);
+  const swapped = swapProblems(await stopSwaps(page), "row", "Tidy the footer links", "Footer links tidy");
   check(
-    !!renamed && (await row("Footer links tidy").count()) === 1 && seen.rows.includes("Tidy the footer links") && seen.typed.includes("Footer links tidy") && !seen.typed.includes("Tidy the footer links"),
-    "43. A task sent: shown at once by its first line, then named by AI, its row's new name typing itself in",
-    { title: byId(tidied?.id)?.title, seen },
+    !!renamed && (await row("Footer links tidy").count()) === 1 && swapped.length === 0,
+    "43. A task sent: shown at once by its first line, then named by AI, its row's new name swapped in for it, in its place, nothing in the row moving",
+    { title: byId(tidied?.id)?.title, swapped },
   );
   await page.fill(".kanban .composer textarea", "");
 

@@ -304,16 +304,42 @@
 }
 
 /*
- * A name changed where it shows (a task's, named by the model a moment after it's made: NameIn): typed in, its letters left
- * to right, 25ms a letter (0.8s at most). Not where motion's turned down.
+ * A name changed where it shows (a task's, named by the model a moment after it's made: NameIn): swapped in place, the old
+ * one fading out as the new one fades in (--swap), the two in one cell, each cut short as the name is, so nothing moves
+ * and neither's cut where it wasn't. Their opacities add up to one, and plus-lighter adds them as light does, so what the
+ * two share (the same letters, in the same place) stays as it was. Not where motion's turned down (NameIn: at once).
  */
-.name-in {
-  animation: name-in min(calc(var(--letters) * 25ms), 0.8s) steps(var(--letters), end);
+.name-swap {
+  display: inline-grid;
+  isolation: isolate;
+}
+
+.name-swap > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  mix-blend-mode: plus-lighter;
+}
+
+.name-was {
+  animation: name-out var(--swap) var(--swap-ease) forwards;
+}
+
+.name-now {
+  animation: name-in var(--swap) var(--swap-ease);
+}
+
+@keyframes name-out {
+  to {
+    opacity: 0;
+  }
 }
 
 @keyframes name-in {
   from {
-    clip-path: inset(0 100% 0 0);
+    opacity: 0;
   }
 }
 
@@ -2981,7 +3007,6 @@ body[style*="pointer-events: none"]::before {
 
 @media (prefers-reduced-motion: reduce) {
   .ship-diagram *,
-  .name-in,
   .error-popup,
   .loading,
   .loading-mark,

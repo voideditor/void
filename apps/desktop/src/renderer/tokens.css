@@ -127,6 +127,11 @@
      takes away. */
   --dimmed: 0.5;
 
+  /* Motion: a swap, one thing faded into another in place (a task's name, the model's for its first line): how long it
+     takes, and its ease, slow at each end, so the two show together only briefly. */
+  --swap: 250ms;
+  --swap-ease: ease-in-out;
+
   font-family: var(--ui-font);
   font-size: var(--text-md);
   /* One line of text centered in a row: with Chromium's whole-pixel leading, 1.45 puts its lowercase letters on the row's

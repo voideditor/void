@@ -20,6 +20,7 @@ import { BotIcon, botColor } from "./ui/BotIcon";
 import { Caret } from "./ui/Caret";
 import { EmptyState } from "./ui/EmptyState";
 import { report } from "./ui/ErrorPopups";
+import { NameIn } from "./ui/NameIn";
 
 type Pick = Exclude<RunningPick, null>;
 type OpenFile = (file: string, line: number | null) => void;
@@ -119,7 +120,8 @@ function Card({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen
       <Tip label={entry.kindName}>
         <span className="running-kind">{entry.kind}</span>
       </Tip>
-      <span className="label">{entry.title}</span>
+      {/* On a bot's Runs, its task's name: swapped in place as it changes (NameIn), as a task's name is wherever it shows. */}
+      <NameIn id={entry.key} className="label" text={entry.title} />
       {entry.preview && <code className="list-detail running-preview">{entry.preview}</code>}
       {entry.detail && <span className="list-detail">{entry.detail}</span>}
       {entry.going ? <Stopwatch since={entry.since} className="list-time" /> : <span className="list-time">{ago(entry.ended ?? entry.since, true)}</span>}

@@ -193,27 +193,6 @@ svg {
 }
 
 /*
- * The project picked's board under the projects, while a page of its shows (Sidebar's `board`; a try): the column's Board,
- * condensed, as tall as the room left, a line over it; the projects then as tall as they are (more than fit, they scroll).
- */
-.sidebar:has(.sidebar-board) .tree {
-  flex: 0 1 auto;
-}
-
-.sidebar-board {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  border-top: 1px solid var(--border);
-}
-
-.sidebar-board > .side-board {
-  flex: 1;
-  min-height: 0;
-}
-
-/*
  * The sidebar's rows and the board's: each 2 taller than its background (pointed at, chosen), which is 1 in from its top and
  * bottom, so the rows, touching, seem 2 apart: no space between them that's no row's, and what's pointed at is the row whose
  * background it's on.

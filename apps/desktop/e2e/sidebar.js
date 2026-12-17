@@ -1300,27 +1300,6 @@ const savedThreads = () =>
   const isolated = fs.readdirSync(path.join(DATA, "chromium")).includes("Local Storage");
   check(isolated, "and saves it under the test's data dir, not the real profile");
 
-  // ---- under the projects, the project picked's board, as the column's Board has it (a try: docs/design.md): its groups and
-  // rows, the task shown marked, its project's row still picked out; none on its board's own page, nor on All projects
-  const section = () =>
-    page.evaluate(() => {
-      const board = document.querySelector(".sidebar .sidebar-board .side-board");
-      return board && { groups: [...board.querySelectorAll(".kanban-heading .label")].map((l) => l.textContent), current: board.querySelector(".task-row[data-current]")?.dataset.title ?? null };
-    });
-  await openTask("Blog chat", "blog");
-  const onTask = await page.waitForFunction(() => !!document.querySelector(".sidebar .sidebar-board .side-board .task-row"), null, { timeout: 5000 }).then(section, () => null);
-  const pickedOnTask = await selected();
-  await openKanban("blog");
-  const onBoard = await section();
-  await page.locator(".sidebar-head-label").click();
-  await page.locator(".kanban .board-title", { hasText: "All projects" }).waitFor();
-  const onAll = await section();
-  check(
-    !!onTask && onTask.groups.length > 0 && onTask.current === "Blog chat" && same(pickedOnTask, ["blog"]) && onBoard === null && onAll === null,
-    "a task's page: its project's board under the projects, as the column's Board has it, the task marked (its project's row picked out); its board's own page and All projects: none",
-    { onTask, pickedOnTask, onBoard, onAll },
-  );
-
   check(errors.length === 0, "no errors or warnings", errors);
   await app.close();
   console.log(failures === 0 ? "\nall checks passed" : `\n${failures} check(s) failed`);

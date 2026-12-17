@@ -919,11 +919,7 @@ last change, as it's left, and as it closes; no Save button.
   (`NO_PROJECT`, made the first time the app runs, `main/projects.ts` ensureNoProject): its own repository in the app's
   folder, so its tasks get worktrees, agents, files and a terminal as any project's; chats saved in none are its (from
   before it was a project). Its Remove… is off while it has tasks (the app refuses it then too); empty, it's removed as
-  any project is, and a task sent with no project picked brings it back. Under the projects, while a page of the project
-  picked shows (a task's, a bot's; not its own board, which the page is then, nor All projects), that project's board as the
-  column's Board has it (Kanban condensed: its groups and rows, the task shown marked, its columns going as it narrows), as
-  tall as the room left, a line over it, the projects over it as tall as they are (a try, Dec 16: tag
-  checkpoint-before-crumbs is the version without it). At the bottom, Settings. Plugins is in Settings.
+  any project is, and a task sent with no project picked brings it back. At the bottom, Settings. Plugins is in Settings.
 - **A pane**: its bar, then its content inset 16, or a list inset 6 so its words line up with the bar's title.
 - **Nothing in a pane**: `EmptyState`, in its middle.
 - **The board** (`Kanban`): a project's home in the main area, which its row in the sidebar opens, as Linear's is. Its

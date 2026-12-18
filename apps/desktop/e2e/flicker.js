@@ -1025,6 +1025,7 @@ function installRecorder() {
     );
     // Its board as it was, but for its Worktree picker: the app finds the folder gone as it can't make the task, and says so
     // there (No folder, its first pill's words), once it's back.
+    // (The box's arrows are an icon, no words: the Worktree picker's are the first pill's.)
     const board = (f) => JSON.stringify([f.view, f.title, f.tasks, f.page?.replace(/^[^·]*· /, "")]);
     const kinds = frames.map((f) => (board(f) === board(frames[0]) ? "board" : f.title === "Make it anyway" && f.view !== "kanban" ? `chat ${JSON.stringify(f)}` : "other"));
     const order = kinds.filter((k, i) => k !== kinds[i - 1]).map((k) => k.split(" ")[0]);

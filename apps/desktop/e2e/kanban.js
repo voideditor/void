@@ -128,8 +128,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     };
   });
   check(
-    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["Worktree", "Priority"]) && home.makes === "Swarm" && home.eye === 0,
-    "the board shows the project name and ⋯ without tabs or a side column, with Worktree and Priority below the input, Swarm at its right",
+    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["Expand", "Worktree"]) && home.makes === "Swarm" && home.eye === 0,
+    "the board shows the project name and ⋯ without tabs or a side column, with its arrows (Expand), Worktree and Swarm below the input",
     home,
   );
   const stateOf = (title) => row(title).evaluate((el) => el.dataset.status ?? null).catch(() => null);

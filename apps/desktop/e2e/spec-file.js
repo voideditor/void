@@ -66,9 +66,11 @@ const threads = () => savedChats(DATA);
   // ---- a task started in Chat mode (as set here): no spec file; what it was asked is its first message, a message
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
   await page.fill(".kanban .composer textarea", "Write the notes\nWith a heading for each day.");
+  await page.locator(".kanban .composer-more").click();
+  await page.fill(".kanban .composer-title", "Daily notes");
   await page.press(".kanban .composer textarea", "Enter");
   const chat = await until(() => threads().find((t) => t.messages?.[0]?.text?.includes("Write the notes")));
-  check(chat?.mode === "legacy" && !chat?.messages[0]?.title && !fs.existsSync(path.join(DATA, "specs", chat?.id ?? "-", "spec.md")), "a task started in chat mode has no spec file; its first message has no name of its own (the box has no title)", chat?.messages?.[0]);
+  check(chat?.mode === "legacy" && chat?.messages[0]?.title === "Daily notes" && !fs.existsSync(path.join(DATA, "specs", chat?.id ?? "-", "spec.md")), "a task started in chat mode has no spec file; the name typed with it is its first message's", chat?.messages?.[0]);
   const first = page.locator(".messages:not([hidden]) .message").first();
   await first.waitFor({ timeout: 10000 });
   await until(() => threads().find((t) => t.id === chat.id)?.messages.some((m) => m.role === "assistant"), 15000);
@@ -81,12 +83,12 @@ const threads = () => savedChats(DATA);
     notes: document.querySelectorAll(".messages:not([hidden]) :is(.spec-note, .system-prompt-card, .instructions)").length,
   }));
   check(
-    look.title === null && look.text === "Write the notes\nWith a heading for each day." && look.bubble && look.first && look.notes === 0,
-    "its first message, a bubble as any message: every line typed; no note",
+    look.title === "Daily notes" && look.text === "Daily notesWrite the notes\nWith a heading for each day." && look.bubble && look.first && look.notes === 0,
+    "its first message, a bubble as any message: the name typed with it atop, bold, then every line typed; no note",
     look,
   );
   const reply = threads().find((t) => t.id === chat.id)?.messages.find((m) => m.role === "assistant")?.text ?? "";
-  check(reply.includes("Write the notes"), "the agent got what was asked", reply.slice(0, 160));
+  check(reply.includes("Daily notes") && reply.includes("Write the notes"), "the agent got the name, then what was asked", reply.slice(0, 160));
 
   // ---- a message typed to the agent later: a bubble, and still no spec file
   await page.fill(".thread-composer textarea", "Add a title too");

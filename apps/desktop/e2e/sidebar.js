@@ -511,13 +511,16 @@ const savedThreads = () => savedChats(DATA);
     noProject,
   );
   // The same priority and task kinds are available on No project as on a project board.
-  const noProjectBox = { props: (await page.locator('.kanban .composer-footer .pill[aria-label="Priority"] .pill-label').allInnerTexts()).map((t) => t.trim()) };
+  await page.locator(".kanban .composer-more").click();
+  await page.locator(".kanban .composer-props").waitFor({ timeout: 3000 });
+  const noProjectBox = { props: (await page.locator(".kanban .composer-props .pill .pill-label").allInnerTexts()).map((t) => t.trim()) };
   await page.locator('.kanban .pill[aria-label="Makes"]').click();
   noProjectBox.makes = await page.locator(".select-menu .menu-item .label").allInnerTexts();
   await page.keyboard.press("Escape");
   await page.locator(".select-menu").waitFor({ state: "detached" });
+  await page.locator(".kanban .composer-more").click();
   check(
-    same(noProjectBox, { props: ["No priority"], makes: ["Swarm", "Backlog", "Review bot", "Recurring"] }),
+    same(noProjectBox, { props: ["No priority", "You"], makes: ["Swarm", "Backlog", "Review bot", "Recurring"] }),
     "No project has the same priority and task kinds as a project board",
     noProjectBox,
   );

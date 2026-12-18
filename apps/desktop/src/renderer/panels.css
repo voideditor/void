@@ -193,6 +193,11 @@
   margin-left: 2px;
 }
 
+/* Either bar's +: the hand as its tabs and their × have it (an icon button elsewhere keeps the arrow). */
+.icon-button:is(.tab-add, .main-tab-add) {
+  cursor: pointer;
+}
+
 /* What fills the rest of a column: the split under the chat's title bar, a pane's body, Files' split, Plugins' list. */
 .main-split,
 .side-body,
@@ -675,6 +680,36 @@
   height: 100%;
   min-width: 0;
   background: var(--bg);
+}
+
+/* What it checks (Instructions): a box filling its tab, typed in at once (a field's outline, ui.css); under it, what it does. */
+.bot-instructions {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 12px 16px 12px;
+}
+
+.bot-instructions-box {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 12px;
+  line-height: var(--leading-md);
+  resize: none;
+  user-select: text;
+}
+
+/* Its robot and words, --muted, their left at the box's words' (12 in, past its outline). */
+.bot-instructions-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding-left: 13px;
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
 
 /* Under its title bar, beside a run's Transcript as a chat is beside its column: its tab bar, then its tab. */

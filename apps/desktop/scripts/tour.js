@@ -464,12 +464,13 @@ async function teamScreens() {
     await page.keyboard.press("Escape");
     await page.mouse.move(0, 400);
   }
-  // The box with a description of two lines: one shape, its choices (Priority among them) under it.
+  // A line more (Shift+Enter) opens the box out: its title, Priority and who's making it.
   if (!ONLY.length || ["kanban-box", "kanban-makes", "kanban-reviewer"].some((name) => ONLY.includes(name))) {
     await page.fill(".kanban .composer textarea", "Add a receipt page");
     await page.press(".kanban .composer textarea", "Shift+Enter");
     await page.keyboard.type("Show what was bought and the total.");
     await page.mouse.move(0, 400);
+    await page.locator(".kanban .composer-props").waitFor();
     await sleep(300);
     await shot("kanban-box");
     // Task kinds sit to the left of the model picker.
@@ -485,6 +486,8 @@ async function teamScreens() {
     await shot("kanban-reviewer");
     await page.click('.kanban .composer button[aria-label="Makes"]');
     await page.locator("[role=option]", { hasText: "Swarm" }).click();
+    await page.locator(".kanban .composer-more").click();
+    await page.locator(".kanban .composer-props").waitFor({ state: "detached" });
     await page.fill(".kanban .composer textarea", "");
   }
   // A worktree picked in the Kanban's box: the Kanban still, its box for a chat in that worktree.
@@ -501,7 +504,7 @@ async function teamScreens() {
   if (!ONLY.length || ONLY.some((name) => name.startsWith("bot"))) {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
     await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
-    await page.locator(".bot-page .message").waitFor();
+    await page.locator(".bot-page .bot-instructions-box").waitFor();
     await page.mouse.move(0, 400);
     await shot("bot");
     // Its Runs, as the Running tab lists them; one opened in its Transcript beside them: what it found, then its review chat.
@@ -515,7 +518,7 @@ async function teamScreens() {
     await shot("bot-run");
     // The Transcript stays as the tabs change, as a task's column does: Instructions beside it.
     await page.locator(".bot-page .main-header .main-tab", { hasText: "Instructions" }).click();
-    await page.locator(".bot-page .bot-main .message").waitFor();
+    await page.locator(".bot-page .bot-main .bot-instructions-box").waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-run-instructions");
     // Go to its task: its page, the run open in its column's Running tab. Then that column as the task first opens it

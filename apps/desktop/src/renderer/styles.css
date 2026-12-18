@@ -1106,8 +1106,9 @@ svg {
 }
 
 /*
- * The board's task box (NewChat): one shape, nothing in it opens or folds. Its files atop; its description, growing with
- * its lines, Just me beside it while it's on, and Send at its right; every choice under it (Composer's footer).
+ * The board's task box (NewChat): one grid with or without the optional fields, so opening it only grows
+ * it, up: its title from nothing atop, its description to a few lines and the box's whole width, its choices from nothing
+ * along its bottom, all at once; Send at its bottom right throughout (nothing jumps).
  */
 .new-chat .composer-box {
   display: grid;
@@ -1120,6 +1121,10 @@ svg {
   grid-column: 1 / -1;
 }
 
+.new-chat .composer-box > .composer-head {
+  grid-row: 1;
+}
+
 .new-chat .composer-box > .composer-files {
   grid-row: 2;
   margin-bottom: 8px;
@@ -1128,6 +1133,11 @@ svg {
 .new-chat .composer-box > textarea {
   grid-row: 3;
   grid-column: 1;
+}
+
+/* Opened out, the description as wide as the title, its scrollbar at the box's right (Send's under it, by the choices). */
+.new-chat .composer-box.opened > textarea {
+  grid-column: 1 / -1;
 }
 
 /*
@@ -1156,18 +1166,71 @@ svg {
   font-size: var(--text-md);
 }
 
-/* Just me sits beside the description. */
-.new-chat .composer-box > :not(.composer-files, textarea, .composer-hint, .send) {
+.new-chat .composer-box.opened > .composer-hint {
+  grid-column: 1 / -1;
+}
+
+/* With fewer options, Just me sits beside the description. */
+.new-chat .composer-box > :not(.composer-head, .composer-files, textarea, .composer-hint, .composer-props, .send) {
   grid-row: 3;
   grid-column: 2;
   margin-left: 8px;
 }
 
-/* Send at its right, by the description. */
+/* Send, down its last two rows: at its bottom right, with or without options. */
 .new-chat .composer-box > .send {
-  grid-row: 3;
+  grid-row: 3 / 5;
   grid-column: 3;
   margin-left: 8px;
+}
+
+.new-chat .composer-box > .composer-props {
+  grid-row: 4;
+  grid-column: 1 / 3;
+}
+
+/* What grows in from nothing as the box is opened out (NewChat animates it then, and only then). */
+.composer-head,
+.composer-props {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Its title as far under the box's top as the box's words are under it opened out; a gap, then the description. */
+.composer-head > * {
+  margin: 5px 0 8px;
+}
+
+.composer-props {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: -10px;
+}
+
+/* Its choices a gap under the description. */
+.composer-props > * {
+  margin-top: 8px;
+}
+
+.composer-props .just-me {
+  margin-left: auto;
+}
+
+/* Opened out, a few lines at least (NewChat eases it there as it opens). */
+.new-chat .composer-box.opened textarea {
+  min-height: 63px;
+}
+
+.composer-title {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  user-select: text;
 }
 
 /* Under the bar; the pills' text lines up with the bar's. */
@@ -1201,6 +1264,23 @@ svg {
   width: calc-size(max-content, round(up, size, 1px));
 }
 
+/* Both labels fit without moving the worktree picker when the options change. */
+/* Its arrows (Expander), lined up with the description over them. */
+.icon-button.composer-more {
+  margin-left: 1px;
+  color: var(--text);
+}
+
+/* Opened out or not, pointed at as any icon button is: open isn't a pressed look here. */
+.icon-button.composer-more[aria-expanded="true"] {
+  background: none;
+  color: var(--text);
+}
+
+.icon-button.composer-more:hover {
+  background: var(--hover);
+}
+
 .composer-settings {
   display: flex;
   align-items: center;
@@ -1219,12 +1299,14 @@ svg {
   min-width: max-content;
 }
 
-/* The box's pills, under it, all one color. */
-.composer-footer .pill {
+/* The box's pills, under it and in it (its choices opened out), all one color. */
+.composer-footer .pill,
+.composer-props .pill {
   color: var(--text);
 }
 
-.composer-footer .pill-chevron {
+.composer-footer .pill-chevron,
+.composer-props .pill-chevron {
   display: none;
 }
 

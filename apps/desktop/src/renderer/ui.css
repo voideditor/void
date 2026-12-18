@@ -220,6 +220,7 @@
 .secret-input,
 .reply-field,
 .skill-editor,
+.bot-instructions-box,
 .pr-comment-editor textarea,
 .pr-choose-input {
   border: 1px solid var(--border);
@@ -244,6 +245,7 @@
 .input:focus,
 .secret-input:focus,
 .reply-field:focus,
+.bot-instructions-box:focus,
 .pr-comment-editor textarea:focus,
 .pr-choose-input:focus {
   border-color: var(--accent);
@@ -253,6 +255,7 @@
 .command-input::placeholder,
 .row-input::placeholder,
 .composer textarea::placeholder,
+.composer-title::placeholder,
 .setting input::placeholder,
 .secret-input::placeholder,
 .pr-comment-editor textarea::placeholder,

@@ -194,7 +194,7 @@ async function run(page) {
   const botWas = await botPlace();
   check(botWas.tab === "Runs" && botWas.transcript && botWas.picked !== null, "a bot's Runs, a run's Transcript open beside them", botWas);
   await botTab("Instructions").click();
-  await page.locator(".bot-page .bot-main .message").waitFor();
+  await page.locator(".bot-page .bot-main .bot-instructions-box").waitFor();
   await back("its Instructions, then Runs again", botTab("Runs"), botPlace, botWas);
   await showBoard();
   await back("the board, then its row again", page.locator('.kanban .bot-row[data-bot="Code quality"]'), botPlace, botWas);

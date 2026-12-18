@@ -143,6 +143,7 @@ const fake = () => JSON.parse(fs.readFileSync(path.join(DATA, "fake-account.json
   const box = ".kanban .composer textarea";
   await page.locator(box).waitFor();
   await page.fill(box, "Check the cart's totals");
+  await page.locator(".kanban .composer-more").click();
   await page.locator('.kanban .pill[aria-label="Makes"]').click();
   await page.locator(".select-menu .menu-item", { hasText: "Review bot" }).click();
   await page.locator(".select-menu").waitFor({ state: "detached" });

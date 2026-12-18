@@ -480,9 +480,14 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     "a task's priority on its row": await edgeOf(task("Jot it down").getByRole("button", { name: "Priority: High" }), task("Jot it down")),
     "a bot's ⋯": await edgeOf(bot.getByRole("button", { name: "More" }), bot),
     "the box's worktree": await edgeOf(box.locator('button[aria-label="Worktree"]')),
-    "the box's Priority, under it": await edgeOf(box.locator('.composer-footer button[aria-label="Priority"]')),
     "what the box makes, by the model": await edgeOf(box.locator('.composer-footer button[aria-label="Makes"]')),
   };
+  await box.getByRole("button", { name: "Expand" }).click();
+  const boxPriority = box.locator('.composer-props button[aria-label="Priority"]');
+  await boxPriority.waitFor();
+  await boxPriority.evaluate((el) => Promise.all(el.parentElement.getAnimations().map((a) => a.finished)));
+  edges["the box's Priority, opened out"] = await edgeOf(boxPriority);
+  await box.getByRole("button", { name: "Collapse" }).click();
   await task("Jot it down").click();
   await taskShown("Jot it down");
   edges["a task's priority, in its title bar"] = await edgeOf(page.locator('.task-facts button[aria-label="Priority"]'));
@@ -498,8 +503,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       // At its right end too, as a task's.
       "a bot's ⋯": "end",
       "the box's worktree": "start",
-      "the box's Priority, under it": "start",
       "what the box makes, by the model": "end",
+      "the box's Priority, opened out": "start",
       "a task's priority, in its title bar": "end",
     }),
     "every menu lines up with its button: its right edge for one at the right of what it's in, its left for one at the left",
@@ -508,7 +513,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
   // ---- the board's own right-click menu, anywhere on it with none of its own (not a row, nor its box), at the pointer: New ›,
   // what its box makes (Swarm, Backlog item, Review bot, Recurring, each with Makes' icon, in Makes' order); one picked, the
-  // box keeps its draft, making the one picked, the focus in its description. No project's board's too.
+  // box keeps its options and its draft, with the chosen type and focus in the description. No project's board's too.
   const boxOf = ".kanban .new-chat";
   /** A point on the board `root` (its selector) with nothing on it: under its groups, else in its margin; `on`, nothing there but the board. */
   const emptyOn = (root) =>
@@ -538,12 +543,18 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     await item.click();
     await menu.first().waitFor({ state: "detached" });
   };
-  /** The board's box as it is: what it makes, its words, and whether they're focused (once the menu's let the focus go). */
+  /** The board's box as it is: opened out, what it makes, its words, and whether they're focused (once the menu's let the focus go). */
   const boxNow = async () => ({
+    out: (await page.locator(`${boxOf} .composer-props`).count()) === 1 && (await page.locator(`${boxOf} .composer-title`).count()) === 1,
     makes: await page.locator(`${boxOf} .composer-footer button[aria-label="Makes"] .pill-label`).innerText().catch(() => null),
     text: await page.locator(`${boxOf} textarea`).inputValue(),
     focused: await page.waitForFunction((sel) => document.activeElement === document.querySelector(`${sel} textarea`), boxOf, { timeout: 3000 }).then(() => true, () => false),
   });
+  /** Hide the optional fields again. */
+  const fold = async () => {
+    await box.getByRole("button", { name: "Collapse" }).click();
+    await page.locator(`${boxOf} .composer-props`).waitFor({ state: "detached" });
+  };
   // Its board (the task's crumb, its project's name): the board's own menu is the board page's.
   await page.locator(".page-title .crumb").locator("visible=true").click();
   await page.locator(".kanban .kanban-scroll").waitFor();
@@ -576,21 +587,24 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   for (const [name, makes] of [["Swarm", "Swarm"], ["Backlog item", "Backlog"], ["Review bot", "Review bot"], ["Recurring", "Recurring"]]) {
     await pickNew(at, name);
     picked[name] = await boxNow();
-    check(same(picked[name], { makes, text: "", focused: true }), `New › ${name}: ${makes} selected, description focused`, picked[name]);
+    check(same(picked[name], { out: false, makes, text: "", focused: true }), `New › ${name}: ${makes} selected, extra options hidden, description focused`, picked[name]);
   }
-  // With words typed, picking a type keeps them.
+  // When the optional fields are already open, picking a type keeps them open and preserves the draft.
+  await box.getByRole("button", { name: "Expand" }).click();
+  await box.locator(".composer-title").waitFor();
   await page.locator(`${boxOf} textarea`).fill("Add a receipt page");
   await pickNew(await emptyOn(".kanban"), "Recurring");
   await pickNew(await emptyOn(".kanban"), "Backlog item");
   const typed = await boxNow();
-  check(same(typed, { makes: "Backlog", text: "Add a receipt page", focused: true }), "New › with words typed: they're kept, focused, what it makes changed (Backlog)", typed);
+  check(same(typed, { out: true, makes: "Backlog", text: "Add a receipt page", focused: true }), "New › on the box out already, with words typed: they're kept, focused, what it makes changed (Backlog)", typed);
   await page.locator(`${boxOf} textarea`).fill("");
+  await fold();
   // No project's board: the same.
   await project("No project").locator(".row-main").click();
   await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "No project");
   await pickNew(await emptyOn(".kanban"), "Swarm");
   const noProject = await boxNow();
-  check(same(noProject, { makes: "Swarm", text: "", focused: true }), "New › Swarm on No project's board: Swarm selected, description focused", noProject);
+  check(same(noProject, { out: false, makes: "Swarm", text: "", focused: true }), "New › Swarm on No project's board: Swarm selected, extra options hidden, description focused", noProject);
 
   // All projects opens the app's settings instead of a single project's modal.
   await page.locator(".sidebar-head-label").click();

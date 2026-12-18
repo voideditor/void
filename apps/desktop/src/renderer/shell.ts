@@ -438,7 +438,8 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
    * askBox) and its input focused once it's drawn: New task's, ⌘N's, a project's New swarm.
    */
   const newTaskIn = (projectId: string | null, kind: Kind = "run") => {
-    askBox(kind, projectId ?? undefined);
+    // A review bot's: the box opened out, its title the bot's name (as its arrows open it).
+    askBox(kind, projectId ?? undefined, kind === "reviewer");
     if (projectId) showBoard(projectTarget(projectId));
     else s.setView({ kind: "all" });
     requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".kanban .new-chat textarea")?.focus());

@@ -1,5 +1,5 @@
-import { CircleDashed, CornerDownRight, Folder, GitBranch, Play, Plus, RotateCw, User, X } from "lucide-react";
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { CircleDashed, CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Play, Plus, RotateCw, User, X } from "lucide-react";
+import { useEffect, useEffectEvent, useState, type ReactNode, type KeyboardEvent } from "react";
 import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, type Schedule, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage, platform } from "./api";
@@ -8,6 +8,7 @@ import { Composer } from "./Composer";
 import { setIncognito, useIncognito } from "./incognito";
 import { ModelPicker } from "./ModelPicker";
 import { draftKey, draftOf, moveDraft, setDraft } from "./newChatDrafts";
+import { useEasing } from "./newChatEasing";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
 import { BotIcon } from "./stateIcons";
 import { PermissionPicker } from "./PermissionPicker";
@@ -19,10 +20,12 @@ import { newSchedule, SchedulePill } from "./Schedule";
 import type { Box, Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
 import { projectTarget, type Target } from "./target";
+import { Tip } from "./Tip";
+import { Avatar } from "./ui/Avatar";
+import { Keys } from "./ui/Keys";
 
 const NEW_WORKTREE = "__new_worktree__";
 
-/** What the box makes (Makes): a Swarm (run), a Backlog item, a Review bot or a Recurring task. */
 export type Kind = "run" | "backlog" | "reviewer" | "recurring";
 // Each its tooltip in Makes' menu: what it makes.
 const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
@@ -38,29 +41,32 @@ const NEW: Record<Kind, string> = { run: "Swarm", backlog: "Backlog item", revie
 /** New ›'s entries (docs/design.md, The board): what the box makes, in Makes' order, each with Makes' icon; one picked, `pick` told which. */
 export const newEntries = (pick: (kind: Kind) => void): MenuEntry[] => Object.keys(KIND).filter(isKind).map((kind) => ({ label: NEW[kind], icon: KIND[kind].icon, run: () => pick(kind) }));
 
+/** What a box is asked (askBox): what it makes, and whether it opens out (More options) as it's asked. */
+type Ask = { kind: Kind; out: boolean };
 /** The board's box shown, to ask (`useAsked`), and its project; and what's asked of the one about to be drawn (askBox). */
-let asking: { projectId: string | null; ask: (kind: Kind) => void } | null = null;
-let waiting: Kind | null = null;
+let asking: { projectId: string | null; ask: (asked: Ask) => void } | null = null;
+let waiting: Ask | null = null;
 
 /**
- * New › picked on a board (no project given: the box shown), or a project's row's New review bot (Sidebar, `projectId`):
- * its box making `kind`, its description focused, what's typed in it kept. The box shown, if it's that project's (its
- * board's, or All projects' with it picked); else the one drawn next, as its board shows, takes it as it's drawn (none
- * drawn then, it's forgotten).
+ * New › picked on a board (no project given: the box shown): its box making `kind`, its description focused, what's typed
+ * in it kept, folded or out as it was. A project's row's New review bot (Sidebar, `projectId`, `out`): the same, the box
+ * opened out (More options: the bot's name is its title). The box shown, if it's that project's (its board's, or All
+ * projects' with it picked); else the one drawn next, as its board shows, takes it as it's drawn (none drawn then, it's
+ * forgotten).
  */
-export function askBox(kind: Kind, projectId?: string): void {
-  if (asking && (projectId === undefined || asking.projectId === projectId)) return asking.ask(kind);
-  waiting = kind;
+export function askBox(kind: Kind, projectId?: string, out = false): void {
+  if (asking && (projectId === undefined || asking.projectId === projectId)) return asking.ask({ kind, out });
+  waiting = { kind, out };
   window.setTimeout(() => {
     waiting = null;
   });
 }
 
 /** How the box shown is asked (askBox): `asked` told what's asked of it, while it's shown; its project, which it's asked for. */
-function useAsked(projectId: string | null, asked: (kind: Kind) => void) {
+function useAsked(projectId: string | null, asked: (asked: Ask) => void) {
   const latest = useEffectEvent(asked);
   useEffect(() => {
-    const mine = { projectId, ask: (kind: Kind) => latest(kind) };
+    const mine = { projectId, ask: (ask: Ask) => latest(ask) };
     asking = mine;
     return () => {
       if (asking === mine) asking = null;
@@ -83,53 +89,95 @@ const PRIORITY_OPTIONS = [
   ...PRIORITIES.map((p, i) => ({ value: p, label: PRIORITY_LABEL[p], icon: <PriorityIcon priority={p} />, keys: String(i + 1) })),
 ];
 
-/** What the box sends: what it makes, its name (blank: its first line, then the model's), priority and who sees it. */
+/** What the box sends: what it makes, its name (blank, the model names it), priority and who sees it. */
 export type NewTask = { title: string; priority?: Priority; visibility: Visibility } & ({ kind: "run" | "backlog" | "reviewer" } | { kind: "recurring"; schedule: Schedule });
 
-type Fields = { priority: Priority | undefined; kind: Kind };
-const NO_FIELDS: Fields = { priority: undefined, kind: "run" };
+type Fields = { title: string; priority: Priority | undefined; kind: Kind };
+const NO_FIELDS: Fields = { title: "", priority: undefined, kind: "run" };
 
 export const firstLine = (text: string) => text.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
 
-/**
- * The board's box: what's typed, kept by project and worktree (its board's draft), and its choices. One shape: nothing in it
- * opens or folds (no title: a task's named by its first line, then the model; renamed where it shows).
- */
+/** The box's own fields, its description and title: not a picker's search, whose keys come up through the box (a portal). */
+const ownField = (target: EventTarget) => target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && target.matches(".composer-title"));
+const lines = (text: string) => text.split("\n").length;
+
+/** The board keeps its draft by project and worktree. Showing the optional fields is independent of the draft. */
 function useEditor(target: Target, send: string | null, onMoved: () => void) {
   const key = send === null ? draftKey(target) : null;
   const [text, setText] = useState(() => send ?? (key ? draftOf(key) : ""));
   const [typedFor, setTypedFor] = useState(key);
-  // Drawn as New review bot shows its board: making what was asked (askBox).
-  const [fields, setFields] = useState<Fields>(() => (waiting ? { ...NO_FIELDS, kind: waiting } : NO_FIELDS));
+  // Drawn as New review bot shows its board: making what was asked, out at once if it was asked out (askBox).
+  const [fields, setFields] = useState<Fields>(() => (waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS));
+  const [open, setOpen] = useState(() => waiting?.out ?? false);
+  const [closing, setClosing] = useState(false);
   if (key !== typedFor) {
     setTypedFor(key);
     setText(key ? draftOf(key) : "");
-    // Moved to the board New review bot showed: making what was asked (askBox).
-    setFields(waiting ? { ...NO_FIELDS, kind: waiting } : NO_FIELDS);
+    // Moved to the board New review bot showed: making what was asked, out if it was asked out (askBox).
+    setFields(waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS);
+    setOpen(waiting?.out ?? false);
+    setClosing(false);
     onMoved();
   }
-  const area = useRef<HTMLDivElement>(null);
+  const area = useEasing(open, closing, () => setClosing(false));
+  const focus = () => area.current?.querySelector("textarea")?.focus();
+  /** Opened out by the user (its arrows, ⇧↩, a line typed or pasted): eased. */
+  const openOut = () => {
+    setClosing(false);
+    setOpen(true);
+  };
+  /** Folded by the user: eased shut, as opening it eases it out. */
+  const fold = () => {
+    if (open) setClosing(true);
+    setOpen(false);
+  };
   /** What's in it, and its board's draft. */
   const write = (typed: string) => {
     setText(typed);
     if (key) setDraft(key, typed);
   };
-  // New › (or New review bot) picks what it makes, and the description has the focus once its menu's let it go; what's
-  // typed is kept.
-  useAsked(target.projectId, (kind) => {
+  // New picks a task type and returns focus after its menu closes. Keep the draft and the current options; New review bot
+  // opens them out too (eased), as More options does.
+  useAsked(target.projectId, ({ kind, out }) => {
     setFields((was) => ({ ...was, kind }));
+    if (out && !open) {
+      setClosing(false);
+      setOpen(true);
+    }
     window.setTimeout(() => area.current?.querySelector("textarea")?.focus());
   });
   return {
-    area, text, fields, write,
+    area, text, fields, open, shown: open || closing, fold, write,
     change: (next: Partial<Fields>) => setFields((was) => ({ ...was, ...next })),
     clear: () => setFields(NO_FIELDS),
     /** Another place picked for it: what's typed goes with it. */
     move: (to: Target) => key && moveDraft(key, draftKey(to)),
+    toggle: () => {
+      if (open) fold();
+      else openOut();
+      focus();
+    },
+    /** Typed in: a line more (⇧↩, or pasted) opens it out; out, it stays out as it's typed in (folded by its arrows, till a line's added). */
+    type: (typed: string) => {
+      if (!open && lines(typed) > lines(text)) openOut();
+      write(typed);
+    },
+    /** With nothing typed, no title either: folded, ⇧↩ opens it out, putting no blank line in; out, ⌫ in its description or title folds it. */
+    keyDown: (e: KeyboardEvent<HTMLDivElement>) => {
+      if (text || fields.title || !ownField(e.target)) return;
+      if (!open && e.key === "Enter" && e.shiftKey) {
+        e.preventDefault();
+        openOut();
+      } else if (open && e.key === "Backspace") {
+        e.preventDefault();
+        fold();
+        focus();
+      }
+    },
   };
 }
 
-/** One shape: the description, then every choice under it (where it goes, its priority; what it makes, the model, permissions). */
+/** The task type stays available beside the model. More options shows the optional title and priority. */
 export function NewChat({ shell: { state, view, justMeFor }, box: { target, send, files }, actions }: { shell: Shell; box: Box; actions: ShellActions }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -156,10 +204,11 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   const submit = (how: Kind) => async (typed: string) => {
     setBusy(true);
     setError(null);
-    // Sent: it clears at once (what was typed put back if it fails).
+    // Sent: it clears and eases shut at once (what was typed put back if it fails).
+    box.fold();
     box.write("");
-    const { priority } = box.fields;
-    const task = { title: "", visibility: justMe.on ? "private" : "shared", ...(priority && { priority }) } as const;
+    const { title, priority } = box.fields;
+    const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }) } as const;
     const made = (kind: Kind, t: typeof task): NewTask => (kind === "recurring" ? { ...t, kind, schedule } : { ...t, kind });
     try {
       await actions.makeTask({ target, send, files }, target, typed, made(how, task));
@@ -176,7 +225,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   return (
     <div className="new-chat">
       <AgentChats target={target} onContinue={actions.attachAgentChat} />
-      <div className="new-chat-box" ref={box.area}>
+      <div className="new-chat-box" ref={box.area} onKeyDownCapture={box.keyDown}>
         <Composer
           placeholder={HINT[making]}
           // ⌘→ with nothing in it: the page Back left, again.
@@ -184,13 +233,15 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
           error={error}
           onClearError={() => setError(null)}
           text={box.text}
-          onTextChange={box.write}
+          onTextChange={box.type}
           autoSubmit={send !== null}
           files={files}
           onRemoveFile={(file) => actions.changeFiles((all) => all.filter((f) => f !== file))}
           onAttach={(added) => actions.changeFiles((all) => [...all, ...added])}
           onError={setError}
-          beside={justMe.pill}
+          head={box.shown && <input className="composer-title" aria-label="Title" value={box.fields.title} placeholder="Title" onChange={(e) => box.change({ title: e.target.value })} />}
+          props={box.shown && <TaskOptions priority={box.fields.priority} onPriority={(priority) => box.change({ priority })} me={state.cloud.me?.name} justMe={justMe.pill} />}
+          beside={!box.shown && justMe.pill}
           trailing={
             <div className="composer-settings">
               {making === "recurring" && <SchedulePill schedule={schedule} onChange={setSchedule} />}
@@ -202,19 +253,48 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
           onSubmit={submit(making)}
           onSubmitAlt={submit("backlog")}
         >
+          <Expander open={box.open} onToggle={box.toggle} />
           <WorktreePicker target={target} project={project} onPick={move} />
           {/* On every project's board and No project's, the project it goes in, right of its worktree. */}
           {(view.kind === "all" || onNoProject) && <ProjectPicker projects={state.projects.filter((p) => !p.remote)} target={target} onPick={move} onAdd={add} onAsk={(what) => actions.askNewProject(what, here)} />}
-          <PriorityPicker priority={box.fields.priority} onPriority={(priority) => box.change({ priority })} />
         </Composer>
       </div>
     </div>
   );
 }
 
-/** Its priority, under the box with its other choices: No priority and its icon till one's picked (Linear's keys, 0 to 4). */
-function PriorityPicker({ priority, onPriority }: { priority: Priority | undefined; onPriority: (value: Priority | undefined) => void }) {
-  return <Picker label="Priority" icon={<PriorityIcon priority={priority} />} value={priority ?? "none"} options={PRIORITY_OPTIONS} onChange={(value) => onPriority(PRIORITIES.find((p) => p === value))} />;
+/**
+ * Its arrows, at its bottom left under it (`Maximize2`, turned in once it's out: `Minimize2`): open it out or fold it, eased;
+ * the cursor stays in the description. Never off: folded with lines in it, it stays folded till a line's added.
+ */
+function Expander({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  return (
+    <Tip label={open ? "Collapse" : <>Expand<Keys keys="⇧↩" className="tip-keys" /></>}>
+      <button type="button" className="icon-button composer-more" aria-label={open ? "Collapse" : "Expand"} aria-expanded={open} onMouseDown={(e) => e.preventDefault()} onClick={onToggle}>
+        {open ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+      </button>
+    </Tip>
+  );
+}
+
+/** Opened out, along its bottom: its Priority, who's making it (you: only to read), and Just me while it's on. */
+function TaskOptions({ priority, onPriority, me, justMe }: { priority: Priority | undefined; onPriority: (value: Priority | undefined) => void; me: string | undefined; justMe: ReactNode }) {
+  return (
+    <>
+      <Picker
+        label="Priority"
+        icon={<PriorityIcon priority={priority} />}
+        value={priority ?? "none"}
+        options={PRIORITY_OPTIONS}
+        onChange={(value) => onPriority(PRIORITIES.find((p) => p === value))}
+      />
+      <span className="pill static" aria-label="Made by you">
+        <Avatar name={me ?? "You"} />
+        <span className="pill-label">You</span>
+      </span>
+      {justMe}
+    </>
+  );
 }
 
 function KindPicker({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => void }) {

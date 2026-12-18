@@ -366,7 +366,8 @@ nothing, and its board's filters count it as only yours.
 
 Words in `--text` (an icon by them `--muted`), as a row's are, shown or not, pointed at or not: nothing darkens or gets
 bolder. As rows have it, `--hover` behind one pointed at and `--selected` behind the one shown (`--radius-sm`, 28 tall in
-a bar, 24 in a pane's `.tab-bar`), no line under it; dragged, on `--bg`. Tabs are 2 apart, the first 2 in from the
+a bar, 24 in a pane's `.tab-bar`), no line under it; dragged, on `--bg`. Pointed at, the hand, as its × and the bar's
++ have it too (the user's call, Dec 17: the + kept the arrow while all else in the bar had the hand). Tabs are 2 apart, the first 2 in from the
 bar's left (a side column's, 4); more than fit scroll sideways in their bar (the page never scrolls for them), out to
 its edges: scrolled, they run right to the bar's edge (or to the buttons after them), never cut off short of it over a
 strip of the bar, the insets inside what scrolls. Their scrollbar VS Code's (the list's own hidden): a thumb 3 high,
@@ -904,7 +905,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   over, as Claude renames); dragged, it moves among the others (each team's in its own order: the projects here in the order they were
   added, whichever team showed first, a teammate's not here after them). Its menu, right-clicked or from
   its ⋯: New swarm (N: its board, its box making a Swarm whatever it was making, its description focused, as New task's for the project shown), New review bot (B: its board,
-  its box making a Review bot, its description focused, what's typed in it kept), then Rename (on GitHub, its name on the team's list, for everyone in it: another team's name for it stays); Project settings
+  its box opened out as its arrows open it, eased, making a Review bot, its title its name, its description focused, what's typed in it kept; from
+  another page, the board's box out at once), then Rename (on GitHub, its name on the team's list, for everyone in it: another team's name for it stays); Project settings
   (the project's own settings, in a modal); Remove… (asked first; on GitHub, off the team's list, for everyone in it: "Removes it for everyone in Acme. Nothing on disk is deleted."; in no team then, out of the app,
   nothing on disk gone). One on the team's list that isn't on this computer is a row as any other: its board has the team's
   tasks in it, and Set up in its box's place (Notice). No project is a project as any other
@@ -981,28 +983,34 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   group's heading; not a row, a task's or a bot's, whose menu is its own, nor a teammate's task's, which has none; nor
   its box), its own menu, at the pointer as every right-click menu (2 right of it): New, a submenu of what its box makes,
   in Makes' order, each with Makes' icon: Swarm (`Play`), Backlog item (`CircleDashed`), Review bot (Bots' robot),
-  Recurring (`RotateCw`). Picking one keeps the draft and focuses the description. A project's row's New review bot does
-  the same on its board, making a Review bot. Project settings and Just me follow New on project boards.
+  Recurring (`RotateCw`). Picking one keeps the draft and whether the box is open, and focuses the description. A project's row's New review
+  bot does the same on its board, making a Review bot, and opens the box out (its title the bot's name). Project settings and Just me follow New on project boards.
   The column
   beside it doesn't show. Under the column, kept at the bottom, the task box, as wide as it and as far in (each at least 28 from
   the board's sides, `--kanban-inset`; `--text-md`): one line at first, "↩ to run, ⌘↩ adds to backlog" while Swarm's picked (its keys drawn, Keys, centered on its words; "Enter", "Ctrl+Enter" off a Mac; Backlog or Recurring picked, "⌘↩ adds to backlog" alone; a review bot's, "Check each PR for…"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
   restart too. Switching boards restores the draft immediately.
-  The box is one shape (the user's call, Dec 17: no More options, nothing in it opens or folds): its description, growing
-  with its lines (Shift+Enter adds one, even in an empty box), Send at its right; every choice under it. No title field: a
-  task's first line stands in for its name until the default model names it, two to six words; renamed where it shows
-  (its row, the sidebar's list, its page's title), a name typed takes precedence. In the board row and task header, the
-  first line and the new name crossfade in the same spot over 250ms. Background, bot runs and closed chats use the same
-  transition. Reduced motion and switching tasks show the name immediately.
-  Under the box, from its left: the Worktree picker, the Project picker where there is one, then Priority (a pill, its icon
-  and name, No priority at first; its menu Linear's keys, 0 for none through 1 for urgent to 4 for low). At its right, the
+  Shift+Enter adds a line, and a line more (typed, or pasted) opens the box out, eased; folded with nothing typed,
+  Shift+Enter opens it putting no line in; opened out and fully empty (no title either), ⌫ folds it. Its arrows at the
+  left under the box (`Maximize2`, turned in once it's out: `Minimize2`; their tooltip "Expand ⇧↩", then "Collapse") open
+  it out or fold it, the cursor staying in the description; never off: folded with lines in it, it stays folded till a line's
+  added (the user's call, Dec 17: Shift+Enter, the arrows, the title, Priority and You back, as before Dec 16's toggle).
+  The box grows up or folds over 200ms (`ease`). Opened out, the title appears above the description (`--text-lg` 600,
+  placeholder "Title"), along its bottom its Priority and who's making it (You, your Avatar; only to read), and Send stays
+  at the bottom right; the description uses the full width of the box and is at least a few lines tall. Priority shows its
+  icon and name, starting at No priority; its menu uses Linear's keys from 0 for none through 1 for urgent to 4 for low.
+  A title overrides automatic naming. When left blank, the first line stands in until the default model supplies a title
+  of two to six words. In the board row and task header, the first line and the new title crossfade in the same spot over
+  250ms. Background, bot runs and closed chats use the same transition. Reduced motion and switching tasks show the title
+  immediately.
+  Under the box, from its left: its arrows, the Worktree picker, the Project picker where there is one. At its right, the
   task type (Makes), then the model picker, then permissions. These controls move together to the next line if space runs out. Swarm
   (`Play`) is the default. The other choices are Backlog (`CircleDashed`), Review bot (`BotIcon`) and Recurring
   (`RotateCw`). The menu shows ↩ by the selection and ⌘↩ by Backlog. The respective tooltips read "Adds to In progress",
-  "Queues for later", "Reviews new PRs" and "Runs on a schedule". A review bot uses the first line as its name and the
-  description as its instructions. Recurring shows its schedule just before the task type, initially every day at
+  "Queues for later", "Reviews new PRs" and "Runs on a schedule". A review bot uses the title or first line as its name and
+  the description as its instructions. Recurring shows its schedule just before the task type, initially every day at
   the current time. Both run on this computer.
-  Just me is available from the board's ⋯ or by right-clicking the board. While enabled, its pill (`User`, "Just me", × to turn it off) sits by Send.
-  Sending clears the box and resets its priority and task type.
+  Just me is available from the board's ⋯ or by right-clicking the board. While enabled, its pill (`User`, "Just me", × to turn it off) sits by Send,
+  on the priority row when the box is open. Sending folds the box and resets the title, priority and task type.
   The Worktree picker lists its project's worktrees (each `GitBranch`, its branches'
   `CornerDownRight` under it), then a new one's, `Plus`, named by the branch it comes off (its project's own checkout's, the
   default branch as a rule; a plain folder's, its name; with no folder, or its folder gone, No folder): never "New worktree". With a worktree picked that other agents
@@ -1152,11 +1160,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   out). Its title bar a task's (`.page-title`): its crumbs › its name, nothing at its right. Under it,
   two tabs, no +, each as it was left, and the
   page too, opened again (As it was left: the last 4 bots' kept drawn): Instructions, picked as it first opens (after,
-  the tab it was last on), what it checks, as a chat (720 at most, in the middle, scrolled as it is): its words as the
-  user's message, as typed, every line (a `# Instructions` line an earlier version put atop them not shown), edited as any
-  message is (Editing a message), its edit box's action Save, which saves them (nothing asked, no Undo edit); under it, as
-  a reply's words, "The Swarm Manager can ask this reviewer to run tests and check your changes. You’ll see its findings in Runs."; no input
-  box. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is): the tasks it reviewed,
+  the tab it was last on), what it checks: its words in a box filling the tab (16 in from its sides, 12 from its top; a
+  field's outline on `--input`, `--accent` while it's typed in), as typed, every line (a `# Instructions` line an earlier
+  version put atop them not shown), typed in at once, nothing to click to edit, and saved as they're typed (a rest of
+  half a second, the box left, or the page: nothing asked, no Save); under it, 8 down, its robot (14) and "Runs when
+  swarms finish. Checks changes based on your instructions." (`--muted`, `--text-sm`, their left at the box's words'; the
+  user's call, Dec 17: as a chat it looked like a message, and the Swarm Manager only starts it, never talks to it); no
+  input box. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is): the tasks it reviewed,
   as the Background tab lists what ran
   (Running): Running now, then Past (open at first here: a bot's runs are mostly done, and they're what its page is for), a
   card each, its task's title where its bot's name is (each is this bot's); clicked, its Transcript opens in a column at

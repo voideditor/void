@@ -1,13 +1,12 @@
 import { ArrowUpRight, ScrollText, X } from "lucide-react";
 import { Tabs } from "radix-ui";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { asTyped } from "../shared/instructions";
 import type { RepoReviewer, ReviewRun, Thread } from "../shared/types";
 import { api } from "./api";
 import { TabItem } from "./ChatTabs";
 import { Kept, KeptPlace, KeptViews, useDrawn, useKept } from "./kept";
-import { Markdown } from "./Markdown";
 import { updateState } from "./queries";
 import { ReviewRunView } from "./ReviewRunView";
 import { runEntry, RunningList, type Folds } from "./RunningTab";
@@ -16,8 +15,8 @@ import { openFile, openRunning, type Panes } from "./sideTabs";
 import { useTabScrollbar } from "./tabScrollbar";
 import { chatsIn, folderName } from "./target";
 import { BotIcon, botColor } from "./ui/BotIcon";
+import { showError } from "./ui/ErrorPopups";
 import { NameIn } from "./ui/NameIn";
-import { EditingContext, UserBubble, type Editing } from "./UserBubble";
 
 const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
   { value: "instructions", label: "Instructions" },
@@ -64,11 +63,7 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
               tab === "runs" ? (
                 <Runs runs={runs} bots={state.repoReviewers} picked={picked?.run.id} onPick={setOpen} />
               ) : (
-                <div className="messages">
-                  <div className="messages-inner">
-                    <Instructions key={bot.id} bot={bot} />
-                  </div>
-                </div>
+                <Instructions key={bot.id} bot={bot} />
               )
             }
           />
@@ -87,29 +82,45 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
   );
 }
 
+/** How long typing rests before what's typed in its instructions is saved (as it is when the box is left). */
+const SAVE_AFTER = 500;
+
 /**
- * What it checks, as a chat: its words as the user's message, edited in place and saved (Editing a message); under it, what
- * becomes of them, as a reply's words.
+ * What it checks (docs/design.md, A bot): its instructions, a box filling its page, typed in at once (nothing to click to
+ * edit), saved as they're typed (a rest, or the box left, or the page); under it, what it does.
  */
 function Instructions({ bot }: { bot: RepoReviewer }) {
-  const editing = useMemo<Editing>(() => ({
-    can: () => true,
-    send: async (_, text) => {
-      await updateState(() => api.setRepoReviewerInstructions(bot.id, text));
-      return true;
-    },
-    undoable: null,
-    undo: async () => {},
-    action: "Save",
-    files: false,
-  }), [bot.id]);
+  // What's typed, till it's saved: the bot's own then, so a change made elsewhere shows.
+  const [typed, setTyped] = useState<string | null>(null);
+  const pending = useRef<string | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  // Its bot's (the page keys it by its id), so the timer and the page's leaving can call it.
+  const save = useCallback(() => {
+    window.clearTimeout(timer.current);
+    const text = pending.current;
+    pending.current = null;
+    if (text === null) return;
+    updateState(() => api.setRepoReviewerInstructions(bot.id, text)).then(
+      () => pending.current === null && setTyped(null),
+      (err: unknown) => showError("Couldn’t save the instructions", err),
+    );
+  }, [bot.id]);
+  // The page gone (or this bot's), what's typed is saved.
+  useEffect(() => save, [save]);
+  const change = (text: string) => {
+    pending.current = text;
+    setTyped(text);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(save, SAVE_AFTER);
+  };
   return (
-    <EditingContext.Provider value={editing}>
-      <UserBubble id={bot.id} title={null} text={asTyped(bot.instructions)} />
-      <div className="reply">
-        <Markdown text="The Swarm Manager can ask this reviewer to run tests and check your changes. You’ll see its findings in Runs." />
-      </div>
-    </EditingContext.Provider>
+    <div className="bot-instructions">
+      <textarea className="bot-instructions-box" aria-label="Instructions" value={typed ?? asTyped(bot.instructions)} spellCheck={false} onChange={(e) => change(e.target.value)} onBlur={save} />
+      <p className="bot-instructions-note">
+        <BotIcon color={undefined} size={14} />
+        Runs when swarms finish. Checks changes based on your instructions.
+      </p>
+    </div>
   );
 }
 

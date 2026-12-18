@@ -165,6 +165,10 @@ function project(row, tree) {
 
 async function fakeCloud(seed) {
   const db = Object.fromEntries(TABLES.map((t) => [t, (seed[t] ?? []).map((row) => ({ ...row }))]));
+  // Private to the RPCs. The desktop can't change its subscription or write the ledger through REST.
+  db.team_subscriptions = [...(seed.team_subscriptions ?? [])];
+  db.team_sends = [...(seed.team_sends ?? [])];
+  db.team_trials = (seed.team_trials ?? []).map((row) => ({ ...row }));
   for (const row of db.projects) row.git_project_settings ??= {};
   const people = new Map(db.profiles.map((p) => [p.id, p]));
   const member = (who, org) => db.org_members.some((m) => m.org_id === org && m.user_id === who);
@@ -270,6 +274,28 @@ async function fakeCloud(seed) {
     if (table === "task_chats") remove("messages", db.messages.filter((m) => gone.has(m.chat_id)).map((m) => m.id));
   }
 
+  // The ledger predates trials. Existing collaborations start at migration, new ones on their second sender.
+  // A null start records a paid team that cannot start a new trial on downgrade.
+  function planFor(org) {
+    const subscription = db.team_subscriptions.find((s) => s.org_id === org);
+    const status = subscription ? subscription.status ?? "active" : "free";
+    const paid = status === "active" || status === "manual";
+    const used = paid || status === "attention";
+    const sent = db.team_sends.filter((m) => m.org_id === org);
+    const sharing = sent.some((m) => m.sender_id !== sent[0].sender_id);
+    let trial = db.team_trials.find((t) => t.org_id === org);
+    if (!trial && (sharing || used)) {
+      trial = { org_id: org, started_at: now() };
+      db.team_trials.push(trial);
+    }
+    if (used) trial.started_at = null;
+    const end = trial?.started_at && Date.parse(trial.started_at) + 168 * 60 * 60 * 1000;
+    const trialEndsAt = end > Date.now() ? new Date(end).toISOString() : null;
+    const freeMessagesLeft = paid || !sharing || trialEndsAt ? null : Math.max(0, 10 - sent.length);
+    return { status, trialEndsAt, freeMessagesLeft };
+  }
+  for (const { id } of db.orgs) planFor(id);
+
   const RPC = {
     my_orgs: (who) => db.org_members.filter((m) => m.user_id === who).map((m) => ({ id: m.org_id, name: db.orgs.find((o) => o.id === m.org_id)?.name, role: m.role })),
     org_members_of: (who, { org }) => {
@@ -282,8 +308,36 @@ async function fakeCloud(seed) {
       if (!member(who, org)) throw Object.assign(new Error("You’re not in that team."), { code: "42501", status: 403 });
       return `invite-${org.slice(-4)}`;
     },
+    team_sync_limit: (who, { org }) => {
+      if (!member(who, org)) throw Object.assign(new Error("You’re not in that team."), { code: "42501", status: 403 });
+      if (planFor(org).freeMessagesLeft !== 0) return 0;
+      return db.org_members.filter((m) => m.org_id === org).length;
+    },
+    reserve_team_message: (who, { org, message_id }) => {
+      if (!message_id?.trim() || message_id.length > 200) throw Object.assign(new Error("Invalid message ID."), { code: "22023", status: 400 });
+      const limit = RPC.team_sync_limit(who, { org });
+      if (db.team_sends.some((m) => m.org_id === org && m.sender_id === who && m.message_id === message_id)) return 0;
+      if (limit) return limit;
+      db.team_sends.push({ org_id: org, sender_id: who, message_id });
+      planFor(org);
+      return 0;
+    },
+    reserve_team_messages: (who, { org, message_ids }) => {
+      if (!Array.isArray(message_ids) || !message_ids.length || message_ids.length > 100 || message_ids.some((id) => typeof id !== "string" || !id.trim() || id.length > 200))
+        throw Object.assign(new Error("Expected 1–100 valid message IDs."), { code: "22023", status: 400 });
+      let accepted = 0;
+      for (const message_id of message_ids) {
+        const seats = RPC.reserve_team_message(who, { org, message_id });
+        if (seats) return [{ accepted, seats }];
+        accepted++;
+      }
+      return [{ accepted, seats: RPC.team_sync_limit(who, { org }) }];
+    },
     // As supabase/migrations' create_team and rename_org: a team made, its maker its owner; renamed by its owners alone.
     create_team: (who, { name }) => {
+      if (db.orgs.filter((o) => o.created_by === who).length >= 20) {
+        throw Object.assign(new Error("You can create up to 20 teams."), { code: "PT409", status: 409 });
+      }
       const team = randomUUID();
       db.orgs.push({ id: team, name: name.trim(), created_by: who });
       db.org_members.push({ org_id: team, user_id: who, role: "owner" });
@@ -298,7 +352,7 @@ async function fakeCloud(seed) {
       if (!db.org_members.some((m) => m.org_id === org && m.user_id === who && m.role === "owner")) throw Object.assign(new Error("Only the team’s owners can delete it."), { code: "42501", status: 403 });
       if (!db.org_members.some((m) => m.user_id === who && m.org_id !== org)) throw Object.assign(new Error("It’s your only team, so you can’t delete it."), { code: "P0001", status: 400 });
       remove("tasks", db.tasks.filter((t) => t.org_id === org).map((t) => t.id));
-      for (const table of ["projects", "pr_bots"]) db[table] = db[table].filter((r) => r.org_id !== org);
+      for (const table of ["projects", "pr_bots", "team_subscriptions", "team_sends", "team_trials"]) db[table] = db[table].filter((r) => r.org_id !== org);
       db.org_members = db.org_members.filter((m) => m.org_id !== org);
       db.orgs = db.orgs.filter((o) => o.id !== org);
     },
@@ -339,8 +393,36 @@ async function fakeCloud(seed) {
     }
   };
 
+  // The website's owner-only billing endpoint. The test decides when Stripe reports an active subscription.
+  const billing = { calls: [], requests: [], redirect: null };
+  function bill(who, body) {
+    const owners = db.org_members.filter((m) => m.user_id === who && m.role === "owner");
+    const seats = (id) => db.org_members.filter((m) => m.org_id === id).length;
+    const { action, teamId, userId } = body;
+    billing.calls.push({ who, ...body });
+    if (!who || (action !== "list" && !owners.some((m) => m.org_id === teamId))) return { status: 403, json: { error: "Only owners can manage billing." } };
+    if (action === "list") {
+      const teams = owners.map(({ org_id: id }) => {
+        const requests = billing.requests.filter((r) => r.teamId === id).map(({ userId }) => ({ userId, name: people.get(userId).display_name }));
+        return { id, name: db.orgs.find((o) => o.id === id).name, seats: seats(id), ...planFor(id), requests };
+      });
+      return { status: 200, json: { teams } };
+    }
+    if (action === "handoff") return { status: 200, json: { url: billing.redirect ?? `https://void-dispatch.com/billing#handoff=${"a".repeat(43)}` } };
+    if (action === "checkout" || action === "portal") {
+      const host = action === "checkout" ? "checkout" : "billing";
+      return { status: 200, json: { url: billing.redirect ?? `https://${host}.stripe.com/${teamId}` } };
+    }
+    const index = billing.requests.findIndex((r) => r.teamId === teamId && r.userId === userId);
+    if (body.seats !== seats(teamId) || index < 0) return { status: 409, json: { error: "Team members changed. Try again." } };
+    if (action === "approve") db.org_members.push({ org_id: teamId, user_id: userId, role: "member" });
+    billing.requests.splice(index, 1);
+    return { status: 200, json: { ok: true } };
+  }
+
   function answer(req, url, body) {
     const who = whoOf(req);
+    if (url.pathname === "/api/billing" && req.method === "POST" && !url.search) return bill(who, body);
     const prefer = req.headers.prefer ?? "";
     const one = (req.headers.accept ?? "").includes("vnd.pgrst.object");
     const [, kind, name] = /^\/(?:rest\/v1\/(rpc\/)?|auth\/v1\/)([\w/]+)$/.exec(url.pathname) ?? [];
@@ -414,7 +496,7 @@ async function fakeCloud(seed) {
     fs.writeFileSync(path.join(dir, "getting-started.json"), JSON.stringify({ connections: true, done: true }));
   }
 
-  return { url, db, requests, refusing, signIn, close: () => server.close() };
+  return { url, db, requests, refusing, signIn, billing, close: () => server.close() };
 }
 
 module.exports = { fakeCloud };

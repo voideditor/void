@@ -11,6 +11,7 @@ import type { SetupState } from "../shared/types";
 import { api, platform } from "./api";
 import { App } from "./App";
 import { ConfirmProvider } from "./ConfirmDialog";
+import { TeamLimitDialog } from "./TeamLimitDialog";
 import { ConnectGitHubProvider } from "./ConnectGitHub";
 import { onGettingStarted } from "./gettingStarted";
 import { accountQuery, agentThreadsQuery, aiSettingsQuery, linkedQuery, queryClient, stateKey, statusQuery } from "./queries";
@@ -139,6 +140,7 @@ createRoot(document.getElementById("root") ?? document.body).render(
           <ConfirmProvider>
             <ConnectGitHubProvider>
               <Boot />
+              <TeamLimitDialog />
               <ErrorPopups />
             </ConnectGitHubProvider>
           </ConfirmProvider>

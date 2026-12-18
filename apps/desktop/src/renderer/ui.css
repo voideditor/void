@@ -1968,6 +1968,22 @@ body[style*="pointer-events: none"]::before {
   overflow-wrap: anywhere;
 }
 
+.team-quote {
+  display: flex;
+  align-items: center;
+  gap: var(--inset-row);
+  margin-top: var(--inset);
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--bubble);
+  color: var(--text);
+}
+
+.team-quote strong {
+  margin-left: auto;
+  font-weight: var(--weight-bold);
+}
+
 /* A menu from an alert's button (its choices, useChoose): over the alert, as the alert's over the page. */
 .menu.alert-menu {
   z-index: 52;
@@ -1987,8 +2003,19 @@ body[style*="pointer-events: none"]::before {
   width: min(560px, calc(100vw - 48px));
 }
 
+.alert.invite {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 48px);
+}
+
 .invite-team {
   gap: 0;
+  overflow-y: auto;
+}
+
+.invite-team > .setting {
+  flex: none;
 }
 
 .alert-buttons {

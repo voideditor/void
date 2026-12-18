@@ -1,6 +1,20 @@
 /** A team (a team, to the database): everyone starts as the owner of their own, and an invite link joins someone else's. */
 export type Team = { id: string; name: string; role: "owner" | "member" };
 
+/** Sync paused on this team, even if another one is selected while the prompt is open. */
+export type TeamLimit = { seats: number; team: Team };
+
+/** Owner-visible plan details. The website counts current members and rechecks them before charging for another seat. */
+export interface BillingTeam {
+  id: string;
+  name: string;
+  seats: number;
+  status: "free" | "checkout" | "active" | "attention" | "manual";
+  trialEndsAt?: string | null | undefined;
+  freeMessagesLeft?: number | null | undefined;
+  requests: { userId: string; name: string }[];
+}
+
 /** Someone in a team, as Settings › Team lists them. */
 export interface TeamMember {
   userId: string;

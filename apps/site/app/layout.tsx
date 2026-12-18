@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { latestFiles } from "../lib/github";
 import { DownloadFiles } from "./downloads";
+import { SiteAccount } from "./site-account";
 import SiteFooter from "./site-footer";
 import SiteHeader from "./site-header";
 import "./globals.css";
@@ -21,8 +22,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang="en">
       <body>
         <DownloadFiles files={files}>
-          <SiteHeader />
-          {children}
+          <SiteAccount>
+            <SiteHeader />
+            {children}
+          </SiteAccount>
           <SiteFooter />
         </DownloadFiles>
       </body>

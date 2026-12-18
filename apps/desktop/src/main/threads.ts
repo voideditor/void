@@ -11,6 +11,7 @@ import { messageKind, track } from "./analytics";
 import { forgetBackgroundChat, noteBackgroundChat } from "./backgroundChats";
 import { handOver } from "./checkpoints";
 import { setRanks } from "./cloud";
+import { noteTeamSend } from "./teamSync";
 import { store } from "./data";
 import { createWorktree, filesTree, git, hasCommit, worktreesOf } from "./git";
 import type { Handlers } from "./ipc";
@@ -65,16 +66,18 @@ function newId(given: string | undefined, of = "chat"): string {
 }
 
 /** A new chat saved (in a project with a folder, a task in a new worktree, made first), with what it was made of. */
-async function saveChat(id: string, input: CreateThreadInput) {
+async function saveChat(id: string, input: CreateThreadInput, automatic: boolean) {
   const { text, files } = message(input.text, input.files);
   const messageId = newId(input.messageId, "message");
   const names = namesOf(input, text, files);
+  const who = await origin();
   // None picked: No project's, as any project's (made, or back, if it isn't there).
   const projectId = input.projectId ?? (await noProject());
   const project = await liveProject(projectId);
   const fresh = input.worktreePath === null;
   // A backlog task: its worktree's made, and its agent starts, when it's started (startThread).
   const backlog = fresh && input.start === false;
+  const first = userMessage({ id: messageId, typed: text, files, createdAt: Date.now() }, []);
   const worktree = await worktreeFor(project, input.worktreePath, backlog ? null : names.branch);
   const now = Date.now();
   const thread: Thread = {
@@ -85,22 +88,23 @@ async function saveChat(id: string, input: CreateThreadInput) {
     createdAt: now,
     updatedAt: now,
     ...givenOf(input, project !== null, backlog),
-    ...(await origin()),
+    ...who,
     // By the ID the page shows it by, so it's the message it edits (UserBubble).
-    messages: [{ ...userMessage({ id: messageId, typed: text, files, createdAt: now }, []), ...(names.given !== "" && { title: names.given }) }],
+    messages: [{ ...first, createdAt: now, ...(automatic && { app: true as const }), ...(names.given !== "" && { title: names.given }) }],
   };
+  if (!backlog && !automatic) noteTeamSend(thread, first);
   await store.saveThread(thread);
   return { thread, worktree, given: names.given, text, files, fresh, backlog };
 }
 
 /** A new chat (in a project with a folder, a task in a new worktree), saved; a spec's first reply asked for. Its id. */
-export async function createThread(input: CreateThreadInput): Promise<string> {
-  const saving = saveChat(newId(input.id), input);
+export async function createThread(input: CreateThreadInput, automatic = false): Promise<string> {
+  const saving = saveChat(newId(input.id), input, automatic);
   // Till it's saved, what's asked of it waits: the page shows it at once, and may ask.
   if (input.id !== undefined) store.makes(input.id, saving);
   const { thread, worktree, given, text, files, fresh, backlog } = await saving;
   // A new task with no name given: its first line's till the model names it, unless it's renamed meanwhile.
-  if (fresh && given === "" && text) void nameByModel(thread.id, thread.title, text);
+  if (!backlog && fresh && given === "" && text) void nameByModel(thread.id, thread.title, text);
   track("chat_created", { mode: input.spec ? "spec" : "chat", new_worktree: fresh && worktree?.isMain === false, with_files: files.length > 0 });
   // A chat's first reply is asked for by the window that made it (one it gave an ID, which it shows, as it's shown); a spec
   // made otherwise, here.
@@ -132,18 +136,30 @@ export async function makeRecurring(r: Recurring): Promise<void> {
   }
   // A task of its own: its Swarm Manager's mode.
   const spec = await startsInSpec("manager");
-  const threadId = await createThread({ projectId: r.projectId, worktreePath: null, text: r.text, title: r.title, visibility: r.visibility, spec, recurringId: r.id, ...(r.priority && { priority: r.priority }) });
+  // Only the initial submission (nextAt = 0) is a person sending a new message.
+  const input = { projectId: r.projectId, worktreePath: null, text: r.text, title: r.title, visibility: r.visibility, spec, recurringId: r.id, ...(r.priority && { priority: r.priority }) };
+  const threadId = await createThread(input, r.nextAt !== 0);
   if (!spec) replyTo(threadId);
   stateChanged();
 }
 
-/** The user's message, saved in the chat: it, the spec's items before it, and the chat's mode. */
-async function send(threadId: string, value: string, attached: FileUIPart[] | undefined, id: string) {
+/** Prepare the local chat without waiting for a team sync or a network connection. */
+async function prepare([threadId, value, attached, options]: Parameters<Handlers["sendMessage"]>) {
   const { text, files } = message(value, attached);
+  const id = newId(options?.id, "message");
+  const thread = await store.need(threadId);
+  if (thread.unassigned) await start(threadId);
+  if (options?.pastMerge) await goOnPastMerge(threadId);
+  return { threadId, text, files, id };
+}
+
+/** The user's message, saved in the chat: it, the spec's items before it, and the chat's mode. */
+async function send({ threadId, text, files, id }: Awaited<ReturnType<typeof prepare>>) {
   const sent = await store.update(threadId, (thread) => {
     thread.updatedAt = Date.now();
     const said = { message: userMessage({ id, typed: text, files, createdAt: thread.updatedAt }, thread.messages), items: itemIds(thread.messages), mode: thread.mode };
     thread.messages.push(said.message);
+    noteTeamSend(thread, said.message);
     return said;
   });
   return { ...sent, withFiles: files.length > 0 };
@@ -252,11 +268,13 @@ async function start(threadId: string) {
   const thread = await store.need(threadId);
   if (!thread.unassigned) return change(threadId, (t) => moveTo(t, "in_progress", Date.now()));
   const project = await liveProject(thread.projectId);
+  const first = thread.messages.find((m) => m.role === "user");
   const worktree = project?.path ? await newWorktree(project.path, thread.title) : null;
   const now = Date.now();
   await store.update(threadId, (t) => {
     Object.assign(t, placeOf(worktree), { updatedAt: now, startedAt: now });
     delete t.unassigned;
+    if (first) noteTeamSend(t, first);
     delete t.todo;
     delete t.doneAt;
     delete t.canceledAt;
@@ -272,6 +290,9 @@ async function start(threadId: string) {
       });
     }
   });
+  // A backlog draft stays off the model until the user starts the task.
+  const words = first?.text.replace(/^\[text \d+\] ?/, "");
+  if (words && !first?.title && thread.title === chatTitle("", words)) void nameByModel(threadId, thread.title, words);
   replyTo(threadId);
   return loadState();
 }
@@ -305,8 +326,10 @@ export const threadHandlers = {
     await saving;
     return { state: await loadState(), threadId: id };
   },
-  sendMessage: async (threadId, value, attached, given) => {
-    const { withFiles } = await send(threadId, value, attached, newId(given, "message"));
+  sendMessage: async (...args) => {
+    const prepared = await prepare(args);
+    const { threadId } = prepared;
+    const { withFiles } = await send(prepared);
     // Written to, its task's not done any more: after, so nothing it sends waits on it.
     void written(threadId).then(stateChanged, () => {});
     track("message_sent", { mode: "chat", kind: "message", with_files: withFiles });
@@ -314,14 +337,15 @@ export const threadHandlers = {
   },
   // Spec mode: an item, or an action on one or a reply to it, as typed: the agent gets it between the reply's steps, or in a
   // reply of its own. A chat's message while its reply goes: one of its steers, till the reply takes it in.
-  sendSpec: async (threadId, value, attached, given) => {
-    const id = newId(given, "message");
-    if (await steered(threadId, value, attached, { id })) {
+  sendSpec: async (...args) => {
+    const prepared = await prepare(args);
+    const { threadId, text, files, id } = prepared;
+    if (await steered(threadId, text, files, { id })) {
       void written(threadId).then(stateChanged, () => {});
-      track("message_sent", { mode: "chat", kind: "message", with_files: attached.length > 0 });
+      track("message_sent", { mode: "chat", kind: "message", with_files: files.length > 0 });
       return loadState();
     }
-    const { message: sent, items, mode, withFiles } = await send(threadId, value, attached, id);
+    const { message: sent, items, mode, withFiles } = await send(prepared);
     void written(threadId).then(stateChanged, () => {});
     // Its reply asked for first: the page has it going as it has the message (chat.ts's waiting reply).
     await specSent(threadId, sent);
@@ -359,10 +383,6 @@ export const threadHandlers = {
         ),
       ),
     ),
-  goOnPastMerge: async (threadId) => {
-    await goOnPastMerge(threadId);
-    return loadState();
-  },
   renameThread: (threadId, value) => {
     const title = oneLine(value);
     return change(threadId, (thread) => void (thread.title = title));

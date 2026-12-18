@@ -204,7 +204,7 @@ export default function SpecDemo() {
   const reviewing = frame.reviews !== "none";
   return (
     <>
-      <div ref={windowRef} className={`aw${live ? " live" : ""}`} role="img" aria-label="Void: a task's spec sent item by item, its Swarm Manager's agents at all of them at once, finishing them out of order, its PR reviewers passing its last commit">
+      <div ref={windowRef} className={`aw${live ? " live" : ""}`} role="img" aria-label="Void in Spec view. The Swarm Manager’s agents work on several items at once and finish them out of order. PR reviewers approve the final commit.">
         <Sidebar projects={["desktop"]} board={null} />
         <TitleBar project="desktop" title="Auth Improvements" />
 

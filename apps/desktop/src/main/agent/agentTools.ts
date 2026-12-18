@@ -28,7 +28,7 @@ const ITEMS = z.array(z.number().int().positive()).optional().describe("The spec
 /** Its first messages: its prompt; forked, a copy of its parent's chat first (its tool calls too), so it knows all its parent does. */
 function firstMessages(parent: Thread, prompt: string, fork: boolean | undefined, now: number): Message[] {
   const copied = fork ? structuredClone(parent.messages) : [];
-  return [...copied, userMessage(prompt, [], now, copied)];
+  return [...copied, { ...userMessage(prompt, [], now, copied), app: true }];
 }
 
 /** A child's title: its first line, cut short; refused if another of the parent's has it, so each can be named. */

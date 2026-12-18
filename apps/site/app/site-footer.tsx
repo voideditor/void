@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { REPO } from "../lib/github";
-import { clicked } from "./downloads";
+import CommunityLink from "./community-link";
 import Stardust from "./mark";
 
 /**
@@ -23,6 +22,9 @@ export default function SiteFooter() {
                   <a href="#top">Download</a>
                 </li>
                 <li>
+                  <Link href="/pricing">Pricing</Link>
+                </li>
+                <li>
                   <Link href="/enterprise">Enterprise</Link>
                 </li>
                 <li>
@@ -39,9 +41,10 @@ export default function SiteFooter() {
                   <Link href="/blogs">Blog</Link>
                 </li>
                 <li>
-                  <a href={REPO} target="_blank" rel="noopener noreferrer" onClick={() => clicked("github_clicked")}>
-                    GitHub
-                  </a>
+                  <CommunityLink name="GitHub" />
+                </li>
+                <li>
+                  <CommunityLink name="Discord" />
                 </li>
                 <li>
                   <Link href="/enterprise#contact">Contact</Link>

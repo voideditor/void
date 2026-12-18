@@ -264,7 +264,7 @@ export function snippet(text: string, words: string): string {
 /** A message from the cloud, as the app has one: its words are its text parts. */
 function messageOf(row: { id: string; role: string; parts: unknown; created_at?: string }): Message {
   const parts = partsOf(row.parts);
-  return { id: row.id, role: row.role === "user" ? "user" : "assistant", text: textOf(parts), parts, createdAt: row.created_at ? Date.parse(row.created_at) : 0 };
+  return { id: row.id, role: row.role === "user" || row.role === "app" ? "user" : "assistant", ...(row.role === "app" && { app: true }), text: textOf(parts), parts, createdAt: row.created_at ? Date.parse(row.created_at) : 0 };
 }
 
 /** Who wrote a task's messages that aren't its agent's: its maker by name, the user as User. */

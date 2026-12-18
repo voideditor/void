@@ -15,6 +15,7 @@ import {
   LuEllipsis,
   LuGitBranch,
   LuGitPullRequestArrow,
+  LuListChecks,
   LuLoaderCircle,
   LuMaximize2,
   LuMerge,
@@ -299,7 +300,7 @@ export function Composer({ typed, pressed, typedRef, suggestion, chat }: {
         {chat === "working" ? <LuSquare className="pv-stop" fill="currentColor" strokeWidth={0} /> : <Send ready={!!typed} pressed={pressed} />}
       </div>
       <div className="aw-pills">
-        {chat && <span><LuMessageSquare /> Chat view</span>}
+        {chat ? <span><LuMessageSquare /> Chat view</span> : <span><LuListChecks /> Spec view</span>}
         <span className="aw-grow" />
         <span>Claude Opus 5.5</span>
         <span>Full</span>

@@ -18,6 +18,9 @@
 # these may be Void's: never nsis.deleteAppDataOnUninstall either, which deletes %APPDATA%\Void, the editor's.
 appId: com.void.dispatch
 productName: Void
+protocols:
+  - name: Void desktop
+    schemes: [void-desktop]
 copyright: Copyright © 2026 Glass Devtools, Inc.
 directories:
   output: release

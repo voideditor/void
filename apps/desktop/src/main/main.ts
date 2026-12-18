@@ -11,6 +11,7 @@ import { liveReply, onReplyEnded, registerAiIpc, replyingThreads } from "./ai";
 import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytics";
 import { appearance, windowBackground } from "./appearance";
 import { forgetBackgroundWorktrees } from "./backgroundWorktrees";
+import { billingHandlers } from "./billing";
 import { browserHandlers } from "./browser";
 import { caffeinateHandlers, keepAwake } from "./caffeinate";
 import { forget } from "./checkpoints";
@@ -49,6 +50,37 @@ startReaper();
 // --smoke-test: load hidden, check the UI rendered and things run, save a screenshot, quit. --hidden: for the checks.
 const smokeTest = process.argv.includes("--smoke-test");
 const hidden = smokeTest || process.argv.includes("--hidden");
+// Only open Settings. A website cannot select a team, authorize payment or receive credentials.
+const billingScheme = "void-desktop";
+const billingLink = `${billingScheme}://billing`;
+let pendingBilling = process.argv.includes(billingLink);
+let drawn = false;
+let settingsReady = false;
+function openBillingSettings() {
+  pendingBilling = true;
+  // macOS may deliver open-url before app readiness. Startup creates the first window.
+  if (!drawn) return;
+  const win = appWindow();
+  if (!win) {
+    // After the last window closes, a link can arrive without activate.
+    if (process.platform === "darwin") createWindow();
+    return;
+  }
+  if (!hidden) {
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+  }
+  // What the window drew first might be the loading or sign-in screen.
+  if (!settingsReady) return;
+  pendingBilling = false;
+  emit("settings:billing");
+}
+app.on("open-url", (event, url) => {
+  if (url !== billingLink) return;
+  event.preventDefault();
+  openBillingSettings();
+});
 if (hidden) quitWithParent();
 registerWidgetScheme();
 openStore();
@@ -116,6 +148,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   return {
     ...ai,
     ...registerCloud({ replying: replyingThreads, liveReply, status: projectWorktreeStatus }),
+    ...billingHandlers,
     ...memoryHandlers,
     ...pluginHandlers(store.dir),
     ...terminalHandlers,
@@ -144,10 +177,16 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     openExternal: async (url) => {
       if (/^https?:\/\//i.test(url)) await shell.openExternal(url);
     },
+    settingsReady: (ready) => {
+      settingsReady = ready;
+      if (ready && pendingBilling) openBillingSettings();
+    },
     // The page has drawn what it first shows (main.tsx): the window shows.
     windowDrawn: () => {
       const win = appWindow();
       if (win && !hidden && !win.isVisible()) win.show();
+      drawn = true;
+      if (pendingBilling) openBillingSettings();
     },
   };
 }
@@ -178,6 +217,8 @@ const openOutside = (url: string) => {
 };
 
 function createWindow(): BrowserWindow {
+  drawn = false;
+  settingsReady = false;
   const win = new BrowserWindow({
     width: 1200,
     height: 780,
@@ -261,7 +302,8 @@ async function runSmokeTest(win: BrowserWindow): Promise<void> {
 // Opening the app again on Windows or Linux brings this one forward (the Mac does that itself); not for the checks.
 if (process.platform !== "darwin" && !hidden) {
   if (!app.requestSingleInstanceLock()) app.exit(0);
-  app.on("second-instance", () => {
+  app.on("second-instance", (_event, argv) => {
+    if (argv.includes(billingLink)) return openBillingSettings();
     const win = appWindow();
     if (!win) return;
     if (win.isMinimized()) win.restore();
@@ -273,6 +315,8 @@ if (process.platform !== "darwin" && !hidden) {
 if (process.platform === "win32") app.setAppUserModelId("com.void.dispatch");
 
 void app.whenReady().then(async () => {
+  // The NSIS installer registers file associations only.
+  if (process.platform === "win32" && app.isPackaged && !hidden) app.setAsDefaultProtocolClient(billingScheme);
   // Run from source, the Dock would show Electron's icon.
   if (!app.isPackaged) app.dock?.setIcon(path.join(__dirname, "..", "..", "build", "icon.png"));
   // First, so app_opened is the run's first event, and the account's if one's signed in.

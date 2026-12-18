@@ -3,8 +3,8 @@ import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import type { LambdaFunctionURLEvent } from "aws-lambda";
 import type { BotMatch } from "../src/types";
-import { handle, LIMITS, type WebhookDeps } from "../src/webhook";
-import { bot, fakeGitHub, fakeStore, newRun } from "./fakes";
+import { handle, type WebhookDeps } from "../src/webhook";
+import { bot, fakeGitHub, fakeStore } from "./fakes";
 
 const SECRET = "webhook secret";
 
@@ -27,7 +27,7 @@ const pullRequest = (action = "opened", pr: Record<string, unknown> = {}) => ({
 
 const BOTS = [bot("bot-red", "red", "Tests"), bot("bot-teal", "teal", "Docs")];
 // Each made in a project ada made, and last changed by grace.
-const MATCHES: BotMatch[] = BOTS.map((b) => ({ bot_id: b.id, project_id: b.project_id, name: b.name, color: b.color, charged_to: "ada-account", readers: ["ada", "grace"] }));
+const MATCHES: BotMatch[] = BOTS.map((b) => ({ bot_id: b.id, project_id: b.project_id, name: b.name, color: b.color, charged_to: "ada-account", readers: ["ada", "grace"], reader_ids: [4242, 4848] }));
 /** Who can read acme/app, as GitHub has it. */
 const ACCESS = { ada: "admin", grace: "read" };
 
@@ -49,7 +49,6 @@ function setUp(matches = MATCHES, { failChecks = false, access = ACCESS as Recor
 }
 
 const queued = async (deps: WebhookDeps, payload = pullRequest()) => JSON.parse((await handle(delivery("pull_request", payload), deps)).body!);
-const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
 test("a delivery without GitHub's signature is refused", async () => {
   const { deps, asked } = setUp();
@@ -193,52 +192,22 @@ test("each reader's access is asked about once a delivery, whatever their login'
   assert.deepEqual(done.permissions, ["ada", "Grace", "ada", "Grace"]);
 });
 
-test(`an account's charged for ${LIMITS.account.runs} runs a day at most: a bot that would go over gets none`, async () => {
+test("only runs admitted by the database get checks and messages", async () => {
   const { deps, runs, done, asked } = setUp();
-  // all but one of the account's runs for the day, on other pull requests; and what doesn't count: a run from before then, another account's
-  for (let i = 0; i < LIMITS.account.runs - 1; i++) runs.push(newRun({ id: `earlier-${i}`, bot_id: "bot-red", project_id: "project-2", pr_number: 100 + i, charged_to: "ada-account", head_sha: `earlier-${i}`, status: "passed", queued_at: ago(30 * (i + 1)) }));
-  runs.push(newRun({ id: "yesterday", bot_id: "bot-red", project_id: "project-2", charged_to: "ada-account", head_sha: "yesterday", queued_at: ago(25 * 60) }));
-  runs.push(newRun({ id: "grace's", bot_id: "bot-red", project_id: "project-2", charged_to: "grace-account", head_sha: "grace's", queued_at: ago(5) }));
+  const add = deps.store.addRuns;
+  deps.store.addRuns = async (batch) => add(batch.slice(0, 1));
   assert.deepEqual(await queued(deps), { queued: 1 });
-  const added = runs.filter((run) => run.head_sha === "sha-1");
-  assert.deepEqual(
-    added.map((run) => [run.bot_id, run.charged_to]),
-    [["bot-red", "ada-account"]],
-  );
-  assert.deepEqual(
-    done.checks.map((check) => check.name),
-    ["red-bot · Tests"],
-  );
-  assert.deepEqual(asked.enqueued, [[added[0].id]]);
-  // at the limit, a push gets none
-  assert.deepEqual(await queued(deps, pullRequest("synchronize", { head: { sha: "sha-2" } })), { queued: 0 });
-  assert.equal(runs.filter((run) => run.head_sha === "sha-2").length, 0);
-  assert.equal(done.checks.length, 1);
-});
+  assert.deepEqual(done.checks.map((check) => check.name), ["red-bot · Tests"]);
+  assert.deepEqual(asked.enqueued, [[runs[0].id]]);
 
-test(`a project's pull request gets ${LIMITS.pull.runs} runs an hour at most: a bot that would go over gets none`, async () => {
-  const { deps, runs, done } = setUp();
-  // all but one of the pull request's runs for the hour, of earlier commits; and what doesn't count: a run from before then, another pull request's, another project's
-  for (let i = 0; i < LIMITS.pull.runs - 1; i++) runs.push(newRun({ id: `earlier-${i}`, bot_id: i % 2 ? "bot-red" : "bot-teal", charged_to: "ada-account", head_sha: `earlier-${i}`, status: "skipped", queued_at: ago(3 * (i + 1)) }));
-  runs.push(newRun({ id: "an hour ago", bot_id: "bot-red", charged_to: "ada-account", head_sha: "an hour ago", queued_at: ago(61) }));
-  runs.push(newRun({ id: "#13", bot_id: "bot-red", charged_to: "ada-account", pr_number: 13, head_sha: "#13", queued_at: ago(5) }));
-  runs.push(newRun({ id: "project-2's", bot_id: "bot-red", project_id: "project-2", charged_to: "ada-account", head_sha: "project-2's", queued_at: ago(5) }));
+  // The database admits nothing more. A new head gets no check or message.
+  deps.store.addRuns = async () => {};
+  assert.deepEqual(await queued(deps, pullRequest("synchronize", { head: { sha: "sha-2" } })), { queued: 0 });
+  assert.equal(done.checks.length, 1);
+  assert.equal(asked.enqueued.length, 1);
+
+  // A repeated delivery can still enqueue an existing run whose message was lost.
   assert.deepEqual(await queued(deps), { queued: 1 });
-  assert.deepEqual(
-    runs.filter((run) => run.head_sha === "sha-1").map((run) => run.bot_id),
-    ["bot-red"],
-  );
   assert.equal(done.checks.length, 1);
-  assert.deepEqual(await queued(deps, pullRequest("synchronize", { head: { sha: "sha-2" } })), { queued: 0 });
-  assert.equal(runs.filter((run) => run.head_sha === "sha-2").length, 0);
-});
-
-test("the same delivery again at a limit adds no runs, but queues those still waiting (counted when they were added)", async () => {
-  const { deps, runs, done, asked } = setUp();
-  await queued(deps);
-  for (let i = 0; i < LIMITS.account.runs - 2; i++) runs.push(newRun({ id: `earlier-${i}`, bot_id: "bot-red", project_id: "project-2", pr_number: 100 + i, charged_to: "ada-account", head_sha: `earlier-${i}`, status: "passed", queued_at: ago(i + 1) }));
-  assert.deepEqual(await queued(deps), { queued: 2 });
-  assert.equal(runs.filter((run) => run.head_sha === "sha-1").length, 2);
-  assert.equal(done.checks.length, 2);
-  assert.deepEqual(asked.enqueued, [["run-1", "run-2"], ["run-1", "run-2"]]);
+  assert.deepEqual(asked.enqueued, [[runs[0].id], [runs[0].id]]);
 });

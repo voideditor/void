@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 // An invite's link is a secret: its page isn't indexed, and the pages it leads to aren't told where the visitor came from.
 export const metadata: Metadata = {
-  title: "Join a team · Void",
+  title: "Team invitation · Void",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

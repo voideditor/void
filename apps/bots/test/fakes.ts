@@ -16,12 +16,13 @@ export function fakeStore(matches: BotMatch[] = [], bots: Bot[] = []) {
       }
     },
     waitingRuns: async (botIds, headSha) => runs.filter((run) => botIds.includes(run.bot_id) && run.head_sha === headSha && run.status === "queued").map(withBot),
-    countRuns: async (of, since) =>
-      runs.filter((run) => Object.entries(of).every(([column, value]) => run[column as keyof Run] === value) && Date.parse(run.queued_at) > Date.parse(since)).length,
-    run: async (id) => {
+    async claimRun(id, model, staleBefore) {
       const run = runs.find((r) => r.id === id);
-      return run ? withBot(run) : null;
+      if (!run || !(run.status === "queued" || (run.status === "running" && run.started_at && run.started_at < staleBefore))) return null;
+      Object.assign(run, { status: "running", model, started_at: new Date().toISOString() });
+      return withBot(run);
     },
+    reserveCall: async () => true,
     async updateRun(id, change) {
       updates.push({ id, change });
       Object.assign(runs.find((r) => r.id === id)!, change);
@@ -40,6 +41,7 @@ export function newRun(run: Partial<Run> & Pick<Run, "id" | "bot_id">): Run {
     head_sha: "sha-1",
     installation_id: 77,
     status: "queued",
+    review_verdict: null,
     summary: null,
     comment: null,
     comment_url: null,
@@ -79,7 +81,7 @@ export function fakeGitHub(pr: Partial<PullRequest> = {}, access: Record<string,
       body: "It parses.",
       state: "open",
       html_url: `https://github.com/acme/app/pull/${number}`,
-      user: { login: "ada" },
+      user: { login: "ada", id: 4242 },
       head: { ref: "parser", sha: "sha-1" },
       base: { ref: "main" },
       ...pr,

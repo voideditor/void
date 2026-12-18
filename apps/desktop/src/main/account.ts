@@ -50,6 +50,8 @@ type Database = {
       set_project_git_instruction: Rpc<{ p_project_id: string; p_patch: Partial<GitPermissions> }, undefined>;
       org_members_of: Rpc<{ org: string }, Member[]>;
       create_team: Rpc<{ name: string }, string>;
+      team_sync_limit: Rpc<{ org: string }, number>;
+      reserve_team_messages: Rpc<{ org: string; message_ids: string[] }, { accepted: number; seats: number }[]>;
       invite_link: Rpc<{ org: string }, string>;
       reset_invite: Rpc<{ org: string }, string>;
       remove_member: Rpc<{ org: string; person: string }, undefined>;
@@ -73,7 +75,8 @@ const SAID: Partial<Record<string, string>> = {
   invalid_credentials: "Wrong email or password.",
   user_already_exists: "There’s already an account with that email. Log in instead.",
   otp_expired: "That code is wrong or has expired.",
-  over_email_send_rate_limit: "Too many emails: wait a minute, then try again.",
+  over_email_send_rate_limit: "Email limit reached. Wait at least a minute before trying again. If the hourly limit is full, try later.",
+  over_request_rate_limit: "Too many sign-in requests. Wait a few minutes and try again.",
   email_address_invalid: "That isn’t an email address.",
   identity_already_exists: "That GitHub account is connected to another Void account.",
   single_identity_not_deletable: "It’s how you sign in to Void, so it can’t be disconnected.",
@@ -82,8 +85,11 @@ const SAID: Partial<Record<string, string>> = {
 const said = (code: string | undefined, message = "") => Object.assign(new Error((code && SAID[code]) || message), { code, supabase: message });
 
 /** A Supabase answer's data; its error thrown, in words a person knows if it's one of SAID's. */
-export function ok<T>(response: { data: T; error: null } | { error: { message: string; code?: string | undefined } }): T {
-  if (response.error) throw said(response.error.code, response.error.message);
+export function ok<T>(response: { data: T; error: null } | { error: { message: string; code?: string | undefined; details?: string | null }; status?: number }): T {
+  if (response.error) {
+    const { code, message, details } = response.error;
+    throw Object.assign(said(code, message), { status: response.status, details });
+  }
   return response.data;
 }
 

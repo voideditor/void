@@ -1,299 +1,179 @@
 "use client";
 
+import type { User } from "@supabase/supabase-js";
 import { useParams } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
-import { FaGoogle } from "react-icons/fa";
-import { FiDownload } from "react-icons/fi";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "../../../lib/supabase";
-import { useDownload } from "../../downloads";
+import { DownloadButton } from "../../downloads";
+import { accountKey, useAccount, useUpdateAccount, type Account } from "../../site-account";
+import SignIn, { said } from "../sign-in";
 import styles from "../join.module.css";
 
-/**
- * A team's invite link, void-dispatch.com/join/<token> (Settings › Team, in the app): the visitor signs in to Void
- * (Google, coming back here, or an email and a password, a new account confirmed with an emailed code), joins the team
- * (accept_invite()), and is shown which it was, with Void's download.
- */
-
 type Stage =
-  | { name: "loading" }
-  | { name: "sign in"; signUp: boolean }
-  | { name: "confirm"; email: string }
-  /** Signed in from before: they join as that account, or sign in as another. */
-  | { name: "ready"; email: string }
-  | { name: "joining" }
-  | { name: "joined"; team: string; email: string }
-  | { name: "failed" };
-
-/** Supabase's errors, as the app says them (apps/desktop/src/main/account.ts). */
-function said(error: unknown): string {
-  const { message, code } = (error ?? {}) as { message?: string; code?: string };
-  const known: Record<string, string> = {
-    invalid_credentials: "Wrong email or password.",
-    user_already_exists: "There’s already an account with that email. Log in instead.",
-    otp_expired: "That code is wrong or has expired.",
-    over_email_send_rate_limit: "Too many emails: wait a minute, then try again.",
-    email_address_invalid: "That isn’t an email address.",
-  };
-  return (code && known[code]) || message || "Something went wrong: try again.";
-}
-
-/** Noted in the tab as this page sends them to Google, so only coming back from that joins at once. */
-const GOOGLE = "void:join-google";
-
-/** Session storage, which a browser can refuse: then nothing's noted, and they're asked before joining. */
-function noted<T>(use: () => T): T | null {
-  try {
-    return use();
-  } catch {
-    return null;
-  }
-}
+  | { name: "loading" | "invalid" | "unavailable" | "failed" }
+  | { name: "sign in"; team: string }
+  | { name: "ready" | "joining"; team: string; user: User }
+  | { name: "pending" }
+  | { name: "joined"; team: string; email?: string };
 
 export default function Join() {
   const { token } = useParams<{ token: string }>();
+  const account = useAccount();
+  if (!account) return <main className={styles.page}><p className={styles.text} role="status">Loading invite…</p></main>;
+  return <Invitation key={token + accountKey(account)} token={token} account={account} />;
+}
+
+function Invitation({ token, account }: { token: string; account: Account }) {
+  const updateAccount = useUpdateAccount();
+  const started = useRef(false);
   const [stage, setStage] = useState<Stage>({ name: "loading" });
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [code, setCode] = useState("");
-  const download = useDownload();
 
-  async function join() {
-    setStage({ name: "joining" });
+  // The invite supplies only a team name. The account comes from the visitor's
+  // browser. Neither opening the link nor completing OAuth accepts an invite.
+  async function load() {
+    setStage({ name: "loading" });
     setError(null);
-    const { data, error } = await supabase().rpc("accept_invite", { token });
-    const team = (data as { org_name: string }[] | null)?.[0]?.org_name;
-    if (error || !team) {
-      setError(error ? said(error) : "That invite link didn’t join a team.");
-      setStage({ name: "failed" });
-      return;
+    try {
+      const invite = await supabase().rpc("invite_team_name", { token });
+      if (invite.error) return setStage({ name: "unavailable" });
+      const team = invite.data;
+      if (typeof team !== "string" || !team) return setStage({ name: "invalid" });
+      if (account.user && !account.error) return setStage({ name: "ready", team, user: account.user });
+      setError(account.error ?? null);
+      setStage({ name: "sign in", team });
+    } catch {
+      setStage({ name: "unavailable" });
     }
-    const { data: signedIn } = await supabase().auth.getUser();
-    setStage({ name: "joined", team, email: signedIn.user?.email ?? "" });
   }
 
   useEffect(() => {
-    // Back from Google, where this page sent them (noted in this tab as it did): the code, which the client exchanges for a
-    // session as it starts, then takes out of the address; or Google's error, taken out here. A link that only looks like
-    // that (with a code of its own) joins nobody: they're asked first.
-    const back = new URLSearchParams(window.location.search);
-    const sentToGoogle = noted(() => sessionStorage.getItem(GOOGLE)) === token;
-    noted(() => sessionStorage.removeItem(GOOGLE));
-    const fromGoogle = sentToGoogle && (back.has("code") || back.has("error"));
-    const googleError = back.get("error_description") ?? back.get("error");
-    void (async () => {
-      const { error: exchangeError } = await supabase().auth.initialize();
-      const { data } = await supabase().auth.getSession();
-      if (googleError) window.history.replaceState(null, "", window.location.pathname);
-      const user = data.session?.user;
-      if (user && fromGoogle && !exchangeError && !googleError) return void (await join());
-      if (user) return setStage({ name: "ready", email: user.email ?? "" });
-      if (fromGoogle) setError(googleError ?? (exchangeError ? said(exchangeError) : "Google didn’t sign you in."));
-      setStage({ name: "sign in", signUp: false });
-    })();
+    if (started.current) return;
+    started.current = true;
+    void load();
   }, []);
 
-  async function google() {
-    setBusy(true);
-    setError(null);
-    noted(() => sessionStorage.setItem(GOOGLE, token));
-    const { error } = await supabase().auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${window.location.origin}/join/${token}` } });
-    // Else the browser's on its way to Google.
-    if (error) {
-      setError(said(error));
-      setBusy(false);
-    }
-  }
-
-  async function signIn(event: FormEvent, signUp: boolean) {
-    event.preventDefault();
-    setBusy(true);
+  async function join() {
+    if (stage.name !== "ready") return;
+    setStage({ ...stage, name: "joining" });
     setError(null);
     try {
-      if (signUp) {
-        const { data, error } = await supabase().auth.signUp({ email, password });
-        if (error) throw error;
-        // An email that has an account already gets one that isn't, with no identities, and no email.
-        if (data.user && data.user.identities?.length === 0) throw { code: "user_already_exists" };
-        if (data.session) return void (await join());
-        setCode("");
-        setStage({ name: "confirm", email });
+      // A different account may have signed in on another tab. Show it first
+      // and bind the mutation to the session that matched the confirmation.
+      const client = supabase();
+      const { data: { session } } = await client.auth.getSession();
+      if (!session || session.user.id !== stage.user.id || session.user.email !== stage.user.email) {
+        updateAccount({ user: session?.user ?? null });
         return;
       }
-      const { error } = await supabase().auth.signInWithPassword({ email, password });
-      if (error?.code === "email_not_confirmed") {
-        await supabase().auth.resend({ type: "signup", email });
-        setCode("");
-        setStage({ name: "confirm", email });
-        return;
-      }
+      const { data, error } = await client.rpc("accept_invite", { token })
+        .setHeader("Authorization", "Bearer " + session.access_token);
       if (error) throw error;
-      await join();
+      if (Array.isArray(data) && data.length === 0) return setStage({ name: "pending" });
+      const team = data?.[0]?.org_name;
+      if (!team) throw new Error("That invite link didn’t join a team.");
+      setStage({ name: "joined", team, email: session.user.email });
     } catch (err) {
       setError(said(err));
-    } finally {
-      setBusy(false);
+      setStage({ name: "failed" });
     }
-  }
-
-  async function confirm(event: FormEvent, address: string) {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-    const { error } = await supabase().auth.verifyOtp({ email: address, token: code.trim(), type: "email" });
-    setBusy(false);
-    if (error) setError(said(error));
-    else await join();
-  }
-
-  async function resend(address: string) {
-    setError(null);
-    const { error } = await supabase().auth.resend({ type: "signup", email: address });
-    setError(error ? said(error) : null);
   }
 
   async function signOut() {
-    await supabase().auth.signOut();
-    setError(null);
-    setStage({ name: "sign in", signUp: false });
+    const { error } = await supabase().auth.signOut({ scope: "local" });
+    if (error) setError(said(error));
   }
 
-  const problem = error && <p className={styles.error}>{error}</p>;
+  const problem = error && <p role="alert" className={styles.error}>{error}</p>;
   let body;
   switch (stage.name) {
     case "loading":
-    case "joining":
+      body = <p className={styles.text} role="status">Loading invite…</p>;
+      break;
+    case "invalid":
       body = (
         <>
-          <h1 className={styles.title}>Join a team on Void</h1>
-          <p className={styles.text}>{stage.name === "joining" ? "Joining…" : "One moment…"}</p>
+          <h1 className={styles.title}>Invite link unavailable</h1>
+          <p className={styles.text}>This link is invalid or has been reset. Ask for a new invite link.</p>
         </>
       );
       break;
     case "sign in":
       body = (
-        <>
-          <h1 className={styles.title}>Join a team on Void</h1>
-          <p className={styles.text}>Sign in to Void to join it.</p>
-          <button className={`button ${styles.action}`} onClick={google} disabled={busy}>
-            <FaGoogle aria-hidden="true" />
-            Continue with Google
-          </button>
-          <div className={styles.or}>or</div>
-          <form className={styles.form} onSubmit={(event) => signIn(event, stage.signUp)}>
-            <input className={styles.input} type="email" placeholder="Email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
-            <input
-              className={styles.input}
-              type="password"
-              placeholder="Password"
-              autoComplete={stage.signUp ? "new-password" : "current-password"}
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-            <button className={`button primary ${styles.action}`} disabled={busy}>
-              {stage.signUp ? "Sign up" : "Log in"}
-            </button>
-          </form>
-          {problem}
-          <div className={styles.links}>
-            <span>
-              {stage.signUp ? "Have an account? " : "No account yet? "}
-              <button className={styles.link} onClick={() => (setError(null), setStage({ name: "sign in", signUp: !stage.signUp }))}>
-                {stage.signUp ? "Log in" : "Sign up"}
-              </button>
-            </span>
-          </div>
-        </>
-      );
-      break;
-    case "confirm":
-      body = (
-        <>
-          <h1 className={styles.title}>Check your email</h1>
-          <p className={styles.text}>
-            Enter the code sent to <strong>{stage.email}</strong>.
-          </p>
-          <form className={styles.form} onSubmit={(event) => confirm(event, stage.email)}>
-            <input className={styles.input} inputMode="numeric" autoComplete="one-time-code" placeholder="Code" required value={code} onChange={(event) => setCode(event.target.value)} />
-            <button className={`button primary ${styles.action}`} disabled={busy}>
-              Confirm
-            </button>
-          </form>
-          {problem}
-          <div className={styles.links}>
-            <button className={styles.link} onClick={() => resend(stage.email)}>
-              Send it again
-            </button>
-            <button className={styles.link} onClick={() => (setError(null), setStage({ name: "sign in", signUp: true }))}>
-              Use another email
-            </button>
-          </div>
-        </>
+        <SignIn
+          title={<>Join <bdi>{stage.team}</bdi></>}
+          detail="Sign in with your Void account."
+          initialError={error}
+        />
       );
       break;
     case "ready":
+    case "joining":
       body = (
         <>
-          <h1 className={styles.title}>Join a team on Void</h1>
+          <h1 className={styles.title}>Join a new team</h1>
           <p className={styles.text}>
-            You’re signed in as <strong>{stage.email}</strong>.
+            You’re joining <strong><bdi>{stage.team}</bdi></strong> with your{" "}
+            {stage.user.email ? <strong><bdi>{stage.user.email}</bdi></strong> : "current Void"} account.
           </p>
-          <button className={`button primary ${styles.action}`} onClick={join}>
-            Join it
+          <button className={`button primary ${styles.action}`} disabled={stage.name === "joining"} onClick={join}>
+            {stage.name === "joining" ? "Joining…" : "Join team"}
           </button>
           <div className={styles.links}>
-            <button className={styles.link} onClick={signOut}>
+            <button className={styles.link} disabled={stage.name === "joining"} onClick={signOut}>
               Use another account
             </button>
           </div>
+          {problem}
+        </>
+      );
+      break;
+    case "pending":
+      body = (
+        <>
+          <h1 className={styles.title}>Request sent</h1>
+          <p className={styles.text}>
+            You’ve requested a seat on this team. Once the team’s billing owner approves your request, the team will appear in the Void desktop app.
+          </p>
+          <DownloadButton className="button primary" />
+          <div className={styles.links}>
+            <button className={styles.link} onClick={signOut}>Use another account</button>
+          </div>
+          {problem}
         </>
       );
       break;
     case "joined":
       body = (
         <>
-          <h1 className={styles.title}>You joined {stage.team}</h1>
+          <h1 className={styles.title}>You joined <bdi>{stage.team}</bdi></h1>
           <p className={styles.text}>
-            Open Void signed in as <strong>{stage.email}</strong> to see its tasks.
+            Open Void{stage.email && <> signed in as <strong>{stage.email}</strong></>} to see its tasks.
           </p>
-          <a className="button primary" href={download.href} onClick={download.onClick}>
-            <FiDownload aria-hidden="true" />
-            Download Void
-          </a>
+          <DownloadButton className="button primary" />
           <div className={styles.links}>
-            <span>
-              Not you?{" "}
-              <button className={styles.link} onClick={signOut}>
-                Sign out
-              </button>
-            </span>
+            <span>Not you? <button className={styles.link} onClick={signOut}>Sign out</button></span>
           </div>
+          {problem}
         </>
       );
       break;
+    case "unavailable":
     case "failed":
       body = (
         <>
-          <h1 className={styles.title}>Couldn’t join the team</h1>
+          <h1 className={styles.title}>{stage.name === "unavailable" ? "Couldn’t load the invite" : "Couldn’t join the team"}</h1>
           {problem}
-          <button className={`button ${styles.action}`} onClick={join}>
-            Try again
-          </button>
-          <div className={styles.links}>
-            <button className={styles.link} onClick={signOut}>
-              Use another account
-            </button>
-          </div>
+          <button className={`button ${styles.action}`} onClick={load}>Try again</button>
         </>
       );
       break;
   }
 
+  const confirming = stage.name === "ready" || stage.name === "joining";
   return (
     <main className={styles.page}>
-      <div className={styles.column}>{body}</div>
+      <div className={confirming ? styles.confirmation : styles.column}>{body}</div>
     </main>
   );
 }

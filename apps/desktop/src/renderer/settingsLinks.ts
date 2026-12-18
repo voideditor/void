@@ -6,7 +6,7 @@ import { providerWanted, signedOut } from "../shared/settingsWords";
  * (the model menu's Add provider; an error that asks for a provider); with none connected, its list's search; "sign-in", a
  * coding agent's Sign in, its form opened (an error saying it's signed out).
  */
-export type SettingsLink = { to: "new-team" } | { to: "add-provider" } | { to: "sign-in"; agent: string };
+export type SettingsLink = { to: "team-members"; teamId: string } | { to: "team-billing" } | { to: "new-team" } | { to: "add-provider" } | { to: "sign-in"; agent: string };
 
 /**
  * The words in an error that send the user to Settings, where they are in it, and the link they are (ErrorPopups), as the

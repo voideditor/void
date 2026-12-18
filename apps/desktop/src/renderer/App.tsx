@@ -347,14 +347,6 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
     const mine = state.requests.filter((r) => r.threadId === thread?.id);
     return mine.length > 0 ? mine : noRequests;
   }, [state.requests, thread?.id]);
-  // A backlog task starts as it's written to: its worktree first, then what was sent. One whose pull request merged goes on
-  // on a new branch first (taskLife.ts).
-  const sendTo = (chat: Thread, request: () => Promise<AppState>) =>
-    updateState(async () => {
-      if (chat.unassigned) await api.startThread(chat.id);
-      if (pastMerge(state, chat)) await api.goOnPastMerge(chat.id);
-      return request();
-    });
   return (
     <KeptChats {...kept}>
       {(id) => {
@@ -376,8 +368,8 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
                 onAnswer={answer}
                 onRun={chat.worktreePath !== null ? actions.runCommand : undefined}
                 onOpenFile={actions.openFile}
-                onSend={(text, files, id) => sendTo(chat, () => api.sendMessage(chat.id, text, files, id))}
-                onSendSpec={(text, files, id) => sendTo(chat, () => api.sendSpec(chat.id, text, files, id))}
+                onSend={(text, files, id) => updateState(() => api.sendMessage(chat.id, text, files, { id, pastMerge: pastMerge(state, chat) }))}
+                onSendSpec={(text, files, id) => updateState(() => api.sendSpec(chat.id, text, files, { id, pastMerge: pastMerge(state, chat) }))}
                 onModelChange={(model) => editThread(chat.id, () => api.setThreadModel(chat.id, model), (t) => ({ ...t, model }))}
                 onOpenSettings={actions.openApiKeys}
                 onModeChange={(mode) => editThread(chat.id, () => api.setThreadMode(chat.id, mode), (t) => ({ ...t, mode }))}

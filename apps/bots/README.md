@@ -17,19 +17,20 @@ GitHub (void-swarm) ─ webhook ─▶ webhook Lambda (function URL) ─ a messa
   projects with the repository in that account's orgs and their enabled bots (`pr_bots_for()`). Each of those bots whose
   people can read the repository gets, within the limits, a `queued` run for the commit (one per bot and commit), its check,
   in progress, and its run queued. It answers at once.
-  - **Who may run a bot:** the people behind it, its project's creator and its last editor (`readers` from `pr_bots_for()`:
-    their verified GitHub logins), each with read access to the repository or more, as GitHub has it (their permission on it,
-    asked as the app: read, triage, write, maintain or admin). If one has no verified GitHub account, or GitHub answers none,
-    doesn't know their login, or fails, the bot doesn't run. That's settled before anything's written: a bot that doesn't run
-    leaves no run and no check.
-  - **Limits**, against spending (`LIMITS`): 40 runs a day of the account charged, and 16 an hour of a pull request in a
-    project, counted by when the runs were queued. A bot that would go over either gets no run. The bots left out are logged,
-    without their prompts.
+  - **Access.** The runner considers up to 64 matching bots per delivery. The PR author, project creator and bot editor
+    must still belong to the team and have their GitHub identities linked. The webhook verifies that both the creator
+    and the editor have read access or higher on GitHub and checks their numeric account IDs in case a login changed
+    hands. The worker repeats these checks before fetching the diff.
+  - **Queue limits.** The database allows 40 runs per PR author per 24 hours, 16 per PR in a project per hour, and
+    40 across all teams per 24 hours and 200 per 31 days. Each bot counts separately. All windows roll from queue time. When full, further
+    bots get no run or GitHub check. A later eligible event can run when slots open. Removing a bot cannot erase its
+    reservations.
 - `src/worker.ts`: a run at a time. Reads the pull request and its diff as the app's installation (a diff over 150,000
   characters is cut, with a note saying so), asks Claude (Bedrock's Converse API) for the bot's review with the bot's prompt,
-  finishes the bot's check (success or failure) and, on a fail, comments; then saves the run. A run whose pull request has a
-  newer commit, or is closed, or whose bot was turned off, is skipped. An error is tried again 30 seconds, then a minute,
-  later; the third time, the run's errored (why is in its `error`, and the log) and its check finished as neutral, saying only
+  saves the result before finishing the GitHub check and comments on failures. A retry after a GitHub outage reuses that
+  saved result. Only one worker can claim a queued run. A worker can reclaim a stalled run after 11 minutes.
+  Closed or superseded pull requests, disabled bots and lost access skip review. An error is retried after 30 seconds,
+  then a minute. On the third failure the check finishes as neutral, saying only
   that it couldn't review the pull request. What it posts (the check's title and summary, the comment) mentions no one and is
   no command to another bot: a zero width space follows each `@`, and comes before a `/` that starts a line. The run keeps the
   review as Claude wrote it.
@@ -44,6 +45,20 @@ GitHub (void-swarm) ─ webhook ─▶ webhook Lambda (function URL) ─ a messa
 The model call doesn't force the tool (`toolChoice` `tool`), as Claude Sonnet 5.5 and the models after it refuse a forced
 one: the system prompt asks for `finish_review`, the tool is strict, and a reply without the call is asked for it once more.
 A run's credits are what its tokens cost at Claude Sonnet 5.5's list price ($2 a million in, $10 out), a credit a cent.
+
+## Paid request limits
+
+The worker calls `reserve_pr_review_call` before every Bedrock request. Reservations include retries, correction turns
+and failed requests. Bedrock SDK retries are disabled. Each run gets up to two calls, with at most 40 requests across
+all teams in a rolling 24 hours and 200 in a rolling 31 days. Each serialized request must fit in 224 KiB and each reply
+is limited to 16,000 tokens. The database also declines calls for runs older than 24 hours, edited bots and removed
+projects. A denied reservation or oversized request marks the run and its check skipped, with the reason. A database
+error prevents the model call and follows the worker’s retry policy.
+
+The reservations live in `private.pr_review_budget`. The next queue operation removes expired entries. Queue limits
+include runs queued during the 31 days before migration that still exist. Paid request counting starts when the new
+worker is deployed. Run credits record the successful review’s token usage. Check AWS billing for actual costs,
+including failed attempts and other services. These request limits do not set an AWS billing ceiling.
 
 ## Settings
 
@@ -66,8 +81,8 @@ The secrets, made empty by the stack and set once it's up (a deploy after that l
 
 ## Setting it up, once
 
-You need AWS credentials for the account (the AWS CLI's), and the Supabase migration applied
-(`supabase/migrations/20261209000000_orgs_tasks_bots.sql`).
+Apply all Supabase migrations before deploying the worker and webhook. Confirm the service role alone can call
+`pr_bots_for` and `reserve_pr_review_call`. You need AWS credentials for the account (the AWS CLI's).
 
 1. **Claude in Bedrock.** In the region you'll deploy to, open Bedrock's model catalog, pick Claude Sonnet 5.5, fill in
    Anthropic's use case form if it asks, and try the model once in the playground: that turns it on for the account (the

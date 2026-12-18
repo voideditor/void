@@ -184,7 +184,7 @@ then "Copied" (`--text-sm`, 4 apart, 6 in) in `--muted`, its icon's color, for 1
 ### Invite people — `InviteDialog`
 
 Invite people… (the team switcher's) opens a dialog, as an alert is (560 wide, centered, on the dimmed app): "Invite people
-to" the team's name, "Anyone with the invite link can join.", then the team's settings, every one Settings › Team has
+to" the team's name, "Share this link to invite people." Paid teams also show their owner "If joining would increase the bill, the billing owner must approve the request." Free teams have no billing controls here. Then the team's settings, every one Settings › Team has
 for it but Add a member, which the dialog is (its name, and Edit for its owners, else Leave; its invite link, a Copy field, and Reset link (`RotateCcw`) for its
 owners; its members, Remove by each for its owners), and Done (the focus on it as it opens, so no field has a ring till
 it's clicked; Enter, Escape or a click outside closes it, but Escape in its name being typed puts the name back alone). At the buttons' left, on their line, a link (`.link`,
@@ -1355,12 +1355,21 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   updates, which looks now (Checking…, then Up to date, or the one found: Downloading 0.2.20… or 0.2.20 is ready), Update
   in its place once one's found, as the sidebar's update button does.
 - **Teams**: the word is always team, never org (the database's tables keep the name orgs). A new account starts as the
-  owner of its own team, "<first name>’s team" (Mathew’s team), not a personal account; anyone can make another (Settings
-  › Team, New team), as its owner. An invite link joins the team it's for, as a member; a team joined in the browser
+  owner of its own team, "<first name>’s team" (Mathew’s team). Each account can have 20 teams it created, including that one
+  (Settings › Team, New team). The same limit applies to every plan. An invite link
+  joins the team it's for as a member without using a slot. A team joined in the browser
   is the one shown once the window's back. Every task is in the team it was made in (the one shown then; an agent's,
   its task's), and the app shows the team shown's tasks alone, yours and the others' alike: every board, the
   sidebar, a task's page. Switching team shows that team's. A task with none (made before tasks took a team, or signed
   out) takes the team shown when it's next known.
+- **Team limits**: Solo use is free. A second person messaging the AI starts seven days of unlimited sync for
+  everyone on the team. When the week is over and the team has sent ten messages across all tasks, including
+  trial messages, the next shared message opens the upgrade alert. Chats and replies continue locally. Previously shared
+  messages stay visible. Sync catches up after upgrade, including replies, without asking the AI again.
+  Private and archived tasks stay off the team. The alert’s price row (`.team-quote`) uses a bubble
+  background and shows “2 seats” at $20/mo or the current seat count at $20/seat for larger teams.
+  Upgrade to Team opens Stripe Checkout in the owner’s browser. For other members, View team
+  opens Settings › Team and highlights the owner. It sends no message or request.
 - **A chat's messages** (chat mode, the default for new chats): what a task was asked is its first message, a message as any
   other (`.message`: a bubble, every line, as typed; past ten lines, folded there as Claude's are, fading out into the
   bubble over its last two lines, See more under them, a ghost button, opening it all, See less folding it again, measured
@@ -1483,6 +1492,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   those they own; the one picked by its background) and, after a separator, Invite people…, which opens its dialog
   (Invite people). The team picked is whose shared tasks the Kanban shows, where tasks shared from then on go, and the one its
   invite link joins.
+- **Team billing** is visible to owners in Settings › Team and to paid owners in the invite dialog. Plan shows Free, Free trial or Team and
+  a Manage billing button for the owner who can manage it. On Free this opens that team's upgrade page.
+  On Team it opens Stripe. One or two seats cost $20 total per month. Three or more cost $20 each per month.
+  When someone follows an invite that would raise the bill, the paying owner sees them under Join requests.
+  Approve shows the new monthly total before adding them. Decline leaves the roster and bill unchanged.
+  Removing a member lowers the bill automatically when the price changes.
 - **Settings › Team**: every team the account's in (that it owns or was invited to), in the team switcher's order, each
   16 under the one before it; each its rows as every setting's, what only its owners can do there for its owners alone:
   Name (its name; for its owners, Edit (a ghost button, `Pencil`) at the row's right: renaming's rare, so the name's typed

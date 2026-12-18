@@ -1,0 +1,89 @@
+.account {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: #1d1d20;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.avatar:hover,
+.avatar[aria-expanded="true"] {
+  border-color: var(--faint);
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(244px, calc(100vw - 2 * var(--inset)));
+  max-height: calc(100dvh - var(--bar) - 12px);
+  overflow-y: auto;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--field);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 32%);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.identity {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.identity strong,
+.identity > bdi:only-child {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.panel a,
+.panel button {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.panel :is(a, button):is(:hover, :focus-visible) {
+  background: var(--line);
+}
+
+.panel button:disabled {
+  cursor: wait;
+  color: var(--muted);
+}
+
+.panel p {
+  margin: 4px 10px;
+  color: var(--danger);
+}

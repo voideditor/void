@@ -13,7 +13,7 @@ import { DialogClose } from "./ui/DialogClose";
  */
 export interface Confirmation {
   title: string;
-  description: string;
+  description: ReactNode;
   action: string;
   danger?: boolean;
   cancel?: string;

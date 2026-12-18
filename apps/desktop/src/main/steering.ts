@@ -5,6 +5,7 @@ import type { Message, Steer, Thread } from "../shared/types";
 import { store } from "./data";
 import { emit } from "./ipc";
 import { userMessage } from "./messages";
+import { noteTeamSend } from "./teamSync";
 
 /**
  * Steering a reply (docs/design.md, Steering a reply): what the user sends a chat while its reply goes waits, in order, as its
@@ -69,6 +70,7 @@ function send(thread: Thread, steers: Steer[]): Message[] {
   const sent = steers.map((steer) => {
     const message: Message = { ...userMessage(steer.text, steer.files ?? [], now, thread.messages), id: steer.id, steered: true, ...(steer.app && { app: true }) };
     thread.messages.push(message);
+    if (!steer.app) noteTeamSend(thread, message);
     return message;
   });
   delete thread.steers;

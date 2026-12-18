@@ -4,17 +4,15 @@ import { isAside, isHiddenChat, type Team, type Thread, type WorktreeStatus } fr
 import { ok, type Cloud } from "./account";
 import { runningSubagents } from "./backgroundChats";
 import { exec } from "./children";
+import { sharingBatches, SharingLimits, trimmed } from "./cloudLimits";
 import { store } from "./data";
 import { rememberCompletedTask } from "./memoryExtraction";
 import { pendingRequests } from "./requests";
+import { acknowledgeSends, checkTeamSync, syncRefused, type SyncPlan } from "./teamSync";
 import type { StoredProject } from "./store";
 
 // This computer's shared tasks, sent to their teams as they change (cloud.ts follows the team's): each task, its chats and their
 // messages, only what's changed since it was last sent.
-
-/** Teammates read the chat, not every file it read: a tool call's input and output are cut to this, a text past 25 times it. */
-const PART_CHARS = 4000;
-const LIMITS = { input: PART_CHARS, output: PART_CHARS, text: PART_CHARS * 25 };
 
 /** Signed in to an account that has teams; `device` is this computer's row in `devices`, which its tasks name. */
 export interface Session {
@@ -34,7 +32,7 @@ export interface Deps {
 
 type LocalTask = Awaited<ReturnType<typeof sharedTasks>>[number];
 type Query = PromiseLike<{ data: unknown; error: null } | { error: { message: string } }>;
-type Ids = PromiseLike<{ data: { id: string }[]; error: null } | { error: { message: string } }>;
+type Ids = PromiseLike<{ data: { id: string; seq?: number }[]; error: null } | { error: { message: string } }>;
 
 /** The most rows Supabase's API gives at once (its max_rows), so what the cloud has is read a page at a time. */
 const PAGE = 1000;
@@ -43,7 +41,7 @@ const GONE_AT_ONCE = 100;
 
 /**
  * What was last sent of each row, as JSON, so only what changed goes again: tasks, each task's chats, each chat's messages
- * ("" for a row the cloud had as this run first sent them, keptOf).
+ * (only a message’s seq for rows already in the cloud at startup, keptOf).
  */
 const sentTasks = new Map<string, string>();
 const sentChats = new Map<string, Map<string, string>>();
@@ -59,6 +57,7 @@ const repos = new Map<string, Promise<string | null>>();
 const statuses = new Map<string, { at: number; status: Promise<Record<string, WorktreeStatus>> }>();
 /** What's gone wrong sharing, as it was last said: a round's (""), or a task's (its id). */
 const wrong = new Map<string, unknown>();
+const limits = new SharingLimits();
 let sending = false;
 
 export const why = (err: unknown) => (err instanceof Error ? err.message : err);
@@ -100,8 +99,8 @@ export function forgetSent(all: boolean): void {
 }
 
 /** This computer's shared tasks, grouped as its Kanban groups them (Kanban.tsx's kanbanTasks), in projects on GitHub. */
-async function sharedTasks() {
-  const [threads, { branches }, projects] = await Promise.all([store.threads(), store.layout(), gitHubProjects()]);
+async function sharedTasks(threads: Thread[]) {
+  const [{ branches }, projects] = await Promise.all([store.layout(), gitHubProjects()]);
   return projects.flatMap(({ project, repo }) => {
     // A side chat is no task's, nor any of its chats (docs/design.md, A side chat); nor is a PR review's, or a reviewer agent's from before.
     const open = threads.filter((t) => t.projectId === project.id && !t.archivedAt && !isAside(t) && !isHiddenChat(t));
@@ -115,25 +114,6 @@ async function sharedTasks() {
       const linked = open.filter((t) => t.taskId === root.id);
       return { root, project, repo, agents: [...ofTask.flatMap(([branch]) => first(branch) ?? []), ...linked].sort((a, b) => a.createdAt - b.createdAt) };
     });
-  });
-}
-
-/** A message's parts as teammates read them: long ones cut; pictures and files stay here. */
-function trimmed(parts: UIMessage["parts"]): object[] {
-  return parts.map((part) => {
-    if (part.type === "file") return { type: "text", text: `(${part.filename ?? "a file"})` };
-    // Keep retrieved notes and drafts from earlier versions out of the searchable shared transcript.
-    const tool = part.type === "dynamic-tool" ? part.toolName : part.type;
-    if (/^(?:tool-)?(?:(?:add|update|read)_memory|(?:list|search)_memories)$/.test(tool)) {
-      return { type: "text", text: `(${tool.replace(/^tool-/, "")})` };
-    }
-    const cut: Record<string, unknown> = { ...part };
-    for (const [key, limit] of Object.entries(LIMITS)) {
-      const value = cut[key];
-      const json = typeof value === "string" ? value : JSON.stringify(value);
-      if (value !== undefined && json.length > limit) cut[key] = `${json.slice(0, PART_CHARS)}…`;
-    }
-    return cut;
   });
 }
 
@@ -154,7 +134,7 @@ async function keptOf(sent: Map<string, Map<string, string>>, id: string, read: 
   const kept = new Map<string, string>();
   for (let from = 0; ; from += PAGE) {
     const rows = ok(await read(from, from + PAGE - 1));
-    for (const row of rows) kept.set(row.id, "");
+    for (const row of rows) kept.set(row.id, row.seq === undefined ? "" : JSON.stringify({ seq: row.seq }));
     if (rows.length < PAGE) break;
   }
   sent.set(id, kept);
@@ -171,8 +151,10 @@ async function sync<R extends { id: string }>(kept: Map<string, string>, rows: R
     for (const id of some) kept.delete(id);
   }
   const fresh = rows.filter((row) => kept.get(row.id) !== JSON.stringify(row));
-  if (fresh.length > 0) ok(await upsert(fresh));
-  for (const row of fresh) kept.set(row.id, JSON.stringify(row));
+  for (const batch of sharingBatches(fresh, kept)) {
+    ok(await upsert(batch));
+    for (const row of batch) kept.set(row.id, JSON.stringify(row));
+  }
   return gone;
 }
 
@@ -219,41 +201,83 @@ declare global {
 
 /** Each task on its own, so one that can't be sent (its team left, say) holds up none of the others; one round at a time. */
 export async function sendShared(s: Session | null, deps: Deps): Promise<void> {
-  if (sending || !s?.current) return;
+  if (sending || !s?.current || limits.paused(s.me.id, "")) return;
   sending = true;
-  await tried("", "couldn't share:", upload(s, deps));
+  await tried(s.me.id, "", "couldn't share:", upload(s, deps));
   sending = false;
   if (checks) globalThis.shareRounds = (globalThis.shareRounds ?? 0) + 1;
 }
 
 /** `work` done; or what went wrong said, once: not again on every round (each 1.5 s) while it goes wrong the same way. */
-async function tried(key: string, what: string, work: Promise<void>): Promise<void> {
+async function tried(account: string, key: string, what: string, work: Promise<void>): Promise<void> {
   try {
     await work;
     wrong.delete(key);
   } catch (err) {
+    limits.defer(account, key, err);
     if (wrong.get(key) !== why(err)) console.error(what, why(err));
     wrong.set(key, why(err));
   }
 }
 
 async function upload(s: Session, deps: Deps): Promise<void> {
-  const tasks = await sharedTasks();
-  const sharing = new Set(tasks.filter(({ root }) => s.teams.some((o) => o.id === (root.teamId ?? s.current))).map(({ root }) => root.id));
+  // Capture live replies before taking the transcript snapshot. During network awaits a new
+  // local turn may already have started, and its reply belongs to a later sync pass.
+  const replying = new Set(deps.replying());
+  const replies = new Map([...replying].map((id) => [id, deps.liveReply(id)]));
+  const snapshot = { ...deps, liveReply: (id: string) => replies.get(id) ?? null };
+  const active = s.current;
+  const threads = await store.threads();
+  const tasks = await sharedTasks(threads);
+  const sharing = new Set(tasks.filter(({ root }) => s.teams.some((o) => o.id === (root.teamId ?? active))).map(({ root }) => root.id));
   // What's up is the server's to say (one may have stopped being shared while the app was closed): asked as the account
   // or team changes, then only when one here stops being shared.
   const ask = !lastSharing || [...lastSharing].some((id) => !sharing.has(id));
   lastSharing = !ask || (await takeDown(s, sharing)) ? sharing : null;
-  const replying = new Set(deps.replying());
+  // Paused tasks must stay in sharing above. Otherwise takeDown would delete their shared history.
+  const pending = threads.filter((t) => t.pendingTeamSends?.length && (!t.creator || t.creator.id === s.me.id));
+  for (const { id } of s.teams) {
+    const own = tasks.filter(({ root }) => (root.teamId ?? active) === id && (!root.creator || root.creator.id === s.me.id));
+    const sends = pending.filter((t) => t.teamId === id);
+    if ((!own.length && !sends.length) || limits.paused(s.me.id, id)) continue;
+    await tried(s.me.id, id, "couldn't check team sync:", shareTeam(s, own, sends, { team: id, deps: snapshot, replying }));
+  }
+}
+
+async function shareTeam(s: Session, tasks: LocalTask[], sends: Thread[], snapshot: Omit<Upload, "plan">) {
+  const shared = new Set(tasks.flatMap(({ root, agents }) => [root.id, ...agents.map((a) => a.id)]));
+  const plan = await checkTeamSync(s, snapshot.team, sends, shared);
+  if (plan.seats && !plan.accepted.size) return;
   for (const task of tasks) {
-    if (sharing.has(task.root.id)) await tried(task.root.id, "couldn't share a task:", sendTask(s, task, { deps, replying }));
+    const chats = [task.root, ...task.agents];
+    if (plan.seats && !chats.some((t) => t.pendingTeamSends?.some(({ id }) => plan.accepted.has(id)))) continue;
+    if (limits.paused(s.me.id, task.root.id)) continue;
+    await tried(s.me.id, task.root.id, "couldn't share a task:", publish(s, task, { ...snapshot, plan }));
+  }
+  await acknowledgeSends(sends.filter((t) => !shared.has(t.id)), plan.accepted);
+}
+
+type Upload = { team: string; deps: Deps; replying: ReadonlySet<string>; plan: SyncPlan };
+
+async function publish(s: Session, task: LocalTask, upload: Upload) {
+  try {
+    await sendTask(s, task, upload);
+    await acknowledgeSends([task.root, ...task.agents], upload.plan.accepted);
+  } catch (error) {
+    if (!syncRefused(s, upload.team, error)) throw error;
   }
 }
 
 /** Whether all went. */
 async function takeDown({ client, me, device }: Session, sharing: Set<string>): Promise<boolean> {
-  const own = client.from("tasks").select("id").eq("creator_id", me.id);
-  const up = ok(await (device ? own.or(`device_id.eq.${device},device_id.is.null`) : own.is("device_id", null)));
+  const up: { id: string }[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const own = client.from("tasks").select("id").eq("creator_id", me.id);
+    const mine = device ? own.or(`device_id.eq.${device},device_id.is.null`) : own.is("device_id", null);
+    const page = ok(await mine.order("id").range(from, from + PAGE - 1));
+    up.push(...page);
+    if (page.length < PAGE) break;
+  }
   let all = true;
   for (const { id } of up.filter((row) => !sharing.has(row.id))) {
     try {
@@ -265,25 +289,25 @@ async function takeDown({ client, me, device }: Session, sharing: Set<string>): 
     } catch (err) {
       all = false;
       console.error("couldn't take down a task:", why(err));
+      if (limits.defer(me.id, "", err)) return false;
     }
   }
   return all;
 }
 
-async function sendTask(s: Session, { root, agents, project, repo }: LocalTask, { deps, replying }: { deps: Deps; replying: ReadonlySet<string> }): Promise<void> {
-  // Shared with the team picked when first shared, and with that one from then on.
-  const team = root.teamId ?? s.current;
-  if (!team) return;
+async function sendTask(s: Session, { root, agents, project, repo }: LocalTask, upload: Upload): Promise<void> {
+  const { deps, replying, team, plan } = upload;
   if (!root.teamId) await store.update(root.id, (t) => void (t.teamId = team));
   const status = root.worktreePath === null ? undefined : (await statusOf(deps, project.id))[root.worktreePath];
   const chats = [root, ...agents];
+  const progress = taskStatus(chats, { replying, requests: pendingRequests(), subagents: runningSubagents(), merge: status?.merge ?? "none" });
   const task = {
     id: root.id,
     project_id: await projectRow(s, team, repo, project.name),
     org_id: team,
     device_id: s.device,
     title: root.title,
-    status: taskStatus(chats, { replying, requests: pendingRequests(), subagents: runningSubagents(), merge: status?.merge ?? "none" }),
+    status: plan.seats && progress === "working" ? ("ready" as const) : progress,
     branch: branch(root),
     pr_number: status?.pr?.number ?? null,
     pr_url: status?.pr?.url ?? null,
@@ -292,23 +316,46 @@ async function sendTask(s: Session, { root, agents, project, repo }: LocalTask, 
   };
   const { client } = s;
   await sync(sentTasks, [task], (rows) => client.from("tasks").upsert(rows));
-  await sendChats(client, chats, root, { deps, replying });
+  await sendChats(client, chats, root, upload);
+  if (plan.seats) return;
   // Only after the shared chat itself made it to the cloud. Neither sharing nor the task waits for extraction.
   if (team === s.current) void rememberCompletedTask(root, task.status, s.me.id);
   // Last, so nothing else waits on it.
   await sendRank(s, root);
 }
 
-async function sendChats(client: Cloud, chats: Thread[], root: Thread, { deps, replying }: { deps: Deps; replying: ReadonlySet<string> }) {
+async function sendChats(client: Cloud, chats: Thread[], root: Thread, { deps, replying, plan }: Upload) {
   const chatRows = chats.map((chat, i) => ({ id: chat.id, task_id: root.id, kind: i === 0 ? ("manager" as const) : ("agent" as const), ordinal: i, title: chat.title, branch: branch(chat) }));
   const keptChats = await keptOf(sentChats, root.id, (from, to) => client.from("task_chats").select("id").eq("task_id", root.id).order("id").range(from, to));
+  // The batch that reaches the limit can contain messages on both sides of it. Only add
+  // the admitted human rows, never their subsequent replies or deletes inferred from a partial list.
+  if (plan.seats) {
+    for (const chat of chats) {
+      const rows = messageRows(chat, deps, new Set()).filter((message) => plan.accepted.has(message.id));
+      if (!rows.length) continue;
+      await sync(keptChats, chatRows.filter((r) => r.id === chat.id), (batch) => client.from("task_chats").upsert(batch));
+      const kept = await keptMessages(client, chat.id);
+      // An edit can replace a message at the same position. Preserve the old one until
+      // normal sync can reconcile both deletes and inserts after the upgrade.
+      const occupied = new Set<number>();
+      for (const value of kept.values()) {
+        const row: unknown = JSON.parse(value);
+        if (row && typeof row === "object" && "seq" in row && typeof row.seq === "number") occupied.add(row.seq);
+      }
+      await sync(kept, rows.filter((row) => !kept.has(row.id) && !occupied.has(row.seq)), (batch) => client.from("messages").upsert(batch));
+    }
+    return;
+  }
   const gone = await sync(keptChats, chatRows, (rows) => client.from("task_chats").upsert(rows), (ids) => client.from("task_chats").delete().in("id", ids));
   for (const id of gone) forgetChat(id);
   for (const chat of chats) {
-    const kept = await keptOf(sentMessages, chat.id, (from, to) => client.from("messages").select("id").eq("chat_id", chat.id).order("id").range(from, to));
+    const kept = await keptMessages(client, chat.id);
     await sync(kept, messageRows(chat, deps, replying), (rows) => client.from("messages").upsert(rows), (ids) => client.from("messages").delete().in("id", ids));
   }
 }
+
+const keptMessages = (client: Cloud, id: string) =>
+  keptOf(sentMessages, id, (from, to) => client.from("messages").select("id,seq").eq("chat_id", id).order("id").range(from, to));
 
 /** A task's rank, as it was dragged here: the cloud's to say from then on, once the team drags it (cloud.ts ownRank). */
 async function sendRank({ client }: Session, { id, rank }: Thread): Promise<void> {
@@ -318,7 +365,7 @@ async function sendRank({ client }: Session, { id, rank }: Thread): Promise<void
 }
 
 function messageRows(chat: Thread, deps: Deps, replying: ReadonlySet<string>) {
-  const rows = chat.messages.map((m, seq) => ({ id: m.id, chat_id: chat.id, seq, role: m.role, parts: trimmed(m.parts ?? [{ type: "text", text: m.text }]), done: true, created_at: iso(m.createdAt) }));
+  const rows = chat.messages.map((m, seq) => ({ id: m.id, chat_id: chat.id, seq, role: m.role === "user" && (m.app || m.summary) ? "app" : m.role, parts: trimmed(m.parts ?? [{ type: "text", text: m.text }]), done: true, created_at: iso(m.createdAt) }));
   const going = replying.has(chat.id) ? deps.liveReply(chat.id) : null;
   if (!going || rows.some((r) => r.id === going.id)) {
     goingSince.delete(chat.id);

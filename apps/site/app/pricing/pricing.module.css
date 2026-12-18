@@ -1,0 +1,102 @@
+/* The enterprise sky behind the title and the top of both plans. */
+.page > header {
+  padding: clamp(48px, 6vw, 80px) 0 120px;
+}
+
+.page h1 {
+  margin-top: 0;
+}
+
+/* Keep the plans in place while the browser checks the visitor's session. */
+.account {
+  display: flex;
+  justify-content: center;
+  margin-top: 20px;
+  min-height: 36px;
+}
+
+.account .login {
+  height: 36px;
+  padding: 0 20px;
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+.page .plans {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  max-width: 920px;
+  margin-top: -88px;
+}
+
+.plan {
+  display: flex;
+  flex-direction: column;
+}
+
+.plan h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.price {
+  margin: 16px 0 0;
+  font-size: clamp(40px, 4vw, 48px);
+  letter-spacing: -0.032em;
+  font-weight: 340;
+  font-variant-numeric: tabular-nums;
+}
+
+.price span {
+  display: inline-block;
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 16px;
+  letter-spacing: normal;
+  font-weight: 400;
+}
+
+.feature {
+  margin: 24px 0;
+  padding: 24px 0 0;
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--lead);
+}
+
+.feature svg {
+  flex: none;
+  margin-top: 4px;
+}
+
+.detail {
+  margin: 0 0 28px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.plan .action {
+  height: 46px;
+  margin-top: auto;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 15px;
+}
+
+@media (max-width: 740px) {
+  .page .plans {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 488px;
+  }
+}

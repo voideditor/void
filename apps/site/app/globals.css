@@ -69,8 +69,8 @@ body > main {
   padding: 0 var(--inset);
 }
 
-/* ---- The site's header (site-header.tsx) spans the window with a line along its bottom edge. The lockup and Download
-   sit at the page insets. Enterprise and Blog stay centered and highlight on hover or while their page is open. */
+/* ---- The site's header (site-header.tsx) spans the window with a line along its bottom edge. The lockup and account controls
+   sit at the page insets. Pricing, Enterprise and Blog stay centered and highlight on hover or while their page is open. */
 .site-header {
   position: sticky;
   top: 0;
@@ -81,7 +81,7 @@ body > main {
 
 .site-header-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
   height: var(--bar);
   padding: 0 var(--inset);
@@ -137,11 +137,37 @@ body > main {
   background: #1d1d20;
 }
 
-/* Download: the site's primary button, a size smaller than the page's */
-.site-header .button {
+.site-header-actions {
+  display: flex;
+  align-items: center;
   justify-self: end;
+  gap: 16px;
+}
+
+.site-header-social {
+  display: flex;
+}
+
+.site-header-social a {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  color: var(--lead);
+  font-size: 20px;
+}
+
+.site-header-social a:is(:hover, :focus-visible) {
+  background: #1d1d20;
+  color: var(--text);
+}
+
+/* Download uses the smaller header button. */
+.site-header .button {
   height: 36px;
   padding: 0 14px;
+  white-space: nowrap;
   border-radius: 8px;
   font-size: 15px;
 }
@@ -215,9 +241,15 @@ body > main {
   text-align: right;
 }
 
-/* A phone: the header without Download (a phone has no app); the footer's cube over its links, and all of the
-   footer centered */
-@media (max-width: 600px) {
+@media (max-width: 740px) {
+  .site-header-actions {
+    gap: 8px;
+  }
+
+  .site-header .button {
+    padding-inline: 10px;
+  }
+
   .site-lockup {
     padding-right: 10px;
   }
@@ -225,8 +257,12 @@ body > main {
   .site-header-link {
     padding-inline: 10px;
   }
+}
 
-  .site-header .button {
+/* A phone: the header without Download (a phone has no app); the footer's cube over its links, and all of the
+   footer centered */
+@media (max-width: 600px) {
+  .site-header .button.primary {
     display: none;
   }
 
@@ -259,7 +295,7 @@ body > main {
   }
 }
 
-/* Use the cube alone on narrow phones to keep the links centered. */
+/* Keep both community links and the account menu in reach on narrow phones. */
 @media (max-width: 480px) {
   .site-header-row {
     --inset: 14px;
@@ -267,6 +303,26 @@ body > main {
 
   .site-lockup span {
     display: none;
+  }
+
+  .site-header-social a {
+    width: 28px;
+    font-size: 18px;
+  }
+
+  .site-header-link {
+    padding-inline: 6px;
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 360px) {
+  .site-header-row {
+    --inset: 8px;
+  }
+
+  .site-header-link {
+    padding-inline: 4px;
   }
 }
 

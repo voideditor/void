@@ -148,6 +148,7 @@ function projectActions(s: Shell) {
     openShare: () => s.setInviting(true),
     /** Invite people…'s New team: Settings › Team, its New team lit. */
     openNewTeam: () => s.settingsAt({ to: "new-team" }),
+    openBilling: () => s.settingsAt({ to: "team-billing" }),
     newTask: s.newTask,
     newTaskIn: s.newTaskIn,
     // Settings' (its Closed chats, Worktrees and Projects).
@@ -439,6 +440,7 @@ export function useShellActions(s: Shell) {
       on("chat:reply", (threadId) => void import("./chat").then((chat) => chat.replyToSaved(threadId)).catch(report)),
       on("chat:saved", (threadId) => void import("./chat").then((chat) => chat.showSaved(threadId)).catch(report)),
       on("settings:open", () => actions.openSettings()),
+      on("settings:billing", () => actions.openBilling()),
       on("app:command", (command, inBrowser) => actions.command(command, inBrowser)),
       listen("pointerdown", noteArea, true),
       listen("focusin", noteArea, true),
@@ -454,10 +456,12 @@ export function useShellActions(s: Shell) {
       listen("void:open-link", ({ detail }) => (detail.outside ? void api.openExternal(detail.url).catch(report) : actions.openUrl(detail.url))),
       listen("void:open-chat", ({ detail }) => actions.openChat(detail)),
     ];
+    void api.settingsReady(true);
     void queryClient.invalidateQueries({ queryKey: stateKey });
     // Read as the window opens (again after signing in), for the chats it makes.
     void queryClient.prefetchQuery(chatOriginQuery);
     return () => {
+      void api.settingsReady(false);
       for (const off of offs) off();
     };
   }, [actions]);

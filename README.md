@@ -73,6 +73,8 @@ app's file it downloads, when it's one) and `github_clicked`. Each of the site's
 (down to the city and postal code), looked up from their IP, which PostHog hasn't kept since December 12, 2026 (the
 project discards IPs); events from before then still have it.
 
+See [Database security and usage limits](docs/database-security.md) for quotas, retry behavior, and the review budget.
+
 ### Accounts (Supabase)
 
 The desktop app asks everyone to sign in before it opens (getting started, `apps/desktop/src/renderer/welcome/Welcome.tsx`):
@@ -175,7 +177,7 @@ The site's enterprise page (`https://void-dispatch.com/enterprise`, `apps/site/a
 name, a work email, a role, and why they're interested, if they say. Each one sent is a row in `enterprise_inquiries`, made by
 [`supabase/migrations/20261211000000_enterprise_inquiries.sql`](supabase/migrations/20261211000000_enterprise_inquiries.sql).
 Anyone can add one, signed in or not, but only through `send_enterprise_inquiry()`, which trims what's sent, keeps the email
-in lowercase, adds nothing for the same email again within the minute, and takes no more than 60 in 10 minutes; nobody reads
+in lowercase, adds nothing for the same email again within the minute, and takes at most 60 in 10 minutes and 250 per UTC day. Nobody reads
 them through the Data API. They're read in Supabase's dashboard (Table Editor › `enterprise_inquiries`).
 
 ### PR Reviewers (AWS)
@@ -183,7 +185,7 @@ them through the Data API. They're read in Supabase's dashboard (Table Editor �
 A project's PR reviewers review the pull requests its org's members open there, as the void-swarm GitHub App: GitHub's
 webhook reaches a Lambda function URL, which queues a run of each bot (SQS); a worker asks Claude on Amazon Bedrock with the
 bot's prompt and the pull request's diff, then sets the bot's check on the commit and, on a fail, comments (`[red-bot]: …`).
-Nothing but the run is kept. A pull request's author counts as a member only by the GitHub account linked to their Void
+The database also keeps a separate reservation ledger for rate limits. A pull request's author counts as a member only by the GitHub account linked to their Void
 account (signed in to GitHub through Supabase Auth, never what the app says it is), and a bot runs only where its project's
 creator and its last editor can both read the repository on GitHub; each account has a daily limit of runs. The stack is
 [`apps/bots`](apps/bots) (CDK), in us-east-1; its README says how it's deployed and set up.

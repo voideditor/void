@@ -7,6 +7,8 @@ import { BOT_COLORS, type CloudState, type Message, type PrBot, type RemoteChat,
 import { cloudClient, currentAccount, ok, onAccountChange, type Cloud, type TaskRow } from "./account";
 import { installId } from "./analytics";
 import { existingProjectRow, forgetSent, gitHubProjects, isSent, projectRow, sendShared, sentRanks, why, type Deps, type Session } from "./cloudSync";
+import { refreshSyncPlans } from "./teamSync";
+import { rateDelay } from "./cloudLimits";
 import { store } from "./data";
 import { emit, type Handlers } from "./ipc";
 import { oneAtATime } from "./layout";
@@ -118,7 +120,10 @@ export const remoteTasks = (): RemoteTask[] =>
 const readTeams = async (client: Cloud): Promise<Team[]> => ok(await client.rpc("my_orgs"));
 const restart = (): Promise<void> => teamsWork(startAgain);
 
+let retryOpening: ReturnType<typeof setTimeout> | undefined;
+
 async function startAgain(): Promise<void> {
+  clearTimeout(retryOpening);
   await unfollow();
   // Another account's, perhaps: all of it's sent again, to what it can see.
   forgetSent(true);
@@ -126,6 +131,8 @@ async function startAgain(): Promise<void> {
   const reached = await openSession().then(
     (opened) => ({ opened }),
     (err: unknown) => {
+      const delay = rateDelay(err);
+      retryOpening = setTimeout(() => void restart(), delay ?? 30_000);
       console.error("couldn't read the account's teams:", why(err));
       return null;
     },
@@ -291,7 +298,7 @@ async function chatsOf(taskId: string): Promise<RemoteChat[]> {
   const messageOf = (r: (typeof rows)[number]): Message => {
     const parts = (Array.isArray(r.parts) ? r.parts : []).filter(isPart);
     const text = parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("");
-    return { id: r.id, role: r.role === "user" ? "user" : "assistant", text, parts, createdAt: Date.parse(r.created_at) };
+    return { id: r.id, role: r.role === "user" || r.role === "app" ? "user" : "assistant", ...(r.role === "app" && { app: true }), text, parts, createdAt: Date.parse(r.created_at) };
   };
   return chats.map((chat) => ({ ...chat, messages: rows.filter((r) => r.chat_id === chat.id).map(messageOf) }));
 }
@@ -374,8 +381,10 @@ async function pick(s: Session, team: string): Promise<void> {
 const refreshTeams = (): Promise<void> =>
   teamsWork(async () => {
     const s = session;
-    const read = s && (await readTeams(s.client).catch(() => null));
-    if (!s || !read) return;
+    if (!s) return startAgain();
+    refreshSyncPlans(s);
+    const read = await readTeams(s.client).catch(() => null);
+    if (!read) return;
     const joined = read.find((t) => !s.teams.some((o) => o.id === t.id));
     const same = JSON.stringify(read) === JSON.stringify(s.teams);
     s.teams = read;

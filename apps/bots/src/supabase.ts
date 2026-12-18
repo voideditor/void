@@ -6,13 +6,14 @@ import type { BotMatch, NewRun, Run, RunWithBot } from "./types";
 export interface Store {
   /** The enabled bots of the projects with this repository in the orgs of the pull request's author, by their GitHub account. */
   botsFor(repo: string, authorGitHubId: number): Promise<BotMatch[]>;
-  /** Adds these runs, but for any of a bot that has one for the commit already. */
+  /** Adds eligible runs. The database skips duplicates and runs outside the queue budget. */
   addRuns(runs: NewRun[]): Promise<void>;
   /** These bots' runs for the commit that haven't started: new, or from an earlier delivery of the webhook. */
   waitingRuns(botIds: string[], headSha: string): Promise<RunWithBot[]>;
-  /** How many runs were queued after `since` (an ISO time): an account's (charged to it), or a pull request's in a project. */
-  countRuns(of: { charged_to: string } | { project_id: string; pr_number: number }, since: string): Promise<number>;
-  run(id: string): Promise<RunWithBot | null>;
+  /** Only a queued run or one with an expired worker lease may be taken. */
+  claimRun(id: string, model: string, staleBefore: string): Promise<RunWithBot | null>;
+  /** A slot for exactly one Bedrock request, including any retry or follow-up. */
+  reserveCall(id: string): Promise<boolean>;
   updateRun(id: string, change: Partial<Run>): Promise<void>;
 }
 
@@ -50,14 +51,15 @@ export function supabaseStore(client: () => Promise<SupabaseClient> = serviceCli
       const db = await client();
       return (ok(await db.from("pr_bot_runs").select(RUN_WITH_BOT).in("bot_id", botIds).eq("head_sha", headSha).eq("status", "queued")) as RunWithBot[] | null) ?? [];
     },
-    async countRuns(of, since) {
-      const { count, error } = await (await client()).from("pr_bot_runs").select("id", { count: "exact", head: true }).match(of).gt("queued_at", since);
-      // No count is an error too: a limit is never taken as unspent.
-      if (error || count === null) throw new Error(`Supabase: ${error?.message || "the runs weren’t counted"}`);
-      return count;
+    async claimRun(id, model, staleBefore) {
+      const db = await client();
+      return ok(await db.from("pr_bot_runs")
+        .update({ status: "running", started_at: new Date().toISOString(), model })
+        .eq("id", id).or(`status.eq.queued,and(status.eq.running,started_at.lt.${staleBefore})`)
+        .select(RUN_WITH_BOT).maybeSingle()) as RunWithBot | null;
     },
-    async run(id) {
-      return ok(await (await client()).from("pr_bot_runs").select(RUN_WITH_BOT).eq("id", id).maybeSingle()) as RunWithBot | null;
+    async reserveCall(id) {
+      return ok(await (await client()).rpc("reserve_pr_review_call", { run_id: id })) === true;
     },
     async updateRun(id, change) {
       ok(await (await client()).from("pr_bot_runs").update(change).eq("id", id));

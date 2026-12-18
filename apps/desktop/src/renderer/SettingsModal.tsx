@@ -70,6 +70,10 @@ type ProjectSection = "general" | "memories" | "git";
  */
 function placeOf(link: SettingsLink): { section: SettingsSection; part: string } {
   switch (link.to) {
+    case "team-billing":
+      return { section: "share", part: ".team-settings .setting-plan" };
+    case "team-members":
+      return { section: "share", part: `.team-settings[data-team="${CSS.escape(link.teamId)}"] .share-owner` };
     case "new-team":
       return { section: "share", part: ".share-new .button" };
     case "add-provider":

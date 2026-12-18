@@ -353,6 +353,8 @@ export interface Thread {
   deviceId?: string;
   /** The team it was made in (an agent's, its task's): shown only while that team is, and shared with it (cloud.ts). */
   teamId?: string;
+  /** Human sends awaiting the team's usage check. Only IDs leave a private chat. Cleared after acknowledgment. */
+  pendingTeamSends?: { id: string; at: number }[];
   /** An agent of a task with no worktree: that task's own chat's ID (one with a worktree, its worktree says whose it is). */
   taskId?: string;
   /**

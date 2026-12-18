@@ -33,8 +33,8 @@ function sessionsOf(runs: readonly BotRun[]): Session[] {
 /**
  * A bot's Runs, doubly nested (the user's call, Dec 18: "it lists the session, and then it lists the commit, and then it lists
  * the bot. And there's a row for each of them"): each session it reviewed, a heading (Session: its name, how many commits);
- * a level in, each of its commits, a heading too (Commit: its short id, its subject); two levels in, the bot's review of it, a
- * row (its verdict's icon, its robot, Bot: its name, how it came out, when). Everything open as it first shows, nothing picked
+ * under it, each of its commits, a heading too (Commit: its short id, its subject); under that, the bot's review of it, a row
+ * (its verdict's icon, its robot, Bot: its name, how it came out, when); neither a level in ("the commit/bot isnt tabbed out"). Everything open as it first shows, nothing picked
  * (the user's call); each heading folds what's under it. The one whose Transcript is open picked out; one clicked, its
  * Transcript (BotPage). None yet: Empty.
  */

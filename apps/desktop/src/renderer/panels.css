@@ -660,12 +660,17 @@
 }
 
 /*
- * A bot's Runs, doubly nested (BotRuns; the user's call, Dec 18): a session's heading; a level in, each of its commits' (its
- * caret under the session's name, as a row's icon is under its heading's: Commit: its short id, then its subject, faded, in a
- * row's weight); two levels in, the bot's review of it, a row (its verdict's icon under the commit's name).
+ * A bot's Runs, doubly nested (BotRuns; the user's calls, Dec 18): a session's heading; under it each of its commits' and under
+ * that the bot's review of it, a row, neither a level in ("the commit/bot isnt tabbed out"): the commit's caret under the
+ * session's, the review's verdict's icon under them; the commit's heading as wide as the list, as a session's is ("the
+ * commit row doesnt go the whole way across"): Commit: its short id, then its subject, faded, in a row's weight.
  */
+.running-commit {
+  display: flex;
+  flex-direction: column;
+}
+
 .kanban-heading.running-commit-heading {
-  padding-left: calc(var(--inset-row) + 14px + 8px);
   font-weight: normal;
 }
 
@@ -677,7 +682,7 @@
 }
 
 .running-commit > .list-item.running-row {
-  padding-left: calc(var(--inset-row) + (14px + 8px) * 2);
+  padding-left: var(--inset-row);
 }
 
 /*

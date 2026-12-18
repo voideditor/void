@@ -1239,11 +1239,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   input box. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is), doubly nested
   (`BotRuns`; the user's call, Dec 18: "it lists the session, and then it lists the commit, and then it lists the bot. And
   there's a row for each of them"): the sessions it reviewed, each a heading, "Session: " and its name, how many commits
-  (as the Background tasks tab's groups are: Caret, name, count), the one with the latest run first; a level in, each of
-  its commits, newest first, a heading too: its caret under the session's name, "Commit: " and its short id, then its
-  subject (`.list-detail`), in a row's weight (the user's call, Dec 17: "the a1234 thing is first and the description is the
-  commit text"); two levels in, the bot's review of it, a row: its verdict's icon under the commit's name, its robot,
-  "Bot: " and its name, how it came out (Passed, Failed, Reviewing, Canceled, No verdict), when. Everything open as it
+  (as the Background tasks tab's groups are: Caret, name, count), the one with the latest run first; under it each of its
+  commits, newest first, a heading too, as wide as the list: "Commit: " and its short id, then its subject
+  (`.list-detail`), in a row's weight (the user's call, Dec 17: "the a1234 thing is first and the description is the
+  commit text"); under that the bot's review of it, a row: its verdict's icon, its robot, "Bot: " and its name, how it
+  came out (Passed, Failed, Reviewing, Canceled, No verdict), when. Neither a level in (the user's call, Dec 18: "the
+  commit/bot isnt tabbed out"): the commit's caret under the session's, the review's verdict's icon under them. Everything open as it
   first shows, nothing picked, no Transcript open (the user's call); each heading folds what's under it. (Tag
   checkpoint-before-runs-nesting is the list as it was before: each session's commits a row each.) A review clicked, its
   Transcript opens in a column at

@@ -294,10 +294,10 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const atEnd = await box.evaluate((el) => ({ focused: el === document.activeElement, end: el.selectionStart === el.value.length && el.selectionEnd === el.value.length }));
   check(atEnd.focused && atEnd.end, "pressed beside its words (its tab's margin): typing in it, at their end", atEnd);
 
-  // ---- Runs, doubly nested (the user's call, Dec 18): each session it reviewed, a heading (Session: its name, how many
-  // commits), the latest run's first; a level in, each of its commits, a heading (its caret under the session's name, Commit:
-  // its short id, its subject); two levels in, the bot's review of it, a row (36 tall: its verdict's icon under the commit's
-  // name, its robot, Bot: its name, how it came out, when). Everything open, nothing picked.
+  // ---- Runs, doubly nested (the user's calls, Dec 18): each session it reviewed, a heading (Session: its name, how many
+  // commits), the latest run's first; under it each of its commits, a heading as wide as the list (Commit: its short id, its
+  // subject); under that the bot's review of it, a row (36 tall: its robot, Bot: its name, how it came out, when). Neither
+  // a level in: the commit's caret under the session's, the review's verdict's icon under them. Everything open, nothing picked.
   await tab("Runs").click();
   const pastCards = ".bot-page .running-part .running-row";
   await page.locator(pastCards).first().waitFor({ timeout: 3000 });
@@ -317,8 +317,9 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
             commit: label.textContent,
             subject: ch.querySelector(".list-detail")?.textContent ?? null,
             open: ch.getAttribute("aria-expanded"),
-            // Its caret's room (its 12 a pixel in) where the session's name starts.
-            caretUnder: Math.round(x(ch.querySelector(".caret")) - 1 - x(name)),
+            // Its caret under the session's (not a level in); its heading as wide as the list.
+            caretAt: Math.round(x(ch.querySelector(".caret")) - x(head.querySelector(".caret"))),
+            wide: Math.round(ch.getBoundingClientRect().width) === Math.round(part.getBoundingClientRect().width),
             bots: [...c.querySelectorAll(":scope > .running-row")].map((r) => ({
               run: r.dataset.running,
               verdict: r.querySelector(".reviewer-icon")?.dataset.verdict ?? null,
@@ -327,7 +328,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
               result: r.querySelector(".list-detail")?.textContent ?? null,
               when: / ago$/.test(r.querySelector(".list-time")?.textContent ?? ""),
               tall: Math.round(r.getBoundingClientRect().height),
-              under: Math.round(x(r.querySelector(".reviewer-icon")) - x(label)),
+              // Its verdict's icon where the carets' room starts (theirs 12, a pixel in): not a level in.
+              under: Math.round(x(r.querySelector(".reviewer-icon")) - (x(ch.querySelector(".caret")) - 1)),
               picked: r.classList.contains("selected"),
             })),
           };
@@ -340,10 +342,10 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const reviewRow = (run, verdict, result) => ({ run, verdict, robot: true, bot: "Bot: Tests", result, when: true, tall: 36, under: 0, picked: false });
   check(
     same(tree, [
-      { session: "Session: Fix the totals", count: "1", open: "true", commits: [{ commit: "Commit: f0e1d2c", subject: "Round totals to cents", open: "true", caretUnder: 0, bots: [reviewRow("run:run-totals", "failed", "Failed")] }] },
-      { session: "Session: Add the receipt", count: "1", open: "true", commits: [{ commit: `Commit: ${SHA.receipt.slice(0, 7)}`, subject: "Add the receipt page", open: "true", caretUnder: 0, bots: [reviewRow("run:run-receipt", "passed", "Passed")] }] },
+      { session: "Session: Fix the totals", count: "1", open: "true", commits: [{ commit: "Commit: f0e1d2c", subject: "Round totals to cents", open: "true", caretAt: 0, wide: true, bots: [reviewRow("run:run-totals", "failed", "Failed")] }] },
+      { session: "Session: Add the receipt", count: "1", open: "true", commits: [{ commit: `Commit: ${SHA.receipt.slice(0, 7)}`, subject: "Add the receipt page", open: "true", caretAt: 0, wide: true, bots: [reviewRow("run:run-receipt", "passed", "Passed")] }] },
     ]) && runsPicked === "Runs" && noTranscript,
-    "Runs (picked), doubly nested: each session a heading (Session: its name, how many commits), the latest run's first; a level in, each commit a heading (Commit: its short id, its subject); two levels in, the bot's review, a row (its verdict, its robot, Bot: its name, how it came out, when); everything open, nothing picked, no Transcript",
+    "Runs (picked), doubly nested: each session a heading (Session: its name, how many commits), the latest run's first; under it each commit a heading as wide as the list (Commit: its short id, its subject); under that the bot's review, a row (its verdict, its robot, Bot: its name, how it came out, when); neither a level in; everything open, nothing picked, no Transcript",
     { tree, runsPicked, noTranscript },
   );
   // A commit's heading folds its bot's row, and opens it again; the session's folds its commits.

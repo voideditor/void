@@ -203,6 +203,9 @@ function createWindow(): BrowserWindow {
   win.webContents.on("will-frame-navigate", (event) => {
     if (!event.isMainFrame && !event.url.startsWith(`${WIDGET_SCHEME}:`)) event.preventDefault();
   });
+  // A press on a bar's empty room drags the window and never reaches the page (the window's drag area keeps it), so the
+  // page is told: what's typed in is left, as a press anywhere else leaves it (will-move: as it's pressed, moved or not).
+  win.on("will-move", () => emit("window:drag-pressed"));
   handleShortcuts(win.webContents, false);
   void win.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
   if (smokeTest) win.webContents.once("did-finish-load", () => void runSmokeTest(win));

@@ -8,7 +8,7 @@ import { Tooltip } from "radix-ui";
 import { StrictMode, useEffect, useRef, useState, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
 import type { SetupState } from "../shared/types";
-import { api, platform } from "./api";
+import { api, on, platform } from "./api";
 import { App } from "./App";
 import { ConfirmProvider } from "./ConfirmDialog";
 import { ConnectGitHubProvider } from "./ConnectGitHub";
@@ -22,6 +22,12 @@ import "./styles.css";
 document.documentElement.dataset.platform = platform;
 // Every text field's undo, a run of typing at a time (textUndo.ts).
 installTextUndo();
+// A press on a bar's empty room (the window's drag area, which the page never hears of) leaves the text field typed in, as
+// a press anywhere else does (the user's call, Dec 18: "I'm clicking out of text in header etc and it's not unfocusing").
+on("window:drag-pressed", () => {
+  const field = document.activeElement;
+  if (field instanceof HTMLElement && field.matches("textarea, input, [contenteditable='true']")) field.blur();
+});
 
 interface Welcome {
   screen: ComponentType<{ state: SetupState; onDone: () => void }>;

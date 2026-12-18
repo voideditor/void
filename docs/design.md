@@ -350,7 +350,9 @@ then its title (`.bar-title`, 500) and a detail (`.bar-detail`, `--muted`) at th
 moves the window. What's clicked goes in a bar under it, the same: the page's tabs at the left, its actions (`.bar-actions`: icon buttons and ghost buttons, 4
 apart) at the right; over a chat, the column beside it has its tabs in that row too, under the title bar, which spans
 both. A page with nothing to click has its title bar alone (the Kanban, Plugins). Where nothing's in a bar, it moves the
-window.
+window; a press there never reaches the page (the window's drag area keeps it), so the main process tells the page
+(`window:drag-pressed`, as it's pressed: `will-move`) and the page leaves the text field typed in, as a press anywhere
+else leaves it (the user's call, Dec 18: "I'm clicking out of text in header etc and it's not unfocusing").
 
 ### Project › title — `.crumb`
 
@@ -1271,7 +1273,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   text starts ... without line between with icon next to them", "make them only appear on hover or on active text and ...
   fancy left to right fade-in effect or something so it's not just abrupt", "create with ai, examples should be text
   too", "buttons transition in on active not on hover", "focus shows then unfocus hides", "hover directly over them should
-  show them"): Create with AI and Examples, text buttons (`.button.ghost.small`: no border or fill, their icon and words
+  show them", "create with ai -> refine"): Refine and Examples, text buttons (`.button.ghost.small`: no border or fill, their icon and words
   `--muted`, a background only as they're pointed at), 4 apart, the first one's icon where the words start (the row hung
   its padding past the column's edge: what lines up is what's seen), 24 under the tab bar and right on the words (their
   boxes touching: the words' first letters about 14 under theirs, theirs about 31 under the tab bar), so they read as
@@ -1282,15 +1284,16 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   not on hover", then "hover directly over them should show them ... keep shown if focused or hovered ... fade-out
   otherwise"). Faded out they're still there, so pointing at them brings them in (a press is never blind: they come in
   as they're pointed at), and Tab reaches them; their room's kept either way so the words never move (48 under the tab
-  bar); shown, faded in piece by piece, left to right
-  (the user's calls, Dec 18: "fade in is too fast ... each individual thing should fade in in groups not just one line",
-  "no 3d no vfx"): each icon and each word fades in on its own as it drifts 4 into place, 450ms, slowing as it lands (an
-  entrance decelerates), each 70ms after the one before (Create with AI's icon and three words, then Examples' icon and
-  word): about 0.8s in all; hidden, all at once, quicker (180ms: an exit is quicker); only opacity and a translate, which
-  the compositor plays on its own (nothing laid out or painted again); at once with less motion asked for. Shown only in use suits
+  bar); shown, a button at a time (the user's calls, Dec 18: "each label to like have 3d looking effect and be placed
+  down and rotated, one button, then slight delay not too too big then next ... the line fade-in sucks", "no crazy tilt
+  just use native performant stuff"): each starts a little low (8) and tipped back on its bottom edge (35°, in a
+  perspective of 400), then rises and stands up into place as it fades in (its transform 600ms, slowing as it lands; its
+  opacity 300ms), the second 90ms after the first; hidden, both at once, quicker (200ms: an exit is quicker), back the
+  way they came; only opacity and a transform, CSS transitions the compositor plays on its own (nothing laid out or
+  painted again); at once with less motion asked for. Shown only in use suits
   secondary actions like these, never essential ones (WCAG's visible controls; ServiceNow's guidelines). Suggestions where a page would start empty, as starter examples are (NN/g,
-  Material). Create with
-  AI (`Sparkles`, the app's mark for what an agent does, as Running's and a tool call's are; the user's call, Dec 18:
+  Material). Refine
+  (`Sparkles`, the app's mark for what an agent does, as Running's and a tool call's are; the user's call, Dec 18:
   "ai symbol instead of play button"; Google's research found a sparkle alone reads as AI, NN/g that it needs its words
   beside it): a session in the bot's project, opened, its first message asking its Main agent to write the
   bot's instructions with you (the bot by its name, what it does, its instructions now), then to save them to it once you're

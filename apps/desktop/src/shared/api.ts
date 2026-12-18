@@ -366,6 +366,8 @@ export interface Events {
   "cloud:task-changed": [taskId: string];
   /** A PR reviewer's run started or ended, or a bot changed. */
   "cloud:bots-changed": [];
+  /** The window's drag area was pressed (a bar's empty room: the press drags the window and never reaches the page). */
+  "window:drag-pressed": [];
 }
 
 /** What the preload script gives the page (`window.bridge`): calls by name (from which page), and events. */

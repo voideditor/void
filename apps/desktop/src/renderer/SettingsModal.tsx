@@ -10,6 +10,7 @@ import { AccountSettings } from "./settings/AccountSettings";
 import { ChatSettings, ProviderSettings } from "./settings/AiSettings";
 import { AppearanceSettings, BrowserSettings, CaffeinateSettings, PrivacySettings, ReviewSettings, TeammateSettings, UpdateSettings } from "./settings/ConfigurationSettings";
 import { GitSettings } from "./settings/GitSettings";
+import { MemoryControls, memoryQuery } from "./settings/MemorySettings";
 import { MemorySetting, ProjectGeneralSettings, type ProjectSettingsProps } from "./settings/ProjectSettings";
 import { ProjectsSettings } from "./settings/ProjectsSettings";
 import { TeamsSettings } from "./settings/ShareSettings";
@@ -47,6 +48,7 @@ const readLogos = (all: PluginIcons[]) =>
 export const readSettings = () =>
   Promise.allSettled([
     PluginsPage.preload(),
+    queryClient.prefetchQuery(memoryQuery(null)),
     queryClient.fetchQuery({ queryKey: ["plugins"], queryFn: api.plugins }).then(readLogos),
     queryClient.prefetchQuery({ queryKey: ["plugins-importable"], queryFn: api.importableServers }),
     queryClient
@@ -160,7 +162,10 @@ export function ProjectSettingsPage({ project, cloud, onClose, ...props }: Proje
   }];
   if (project.repo && cloud.available && cloud.currentTeam && cloud.me) {
     const scope = { projectId: project.id, teamId: cloud.currentTeam, userId: cloud.me.id };
-    sections.push({ id: "memories", label: "Memories", content: <MemorySetting key={`${scope.teamId}/${scope.userId}`} scope={scope} /> });
+    sections.push({
+      id: "memories", label: "Memories",
+      content: <><MemoryControls scope={scope} /><MemorySetting key={`${scope.teamId}/${scope.userId}`} scope={scope} /></>,
+    });
   }
   if (!project.remote || project.gitScope) {
     sections.push({ id: "git", label: "AI GitHub instructions", headingClass: "divider git-settings-label", content: <GitSettings project={project} /> });
@@ -229,7 +234,7 @@ function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactN
     { id: "share", label: "Team", content: <TeamsSettings cloud={state.cloud} show={showLit} /> },
     { id: "providers", label: "Providers", content: providers },
     { id: "plugins", label: "Plugins", content: <Suspense fallback={null}><PluginsPage /></Suspense> },
-    { id: "configurations", label: "Toggles", content: <><ChatSettings /><TeammateSettings account={state.cloud.me?.id} /><ReviewSettings /><CaffeinateSettings /><AppearanceSettings /><BrowserSettings /><PrivacySettings /><UpdateSettings /></> },
+    { id: "configurations", label: "Toggles", content: <><ChatSettings /><MemoryControls /><TeammateSettings account={state.cloud.me?.id} /><ReviewSettings /><CaffeinateSettings /><AppearanceSettings /><BrowserSettings /><PrivacySettings /><UpdateSettings /></> },
     { id: "skills", label: "Skills", content: <SkillsSettings /> },
     { id: "archived", label: "Closed chats", content: <ArchivedList empty="No closed chats" back={{ label: "Restore", icon: Undo2 }} items={chats} /> },
     { id: "worktrees", label: "Archived worktrees", content: <ArchivedList empty="No archived worktrees" back={{ label: "Restore", icon: ArchiveRestore }} items={trees} /> },

@@ -180,29 +180,39 @@ writes the transcript. Teammates submit requests through `send_chat_message` and
 
 ### Project memories
 
-Open **⋯ → Project settings** on a team project's board or sidebar row. **View memories** opens the folder containing
-`Project memories.txt` in your file manager. The file lists each memory, its author and its last update.
-Anyone with access to the project in that org can read those memories. The same repository in another
-org has a separate collection. Void refreshes the file from Supabase and overwrites local edits.
+In **Settings → Toggles**, **Automatic memories** defaults to **Save** and **Memory model** defaults to
+**Session model** (the shared task’s model). These defaults apply on this device.
+In **Project settings → Memories**, you can override either choice for your account on this team project. Choose
+**Use global** to follow that default again. **Don’t save** stops future extraction on this device wherever
+that setting applies. You, your teammates and project agents can still read existing memories.
 
-**Automatic memories** starts off for each person and project. Turn it on to let your configured model
-extract a reusable fact when you finish a shared task. This can use model quota. Void sends recent user
-discussion and the visible outcome of the main task, including completed Spec items, plus that task's earlier memory when applicable.
-It skips private tasks, tool output, attachments and side chats. Keep secrets out of shared tasks.
+You or the Main agent can mark the **whole shared task** Done. Void then waits for a successful final reply,
+all agents to finish and any pending questions to be resolved. Finishing a reply or an individual Spec
+item alone won’t trigger extraction. After the task syncs, one background model call can create or revise
+up to five distinct memories. This uses model quota even if the model finds nothing worth saving.
 
-Each task can contribute one memory. Void skips duplicate names or identical content. A later completion
-can revise the same task's memory on the same topic. Removing a task from the shared board by unsharing
-or archiving it removes its memory too. Turning
-automatic creation off leaves existing memories available to the team.
+The model receives recent user discussion and the visible outcome of the main task, including completed
+Spec items, plus earlier memories from that task when applicable. Void skips private tasks, tool output,
+attachments and side chats. Keep secrets out of shared tasks. Void skips duplicate names and identical
+content. A later completion can revise a matching topic from the same task or add a new one.
+Unsharing or archiving the task removes its memories from the team project.
 
-Project agents get a short index of recent names and authors. They can use `list_memories` and
-`read_memory` to read more. Void omits memory tool inputs and outputs from shared transcripts.
-Ordinary messages may still quote memories.
+On a team project’s board or sidebar row, open **⋯ → Project settings → Memories → View memories**.
+This opens the folder containing `Project memories.txt` in your file manager. The file lists each memory,
+its author and its last update. Void refreshes it from Supabase and overwrites local edits. The same
+repository in another team has a separate collection.
+
+Project agents get a short index of recent names and authors. Their memory tools are read-only.
+They can use `list_memories` and `read_memory` to read more. Only the background extractor writes memories.
+Void omits memory tool inputs and outputs from shared transcripts. Ordinary messages may still quote memories.
 
 The [schema migration](supabase/migrations/20261217075158_project_memories.sql) adds `memories` to
-Supabase Realtime and stores individual opt-ins in `memory_preferences`. The
-[write policies](supabase/migrations/20261217080946_automatic_project_memories.sql) require opt-in and
-a shared task belonging to the author. The desktop app syncs project memories on first use, then
+Supabase Realtime. The [write policies](supabase/migrations/20261217080946_automatic_project_memories.sql)
+require a shared task belonging to the author and a `memory_preferences` row for that account and project.
+Void creates the row on first eligible use. Apply the
+[multiple memories migration](supabase/migrations/20261218102647_multiple_project_memories.sql)
+before releasing the desktop update so a single task can contribute several topics.
+The desktop app syncs project memories on first use, then
 refreshes them on changes and reconnects. Local files live under the app's data folder in
 `memories/<account>/<org>/<project>/`. Void clears active copies when you switch teams or sign out.
 

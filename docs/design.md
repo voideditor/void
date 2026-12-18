@@ -1068,8 +1068,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the repository default first, then branches available locally or on origin, excluding branches in other worktrees.
   Picking the default clears the override. If the selected branch disappears, Void uses the repository default until
   that branch is available again.
-  On team projects, **Memories** follows General. **View memories** opens the team’s synced folder.
-  Automatic memories are always on. When a shared task finishes, the model can save what the team should remember.
+  On team projects, **Memories** follows General. **Automatic memories** and **Memory model** each start
+  on **Use global** with the current default in parentheses. Each can be overridden independently for this
+  account, team and project on this device. Both show **Only you**. When saving is off, Memory model stays
+  visible and disabled. **View memories** opens the team’s synced folder even when saving is off.
   On team projects, owners edit the shared **AI GitHub instructions** and members can read them.
   Other projects keep their GitHub instructions locally. **Merge into** is always local and can be
   changed by any member with a repository attached and commits enabled.
@@ -1402,7 +1404,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Codex CLI (npm's `@openai/codex`), each always the one run (`bundledClaude`, `bundledCodex`), whatever else is installed. Every choice in Toggles is a dropdown. It has, after Permissions (Ask or
   Full access, the latest a new task starts with, as the task box's picker is: A chat's settings), New Task Mode.
   The choices are Chat mode (default) and Spec mode (experimental). This global setting applies when a task is created.
-  Existing tasks keep their modes. Side chats and new agents use Chat. Then Teammate messages, Ask by default or Accept. One choice applies to the signed-in account across all
+  Existing tasks keep their modes. Side chats and new agents use Chat.
+  **Automatic memories** offers Save (at first) or Don’t save. **Memory model** offers Session model
+  (at first) and models grouped by provider. It’s disabled when saving is off. Both defaults apply on this
+  device. After the user or Main agent marks the whole shared task Done and the final reply finishes
+  successfully, one background call can create or revise up to five memories.
+  Then Teammate messages, Ask by default or Accept. One choice applies to the signed-in account across all
   teams and devices. Its tooltip asks “Should we ask to receive messages from teammates?”
   Then Interrupt review bots, Cancel (at first) or Don’t cancel. Its tooltip asks “Should we cancel old review bots?”
   Then While agents are running, Caffeinate (at first) or Don’t caffeinate: caffeinating, the

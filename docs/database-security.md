@@ -56,8 +56,15 @@ The first quota reached applies. These are conservative launch settings. A chat 
 | Device platform or architecture / OS or app version | 128 / 256 bytes per field |
 | Display name / team name | 100 trimmed characters each. Display names also have a 400-byte raw cap |
 | Reviewer | 8 colors per project, 60 trimmed characters and 240 raw bytes per name, 20,000 prompt characters |
-| Memory | 120 name characters, 8,000 content characters, one memory per source task |
+| Memory | 120 name characters and 8,000 content characters per memory |
 | Contact form | 200 name, 320 email, 200 role and 5,000 reason characters |
+
+The [multiple memories migration](../supabase/migrations/20261218102647_multiple_project_memories.sql)
+allows several memories per task. Names remain unique per author and project, ignoring case.
+The desktop extractor limits each completion to five new or revised memories. The database checks
+the shared task’s author and the account’s `memory_preferences` row for the project. Void creates
+that row on first eligible use. Turning off extraction on one device leaves the server preference
+and existing memories intact.
 
 ### Realtime
 

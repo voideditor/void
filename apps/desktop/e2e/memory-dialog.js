@@ -8,12 +8,14 @@ const { TMP } = require("./lib/scratch");
 function bridge() {
   const team = { id: "team", name: "Studio", role: "owner" };
   const me = { id: "me", name: "Sam Lee" };
-  const defaults = { model: null, autoApprove: false, efforts: {}, fast: {} };
+  const defaults = { model: "primary", autoApprove: false, efforts: {}, fast: {} };
+  const providers = [{ id: "mock", name: "Test provider", how: "Local" }];
+  const models = [{ id: "primary", label: "Primary" }, { id: "small", label: "Small" }].map((m) => ({ ...m, provider: "mock", efforts: [] }));
   const cloud = { available: true, currentTeam: team.id, me, teams: [team] };
   const projects = [{ id: "project", name: "Orbit", repo: "github.com/studio/orbit", remote: true, path: null, git: false, gitScope: { projectId: "project", teamId: team.id, userId: me.id }, gitPermissions: { commits: true, push: "ask", prs: false, create: "ask", merge: "ask" }, defaultBranch: null, branch: null, archived: [], worktrees: [] }];
   const state = { projects, cloud, threads: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
   const events = {};
-  window.memories = { cloud, opened: [], emit: (name) => events[name]?.forEach((send) => send()) };
+  window.memories = { cloud, opened: [], global: { enabled: true, model: null }, project: {}, emit: (name) => events[name]?.forEach((send) => send()) };
   window.bridge = {
     platform: "darwin", home: "/tmp", pathOf: (file) => "/tmp/" + file.name,
     on: (event, listener) => {
@@ -21,11 +23,24 @@ function bridge() {
       return () => events[event].delete(listener);
     },
     invoke: async (method, [scope, ...args]) => {
-      if (/Memor(y|ies)/.test(method) && (scope.teamId !== cloud.currentTeam || scope.userId !== me.id || scope.projectId !== projects[0].id)) throw Error("Wrong memory scope");
+      if (/Memor(y|ies)/.test(method) && scope !== null && (scope.teamId !== cloud.currentTeam || scope.userId !== me.id || scope.projectId !== projects[0].id)) throw Error("Wrong memory scope");
       switch (method) {
         case "getState": return structuredClone(state);
-        case "getAiSettings": return { ...defaults, side: defaults, before: defaults, providers: [], models: [], mode: "spec", startInSpec: { manager: true, agent: false } };
+        case "getAiSettings": return { ...defaults, side: defaults, before: defaults, providers, models, mode: "spec" };
+        case "getMemorySettings": return structuredClone(scope ? window.memories.project : window.memories.global);
+        case "setMemorySettings":
+          window.memories[scope ? "project" : "global"] = structuredClone(args[0]);
+          return args[0];
         case "getStatus": return {};
+        case "plugins": case "importableServers": case "billingTeams": return [];
+        case "pluginRegistry": return { servers: [], next: null };
+        case "getTeammateMessages": return "ask";
+        case "getTheme": return "system";
+        case "getSearchEngine": return "google";
+        case "getCancelStaleReviews": case "getCaffeinate": return true;
+        case "getPrivacyMode": return false;
+        case "appVersion": return "0.2.32";
+        case "ownSystemPrompt": return "The main agent’s instructions.";
         case "getAgentThreads": case "skills": case "providerChoices": case "teamMembers": case "suggestProjects": return [];
         case "envVarNames": return [];
         case "setUpProject":
@@ -50,6 +65,33 @@ async function check(page) {
   const view = projectSettings.getByRole("button", { name: "View memories", exact: true });
   const heading = projectSettings.locator(".settings-section").getByRole("heading", { name: "Memories", exact: true });
   const automatic = projectSettings.getByRole("combobox", { name: "Automatic memories" });
+  const model = projectSettings.getByRole("combobox", { name: "Memory model" });
+  const pick = async (picker, value) => {
+    await picker.click();
+    await page.getByRole("option", { name: value, exact: true }).click();
+    assert.equal(await picker.locator(".pill-label").innerText(), value);
+  };
+  const settings = page.locator(".page.settings");
+  await page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
+  await settings.locator(".settings-nav-item", { hasText: /^Toggles$/ }).click();
+  const save = settings.getByRole("combobox", { name: "Automatic memories", exact: true });
+  const memoryModel = settings.getByRole("combobox", { name: "Memory model", exact: true });
+  assert.equal(await save.innerText(), "Save");
+  assert.equal(await memoryModel.innerText(), "Session model");
+  await pick(save, "Don’t save");
+  assert.ok(await memoryModel.isDisabled());
+  await pick(save, "Save");
+  await pick(memoryModel, "Small");
+  await page.waitForFunction(() => window.memories.global.model === "small" && window.memories.global.enabled);
+  assert.equal(await settings.getByRole("combobox", { name: "Default model", exact: true }).innerText(), "Primary");
+  await page.mouse.move(20, 90);
+  for (const colorScheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme });
+    await page.screenshot({ path: path.join(TMP, `global-memory-settings-${colorScheme}.png`), scale: "css", animations: "disabled" });
+  }
+  await page.keyboard.press("Escape");
+  await settings.waitFor({ state: "detached" });
+  console.log("ok global memory controls can disable automatic saving or choose a separate model");
   const open = () => page.getByRole("menuitem", { name: /Project settings/ }).click();
   await page.locator(".sidebar .row-main").filter({ hasText: "Orbit" }).click({ button: "right" });
   await open();
@@ -84,9 +126,17 @@ async function check(page) {
   const controls = projectSettings.locator(".setting").filter({ hasText: "View memories" });
   assert.equal(await controls.locator("button").count(), 1);
   assert.ok(await controls.getByRole("img", { name: "Syncs across the team" }).isVisible());
-  assert.equal(await automatic.count(), 0);
+  assert.equal(await automatic.innerText(), "Use global (Save)");
+  assert.equal(await model.innerText(), "Use global (Small)");
   assert.equal(await projectSettings.getByRole("switch").count(), 0);
-  console.log("ok team memories are shared and automatic creation has no toggle");
+  assert.equal(await projectSettings.locator('[data-section="memories"]').getByRole("img", { name: "Only you" }).count(), 2);
+  await pick(model, "Session model");
+  await pick(automatic, "Don’t save");
+  assert.ok(await model.isDisabled());
+  assert.ok(await view.isEnabled());
+  await page.waitForFunction(() => window.memories.project.enabled === false && window.memories.project.model === null);
+  assert.deepEqual(await page.evaluate(() => window.memories.global), { enabled: true, model: "small" });
+  console.log("ok project overrides affect only you and disabling automatic memories leaves team memories readable");
   assert.equal(await controls.locator("input,textarea").count(), 0);
   console.log("ok project folder opens for the selected team and account");
   await close.click();
@@ -94,8 +144,16 @@ async function check(page) {
   await page.locator(".board-more").click();
   await open();
   await view.waitFor();
-  assert.equal(await automatic.count(), 0);
-  console.log("ok both project menus open the same memory settings");
+  assert.equal(await automatic.innerText(), "Don’t save");
+  assert.equal(await model.innerText(), "Session model");
+  await pick(automatic, "Use global (Save)");
+  assert.ok(await model.isEnabled());
+  await pick(model, "Primary");
+  await page.waitForFunction(() => window.memories.project.model === "primary");
+  assert.deepEqual(await page.evaluate(() => window.memories.project), { model: "primary" });
+  await pick(model, "Use global (Small)");
+  await page.waitForFunction(() => Object.keys(window.memories.project).length === 0);
+  console.log("ok both project menus open the same settings and each override can return to the global default");
   for (const colorScheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme });
     await close.hover();

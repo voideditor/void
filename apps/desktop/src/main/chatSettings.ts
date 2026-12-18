@@ -1,5 +1,5 @@
 import type { SettingsChange, SettingsKind } from "../shared/chatSettings";
-import type { ChatDefaults, ChatMode, Effort, ModelOption } from "../shared/types";
+import type { ChatDefaults, ChatMode, Effort, MemorySettings, ModelOption } from "../shared/types";
 import { serialized } from "./layout";
 import { readJson, writeJson } from "./store";
 
@@ -9,7 +9,12 @@ import { readJson, writeJson } from "./store";
 
 /** A kind's latest, as saved: `fast`, the models whose fast mode is on. */
 type Saved = { model?: string; autoApprove?: boolean; efforts?: Record<string, Effort>; fast?: Record<string, boolean> };
-export type SavedSettings = Saved & { side?: Saved; before?: Saved; mode?: ChatMode };
+export type SavedSettings = Saved & {
+  side?: Saved;
+  before?: Saved;
+  mode?: ChatMode;
+  memories?: { defaults?: MemorySettings; projects?: Record<string, MemorySettings> };
+};
 
 let file = "";
 /** Where they're kept: set as the app starts. */

@@ -145,7 +145,7 @@ const server = http.createServer((req, res) => {
     const before = threadId ? threads().find((t) => t.id === threadId).messages.length : 0;
     await page.fill(".composer textarea", text);
     await page.press(".composer textarea", "Enter");
-    if (!threadId) threadId = (await until(() => threads().find((t) => t.messages[0]?.text === `[text 1] ${text}`), "the new chat")).id;
+    if (!threadId) threadId = (await until(() => threads().find((t) => [text, `[text 1] ${text}`].includes(t.messages[0]?.text)), "the new chat")).id;
     let asked = null;
     if (answer) {
       await page.locator('.asks button:text-is("Allow")').last().waitFor({ timeout: 15000 });

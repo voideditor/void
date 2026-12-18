@@ -23,9 +23,8 @@ function specWaits(thread: Thread, replying: boolean): boolean {
 
 /**
  * A task's status, from all its chats (its first one, its own, first): Unassigned until it's started; then Needs you while any
- * waits on the user, Working while any replies or has subagents at work, else Done once it's marked so (its Main agent's
- * set_task_status, or the user's Status menu; never by its pull request, merged or not), In PR while its pull request's open,
- * and Ready.
+ * waits on the user, Working while any replies or has subagents at work, else Done once it's marked so (the user's Status
+ * menu, nothing else; never by its pull request, merged or not), In PR while its pull request's open, and Ready.
  */
 export function taskStatus(
   chats: Thread[],
@@ -39,26 +38,53 @@ export function taskStatus(
   return merge === "pr-open" ? "in_pr" : "ready";
 }
 
-/** Group headings in display order, shared by the board and list_chats. */
-export const BOARD_GROUPS = [["done", "Done"], ["in_progress", "In progress"], ["recurring", "Repeats"], ["canceled", "Canceled"]] as const;
+/**
+ * A board's groups, Linear's, top to bottom as a task goes up them (renderer/boardStatus.tsx GROUPS, which says more), by
+ * their headings' names: the board's, and the agents' tools' (list_chats' `board`), alike.
+ */
+export const BOARD_GROUPS = [["done", "Done"], ["in_progress", "In progress"], ["recurring", "Repeats"], ["todo", "Todo"], ["backlog", "Backlog"], ["canceled", "Canceled"]] as const;
 export type BoardGroup = (typeof BOARD_GROUPS)[number][0];
 
-/** A closed task stays in its chosen group until reopened, even if it has a schedule. */
-export function boardGroupOf(status: TaskStatus, chat?: Pick<Thread, "doneAt" | "canceledAt">, repeats = false): BoardGroup {
+/**
+ * A task's group on its board: Done, Canceled, Backlog or Todo as its Status put it (a recurring one too, till it's asked
+ * again; a teammate's, as its status says), else Recurring (`repeats`: asked again on a schedule) or In progress.
+ */
+export function boardGroupOf(status: TaskStatus, chat?: Pick<Thread, "doneAt" | "canceledAt" | "shelved" | "todo">, repeats = false): BoardGroup {
   if (chat ? chat.doneAt !== undefined : status === "done") return "done";
   if (chat?.canceledAt) return "canceled";
+  if (status === "unassigned" || chat?.shelved) return chat?.todo ? "todo" : "backlog";
   return repeats ? "recurring" : "in_progress";
 }
 
 /** A board group by its heading's name. */
 export const boardGroupName = (group: BoardGroup): string => BOARD_GROUPS.find(([id]) => id === group)?.[1] ?? group;
 
-/** Recurring is determined by a schedule, independently of the Status menu. */
-export type WorkState = Exclude<BoardGroup, "recurring">;
+/** Where a row's Status moves a task (its board's groups but Recurring, which says how it repeats). */
+export type WorkState = "backlog" | "todo" | "in_progress" | "done" | "canceled";
 
+/**
+ * Where a Status puts a task, as its fields: Done's and Canceled's times, Todo's mark, and one started shelved in Backlog or
+ * Todo (its worktree and work kept as they are); In progress, none. A new one's too, as the box's Status picks (newChat.ts).
+ */
+export function placedAt(to: WorkState, now: number, unassigned: boolean): Pick<Thread, "doneAt" | "canceledAt" | "todo" | "shelved"> {
+  return {
+    ...(to === "done" && { doneAt: now }),
+    ...(to === "canceled" && { canceledAt: now }),
+    ...(to === "todo" && { todo: true as const }),
+    ...((to === "backlog" || to === "todo") && !unassigned && { shelved: true as const }),
+  };
+}
+
+/**
+ * A task moved by its Status, any to any: Backlog or Todo, In progress (out of the others; one not started is started
+ * besides), Done (marked so), or Canceled (marked so, as Linear's: closed, not done; its worktree and work kept as they are).
+ * Only the user moves one (its Status menu, or the box's for a new one): nothing it does, nor its agents, moves it (the
+ * user's call, Dec 18).
+ */
 export function moveTo(thread: Thread, to: WorkState, now: number): void {
   delete thread.doneAt;
   delete thread.canceledAt;
-  if (to === "done") thread.doneAt = now;
-  if (to === "canceled") thread.canceledAt = now;
+  delete thread.todo;
+  delete thread.shelved;
+  Object.assign(thread, placedAt(to, now, !!thread.unassigned));
 }

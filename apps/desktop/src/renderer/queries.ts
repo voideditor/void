@@ -347,6 +347,20 @@ export const renameThread = (threadId: string, title: string | null) => {
   if (title) editThread(threadId, () => api.renameThread(threadId, title), (t) => ({ ...t, title }));
 };
 
+/** A review bot's model, and that model's effort and fast mode, picked on its page: saved, shown as they're picked. */
+export const setReviewerSettings = (id: string, settings: { model: string; effort?: Effort | undefined; fast?: boolean | undefined }) =>
+  save(
+    () => api.setRepoReviewerSettings(id, settings),
+    (s) => ({
+      ...s,
+      repoReviewers: s.repoReviewers.map((r) => {
+        if (r.id !== id) return r;
+        const { model: _model, effort: _effort, fast: _fast, ...rest } = r;
+        return { ...rest, model: settings.model, ...(settings.effort && { effort: settings.effort }), ...(settings.fast && { fast: true as const }) };
+      }),
+    }),
+  );
+
 export const renameProject = (projectId: string, name: string) =>
   save(() => api.renameProject(projectId, name), (s) => ({ ...s, projects: s.projects.map((p) => (p.id === projectId ? { ...p, name } : p)) }));
 
@@ -355,12 +369,6 @@ export const reorderProjects = (ids: string[]) =>
 
 /** A recurring task taken out (its row's Repeats › Never): gone at once, then saved. */
 export const removeRecurring = (id: string) => save(() => api.deleteRecurring(id), (s) => ({ ...s, recurring: s.recurring.filter((r) => r.id !== id) }));
-
-const started = ({ unassigned: _, doneAt: __, canceledAt: ___, ...chat }: Thread): Thread => chat;
-
-/** Show the first run of a previously saved task as soon as the user starts it. */
-export const startTask = (chat: Thread) =>
-  save(() => api.startThread(chat.id), (s) => ({ ...s, threads: s.threads.map((t) => (t.id === chat.id ? started(t) : t)), replying: chat.unassigned ? [...s.replying, chat.id] : s.replying }));
 
 export const unarchive = (threadId: string) => save(() => api.archiveThread(threadId, false));
 export const restoreWorktree = (projectId: string, worktreePath: string) => save(() => api.archiveWorktree(projectId, worktreePath, false));

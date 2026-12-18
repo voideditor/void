@@ -185,8 +185,10 @@ const TOOLS: [string, Describe][] = [
   ["start_agent start_branch", (i) => named(GitBranch, `Agent: ${str(i.title)}`)],
   // Look up reviewers with the magnifier. Run them with the same bot icon as on the board.
   ["list_reviewers", () => step(Search, "Check", "on the review bots")],
+  ["set_reviewer_instructions", (i) => named(FilePen, `Saved instructions for ${str(i.reviewer)}`)],
   ["run_reviewers", (i) => step(BotIcon, "Run", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? clip(listed(i.reviewers)) : "the review bots", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? listed(i.reviewers) : "the review bots")],
-  // Proposals that ask the user before shipping the task's work.
+  // Proposals that ask the user before shipping the task's work; where it was on the board, in older chats (set_task_status,
+  // gone since Dec 18: only the user moves a task).
   ["propose_push", () => named(ArrowUp, "Proposed a push")],
   ["propose_create_pr", (i) => named(GitPullRequestArrow, `Proposed a PR: ${str(i.title)}`)],
   ["propose_merge_pr", () => named(GitMerge, "Proposed a merge")],

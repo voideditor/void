@@ -97,7 +97,7 @@ const saved = (id) => threads().find((t) => t.id === id);
     const before = threadId ? saved(threadId).messages.length : 0;
     await page.fill(".composer textarea", text);
     await page.press(".composer textarea", "Enter");
-    if (!threadId) threadId = (await until(() => threads().find((t) => t.messages[0]?.text === `[text 1] ${text}`), "the new chat")).id;
+    if (!threadId) threadId = (await until(() => threads().find((t) => [text, `[text 1] ${text}`].includes(t.messages[0]?.text)), "the new chat")).id;
     let asked = null;
     if (answer) {
       await page.locator('.asks button:text-is("Allow")').last().waitFor({ timeout: 15000 });
@@ -277,7 +277,7 @@ const saved = (id) => threads().find((t) => t.id === id);
   r = await call("read_chat", { id: branchChat?.id, before: newest?.earlier });
   const older = r.out;
   check(
-    newest?.messages === 6 && typeof newest.earlier === "string" && newest.transcript.startsWith("User: [text 3] /system") && !newest.transcript.includes("Slow page") &&
+    newest?.messages === 6 && typeof newest.earlier === "string" && /^(?:User|Void): (?:\[text 3\] )?\/system/.test(newest.transcript) && !newest.transcript.includes("Slow page") &&
       older?.transcript.includes('[start_preview {"title":"Slow page","command":"node slow.js"}] → {"link":"[Slow page](void-desktop://chat/') && older.earlier === undefined,
     "read_chat: the newest messages first, each the agent's words and its tool calls ([tool, given] → what came of it), and earlier to page back",
     { newest, older: older?.transcript.slice(0, 1200) },

@@ -76,6 +76,9 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   page.on("console", (m) => m.type() === "error" && logs.push(`[error] ${m.text()}`));
   await page.waitForSelector(".sidebar");
   await page.evaluate(() => window.api.saveApiKey("anthropic", "sk-ant-e2e-fake-key-ABCD"));
+  // The page read its settings before the key was saved: again, with it (the box's model, a bot's made with it).
+  await page.reload();
+  await page.waitForSelector(".sidebar");
   const until = async (fn, ms = 8000) => {
     const end = Date.now() + ms;
     let got;
@@ -104,9 +107,9 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   // ---- rows not dragged yet newest first in their group; one saved with a priority keeps it
   const loaded = (await page.evaluate(() => window.api.getState())).threads.find((t) => t.title === "Low thing");
   check(
-    same(await inGroup("in_progress"), ["Low thing", "Private chore", "Old shared task"]) && loaded?.priority === "low",
-    "In progress lists saved and running tasks newest first and keeps the saved Low priority",
-    { order: await inGroup("in_progress"), priority: loaded?.priority },
+    same(await inGroup("backlog"), ["Low thing", "Private chore"]) && same(await inGroup("in_progress"), ["Old shared task"]) && loaded?.priority === "low",
+    "saved tasks not started are in the Backlog, newest first, the running one In progress; the saved Low priority kept",
+    { order: await inGroup("backlog"), priority: loaded?.priority },
   );
   const everyTask = (await page.evaluate(() => window.api.getState())).threads.map((t) => t.title);
   check(everyTask.includes("Other team's task") && (await row("Other team's task").count()) === 0, "a board shows its team's tasks alone: one made in another team is kept, but not on it", everyTask);
@@ -154,9 +157,9 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.keyboard.press("1");
   const urgent = await until(() => titled("Low thing")?.priority === "urgent");
   check(
-    icons.none === 0 && icons.low === 1 && same(priorities, ["No priority", "Urgent", "High", "Medium", "Low"]) && same(look.keys, ["0", "1", "2", "3", "4"]) && look.checks === 0 && same(look.picked, ["Low"]) && !!urgent && same(await inGroup("in_progress"), ["Low thing", "Private chore", "Old shared task"]),
+    icons.none === 0 && icons.low === 1 && same(priorities, ["No priority", "Urgent", "High", "Medium", "Low"]) && same(look.keys, ["0", "1", "2", "3", "4"]) && look.checks === 0 && same(look.picked, ["Low"]) && !!urgent && same(await inGroup("backlog"), ["Low thing", "Private chore"]),
     "a row's priority icon only once it has one (Private chore's none: nothing there); Low thing's, clicked: No priority to Low, keys 0 to 4, the one picked by its background (no check); 1, Urgent saved, the row where it was",
-    { icons, priorities, look, saved: titled("Low thing")?.priority, order: await inGroup("in_progress") },
+    { icons, priorities, look, saved: titled("Low thing")?.priority, order: await inGroup("backlog") },
   );
   await row("Private chore").click({ button: "right" });
   check((await menu())[0] === "Priority", "its right-click menu starts with Priority (where a row with none sets one)", await menu());
@@ -241,7 +244,11 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     props: (await props.locator(".pill .pill-label").allInnerTexts()).map((t) => t.trim()),
     toggle: await toggle.getAttribute("aria-label"),
   };
-  check(same(opened, { placeholder: "Name", props: ["No priority", "You"], toggle: "Collapse" }), "opened out: Name atop, Priority and who's making it (You) along its bottom, its arrows turned in (Collapse)", opened);
+  check(
+    same(opened, { placeholder: "Name", props: ["In progress", "No priority", "You"], toggle: "Collapse" }),
+    "opened out: Name atop, its Status (In progress at first), Priority and who's making it (You) along its bottom, its arrows turned in (Collapse)",
+    opened,
+  );
   await title.fill("Release notes");
   // Its Priority as the row's: No priority and its icon till one's picked, as every priority's; 2, High.
   const boxIcons = () => page.locator('.kanban .pill[aria-label="Priority"] .priority-icon').count();
@@ -326,8 +333,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   });
   const botShown = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Bot: Review notes", 5000);
   check(
-    !!madeBot && madeBot.instructions === "Check the release notes" && !!botShown,
-    "⌘↩ creates a review bot with the supplied name and instructions and opens its page",
+    !!madeBot && madeBot.instructions === "Check the release notes" && typeof madeBot.model === "string" && !!botShown,
+    "⌘↩: a review bot made of what's typed, its Name the bot's, the box's model its own, its page opened",
     madeBot,
   );
   await page.locator(".page-title .crumb").click();
@@ -540,20 +547,65 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const water = await recur("Water the plants", "Hourly");
   const asked = (t) => (t?.messages ?? []).filter((m) => m.role === "user" && m.text.includes("Water the plants")).length;
   const before = asked(titled("Water the plants"));
-  // Marked Done meanwhile (its Status): asked again, it's in progress again, back in Repeats.
+  // Marked Done meanwhile (its Status): asked again, it stays in Done (only its Status moves it: the user's call, Dec 18).
   if (water.task) await page.evaluate((id) => window.api.setStatus(id, "done"), water.task.id);
   const markedDone = await until(() => !!titled("Water the plants")?.doneAt, 5000);
   fs.writeFileSync(path.join(DATA, "recurring.json"), JSON.stringify(recurring().map((r) => ({ ...r, nextAt: 0 }))));
   await page.evaluate(() => window.api.deleteRecurring("none"));
   const again = await until(() => {
     const t = titled("Water the plants");
-    return asked(t) === before + 1 && t.messages.at(-1)?.role === "assistant" && !t.doneAt && t;
+    return asked(t) === before + 1 && t.messages.at(-1)?.role === "assistant" && !!t.doneAt && t;
   }, 15000);
-  const backIn = await until(async () => (await row("Water the plants").evaluate((r) => r.closest(".kanban-group").dataset.group).catch(() => null)) === "recurring", 5000);
+  const stayed = await until(async () => (await row("Water the plants").evaluate((r) => r.closest(".kanban-group").dataset.group).catch(() => null)) === "done", 5000);
   check(
-    !!water.task && !!markedDone && !!again && !!backIn && again.id === water.task.id && saved().filter((t) => t.title === "Water the plants").length === 1,
-    "due again (marked Done meanwhile): asked its words again in its own chat, and replied to, back in Repeats; no other task made",
+    !!water.task && !!markedDone && !!again && !!stayed && again.id === water.task.id && saved().filter((t) => t.title === "Water the plants").length === 1,
+    "due again (marked Done meanwhile): asked its words again in its own chat, and replied to, still in Done; no other task made",
     { before, after: asked(titled("Water the plants")), tasks: saved().filter((t) => t.title === "Water the plants").length },
+  );
+
+  // ---- opened out, a Status (Linear's), In progress at first: picked, the session made starts there, at work all the same
+  // (the user's call, Dec 18: "let the user choose the linear status")
+  if ((await toggle.getAttribute("aria-label")) === "Expand") await toggle.click();
+  const status = page.locator('.kanban .pill[aria-label="Status"]');
+  await status.waitFor({ timeout: 5000 });
+  if ((await makes.innerText()).trim() !== "Session") {
+    await makes.click();
+    await page.locator(".select-menu .menu-item", { hasText: "Session" }).click();
+    await page.locator(".select-menu").waitFor({ state: "detached" });
+  }
+  const first = (await status.locator(".pill-label").innerText()).trim();
+  await status.click();
+  await page.locator(".select-menu").waitFor();
+  const statuses = await page.locator(".select-menu .menu-item .label").allInnerTexts();
+  await page.locator(".select-menu .menu-item", { hasText: "Todo" }).click();
+  await page.locator(".select-menu").waitFor({ state: "detached" });
+  const statusPicked = (await status.locator(".pill-label").innerText()).trim();
+  await page.fill(box, "Sort the spice rack");
+  await page.press(box, "Enter");
+  const todo = await until(() => {
+    const t = saved().find((c) => c.messages?.some((m) => m.role === "user" && m.text.includes("Sort the spice rack")));
+    return t && t.todo === true && t.shelved === true && !t.unassigned && t;
+  }, 10000);
+  check(
+    first === "In progress" && same(statuses, ["Backlog", "Todo", "In progress", "Done", "Canceled"]) && statusPicked === "Todo" && !!todo,
+    "opened out, its Status (In progress at first; Backlog, Todo, In progress, Done, Canceled): Todo picked, the session made starts in Todo, started all the same",
+    { first, statuses, statusPicked, todo: todo && { todo: todo.todo, shelved: todo.shelved, unassigned: todo.unassigned ?? null } },
+  );
+
+  // ---- a review bot made with no Name: its first line's at first, then the model's, as a session's is (the user's call,
+  // Dec 18: "bots are autonamed ... following similar rules to how it works for sessions"), its page's title swapped to it
+  await page.locator(".page-title .crumb").click();
+  await page.locator(".kanban").waitFor();
+  const botsSaved = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewers.json"), "utf8"));
+  await page.fill(box, "Check every change has a test\nAI title: Test coverage");
+  await page.press(box, "Meta+Enter");
+  const firstNamed = await until(() => botsSaved().find((b) => b.instructions.startsWith("Check every change has a test")), 5000);
+  const renamedBot = await until(() => botsSaved().find((b) => b.instructions.startsWith("Check every change has a test") && b.name === "Test coverage"), 8000);
+  const botTitle = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Bot: Test coverage", 5000);
+  check(
+    firstNamed?.name === "Check every change has a test" && !!renamedBot && !!botTitle,
+    "a review bot made with no Name: its first line's at first, then the model's (Test coverage), its page's title swapped to it",
+    { first: firstNamed?.name ?? null, now: botsSaved().find((b) => b.instructions.startsWith("Check every change has a test"))?.name ?? null, botTitle: !!botTitle },
   );
 
   check(logs.length === 0, "no errors", logs);

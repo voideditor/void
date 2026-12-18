@@ -28,7 +28,7 @@ import { allowWaiting } from "./requests";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, steered, stopChat } from "./state";
 import { acceptTeammate, reorder, takeBack, type TeammateMessage } from "./steering";
 import { isThreadId, type StoredProject } from "./store";
-import { goOnPastMerge, written } from "./taskLife";
+import { goOnPastMerge } from "./taskLife";
 
 /** A new worktree in `repo`, its branch named after `name`; with no commit to branch from (a plain folder), the folder itself. */
 async function newWorktree(repo: string, name: string): Promise<Worktree> {
@@ -123,17 +123,19 @@ async function nameByModel(threadId: string, was: string, text: string): Promise
   if (renamed) stateChanged();
 }
 
+/** A review bot named by the model (ai.ts nameTask) in place of `was`, its first line: unless it's been renamed since. */
+async function nameBotByModel(id: string, was: string, instructions: string): Promise<void> {
+  const name = await nameTask(instructions, true);
+  if (name && name !== was && (await repoReviewers.renameIf(id, was, name).catch(() => false))) stateChanged();
+}
+
 /** A recurring task, due: its task asked its words again, as the user would; with none (the first time, or it's gone), made. */
 export async function makeRecurring(r: Recurring): Promise<void> {
   const [task] = (await store.threads()).filter((t) => t.recurringId === r.id && !t.archivedAt).sort((a, b) => b.createdAt - a.createdAt);
-  // A scheduled run puts the task back in progress.
-  if (task) {
-    await written(task.id);
-    return say(task.id, r.text);
-  }
-  // A task of its own: its Main agent's mode.
-  // Only the initial submission (nextAt = 0) is a person sending a new message.
-  const input = { projectId: r.projectId, worktreePath: null, text: r.text, title: r.title, visibility: r.visibility, recurringId: r.id, ...(r.priority && { priority: r.priority }) };
+  // Asked again, where its Status put it (Repeats, or Done, Backlog or Todo meanwhile): nothing moves it (the user's call, Dec 18).
+  if (task) return say(task.id, r.text);
+  // A task of its own: its Main agent's mode. Only the first ask (nextAt 0) is a person's message; later ones are the app's.
+  const input = { projectId: r.projectId, worktreePath: null, text: r.text, title: r.title, visibility: r.visibility, recurringId: r.id, ...(r.priority && { priority: r.priority }), ...(r.status && { status: r.status }) };
   const threadId = await createThread(input, r.nextAt !== 0);
   if ((await store.need(threadId)).mode !== "spec") replyTo(threadId);
   stateChanged();
@@ -165,7 +167,6 @@ async function send({ threadId, text, files, id, sender }: Awaited<ReturnType<ty
 export async function deliverTeammateMessage({ threadId, ...incoming }: TeammateMessage & { threadId: string }): Promise<void> {
   const result = await store.update(threadId, (thread) => acceptTeammate(thread, incoming, going(threadId)));
   if (result === "duplicate") return;
-  void written(threadId).then(stateChanged, () => {});
   if (result !== "queued") {
     if (going(threadId)?.over) replyTo(threadId);
     else await specSent(threadId, result);
@@ -267,10 +268,15 @@ async function dropUnusedBranch(thread: Thread): Promise<void> {
   if (Number(ahead.trim()) === 0 && its === tasks) await deleteTask(thread.projectId, where);
 }
 
-/** Only an explicit start gives an unstarted task from an older version a worktree and a first reply. */
-async function start(threadId: string) {
+/**
+ * A backlog task, started (a message sent to it, or its Status moved to In progress): in a worktree of its own (in a
+ * repository), a task as any. Sent to, it stays where its Status put it (Backlog or Todo, shelved there at work, or Done or
+ * Canceled; the user's call, Dec 18: "running it doesnt automatically bring it to in progress"); its Status moved to In
+ * progress (`to`), in progress. One started already: only moved, if it's to be.
+ */
+async function start(threadId: string, to?: "in_progress") {
   const thread = await store.need(threadId);
-  if (!thread.unassigned) return change(threadId, (t) => moveTo(t, "in_progress", Date.now()));
+  if (!thread.unassigned) return to ? change(threadId, (t) => moveTo(t, to, Date.now())) : loadState();
   const project = await liveProject(thread.projectId);
   const first = thread.messages.find((m) => m.role === "user");
   const worktree = project?.path ? await newWorktree(project.path, thread.title) : null;
@@ -279,8 +285,8 @@ async function start(threadId: string) {
     Object.assign(t, placeOf(worktree), { updatedAt: now, startedAt: now });
     delete t.unassigned;
     if (first) noteTeamSend(t, first);
-    delete t.doneAt;
-    delete t.canceledAt;
+    if (to) moveTo(t, to, now);
+    else if (!t.doneAt && !t.canceledAt) t.shelved = true;
   });
   // Its agents, made while it waited, go with it: each on a branch of its own off its worktree, as its + makes them now.
   await makingAgents(async () => {
@@ -309,7 +315,7 @@ export const threadHandlers = {
     const { creator, deviceId } = await origin();
     return { ...(creator && { creator }), ...(deviceId && { deviceId }) };
   },
-  startThread: start,
+  startThread: (threadId) => start(threadId),
   // A task's +, any task's: a plain chat beside its own, with the latest settings, on a branch of its own (the page shows it at once).
   // Agents link to the task's worktree or, if it has none, to its chat ID.
   createAgent: async (task, given) => {
@@ -328,12 +334,10 @@ export const threadHandlers = {
     await saving;
     return { state: await loadState(), threadId: id };
   },
+  // Written to, a task stays where its Status put it: only the user moves one (the user's call, Dec 18).
   sendMessage: async (...args) => {
     const prepared = await prepare(args);
-    const { threadId } = prepared;
     const { withFiles } = await send(prepared);
-    // Written to, its task's not done any more: after, so nothing it sends waits on it.
-    void written(threadId).then(stateChanged, () => {});
     track("message_sent", { mode: "chat", kind: "message", with_files: withFiles });
     return loadState();
   },
@@ -343,12 +347,10 @@ export const threadHandlers = {
     const prepared = await prepare(args);
     const { threadId, text, files, id } = prepared;
     if (await steered(threadId, text, files, { id, ...(prepared.sender && { sender: prepared.sender }) })) {
-      void written(threadId).then(stateChanged, () => {});
       track("message_sent", { mode: "chat", kind: "message", with_files: files.length > 0 });
       return loadState();
     }
     const { message: sent, items, mode, withFiles } = await send(prepared);
-    void written(threadId).then(stateChanged, () => {});
     // Its reply asked for first: the page has it going as it has the message (chat.ts's waiting reply).
     await specSent(threadId, sent);
     const spec = mode === "spec";
@@ -368,10 +370,10 @@ export const threadHandlers = {
   },
   setThreadVisibility: (threadId, visibility) => change(threadId, (thread) => void (thread.visibility = visibility)),
   setPriority: (threadId, priority) => change(threadId, (thread) => (priority ? void (thread.priority = priority) : delete thread.priority)),
-  // Its Status, any to any: one not started moved to In progress is started besides, as Run starts it.
+  // Its Status, any to any: one not started moved to In progress is started besides, as a message sent to it starts it.
   setStatus: async (threadId, status) => {
     const { unassigned } = await store.need(threadId);
-    if (status === "in_progress" && unassigned) return start(threadId);
+    if (status === "in_progress" && unassigned) return start(threadId, status);
     return change(threadId, (thread) => moveTo(thread, status, Date.now()));
   },
   setSeen: (threadId) => change(threadId, (thread) => void (thread.seenAt = Date.now())),
@@ -485,12 +487,19 @@ export const threadHandlers = {
     });
   },
   // One that runs here, whatever it's asked to run as: the cloud's off for now.
-  addRepoReviewer: ({ projectId, name, instructions }) => {
+  addRepoReviewer: async ({ projectId, name, instructions, model, effort, fast }) => {
     if (!instructions.trim()) throw new Error("A review bot needs a project and what it checks.");
-    return stated(repoReviewers.add({ projectId, name, instructions: instructions.trim() }));
+    // The box's model it was made with, and that model's effort and fast mode, its reviews' (none: its session's).
+    const settings = model ? { model, ...(effort && { effort }), ...(fast && { fast: true as const }) } : {};
+    const [bot] = await repoReviewers.add({ projectId, name, instructions: instructions.trim(), ...settings });
+    // No name given: its first line's till the model names it, as a session's is (the user's call, Dec 18), unless it's
+    // renamed meanwhile.
+    if (bot && !name.trim()) void nameBotByModel(bot.id, bot.name, bot.instructions);
+    return loadState();
   },
   setRepoReviewerInstructions: (id, instructions) => stated(repoReviewers.setInstructions(id, instructions.trim())),
   deleteRepoReviewer: (id) => stated(repoReviewers.remove(id)),
   renameRepoReviewer: (id, name) => stated(repoReviewers.rename(id, name)),
   setRepoReviewerPriority: (id, priority) => stated(repoReviewers.setPriority(id, priority)),
+  setRepoReviewerSettings: (id, settings) => stated(repoReviewers.setSettings(id, settings)),
 } satisfies Partial<Handlers>;

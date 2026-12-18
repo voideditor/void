@@ -1,5 +1,6 @@
 import type { RepoReviewer } from "../shared/types";
 import { NameInput } from "./NameInput";
+import { NameIn } from "./ui/NameIn";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { botPriorityMenu } from "./priorityMenu";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
@@ -80,7 +81,7 @@ function BotRow({ bot, color, place, me, menu, renaming, onRenamed, onOpen }: { 
         <BotIcon color={color} />
       </span>
       <span className="task-title">
-        {renaming ? <NameInput className="row-input" label="Name" value={bot.name} onDone={onRenamed} /> : <span className="label">Bot: {bot.name}</span>}
+        {renaming ? <NameInput className="row-input" label="Name" value={bot.name} onDone={onRenamed} /> : <NameIn id={bot.id} className="label" text={bot.name} />}
         {place && <span className="task-place">{place}</span>}
       </span>
       <span className="task-priority">

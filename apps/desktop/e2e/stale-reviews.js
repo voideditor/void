@@ -351,7 +351,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await shot("canceled-run-dark");
   // One canceled before it began (the draft's third reviewer's): back to the list, and opened; looked at once its chat's read
   // (nothing loading).
-  await page.locator('.side-body .running-item .sub-bar > .crumb').click();
+  await page.locator('.side-body .running-item .sub-bar > .crumb:not(.bot-crumb)').click();
   await canceledCard("Draft the notes", third?.reviewer ?? "").click();
   await page.locator(".side-body .running-item .run-view").waitFor({ timeout: 5000 });
   await page.locator(".side-body .run-view .page-loading").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});

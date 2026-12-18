@@ -1,4 +1,3 @@
-import { moveTo } from "../shared/kanban";
 import { isAside, type Thread, type Worktree } from "../shared/types";
 import { exec } from "./children";
 import { store } from "./data";
@@ -8,9 +7,10 @@ import { liveProject, shownWorktrees } from "./state";
 import { defaultBranchOf, worktreeChanged } from "./status";
 
 /**
- * A task's life once it's started: when its agents last finished (its row's blue dot, till it's seen); written to again,
- * not done any more; and written to again once its pull request merged, going on on a new branch off the default branch's
- * newest, so its next pull request has only what's new (its earlier branches kept, Worktree.past, for its earlier pull
+ * A task's life once it's started: when its agents last finished (its row's blue dot, till it's seen); written to, nowhere
+ * else on its board (where its Status put it, the user's alone: the user's call, Dec 18, running agents "shouldnt
+ * automatically bring them anywhere"); and written to again once its pull request merged, going on on a new branch off the
+ * default branch's newest, so its next pull request has only what's new (its earlier branches kept, Worktree.past, for its earlier pull
  * requests). GitHub takes no more commits on a merged pull request, and a squash-merged branch would bring its old
  * changes into the next one.
  */
@@ -18,12 +18,6 @@ import { defaultBranchOf, worktreeChanged } from "./status";
 /** An agent's reply ended. */
 export function finished(threadId: string): Promise<void> {
   return store.update(threadId, (t) => void (t.finishedAt = Date.now())).catch(() => {});
-}
-
-/** Writing to a task reopens it. Side chats and background agents leave its status alone. */
-export async function written(threadId: string): Promise<void> {
-  const thread = await store.need(threadId);
-  if (!isAside(thread)) await reopen(thread);
 }
 
 /**
@@ -59,12 +53,6 @@ async function taskChats(thread: Thread): Promise<Thread[]> {
   }
   const task = layout.branches[thread.worktreePath] ?? thread.worktreePath;
   return threads.filter((t) => t.worktreePath !== null && (t.worktreePath === task || layout.branches[t.worktreePath] === task));
-}
-
-async function reopen(thread: Thread): Promise<void> {
-  for (const chat of await taskChats(thread)) {
-    if (chat.doneAt || chat.canceledAt) await store.update(chat.id, (t) => moveTo(t, "in_progress", Date.now()));
-  }
 }
 
 /** Its task's worktree, on a branch of its own whose newest pull request merged, and what going on from it takes. */

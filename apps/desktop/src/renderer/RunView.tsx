@@ -14,11 +14,12 @@ type OpenFile = (file: string, line: number | null) => void;
 
 /**
  * A run's page in the side column's Background tab (docs/design.md, A run): a background agent's or a review's, only to read, as a
- * chat with no input box: its line (how it stands, Stop while it goes), then what it did, kept at its bottom as it grows;
- * quiet (Page loading) till it's read. A background command's is its terminal instead (WorkView).
+ * chat with no input box: its line (how it stands, Stop while it goes), then what it did, kept at its bottom as it grows (a
+ * review's, `fromTop`, at its top: read from its start); quiet (Page loading) till it's read. A background command's is its
+ * terminal instead (WorkView).
  */
-export function RunView({ head, cwd, onOpenFile, loading, children }: { head?: ReactNode; cwd: string | null; onOpenFile: OpenFile; loading: boolean; children: ReactNode }) {
-  const scroll = useChatScroll(!loading);
+export function RunView({ head, cwd, onOpenFile, loading, fromTop = false, children }: { head?: ReactNode; cwd: string | null; onOpenFile: OpenFile; loading: boolean; fromTop?: boolean; children: ReactNode }) {
+  const scroll = useChatScroll(!loading, false, fromTop);
   return (
     <div className="thread run-view">
       <ChatPane scroll={scroll} worktree={cwd} onOpenFile={onOpenFile}>

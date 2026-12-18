@@ -8,6 +8,7 @@ import { git } from "./git";
 import { askBots, pendingReview } from "./prReviews";
 import * as repoReviewers from "./repoReviewers";
 import * as reviewRuns from "./reviewRuns";
+import { stateChanged } from "./state";
 
 /**
  * The Main agent's run_reviewers asks. Keep the exact PR reviewer IDs and commits queued for each request so a
@@ -21,6 +22,20 @@ type Target = { id: string; name: string; sha: string };
 type Ask = { id: string; projectId: string; manager: string; targets: Target[]; at: number };
 type Verdict = { name: string; review: Review; commit?: string };
 const file = dataFile<Ask[]>("review-asks.json", () => []);
+
+/**
+ * A review bot's instructions, by its name, written by a Main agent (set_reviewer_instructions: a session its bot page's
+ * Create with session started, the user having agreed to them), its page showing them at once.
+ */
+export async function writeInstructions(projectId: string, name: string, instructions: string) {
+  const text = instructions.trim();
+  if (!text) throw new Error("Give its instructions in full.");
+  const bot = (await repoReviewers.localOf(projectId)).find((b) => b.name.toLowerCase() === name.trim().toLowerCase());
+  if (!bot) throw new Error(`This project has no review bot named ${name}: use a name from list_reviewers.`);
+  await repoReviewers.setInstructions(bot.id, text);
+  stateChanged();
+  return { saved: bot.name, note: "Saved: its page shows them, and its reviews follow them from now on." };
+}
 
 export async function listed({ task, projectId }: TaskLead) {
   const [bots, runs, head] = await Promise.all([repoReviewers.localOf(projectId), reviewRuns.list(), git(task, "rev-parse", "HEAD").then((out) => out.trim(), () => "")]);

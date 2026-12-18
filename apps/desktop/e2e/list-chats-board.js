@@ -1,4 +1,4 @@
-// list_chats reports each task's board group. Saved unstarted tasks appear in In progress and remain searchable by
+// list_chats reports each task's board group. Saved unstarted tasks appear in the Backlog and remain searchable by
 // unassigned status. Removed projects are excluded unless archived chats are requested and then marked as removed.
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world, with a removed project named as a live one.
 // Usage: node e2e/list-chats-board.js
@@ -56,22 +56,22 @@ const saved = (id) => JSON.parse(fs.readFileSync(path.join(world.DATA, "threads"
   // By title: the world's tasks were all last active at once, so their order (most recently active first) is a tie.
   const rows = (out) => (out?.chats ?? []).map((c) => ({ title: c.title, project: c.project, status: c.status, board: c.board, ...(c.archived && { archived: true }) })).sort((a, b) => a.title.localeCompare(b.title));
 
-  // Saved unstarted tasks share the In progress group with active tasks.
+  // Saved unstarted tasks are in the Backlog (not started).
   let out = await list({ status: ["unassigned"], kind: ["task"] });
   check(
     JSON.stringify(rows(out)) ===
       JSON.stringify([
-        { title: "Add a receipt page", project: "shop", status: "unassigned", board: "In progress" },
-        { title: "Write the docs", project: "shop", status: "unassigned", board: "In progress" },
+        { title: "Add a receipt page", project: "shop", status: "unassigned", board: "Backlog" },
+        { title: "Write the docs", project: "shop", status: "unassigned", board: "Backlog" },
       ]),
-    "saved unstarted tasks appear in In progress and exclude the removed project",
+    "saved unstarted tasks appear in the Backlog and exclude the removed project",
     rows(out),
   );
 
   // ---- with the archived: a removed project's too, said so
   out = await list({ status: ["unassigned"], kind: ["task"], include_archived: true });
   const old = rows(out).find((r) => r.title === "An idea from the old shop");
-  check(JSON.stringify(old) === JSON.stringify({ title: "An idea from the old shop", project: "shop (removed)", status: "unassigned", board: "In progress", archived: true }), "including archived chats identifies the removed project and its unstarted task", rows(out));
+  check(JSON.stringify(old) === JSON.stringify({ title: "An idea from the old shop", project: "shop (removed)", status: "unassigned", board: "Backlog", archived: true }), "including archived chats identifies the removed project and its unstarted task", rows(out));
 
   // ---- every task its group: Done, In progress
   out = await list({ kind: ["task"], title: "Set up the repo" });

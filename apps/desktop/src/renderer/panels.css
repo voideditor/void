@@ -653,6 +653,27 @@
   margin-left: auto;
 }
 
+/*
+ * A bot's Runs, no longer than they need be (the user's call, Dec 18: "when u get to runs its a bit too long"): a column 560
+ * wide at most, in the page's middle (the user's call, Dec 18: "runs page seems to not be centering the stuff").
+ */
+.bot-page .running-page > .messages-inner {
+  max-width: 560px;
+}
+
+/* Which commit (a review's), at its right before when, lined up row to row, as a commit list's ids are. */
+.running-row > .running-meta {
+  flex: none;
+  margin-left: auto;
+}
+
+/* Its when after it in a column of its own, its words at its right, so every row's commit ends where the next one's does. */
+.running-row > .running-meta + .list-time {
+  min-width: 52px;
+  margin-left: 4px;
+  text-align: right;
+}
+
 /* Its Stop: at its right, as far in as from its top and bottom (36: 5, its line's 1 and 4). */
 .running-row > .running-stop {
   margin-right: -4px;
@@ -664,9 +685,16 @@
 }
 
 /*
- * A review's verdict, at the end of its chat (ReviewRunView's Verdict): outlined, --radius-md, 10 by 12 in; its head its
- * verdict's magnifier, Verdict (--muted) and how it came out (500, in its color: Passed --added, Failed --removed,
- * Canceled --muted); under it, what it found, a fail's all of it.
+ * A status, wherever it shows (the user's call, Dec 18: "the ordering ... is weird and inconsistent ... find best way"):
+ * its icon in its color, then its words right after it in the text's own (a bot's Runs: Passed, Failed; a Verdict's head),
+ * never split by anything else. Colored words in a list of many shout (only the icon needs the color, as status systems
+ * have it: Carbon, Dynatrace, SAP); what it found follows, as any detail.
+ */
+
+/*
+ * A review's verdict, at the end of its chat (ReviewRunView's Verdict): outlined, --radius-md, 10 by 12 in; its head
+ * "Verdict:" (--muted), then how it came out, its magnifier (its color) and word (500, the text's own color) together, 8
+ * apart as a row's are (a status's icon and words one thing, as everywhere); under it, what it found, a fail's all of it.
  */
 .review-verdict {
   display: flex;
@@ -688,19 +716,10 @@
 }
 
 .review-verdict-outcome {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-weight: var(--weight-medium);
-}
-
-.review-verdict[data-verdict="passed"] .review-verdict-outcome {
-  color: var(--added);
-}
-
-.review-verdict[data-verdict="failed"] .review-verdict-outcome {
-  color: var(--removed);
-}
-
-.review-verdict[data-verdict="canceled"] .review-verdict-outcome {
-  color: var(--muted);
 }
 
 .review-verdict-said {
@@ -775,8 +794,8 @@
 /*
  * What it checks (Instructions), as Linear's issue description is (the user's call, Dec 17: "just editor with plaintext
  * editing no bg ... with margin"): its words on the page itself, no box, no background, no outline, typed in at once,
- * filling its tab in a column 720 wide at most in its middle, 32 under the tab bar and 24 in from its sides at least,
- * --text-lg on --leading-lg as a page's words are; under it, what it does.
+ * filling its tab in a column 720 wide at most in its middle, its suggestions' room over them, 24 under the tab bar, and 24
+ * in from its sides at least, --text-lg on --leading-lg as a page's words are; under it, what it does.
  */
 .bot-instructions {
   display: flex;
@@ -784,13 +803,17 @@
   flex-direction: column;
   gap: 12px;
   min-height: 0;
-  padding: 32px 24px 16px;
-  /* Pressed anywhere in it, its words typed in, at their end (BotPage): the text cursor over all of it. */
+  padding: 24px 24px 16px;
+  /* Pressed anywhere in it, its words typed in, at their end (BotPage): the text cursor over all of it, its buttons aside. */
   cursor: text;
 }
 
+.bot-instructions button {
+  cursor: default;
+}
+
 .bot-instructions-box,
-.bot-instructions-note {
+.bot-instructions-foot {
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
@@ -810,13 +833,161 @@
   user-select: text;
 }
 
-/* Its robot and words, --muted, their left at the words'. */
+/*
+ * Under the box, centered (the user's call, Dec 17: "should be centered horizontally"): its model's picker (BotModel), a row
+ * of its own right above what it does (the user's call, Dec 18: "one row right above 'runs when session finishes'"), 4 over
+ * it; then its robot and words, --muted.
+ */
+.bot-instructions-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
 .bot-instructions-note {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   color: var(--muted);
   font-size: var(--text-sm);
+}
+
+/*
+ * Its suggestions (BotSuggestions), right over its words, in their column (the user's calls, Dec 18: "immediately above
+ * where the text starts", "create with ai, examples should be text too"): text buttons (.button.ghost.small), 4 apart, the
+ * first one's icon where the words start (the row hung its padding and border past the column's edge: what lines up is
+ * what's seen), 24 under the tab bar and their boxes right on the words', so the words' first letters are about 14 under
+ * theirs and theirs about 31 under the tab bar: nearer the words than anything else, so they read as the words' own, as
+ * Notion's Add icon and Add cover read as a title's (Refactoring UI: more space around a group than within it).
+ *
+ * Shown while the instructions are active (typed in: a press anywhere on them puts the caret there; or one of these has the
+ * focus), while they're pointed at themselves, or while their dialog's open; faded out otherwise, the words below pointed at
+ * included (the user's calls, Dec 18: "transition in on active not on hover", then "hover directly over them should show
+ * them ... keep shown if focused or hovered ... fade-out otherwise"). Faded out, they're still where they are, so pointing
+ * at them can bring them in (a press on one is never blind: they come in as it's pointed at); their room's kept either way
+ * so nothing moves.
+ *
+ * In, a button at a time (the user's calls, Dec 18: "each label to like have 3d looking effect and be placed down and
+ * rotated, one button, then slight delay not too too big then next ... the line fade-in sucks", then "no crazy tilt just
+ * use native performant stuff"): each starts a little low (8) and tipped back on its bottom edge (35°, in a perspective of
+ * 400), then rises and stands up into place as it fades in, 600ms, slowing as it lands; the second 90ms after the first.
+ * Out, both at once and quicker (200ms, an exit's), back the way they came. Only opacity and a transform, CSS
+ * transitions the compositor plays on its own: nothing's laid out or painted again as they play. At once with less motion
+ * asked for.
+ */
+.bot-suggestions {
+  display: flex;
+  gap: 4px;
+  /* As wide as they are, from the column's start. */
+  width: fit-content;
+  margin: 0 0 -12px max(0px, (100% - 720px) / 2);
+  translate: -9px 0;
+}
+
+.bot-suggestions > .button {
+  opacity: 0;
+  transform: perspective(400px) translateY(8px) rotateX(35deg);
+  transform-origin: 50% 100%;
+  transition:
+    opacity 160ms ease-in,
+    transform 200ms ease-in;
+}
+
+.bot-instructions:focus-within > .bot-suggestions > .button,
+.bot-suggestions:is(:hover, [data-open]) > .button {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 300ms ease-out,
+    transform 600ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+.bot-instructions:focus-within > .bot-suggestions > .button + .button,
+.bot-suggestions:is(:hover, [data-open]) > .button + .button {
+  transition-delay: 90ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bot-suggestions > .button,
+  .bot-instructions:focus-within > .bot-suggestions > .button,
+  .bot-suggestions:is(:hover, [data-open]) > .button {
+    transition: none;
+  }
+}
+
+/*
+ * See examples (BotExamples): a dialog as wide as a page's column of words (720), its names listed at its left (180, a
+ * menu's rows, 30 tall), the one picked in --selected as a menu's is; at its right, in a box of its own, that one's: what it
+ * checks in a line (--muted), then its instructions as typed; 280 tall, so picking another moves nothing.
+ */
+.alert.bot-examples {
+  width: min(720px, calc(100vw - 48px));
+}
+
+.bot-examples-body {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 12px;
+  height: 280px;
+}
+
+.bot-examples-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  outline: none;
+}
+
+.bot-example {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.bot-example:hover {
+  background: var(--hover);
+}
+
+.bot-example[aria-selected="true"] {
+  background: var(--selected);
+}
+
+/* The list focused (as it opens, from the keyboard): the one picked outlined too, so it's clear the keys move it. */
+.bot-examples-list:focus-visible > .bot-example[aria-selected="true"] {
+  outline: 1px solid var(--border);
+}
+
+.bot-examples-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 12px 14px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  user-select: text;
+}
+
+.bot-examples-says {
+  margin: 0;
+  color: var(--muted);
+}
+
+.bot-examples-text {
+  margin: 0;
+  color: var(--text);
+  line-height: var(--leading-md);
+  white-space: pre-wrap;
 }
 
 /* Under its title bar, beside a run's Transcript as a chat is beside its column: its tab bar, then its tab. */

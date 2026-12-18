@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { signInAgain } from "../../shared/settingsWords";
 import type { ModelOption } from "../../shared/types";
-import { NAMING } from "../agent";
+import { BOT_NAMING, NAMING } from "../agent";
 import { isImage, NO_IMAGE, type ToolResult } from "../agent/stream";
 import type { Prompt } from "../compaction";
 import type { ProviderModel } from "./connections";
@@ -16,7 +16,7 @@ import type { ProviderModel } from "./connections";
  */
 
 /** What it was sent. */
-type MockCall = { prompt: Prompt; tools?: { name: string }[]; providerOptions?: unknown; reasoning?: unknown; maxOutputTokens?: number | undefined };
+type MockCall = { prompt: Prompt; tools?: { name: string }[] | undefined; providerOptions?: unknown; reasoning?: unknown; maxOutputTokens?: number | undefined };
 /** Its answer: words, `delay` ms before they start and `gap` ms between them; or a tool's call (`delay` ms before it, 100 if none). */
 type Answer = { say: string; delay: number; gap: number } | { tool: string; input: string; delay?: number };
 
@@ -37,6 +37,8 @@ const COMMANDS = new Map<string, [number, (call: MockCall) => string]>([
   // The messages it was sent marked to be cached (caching.ts), each its role, place and how long it's kept, if not 5 minutes: "system 0 1h · user 3 1h".
   ["/cache", [50, ({ prompt }) => prompt.flatMap((m, i) => { const mark = m.providerOptions?.anthropic?.cacheControl; return mark ? [`${m.role} ${i}${kept(mark)}`] : []; }).join(" · ") || "none"]],
   ["/reasoning", [100, ({ reasoning }) => JSON.stringify(reasoning ?? null)]],
+  // The tools it was given, by name.
+  ["/tools", [50, ({ tools }) => (tools ?? []).map((t) => t.name).join(" ") || "none"]],
 ]);
 
 export async function mockModel(option: ModelOption): Promise<ProviderModel> {
@@ -107,9 +109,9 @@ function commandAnswer(option: ModelOption, { call, said, asked, compacted }: { 
   }
   if (asked.trim().startsWith("/overflow") && !compacted) throw new Error("prompt is too long: 213000 tokens > 200000 maximum");
   if (asked.startsWith("<conversation-checkpoint>")) return words(`**${option.label}** (mock) went on from the summary.`);
-  // Naming a task: what its line "AI title: …" says, a second on (as a model takes a moment: its first line shows a while,
-  // its page drawn, before the name's swapped in), else its first line.
-  if (call.prompt.some((m) => m.role === "system" && m.content === NAMING)) {
+  // Naming a task (or a review bot): what its line "AI title: …" says, a second on (as a model takes a moment: its first line
+  // shows a while, its page drawn, before the name's swapped in), else its first line.
+  if (call.prompt.some((m) => m.role === "system" && (m.content === NAMING || m.content === BOT_NAMING))) {
     const titled = /^AI title: (.+)$/m.exec(said)?.[1];
     return titled ? words(titled, 1000) : words(said.replace(/\n[\s\S]*/, ""));
   }

@@ -23,7 +23,7 @@ import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClick
 import { readSettings } from "./SettingsModal";
 import { seenBeside } from "./seen";
 import type { ShellActions } from "./shellActions";
-import { TaskMark, type Row as TaskRowData } from "./TaskRow";
+import { RowState, type Row as TaskRowData } from "./TaskRow";
 import { Tip } from "./Tip";
 
 type SidebarActions = Pick<ShellActions, "openKanban" | "removeProject" | "openSettings" | "openShare" | "openChatRequests" | "newTask" | "newTaskIn" | "askNewProject" | "nameProject" | "openPendingProject" | "openProjectSettings" | "openAll"> & BoardActions;
@@ -314,7 +314,12 @@ function menuIn(row: TaskRowData, board: () => void, context: MenuContext): Menu
  */
 function TaskItem(props: { row: TaskRowData; selected: boolean; menu: MenuEntry[] | null; renaming: boolean; onRenamed: (title: string | null) => void; onOpen: () => void; onRename: () => void }) {
   const { row, selected, menu, renaming, onRenamed, onOpen, onRename } = props;
-  const mark = <span className="row-mark"><TaskMark row={row} /></span>;
+  // Where its status goes, as its board row's (RowState).
+  const mark = (
+    <span className="row-mark">
+      <RowState row={row} />
+    </span>
+  );
   if (renaming) {
     return (
       <RenameRow end={<span className="row-end">{mark}</span>}>

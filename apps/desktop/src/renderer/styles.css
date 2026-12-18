@@ -338,9 +338,12 @@ svg {
   text-align: left;
 }
 
-/* In the sidebar, a row's icon in the place a project's letter takes (20 wide), so every name starts at one edge. */
+/*
+ * In the sidebar, a row's icon (New's +, Settings' gear) 3 in, its name 6 past its box (the user's call, Dec 17: "too much
+ * space between + and New"; it was a project's letter's 20 wide room, then 9): New's and Settings' names at one edge.
+ */
 .sidebar .row-main > svg {
-  margin: 0 3px;
+  margin: 0 -3px 0 3px;
 }
 
 .agent-icon {
@@ -359,6 +362,17 @@ svg {
 /* Doesn't grow, so the indicators follow the text; shrinks with an ellipsis before they do. */
 .label {
   min-width: 0;
+}
+
+/*
+ * A session's title in the sidebar: never an ellipsis (the user's call, Dec 17: "the session rows in the side never gets
+ * ellipses it just goes as far as it can"): as wide as its row, as many of its words as fit, the last of them fading out over
+ * its last 16 (the row's end, over it, fading in over its own).
+ */
+.project-tasks .row > .row-main > .label {
+  flex: 1;
+  text-overflow: clip;
+  mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
 }
 
 /*
@@ -463,12 +477,13 @@ svg {
 
 /*
  * A project's arrow, right after its name (Sidebar): its tasks under it while it points down. Its name's button as wide as
- * its name and 4 more, so the arrow's box (its hover) is 4 from its words, never touching them, its chevron 14 from them;
- * the room after it still the row's (`.row-fill`: clicked, the project's board; dragged, the project).
+ * its name, the arrow's box (16 wide, 24 tall to click, no background of its own) right after its words, its chevron about
+ * 6 from them (the user's call, Dec 17: "too much space between projectname and downarrow"); the room after it still the
+ * row's (`.row-fill`: clicked, the project's board; dragged, the project).
  */
 .row-main.fit {
   flex: 0 1 auto;
-  padding-right: 4px;
+  padding-right: 0;
 }
 
 .row-fill {
@@ -487,7 +502,7 @@ svg {
   display: grid;
   flex: none;
   place-items: center;
-  width: var(--control-sm);
+  width: 16px;
   height: var(--control-sm);
   border-radius: var(--radius-xs);
   color: var(--muted);
@@ -504,8 +519,8 @@ svg {
 /*
  * A project's sessions, opened out under it: the sidebar's rows, each title from the row's start as a project's name is
  * (nothing before it: the user's call, Dec 17, as Claude and ChatGPT list chats); See more and No sessions in --muted, where
- * a title starts. At a row's right end (`.row-end`) its status (`.row-mark`: its dot while In progress, else its group's
- * icon, 14) in a ⋯'s box (24, as far in from the row's end as a ⋯ is), and over it the ⋯, which takes its place while the
+ * a title starts. At a row's right end (`.row-end`) its status (`.row-mark`, RowState: its dot alone while In progress,
+ * else its group's icon, 14, Backlog's, Todo's and Repeats' with its dot over it) in a ⋯'s box (24, as far in from the row's end as a ⋯ is), and over it the ⋯, which takes its place while the
  * row's pointed at or its menu's open; a teammate's row, with no ⋯, keeps its status.
  */
 .row-mark {
@@ -537,6 +552,50 @@ svg {
   visibility: hidden;
 }
 
+/*
+ * A sidebar row's end (a project's ⋯, a session's status and ⋯) over its words, not beside them, so its name runs the row's
+ * whole width (the user's call, Dec 17: "... shouldnt take up space in left sidebar it should just overlay the stuff with a
+ * dropshadow to its left ... that way the text can run whole way through"): 4 from the row's end, as it was. While it shows
+ * something, the row's own color under it (the sidebar's, the row's tint over it: pointed at, --hover; picked, --selected),
+ * fading in over the 16 to its left, over the words there.
+ */
+.sidebar .row {
+  --row-tint: transparent;
+}
+
+.sidebar .row:where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) {
+  --row-tint: var(--hover);
+}
+
+.sidebar .row.selected {
+  --row-tint: var(--selected);
+}
+
+.sidebar .row > :is(.row-buttons, .row-end) {
+  position: absolute;
+  top: 50%;
+  right: calc((var(--row-bg) - var(--control-sm)) / 2);
+  margin-right: 0;
+  translate: 0 -50%;
+}
+
+.sidebar .row > :is(.row-buttons, .row-end:has(.row-mark > *)),
+.sidebar .row:where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) > .row-end:has(.row-buttons) {
+  background: linear-gradient(var(--row-tint), var(--row-tint)), var(--sidebar);
+}
+
+.sidebar .row > :is(.row-buttons, .row-end:has(.row-mark > *))::before,
+.sidebar .row:where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) > .row-end:has(.row-buttons)::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 100%;
+  bottom: 0;
+  width: 16px;
+  background: linear-gradient(to right, transparent, var(--row-tint)), linear-gradient(to right, transparent, var(--sidebar));
+  pointer-events: none;
+}
+
 .see-more .label {
   color: var(--muted);
 }
@@ -556,21 +615,6 @@ svg {
 .row-expand,
 .sidebar-head .icon-button {
   cursor: pointer;
-}
-
-/* Run, right after a title not started: there while its row's pointed at, no room kept for it else (its title's own). */
-.task-title > .task-run {
-  display: none;
-  flex: none;
-}
-
-.task-row:is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"])) .task-title > .task-run {
-  display: grid;
-}
-
-/* While a task's dragged, no Run shows: not on the rows it passes over, nor on the one held. */
-:is([data-dragging], .drag-stack) .task-row:hover .task-title > .task-run {
-  display: none;
 }
 
 .row-button {
@@ -922,6 +966,12 @@ svg {
   height: 6px;
   border-radius: var(--radius-full);
   background: currentColor;
+}
+
+/* A row's at work, asking or new to you: its dot over its group's icon (StateIcon's `activity`), as small as a ring's dot. */
+.state-icon > .activity-dot {
+  width: 6px;
+  height: 6px;
 }
 
 /* A row's dot (ActivityDot), Claude's size (--dot): asking you, --busy; done since you last looked, --unread; at work, the

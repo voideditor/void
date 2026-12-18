@@ -695,8 +695,9 @@
 }
 
 /*
- * A crumb that goes to another page (atop a bot's run's Transcript, Go to its task): its words, cut short, a pixel up as a
- * crumb's are, then `ArrowUpRight` (14, --muted) 4 after them, as a line that opens elsewhere ends.
+ * A crumb that goes to another page (atop a bot's run's Transcript, its breadcrumbs: Session: its task › Commit: its short id):
+ * its words, cut short (a commit's never), a pixel up as a crumb's are, then `ArrowUpRight` (14, --muted) 4 after them, a
+ * link's (the user's call, Dec 18).
  */
 .bar.sub-bar > .crumb.go-to {
   display: flex;
@@ -719,6 +720,30 @@
 .crumb.go-to > svg {
   flex: none;
   color: var(--muted);
+}
+
+.bar.sub-bar > .crumb.go-to-commit {
+  flex: none;
+}
+
+/*
+ * A review's bot atop its page in a task's Background tasks tab: its robot and name one crumb (clicked, its page), the robot
+ * where it was (not a pixel up: its words are) and 6 before its name, as Bot icon has it; the name cut short, the body's.
+ */
+.bar.sub-bar > .crumb.bot-crumb {
+  top: 0;
+  gap: 6px;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.crumb.bot-crumb > .bar-title {
+  min-width: 0;
+  overflow: hidden;
+  padding-left: 0;
+  font-weight: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* The title after it: cut short with an ellipsis, the project's name kept whole. A bot's, its robot before it, 6 apart (Bot icon). */

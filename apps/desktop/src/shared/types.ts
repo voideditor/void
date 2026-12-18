@@ -1,4 +1,5 @@
 import type { FileUIPart, UIMessage } from "ai";
+import type { WorkState } from "./kanban";
 import type { ReviewRun } from "./reviewRuns";
 import type { CloudState, RemoteTask, TeammateRequest } from "./teams";
 import type { WorkItem } from "./work";
@@ -332,12 +333,16 @@ export interface Thread {
   mode?: ChatMode;
   /** Saved by an older version before the task was started. No worktree or reply until the user starts it. */
   unassigned?: true;
-  /** When it was marked done (the Kanban's Done): only ever yours to mark; written to again, it's not done any more. */
-  doneAt?: number;
+  /** In the Kanban's Todo, not its Backlog: one not started, or one started and moved back (`shelved`), by its Status. */
+  todo?: true;
   /**
-   * When it was marked canceled (the Kanban's Canceled, Linear's: closed, not done): only ever yours to mark; written to
-   * again, it's in progress again, as a done one is.
+   * Started, and put in the Backlog (or Todo, `todo`) by its Status: its worktree, chats and work kept as they are, at work
+   * all the same; written to, it stays there: only its Status moves it (the user's call, Dec 18).
    */
+  shelved?: true;
+  /** When it was marked done (the Kanban's Done): only ever yours to mark (its Status); written to, it stays done. */
+  doneAt?: number;
+  /** When it was marked canceled (the Kanban's Canceled, Linear's: closed, not done): only ever yours to mark (its Status). */
   canceledAt?: number;
   /** When its agent last finished a reply: a task's newer than when it was last seen has its row's blue dot. */
   finishedAt?: number;
@@ -434,6 +439,8 @@ export interface Recurring extends Schedule {
   title: string;
   text: string;
   priority?: Priority;
+  /** Where its task starts on its board, made (the box's Status); In progress (Repeats) if not given. */
+  status?: WorkState;
   visibility: Visibility;
   /** When it's next asked (ms since the epoch). */
   nextAt: number;
@@ -478,8 +485,11 @@ export interface RepoReviewer {
   when?: "done" | "pr";
   /** Its priority, as a task's (its row's ⋯, on the board); none, none. */
   priority?: Priority;
-  /** The model its reviews reply with; none, its task's. */
+  /** The model its reviews reply with (picked on its page, or the box's it was made in); none (made before bots had their own), your default chat model. */
   model?: string;
+  /** That model's effort and fast mode for its reviews; none, the model's own. */
+  effort?: Effort;
+  fast?: true;
 }
 
 /** A PR reviewer's verdict (Thread.review, ReviewRun.review): canceled too, once a newer commit made it stale. */
@@ -594,6 +604,8 @@ export interface CreateThreadInput {
   /** Its name; else its message's first line. */
   title?: string;
   priority?: Priority;
+  /** Where it starts on its board (the box's Status, opened out): In progress if not given. */
+  status?: WorkState;
   /** The recurring task making it. */
   recurringId?: string;
 }

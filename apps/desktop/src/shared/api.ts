@@ -112,7 +112,7 @@ export interface Api {
   renameThread: (threadId: string, title: string) => Promise<AppState>;
   archiveThread: (threadId: string, archived: boolean) => Promise<AppState>;
   /** A PR reviewer from words alone (the board's task box): one that runs here, whatever `runs` asks (the cloud's off for now). */
-  addRepoReviewer: (reviewer: { projectId: string; name: string; instructions: string; runs: "local" | "pr" }) => Promise<AppState>;
+  addRepoReviewer: (reviewer: { projectId: string; name: string; instructions: string; runs: "local" | "pr"; model?: string; effort?: Effort; fast?: boolean }) => Promise<AppState>;
   /** What it checks, its page's Instructions (a document, markdown), changed as it's written. */
   setRepoReviewerInstructions: (id: string, instructions: string) => Promise<AppState>;
   /** Its reviews stay its tasks' (their Background tabs). */
@@ -121,6 +121,8 @@ export interface Api {
   renameRepoReviewer: (id: string, name: string) => Promise<AppState>;
   /** Its priority, as a task's is set (null, none). */
   setRepoReviewerPriority: (id: string, priority: Priority | null) => Promise<AppState>;
+  /** The model its reviews reply with, and that model's effort and fast mode (none given, the model's own): its page's picker. */
+  setRepoReviewerSettings: (id: string, settings: { model: string; effort?: Effort | undefined; fast?: boolean | undefined }) => Promise<AppState>;
   /** A PR reviewer's review's chat, by its run, only to read (its run's page). */
   reviewChat: (runId: string) => Promise<Message[]>;
   /** Whether a PR review is canceled once its branch has a newer commit than the one it reviews (Settings › Toggles): on at first. */
@@ -381,6 +383,8 @@ export interface Events {
   "cloud:team-limit": [limit: TeamLimit];
   /** A PR reviewer's run started or ended, or a bot changed. */
   "cloud:bots-changed": [];
+  /** The window's drag area was pressed (a bar's empty room: the press drags the window and never reaches the page). */
+  "window:drag-pressed": [];
 }
 
 /** What the preload script gives the page (`window.bridge`): calls by name (from which page), and events. */

@@ -43,10 +43,15 @@ interface Entry {
   /** Its kind's icon, named by its tooltip; none where the list says what it is (a bot's own Runs). */
   kind?: ReactNode;
   kindName?: string;
-  /** A review's bot's robot, before its name atop its page. */
+  /** A review's bot's robot, before its name atop its page; and the bot, whose page its name there opens. */
   bot?: ReactNode;
+  botId?: string;
   /** The group it's listed under where a list groups by its own (a bot's Runs: its task's). */
   group?: { id: string; label: string };
+  /** What its review found, after its verdict's word (a bot's Runs: a fail's what it found), as any detail is. */
+  result?: { verdict: string; text: string };
+  /** Which commit, at its right before when (a review's): a row's id, as a commit list has it, lined up row to row. */
+  meta?: string;
   stop?: () => void;
   /** What its page shows, read as its card's reached (pointed at, or by the keyboard): clicked, its page shows whole. */
   read?: () => Promise<unknown>;
@@ -86,13 +91,15 @@ export function runEntry(run: ReviewRun, bots: readonly RepoReviewer[]): Entry {
     ended: going ? null : run.at,
     // "Bot: " before its name, "Swarm: " before a swarm's (the user's call, Dec 17: "so i can even follow").
     title: `Bot: ${run.reviewer}`,
-    // The commit by its short id alone: its subject a second name by the bot's, read as a task's (the user's call, Dec 17).
-    detail: `Commit: ${run.commit.sha.slice(0, 7)}`,
+    // The commit by its short id alone (no subject: read as a task's, the user's call, Dec 17), at the row's right, before
+    // when, lined up row to row (a status's icon and words lead a row; an id's at its end: the user's call, Dec 18).
+    meta: `Commit: ${run.commit.sha.slice(0, 7)}`,
     state: reviewerIcon(run.review),
     kind: <BotIcon color={botColor(run.reviewerId, bots)} />,
     // Its robot's tooltip, "Bot" (the user's call, Dec 17: "it should say Bot not Reviewer").
     kindName: "Bot",
     bot: <BotIcon color={botColor(run.reviewerId, bots)} />,
+    botId: run.reviewerId,
     read: () => readRun(run),
   };
 }
@@ -131,6 +138,12 @@ function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen:
       <NameIn id={entry.key} className="label" text={entry.title} />
       {entry.preview && <code className="list-detail running-preview">{entry.preview}</code>}
       {entry.detail && <span className="list-detail">{entry.detail}</span>}
+      {entry.result && (
+        <span className="list-detail running-result" data-verdict={entry.result.verdict}>
+          {entry.result.text}
+        </span>
+      )}
+      {entry.meta && <span className="list-detail running-meta">{entry.meta}</span>}
       {entry.going ? <Stopwatch since={entry.since} className="list-time" /> : <span className="list-time">{ago(entry.ended ?? entry.since, true)}</span>}
       {stop && (
         <Tip label="Stop">
@@ -199,7 +212,7 @@ function groupsOf(listed: Entry[], by: GroupBy, folds: Folds, bots: boolean): Gr
   const ordered = (entries: Entry[]) => [...going(entries), ...ended(entries)];
   if (by === "kind") {
     const kinds = [
-      { id: "background", label: "Background", entries: listed.filter((e) => e.pick.kind !== "run") },
+      { id: "background", label: "Background tasks", entries: listed.filter((e) => e.pick.kind !== "run") },
       ...(bots ? [{ id: "bots", label: "Bots", entries: listed.filter((e) => e.pick.kind === "run") }] : []),
     ];
     return kinds.map((k) => ({ ...k, entries: ordered(k.entries), open: folds[k.id] ?? true }));
@@ -235,20 +248,31 @@ export function RunningList({ entries, by, bots = false, folds, picked, onFold, 
 }
 
 /**
- * One's page, as a task's is from its board: Background (its tab's icon, `Layers`, and its name: one button, which goes back
- * to the list) › what it is, then what it did (A run).
+ * One's page, as a task's is from its board: Background tasks (its tab's icon, `Layers`, and its name: one button, which goes back
+ * to the list) › what it is, then what it did (A run). A review's, its bot's robot and name a crumb too: clicked, the bot's page
+ * (`onOpenBot`; the user's call, Dec 18: "you should also be able to click on the bot ... bring you to the bot page").
  */
-function RunningItem({ pick, entry, cwd, onBack, onOpenFile }: { pick: Pick; entry: Entry | undefined; cwd: string | null; onBack: () => void; onOpenFile: OpenFile }) {
+function RunningItem({ pick, entry, cwd, onBack, onOpenBot, onOpenFile }: { pick: Pick; entry: Entry | undefined; cwd: string | null; onBack: () => void; onOpenBot?: ((botId: string) => void) | undefined; onOpenFile: OpenFile }) {
+  const botId = entry?.botId;
   return (
     <div className="running-item">
       <div className="bar sub-bar">
         <button type="button" className="crumb" onClick={onBack}>
           <Layers size={14} className="crumb-icon" aria-hidden />
-          Background
+          Background tasks
         </button>
         <ChevronRight size={14} className="crumb-sep" aria-hidden />
-        {entry?.bot}
-        <span className={clsx("bar-title", entry?.preview !== undefined && "running-command")}>{entry?.preview ?? entry?.title ?? ""}</span>
+        {botId && onOpenBot ? (
+          <button type="button" className="crumb bot-crumb" onClick={() => onOpenBot(botId)}>
+            {entry.bot}
+            <span className="bar-title">{entry.title}</span>
+          </button>
+        ) : (
+          <>
+            {entry?.bot}
+            <span className={clsx("bar-title", entry?.preview !== undefined && "running-command")}>{entry?.preview ?? entry?.title ?? ""}</span>
+          </>
+        )}
       </div>
       {pick.kind === "work" ? <WorkView key={pick.id} chat={pick.chat} id={pick.id} cwd={cwd} onOpenFile={onOpenFile} /> : <ReviewRunView key={pick.id} id={pick.id} cwd={cwd} onOpenFile={onOpenFile} />}
     </div>
@@ -260,7 +284,7 @@ function RunningItem({ pick, entry, cwd, onBack, onOpenFile }: { pick: Pick; ent
  * task's reviews (Bots), a row each, what goes first (with Stop); one clicked (`pick`), its page in the tab's place, Background
  * to the list as it was left (Kept: folded, scrolled).
  */
-export function RunningTab({ owner, runs, pick, cwd, onPick, onOpenFile }: { owner: string | null; runs: readonly ReviewRun[] | null; pick: RunningPick; cwd: string | null; onPick: (pick: RunningPick) => void; onOpenFile: OpenFile }) {
+export function RunningTab({ owner, runs, pick, cwd, onPick, onOpenBot, onOpenFile }: { owner: string | null; runs: readonly ReviewRun[] | null; pick: RunningPick; cwd: string | null; onPick: (pick: RunningPick) => void; onOpenBot: (botId: string) => void; onOpenFile: OpenFile }) {
   const state = useAppState();
   const entries = useMemo(() => (state ? entriesOf(state, owner, runs ?? []) : []), [state, owner, runs]);
   const [folds, setFolds] = useState<Folds>({});
@@ -270,7 +294,7 @@ export function RunningTab({ owner, runs, pick, cwd, onPick, onOpenFile }: { own
       ids={page ? ["list", page] : ["list"]}
       shown={page ?? "list"}
       view={(id) =>
-        id === "list" ? <RunningList by="kind" bots={runs !== null} entries={entries} folds={folds} onFold={setFolds} onPick={onPick} /> : pick && <RunningItem pick={pick} entry={entries.find((e) => e.key === id)} cwd={cwd} onBack={() => onPick(null)} onOpenFile={onOpenFile} />
+        id === "list" ? <RunningList by="kind" bots={runs !== null} entries={entries} folds={folds} onFold={setFolds} onPick={onPick} /> : pick && <RunningItem pick={pick} entry={entries.find((e) => e.key === id)} cwd={cwd} onBack={() => onPick(null)} onOpenBot={onOpenBot} onOpenFile={onOpenFile} />
       }
     />
   );

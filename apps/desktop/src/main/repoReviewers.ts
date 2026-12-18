@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { PRIORITIES, type Priority, type RepoReviewer } from "../shared/types";
+import { PRIORITIES, type Effort, type Priority, type RepoReviewer } from "../shared/types";
 import { deleteBot, setBotInstructions } from "./cloud";
 import { dataFile } from "./data";
 
@@ -30,12 +30,13 @@ const OLD_DEFAULTS: Pick<RepoReviewer, "name" | "instructions">[] = [
 export const list = (): Promise<RepoReviewer[]> => file.read();
 
 /**
- * Saved, named (else by its instructions' first line), as one that runs here: the cloud's off for now. Its instructions as
- * typed, its page's message (A bot).
+ * Saved, named (else by its instructions' first line, till the model names it: threads.ts), as one that runs here: the
+ * cloud's off for now. Its instructions as typed, its page's message (A bot). Those saved, as saved.
  */
-export async function add(...given: Pick<RepoReviewer, "projectId" | "name" | "instructions">[]): Promise<void> {
+export async function add(...given: Pick<RepoReviewer, "projectId" | "name" | "instructions" | "model" | "effort" | "fast">[]): Promise<RepoReviewer[]> {
   const added = given.map((r): RepoReviewer => ({ ...r, id: randomUUID(), name: r.name.trim() || (r.instructions.split("\n")[0] ?? "").slice(0, 60), runs: { kind: "local" } }));
   await file.change((all) => [...all, ...added]);
+  return added;
 }
 
 /** What it checks, changed on its page (A bot): its bot in the cloud's too, one it has. */
@@ -50,6 +51,33 @@ export async function setInstructions(id: string, instructions: string): Promise
 export async function rename(id: string, name: string): Promise<void> {
   const named = name.replace(/\s+/g, " ").trim();
   if (named) await file.change((all) => all.map((r) => (r.id === id ? { ...r, name: named } : r)));
+}
+
+/** Named by the model in place of `was`, its first line: unless it's been renamed since (or it's gone). Whether it was. */
+export async function renameIf(id: string, was: string, name: string): Promise<boolean> {
+  let named = false;
+  await file.change((all) =>
+    all.map((r) => {
+      if (r.id !== id || r.name !== was) return r;
+      named = true;
+      return { ...r, name };
+    }),
+  );
+  return named;
+}
+
+/**
+ * The model its reviews reply with, picked on its page (A bot), and that model's effort and fast mode: none given, the
+ * model's own (as a chat another starts has them, chatSettings.ts inheritedSettings).
+ */
+export async function setSettings(id: string, { model, effort, fast }: { model: string; effort?: Effort | undefined; fast?: boolean | undefined }): Promise<void> {
+  await file.change((all) =>
+    all.map((r) => {
+      if (r.id !== id) return r;
+      const { model: _model, effort: _effort, fast: _fast, ...rest } = r;
+      return { ...rest, model, ...(effort && { effort }), ...(fast && { fast: true as const }) };
+    }),
+  );
 }
 
 /** Its priority, as a task's (its row's ⋯ on the board): one of a task's, or none. */

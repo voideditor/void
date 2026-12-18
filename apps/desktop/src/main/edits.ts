@@ -9,8 +9,7 @@ import { noteTeamSend } from "./teamSync";
 import { store } from "./data";
 import { emit, type Handlers } from "./ipc";
 import { currentSender } from "./origin";
-import { loadState, stateChanged } from "./state";
-import { written } from "./taskLife";
+import { loadState } from "./state";
 
 /**
  * Editing the user's message (docs/design.md, Editing a message), in Chat view and Spec view alike: the chat rewound to before it
@@ -73,7 +72,6 @@ export const editHandlers: Pick<Handlers, "editChanged" | "editMessage" | "undoE
       saved.updatedAt = message.createdAt;
       noteTeamSend(saved, message);
     });
-    void written(threadId).then(stateChanged, () => {});
     replyTo(threadId);
     return loadState();
   },

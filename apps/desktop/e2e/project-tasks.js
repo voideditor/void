@@ -47,7 +47,7 @@ const thread = (title, extra = {}) => {
   const started = { messages: [{ id: `m-${id}`, role: "user", text: `[text 1] ${title}`, createdAt: at }, { id: `r-${id}`, role: "assistant", text: "Done.", createdAt: at + 1 }], finishedAt: at + 1, seenAt: at + 1 };
   fs.writeFileSync(path.join(DATA, "threads", `${id}.json`), JSON.stringify({ id, projectId: "p-demo", worktreePath: null, worktreeLabel: "", title, createdAt: at - n * 60_000, updatedAt: at - n * 60_000, readAt: at, mode: "legacy", ...started, ...extra }));
 };
-// Of 23 tasks in progress, the second has an unseen reply and Task 8 was saved before its first run.
+// Of 22 tasks in progress, the second has an unseen reply; Task 8, saved before its first run, is in the Backlog (after them).
 // Two completed tasks and one canceled task follow. Six archived tasks stay hidden.
 thread("Started one");
 thread("Started two", { finishedAt: at + 5, seenAt: at });
@@ -100,7 +100,7 @@ const launch = async () => {
     const arrowButton = row.querySelector(".row-expand");
     return {
       expanded: arrowButton.getAttribute("aria-expanded"),
-      // Its box 4 from the words, never touching them; its icon (10, very small) centered in it, 11 (the chevron's stroke ~14).
+      // Its box (16 wide) right after the words; its icon (10, very small) centered in it, 3 on (the chevron's stroke ~6).
       gap: Math.round(arrowButton.getBoundingClientRect().left - row.querySelector(".row-main > .label").getBoundingClientRect().right),
       icon: Math.round(arrowButton.querySelector("svg").getBoundingClientRect().left - row.querySelector(".row-main > .label").getBoundingClientRect().right),
       arrow: getComputedStyle(arrowButton).cursor,
@@ -109,8 +109,8 @@ const launch = async () => {
     };
   });
   check(
-    looks.expanded === "false" && Math.abs(looks.gap - 4) <= 1 && Math.abs(looks.icon - 11) <= 1,
-    "a project's arrow right after its name, its box 4 from its words (not touching them), closed",
+    looks.expanded === "false" && Math.abs(looks.gap) <= 1 && Math.abs(looks.icon - 3) <= 1,
+    "a project's arrow right after its name, its chevron about 6 from its words, closed",
     looks,
   );
   check(looks.arrow === "pointer" && looks.more === "pointer" && looks.plus === "pointer", "the pointing hand over a project's arrow and ⋯, and over Projects' +", looks);
@@ -120,7 +120,8 @@ const launch = async () => {
   await page.locator(".project-tasks").waitFor();
   const first = await listed();
   const turned = await arrow().evaluate((b) => getComputedStyle(b.querySelector("svg")).rotate);
-  const active = ["- Started one", "dot:new Started two", "- Started three", ...Array.from({ length: 20 }, (_, i) => `- Task ${i + 1}`)];
+  // In progress, then the Backlog (the sidebar's lists go in the board's order): Task 8, not started, its Backlog icon.
+  const active = ["- Started one", "dot:new Started two", "- Started three", ...Array.from({ length: 20 }, (_, i) => i + 1).filter((n) => n !== 8).map((n) => `- Task ${n}`), "backlog Task 8"];
   check(
     same(first, active.slice(0, 10)) && (await seeMore()) === 1 && turned === "90deg",
     "Opening the project turns the arrow down and shows ten tasks with one unread dot and See more",
@@ -176,7 +177,7 @@ const launch = async () => {
   );
   await page.locator(".project-tasks .see-more").click();
   const second = await listed();
-  check(same(second, active.slice(0, 20)) && (await seeMore()) === 1, "See more reveals the next ten tasks in order, including the saved unassigned task", second);
+  check(same(second, active.slice(0, 20)) && (await seeMore()) === 1, "See more reveals the next ten tasks in order", second);
   await page.locator(".project-tasks .see-more").click();
   const all = await listed();
   check(

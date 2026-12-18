@@ -224,14 +224,14 @@ const byId = (id) => saved().find((t) => t.id === id);
       // Its tasks 12 under its title bar, no line between.
       under: Math.round(box(".kanban-tasks").top - box(".board-bar").bottom),
       line: getComputedStyle(document.querySelector(".kanban .board-bar")).borderBottomColor,
-      // Its ⋯ as far in from the title bar's right as its words are from its left (16: the user's call, Dec 17).
+      // Its ⋯ as far in from the title bar's right as its left (6: the user's call, Dec 17, the lesser of the two).
       right: Math.round(box(".kanban .board-bar").right - box(".board-more").right),
       titleBar: Math.round(box(".kanban .board-bar").height),
       windowButtons: Math.round(box(".kanban .board-title").top + box(".kanban .board-title").height / 2),
     };
   });
   check(
-    placed.seen.length === 0 && placed.inTitleBar === 2 && placed.under === 12 && placed.line === "rgba(0, 0, 0, 0)" && placed.right === 16,
+    placed.seen.length === 0 && placed.inTitleBar === 2 && placed.under === 12 && placed.line === "rgba(0, 0, 0, 0)" && placed.right === 6,
     "4. Its filter (who made them; none of who sees them) and the project's ⋯ at its title bar's right, in it, no line under it, its tasks 12 under",
     placed,
   );
@@ -255,7 +255,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   });
   check(gutter.short && gutter.overflow && same(gutter.before, gutter.during) && same(gutter.before, gutter.after), "The board's rows stay aligned when its scrollbar appears and disappears", gutter);
   // The window's buttons are 13 down, 14 tall: their middle 20 down.
-  check(placed.titleBar === 41 && Math.abs(placed.windowButtons - 20) <= 2, "38. The title bar not as tall: 40 over its line (it was 52, then 44), its name level with the window's buttons", placed);
+  check(placed.titleBar === 42 && Math.abs(placed.windowButtons - 21) <= 1, "38. The title bar not as tall: 40 over its line, and a pixel at its top under the window's edge (it was 52, then 44), its name level with the window's buttons", placed);
   await page.locator(".board-more").click();
   check(same(await menu(), ["Project settings", "Just me"]), "5. Incognito is named Just me (nothing's deleted, nothing's kept from training)", await menu());
   const plain = { page: (await style(".kanban", "backgroundColor")).backgroundColor, sidebar: (await style(".sidebar", "backgroundColor")).backgroundColor };

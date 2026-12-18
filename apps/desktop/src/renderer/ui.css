@@ -257,6 +257,7 @@
 .setting input::placeholder,
 .secret-input::placeholder,
 .pr-comment-editor textarea::placeholder,
+.bot-instructions-box::placeholder,
 .pr-choose-input::placeholder {
   color: var(--faint);
 }
@@ -497,11 +498,23 @@
   font-weight: var(--weight-medium);
 }
 
-/* A page's own bar (a task's, a chat's, a board's): taller than a pane's, as far in at its right as at its left (the user's
-   call, Dec 17: no more room at one side than the other). */
+/* A page's breadcrumbs (its crumbs, its title, a board's name; a pane's page's): the body's words, no bolder nor bigger
+   (the user's call, Dec 17: "just be the default text size"). */
+.bar:is(.page-title, .sub-bar) > .bar-title {
+  font-weight: normal;
+}
+
+/*
+ * A page's own bar (a task's, a chat's, a board's): taller than a pane's, 6 in at its left as at its right (the user's
+ * calls, Dec 17: no more room at one side than the other, the lesser of the two). A pixel taller than its 40, that pixel at
+ * its top: macOS draws the window's edge over the bar's top, a line about a pixel thick, so centered on the bar what's in it
+ * looked high (the user's closeup, Dec 17: 23 over the crumb's box, 27 under it, at four times); its room starting under
+ * that edge, what's in it shows as far from it as from its own line, every box on a whole pixel (a menu from its ⋯ too).
+ * The window's buttons a pixel down with it (main.ts), level with its name.
+ */
 .bar.page-title {
-  height: calc(var(--title-bar) + 1px);
-  padding: 0 16px;
+  height: calc(var(--title-bar) + 2px);
+  padding: 1px 6px 0;
 }
 
 /* Back, at the very left of a pane's page's own bar (one of Background's, .sub-bar): 2 in from it. A page's title bar has its Back's arrow in its first crumb. */
@@ -566,7 +579,6 @@
   margin-left: -2px;
   padding: 3px 6px;
   border-radius: var(--radius-sm);
-  font-weight: var(--weight-medium);
   cursor: pointer;
 }
 

@@ -335,7 +335,12 @@ at, as it's clicked: a box hugging its words (28 tall, 7 beside them), the room 
 border, the background inside it only), in the bar's middle, its words where they'd be with none (the user's calls, Dec 17:
 generous, then a touch less, then hugging tighter). The bar's words (its crumbs', its title's, its facts') sit on its
 middle, the room over them the room under them to its line, not a pixel up as words beside icons elsewhere are (the user's
-call, Dec 17: "the whole row has a few pixels of space below it"), and the bar is 16 in at its right as at its left; then a chevron (`ChevronRight`, 14, `--faint`), then its title, cut short with an ellipsis before
+call, Dec 17: "the whole row has a few pixels of space below it"), the bar a pixel taller than its 40 with that pixel at
+its top, under the window's edge (macOS draws a line about a pixel thick there), so what's in it shows as far from that
+edge as from its own line, every box on a whole pixel, the window's buttons a pixel down with it; the bar 6 in at its right
+as at its left (the lesser of the two: the user's call, Dec 17). Its breadcrumbs (its crumbs, its title, a board's name, a
+pane's page's crumbs too) are the body's words, `--text-md` at the regular weight, no bolder nor bigger (the user's call,
+Dec 17); then a chevron (`ChevronRight`, 14, `--faint`), then its title, cut short with an ellipsis before
 the project's name is. At the title bar's right, a task's facts, as its row on the board has them (`TaskFacts`): its
 priority (a pill, its icon and name; with none, "No priority" and its icon, as every priority's: its menu changes it, as its row's does) and who made it (a pill
 only to read: their Avatar and name), each pointed at as any pill is. No status there: it can't be changed. What ships its work is its Main agent's (Shipping), a step it proposes a card
@@ -1182,7 +1187,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   page too, opened again (As it was left: the last 4 bots' kept drawn): Instructions, picked as it first opens (after,
   the tab it was last on), what it checks: its words on the page itself, as Linear's issue description is (no box, no
   background, no outline; a column 720 wide at most in the tab's middle, 32 under the tab bar, 24 in from its sides at
-  least, `--text-lg` on `--leading-lg`), as typed, every line (a `# Instructions` line an earlier
+  least, `--text-lg` on `--leading-lg`), as typed, every line (empty, the box's own words for a Review bot as its placeholder, "Check each PR for…", --faint; a `# Instructions` line an earlier
   version put atop them not shown), typed in at once, nothing to click to edit, pressed anywhere in its tab typing in it at their end (the text
   cursor over all of it), and saved as they're typed (a rest of half a second, the box left, or the page: nothing asked,
   no Save), what's typed kept as typed while it's typed in (what's saved is trimmed: a line just begun never cut as it

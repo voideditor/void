@@ -188,7 +188,7 @@ function createWindow(): BrowserWindow {
     // A click while another app's in front acts at once, rather than only bringing the window forward.
     acceptFirstMouse: true,
     backgroundColor: windowBackground(),
-    ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 16, y: 13 } } : {}),
+    ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 16, y: 14 } } : {}),
     webPreferences: { preload: path.join(__dirname, "..", "preload", "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: !hidden },
   });
   win.webContents.setWindowOpenHandler(({ url }) => {

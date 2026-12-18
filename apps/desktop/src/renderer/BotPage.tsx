@@ -91,6 +91,9 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
   );
 }
 
+/** What its instructions say while they're empty: the box's own words for a Review bot (NewChat's HINT; the user's call, Dec 17). */
+const PLACEHOLDER = "Check each PR for…";
+
 /** How long typing rests before what's typed in its instructions is saved (as it is when the box is left). */
 const SAVE_AFTER = 500;
 
@@ -137,7 +140,7 @@ function Instructions({ bot }: { bot: RepoReviewer }) {
   };
   return (
     <div className="bot-instructions" onMouseDown={typeAtEnd}>
-      <textarea ref={box} className="bot-instructions-box" aria-label="Instructions" value={typed ?? asTyped(bot.instructions)} spellCheck={false} onChange={(e) => change(e.target.value)} onBlur={leave} />
+      <textarea ref={box} className="bot-instructions-box" aria-label="Instructions" placeholder={PLACEHOLDER} value={typed ?? asTyped(bot.instructions)} spellCheck={false} onChange={(e) => change(e.target.value)} onBlur={leave} />
       <p className="bot-instructions-note">
         <BotIcon color={undefined} size={14} />
         Runs when swarms finish. Checks changes based on your instructions.

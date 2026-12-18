@@ -727,7 +727,6 @@ svg {
   background: none;
   color: var(--text);
   font-size: var(--text-md);
-  font-weight: var(--weight-medium);
   field-sizing: content;
   user-select: text;
 }

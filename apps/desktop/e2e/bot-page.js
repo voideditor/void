@@ -224,6 +224,9 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     instructions,
   );
 
+  // Empty, it says what to write: the box's own words for a Review bot.
+  check((await page.locator(".bot-page .bot-instructions-box").getAttribute("placeholder")) === "Check each PR for…", "its Instructions, empty, say what to write: Check each PR for… (the box's words for a Review bot)");
+
   // ---- typed in at once (nothing to click to edit), saved as it's typed: a rest, then saved, the box keeping the focus; no Save
   const box = page.locator(".bot-page .bot-instructions-box");
   await box.click();

@@ -22,6 +22,21 @@ your `node_modules`, `.env` and build caches, in a fraction of the time and disk
 | [`apps/website`](apps/website) | Demo site (Vite, React, TypeScript) that replays measured benchmark runs as a race against `git worktree add`. |
 | [`apps/desktop`](apps/desktop) | Electron app (React renderer): a sidebar of projects, each with a folder (a git repository) or none, and their folders' worktrees; a worktree's chats are tabs over the chat, with the chats Claude Code, Codex, OpenCode, Cursor and Copilot had in it (to read). A chat started on "New worktree" creates one with `cow-worktree`. A chat in a project without a folder has no folder: no files, commands or terminal. No project is a project as any other, its own repository in the app's data folder; any task gets more agents from its +. The project picker suggests repos you've used with Claude Code, Codex or OpenCode. Chats reply through the Vercel AI SDK from any provider in [models.dev](https://models.dev)'s catalog, connected as OpenCode connects them: an API key, or for Amazon Bedrock an AWS profile (SSO included) or access keys, for Google Vertex AI Google Cloud credentials, for Azure the Azure CLI's Entra ID; keys in the environment, Ollama, LM Studio and vLLM running locally, and any OpenAI-compatible API work too. Secrets are encrypted with Electron `safeStorage`. The model works as an agent in the chat's worktree: it reads and edits files, runs shell commands and background tasks, uses the terminal (`node-pty` + xterm.js) and browser panels beside the chat, starts subagents, and reads your other chats. Commands and file changes ask first, unless Settings says not to. A Changes panel shows a worktree's uncommitted diff (`react-diff-view`). Projects and chats are saved as JSON in the OS app-data folder (`~/Library/Application Support/dispatch` on macOS). |
 
+## Dictation
+
+On Apple silicon Macs running macOS 26 or later, click the waveform beside Send or press **⌥V** or **⌃⇧D**
+to dictate a task, chat reply or spec item. The latest word appears in gray while the recognizer revises it.
+Click Send to stop and send immediately, including the gray word. Click the waveform again or press Enter to
+let dictation finish and keep the text for editing. Press Escape to restore the original text and selection.
+
+Void asks for microphone access on first use. macOS may need to download its speech model for your system language.
+Apple’s SpeechAnalyzer runs on your Mac. Void doesn’t store or upload the audio. Dictated text follows the same
+draft, sending and sharing rules as typed text. If access was denied, enable Void under System Settings › Privacy &
+Security › Microphone and reopen the app.
+
+Building the helper from source or packaging the Mac app requires the macOS 26 SDK or later.
+Run `node apps/desktop/e2e/dictation.js` after building for the simulated microphone checks.
+
 ## How a spec works
 
 <picture>

@@ -10,6 +10,7 @@
 //   in as they are: rebuilding it would compile it, for the other chip too.
 // - Linux: for the chip of the machine this runs on, node-pty compiled for it as it installed (it brings no Linux builds).
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 // Each chip's Claude Code and Codex, where electron-builder.yml takes the app's own from.
 import "./claude-code.mjs";
@@ -17,6 +18,7 @@ import "./codex.mjs";
 
 const platform = { darwin: "--mac", win32: "--win", linux: "--linux" }[process.platform];
 if (!platform) throw new Error(`Void isn't built for ${process.platform}.`);
+if (platform === "--mac" && !existsSync("dist/native/void-dictation")) throw new Error("Packaging Void for Mac requires the macOS 26 SDK or later for dictation.");
 
 // Unset, not empty: CI passes each secret it has, empty if none, and electron-builder takes an empty CSC_LINK for a file.
 const env = { ...process.env };

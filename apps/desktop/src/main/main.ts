@@ -19,6 +19,7 @@ import { exec, startReaper, stopChildren } from "./children";
 import { registerCloud } from "./cloud";
 import { memoryHandlers } from "./memories";
 import { openStore, store } from "./data";
+import { blockPageMicrophone, dictationHandlers, dictationWindow } from "./dictation";
 import { editorHandlers } from "./editors";
 import { createWorktree } from "./git";
 import { gitHubHandlers } from "./github";
@@ -83,6 +84,7 @@ app.on("open-url", (event, url) => {
 });
 if (hidden) quitWithParent();
 registerWidgetScheme();
+if (process.platform === "darwin") app.on("session-created", blockPageMicrophone);
 openStore();
 
 /**
@@ -150,6 +152,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...registerCloud({ replying: replyingThreads, liveReply, status: projectWorktreeStatus }),
     ...billingHandlers,
     ...memoryHandlers,
+    ...dictationHandlers,
     ...pluginHandlers(store.dir),
     ...terminalHandlers,
     ...(await browserHandlers(store.dir)),
@@ -230,7 +233,7 @@ function createWindow(): BrowserWindow {
     acceptFirstMouse: true,
     backgroundColor: windowBackground(),
     ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 16, y: 14 } } : {}),
-    webPreferences: { preload: path.join(__dirname, "..", "preload", "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: !hidden },
+    webPreferences: { preload: path.join(__dirname, "..", "preload", "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: !hidden, additionalArguments: dictationWindow.args() },
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
     openOutside(url);
@@ -245,6 +248,7 @@ function createWindow(): BrowserWindow {
     if (!event.isMainFrame && !event.url.startsWith(`${WIDGET_SCHEME}:`)) event.preventDefault();
   });
   handleShortcuts(win.webContents, false);
+  dictationWindow.watch(win);
   void win.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
   if (smokeTest) win.webContents.once("did-finish-load", () => void runSmokeTest(win));
   // Shown once the page says it's drawn (windowDrawn); should it not, a while after it's ready.

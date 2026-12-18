@@ -139,6 +139,7 @@ export function ThreadView({ thread: saved, mode, requests, onSend, onSendSpec, 
           <div className="thread-composer">
             <InputOrArchived restore={restore}>
               <Composer
+                draftId={thread.id}
                 {...draft.composer}
                 placeholder={spec ? "Add to spec" : "Reply"}
                 // Its stream here stopped stops it there too (chat.ts); with none here (closing, or going there alone), there.

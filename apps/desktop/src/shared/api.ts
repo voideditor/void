@@ -1,5 +1,6 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
 import type { SettingsChange } from "./chatSettings";
+import type { DictationUpdate } from "./dictation";
 import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, ChatRole, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, GitPermissions, GitScope, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, Skill, SkillId, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { WorkState } from "./kanban";
 import type { BillingTeam, TeamLimit } from "./teams";
@@ -13,6 +14,8 @@ type SendOptions = { id?: string | undefined; pastMerge?: boolean };
  * name (main/ipc.ts). A call that answers with the state gets only the threads the page doesn't have yet (`StateDelta`).
  */
 export interface Api {
+  startDictation: (id: string) => Promise<void>;
+  stopDictation: (id: string, cancel: boolean) => Promise<void>;
   getState: () => Promise<AppState>;
   suggestProjects: () => Promise<Suggestion[]>;
   /** A folder the user picks (the system's picker); null, none (canceled). */
@@ -331,6 +334,7 @@ export interface Api {
 
 /** What the main process tells the page unasked, by channel: each event's arguments. */
 export interface Events {
+  "dictation:update": [id: string, update: DictationUpdate];
   /** The state changed (a reply started or ended, say): fetch it again. */
   "state:changed": [];
   /** null once the reply's ended and been saved. */
@@ -375,6 +379,7 @@ export interface Events {
 /** What the preload script gives the page (`window.bridge`): calls by name (from which page), and events. */
 export interface Bridge {
   platform: string;
+  dictation: boolean;
   /** The home folder, shown as ~ in a path. */
   home: string;
   /** Where a file given to the page (dropped, say) is on disk; "" for one that isn't (made in the page, dragged from a page). */

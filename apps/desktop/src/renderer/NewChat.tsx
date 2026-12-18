@@ -205,6 +205,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
       <AgentChats target={target} onContinue={actions.attachAgentChat} />
       <div className="new-chat-box" ref={box.area}>
         <Composer
+          draftId={draftKey(target)}
           placeholder={HINT[making]}
           // ⌘→ with nothing in it: the page Back left, again.
           busy={busy}

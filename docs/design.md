@@ -668,6 +668,18 @@ at Low where its model has it, till another's picked in a side chat. A chat from
 saved) goes by the app's settings as they were the first time the app started with them (`AiSettings.before`) till one of
 its own is picked, then all of them are its own.
 
+### Dictation — `Dictation`, `.dictation`
+
+On Apple silicon with macOS 26 or later, the voice button (`AudioLines` 16, tooltip with ⌥V) sits left of Send.
+During dictation five rounded strokes in `--text` grow and shrink with microphone volume inside the same button.
+The waveform is 18 wide. The middle stroke grows from 4 to 16 at half level and 20 at peak, the others less.
+The strokes rise in 90 to 130ms and ease back down in 220 to 260ms, the center first.
+With reduced motion the waveform holds still.
+Clicking the waveform again (“Stop dictation”) or pressing Enter finishes recognition and keeps the draft for editing.
+Send stays in place and immediately sends the visible draft, including any tentative word.
+The draft stays in place. Its newest tentative word appears in `--muted` until the next word or a final reading.
+An empty box says what is happening. The pickers below stay unchanged. Escape restores the original draft and selection.
+
 ### Keys — `Keys`, `.keys`
 
 A shortcut, where a menu's item or a tooltip shows one: its keys in a row, centered on the words beside them; ⌘, ⇧, ⌥

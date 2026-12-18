@@ -10,7 +10,7 @@
   "main": "dist/main/main.js",
   "scripts": {
     "postinstall": "node scripts/fix-node-pty.mjs",
-    "build": "tsc -p tsconfig.json && tsc -p src/renderer && vite build",
+    "build": "tsc -p tsconfig.json && tsc -p src/renderer && vite build && node scripts/dictation.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p src/renderer",
     "lint": "oxlint src",
     "start": "pnpm run build && node scripts/dev-sign.mjs && electron .",

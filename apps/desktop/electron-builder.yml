@@ -27,6 +27,7 @@ directories:
   buildResources: build
 files:
   - dist/**/*
+  - "!dist/native/**"
   - package.json
   # The Agent SDK's Claude Code and npm's Codex CLI for every chip: each app gets its own chip's in its resources instead (below).
   - "!**/node_modules/@anthropic-ai/claude-agent-sdk-*/**"
@@ -47,12 +48,17 @@ extraResources:
     to: codex
 mac:
   category: public.app-category.developer-tools
+  extendInfo:
+    NSMicrophoneUsageDescription: "Void uses the microphone to turn speech into draft text on your Mac."
+  extraResources:
+    - from: dist/native/void-dictation
+      to: void-dictation
   # Signed as Void was: its entitlements (VS Code's, build/azure-pipelines/darwin), the app's, and its plugin helper's for every
   # helper (they're the others' and more) and every other program in it (Claude Code and Codex, in its resources), with the
   # hardened runtime notarizing needs.
   hardenedRuntime: true
-  # The universal app merges the Intel and Apple silicon ones; node-pty's own builds for each chip are in both, alike.
-  x64ArchFiles: "**/node_modules/node-pty/prebuilds/**"
+  # Both builds carry node-pty's prebuilds and the same Apple silicon helper, which only runs on supported Macs.
+  x64ArchFiles: "{**/node_modules/node-pty/prebuilds/**,**/void-dictation}"
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.inherit.plist
   target:

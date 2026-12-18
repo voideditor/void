@@ -1207,14 +1207,14 @@ svg {
 }
 
 /* With fewer options, Just me sits beside the description. */
-.new-chat .composer-box > :not(.composer-head, .composer-files, textarea, .composer-hint, .composer-props, .send) {
+.new-chat .composer-box > :not(.composer-head, .composer-files, textarea, .composer-hint, .composer-props, .composer-actions) {
   grid-row: 3;
   grid-column: 2;
   margin-left: 8px;
 }
 
 /* Send, down its last two rows: at its bottom right, with or without options. */
-.new-chat .composer-box > .send {
+.new-chat .composer-box > .composer-actions {
   grid-row: 3 / 5;
   grid-column: 3;
   margin-left: 8px;
@@ -1344,6 +1344,11 @@ svg {
 .composer-footer .pill-chevron,
 .composer-props .pill-chevron {
   display: none;
+}
+
+.composer-actions {
+  display: flex;
+  align-items: center;
 }
 
 .send {

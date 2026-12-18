@@ -2,6 +2,7 @@ import type { FileUIPart } from "ai";
 import clsx from "clsx";
 import { CircleArrowUp, LoaderCircle, Square } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
+import { useDictation } from "./Dictation";
 import { platform } from "./api";
 import { FileCards, useFileTarget } from "./FileCards";
 import { useErrorPopup } from "./ui/ErrorPopups";
@@ -26,6 +27,7 @@ function Hint({ text, empty }: { text: string; empty: boolean }) {
 }
 
 interface ComposerProps {
+  draftId: string;
   placeholder: string;
   text: string;
   onTextChange: (text: string) => void;
@@ -60,19 +62,8 @@ interface ComposerProps {
   trailing: ReactNode;
 }
 
-export function Composer(composer: ComposerProps) {
-  const { placeholder, text, onTextChange, onSubmit, onSubmitAlt = onSubmit, autoSubmit = false, autoFocus = true, busy, onStop, error, onClearError, files = [] } = composer;
-  const { onRemoveFile, onAttach, onError, head, props, beside, children, trailing } = composer;
-  useErrorPopup(error, "Couldn’t send");
-  const input = useRef<HTMLTextAreaElement>(null);
-  const box = useRef<HTMLDivElement>(null);
-  const dropping = useFileTarget(box, false, onAttach, onError);
-  const filled = text.trim().length > 0 || files.length > 0;
-  const ready = filled && !busy && !composer.saving;
-  const submit = async (send = onSubmit) => {
-    if (ready) await send(text.trim()).catch(() => {});
-  };
-  // Once: the ref stops StrictMode's second run sending it again.
+/** The ref keeps StrictMode's second run from sending a task twice. */
+function useAutoSubmit(autoSubmit: boolean, submit: () => Promise<void>) {
   const autoSubmitted = useRef(false);
   const autoSend = useEffectEvent(() => void submit());
   useEffect(() => {
@@ -80,6 +71,26 @@ export function Composer(composer: ComposerProps) {
     autoSubmitted.current = true;
     autoSend();
   }, [autoSubmit]);
+}
+
+export function Composer(composer: ComposerProps) {
+  const { text, onTextChange, onSubmit, onSubmitAlt, autoSubmit = false, autoFocus = true, busy, onStop, error, onClearError, files = [] } = composer;
+  const { onRemoveFile, onAttach, onError, head, props, beside, children, trailing } = composer;
+  useErrorPopup(error, "Couldn’t send");
+  const input = useRef<HTMLTextAreaElement>(null);
+  const voice = useDictation(input, composer);
+  const placeholder = voice.hint ?? composer.placeholder;
+  const box = useRef<HTMLDivElement>(null);
+  const dropping = useFileTarget(box, false, onAttach, onError);
+  const filled = text.trim().length > 0 || files.length > 0;
+  const readOnly = busy || voice.active;
+  const ready = filled && !busy && !composer.saving;
+  const submit = async (send = onSubmit) => {
+    if (!ready) return;
+    voice.stopForSend();
+    await send(text.trim()).catch(() => {});
+  };
+  useAutoSubmit(autoSubmit, submit);
   return (
     <form
       className="composer"
@@ -107,26 +118,31 @@ export function Composer(composer: ComposerProps) {
           value={text}
           placeholder={placeholder}
           autoFocus={autoFocus}
-          readOnly={busy}
+          readOnly={readOnly}
+          onBlur={voice.blur}
           onChange={(e) => {
             onTextChange(e.target.value);
             onClearError();
           }}
           onKeyDown={(e) => {
+            if (voice.keyDown(e)) return;
             const command = platform === "darwin" ? e.metaKey : e.ctrlKey;
             if (e.key === "Escape" && onStop) {
               e.preventDefault();
               onStop();
             } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              void submit(command ? onSubmitAlt : onSubmit);
+              if (!e.repeat) void submit(command ? onSubmitAlt : onSubmit);
             }
           }}
         />
         <Hint text={placeholder} empty={text === ""} />
         {props && <div className="composer-props">{props}</div>}
         {beside}
-        <SendButton ready={ready} busy={busy} onStop={filled ? undefined : onStop} />
+        <div className="composer-actions">
+          {voice.button}
+          <SendButton ready={ready} busy={busy} onStop={filled || voice.active ? undefined : onStop} />
+        </div>
       </div>
       <div className="composer-footer">
         <div className="composer-options">{children}</div>
@@ -149,7 +165,7 @@ function SendButton({ ready, busy, onStop }: { ready: boolean; busy: boolean; on
     );
   }
   return (
-    <button type="submit" className="send" disabled={!ready} aria-label="Send">
+    <button type="submit" className="send" disabled={!ready} aria-label="Send" onClick={(e) => e.detail > 1 && e.preventDefault()}>
       {busy ? <LoaderCircle size={16} className="spin" /> : <CircleArrowUp size={22} />}
     </button>
   );

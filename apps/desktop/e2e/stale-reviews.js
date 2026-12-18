@@ -313,14 +313,16 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   );
   const cut = listed.filter((r) => r.verdict === "canceled");
   check(
-    listed.length === runs().length && cut.length === 6 && cut.every((r) => r.said === "Canceled" && /Draft the notes|Polish the notes$/.test(r.commit ?? "")),
+    listed.length === runs().length && cut.length === 6 && cut.every((r) => r.said === "Canceled" && runs().some((run) => run.review.state === "canceled" && run.commit.sha.slice(0, 7) === r.commit)),
     "its Background tab, under Past: every run, the six canceled ones' verdict a slashed magnifier, “Canceled”",
     listed,
   );
   await shot("running-reviews");
   /** A canceled run's card: of the commit `subject`, by the reviewer `name`. */
+  // Its commit by its short id (a row shows no subject: the user's call, Dec 17), looked up by the commit's subject.
+  const shortOf = (subject) => runs().find((r) => r.commit.subject === subject)?.commit.sha.slice(0, 7) ?? subject;
   const canceledCard = (subject, name) =>
-    page.locator(pastCards, { has: page.locator('.reviewer-icon[data-verdict="canceled"]') }).filter({ hasText: subject }).filter({ has: page.locator(`.label:text-is("${name}")`) }).first();
+    page.locator(pastCards, { has: page.locator('.reviewer-icon[data-verdict="canceled"]') }).filter({ hasText: shortOf(subject) }).filter({ has: page.locator(`.label:text-is("${name}")`) }).first();
   // One stopped as it went (one of the first two at the polish), with its chat.
   await canceledCard("Polish the notes", (polishing || [])[0]?.reviewer ?? "").click();
   // Its page in the tab's place (A run), as pr-reviews.js opens one.

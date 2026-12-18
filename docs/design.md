@@ -783,13 +783,15 @@ background agents and 1 command running", which opens the side column's Backgrou
 The Background tab (`Layers`; one to a column, from the New tab or that line): what's run beside the column's chat, its own
 and its side chats' background agents and commands, and (the task's own chat's column) its task's reviews, in a column as a
 chat's, laid out as a board is (the user's call, Dec 17: "do it the same way that tasks work with the same collapsible
-styles"): grouped by kind ("group by bot vs bg"): Background (its chat's and its side chats' background agents and
-commands), then Bots (its task's reviews), each a group (`.kanban-group`) only while it has rows, what goes first in it
-(newest first), then what's ended (the latest to end first); its heading a row (`.kanban-heading`, 36 tall, all of it the
-button: its Caret, its name, how many (`.kanban-count`, `--faint`, no bubble), no icon ("just dropdown"); pointed at,
-`--hover` behind it), clicked, it folds or opens; both open at first, each as it was left (As it was left: a page opened
-and back again, another tab or task and back). A bot's Runs (A bot) are grouped by state instead: Running now (none in it,
-its heading alone, `.static`: no Caret, its room kept, nothing to open, its count saying 0, no line under it), then Past.
+styles"): grouped by kind ("group by bot vs bg"): Background tasks (its chat's and its side chats' background agents and
+commands), then, in a task's own chat's column, Bots (its task's reviews), each a group (`.kanban-group`), there with none
+in it too, what goes first in it (newest first), then what's ended (the latest to end first); its heading a row
+(`.kanban-heading`, 36 tall, all of it the button: its Caret, its name, how many (`.kanban-count`, `--faint`, no bubble), no
+icon ("just dropdown"); pointed at, `--hover` behind it), clicked, it folds or opens, none in it too (nothing shows either
+way: "even if its 0 items ... let u click/hover it"); both open at first, each as it was left (As it was left: a page
+opened and back again, another tab or task and back). A bot's robot only ever by a bot's name ("user should easily be able
+to tell if its a swarm vs a bot ... ideally ... organization tells you"): a Bots row is its bot's robot, its name, and the
+commit by its short id alone (its subject, read as a task's name, not there).
 Under each, its rows (`.running-row`), as a board's are: 36 tall, touching, no outline, `--hover` behind one pointed at (its
 ::before, 1 in), `--selected` behind the one picked, the arrow over it and the hand over its Stop; in each: its state's icon where its heading's Caret is (turning while it goes; then
 `CircleCheck` in `--added` or `CircleX` in `--removed`; a review's, its verdict, a magnifier: `Search`, 14; a check,
@@ -1167,10 +1169,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   half a second, the box left, or the page: nothing asked, no Save); under it, 8 down, its robot (14) and "Runs when
   swarms finish. Checks changes based on your instructions." (`--muted`, `--text-sm`, their left at the box's words'; the
   user's call, Dec 17: as a chat it looked like a message, and the Swarm Manager only starts it, never talks to it); no
-  input box. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is): the tasks it reviewed,
-  as the Background tab lists what ran
-  (Running): Running now, then Past (open at first here: a bot's runs are mostly done, and they're what its page is for), a
-  card each, its task's title where its bot's name is (each is this bot's); clicked, its Transcript opens in a column at
+  input box. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is): the swarms it
+  reviewed, each a group under its name (as the Background tab's groups are: Caret, name, count; open at first), the one
+  with the latest run first, and under each a row a review of its commits, newest first: its verdict's icon, the commit's
+  subject, its short id (`.list-detail`) and when; no robot by them (the page is the bot's: organization says which is the
+  swarm and which the bot); clicked, its Transcript opens in a column at
   the page's right, as a task's side column is beside its chat: under the title bar, its tab bar level with the page's
   (the tabs over the list alone), the split's handle between, down to the page's foot. One tab, Transcript
   (`ScrollText`), with its ×; under it, as atop a run's page in a task's Background tab, a bar: Go to its task (a crumb, its

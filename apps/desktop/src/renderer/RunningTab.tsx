@@ -40,10 +40,13 @@ interface Entry {
   preview?: string;
   detail?: string;
   state: ReactNode;
-  kind: ReactNode;
-  kindName: string;
+  /** Its kind's icon, named by its tooltip; none where the list says what it is (a bot's own Runs). */
+  kind?: ReactNode;
+  kindName?: string;
   /** A review's bot's robot, before its name atop its page. */
   bot?: ReactNode;
+  /** The group it's listed under where a list groups by its own (a bot's Runs: its task's). */
+  group?: { id: string; label: string };
   stop?: () => void;
   /** What its page shows, read as its card's reached (pointed at, or by the keyboard): clicked, its page shows whole. */
   read?: () => Promise<unknown>;
@@ -82,7 +85,8 @@ export function runEntry(run: ReviewRun, bots: readonly RepoReviewer[]): Entry {
     since: run.at,
     ended: going ? null : run.at,
     title: run.reviewer,
-    detail: `${run.commit.sha.slice(0, 7)} ${run.commit.subject}`,
+    // The commit by its short id alone: its subject a second name by the bot's, read as a task's (the user's call, Dec 17).
+    detail: run.commit.sha.slice(0, 7),
     state: reviewerIcon(run.review),
     kind: <BotIcon color={botColor(run.reviewerId, bots)} />,
     kindName: "Reviewer",
@@ -117,9 +121,11 @@ function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen:
   return (
     <div className={clsx("list-item running-row", picked && "selected")} role="button" tabIndex={0} data-running={entry.key} onPointerEnter={reach} onFocus={reach} onClick={open} onKeyDown={pressed(open)}>
       {entry.state}
-      <Tip label={entry.kindName}>
-        <span className="running-kind">{entry.kind}</span>
-      </Tip>
+      {entry.kind && (
+        <Tip label={entry.kindName}>
+          <span className="running-kind">{entry.kind}</span>
+        </Tip>
+      )}
       <NameIn id={entry.key} className="label" text={entry.title} />
       {entry.preview && <code className="list-detail running-preview">{entry.preview}</code>}
       {entry.detail && <span className="list-detail">{entry.detail}</span>}
@@ -150,28 +156,17 @@ type PartProps = { group: Group; picked: string | undefined; onFold: (open: bool
 /**
  * A part of the list, as a board's group is (Kanban): its heading a row as tall as its rows, its caret, its name and how
  * many (`.kanban-count`, no bubble), no icon (the user's call, Dec 17: "just dropdown"), its name over its rows' kinds'
- * icons; clicked, it folds or opens. None in it: its heading alone, nothing to open (its count says 0), its caret's room
- * kept so its name stays where the others' are.
+ * icons; clicked, it folds or opens, none in it too (pointed at and clicked as any: the user's call, Dec 17).
  */
 function Part({ group: { label, entries, open }, picked, onFold, onPick }: PartProps) {
-  const none = entries.length === 0;
-  const head = (
-    <>
-      {none ? <span className="caret-room" aria-hidden /> : <Caret open={open} />}
-      <span className="label">{label}</span>
-      <span className="kanban-count">{entries.length}</span>
-    </>
-  );
   return (
     <section className="kanban-group running-part" data-part={label}>
-      {none ? (
-        <div className="kanban-heading static">{head}</div>
-      ) : (
-        <button type="button" className="kanban-heading" aria-expanded={open} onClick={() => onFold(!open)}>
-          {head}
-        </button>
-      )}
-      {open && !none && (
+      <button type="button" className="kanban-heading" aria-expanded={open} onClick={() => onFold(!open)}>
+        <Caret open={open} />
+        <span className="label">{label}</span>
+        <span className="kanban-count">{entries.length}</span>
+      </button>
+      {open && entries.length > 0 && (
         <div className="kanban-rows running-rows">
           {entries.map((e) => (
             <Row key={e.key} entry={e} picked={e.key === picked} onOpen={() => onPick(e.pick)} />
@@ -182,47 +177,54 @@ function Part({ group: { label, entries, open }, picked, onFold, onPick }: PartP
   );
 }
 
-/** Each group open or folded, by its id; one not given, as it is at first (open, but a bot's Past). */
+/** Each group open or folded, by its id; one not given, open. */
 export type Folds = Partial<Record<string, boolean>>;
 
-/** How a list's rows are grouped: by whether they go (a bot's Runs: Running now, Past), or by kind (the Background tab). */
-type GroupBy = "state" | "kind";
+/** How a list's rows are grouped: by kind (the Background tab), or by their own group (a bot's Runs: by task). */
+type GroupBy = "kind" | "own";
 
 const going = (entries: Entry[]) => entries.filter((e) => e.going).sort((a, b) => b.since - a.since);
 const ended = (entries: Entry[]) => entries.filter((e) => !e.going).sort((a, b) => (b.ended ?? b.since) - (a.ended ?? a.since));
 
 /**
- * Its groups. By kind (the user's call, Dec 17: "group by bot vs bg"): Background (its chat's background agents and
- * commands), then Bots (its task's reviews), each what goes first (newest first),
- * then what's ended (the latest to end first), and only with rows in it. By state: Running now (none, its heading alone,
- * saying 0), then Past, with rows in it.
+ * Its groups. By kind (the user's call, Dec 17: "group by bot vs bg"): Background tasks (its chat's background agents and
+ * commands), then, in a task's own column, Bots (its task's reviews), each shown with none in it too, what goes first in
+ * each (newest first), then what's ended (the latest to end first). By its own (a bot's Runs): its tasks, each under its
+ * name ("organization tells you": a bot's page lists the swarms it reviewed, never a bot's robot by a swarm's name), the one
+ * with the latest run first.
  */
-function groupsOf(listed: Entry[], by: GroupBy, folds: Folds): Group[] {
+function groupsOf(listed: Entry[], by: GroupBy, folds: Folds, bots: boolean): Group[] {
+  const ordered = (entries: Entry[]) => [...going(entries), ...ended(entries)];
   if (by === "kind") {
     const kinds = [
-      { id: "background", label: "Background", entries: listed.filter((e) => e.pick.kind !== "run") },
-      { id: "bots", label: "Bots", entries: listed.filter((e) => e.pick.kind === "run") },
+      { id: "background", label: "Background tasks", entries: listed.filter((e) => e.pick.kind !== "run") },
+      ...(bots ? [{ id: "bots", label: "Bots", entries: listed.filter((e) => e.pick.kind === "run") }] : []),
     ];
-    return kinds.filter((k) => k.entries.length > 0).map((k) => ({ ...k, entries: [...going(k.entries), ...ended(k.entries)], open: folds[k.id] ?? true }));
+    return kinds.map((k) => ({ ...k, entries: ordered(k.entries), open: folds[k.id] ?? true }));
   }
-  const past = ended(listed);
-  return [
-    { id: "now", label: "Running now", entries: going(listed), open: folds.now ?? true },
-    ...(past.length > 0 ? [{ id: "past", label: "Past", entries: past, open: folds.past ?? false }] : []),
-  ];
+  const groups = new Map<string, Group>();
+  for (const e of [...listed].sort((a, b) => b.since - a.since)) {
+    const { id, label } = e.group ?? { id: "", label: "" };
+    const group = groups.get(id) ?? { id, label, entries: [], open: folds[id] ?? true };
+    group.entries.push(e);
+    groups.set(id, group);
+  }
+  return [...groups.values()];
 }
 
+type ListProps = { entries: Entry[]; by: GroupBy; bots?: boolean; folds: Folds; picked?: string | undefined; onFold: (folds: Folds) => void; onPick: (pick: Pick) => void; empty?: string };
+
 /**
- * Its groups, each folding, a row each, opening its page: the Background tab's by kind (Background, then Bots); a bot's Runs
- * (BotPage) by state (Running now, then Past), the one in its Transcript `picked`.
+ * Its groups, each folding, a row each, opening its page: the Background tab's by kind (Background tasks, then Bots, there
+ * with none in them too); a bot's Runs (BotPage) by task, the one in its Transcript `picked`, none yet `empty`.
  */
-export function RunningList({ entries, by = "state", folds, picked, onFold, onPick, empty = "Nothing has run yet" }: { entries: Entry[]; by?: GroupBy; folds: Folds; picked?: string | undefined; onFold: (folds: Folds) => void; onPick: (pick: Pick) => void; empty?: string }) {
+export function RunningList({ entries, by, bots = false, folds, picked, onFold, onPick, empty = "No runs yet" }: ListProps) {
   const listed = entries.filter((e) => e.listed);
-  if (listed.length === 0) return <EmptyState>{empty}</EmptyState>;
+  if (by === "own" && listed.length === 0) return <EmptyState>{empty}</EmptyState>;
   return (
     <div className="messages running-page">
       <div className="messages-inner">
-        {groupsOf(listed, by, folds).map((group) => (
+        {groupsOf(listed, by, folds, bots).map((group) => (
           <Part key={group.id} group={group} picked={picked} onFold={(open) => onFold({ ...folds, [group.id]: open })} onPick={onPick} />
         ))}
       </div>
@@ -256,9 +258,9 @@ function RunningItem({ pick, entry, cwd, onBack, onOpenFile }: { pick: Pick; ent
  * task's reviews (Bots), a row each, what goes first (with Stop); one clicked (`pick`), its page in the tab's place, Background
  * to the list as it was left (Kept: folded, scrolled).
  */
-export function RunningTab({ owner, runs, pick, cwd, onPick, onOpenFile }: { owner: string | null; runs: readonly ReviewRun[]; pick: RunningPick; cwd: string | null; onPick: (pick: RunningPick) => void; onOpenFile: OpenFile }) {
+export function RunningTab({ owner, runs, pick, cwd, onPick, onOpenFile }: { owner: string | null; runs: readonly ReviewRun[] | null; pick: RunningPick; cwd: string | null; onPick: (pick: RunningPick) => void; onOpenFile: OpenFile }) {
   const state = useAppState();
-  const entries = useMemo(() => (state ? entriesOf(state, owner, runs) : []), [state, owner, runs]);
+  const entries = useMemo(() => (state ? entriesOf(state, owner, runs ?? []) : []), [state, owner, runs]);
   const [folds, setFolds] = useState<Folds>({});
   const page = pick && `${pick.kind}:${pick.id}`;
   return (
@@ -266,7 +268,7 @@ export function RunningTab({ owner, runs, pick, cwd, onPick, onOpenFile }: { own
       ids={page ? ["list", page] : ["list"]}
       shown={page ?? "list"}
       view={(id) =>
-        id === "list" ? <RunningList by="kind" entries={entries} folds={folds} onFold={setFolds} onPick={onPick} /> : pick && <RunningItem pick={pick} entry={entries.find((e) => e.key === id)} cwd={cwd} onBack={() => onPick(null)} onOpenFile={onOpenFile} />
+        id === "list" ? <RunningList by="kind" bots={runs !== null} entries={entries} folds={folds} onFold={setFolds} onPick={onPick} /> : pick && <RunningItem pick={pick} entry={entries.find((e) => e.key === id)} cwd={cwd} onBack={() => onPick(null)} onOpenFile={onOpenFile} />
       }
     />
   );

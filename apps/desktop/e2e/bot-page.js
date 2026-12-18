@@ -224,19 +224,19 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // ---- Runs: as the Background tab lists what ran (RunningList): Running now (none), then Past, open, its own runs alone,
   // newest first, a card each (36 tall): its verdict, its robot (its kind), its task's title, its commit and when
   await tab("Runs").click();
-  const pastCards = '.bot-page .running-part[data-part="Past"] .running-row';
+  const pastCards = ".bot-page .running-part .running-row";
   await page.locator(pastCards).first().waitFor({ timeout: 3000 });
   const listed = await page.locator(pastCards).evaluateAll((all) =>
-    all.map((c) => ({ run: c.dataset.running, verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, robot: !!c.querySelector(".running-kind .bot-icon"), task: c.querySelector(".label")?.textContent, commit: c.querySelector(".list-detail")?.textContent, when: c.querySelector(".list-time")?.textContent, tall: Math.round(c.getBoundingClientRect().height) })),
+    all.map((c) => ({ run: c.dataset.running, verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, robot: !!c.querySelector(".running-kind .bot-icon"), group: c.closest(".running-part")?.dataset.part, task: c.querySelector(".label")?.textContent, commit: c.querySelector(".list-detail")?.textContent, when: c.querySelector(".list-time")?.textContent, tall: Math.round(c.getBoundingClientRect().height) })),
   );
   const parts = await page.locator(".bot-page .running-part > .kanban-heading").evaluateAll((all) => all.map((f) => [f.closest(".running-part")?.dataset.part, f.getAttribute("aria-expanded")]));
   const runsPicked = await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent();
   check(
     same(listed.map(({ when: _, ...r }) => r), [
-      { run: "run:run-totals", verdict: "failed", robot: true, task: "Fix the totals", commit: "f0e1d2c Round totals to cents", tall: 36 },
-      { run: "run:run-receipt", verdict: "passed", robot: true, task: "Add the receipt", commit: "a1b2c3d Add the receipt page", tall: 36 },
-    ]) && listed.every((r) => / ago$/.test(r.when ?? "")) && same(parts, [["Running now", null], ["Past", "true"]]) && runsPicked === "Runs",
-    "Runs (picked), as the Background tab lists what ran: Running now (0, nothing to open), then Past (open), its own runs alone, newest first, a row each (36 tall): its verdict (failed, passed), its robot, its task's title, its commit (short sha and subject) and when",
+      { run: "run:run-totals", verdict: "failed", robot: false, group: "Fix the totals", task: "Round totals to cents", commit: "f0e1d2c", tall: 36 },
+      { run: "run:run-receipt", verdict: "passed", robot: false, group: "Add the receipt", task: "Add the receipt page", commit: "a1b2c3d", tall: 36 },
+    ]) && listed.every((r) => / ago$/.test(r.when ?? "")) && same(parts, [["Fix the totals", "true"], ["Add the receipt", "true"]]) && runsPicked === "Runs",
+    "Runs (picked): its swarms, each under its name (open), the latest run's first; under each, a row a review of its commits (36 tall): its verdict, the commit's subject and short id, when; no robot by a swarm's name",
     { listed, parts, runsPicked },
   );
 

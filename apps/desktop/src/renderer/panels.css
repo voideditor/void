@@ -557,12 +557,6 @@
   gap: 0;
 }
 
-/* A heading with none under it: its caret's room kept (12), nothing to fold. */
-.caret-room {
-  flex: none;
-  width: 12px;
-}
-
 /* The arrow over it, as over a board's row (the user's call, Dec 17); its Stop, a button in it, the hand, as a board row's buttons have it. */
 .list-item.running-row {
   height: 36px;

@@ -559,7 +559,7 @@ async function teamScreens() {
     await page.locator(".thread:not([hidden]) .running .running-line").waitFor();
     await shot("running");
     await page.locator(".thread:not([hidden]) .running .running-line").click();
-    await page.locator('.side-body .running-part[data-part="Background"] .running-row').nth(1).waitFor();
+    await page.locator('.side-body .running-part[data-part="Background tasks"] .running-row').nth(1).waitFor();
     await sleep(400);
     await shot("running-tab");
     await page.locator('.side-body .running-row[data-running^="work:"]').first().click();

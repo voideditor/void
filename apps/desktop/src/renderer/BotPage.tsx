@@ -189,19 +189,19 @@ function runsOf(reviewRuns: ReviewRun[], threads: Thread[], botId: string) {
 type BotRun = ReturnType<typeof runsOf>[number];
 
 /**
- * The tasks a bot reviewed as the Background tab lists them (RunningList): Running now, then Past, a card each with its task's
- * title where its bot's name is (each is this bot's), the one whose Transcript is open picked out; one clicked, its
- * Transcript open (BotPage). None yet: Empty.
+ * The tasks a bot reviewed (RunningList, by their own group): each swarm under its name, its rows this bot's reviews of its
+ * commits (the verdict's icon, the commit's subject and short id, when), no robot by them: the page is the bot's (the
+ * user's call, Dec 17: never a bot's robot by a swarm's name). The one whose Transcript is open picked out; one clicked,
+ * its Transcript open (BotPage). None yet: Empty.
  */
 function Runs({ runs, bots, picked, onPick }: { runs: BotRun[]; bots: RepoReviewer[]; picked: string | undefined; onPick: (id: string) => void }) {
-  // Its robot's in the page's title, not again before each run's.
+  // Its robot's in the page's title, not again by each run: a run is a commit of its task's, under the task's name.
   const entries = useMemo(() => runs.map(({ run, title }) => {
-    const { bot: _, ...entry } = runEntry(run, bots);
-    return { ...entry, title };
+    const { bot: _bot, kind: _kind, kindName: _name, ...entry } = runEntry(run, bots);
+    return { ...entry, title: run.commit.subject, detail: run.commit.sha.slice(0, 7), group: { id: run.task, label: title } };
   }), [runs, bots]);
-  // Past open at first: a bot's runs are mostly done, and they're what its page is for.
-  const [folds, setFolds] = useState<Folds>({ now: true, past: true });
-  return <RunningList empty="No runs yet" entries={entries} folds={folds} picked={picked && `run:${picked}`} onFold={setFolds} onPick={(pick) => onPick(pick.id)} />;
+  const [folds, setFolds] = useState<Folds>({});
+  return <RunningList by="own" entries={entries} folds={folds} picked={picked && `run:${picked}`} onFold={setFolds} onPick={(pick) => onPick(pick.id)} />;
 }
 
 /**

@@ -371,7 +371,8 @@ const short = (sha) => sha.slice(0, 7);
     const all = await listedRuns();
     return all.length === 16 && all;
   }, 5000)) || (await listedRuns());
-  const commitOf = (sha, subject) => `${short(sha)} ${subject}`;
+  // A row's commit by its short id alone (its subject, read as a task's name, not by a bot's: the user's call, Dec 17).
+  const commitOf = (sha, _subject) => short(sha);
   check(
     listed.length === 16 &&
       listed.slice(0, 4).every((r) => r.verdict === "failed" && r.commit === commitOf(held, "Hold the notes")) &&

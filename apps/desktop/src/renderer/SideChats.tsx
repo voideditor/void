@@ -1,6 +1,6 @@
 import { Suspense, useMemo } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
-import type { AppState, ReviewRun, Thread, UserRequest, WorkItem } from "../shared/types";
+import type { AppState, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { useKept } from "./kept";
@@ -26,7 +26,6 @@ const KEPT_TABS = 8;
 /** A tab kept drawn: its column's key (its chat's) and its own. */
 export const keptTabId = (column: string, tab: string) => `${column}\n${tab}`;
 
-const noRuns: ReviewRun[] = [];
 
 /**
  * What the column shown has for its tabs: its folder (its chat's), its project, its chat, whose Background tab it has, and its
@@ -34,7 +33,7 @@ const noRuns: ReviewRun[] = [];
  */
 export function columnOf(shell: Shell, actions: SideActions) {
   const owner = shell.thread?.id ?? null;
-  return { column: shell.sideKey, cwd: shell.cwd, projectId: shell.at?.projectId ?? null, actions, owner, runs: shell.taskRoot?.id === owner ? shell.reviewRuns : noRuns };
+  return { column: shell.sideKey, cwd: shell.cwd, projectId: shell.at?.projectId ?? null, actions, owner, runs: shell.taskRoot?.id === owner ? shell.reviewRuns : null };
 }
 export type Column = ReturnType<typeof columnOf>;
 

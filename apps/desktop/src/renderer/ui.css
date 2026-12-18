@@ -29,7 +29,7 @@
 /* :where() keeps this weaker than .selected. */
 .row:where([data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .archived li:hover,
-.kanban-heading:not(.static):hover::before,
+.kanban-heading:hover::before,
 .send:hover:not(:disabled),
 .main-tab-item:hover,
 .side-tab:hover,

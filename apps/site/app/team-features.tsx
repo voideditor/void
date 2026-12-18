@@ -29,7 +29,7 @@ export default function TeamFeatures() {
           </section>
           <section className={styles.column} id="teammate-messages">
             <h2>Message from anywhere</h2>
-            <p className="feature-line">View your teammate's chats, and send messages to their agents.</p>
+            <p className="feature-line">View and message the agents that your teammates are running.</p>
             <MessageIllustration />
           </section>
           <section className={styles.column} id="voice-dictation">

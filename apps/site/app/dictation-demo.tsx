@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { LuAudioLines, LuCircleArrowUp, LuLockKeyhole, LuOption, LuPlay, LuSquarePen } from "react-icons/lu";
+import { LuAudioLines, LuCircleArrowUp, LuLockKeyhole, LuOption, LuSquarePen } from "react-icons/lu";
 import { useIllustration } from "./alive";
 import card from "./team-card.module.css";
 import styles from "./dictation-demo.module.css";
@@ -54,7 +54,6 @@ export default function DictationDemo() {
             {count <= 0 && <span className={styles.placeholder}>{listening ? "Listening…" : "New task"}</span>}
           </div>
           <div className={styles.controls}>
-            <LuPlay size={13} /> Session
             {listening ? <span className={styles.meter}><i /><i /><i /><i /><i /></span> : <LuAudioLines size={18} />}
             <LuCircleArrowUp size={21} />
           </div>

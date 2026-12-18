@@ -1246,7 +1246,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (the tabs over the list alone), the split's handle between, down to the page's foot. One tab, Transcript
   (`ScrollText`), with its ×; under it, as atop a run's page in a task's Background tasks tab, its breadcrumbs (the user's
   call, Dec 18: "instead of having go to session, go to commit, it shows up as breadcrumbs"): "Session: " and its title (a
-  crumb, its words cut short), which opens the task's page with the run open in its column's Background tasks tab (⌘←
+  crumb, its words cut short; each crumb with `ArrowUpRight` 14 in `--muted` 4 after its words, a link's: the user's
+  call, Dec 18, "write a link icon to their right"), which opens the task's page with the run open in its column's Background tasks tab (⌘←
   returns to the bot), › "Commit: " and its short id, which opens the task's page with its column's Changes on that
   commit's changes; then what that tab shows of the run (A run), its line, what it found, its
   review chat. The list stays, the run's card picked out (`--selected`); another clicked, its Transcript instead; it stays

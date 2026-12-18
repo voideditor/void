@@ -643,7 +643,8 @@
 
 /*
  * A crumb that goes to another page (atop a bot's run's Transcript, its breadcrumbs: Session: its task › Commit: its short id):
- * its words, cut short (a commit's never), a pixel up as a crumb's are.
+ * its words, cut short (a commit's never), a pixel up as a crumb's are, then `ArrowUpRight` (14, --muted) 4 after them, a
+ * link's (the user's call, Dec 18).
  */
 .bar.sub-bar > .crumb.go-to {
   display: flex;

@@ -359,7 +359,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     const bar = document.querySelector(".bot-page .bot-transcript .side-body > .sub-bar.run-crumbs");
     return bar && { words: [...bar.children].map((c) => (c.matches(".crumb-sep") ? "›" : c.textContent)), buttons: bar.querySelectorAll(":scope > button.crumb").length, first: bar.closest(".side-body")?.firstElementChild === bar, arrows: bar.querySelectorAll(".lucide-arrow-up-right").length, bars: document.querySelectorAll(".bot-page .bot-transcript .side-body > .sub-bar").length };
   });
-  check(same(crumbs, { words: ["Session: Fix the totals", "›", "Commit: f0e1d2c"], buttons: 2, first: true, arrows: 0, bars: 1 }), "atop the Transcript, its breadcrumbs: Session: its task › Commit: its short id, each a crumb (no Go to bars)", crumbs);
+  check(same(crumbs, { words: ["Session: Fix the totals", "›", "Commit: f0e1d2c"], buttons: 2, first: true, arrows: 2, bars: 1 }), "atop the Transcript, its breadcrumbs: Session: its task › Commit: its short id, each a crumb with a link's ArrowUpRight after it (no Go to bars)", crumbs);
 
   // ---- it stays as the tabs change, as a task's column does: Instructions beside it; back on Runs, its card still picked out
   await tab("Instructions").click();

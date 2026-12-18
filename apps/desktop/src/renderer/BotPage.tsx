@@ -1,4 +1,4 @@
-import { ChevronRight, ScrollText, X } from "lucide-react";
+import { ArrowUpRight, ChevronRight, ScrollText, X } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
@@ -239,7 +239,8 @@ function Runs({ runs, bots, picked, onPick }: { runs: BotRun[]; bots: RepoReview
  * it, as atop a run's page in a task's Background tasks tab, its breadcrumbs (the user's call, Dec 18: "instead of having go to
  * session, go to commit, it shows up as breadcrumbs"): Session: its task (`task`, its title; none for a task that's gone), its
  * page with the run open in its column's Background tasks tab; › Commit: its short id, its page with its column's Changes on
- * that commit. Then what that tab shows of it (A run).
+ * that commit; each with `ArrowUpRight` after it, a link's (the user's call, Dec 18: "write a link icon to their right").
+ * Then what that tab shows of it (A run).
  */
 function Transcript({ run, task, onGo, onCommit, onClose, onOpenFile }: { run: ReviewRun; task: string | null; onGo: () => void; onCommit: () => void; onClose: () => void; onOpenFile: (file: string, line: number | null) => void }) {
   return (
@@ -265,10 +266,12 @@ function Transcript({ run, task, onGo, onCommit, onClose, onOpenFile }: { run: R
               <div className="bar sub-bar run-crumbs">
                 <button type="button" className="crumb go-to go-to-session" onClick={onGo}>
                   <NameIn id={run.task} className="label" text={`Session: ${task}`} />
+                  <ArrowUpRight size={14} aria-hidden />
                 </button>
                 <ChevronRight size={14} className="crumb-sep" aria-hidden />
                 <button type="button" className="crumb go-to go-to-commit" onClick={onCommit}>
                   <span className="label">Commit: {run.commit.sha.slice(0, 7)}</span>
+                  <ArrowUpRight size={14} aria-hidden />
                 </button>
               </div>
             )}

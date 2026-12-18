@@ -126,6 +126,35 @@ const launch = async () => {
     "opened (its arrow pointing down): ten of its tasks, In progress first (a dot or none), then to do (their icon), and See more",
     { first, turned },
   );
+  // As Claude and ChatGPT list chats (the user's call, Dec 17): each title from its row's start, where its project's name starts,
+  // nothing before it; its status at its right end in its ⋯'s box (4 from the row's end), the ⋯ in its place while it's pointed at.
+  const listRow = page.locator(".project-tasks > .row:not(.see-more)").nth(3);
+  const rowLook = () =>
+    listRow.evaluate((row) => {
+      const r = (el) => el.getBoundingClientRect();
+      const mid = (el) => Math.round((r(el).left + r(el).width / 2) * 4) / 4;
+      const name = r(row.closest(".group").querySelector(":scope > .row .row-main > .label"));
+      const end = row.querySelector(".row-end");
+      const mark = end.querySelector(".row-mark");
+      const more = end.querySelector(".row-buttons");
+      return {
+        title: Math.round(r(row.querySelector(".row-main > .label")).left - name.left),
+        before: row.querySelector(".row-main").children.length,
+        end: Math.round(r(row).right - r(end).right),
+        status: getComputedStyle(mark).visibility,
+        more: getComputedStyle(more).visibility,
+        onePlace: mid(mark) === mid(more),
+      };
+    });
+  const atRest = await rowLook();
+  await listRow.hover();
+  const pointed = await rowLook();
+  await page.mouse.move(700, 400);
+  check(
+    same(atRest, { title: 0, before: 1, end: 4, status: "visible", more: "hidden", onePlace: true }) && same(pointed, { ...atRest, status: "hidden", more: "visible" }),
+    "a session's row, as Claude's and ChatGPT's chats: its title where its project's name starts, nothing before it; its status at its right end, the ⋯ in its place while it's pointed at",
+    { atRest, pointed },
+  );
   await page.locator(".project-tasks .see-more").click();
   const second = await listed();
   check(second.length === 20 && same(second.slice(10, 12), ["todo To do 8", "backlog Backlog 1"]) && (await seeMore()) === 1, "See more: ten more, the backlog after the rest to do", second.slice(8, 20));

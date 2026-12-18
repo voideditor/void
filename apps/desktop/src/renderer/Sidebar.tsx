@@ -4,7 +4,7 @@ import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } 
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, ChevronRight, ChevronsUpDown, Download, LoaderCircle, Plus, Settings, SquarePen } from "lucide-react";
+import { ArrowUpRight, ChevronRight, ChevronsUpDown, Download, LoaderCircle, Plus, Settings } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { NO_PROJECT, type AppState, type CloudState, type Project, type Thread } from "../shared/types";
@@ -60,7 +60,8 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Sc
       <div className="titlebar" />
       <div className="sidebar-top">
         <TeamSwitcher cloud={state.cloud} onShare={actions.openShare} />
-        <Row icon={<SquarePen size={14} />} label="New session" end={<span className="row-keys">⌘N</span>} onClick={actions.newTask} />
+        {/* + New (the user's call, Dec 17: "[[create new icon]] New session -> change to just [[+ icon]] New"). */}
+        <Row icon={<Plus size={14} />} label="New" end={<span className="row-keys">⌘N</span>} onClick={actions.newTask} />
       </div>
       <ProjectsHead all={shown?.kind === "all"} onAll={actions.openAll} project={project} />
       <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={VERTICAL} onDragEnd={onDragEnd}>
@@ -232,10 +233,12 @@ function Row({ icon, label, selected = false, onClick, onDoubleClick, dragProps,
   );
 }
 
-function RenameRow({ children, ...trigger }: ComponentProps<"div">) {
+/** A row's name typed over, where its label was; `end`, what's at its right end as it was (a session's status). */
+function RenameRow({ children, end, ...trigger }: ComponentProps<"div"> & { end?: ReactNode }) {
   return (
     <div {...trigger} className="row">
       <span className="row-edit">{children}</span>
+      {end}
     </div>
   );
 }
@@ -248,7 +251,8 @@ const NO_STATUSES: Statuses = {};
 
 /**
  * A project's tasks, under its row while it's opened out: one flat list, In progress first, then the rest but the archived
- * (ORDER). Each title has its dot (In progress) or its group's icon, and its ⋯ while it's pointed at (menuIn).
+ * (ORDER). Each title from its row's start, its status (its dot while In progress, else its group's icon) at its right end,
+ * its ⋯ in its place while it's pointed at (menuIn; TaskItem).
  * PAGE at a time, See more for the next. The task shown (`current`) marked, and in view: the list goes as
  * far as it, and is scrolled to it as it's shown.
  */
@@ -288,7 +292,7 @@ function ProjectTasks({ state, project, thread, current, actions }: { state: App
           onRename={() => setRenaming(row.key)}
         />
       ))}
-      {rows.length > pages * PAGE && <Row icon={<span className="row-mark" />} label="See more" className="see-more" onClick={() => setPages(pages + 1)} />}
+      {rows.length > pages * PAGE && <Row label="See more" className="see-more" onClick={() => setPages(pages + 1)} />}
     </div>
   );
 }
@@ -309,20 +313,32 @@ function menuIn(row: TaskRowData, board: () => void, context: MenuContext): Menu
  * A task in its project's list: its dot or its group's icon, its title, its ⋯ while it's pointed at (and on a right-click);
  * double-clicked, renamed in place, as its ⋯'s Rename does (a teammate's, with no menu, not: it's theirs).
  */
+/**
+ * A session in its project's list, as Claude and ChatGPT have a chat in theirs (the user's call, Dec 17): its title from the
+ * row's start, nothing before it; at its right end its status (its dot while In progress, else its group's icon) in its ⋯'s
+ * box, the ⋯ in its place while the row's pointed at or its menu's open. A teammate's, with no ⋯, keeps its status.
+ */
 function TaskItem(props: { row: TaskRowData; selected: boolean; menu: MenuEntry[] | null; renaming: boolean; onRenamed: (title: string | null) => void; onOpen: () => void; onRename: () => void }) {
   const { row, selected, menu, renaming, onRenamed, onOpen, onRename } = props;
   const mark = <span className="row-mark">{row.group === "in_progress" ? <ActivityDot activity={activityOf(row)} /> : <StateIcon state={row.group} />}</span>;
   if (renaming) {
     return (
-      <RenameRow>
-        {mark}
+      <RenameRow end={<span className="row-end">{mark}</span>}>
         <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} />
       </RenameRow>
     );
   }
-  const item = (
-    <Row icon={mark} label={row.title} selected={selected} onClick={onOpen} {...(menu && { onDoubleClick: onRename })} buttons={menu && <MoreMenu entries={menu} />} data-title={row.title} data-group={row.group} />
+  const end = (
+    <span className="row-end">
+      {mark}
+      {menu && (
+        <span className="row-buttons">
+          <MoreMenu entries={menu} />
+        </span>
+      )}
+    </span>
   );
+  const item = <Row label={row.title} selected={selected} onClick={onOpen} {...(menu && { onDoubleClick: onRename })} end={end} data-title={row.title} data-group={row.group} />;
   return menu ? <RightClickMenu entries={menu}>{item}</RightClickMenu> : item;
 }
 

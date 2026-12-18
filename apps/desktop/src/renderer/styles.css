@@ -480,9 +480,11 @@ svg {
 }
 
 /*
- * A project's tasks, opened out under it: the sidebar's rows, their dot (In progress) or their group's icon where a row's
- * icon goes (`.row-mark`: an icon's box, 20 with its room, so every title starts at one edge); See more and No tasks in
- * --muted, where a title starts.
+ * A project's sessions, opened out under it: the sidebar's rows, each title from the row's start as a project's name is
+ * (nothing before it: the user's call, Dec 17, as Claude and ChatGPT list chats); See more and No sessions in --muted, where
+ * a title starts. At a row's right end (`.row-end`) its status (`.row-mark`: its dot while In progress, else its group's
+ * icon, 14) in a ⋯'s box (24, as far in from the row's end as a ⋯ is), and over it the ⋯, which takes its place while the
+ * row's pointed at or its menu's open; a teammate's row, with no ⋯, keeps its status.
  */
 .row-mark {
   display: inline-grid;
@@ -490,7 +492,27 @@ svg {
   place-items: center;
   width: 14px;
   height: 14px;
-  margin: 0 3px;
+}
+
+.row-end {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  margin-right: calc((var(--row-bg) - var(--control-sm)) / 2);
+}
+
+.row-end > * {
+  grid-area: 1 / 1;
+}
+
+.row-end > .row-buttons {
+  margin-right: 0;
+}
+
+.row:is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) .row-end:has(.row-buttons) > .row-mark {
+  visibility: hidden;
 }
 
 .see-more .label {
@@ -501,7 +523,7 @@ svg {
   display: flex;
   align-items: center;
   height: 34px;
-  padding-left: calc(8px + 20px + 9px);
+  padding-left: 8px;
   color: var(--muted);
 }
 

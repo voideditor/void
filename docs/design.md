@@ -904,7 +904,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **The window**: the sidebar at the left; the chat, with its bar; the panes beside and under it, each with its bar. The
   bars line up across the window.
 - **The sidebar**: at its top, the team picked (its letter on a square in `--text`, then its name; its menu: the teams,
-  Invite people…) and New session (⌘N, shown on hover at its right: the board of the project shown, else the first, else,
+  Invite people…) and New (`Plus`, the user's call, Dec 17: "just + New"; ⌘N, shown on hover at its right: the board of the project shown, else the first, else,
   with no projects yet, every project's (All projects, as the app opens then too), its box ready to type in, making a Session). Then
   Projects, a heading that's a row of its own, as tall as a project's (its word in a row's words, their size and weight,
   `--text`, as dark as the rows, where the projects' names start; the whole row a button but its +, no tooltip (it says
@@ -944,9 +944,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (`ChevronRight` 14 in --muted, a row button's box and hover, that box 4 from the name's words so it never touches them, the
   chevron 14 from them; pointing down while it's open),
   which opens it out: its tasks under it, one flat list, all of In progress first, then the rest by their group as the
-  board orders them, Done and Canceled (folded there) last; no archived ones (Settings has them); each a sidebar row, its title, before it in a row icon's
-  place (20 with its room, so every title starts at one edge) its dot while it's In progress (Board, a row's dot: none,
-  nothing) or else its group's icon; its ⋯ while it's pointed at (on a right-click too), short: first Edit in project
+  board orders them, Done and Canceled (folded there) last; no archived ones (Settings has them); each a sidebar row, as Claude and ChatGPT list chats (the user's
+  call, Dec 17): its title from the row's start, where its project's name starts, nothing before it; at its right end, in
+  its ⋯'s box (24, 4 from the row's end), its status: its dot while it's In progress (Board, a row's dot: none, nothing) or
+  else its group's icon (`.row-end`, `.row-mark`); the ⋯ in its place while it's pointed at (on a right-click too), short: first Edit in project
   board (`ArrowUpRight` before it, E): its board, the task's row there scrolled to and flashing, as a moved row does (its
   group opened if it was folded, let through the board's filter); then Mark as unread (as on its board), Rename, Archive
   (wherever it can be archived) and Delete…; a teammate's, none; nothing that only its board shows (Priority, Status,
@@ -1566,7 +1567,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   anything for a task in a repository on GitHub, it checks that no teammate is on it already (Settings › Skills' Check
   for overlap, the user's to change): the same thing, it asks first (its question's card: go ahead, or stop); only
   related, a line, and it goes on; nothing, it says nothing of it.
-- **The sidebar's top and bottom**: at its top, the team switcher and New session (`SquarePen`); at
+- **The sidebar's top and bottom**: at its top, the team switcher and New (`Plus`); at
   its bottom, Settings, the update button, while there's one, over it. New project (Projects' +) opens a menu (as
   right-clicking or double-clicking under the projects does): Existing GitHub Repo (E), New GitHub Repo (N); then, under a
   line, Existing folder (O: the system's folder picker, any folder, a repository or not) and New folder (F: made in the

@@ -4,7 +4,7 @@
 // a backlog task's row has Run on hover. Tasks are shared with the team unless
 // made in Just me, which tints the window and shows a person by its name till the next task's sent; each row says who sees it
 // task's row. A task (docs/design.md, A task): its project › its title over Main agent, its agents' tabs (each a branch of its own, in a new worktree: + or ⌘T adds one, × deletes it after
-// asking), each tab with a column beside it of its own. The sidebar has New session at its top, Projects (with + for a new one) a
+// asking), each tab with a column beside it of its own. The sidebar has New at its top, Projects (with + for a new one) a
 // row each, Settings at its bottom.
 // Usage: node e2e/kanban.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -136,7 +136,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const stateOf = (title) => row(title).evaluate((el) => el.dataset.status ?? null).catch(() => null);
   check((await groupOf("Plan the work")) === "in_progress" && (await stateOf("Plan the work")) === "ready", "the task already there is In progress, its icon Ready's", { group: await groupOf("Plan the work"), state: await stateOf("Plan the work") });
   const ends = { top: await page.locator(".sidebar-top .row-main .label").allInnerTexts(), bottom: await page.locator(".sidebar-bottom .row-main .label").allInnerTexts() };
-  check(JSON.stringify(ends) === JSON.stringify({ top: ["New session"], bottom: ["Settings"] }), "New session is at the sidebar's top, Settings at its bottom (New project is the + by Projects)", ends);
+  check(JSON.stringify(ends) === JSON.stringify({ top: ["New"], bottom: ["Settings"] }), "New is at the sidebar's top, Settings at its bottom (New project is the + by Projects)", ends);
   await shot("kanban");
 
   // ---- A backlog task (not started: added through the app, as the box makes sessions alone): in the Backlog, shared, the board

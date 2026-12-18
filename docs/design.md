@@ -337,11 +337,15 @@ checkpoint-before-crumbs is the last version with one there). A page opened from
 All projects (`.crumb`, to All projects as it was left) and a chevron; only then, never on a page opened from its own
 board. Then its project's name (`.crumb`) just as its board's title bar has it, in the same
 place, the same size and color (as Linear has a project's name over an issue), a rounded `--hover` behind it when pointed
-at, as it's clicked: a box 32 tall, 4 under the bar's ceiling (under the window's edge's pixel) and 4 over its line, 2
-from its left, the arrow's ink as far from its left, top and bottom (10.75), its words' end 10 from its right; the room to
-point at the bar's whole height (a clear border, 4 over and under, 2 beside, the background inside it only, round within
-it), its words where they'd be with none (the user's calls, Dec 17: generous, then a touch less, then hugging tighter,
-then a tab's gaps to the bar's walls (36 tall), then "smaller but still larger than before"). The bar's words (its crumbs', its title's, its facts') sit on its
+at, as it's clicked: a box 32 tall, 4 from all that's round it (under the bar's ceiling, under the window's edge's pixel;
+over its line; from its left; from the chevron's ink after it), the arrow's ink as far from its left, top and bottom
+(10.67), its words' end 10 from its right; the room to point at the bar's whole height (a clear border, 4 over and under, 2
+beside, the background inside it only, round within it). Its arrow 6 in from the bar's left, a board's hidden mark there too,
+so the name's in one place on both (the user's calls, Dec 17: generous, then a touch less, then hugging tighter, then a
+tab's gaps to the bar's walls (36 tall), then "smaller but still larger than before" (32), then "the top/bottom gap ... use
+it for left and right too"). The chevron after a crumb (14, `--faint`) 14 from the words on each side, the crumb's and
+what follows (the title, a bot's robot where a title starts, or a page opened from All projects' project crumb, its box 4
+from the chevron's ink as the first's is, its words 10 in). The bar's words (its crumbs', its title's, its facts') sit on its
 middle, the room over them the room under them to its line, not a pixel up as words beside icons elsewhere are (the user's
 call, Dec 17: "the whole row has a few pixels of space below it"), the bar a pixel taller than its 40 with that pixel at
 its top, under the window's edge (macOS draws a line about a pixel thick there), so what's in it shows as far from that

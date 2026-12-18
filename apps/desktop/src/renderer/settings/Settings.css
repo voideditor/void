@@ -187,11 +187,6 @@
   padding: 0;
 }
 
-/* One there only while the one over it is on (GitHub instructions' Push under Commits): its label 16 in. */
-.setting-sub {
-  padding-left: 16px;
-}
-
 .skill {
   display: flex;
   flex-direction: column;

@@ -152,7 +152,7 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   const tab = (label) => page.locator(".main-header .main-tab-item", { has: page.locator(`.main-tab .label:text-is("${label}")`) });
 
   // ---- the project's Project settings (its board's ⋯), its GitHub instructions as at first: commits made, each step that leaves the
-  // Mac asked first; pull requests made (octo has some); Push, Create and Merge under the rows they're of, 16 in
+  // Mac asked first; pull requests made (octo has some); Push, Create and Merge under the rows they're of, every label at one left
   const GIT_ROWS = ["Commits", "Push", "Pull requests", "Create", "Merge"];
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator('.kanban .task-row[data-title="Write the notes"]').waitFor({ timeout: 15000 });
@@ -176,7 +176,7 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
     "a git project's Project settings: GitHub instructions, Commits (Make commits), Push (Ask first), Pull requests (Make PRs: octo has some), Create and Merge (Ask first); nothing kept yet",
     { heading, first },
   );
-  check(!!first && first[1].sub && first[3].sub && first[4].sub && !first[2].sub && first[1].left - first[0].left === 16, "Push, Create and Merge under the rows they're of, their labels 16 in", first);
+  check(!!first && first.every((r) => !r.sub && r.left === first[0].left), "Push, Create and Merge under the rows they're of, every label at one left edge (none in from it)", first);
   await pick("Commits", "Don’t commit");
   const off = await until(async () => ((await rows()).length === 1 ? rows() : null), 3000);
   check(off?.length === 1 && JSON.stringify(kept()) === JSON.stringify({ commits: false }), "Don’t commit: Push and the pull request rows gone at once; kept on the project, alone", { off, kept: kept() });

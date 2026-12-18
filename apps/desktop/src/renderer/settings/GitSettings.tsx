@@ -1,4 +1,3 @@
-import clsx from "clsx";
 import type { GitAsk, GitPermissions, Project } from "../../shared/types";
 import { api } from "../api";
 import { Picker } from "../Picker";
@@ -14,17 +13,17 @@ const PRS: Choices<boolean> = { options: [{ label: "Make PRs", value: true }, { 
 const asks = (verb: string): Choices<GitAsk> => ({ options: [{ label: `${verb} without asking`, value: "allow" }, { label: "Ask first", value: "ask" }], byDefault: "ask" });
 
 /**
- * One instruction's row (docs/design.md, On or off): its label (104), its dropdown at its right; `sub`, one there only while
- * the one over it is on, its label 16 in.
+ * One instruction's row (docs/design.md, On or off): its label (104), at every row's left (one there only while the one over
+ * it is on, too: under that row, not in from it), its dropdown at its right.
  */
-function Row<T extends boolean | GitAsk>({ label, value, choices, sub = false, onChange }: { label: string; value: T; choices: Choices<T>; sub?: boolean; onChange: (value: T) => void }) {
+function Row<T extends boolean | GitAsk>({ label, value, choices, onChange }: { label: string; value: T; choices: Choices<T>; onChange: (value: T) => void }) {
   const options = choices.options.map((o) => ({ label: o.label, value: String(o.value) }));
   const pick = (next: string) => {
     const picked = choices.options.find((o) => String(o.value) === next);
     if (picked && picked.value !== value) onChange(picked.value);
   };
   return (
-    <div className={clsx("setting", sub && "setting-sub")}>
+    <div className="setting">
       <span className="setting-label">{label}</span>
       <Picker label={label} value={String(value)} options={options} onChange={pick} align="end" byDefault={choices.byDefault === undefined ? undefined : String(choices.byDefault)} />
     </div>
@@ -48,10 +47,10 @@ export function GitSettings({ project }: { project: Project }) {
     <>
       <h2 className="section-label git-settings-label">GitHub instructions</h2>
       <Row label="Commits" value={now.commits} choices={COMMITS} onChange={(commits) => set({ commits })} />
-      {now.commits && <Row label="Push" value={now.push} choices={asks("Push")} sub onChange={(push) => set({ push })} />}
+      {now.commits && <Row label="Push" value={now.push} choices={asks("Push")} onChange={(push) => set({ push })} />}
       {now.commits && <Row label="Pull requests" value={now.prs} choices={PRS} onChange={(prs) => set({ prs })} />}
-      {now.commits && now.prs && <Row label="Create" value={now.create} choices={asks("Create")} sub onChange={(create) => set({ create })} />}
-      {now.commits && now.prs && <Row label="Merge" value={now.merge} choices={asks("Merge")} sub onChange={(merge) => set({ merge })} />}
+      {now.commits && now.prs && <Row label="Create" value={now.create} choices={asks("Create")} onChange={(create) => set({ create })} />}
+      {now.commits && now.prs && <Row label="Merge" value={now.merge} choices={asks("Merge")} onChange={(merge) => set({ merge })} />}
     </>
   );
 }

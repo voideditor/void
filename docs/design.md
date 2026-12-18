@@ -240,8 +240,9 @@ In Settings, something on or off is never a switch: it's a dropdown of the two (
 of a few (Worktree mode: Fast copy or Git), its list saying Default by the one a setting has at first (Menu). Settings'
 are words alone, no icon in the pill or its list (the views, Chat view or Spec view, without the icons a chat's own has). In a setting's row it's at the row's right, its list lined up
 with its right, and the row's label says what it's about (While agents are running, Analytics), as long as it is
-(`.setting-choice`). A row there only while the one over it is on (a project's GitHub instructions' Push, under Commits) has its
-label 16 in (`.setting-sub`).
+(`.setting-choice`). A row there only while the one over it is on (a project's GitHub instructions' Push, under Commits) is under it, its
+label at every row's left as the one over it is (the user's call, Dec 17: 16 in, lined up with nothing over it, it looked
+shifted, not nested).
 
 ### Schedule — `ScheduleFields`, `SchedulePill`, `.schedule`
 

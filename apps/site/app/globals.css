@@ -69,9 +69,8 @@ body > main {
   padding: 0 var(--inset);
 }
 
-/* ---- The site's header (site-header.tsx), on the page's black, a line at its foot, across the whole window (not held to the
-   page's column), its contents the page's inset from the window's sides: the lockup at the left; Enterprise, GitHub and Blog in
-   the center, each a button the header's full height, lit while hovered or while its page is open; then Download. */
+/* ---- The site's header (site-header.tsx) spans the window with a line along its bottom edge. The lockup and Download
+   sit at the page insets. Enterprise and Blog stay centered and highlight on hover or while their page is open. */
 .site-header {
   position: sticky;
   top: 0;

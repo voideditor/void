@@ -9,7 +9,7 @@ import type { UserRequest, Thread } from "../shared/types";
 import { Asks, requestAsk, specAsks, waitingAsk } from "./Asks";
 import { Markdown } from "./Markdown";
 import { Tip } from "./Tip";
-import { describeCall, inputOf, isTodo, PlanSteps, running, type OnAnswer, type Part, type Reply } from "./ToolCall";
+import { describeCall, inputOf, isTodo, PlanSteps, running, showsToolCall, type OnAnswer, type Part, type Reply } from "./ToolCall";
 import { VoidBraille } from "./ui/VoidBraille";
 import { UserBubble } from "./UserBubble";
 import { Widget } from "./Widget";
@@ -236,7 +236,7 @@ function doing(going: Part[], requests: UserRequest[], compacting: boolean): str
  */
 export function Working({ replying, reply, since, requests }: { replying: boolean; reply: UIMessage | undefined; since: number | undefined; requests: UserRequest[] }) {
   const calls = reply?.parts.filter(isToolUIPart) ?? [];
-  const going = calls.filter(running);
+  const going = calls.filter((part) => running(part) && showsToolCall(part));
   const last = reply?.parts.at(-1);
   const compacting = last?.type === "data-compaction" && compactionShown(last.data) === "compacting";
   const plan = [...calls].reverse().find(isTodo);

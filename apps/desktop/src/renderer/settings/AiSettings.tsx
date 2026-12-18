@@ -3,7 +3,7 @@ import { Command } from "cmdk";
 import { ChevronLeft, LoaderCircle, Trash2 } from "lucide-react";
 import { RadioGroup } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
-import type { ChatMode, ChatRole, ConnectField, ConnectMethod, ProviderChoice, AiSettings as Settings, SignInWay } from "../../shared/types";
+import type { ChatRole, ConnectField, ConnectMethod, ProviderChoice, AiSettings as Settings, SignInWay } from "../../shared/types";
 import { api, errorMessage, on } from "../api";
 import { useConfirm } from "../ConfirmDialog";
 import { Tip } from "../Tip";
@@ -13,6 +13,7 @@ import { Picker } from "../Picker";
 import { aiSettingsKey as settingsKey, setAutoApprove, setDefaultModel, setStartInSpec, useAiSettings } from "../queries";
 import { SearchField } from "../ui/SearchField";
 import { ModeChoice } from "../ModeSwitch";
+import { Setting } from "./ProjectSettings";
 import { SignInTerminal } from "./SignInTerminal";
 import "./Settings.css";
 
@@ -193,6 +194,8 @@ function ConnectForm({ choice, onConnect, onSignIn, onBack, onUnsavedChange, onE
     return () => onEscapeChange(null);
   }, [onBack, onEscapeChange]);
   const [option, setOption] = useState(choice.methods[0]);
+  // The field already says “API key”, e.g. “OpenAI API key”.
+  const fieldPrefix = option.method === "key" ? choice.name.replace(/ API$/i, "") : choice.name;
   // What's typed, by field; a field starts as what was found for it.
   const [typed, setTyped] = useState<Partial<Record<string, string>>>({});
   const valueOf = (f: ConnectField) => typed[f.name] ?? f.value ?? "";
@@ -245,13 +248,13 @@ function ConnectForm({ choice, onConnect, onSignIn, onBack, onUnsavedChange, onE
             {f.label}
             {f.optional && <span className="setting-optional"> (optional)</span>}
           </span>
-          <FieldInput label={`${choice.name} ${f.label}`} field={f} value={valueOf(f)} onChange={(v) => setTyped((all) => ({ ...all, [f.name]: v }))} />
+          <FieldInput label={`${fieldPrefix} ${f.label}`} field={f} value={valueOf(f)} onChange={(v) => setTyped((all) => ({ ...all, [f.name]: v }))} />
         </div>
       ))}
       {/* Its words, as a plugin's Connect: a + here read as Add provider while one's being added. */}
       {option.method !== "cli" && (
         <div className="connect-buttons">
-          <button type="submit" className="button" aria-label={`Connect ${choice.name}`} disabled={missing || busy}>
+          <button type="submit" className="button primary" aria-label={`Connect ${choice.name}`} disabled={missing || busy}>
             Connect
           </button>
         </div>
@@ -323,7 +326,7 @@ function AgentSignIn({ choice, onSignIn }: { choice: ProviderChoice; onSignIn: (
             </button>
           </>
         ) : (
-          <button type="button" className="button" onClick={start}>
+          <button type="button" className="button primary" onClick={start}>
             Sign in
           </button>
         )}
@@ -362,23 +365,21 @@ export function ChatSettings() {
         </div>
       )}
       {/* Picked as the input box's Permissions is, from the same two. */}
-      <div className="setting setting-choice">
-        <span>Permissions</span>
-        <Picker label="Permissions" value={settings.autoApprove ? "full" : "ask"} options={PERMISSIONS} onChange={(value) => setAutoApprove(value === "full")} align="end" byDefault="ask" />
-      </div>
+      <Setting label="Permissions" className="setting-choice">
+        <Picker label="Permissions" value={settings.autoApprove ? "full" : "ask"} options={PERMISSIONS} onChange={(value) => setAutoApprove(value === "full")} align="end" />
+      </Setting>
       {/* Each kind of new chat's view, picked as a chat's is (ModeChoice), by its name alone. */}
-      {DEFAULTS.map(({ role, label, byDefault }) => (
-        <div key={role} className="setting setting-choice">
-          <span>{label}</span>
-          <ModeChoice label={label} spec={settings.startInSpec[role]} onChange={(mode) => setStartInSpec(role, mode === "spec")} align="end" words byDefault={byDefault} />
-        </div>
+      {DEFAULTS.map(({ role, label }) => (
+        <Setting key={role} label={label} className="setting-choice">
+          <ModeChoice label={label} spec={settings.startInSpec[role]} onChange={(mode) => setStartInSpec(role, mode === "spec")} align="end" words />
+        </Setting>
       ))}
     </>
   );
 }
 
 /** The view each new chat starts in, by who it is: at first, Main agents' Spec view, agents' Chat view. */
-const DEFAULTS: { role: ChatRole; label: string; byDefault: ChatMode }[] = [
-  { role: "manager", label: "Main agent default", byDefault: "spec" },
-  { role: "agent", label: "Agent default", byDefault: "legacy" },
+const DEFAULTS: { role: ChatRole; label: string }[] = [
+  { role: "manager", label: "Main agent default" },
+  { role: "agent", label: "Agent default" },
 ];

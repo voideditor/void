@@ -239,7 +239,7 @@ const threads = () =>
   const agent = got.output?.chats?.[1];
   check(agent?.kind === "agent" && agent.task === "Add dark mode" && agent.asked === undefined, "an agent's chat says its task", agent);
   check(got.output?.chats?.[2]?.by === "you" && got.output?.chats?.[3]?.pullRequest === "https://github.com/acme/demo/pull/12" && same(got.output?.teams, ["Acme"]), "the user's own from another computer says you; one in a PR, its link; the teams read", got.output?.chats?.slice(2, 4));
-  check(got.line === "Listed chats", "its line in the chat: Listed chats", got.line);
+  check(got.line === "Read chats", "its line in the chat: Read chats", got.line);
   check((await page.locator(".asks").count()) === 0, "read only: no approval asked");
 
   // ---- its filters
@@ -249,10 +249,10 @@ const threads = () =>
     return out;
   };
   got = await filtered({ who: "sam" }, ["Add dark mode", "Theme switch", "Pricing page"], "by who: a teammate's first name");
-  check(got.line === "Listed sam's chats", "its line names them", got.line);
+  check(got.line === "Read sam's chats", "its line names them", got.line);
   await filtered({ who: "you" }, ["Login page"], "who: you, the user's own (here, and from another computer)");
   got = await filtered({ who: "others", project: "acme/demo" }, ["Add dark mode", "Theme switch", "Theme tokens"], "who: others, the team's alone; by project, its repository");
-  check(got.line === "Listed the team's chats in acme/demo", "its line says so", got.line);
+  check(got.line === "Read the team's chats", "the line names the team and leaves the project in the input", got.line);
   await filtered({ project: "site" }, ["Pricing page"], "by project, its name");
   await filtered({ status: ["in_pr", "ready"] }, ["Login page", "Theme tokens"], "by status");
   await filtered({ kind: ["agent"] }, ["Theme switch"], "by kind: agents' chats");
@@ -274,13 +274,15 @@ const threads = () =>
   check(same(hitTitles(got.output), ["Add dark mode"]), "search_chats: Acme's chats saying it, not this one (which does too), a deleted task's, or another team's", got.output ?? got.error);
   const hit = got.output?.hits?.[0];
   check(hit?.by === "Sam Rivera" && hit.kind === "task" && hit.on === "another computer" && hit.snippet.includes("Add a dark mode toggle to Settings") && typeof hit.through === "string", "each hit: whose, where, the words around them, and the message to read through", hit);
-  check(got.line === 'Searched for "dark mode" in chats', "its line in the chat", got.line);
+  check(got.line === "Searched chats", "its line in the chat", got.line);
   got = await call("search_chats", { query: "ThemeProvider" });
   check(same(hitTitles(got.output), ["Theme switch"]) && got.output.hits[0].task === "Add dark mode", "an agent's chat searched too", got.output ?? got.error);
   got = await call("search_chats", { query: "theme.tsx" });
   check(same(hitTitles(got.output), ["Theme switch"]), "and what its tool calls were given", got.output ?? got.error);
   got = await call("search_chats", { query: "dark mode", teams: "all" });
   check(same(hitTitles(got.output), ["Billing page", "Add dark mode"]), "every team the user's in, when asked (newest first)", got.output ?? got.error);
+  got = await call("search_chats", { query: "dark mode", who: "me" });
+  check(got.line === "Searched your chats", "the line names whose chats without quoting the query", got.line);
   got = await call("search_chats", { query: "dark mode", who: "Priya" });
   check(got.output?.count === 0, "by who: none of Priya's (her dark mode one's deleted)", got.output ?? got.error);
   got = await call("search_chats", { query: "dark mode", kind: ["agent"] });
@@ -314,7 +316,7 @@ const threads = () =>
   ({ reply } = await ask([tool("list_chats", { who: "others", project: "acme/demo" }), tool("search_chats", { query: "dark mode", who: "others" }), tool("read_chat", { id: CHATS.dark.id })].join("\n")));
   await reply.locator(".tool-group-head").click();
   const lines = await reply.locator(".tool-group-body .tool-call-title").allTextContents();
-  check(same(lines, ["Listed the team's chats in acme/demo", "Searched for \"dark mode\" in the team's chats", "Read a chat"]), "in a row, Ran tools; opened, a line each", lines);
+  check(same(lines, ["Read the team's chats", "Searched the team's chats", "Read a chat"]), "in a row, Ran tools; opened, a line each", lines);
   await reply.locator(".tool-group-head").scrollIntoViewIfNeeded();
   await shot("team-calls");
 

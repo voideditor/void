@@ -4,7 +4,7 @@ import ReviewDemo from "./review-demo";
 import styles from "./team-features.module.css";
 
 /**
- * Intelligent review spans the page above Autonomy controls and Shared memory.
+ * Intelligent review spans the page above Levels of autonomy and Shared memory.
  * On narrow screens the two cards stack in reading order.
  */
 export default function TeamFeatures() {
@@ -20,13 +20,13 @@ export default function TeamFeatures() {
       <div className="feature" id="team-features">
         <div className={styles.columns}>
           <section className={styles.column}>
-            <h2>Autonomy controls</h2>
+            <h2>Levels of autonomy</h2>
             <p className="feature-line">Pick your level of autonomy, from manual review to automatically merging every change.</p>
             <AutonomyDemo />
           </section>
           <section className={styles.column}>
             <h2>Shared memory</h2>
-            <p className="feature-line">Sync memories and chat messages across your team.</p>
+            <p className="feature-line">Memories and chat messages automatically sync across your team.</p>
             <MemoryDemo />
           </section>
         </div>

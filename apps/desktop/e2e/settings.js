@@ -166,15 +166,15 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     return !!s && s.top === (got.scrolled === 0 ? 0 : got.padding) && s.top >= got.fade && same(got.chosen, [label]) && got;
   }, 4000);
 
-  // ---- S on a project menu opens Project settings in its own modal
+  // ---- S on a project menu opens its Project settings page directly
   for (const name of ["shop", "blog"]) {
     await projectRow(name).click({ button: "right" });
     await page.locator('[role="menu"]').waitFor();
     await page.keyboard.press("s");
-    const repo = page.locator(".project-settings-modal");
+    const repo = page.locator(".page.project-settings");
     await repo.waitFor();
-    const title = await repo.locator(".modal-title").textContent();
-    check(title === name && (await modal.count()) === 0, `Project settings (S) opens the modal for ${name}`, title);
+    const title = await repo.locator(".project-settings-title").textContent();
+    check(title === name && (await modal.count()) === 0, `Project settings (S) opens the page for ${name}`, title);
     await page.keyboard.press("Escape");
     await repo.waitFor({ state: "detached" });
   }
@@ -183,10 +183,10 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
   await modal.waitFor();
   await page.locator(".page.settings .settings-nav-item", { hasText: /^Account$/ }).click();
-  got = (await atTop("account", "Account")) || (await layout());
+  let got = (await atTop("account", "Account")) || (await layout());
   check(
-    same(got.sections.map((s) => s.id), ["account", "share", "providers", "plugins", "configurations", "skills", "archived", "worktrees", "projects"]),
-    "The app settings sidebar ends with New projects and excludes project-specific settings",
+    same(got.sections.map((s) => s.id), ["account", "share", "providers", "plugins", "configurations", "skills", "archived", "worktrees", "project-settings", "projects"]),
+    "Settings ends with Project settings followed by New projects",
     got.sections.map((s) => s.id),
   );
   check(
@@ -267,6 +267,10 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     { switches, pickers },
   );
   check(pickers.every(([, , atRight, centered, up]) => atRight && centered && up === "-1px"), "each at its row's right; each's arrow in its middle, its words a pixel up", pickers);
+
+  const reviewInfo = page.locator('.page.settings [data-section="configurations"] .setting-label .setting-info[role="img"][aria-label="About Interrupt review bots"]');
+  check(await reviewInfo.isVisible() && await reviewInfo.evaluate((icon) => icon.tabIndex === 0 && !!icon.querySelector("svg")),
+    "Interrupt review bots has a keyboard-focusable help icon next to its label");
 
   // ---- Toggles' last row, Version: the app's, and Check for updates (run from source, it finds none: Up to date); once
   // one's known, that it's ready, with Update (which puts it in: never clicked here) in Check for updates' place
@@ -407,9 +411,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   const PICKERS = ["Default model", "Permissions", "Main agent default", "Agent default", "Interrupt review bots", "While agents are running", "Theme", "Search engine", "Analytics", "Worktree mode"];
   /** Each one's icons, in its pill (its arrow aside) and its list: Settings' are words alone (docs/design.md, On or off). */
   const icons = {};
-  /** What each is at first, and the options its list says Default by. */
   const atFirst = {};
-  const marked = {};
+  const marked = [];
   for (const label of PICKERS) {
     const picker = page.locator(`.page.settings button.pill[aria-label="${label}"]`);
     const shown = () => picker.locator(".pill-label").innerText();
@@ -421,34 +424,20 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
       await picker.click();
       await page.getByRole("option").first().waitFor();
       icons[label] ??= (await picker.locator("svg").count()) - 1 + (await page.locator('[role="option"] svg').count());
-      marked[label] ??= await page.locator('[role="option"]:has(.menu-default) .label').allInnerTexts();
+      if (await page.locator('.menu-default, [role="option"][aria-description="Default"]').count()) marked.push(label);
+      const selected = await page.locator('[role="option"][data-state="checked"]').innerText();
       other ??= (await page.locator('[role="option"] .label').allInnerTexts()).find((option) => option !== first);
+      check(selected === (name ? other : first), `${label} highlights the current value in its menu`, selected);
       await page.getByRole("option", { name: name ?? other, exact: true }).click();
     };
     const seen = await clicked(shown, () => pick(), () => pick(first));
     check(!!other && seen.now === other && seen.back === first, `${label}, ${other} picked: shown as it's picked, and ${first} again`, seen);
   }
   check(Object.keys(icons).length === PICKERS.length && Object.values(icons).every((n) => n === 0), "no icon in any of Settings' dropdowns, in its pill or its list: words alone", icons);
-  // Each list says Default by the one the app has at first (none for the model): nothing's saved here for any but Permissions
-  // (Full access), so each other is at it, and the Default said is the app's own.
-  const DEFAULTS = { Permissions: "Ask", "Main agent default": "Spec view", "Agent default": "Chat view", "Interrupt review bots": "Cancel", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", Analytics: "Share", "Worktree mode": "Fast copy" };
-  check(same(marked, Object.fromEntries(PICKERS.map((label) => [label, DEFAULTS[label] ? [DEFAULTS[label]] : []]))), "each Settings dropdown's list says Default by the one it has at first (the model's, none)", marked);
-  check(Object.entries(DEFAULTS).every(([label, value]) => label === "Permissions" || atFirst[label] === value), "and each, nothing saved for it here, is at that one: the app's own default", atFirst);
-  // Default at its option's right, in --faint, as a menu's key is; never in the pill.
-  await page.locator('.page.settings button.pill[aria-label="While agents are running"]').click();
-  const look = await page.locator('[role="option"] .menu-default').evaluate((el) => {
-    const probe = document.createElement("span");
-    probe.style.color = "var(--faint)";
-    document.body.append(probe);
-    const faint = getComputedStyle(probe).color;
-    probe.remove();
-    const option = el.closest('[role="option"]');
-    const right = option.getBoundingClientRect().right - parseFloat(getComputedStyle(option).paddingRight);
-    return { words: el.textContent, faint: getComputedStyle(el).color === faint, atRight: Math.abs(right - el.getBoundingClientRect().right) < 1 };
-  });
-  await page.keyboard.press("Escape");
-  const pillSays = await page.locator('.page.settings button.pill[aria-label="While agents are running"]').innerText();
-  check(look.words === "Default" && look.faint && look.atRight && pillSays === "Caffeinate", "Default at its option's right, in --faint, as a key is; the pill just Caffeinate", { look, pillSays });
+  check(!marked.length, "Settings menus have no default indicators", marked);
+  // Only Permissions was saved in this fixture.
+  const DEFAULTS = { "Main agent default": "Spec view", "Agent default": "Chat view", "Interrupt review bots": "Cancel", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", Analytics: "Share", "Worktree mode": process.platform === "win32" ? "Git's default (fast)" : "Void's version (fast)" };
+  check(Object.entries(DEFAULTS).every(([label, value]) => atFirst[label] === value), "Unsaved settings start with their defaults", atFirst);
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });
 

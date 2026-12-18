@@ -151,8 +151,8 @@
   translate: none;
 }
 
-/* Narrow: the commit, the reviewers and the merge one under another; from each reviewer a rail down its right side to the
-   merge, lit once it passes. */
+/* On narrow screens each reviewer lights its horizontal line as it passes.
+   The first pass lights the whole vertical rail to the merge. */
 @container (max-width: 720px) {
   .diagram {
     --rail: 16px;
@@ -184,6 +184,11 @@
     padding-inline: 10px;
   }
 
+  .row::after,
+  .merge::before {
+    box-sizing: border-box;
+  }
+
   .row::after {
     content: "";
     position: absolute;
@@ -191,14 +196,17 @@
     left: calc(100% + 1px);
     width: var(--rail);
     height: 58px;
-    border-top: 1px solid;
-    border-right: 1px solid;
-    color: #333337;
-    transition: color 500ms ease;
+    border-top: 1px solid #333337;
+    border-right: 1px solid #333337;
+    transition: border-color 500ms ease;
   }
 
   .row[data-passed]::after {
-    color: #8d8d93;
+    border-top-color: #8d8d93;
+  }
+
+  .diagram[data-joined] .row::after {
+    border-right-color: #8d8d93;
   }
 
   .row:nth-last-child(3)::after {
@@ -227,7 +235,7 @@
     transition: color 500ms ease;
   }
 
-  .merge[data-joined]::before {
+  .diagram[data-joined] .merge::before {
     color: #8d8d93;
   }
 }

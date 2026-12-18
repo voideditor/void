@@ -21,3 +21,13 @@ export interface GitPermissions {
   create: GitAsk;
   merge: GitAsk;
 }
+
+/** Initial settings for local projects and team defaults, before any explicit choices. */
+export const DEFAULT_GIT_PERMISSIONS: GitPermissions = { commits: true, push: "ask", prs: true, create: "ask", merge: "ask" };
+
+/** The account, team and cloud project shown at the time of an edit. */
+export interface GitScope {
+  projectId: string;
+  teamId: string;
+  userId: string;
+}

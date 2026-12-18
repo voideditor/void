@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { REPO } from "../lib/github";
-import { clicked, useDownload } from "./downloads";
+import { clicked } from "./downloads";
 import Stardust from "./mark";
 
 /**
@@ -10,7 +10,6 @@ import Stardust from "./mark";
  * and back two seconds after it's come into view, and when pressed; the site's links, in two; and the copyright, very small, at the bottom right.
  */
 export default function SiteFooter() {
-  const download = useDownload();
   return (
     <footer className="site-footer">
       <div className="site-column">
@@ -21,12 +20,15 @@ export default function SiteFooter() {
               <h2>Product</h2>
               <ul>
                 <li>
-                  <a href={download.href} onClick={download.onClick}>
-                    Download
-                  </a>
+                  <a href="#top">Download</a>
                 </li>
                 <li>
                   <Link href="/enterprise">Enterprise</Link>
+                </li>
+                <li>
+                  <a href="https://legacy.voideditor.com" target="_blank" rel="noopener noreferrer">
+                    Legacy
+                  </a>
                 </li>
               </ul>
             </div>

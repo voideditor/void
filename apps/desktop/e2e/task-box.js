@@ -480,8 +480,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   );
   await page.locator(".board-more").click();
   await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
-  const settings = page.locator(".project-settings-modal");
-  await settings.waitFor();
+  const settings = page.locator(".page.project-settings");
+  await settings.locator(".settings-page").waitFor();
   check(recurring().length === 2 && !(await settings.locator('.setting-label:text-is("Recurring")').count()), "Project settings omit Recurring even with active schedules");
   await page.keyboard.press("Escape");
   await settings.waitFor({ state: "detached" });

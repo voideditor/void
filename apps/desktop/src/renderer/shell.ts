@@ -323,6 +323,8 @@ function useShellState(state: AppState) {
   // Invite people…'s dialog, open.
   const [inviting, setInviting] = useState(false);
   const [projectSettingsFor, setProjectSettingsFor] = useState<string | null>(null);
+  // Don't reopen a removed project's settings if that project becomes available later.
+  if (projectSettingsFor && !state.projects.some((p) => p.id === projectSettingsFor)) setProjectSettingsFor(null);
   const [makingProjects, setMakingProjects] = useState<{ key: string; name: string }[]>([]);
   // A new project's kind, while its name's asked for in the sidebar's list; and the box it was asked from (its project picker's), whose
   // words go with it.

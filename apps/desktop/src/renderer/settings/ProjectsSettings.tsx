@@ -5,14 +5,14 @@ import { api, platform } from "../api";
 import { Picker } from "../Picker";
 import { useErrorPopup } from "../ui/ErrorPopups";
 import { useSetting } from "./ConfigurationSettings";
-import { FolderLabel, Setting } from "./ProjectSettings";
+import { FolderPicker, Setting } from "./ProjectSettings";
 import "./Settings.css";
 
 // Git's is picked at first on Windows, where Void's clones are slower than git's (the copy says so there).
 const windows = defaultWorktreeMode(platform) === "git";
 const MODES: { value: WorktreeMode; label: string }[] = [
-  { value: "cow", label: windows ? "Slower copy" : "Fast copy" },
-  { value: "git", label: "Git" },
+  { value: "cow", label: windows ? "Void's version (slow)" : "Void's version (fast)" },
+  { value: "git", label: windows ? "Git's default (fast)" : "Git's default (slow)" },
 ];
 
 /**
@@ -29,7 +29,7 @@ function WorktreeModeRow() {
   };
   return (
     <Setting label="Worktree mode">
-      <Picker label="Worktree mode" value={picked.value} options={MODES} onChange={pick} align="end" byDefault={defaultWorktreeMode(platform)} />
+      <Picker label="Worktree mode" value={picked.value} options={MODES} onChange={pick} align="end" />
     </Setting>
   );
 }
@@ -37,16 +37,15 @@ function WorktreeModeRow() {
 function FolderRow({ label, get, set }: { label: string; get: () => Promise<FolderSetting>; set: (path?: string | null) => Promise<FolderSetting> }) {
   const client = useQueryClient();
   const read = useQuery({ queryKey: [label], queryFn: get });
-  // The default again, or one asked for.
-  const change = useMutation({ mutationFn: (to: "default" | "asked") => (to === "default" ? set(null) : set()), onSuccess: (next) => client.setQueryData([label], next) });
+  // A dropped path, undefined for the system picker, or null to restore the default.
+  const change = useMutation({ mutationFn: (path: string | null | undefined) => set(path), onSuccess: (next) => client.setQueryData([label], next) });
   useErrorPopup(read.error ?? change.error, "Couldn’t change the folder");
   const folder = read.data;
   if (!folder) return null;
   return (
-    <Setting label={label}>
-      <FolderLabel path={folder.path} className="folder-setting" />
-      {folder.custom && <button type="button" className="button" onClick={() => change.mutate("default")}>Reset</button>}
-      <button type="button" className="button" onClick={() => change.mutate("asked")}>Choose folder…</button>
+    <Setting label={label} className="project-folder-row">
+      <FolderPicker path={folder.path} choose={(path) => change.mutate(path)} disabled={change.isPending} />
+      {folder.custom && <button type="button" className="button" disabled={change.isPending && change.variables !== undefined} onClick={() => change.mutate(null)}>Reset</button>}
     </Setting>
   );
 }

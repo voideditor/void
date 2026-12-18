@@ -1,89 +1,145 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Folder, GitBranch, KeyRound, X } from "lucide-react";
-import { Dialog } from "radix-ui";
-import type { ReactNode } from "react";
+import { Folder, FolderPlus, Info, KeyRound, Pencil, UserRound, UsersRound, X } from "lucide-react";
+import { useState, type DragEvent, type ReactNode } from "react";
 import type { MemoryScope, Project } from "../../shared/types";
-import { api } from "../api";
-import { updateState, useAppState } from "../queries";
-import { PillMenu, type MenuEntry } from "../RightClickMenu";
-import { DialogClose } from "../ui/DialogClose";
+import { api, pathOf } from "../api";
+import { NameInput } from "../NameInput";
+import { Tip } from "../Tip";
 import { showError, useErrorPopup } from "../ui/ErrorPopups";
 import { folderName } from "../target";
-import { GitSettings } from "./GitSettings";
 import "./Settings.css";
 
-/** A row of Settings: its label, then what it shows and its buttons. */
-export function Setting({ label, className, children }: { label: ReactNode; className?: string; children?: ReactNode }) {
+type Scope = "shared" | "local";
+
+function SettingScope({ scope }: { scope: Scope }) {
+  const Icon = scope === "shared" ? UsersRound : UserRound;
+  const label = scope === "shared" ? "Syncs across the team" : "Only you";
   return (
-    <div className={clsx("setting", className)}>
-      <span className="setting-label">{label}</span>
+    <Tip label={label}>
+      <span className="setting-scope" role="img" aria-label={label}><Icon size={14} /></span>
+    </Tip>
+  );
+}
+
+/** A setting's label and controls, followed by its scope in Project settings. */
+export function Setting({ label, tip, className, scope, disabled, children }: {
+  label: string;
+  tip?: string | undefined;
+  className?: string;
+  scope?: Scope | undefined;
+  disabled?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <div className={clsx("setting", className)} aria-disabled={disabled}>
+      <span className="setting-label">
+        {label}
+        {tip && (
+          <Tip label={tip}>
+            <span className="setting-info" role="img" tabIndex={0} aria-label={`About ${label}`}><Info size={14} /></span>
+          </Tip>
+        )}
+      </span>
       {children}
+      {scope && <SettingScope scope={scope} />}
     </div>
   );
 }
 
-/** A folder: its icon, its name, its path; then `children`. */
-export function FolderLabel({ path, className, children }: { path: string; className: string; children?: ReactNode }) {
+/** The same two lines in the project’s attached folder and both of New projects’ folder pickers. */
+function FolderLabel({ path }: { path: string }) {
   return (
-    <span className={className}>
-      <Folder size={14} />
+    <>
+      <Folder size={18} />
       <span className="folder-name">{folderName(path)}</span>
-      <span className="folder-path">{path}</span>
-      {children}
-    </span>
+      <Tip label={path} cut>
+        <span className="folder-path">{path}</span>
+      </Tip>
+    </>
   );
 }
 
-interface ProjectSettingsProps {
+export interface ProjectSettingsProps {
   project: Project;
   onRename: (name: string) => void;
   /** Asks for a folder when there's no path; null takes it away. Resolves to why it can't be the folder, if it can't. */
   onSetFolder: (path?: string | null) => Promise<string | undefined>;
 }
 
-/** Project settings opened from the board or a sidebar project. */
-export function ProjectSettingsModal({ project, onClose, ...props }: ProjectSettingsProps & { onClose: () => void }) {
-  return (
-    <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="overlay" />
-        <Dialog.Content className="modal project-settings-modal" aria-describedby={undefined}>
-          <div className="modal-header">
-            <Dialog.Title className="modal-title">{project.name}</Dialog.Title>
-            <Dialog.Close asChild><DialogClose /></Dialog.Close>
-          </div>
-          <div className="modal-body">
-            <ProjectSettings project={project} {...props} />
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
-}
-
 const removing = (what: string, call: () => Promise<unknown>) => () => void call().catch((err: unknown) => showError(`Couldn’t remove ${what}`, err));
 
-/** Saved as it loses focus (Enter); empty or the same, put back. `children`, after it (a team's Delete). */
-export function NameSetting({ name, onRename, children }: { name: string; onRename: (name: string) => void; children?: ReactNode }) {
-  const done = (input: HTMLInputElement) => {
-    const typed = input.value.replace(/\s+/g, " ").trim();
-    if (typed && typed !== name) onRename(typed);
-    else input.value = name;
+/** Project and team names are read-only until Edit is clicked. */
+export function NameSetting({ name, label, scope, onRename, children }: { name: string; label: string; scope?: Scope; onRename: (name: string) => void; children?: ReactNode }) {
+  const [editing, setEditing] = useState(false);
+  const done = (next: string | null) => {
+    setEditing(false);
+    if (next) onRename(next);
   };
   return (
-    <label className="setting">
-      <span className="setting-label">Name</span>
-      <input defaultValue={name} onBlur={(e) => done(e.currentTarget)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
+    <Setting label="Name" scope={scope}>
+      {editing ? (
+        <NameInput className="setting-rename" label={label} value={name} onDone={done} />
+      ) : (
+        <>
+          <span className="setting-value">{name}</span>
+          <button type="button" className="button ghost" onClick={() => setEditing(true)}>
+            <Pencil size={14} />
+            Edit
+          </button>
+        </>
+      )}
       {children}
-    </label>
+    </Setting>
   );
 }
 
-/** Here and in Settings. */
-export function ProjectSettings({ project, onRename, onSetFolder }: ProjectSettingsProps) {
+/** A click uses the system picker. A drop supplies the path directly to the same folder checks. */
+export function FolderPicker({ path, choose, disabled = false }: { path?: string; choose: (path?: string) => void; disabled?: boolean }) {
+  const [dragging, setDragging] = useState(false);
+  const over = (event: DragEvent) => {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = "copy";
+    setDragging(true);
+  };
+  const drop = (event: DragEvent) => {
+    event.preventDefault();
+    setDragging(false);
+    if (disabled) return;
+    const { files } = event.dataTransfer;
+    const path = files.length === 1 && files[0] && pathOf(files[0]);
+    if (path) choose(path);
+    else showError("Couldn’t use that folder", "Drop one folder at a time.");
+  };
+  return (
+    <button
+      type="button"
+      className={clsx(path ? "project-folder-setting folder-setting" : "project-folder-drop", dragging && "dropping")}
+      aria-label={path ? "Choose folder…" : "Add folder…"}
+      aria-description={path}
+      disabled={disabled}
+      onClick={() => choose()}
+      onDragOver={over}
+      onDragLeave={() => setDragging(false)}
+      onDrop={drop}
+    >
+      {path ? <FolderLabel path={path} /> : (
+        <>
+          <FolderPlus size={18} />
+          <span className="folder-name">Add folder…</span>
+          <span className="folder-path">Or drop a folder here</span>
+        </>
+      )}
+    </button>
+  );
+}
+
+export function ProjectGeneralSettings({ project, onRename, onSetFolder }: ProjectSettingsProps) {
   const client = useQueryClient();
-  const cloud = useAppState()?.cloud;
+  // A folder moved or deleted on disk still has its saved path, but no longer has a checkout or folder label.
+  const folder = project.branch === null ? null : project.path;
   const envVars = useQuery({ queryKey: ["env-vars", project.id], queryFn: () => api.envVarNames(project.id) }).data ?? [];
   const setFolder = (path?: string | null) =>
     void onSetFolder(path).then(
@@ -93,18 +149,17 @@ export function ProjectSettings({ project, onRename, onSetFolder }: ProjectSetti
   const removeEnvVar = (name: string) => removing(name, () => api.removeEnvVar(project.id, name).then((left) => client.setQueryData(["env-vars", project.id], left)));
   return (
     <>
-      {/* Keyed to show a name changed elsewhere. */}
-      <NameSetting key={project.name} name={project.name} onRename={onRename} />
-      <Setting label="Folder">
-        {project.path ? (
-          <FolderLabel path={project.path} className="project-folder-setting">
+      <NameSetting key={project.name} label="Project name" scope={project.gitScope || project.remote ? "shared" : "local"} name={project.name} onRename={onRename} />
+      <Setting label="Folder" scope="local" className="project-folder-row">
+        {folder ? (
+          <span className="project-folder-setting">
+            <FolderLabel path={folder} />
             <button type="button" className="icon-button" aria-label="Remove folder" onClick={() => setFolder(null)}><X size={14} /></button>
-          </FolderLabel>
+          </span>
         ) : (
-          <button type="button" className="button" onClick={() => setFolder()}>Add folder…</button>
+          <FolderPicker choose={setFolder} />
         )}
       </Setting>
-      {project.git && project.path && <MergeInto project={project} />}
       {envVars.length > 0 && (
         <div className="setting list-setting" data-setting="Env variables">
           <span className="setting-label">Env variables</span>
@@ -117,46 +172,21 @@ export function ProjectSettings({ project, onRename, onSetFolder }: ProjectSetti
               </li>
             ))}
           </ul>
+          <SettingScope scope="local" />
         </div>
       )}
-      {project.repo && cloud?.available && cloud.currentTeam && cloud.me && (
-        <MemorySetting key={`${cloud.currentTeam}/${cloud.me.id}/${project.id}`} scope={{ projectId: project.id, teamId: cloud.currentTeam, userId: cloud.me.id }} />
-      )}
-      {project.git && project.path && <GitSettings project={project} />}
     </>
   );
 }
 
-/**
- * Merge into (docs/design.md, Project settings): the branch its pull requests go into, and so where its tasks' work is
- * merged; a pill with its name, its menu the repository's branches, its default first ("Default"). They're read as the
- * settings open, so the menu opens whole (read again as it opens, a branch made since joining it in place); till then, the
- * branch picked alone.
- */
-function MergeInto({ project }: { project: Project }) {
-  const { data, refetch } = useQuery({ queryKey: ["into-branches", project.id], queryFn: () => api.intoBranches(project.id) });
-  const pick = (branch: string, repoDefault: string | null) => () =>
-    void updateState(() => api.setMergeInto(project.id, branch === repoDefault ? null : branch)).catch((err: unknown) => showError("Couldn’t change the merge branch", err));
-  const picked = project.defaultBranch;
-  const { branches, repoDefault } = data ?? { branches: picked ? [picked] : [], repoDefault: null };
-  const entries: MenuEntry[] = branches.map((b) => ({ label: b, id: b, checked: b === picked, ...(b === repoDefault && { detail: "Default" }), run: pick(b, repoDefault) }));
-  return (
-    <Setting label="Merge into">
-      <PillMenu label="Merge into" icon={<GitBranch size={14} />} text={picked ?? "None"} entries={entries} onOpenChange={(open) => open && void refetch()} />
-    </Setting>
-  );
-}
-
-/**
- * A team's project, even before it's set up here: its memories, the team's, in a folder (View memories). Saving them is always
- * on, nothing to switch: this account's finished shared tasks add to them.
- */
-function MemorySetting({ scope }: { scope: MemoryScope }) {
+/** A team's project, even before it's set up here. Only this account's completed shared tasks can contribute. */
+export function MemorySetting({ scope }: { scope: MemoryScope }) {
   const view = useMutation({ mutationFn: () => api.viewMemories(scope) });
   useErrorPopup(view.error, "Couldn’t open the memories folder");
   return (
-    <Setting label="Memories">
+    <div className="setting setting-choice">
       <button type="button" className="button" disabled={view.isPending} onClick={() => view.mutate()}>View memories</button>
-    </Setting>
+      <SettingScope scope="shared" />
+    </div>
   );
 }

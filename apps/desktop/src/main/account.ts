@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { MemoryRow, TaskRow } from "./cloudRows";
-import { NO_PROJECT, type BotColor, type CodeKind, type SetupState, type Team } from "../shared/types";
+import { NO_PROJECT, type BotColor, type CodeKind, type GitPermissions, type SetupState, type Team } from "../shared/types";
 import { identify, installId, onPrivacyChange, privacyMode, track, usageAsked } from "./analytics";
 import { gitHubHandlers, signOutOurCli } from "./github";
 import { appWindow, type Handlers } from "./ipc";
@@ -38,7 +38,7 @@ type Database = {
       memory_preferences: Columns<{ project_id: string; org_id: string; user_id: string }>;
       devices: Columns<{ id: string; install_id: string }>;
       // removed_at: taken off its team's list (none before supabase/migrations' team_projects).
-      projects: Columns<{ id: string; org_id: string; repo: string; name: string; removed_at?: string | null }>;
+      projects: Columns<{ id: string; org_id: string; repo: string; name: string; removed_at?: string | null; git_project_settings: Partial<GitPermissions> }>;
       tasks: Pointing<TaskRow, "tasks_project", ["project_id", "org_id"], "projects", ["id", "org_id"]>;
       task_chats: Pointing<{ id: string; task_id: string; kind: "manager" | "agent"; ordinal: number; title: string; branch: string | null }, "task_chats_task_id_fkey", ["task_id"], "tasks", ["id"]>;
       messages: Pointing<{ id: string; chat_id: string; seq: number; role: string; parts: unknown; done: boolean; created_at: string }, "messages_chat_id_fkey", ["chat_id"], "task_chats", ["id"]>;
@@ -47,6 +47,7 @@ type Database = {
     Views: Nothing;
     Functions: {
       my_orgs: Rpc<Nothing, Team[]>;
+      set_project_git_instruction: Rpc<{ p_project_id: string; p_patch: Partial<GitPermissions> }, undefined>;
       org_members_of: Rpc<{ org: string }, Member[]>;
       create_team: Rpc<{ name: string }, string>;
       invite_link: Rpc<{ org: string }, string>;

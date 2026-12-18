@@ -1,57 +1,100 @@
+import { useQuery } from "@tanstack/react-query";
+import clsx from "clsx";
+import { GitBranch } from "lucide-react";
 import type { GitAsk, GitPermissions, Project } from "../../shared/types";
 import { api } from "../api";
 import { Picker } from "../Picker";
-import { updateState } from "../queries";
+import { updateState, useAppState } from "../queries";
+import { PillMenu, type MenuEntry } from "../RightClickMenu";
 import { showError } from "../ui/ErrorPopups";
+import { Setting } from "./ProjectSettings";
 import "./Settings.css";
 
-/** A row's choices, each in words saying what it does, and the one it has at first (none: it's asked of GitHub). */
-type Choices<T> = { options: [{ label: string; value: T }, { label: string; value: T }]; byDefault?: T };
+type Choices<T> = [{ label: string; value: T }, { label: string; value: T }];
 
-const COMMITS: Choices<boolean> = { options: [{ label: "Make commits", value: true }, { label: "Don’t commit", value: false }], byDefault: true };
-// Pull requests: used, or the work pushed only (the user's call, Dec 17: "Pull requests; Use pull requests; Push only").
-const PRS: Choices<boolean> = { options: [{ label: "Use pull requests", value: true }, { label: "Push only", value: false }] };
-const asks = (verb: string): Choices<GitAsk> => ({ options: [{ label: `${verb} without asking`, value: "allow" }, { label: "Ask first", value: "ask" }], byDefault: "ask" });
+const COMMITS: Choices<boolean> = [{ label: "Make commits", value: true }, { label: "Don’t commit", value: false }];
+const PRS: Choices<boolean> = [{ label: "Use pull requests", value: true }, { label: "Push only", value: false }];
+const asks = (verb: string): Choices<GitAsk> => [{ label: `${verb} without asking`, value: "allow" }, { label: "Ask first", value: "ask" }];
+const OWNER_ONLY = "Only team owners can change shared GitHub instructions.";
 
-/**
- * One instruction's row (docs/design.md, On or off): its label (104), at every row's left (one there only while the one over
- * it is on, too: under that row, not in from it), its dropdown at its right.
- */
-function Row<T extends boolean | GitAsk>({ label, value, choices, onChange }: { label: string; value: T; choices: Choices<T>; onChange: (value: T) => void }) {
-  const options = choices.options.map((o) => ({ label: o.label, value: String(o.value) }));
+interface RowProps<T extends boolean | GitAsk> {
+  label: string;
+  value: T;
+  choices: Choices<T>;
+  sub?: boolean;
+  disabled?: boolean;
+  access: "local" | "owner" | "member";
+  onChange: (value: T) => void;
+}
+
+function Row<T extends boolean | GitAsk>({ label, value, choices, sub, disabled = false, access, onChange }: RowProps<T>) {
+  const options = choices.map((o) => ({ label: o.label, value: String(o.value) }));
   const pick = (next: string) => {
-    const picked = choices.options.find((o) => String(o.value) === next);
+    const picked = choices.find((o) => String(o.value) === next);
     if (picked && picked.value !== value) onChange(picked.value);
   };
   return (
-    <div className="setting">
-      <span className="setting-label">{label}</span>
-      <Picker label={label} value={String(value)} options={options} onChange={pick} align="end" byDefault={choices.byDefault === undefined ? undefined : String(choices.byDefault)} />
-    </div>
+    <Setting label={label} tip={access === "member" ? OWNER_ONLY : undefined} className={clsx(sub && "setting-sub")} scope={access === "local" ? "local" : "shared"} disabled={disabled}>
+      {access === "member" ? (
+        <span className="git-readonly">{choices.find((o) => o.value === value)?.label}</span>
+      ) : (
+        <Picker label={label} disabled={disabled} value={String(value)} options={options} onChange={pick} align="end" />
+      )}
+    </Setting>
   );
 }
 
-/**
- * A git project's GitHub instructions (docs/design.md, A project's settings; main/gitPermissions.ts): what its tasks' Swarm
- * Managers may do with their work. Commits, then Push under it, of their own accord or asked first; Pull requests (Use pull
- * requests, or Push only), then Create PR and Merge PR under it, each of their own accord or asked first. Push and Pull requests only while they commit, Create
- * and Merge only while they make pull requests: what's under one turned off goes. Picked, shown at once, then saved.
- */
+function MergeInto({ project, attached }: { project: Project; attached: boolean }) {
+  const { data, refetch } = useQuery({
+    queryKey: ["into-branches", project.id, project.path],
+    queryFn: () => api.intoBranches(project.id),
+    staleTime: 0,
+    enabled: attached && project.gitPermissions.commits,
+  });
+  if (!attached) {
+    return (
+      <span className="saved-merge-target">
+        <GitBranch size={14} />
+        <span className="label">{project.mergeInto ?? project.defaultBranch ?? "Repository default"}</span>
+      </span>
+    );
+  }
+  const picked = project.defaultBranch;
+  const { branches, repoDefault } = data ?? { branches: picked ? [picked] : [], repoDefault: null };
+  const pick = (branch: string) => () =>
+    void updateState(() => api.setMergeInto(project.id, branch === repoDefault ? null : branch)).catch((err: unknown) => showError("Couldn’t change the merge branch", err));
+  const entries: MenuEntry[] = branches.map((b) => ({ label: b, id: b, checked: b === picked, ...(b === repoDefault && { detail: "Default" }), run: pick(b) }));
+  return <PillMenu label="Merge into" align="end" disabled={!project.gitPermissions.commits} icon={<GitBranch size={14} />} text={picked ?? "None"} entries={entries} onOpenChange={(open) => open && void refetch()} />;
+}
+
+function permissionChange(project: Project, change: Partial<GitPermissions>) {
+  const scope = project.gitScope;
+  const applies = (p: Project) =>
+    p.id === project.id && p.gitScope?.projectId === scope?.projectId && p.gitScope?.userId === scope?.userId && p.gitScope?.teamId === scope?.teamId;
+  void updateState(
+    () => api.setGitPermissions(project.id, change, scope),
+    (s) => ({ ...s, projects: s.projects.map((p) => (applies(p) ? { ...p, gitPermissions: { ...p.gitPermissions, ...change } } : p)) }),
+  ).catch((err: unknown) => showError("Couldn’t change the GitHub instructions", err));
+}
+
 export function GitSettings({ project }: { project: Project }) {
-  const now = project.gitPermissions;
-  const set = (change: Partial<GitPermissions>) =>
-    void updateState(
-      () => api.setGitPermissions(project.id, change),
-      (s) => ({ ...s, projects: s.projects.map((p) => (p.id === project.id ? { ...p, gitPermissions: { ...p.gitPermissions, ...change } } : p)) }),
-    ).catch((err: unknown) => showError("Couldn’t change the GitHub instructions", err));
+  const { gitPermissions: now, gitScope: scope } = project;
+  const team = useAppState()?.cloud.teams.find((t) => t.id === scope?.teamId);
+  const role = team?.role === "owner" ? "owner" : "member";
+  const access = scope ? role : "local";
+  const prsDisabled = !now.commits || !now.prs;
+  const attached = !!project.path && project.git && project.branch !== null;
+  const set = (change: Partial<GitPermissions>) => permissionChange(project, change);
   return (
     <>
-      <h2 className="section-label git-settings-label">GitHub instructions</h2>
-      <Row label="Commits" value={now.commits} choices={COMMITS} onChange={(commits) => set({ commits })} />
-      {now.commits && <Row label="Push" value={now.push} choices={asks("Push")} onChange={(push) => set({ push })} />}
-      {now.commits && <Row label="Pull requests" value={now.prs} choices={PRS} onChange={(prs) => set({ prs })} />}
-      {now.commits && now.prs && <Row label="Create PR" value={now.create} choices={asks("Create")} onChange={(create) => set({ create })} />}
-      {now.commits && now.prs && <Row label="Merge PR" value={now.merge} choices={asks("Merge")} onChange={(merge) => set({ merge })} />}
+      <Row label="Commits" value={now.commits} choices={COMMITS} access={access} onChange={(commits) => set({ commits })} />
+      <Row label="Push" value={now.push} choices={asks("Push")} sub disabled={!now.commits} access={access} onChange={(push) => set({ push })} />
+      <Row label="Pull requests" value={now.prs} choices={PRS} disabled={!now.commits} access={access} onChange={(prs) => set({ prs })} />
+      <Row label="Create PR" value={now.create} choices={asks("Create")} sub disabled={prsDisabled} access={access} onChange={(create) => set({ create })} />
+      <Row label="Merge PR" value={now.merge} choices={asks("Merge")} sub disabled={prsDisabled} access={access} onChange={(merge) => set({ merge })} />
+      <Setting label="Merge into" tip={attached ? undefined : "Add a Git repository to choose a branch."} scope="local" disabled={!attached || !now.commits}>
+        <MergeInto project={project} attached={attached} />
+      </Setting>
     </>
   );
 }

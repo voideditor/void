@@ -126,6 +126,25 @@ const launch = async () => {
     "Opening the project turns the arrow down and shows ten tasks with one unread dot and See more",
     { first, turned },
   );
+
+  // ---- the empty project takes one more row when expanded, its message aligned with task names
+  const empty = page.locator(".tree .group", { has: page.locator('.row-main > .label:text-is("No project")') });
+  const toggle = empty.getByRole("button", { name: "Tasks", exact: true });
+  const closed = await empty.evaluate((group) => group.getBoundingClientRect().height);
+  await toggle.click();
+  const none = await empty.locator(".project-tasks-none").evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return {
+      height: el.getBoundingClientRect().height, margin: getComputedStyle(el).margin,
+      group: el.closest(".group").getBoundingClientRect().height,
+      left: range.getBoundingClientRect().left, taskLeft: document.querySelector(".project-tasks .row .label").getBoundingClientRect().left,
+    };
+  });
+  check(none.height === 34 && none.group - closed === 34 && none.margin === "0px" && none.left === none.taskLeft,
+    "No tasks takes exactly one sidebar row, with no extra margins and the same left edge as task titles", none);
+  await toggle.click();
+
   await page.locator(".project-tasks .see-more").click();
   const second = await listed();
   check(same(second, active.slice(0, 20)) && (await seeMore()) === 1, "See more reveals the next ten tasks in order, including the saved unassigned task", second);

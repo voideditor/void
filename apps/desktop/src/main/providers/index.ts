@@ -9,7 +9,7 @@ import { readJson, writeJson } from "../store";
 import { caching } from "./caching";
 import { ModelCatalog, type Catalog } from "./catalog";
 import { awsProfiles, hasAzureCli, vertexProject, type Env } from "./cloud";
-import { callSettings, custom, fromAgent, fromLocal, KEY, kindOf, make, own, PACKAGE_NAMES, type Connected, type Entry, type ProviderModel } from "./connections";
+import { callSettings, custom, fromAgent, fromLocal, KEY, kindOf, make, own, PACKAGE_NAMES, providerName, type Connected, type Entry, type ProviderModel } from "./connections";
 import { localRuntimes } from "./local";
 
 export type { ProviderModel } from "./connections";
@@ -89,7 +89,7 @@ export class Providers {
     const providers = Object.values({ ...BUILT_IN, ...catalog }).sort((a, b) => rank(POPULAR, a.id) - rank(POPULAR, b.id) || a.name.localeCompare(b.name));
     return [
       ...AGENTS.map((agent): ProviderChoice => ({ id: agent.id, name: agent.name, agent: true, ...(agent.recommended && { recommended: true }), methods: [{ method: "cli", label: `Your ${agent.name} sign-in`, fields: [] }] })),
-      ...providers.map((p): ProviderChoice => ({ id: p.id, name: p.name, ...(POPULAR.includes(p.id) && { popular: true }), methods: kindOf(p.id).methods(p, prefill) })),
+      ...providers.map((p): ProviderChoice => ({ id: p.id, name: providerName(p), ...(POPULAR.includes(p.id) && { popular: true }), methods: kindOf(p.id).methods(p, prefill) })),
       CUSTOM,
     ];
   }

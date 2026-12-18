@@ -232,7 +232,20 @@ function install() {
     const first = el?.firstElementChild;
     return first && first.matches("svg, .agent-icon, .mark") ? first : null;
   };
-  window.__align = { box, text, iconOf };
+  function settingsHeader(page) {
+    const bar = page.querySelector(".page-main > .titlebar");
+    const back = bar.querySelector(":scope > .page-back");
+    const close = bar.querySelector(":scope > .dialog-close");
+    return {
+      bar: box(bar),
+      back: box(back), icon: box(back.querySelector("svg")), label: text(back.querySelector(".label")),
+      close: box(close),
+      regions: [back, close].map((button) => getComputedStyle(button).webkitAppRegion),
+      navBar: box(page.querySelector(".page-nav > .titlebar")),
+      firstSection: box(page.querySelector(".page-nav > .settings-nav-item")),
+    };
+  }
+  window.__align = { box, text, iconOf, settingsHeader };
 }
 
 function sidebarRows() {
@@ -420,17 +433,25 @@ function newChat() {
 
 /** Measure the folder and environment variable rows in Project settings. */
 function projectSettings() {
-  const { box, text } = window.__align;
-  const m = document.querySelector(".project-settings-modal");
+  const { box, text, settingsHeader } = window.__align;
+  const page = document.querySelector(".page.project-settings");
+  const m = page.querySelector(".settings-page");
   const folder = m.querySelector(".project-folder-setting");
   return {
-    folder: folder && { icons: [...folder.querySelectorAll(":scope > svg, :scope > .icon-button svg")].map(box), name: text(folder.querySelector(".folder-name")), label: text(folder.closest(".setting").querySelector(".setting-label")) },
+    header: settingsHeader(page),
+    folder: folder && {
+      box: box(folder),
+      icons: [...folder.querySelectorAll("svg")].map(box),
+      name: box(folder.querySelector(".folder-name")),
+      path: box(folder.querySelector(".folder-path")),
+      label: box(folder.closest(".setting").querySelector(".setting-label")),
+    },
     envVars: [...m.querySelectorAll('[data-setting="Env variables"] .setting-list li')].map((li) => ({ box: box(li), icons: [...li.querySelectorAll("svg")].map(box), name: text(li.querySelector(".setting-list-name")) })),
   };
 }
 
 function dialogs() {
-  const { box, text, iconOf } = window.__align;
+  const { box, text, iconOf, settingsHeader } = window.__align;
   const alert = document.querySelector(".alert");
   const m = document.querySelector(".page.settings");
   // The section scrolled to: the one at the top of the page of them, just under its top fade (its scroll padding).
@@ -445,7 +466,7 @@ function dialogs() {
     alert: alert && { box: box(alert), buttons: [...alert.querySelectorAll(".alert-buttons .button")].map(box) },
     settings: m && {
       box: box(m),
-      pageBack: { box: box(m.querySelector(".page-back")), icon: box(m.querySelector(".page-back svg")), label: text(m.querySelector(".page-back .label")) },
+      header: settingsHeader(m),
       column: box(m.querySelector(".page-nav")),
       sidebar: box(document.querySelector(".sidebar")),
       nav: [...m.querySelectorAll(".settings-nav-item")].map((i) => ({ box: box(i), icon: box(iconOf(i)), label: text(i.querySelector(".label")) })),
@@ -756,34 +777,50 @@ function checkNewChat(theme, nc) {
   check(off.length === 0, `${theme}: the new chat's other agents' chats line up with its input box's text, logos on their words`, off);
 }
 
-/**
- * Settings, a page: on whole pixels; its column the sidebar's width and edge, Back at its top 12 over the rest, its arrow on
- * its word's middle and in line with the sections' names; icons on their words.
- */
+/** Both settings pages put Back and Close at opposite ends of the header. */
+function checkSettingsHeader(name, h) {
+  const off = [
+    ...offPixels([["Back", h.back, "xyh"], ["Back's arrow", h.icon], ["Close", h.close]]),
+    ...offCenter([["Back's arrow", h.icon, h.label]]),
+    ...offBy([
+      ["Back left inset", h.back.x - h.bar.x, 14],
+      ["Close right inset", h.bar.r - h.close.r, 14],
+      ["Back center", h.back.cy, h.bar.cy],
+      ["Close center", h.close.cy, h.bar.cy],
+      ["top of sections", h.firstSection.y, h.navBar.b],
+    ], 0.01),
+  ];
+  check(!off.length && h.label.text === "Back" && h.regions.every((region) => region === "no-drag"),
+    `${name} centers Back and Close in the header outside the drag area, with sections just below the navigation title bar`, { off, regions: h.regions });
+}
+
 function checkProjectSettings(theme, s) {
+  checkSettingsHeader(`${theme}: Project settings`, s.header);
   const off = [];
   if (s.folder) {
-    off.push(...offCenter(s.folder.icons.map((icon, i) => [`folder icon ${i}`, icon, s.folder.name])));
-    off.push(...offBy([["folder's name's baseline − its label's", s.folder.name.baseline, s.folder.label.baseline]]));
+    const { box, icons, name, path, label } = s.folder;
+    off.push(...offBy([
+      ...icons.map((icon, i) => ["folder icon " + i, icon.cy, box.cy]),
+      ["folder label", label.cy, box.cy],
+      ["folder name and path left edges", name.x, path.x],
+    ]));
+    if (path.y < name.b) off.push("folder path must be below its name");
   }
   for (const v of s.envVars) off.push(...offCenter(v.icons.map((icon, i) => [`"${v.name.text}" icon ${i}`, icon, v.name])), ...offPixels([[`"${v.name.text}"`, v.box, "xyh"]]));
-  check(!!s.folder && s.envVars.length > 0 && off.length === 0, `${theme}: Project settings on whole pixels, its icons on their words' lowercase letters`, off);
+  check(s.folder?.icons.length === 2 && s.envVars.length > 0 && off.length === 0, `${theme}: Project settings has a stacked folder name and path, centered folder icons and aligned variable rows`, off);
 }
 
 function checkSettings(theme, page, s) {
+  checkSettingsHeader(`${theme}: Settings (${page})`, s.header);
   const off = [
-    ...offPixels([["page", s.box], ["Back", s.pageBack.box, "xyh"], ["Back's arrow", s.pageBack.icon], ...s.nav.map((i) => [`"${i.label.text}"`, i.box, "xyh"]), ...s.nav.map((i) => [`"${i.label.text}" icon`, i.icon])]),
-    ...offCenter([["Back's arrow", s.pageBack.icon, s.pageBack.label], ...s.nav.map((i) => [`"${i.label.text}" icon`, i.icon, i.label])]),
-    ...offBy([
-      ["the sections' top − Back's bottom (Back 12 over the rest)", s.nav[0].box.y - s.pageBack.box.b, 12],
-      ["Back's arrow's left − the sections' names'", s.pageBack.icon.x, s.nav[0].label.left],
-      ["the column's width − the sidebar's and its edge", s.column.w, s.sidebar.w + 1],
-    ]),
+    ...offPixels([["page", s.box], ...s.nav.map((i) => [`"${i.label.text}"`, i.box, "xyh"]), ...s.nav.map((i) => [`"${i.label.text}" icon`, i.icon])]),
+    ...offCenter(s.nav.map((i) => [`"${i.label.text}" icon`, i.icon, i.label])),
+    ...offBy([["the column's width − the sidebar's and its edge", s.column.w, s.sidebar.w + 1]]),
     ...offCenter(s.closed.flatMap((c) => c.svgs.map((svg, i) => [`"${c.label.text}" button ${i}`, svg, c.label]))),
   ];
   if (s.back) off.push(...offCenter([["back", s.back.svg, s.back.title]]), ...offBy([["back icon's left − the page's names'", s.back.svg.x, s.back.column]]));
   for (const m of s.methods) off.push(...offCenter([[`"${m.label.text}" radio`, m.radio, m.label]]), ...offPixels([[`"${m.label.text}" radio`, m.radio, "yh"]]));
-  check(off.length === 0, `${theme}: Settings (${page}) on whole pixels, Back 12 over the sections, its icons, radios and arrows on their words' lowercase letters`, off);
+  check(off.length === 0, `${theme}: Settings (${page}) on whole pixels, its icons, radios and arrows on their words' lowercase letters`, off);
 }
 
 (async () => {
@@ -1034,10 +1071,10 @@ function checkSettings(theme, page, s) {
     await page.locator(".tree .row", { has: page.locator('.row-main > .label:text-is("demo")') }).click({ button: "right" });
     await page.locator('[role="menu"]').waitFor();
     await page.keyboard.press("s");
-    await page.locator('.project-settings-modal [data-setting="Env variables"] .setting-list li').first().waitFor();
+    await page.locator('.page.project-settings .settings-page [data-setting="Env variables"] .setting-list li').first().waitFor();
     checkProjectSettings(theme, await page.evaluate(projectSettings));
     await page.keyboard.press("Escape");
-    await page.locator(".project-settings-modal").waitFor({ state: "detached" });
+    await page.locator(".page.project-settings").waitFor({ state: "detached" });
   }
 
   // ---- at an odd window size, dialogs are still on whole pixels, their edges crisp

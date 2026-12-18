@@ -330,17 +330,6 @@
   padding: 3px 3px 6px 8px;
 }
 
-.aw-id {
-  flex: none;
-  min-width: 10px;
-  margin-top: 1px;
-  color: var(--a-faint);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  line-height: 18px;
-  text-align: right;
-}
-
 .aw-state {
   display: inline-flex;
   flex: none;
@@ -406,7 +395,7 @@
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  margin: 0 3px 2px 40px;
+  margin: 0 3px 2px 30px;
   color: var(--a-muted);
   font-size: 12.5px;
   line-height: 18px;
@@ -421,7 +410,7 @@
 
 /* What it asks, under the item, on a card: the question, then its answers. */
 .aw-ask {
-  margin: 0 3px 4px 40px;
+  margin: 0 3px 4px 30px;
   padding: 10px 12px 12px;
   border-radius: 8px;
   background: var(--a-bubble);

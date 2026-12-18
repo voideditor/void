@@ -235,19 +235,21 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     "sent, Just me's off again: the box no longer says it, the board's own background",
   );
   check(JSON.stringify(await boardMenu()) === JSON.stringify(["Project settings", "Just me"]), "and unchecked in the ⋯");
-  // ⋯ › Project settings: the project's own settings in a modal, not the app's Settings.
+  // ⋯ › Project settings: the project's own settings page.
   await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
-  const modal = page.locator(".project-settings-modal");
-  await modal.waitFor({ timeout: 5000 });
-  const repo = await modal.evaluate((el) => ({
-    title: el.querySelector(".modal-title")?.textContent,
+  const projectSettings = page.locator(".page.project-settings");
+  await projectSettings.waitFor({ timeout: 5000 });
+  const repo = await projectSettings.evaluate((el) => ({
+    title: el.querySelector(".project-settings-title")?.textContent,
     rows: [...el.querySelectorAll(".setting-label")].map((l) => l.textContent),
-    page: !!document.querySelector(".page.settings"),
+    fullPage: el.clientWidth === window.innerWidth && el.clientHeight === window.innerHeight,
+    other: !!document.querySelector(".page.settings, .overlay"),
   }));
-  check(repo.title === "demo" && JSON.stringify(repo.rows.slice(0, 2)) === JSON.stringify(["Name", "Folder"]) && !repo.page, "Project settings opens a modal with the project name and folder", repo);
+  check(repo.title === "demo" && JSON.stringify(repo.rows.slice(0, 2)) === JSON.stringify(["Name", "Folder"]) && repo.fullPage && !repo.other, "Project settings fills the window with the project name and folder", repo);
   check(!repo.rows.some((label) => label === "Reviewers" || label === "Recurring"), "Project settings omits Reviewers and Recurring", repo.rows);
   await page.keyboard.press("Escape");
-  await modal.waitFor({ state: "detached" });
+  await projectSettings.waitFor({ state: "detached" });
+  await row("Write the docs").waitFor();
 
   // ---- a row's state, title with line counts, history, priority, creator, sharing column and time.
   // An older unstarted task has Run and ⋯ only on hover.

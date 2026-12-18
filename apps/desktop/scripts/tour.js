@@ -62,11 +62,9 @@ write(WT, ".void/tests.json", JSON.stringify({
 }));
 write(WT, ".void/test-state.json", JSON.stringify({ "unit/cart": { state: "passed" }, "unit/checkout": { state: "failed", message: "Expected checkout([]) to throw 'empty'\n  at test/checkout.test.js:4:3" }, lint: { state: "passed" } }));
 
-// Shop's pull requests made (its settings' GitHub instructions: the fake gh's account can't say it has any), each asked first.
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-shop", name: "shop", path: MAIN, gitPermissions: { prs: true } }, { id: "p-blog", name: "blog" }]));
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-shop", name: "shop", path: MAIN }, { id: "p-blog", name: "blog" }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "legacy" }));
-// The green button's mode picked: Create PR (else it's GitHub's history's).
 // Anthropic's models as models.dev has them, so Opus has its effort levels and its fast mode in the model menu.
 const MODELS = path.join(WORK, "models.json");
 const opus = { name: "Claude Opus 5.5", tool_call: true, reasoning_options: [{ type: "effort", values: ["low", "medium", "high", "xhigh", "max"] }], experimental: { modes: { fast: { provider: { body: { speed: "fast" } } } } } };
@@ -751,25 +749,26 @@ async function teamScreens() {
   await page.locator('.kanban .task-row[data-title="Plan the launch"]').waitFor();
   await sleep(300);
   await shot("no-project");
-  // Open project settings from the board's ⋯ menu.
+  // Open Project settings from the board's ⋯ menu.
+  const projectSettings = page.locator(".page.project-settings");
   if (!ONLY.length || ONLY.includes("project-settings")) {
     await page.locator(".board-more").click();
     await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
-    await page.locator(".project-settings-modal").waitFor();
+    await projectSettings.locator(".project-settings-title").waitFor();
     await shot("project-settings");
     await page.keyboard.press("Escape");
-    await page.locator(".project-settings-modal").waitFor({ state: "detached" });
+    await projectSettings.waitFor({ state: "detached" });
   }
-  // A git project's (shop's): Merge into, then its GitHub instructions, Push, Create and Merge under the rows they're of.
+  // A Git project's instructions, ending with its merge branch.
   if (!ONLY.length || ONLY.includes("project-settings-git")) {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
     await page.locator(".kanban .task-row").first().waitFor();
     await page.locator(".board-more").click();
     await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
-    await page.locator(".project-settings-modal .git-settings-label").waitFor();
+    await projectSettings.locator(".git-settings-label").waitFor();
     await shot("project-settings-git");
-    await page.keyboard.press("Escape");
-    await page.locator(".project-settings-modal").waitFor({ state: "detached" });
+    await projectSettings.locator(".page-back").click();
+    await projectSettings.waitFor({ state: "detached" });
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("No project")') }).click();
     await page.locator('.kanban .task-row[data-title="Plan the launch"]').waitFor();
   }
@@ -850,6 +849,12 @@ async function teamScreens() {
   await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
   await sleep(500);
   await shot("settings-config");
+  // Links to each project's own settings page.
+  if (!ONLY.length || ONLY.includes("settings-project-links")) {
+    await page.locator(".page.settings .settings-nav").getByRole("button", { name: "Project settings", exact: true }).click();
+    await page.locator('.page.settings [data-section="project-settings"][data-state="active"]').waitFor();
+    await shot("settings-project-links");
+  }
   // New projects, the last section: its folders, and Worktree mode's dropdown.
   await page.locator(".settings-nav").getByRole("button", { name: "New projects", exact: true }).click();
   await sleep(500);

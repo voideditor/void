@@ -2,13 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { REPO } from "../lib/github";
-import { clicked, useDownload } from "./downloads";
+import { useDownload } from "./downloads";
 
 /**
- * The site's header, on every page (layout.tsx), held at the top as the page scrolls, across the whole window: the cube and Void, home, as
- * voideditor.com has them; Enterprise, GitHub and Blog; and Download, the site's primary button, for the visitor's platform
- * (downloads.tsx), but not on a phone, which has no app.
+ * The header stays at the top of every page (layout.tsx). The cube and Void link home. Enterprise and Blog
+ * sit in the center. Download offers the build for the visitor's platform (downloads.tsx) and hides on phones.
  */
 export default function SiteHeader() {
   const path = usePathname();
@@ -25,9 +23,6 @@ export default function SiteHeader() {
           <Link className="site-header-link" href="/enterprise" aria-current={currentPage("/enterprise")}>
             Enterprise
           </Link>
-          <a className="site-header-link site-header-github" href={REPO} target="_blank" rel="noopener noreferrer" onClick={() => clicked("github_clicked")}>
-            GitHub
-          </a>
           <Link className="site-header-link" href="/blogs" aria-current={currentPage("/blogs")}>
             Blog
           </Link>

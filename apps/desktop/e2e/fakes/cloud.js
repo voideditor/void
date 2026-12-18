@@ -165,6 +165,7 @@ function project(row, tree) {
 
 async function fakeCloud(seed) {
   const db = Object.fromEntries(TABLES.map((t) => [t, (seed[t] ?? []).map((row) => ({ ...row }))]));
+  for (const row of db.projects) row.git_project_settings ??= {};
   const people = new Map(db.profiles.map((p) => [p.id, p]));
   const member = (who, org) => db.org_members.some((m) => m.org_id === org && m.user_id === who);
   const readable = {
@@ -184,7 +185,7 @@ async function fakeCloud(seed) {
   const visible = (table, who) => db[table].filter((r) => readable[table](who, r));
   /** Ever since the app started: every request, as "GET tasks", "POST rpc/my_orgs". */
   const requests = [];
-  /** Tables whose writes fail, by what's said: as a check sets it. */
+  /** Fail writes by table name or a particular read by "GET table.columns". */
   const refusing = {};
 
   /** A row with its embeds (each a row of its own table, as readable), or null if an !inner one has none. */
@@ -232,7 +233,7 @@ async function fakeCloud(seed) {
 
   const DEFAULTS = {
     tasks: (who) => ({ creator_id: who, created_at: now(), updated_at: now(), deleted_at: null, rank: null, device_id: null, branch: null, pr_number: null, pr_url: null, status: "unassigned" }),
-    projects: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), removed_at: null }),
+    projects: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), removed_at: null, git_project_settings: {} }),
     memories: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), updated_at: now(), version: 1, origin: "manual", source_task_id: null }),
     memory_preferences: (who) => ({ id: randomUUID(), user_id: who }),
     task_chats: () => ({ created_at: now(), updated_at: now(), branch: null, ordinal: 0 }),
@@ -301,6 +302,25 @@ async function fakeCloud(seed) {
       db.org_members = db.org_members.filter((m) => m.org_id !== org);
       db.orgs = db.orgs.filter((o) => o.id !== org);
     },
+    // Only owners may change these five shared instructions. Merge into stays on the local project.
+    set_project_git_instruction: (who, { p_project_id: id, p_patch: patch, ...other }) => {
+      if (Object.keys(other).length) throw Object.assign(new Error("Unknown function arguments."), { code: "PGRST202", status: 404 });
+      const project = visible("projects", who).find((p) => p.id === id && !p.removed_at);
+      if (!project || !db.org_members.some((m) => m.org_id === project.org_id && m.user_id === who && m.role === "owner")) {
+        throw Object.assign(new Error("Cannot change this project's instructions."), { code: "42501", status: 403 });
+      }
+      const invalid = () => Object.assign(new Error("Invalid GitHub instruction."), { code: "22023", status: 400 });
+      if (!patch || typeof patch !== "object" || Array.isArray(patch)) throw invalid();
+      const next = { ...project.git_project_settings };
+      for (const [key, value] of Object.entries(patch)) {
+        const flag = key === "commits" || key === "prs";
+        if (!flag && !["push", "create", "merge"].includes(key)) throw invalid();
+        if (value === null) delete next[key];
+        else if (flag ? typeof value === "boolean" : ["allow", "ask"].includes(value)) next[key] = value;
+        else throw invalid();
+      }
+      project.git_project_settings = next;
+    },
     set_task_ranks: (who, { ranks }) => {
       for (const { id, rank } of ranks) {
         const task = visible("tasks", who).find((t) => t.id === id && !t.deleted_at);
@@ -331,7 +351,15 @@ async function fakeCloud(seed) {
     }
     if (!TABLES.includes(name)) throw Object.assign(new Error(`Could not find the table 'public.${name}'`), { code: "PGRST205", status: 404 });
     const reads = req.method === "GET" || req.method === "HEAD";
-    if (!reads && refusing[name]) throw Object.assign(new Error(refusing[name]), { code: "P0001", status: 400 });
+    const refusal = refusing[reads ? `GET ${name}.${url.searchParams.get("select")}` : name];
+    if (refusal) throw Object.assign(new Error(refusal), { code: "P0001", status: 400 });
+    const writesGit = !reads && [body].flat().some((row) => row && Object.hasOwn(row, "git_project_settings"));
+    if (name === "profiles" && (writesGit || url.searchParams.get("select")?.includes("git_project_settings"))) {
+      throw Object.assign(new Error("Column profiles.git_project_settings does not exist."), { code: "42703", status: 400 });
+    }
+    if (name === "projects" && writesGit) {
+      throw Object.assign(new Error("Use set_project_git_instruction to change Git settings."), { code: "42501", status: 403 });
+    }
     let rows;
     if (reads) rows = read(name, url.searchParams, who);
     else if (req.method === "POST") rows = atOnce(name, () => write(name, body, url.searchParams, prefer, who));

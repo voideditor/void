@@ -19,10 +19,9 @@ interface Option {
 /**
  * A pill-shaped dropdown: `options`, or `groups` of them, each under its heading. Its list, as every menu: the one picked by
  * its background (--selected), darker than the one pointed at's, no check. `align`: which edge of the pill it lines up with,
- * its left unless the pill's at the right of what it's in. `byDefault`: the option a setting has at first, which its list
- * says Default by, at its right, as a key is (Settings' dropdowns; docs/design.md, Menu).
+ * its left unless the pill's at the right of what it's in.
  */
-export function Picker({ label, icon, value, placeholder, options = [], groups = [], onChange, align = "start", byDefault }: {
+export function Picker({ label, icon, value, placeholder, options = [], groups = [], onChange, align = "start", disabled = false }: {
   label: string;
   icon?: ReactNode;
   value: string;
@@ -31,7 +30,7 @@ export function Picker({ label, icon, value, placeholder, options = [], groups =
   groups?: { label: string; options: Option[] }[];
   onChange: (value: string) => void;
   align?: Align;
-  byDefault?: string | undefined;
+  disabled?: boolean;
 }) {
   const bounds = usePopupBounds();
   const [open, setOpen] = useState(false);
@@ -43,7 +42,6 @@ export function Picker({ label, icon, value, placeholder, options = [], groups =
       <Select.ItemText asChild>
         <span className="label">{label}</span>
       </Select.ItemText>
-      {value === byDefault && <span className="menu-default">Default</span>}
       {keys && <Keys keys={keys} className="menu-key" hidden />}
       {/* Pointed at over all of it, not on the item itself: a tooltip's trigger there would take its picked state and its focus. */}
       {tip && (
@@ -56,7 +54,7 @@ export function Picker({ label, icon, value, placeholder, options = [], groups =
   return (
     // Picked only from its list: a key typed while the pill has the focus (it's back on it once one's picked) picks nothing
     // (Radix's would, by its first letter); it goes to the chat's input box, as one typed on any button does (typeIntoChat).
-    <Select.Root value={value} onValueChange={(next) => open && onChange(next)} open={open} onOpenChange={setOpen}>
+    <Select.Root value={value} disabled={disabled} onValueChange={(next) => open && onChange(next)} open={open} onOpenChange={setOpen}>
       <Select.Trigger className="pill" aria-label={label}>
         {icon}
         <span className="pill-label"><Select.Value placeholder={placeholder} /></span>

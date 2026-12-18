@@ -8,7 +8,7 @@ import { readStart } from "./files";
 import { git, isMaking, listWorktrees, symbolicRef } from "./git";
 import { repoPullRequests } from "./github";
 import { isReviewWorktree } from "./reviewRuns";
-import { gitPermissionsOf } from "./gitPermissions";
+import { gitInstructions } from "./gitPermissions";
 import { emit } from "./ipc";
 import type { StoredProject } from "./store";
 
@@ -169,14 +169,13 @@ const hasBranch = (repo: string, branch: string) =>
     () => git(repo, "rev-parse", "--verify", "--quiet", `refs/remotes/origin/${branch}`).then(() => true, () => false),
   );
 
-/**
- * The branch pull requests go into: the one its project's settings say (Merge into), while the repository has it; else
- * the repository's own default.
- */
+/** All tasks in this checkout use the same local merge target, regardless of team. */
 export async function defaultBranchOf(repo: string): Promise<string | null> {
-  const [checkout, projects] = await Promise.all([checkoutOf(repo), store.projects().catch(() => [])]);
-  const paths = await Promise.all(projects.map(async (p) => (p.path && p.mergeInto && !p.removedAt ? realpath(p.path).catch(() => p.path) : null)));
-  const chosen = projects.find((_, i) => paths[i] === checkout)?.mergeInto;
+  return branchFor(repo, (await projectAt(repo))?.mergeInto);
+}
+
+/** Use the chosen branch while it exists locally or on origin, otherwise the repository default. */
+export async function branchFor(repo: string, chosen: string | undefined): Promise<string | null> {
   if (chosen && (await hasBranch(repo, chosen))) return chosen;
   return repoDefaultBranch(repo);
 }
@@ -207,8 +206,9 @@ async function projectAt(dir: string): Promise<StoredProject | undefined> {
  * With no pull requests (its project's GitHub instructions), a branch's work is shipped as it's pushed: its own branch on
  * origin, once it has one, is where its changes count from too, so a push leaves none. Not the base branch's own.
  */
-async function pushedRef(worktree: string, baseBranch: string): Promise<string | null> {
-  if (gitPermissionsOf(await projectAt(worktree)).prs) return null;
+async function pushedRef(worktree: string, baseBranch: string, teamId?: string): Promise<string | null> {
+  const { gitPermissions } = await gitInstructions(await projectAt(worktree), teamId);
+  if (gitPermissions.prs) return null;
   const branch = await git(worktree, "symbolic-ref", "--short", "HEAD").then((out) => out.trim(), () => "");
   return branch && branch !== baseBranch ? `origin/${branch}` : null;
 }
@@ -219,7 +219,7 @@ async function pushedRef(worktree: string, baseBranch: string): Promise<string |
  * never pulled after work merged on GitHub (fetched, so origin's is ahead) would otherwise make all that merged work look
  * like this branch's own: thousands of lines for one.
  */
-export async function baseOf(worktree: string, baseBranch: string | null, known?: Map<string, string>): Promise<string | null> {
+export async function baseOf(worktree: string, baseBranch: string | null, known?: Map<string, string>, teamId?: string): Promise<string | null> {
   if (!baseBranch) return null;
   // Its branches and origin's read already (`known`: branchRefs, as a project's status has them), which there are is told
   // without asking git for each.
@@ -227,7 +227,7 @@ export async function baseOf(worktree: string, baseBranch: string | null, known?
     if (known) return known.has(ref.startsWith("origin/") ? `refs/remotes/${ref}` : `refs/heads/${ref}`) ? ref : null;
     return git(worktree, "rev-parse", "--verify", "--quiet", `${ref}^{commit}`).then(() => ref, () => null);
   };
-  const pushed = await pushedRef(worktree, baseBranch);
+  const pushed = await pushedRef(worktree, baseBranch, teamId);
   const refs = (await Promise.all([has(baseBranch), has(`origin/${baseBranch}`), ...(pushed ? [has(pushed)] : [])])).filter((ref): ref is string => ref !== null);
   if (refs.length === 0) return null;
   return git(worktree, "merge-base", "HEAD", ...refs).then((out) => out.trim() || null, () => null);

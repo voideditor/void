@@ -149,8 +149,8 @@ const byId = (id) => saved().find((t) => t.id === id);
       // A row with no priority (these checks' tasks have none): nothing where its priority goes.
       noPriority: r?.querySelector(".task-priority")?.childElementCount === 0,
       // A task's state is its row's, in its first column: in progress, its dot (a faint one with nothing new); else its group's
-      // icon, under its heading's. Only Run and history can have icons in the title.
-      onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-run, .row-pr")).length,
+      // icon. Only Run can have an icon in the title. History has its own column.
+      onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-run")).length,
       states: document.querySelectorAll(".kanban .task-row > .task-state").length,
       rows: document.querySelectorAll(".kanban .task-row").length,
       onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !h.querySelector(".state-icon")),
@@ -563,10 +563,11 @@ const byId = (id) => saved().find((t) => t.id === id);
   // ---- The project's settings
   await page.locator(".board-more").click();
   await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
-  await page.locator(".project-settings-modal").waitFor();
-  const repo = await page.locator(".project-settings-modal .setting-label").allInnerTexts();
+  const projectSettings = page.locator(".page.project-settings");
+  await projectSettings.locator(".project-settings-title").waitFor();
+  const repo = await projectSettings.locator(".settings-page .setting-label").allInnerTexts();
   // Each pill's chevron in its middle, as its icon is (Merge into's main ⌄)
-  const chevrons = await page.locator(".project-settings-modal .pill").evaluateAll((pills) =>
+  const chevrons = await projectSettings.locator(".settings-page .pill").evaluateAll((pills) =>
     pills.flatMap((p) => {
       const arrow = p.querySelector(".pill-chevron svg, svg.pill-chevron");
       if (!arrow) return [];
@@ -574,13 +575,14 @@ const byId = (id) => saved().find((t) => t.id === id);
       return [Math.round(Math.abs(a.top + a.height / 2 - (b.top + b.height / 2)) * 10) / 10];
     }),
   );
-  const soon = await page.locator('.project-settings-modal [data-setting="Memories"], .project-settings-modal [data-setting="Skills"]').allInnerTexts();
+  const soon = await projectSettings.locator('[data-setting="Memories"], [data-setting="Skills"]').allInnerTexts();
   check(
-    same(repo, ["Name", "Folder", "Merge into", "Commits", "Push", "Pull requests", "Create PR", "Merge PR"]) && soon.length === 0 && (await page.locator(".page.settings").count()) === 0 && chevrons.length > 0 && chevrons.every((off) => off < 0.6),
-    "16. Project settings show Name, Folder, Merge into and the GitHub permissions for this repository, with centered picker chevrons",
+    same(repo, ["Name", "Folder", "Commits", "Push", "Pull requests", "Create PR", "Merge PR", "Merge into"]) && soon.length === 0 && (await page.locator(".page.settings").count()) === 0 && chevrons.length > 0 && chevrons.every((off) => off < 0.6),
+    "16. Project settings show Name and Folder, then the GitHub instructions ending with Merge into, with centered picker chevrons",
     { repo, soon, chevrons },
   );
-  await page.keyboard.press("Escape");
+  await projectSettings.locator(".page-back").click();
+  await projectSettings.waitFor({ state: "detached" });
 
   // ---- Renaming in place
   await page.locator(".kanban .board-title").dblclick();

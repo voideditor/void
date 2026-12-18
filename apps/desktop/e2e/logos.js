@@ -141,14 +141,14 @@ const server = http.createServer((req, res) => {
     await theme(mode);
     const rail = await marks(".model-menu-rail .provider-icon", "button");
     const by = Object.fromEntries(rail.map((r) => [r.name, r]));
-    check(same(Object.keys(by).sort(), ["Anthropic", "Hermes", "Hugging Face"]), `${mode}: the menu's providers each have a logo`, Object.keys(by));
+    check(same(Object.keys(by).sort(), ["Anthropic API", "Hermes API", "Hugging Face API"]), `${mode}: the menu's providers each have a logo`, Object.keys(by));
     check(rail.every((r) => r.shown.length === 1), `${mode}: each provider's logo shows one mark`, rail);
     check(
-      same(by.Hermes?.shown, [mode]) && same(by["Hugging Face"]?.shown, [mode]) && same(by.Anthropic?.shown, ["both"]),
+      same(by["Hermes API"]?.shown, [mode]) && same(by["Hugging Face API"]?.shown, [mode]) && same(by["Anthropic API"]?.shown, ["both"]),
       `${mode}: Hermes's and Hugging Face's their ${mode} version (their brands' own for dark: not the light one re-inked); Anthropic's its one`,
       by,
     );
-    if (mode === "dark") check(by.Hermes?.inkIsPage === true, "dark: Hermes's girl in the page's color, on a disc in the icon's", by.Hermes);
+    if (mode === "dark") check(by["Hermes API"]?.inkIsPage === true, "dark: Hermes's girl in the page's color, on a disc in the icon's", by["Hermes API"]);
     check(rail.every((r) => !r.filtered), `${mode}: no provider's logo is drawn through a filter (none inverted)`, rail);
     await shot(`rail-${mode}`);
   }

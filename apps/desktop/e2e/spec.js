@@ -708,6 +708,16 @@ const status = (id, state) => ["item_status", { id, status: state }];
     conversation.slice(0, 600),
   );
 
+  // The spec still has its marks and list above. In Chat view, only the command and the note reach the user.
+  const replyAfter = (words) => page.locator(`.messages:not([hidden]) .messages-inner > :is(.user-message, .message-row):has-text("${words}") + .reply`);
+  const toolRows = (words) => replyAfter(words).locator(".tool-call-title, .tool-group-title").allTextContents();
+  const rows = await Promise.all(["sleep 3", "Seen between steps", "/tool list_items"].map(toolRows));
+  check(
+    same(rows, [["Ran sleep"], [], []]) && (await replyAfter("Seen between steps").innerText()).includes("Seen between steps"),
+    "Chat view hides item_status and list_items, leaving the single command ungrouped and the agent's note intact",
+    rows,
+  );
+
   // ---- questions a reply in Chat view waits on: in the sequence over the input box; in Spec view, after the items (they name
   // none), answering the call itself, so back in Chat view they're answered too, rather than waiting still
   await add(tool("ask_user_options", { questions: [{ question: "Which theme?", header: "Theme", options: [{ label: "Dark" }, { label: "Light" }] }] }));

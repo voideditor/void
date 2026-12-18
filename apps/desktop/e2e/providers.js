@@ -202,8 +202,8 @@ async function launch(providerEnv) {
     same(listed, [
       // The coding agents, run as their own programs on the user's own plans, first (cli-agents), under no heading.
       [null, require(path.join(APP, "dist/main/cli-agents/index.js")).AGENTS.map((a) => a.name)],
-      ["Popular", ["Anthropic", "OpenAI", "Amazon Bedrock", "OpenRouter"]],
-      ["All providers", ["Cloudflare Workers AI", "DeepSeek", "Groq", "Other (OpenAI-compatible)"]],
+      ["Popular", ["Anthropic API", "OpenAI API", "Amazon Bedrock", "OpenRouter API"]],
+      ["All providers", ["Cloudflare Workers AI API", "DeepSeek API", "Groq API", "Other (OpenAI-compatible)"]],
     ]),
     "with none connected, straight to the list: the coding agents (no heading over them), then popular ones, then the rest by name, then any OpenAI-compatible API; not one that signs in only with its maker's app, nor one the app has no package for",
     listed,
@@ -264,9 +264,9 @@ async function launch(providerEnv) {
   const addAt = await page.evaluate(() => {
     const add = [...document.querySelectorAll(".settings-page button")].find((b) => b.textContent === "Add a provider");
     const name = document.querySelector(".settings-page .setting:has(.provider-how) .setting-label");
-    return add && name ? { button: add.classList.contains("button"), left: Math.round(add.getBoundingClientRect().left - name.getBoundingClientRect().left) } : null;
+    return add && name ? { button: add.matches(".button:not(.primary)"), left: Math.round(add.getBoundingClientRect().left - name.getBoundingClientRect().left) } : null;
   });
-  check(same(addAt, { button: true, left: 0 }), "one connected: Add a provider under it, a button with its words, at the left with the names", addAt);
+  check(same(addAt, { button: true, left: 0 }), "Add a provider is a secondary button aligned with provider names", addAt);
   check(
     same(readJson("providers.json")?.["amazon-bedrock"], { method: "aws-profile", settings: { profile: "work", region: "us-east-1" } }) && !readJson("api-keys.json"),
     "saved as the profile and region, with no secret",
@@ -322,33 +322,34 @@ async function launch(providerEnv) {
 
   // ---- an API key: OpenRouter's
   await openSettings();
-  await choose("openrouter", "OpenRouter");
-  check((await page.locator('form[aria-label="Connect OpenRouter"] .connect-method').count()) === 0, "with one way to sign in, no choice of one");
+  await choose("openrouter api", "OpenRouter API");
+  check((await page.locator('form[aria-label="Connect OpenRouter API"] .connect-method').count()) === 0, "with one way to sign in, no choice of one");
   // While one's being added, Add a provider is gone, and nothing in Providers reads as it: the form's Connect has words.
-  const openRouter = page.locator('form[aria-label="Connect OpenRouter"]');
+  const openRouter = page.locator('form[aria-label="Connect OpenRouter API"]');
+  check((await openRouter.locator(".connect-title").innerText()) === "OpenRouter API", "The form title matches the provider's name in search");
   const adding = {
     addProvider: await page.getByRole("button", { name: "Add a provider", exact: true }).count(),
     plus: await openRouter.locator("svg.lucide-plus").count(),
-    connect: (await openRouter.locator('button[aria-label="Connect OpenRouter"]').innerText()).trim(),
+    connect: (await openRouter.locator('button.primary[aria-label="Connect OpenRouter API"]').innerText()).trim(),
   };
   check(same(adding, { addProvider: 0, plus: 0, connect: "Connect" }), "while one's being added, no Add a provider, nor a + as its Connect, a button with its words", adding);
   await page.fill('input[aria-label="OpenRouter API key"]', "sk-or-e2e-ABCD");
-  await connect("OpenRouter");
-  check(same((await connected()).at(-1), ["OpenRouter", "API key ••••ABCD"]) && readJson("api-keys.json")?.openrouter?.hint === "ABCD", "a key: kept encrypted, shown by its last characters", await connected());
+  await connect("OpenRouter API");
+  check(same((await connected()).at(-1), ["OpenRouter API", "API key ••••ABCD"]) && readJson("api-keys.json")?.openrouter?.hint === "ABCD", "a key: kept encrypted, shown by its last characters", await connected());
 
   // ---- one whose address takes more than a key: Cloudflare's account ID
-  await choose("cloudflare", "Cloudflare Workers AI");
-  const cloudflare = await page.locator('form[aria-label="Connect Cloudflare Workers AI"] .setting .setting-label').allInnerTexts();
+  await choose("cloudflare", "Cloudflare Workers AI API");
+  const cloudflare = await page.locator('form[aria-label="Connect Cloudflare Workers AI API"] .setting .setting-label').allInnerTexts();
   check(same(cloudflare, ["API key", "CLOUDFLARE_ACCOUNT_ID"]), "an address with an account ID in it asks for it too", cloudflare);
   await page.fill('input[aria-label="Cloudflare Workers AI API key"]', "cf-e2e-1234");
   await page.fill('input[aria-label="Cloudflare Workers AI CLOUDFLARE_ACCOUNT_ID"]', "acct42");
-  await connect("Cloudflare Workers AI");
+  await connect("Cloudflare Workers AI API");
   check(same(readJson("providers.json")?.["cloudflare-workers-ai"], { method: "key", settings: { CLOUDFLARE_ACCOUNT_ID: "acct42" } }), "saved with it", readJson("providers.json"));
 
   // ---- a model that takes an effort: DeepSeek's, through an OpenAI-compatible API
-  await choose("deepseek", "DeepSeek");
+  await choose("deepseek", "DeepSeek API");
   await page.fill('input[aria-label="DeepSeek API key"]', "sk-ds-e2e-5678");
-  await connect("DeepSeek");
+  await connect("DeepSeek API");
 
   // ---- any OpenAI-compatible API: its name, address, models, and a key if it takes one
   await choose("other", "Other (OpenAI-compatible)");
@@ -380,7 +381,7 @@ async function launch(providerEnv) {
   await page.locator('.model-menu button[aria-label="All providers"]').click();
   await until(async () => (await headings()).length === 5, 2000);
   const groups = await headings();
-  check(same(groups, ["Amazon Bedrock", "OpenRouter", "Cloudflare Workers AI", "DeepSeek", "Box"]), "All providers: each provider's models under it, in the order connected", groups);
+  check(same(groups, ["Amazon Bedrock", "OpenRouter API", "Cloudflare Workers AI API", "DeepSeek API", "Box"]), "All providers: each provider's models under it, in the order connected", groups);
   await page.locator(".model-menu input[cmdk-input]").fill("deepseek");
   await page.locator(".model-menu [cmdk-item]", { hasText: "DeepSeek V4" }).click();
   // Picked, the menu stays open; its pill says its effort, at medium.
@@ -438,7 +439,7 @@ async function launch(providerEnv) {
   check(
     same(found.slice(-2), [
       ["Ollama", "Running on this computer"],
-      ["Groq", "$GROQ_API_KEY"],
+      ["Groq API", "$GROQ_API_KEY"],
     ]),
     "Ollama running here, and a provider whose key is in the environment, with no connecting",
     found,
@@ -461,14 +462,14 @@ async function launch(providerEnv) {
   );
   await page.keyboard.press("Escape");
   await openSettings();
-  await page.click('button[aria-label="Remove Groq"]');
+  await page.click('button[aria-label="Remove Groq API"]');
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
-  await until(async () => !(await connected()).some(([n]) => n === "Groq"), 3000);
+  await until(async () => !(await connected()).some(([n]) => n === "Groq API"), 3000);
   check(same(readJson("providers.json")?.groq, { hidden: true }), "one from the environment, disconnected, is left out", readJson("providers.json")?.groq);
-  await choose("groq", "Groq");
+  await choose("groq", "Groq API");
   await page.fill('input[aria-label="Groq API key"]', "gsk-typed-1111");
-  await connect("Groq");
-  check(same((await connected()).find(([n]) => n === "Groq"), ["Groq", "API key ••••1111"]), "and connected again, with a key typed", await connected());
+  await connect("Groq API");
+  check(same((await connected()).find(([n]) => n === "Groq API"), ["Groq API", "API key ••••1111"]), "and connected again, with a key typed", await connected());
   await closeSettings();
 
   check(logs.length === 0, "no errors or warnings in the page", logs);

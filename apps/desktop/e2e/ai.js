@@ -72,8 +72,8 @@ async function shot(app, name) {
 
 async function send(page, text) {
   await page.fill(".composer textarea", text);
-  // The message before, shown at once, holds Send off till it's saved (chatDraft.ts): pressed once Send's back, as a hand would.
-  await page.waitForSelector('.composer button[aria-label="Send"]:not([disabled])', { timeout: 5000 });
+  // The next draft can be typed while a queued message is still saving. Enter is enabled with Send.
+  await page.locator('.composer button[aria-label="Send"]:enabled').waitFor({ timeout: 5000 });
   await page.press(".composer textarea", "Enter");
 }
 
@@ -153,7 +153,7 @@ const litIn = (page, selector) =>
   await page.waitForSelector(".page.settings .connect-list");
   const tabs = await page.locator(".settings-nav-item").allTextContents();
   check(
-    JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "Providers", "Plugins", "Toggles", "Skills", "Closed chats", "Archived worktrees", "New projects"]),
+    JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "Providers", "Plugins", "Toggles", "Skills", "Closed chats", "Archived worktrees", "Project settings", "New projects"]),
     "The Settings sidebar lists only app sections. Project settings open separately.",
     tabs,
   );
@@ -175,12 +175,12 @@ const litIn = (page, selector) =>
   /** Picks a provider in the list, opening it if it isn't, and types its key. */
   const typeKey = async (name, key) => {
     if ((await page.locator(".connect-list").count()) === 0) await page.getByRole("button", { name: "Add a provider", exact: true }).click();
-    await page.locator(".connect-list [cmdk-item]", { hasText: name }).first().click();
+    await page.locator(".connect-list").getByText(`${name} API`, { exact: true }).click();
     await page.fill(`input[aria-label="${name} API key"]`, key);
   };
   const anthropicKey = "sk-ant-e2e-fake-key-ABCD";
   await typeKey("Anthropic", anthropicKey);
-  await page.click('button[aria-label="Connect Anthropic"]');
+  await page.click('button[aria-label="Connect Anthropic API"]');
   await page.waitForSelector("text=API key ••••ABCD");
   const keysFile = fs.readFileSync(path.join(DATA, "api-keys.json"), "utf8");
   const saved = JSON.parse(keysFile).anthropic;
@@ -192,7 +192,7 @@ const litIn = (page, selector) =>
   const pageKnows = await page.evaluate(async () => JSON.stringify(await window.api.getAiSettings()));
   check(!pageKnows.includes(anthropicKey) && pageKnows.includes("API key ••••ABCD"), "page only learns the hint");
 
-  await page.click('button[aria-label="Remove Anthropic"]');
+  await page.click('button[aria-label="Remove Anthropic API"]');
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await page.waitForSelector(".connect-list");
   check(!("anthropic" in readJson("api-keys.json")), "disconnect: the key removed from the file");
@@ -204,7 +204,7 @@ const litIn = (page, selector) =>
   await page.press('input[aria-label="Anthropic API key"]', "Enter");
   await page.waitForSelector("text=API key ••••ABCD");
   await typeKey("OpenAI", "sk-e2e-fake-openai-WXYZ");
-  await page.click('button[aria-label="Connect OpenAI"]');
+  await page.click('button[aria-label="Connect OpenAI API"]');
   await page.waitForSelector("text=API key ••••WXYZ");
   await section("Toggles");
   await page.click('button[aria-label="Default model"]');
@@ -215,7 +215,7 @@ const litIn = (page, selector) =>
   console.log("  models:", groups);
   check(
     JSON.stringify(groups) ===
-      JSON.stringify(["Anthropic: Claude Opus 5.5, Claude Haiku 5.5, Claude Sonnet 5.5, Claude Fable 5.1", "OpenAI: GPT-6 Astra, GPT-6.1 Terra, GPT-6.1 Sol, GPT-6 Luna, GPT-6 Astra Healthcare"]),
+      JSON.stringify(["Anthropic API: Claude Opus 5.5, Claude Haiku 5.5, Claude Sonnet 5.5, Claude Fable 5.1", "OpenAI API: GPT-6 Astra, GPT-6.1 Terra, GPT-6.1 Sol, GPT-6 Luna, GPT-6 Astra Healthcare"]),
     "both providers' models, as the catalog has them: the default first (the newest Opus; the plain Astra before its variant out the same day), then newest first",
     groups,
   );
@@ -226,7 +226,7 @@ const litIn = (page, selector) =>
 
   // A typed key keeps Settings open until it's connected or cancelled, though another section's shown: Back shows it.
   await section("Providers");
-  await page.click('button[aria-label="Remove OpenAI"]');
+  await page.click('button[aria-label="Remove OpenAI API"]');
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await typeKey("OpenAI", "sk-e2e-fake-openai-WXYZ");
   await section("Toggles");
@@ -252,11 +252,11 @@ const litIn = (page, selector) =>
   await page.mouse.move(700, 600);
   await why.waitFor({ state: "detached", timeout: 3000 }).catch(() => {});
   await page.keyboard.press("Escape");
-  await page.locator('form[aria-label="Connect OpenAI"]').waitFor({ state: "detached", timeout: 3000 }).catch(() => {});
+  await page.locator('form[aria-label="Connect OpenAI API"]').waitFor({ state: "detached", timeout: 3000 }).catch(() => {});
   check((await page.isVisible(".connect-list")) && (await page.isVisible(".page.settings")), "settings: Escape goes back to the providers' list, Settings still open");
   check((await page.getAttribute(".page-back", "aria-disabled")) === null, "settings: what was typed dropped, nothing unsaved");
   await typeKey("OpenAI", "sk-e2e-fake-openai-WXYZ");
-  await page.click('button[aria-label="Connect OpenAI"]');
+  await page.click('button[aria-label="Connect OpenAI API"]');
   await page.waitForSelector("text=API key ••••WXYZ");
   await closeSettings.click();
   await page.waitForSelector(".page.settings", { state: "detached" });
@@ -304,9 +304,8 @@ const litIn = (page, selector) =>
   const engine = page.locator('button[aria-label="Search engine"]');
   check((await engine.innerText()) === "Google", "browser: it searches with Google at first", await engine.innerText());
   await engine.click();
-  const engines = await page.locator('[role="option"] .label').allInnerTexts();
-  const byDefault = await page.locator('[role="option"]:has(.menu-default) .label').allInnerTexts();
-  check(JSON.stringify(engines) === JSON.stringify(["Google", "DuckDuckGo", "Bing"]) && JSON.stringify(byDefault) === JSON.stringify(["Google"]), "browser: or DuckDuckGo, or Bing; its list says Default by Google", { engines, byDefault });
+  const engines = await page.getByRole("option").allInnerTexts();
+  check(JSON.stringify(engines) === JSON.stringify(["Google", "DuckDuckGo", "Bing"]), "Search engine offers Google, DuckDuckGo and Bing", engines);
   await page.getByRole("option", { name: "DuckDuckGo", exact: true }).click();
   await until(async () => (await engine.innerText()) === "DuckDuckGo" && fs.existsSync(path.join(DATA, "browser.json")) && readJson("browser.json").searchEngine === "duckduckgo");
   check((await engine.innerText()) === "DuckDuckGo" && readJson("browser.json").searchEngine === "duckduckgo", "browser: the one picked is remembered", await engine.innerText());
@@ -350,7 +349,7 @@ const litIn = (page, selector) =>
   check((await page.textContent('.composer button[aria-label="Permissions"]')) === "Ask", "permissions: asks first by default");
   check((await page.locator('.composer button[aria-label="Model"] .lucide-sparkles').count()) === 0, "the model picker has no sparkle icon");
 
-  // A chat's own model, switched in its reply box; it doesn't change the default.
+  // Picking a model updates this chat and the starting model for new tasks.
   check(((await page.textContent('button[aria-label="Model"]')) ?? "").includes("Claude Sonnet 5.5"), "chat model: shows the default it follows");
   await page.click('button[aria-label="Model"]');
   await page.getByRole("menuitemradio", { name: "Claude Haiku 5.5" }).click();

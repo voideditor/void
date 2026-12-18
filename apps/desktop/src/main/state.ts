@@ -7,7 +7,7 @@ import { defaultChatMode, interrupt, isGoing, replyingThreads, replyStarts, repl
 import { runningSubagents } from "./backgroundChats";
 import { isBackgroundWorktree } from "./backgroundWorktrees";
 import { cloudState, remoteTasks } from "./cloud";
-import { repoOf } from "./cloudSync";
+import { projectRepo } from "./cloudSync";
 import { store } from "./data";
 import { archivedFrom, worktreesOf } from "./git";
 import { forgetPullRequests } from "./github";
@@ -18,8 +18,8 @@ import * as recurring from "./recurring";
 import * as repoReviewers from "./repoReviewers";
 import { pendingRequests } from "./requests";
 import * as reviewRuns from "./reviewRuns";
-import { gitPermissionsOf } from "./gitPermissions";
-import { defaultBranchOf } from "./status";
+import { gitInstructions } from "./gitPermissions";
+import { branchFor } from "./status";
 import { addSteer, steerOf } from "./steering";
 import type { Layout, StoredProject } from "./store";
 import { stopTasksOf, workOf } from "./tasks";
@@ -96,18 +96,19 @@ export async function ownWorktrees(): Promise<(worktreePath: string) => boolean>
  * its worktrees in their saved order (anything new on top) and that order kept in `layout`.
  */
 async function shownProject({ project, name, remote }: Listed, threads: Thread[], layout: Layout, own: (worktreePath: string) => boolean): Promise<Project> {
+  const instructions = await gitInstructions(project);
   const [{ git, branch, worktrees, archived }, defaultBranch, repo] = await Promise.all([
     projectWorktrees(project, threads, layout),
-    project.path ? defaultBranchOf(project.path) : null,
-    project.path ? repoOf(project.path) : null,
+    project.path ? branchFor(project.path, instructions.mergeInto) : null,
+    projectRepo(project),
   ]);
   for (const w of worktrees) if (!w.isMain && own(w.path)) w.own = true;
   worktrees.sort((a, b) => a.label.localeCompare(b.label));
   const arranged = arrange(worktrees, (w) => w.path, layout.worktrees[project.id]);
   layout.worktrees[project.id] = arranged.order;
-  const { teams, ...shown } = project;
+  const { teams, detachedRepo, mergeInto, gitPermissions, ...shown } = project;
   // Archived ones keep their place in the order, for when they're back.
-  const listed = { ...shown, name, path: project.path ?? null, git, defaultBranch, gitPermissions: gitPermissionsOf(project), branch, repo: remote ?? repo, worktrees: arranged.items.filter((w) => !archived(w)), archived: arranged.items.filter(archived) };
+  const listed = { ...shown, name, path: project.path ?? null, git, defaultBranch, ...instructions, branch, repo: remote ?? repo, worktrees: arranged.items.filter((w) => !archived(w)), archived: arranged.items.filter(archived) };
   return remote === null ? listed : { ...listed, remote: true };
 }
 

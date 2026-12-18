@@ -589,7 +589,7 @@ const reviewers = () => {
   // Clicked, its page, not its project's settings.
   await page.locator(".bot-row").click();
   const botOpened = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Bot: Check every change has a test", 5000);
-  check(!!botOpened && (await page.locator(".project-settings-modal").count()) === 0, "a bot clicked: its page, not its project's settings");
+  check(!!botOpened && (await page.locator(".page.project-settings").count()) === 0, "a bot clicked: its page, not its project's settings");
 
   check(logs.length === 0, "no errors", logs);
   await app.close();

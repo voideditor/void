@@ -91,7 +91,8 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   reviewRun: "run-totals",
   messages: [
     { id: "m-review", role: "user", text: "[text 1] Review commit f0e1d2c (“Round totals to cents”) against your instructions.", createdAt: at },
-    { id: "r-review", role: "assistant", text: "It fails: nothing tests the rounding.", createdAt: at + 1 },
+    // Long, so its Transcript scrolls (it opens at its top, not its Verdict).
+    { id: "r-review", role: "assistant", text: `It fails: nothing tests the rounding.\n\n${Array.from({ length: 60 }, (_, i) => `- Read line ${i + 1} of src/totals.ts: it rounds with Math.round, untested.`).join("\n")}`, createdAt: at + 1 },
   ],
 });
 const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewers.json"), "utf8"));
@@ -356,6 +357,14 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     shown,
   );
   check(same(await pickedOut(), ["demo"]), "its project still picked out in the sidebar", await pickedOut());
+  // Opened at its top, its first message in sight, not scrolled down to its Verdict (the user's call, Dec 18: "dont make it
+  // scroll you down to the verdict, start at the top"), though it's long enough to scroll.
+  await sleep(500);
+  const atTop = await page.evaluate(() => {
+    const scroller = document.querySelector(".bot-page .bot-transcript .run-view .messages");
+    return { top: Math.round(scroller.scrollTop), scrolls: scroller.scrollHeight > scroller.clientHeight + 100 };
+  });
+  check(same(atTop, { top: 0, scrolls: true }), "its Transcript opens at its top (its first message), not at its Verdict, though it's long enough to scroll", atTop);
 
   // ---- a column at the page's right, as a task's side column is beside its chat: under the title bar, its tab bar level
   // with the page's (the tabs over the list alone), the split's handle between, down to the page's foot

@@ -16,7 +16,8 @@ export const readRun = (run: ReviewRun) => queryClient.ensureQueryData(chatQuery
 
 /**
  * A review's run in the Background tab (A run), only to read: its chat from its first message (the commit and its files it was
- * given), what it read; no line over it (the user's call, Dec 17); and at its end, where it ends, its Verdict.
+ * given), what it read; no line over it (the user's call, Dec 17); and at its end, where it ends, its Verdict. Opened at its
+ * top, not its Verdict (the user's call, Dec 18: "start at the top").
  */
 export function ReviewRunView({ id, cwd, onOpenFile }: { id: string; cwd: string | null; onOpenFile: (file: string, line: number | null) => void }) {
   const run = useAppState()?.reviewRuns.find((r) => r.id === id);
@@ -24,7 +25,7 @@ export function ReviewRunView({ id, cwd, onOpenFile }: { id: string; cwd: string
   const messages = useMemo((): UIMessage[] => (data ?? []).map((m) => ({ id: m.id, role: m.role, parts: m.parts ?? [{ type: "text", text: m.text }] })), [data]);
   if (!run) return null;
   return (
-    <RunView cwd={cwd} onOpenFile={onOpenFile} loading={data === undefined}>
+    <RunView cwd={cwd} onOpenFile={onOpenFile} loading={data === undefined} fromTop>
       <MessageList messages={messages} openCalls />
       <Verdict review={run.review} />
     </RunView>

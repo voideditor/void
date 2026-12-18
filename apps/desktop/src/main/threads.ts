@@ -127,6 +127,12 @@ async function nameByModel(threadId: string, was: string, text: string): Promise
   if (renamed) stateChanged();
 }
 
+/** A review bot named by the model (ai.ts nameTask) in place of `was`, its first line: unless it's been renamed since. */
+async function nameBotByModel(id: string, was: string, instructions: string): Promise<void> {
+  const name = await nameTask(instructions, true);
+  if (name && name !== was && (await repoReviewers.renameIf(id, was, name).catch(() => false))) stateChanged();
+}
+
 /** A recurring task, due: its task asked its words again, as the user would; with none (the first time, or it's gone), made. */
 export async function makeRecurring(r: Recurring): Promise<void> {
   const [task] = (await store.threads()).filter((t) => t.recurringId === r.id && !t.archivedAt).sort((a, b) => b.createdAt - a.createdAt);
@@ -465,11 +471,15 @@ export const threadHandlers = {
     });
   },
   // One that runs here, whatever it's asked to run as: the cloud's off for now.
-  addRepoReviewer: ({ projectId, name, instructions, model, effort, fast }) => {
+  addRepoReviewer: async ({ projectId, name, instructions, model, effort, fast }) => {
     if (!instructions.trim()) throw new Error("A review bot needs a project and what it checks.");
     // The box's model it was made with, and that model's effort and fast mode, its reviews' (none: its session's).
     const settings = model ? { model, ...(effort && { effort }), ...(fast && { fast: true as const }) } : {};
-    return stated(repoReviewers.add({ projectId, name, instructions: instructions.trim(), ...settings }));
+    const [bot] = await repoReviewers.add({ projectId, name, instructions: instructions.trim(), ...settings });
+    // No name given: its first line's till the model names it, as a session's is (the user's call, Dec 18), unless it's
+    // renamed meanwhile.
+    if (bot && !name.trim()) void nameBotByModel(bot.id, bot.name, bot.instructions);
+    return loadState();
   },
   setRepoReviewerInstructions: (id, instructions) => stated(repoReviewers.setInstructions(id, instructions.trim())),
   deleteRepoReviewer: (id) => stated(repoReviewers.remove(id)),

@@ -5,7 +5,7 @@ import type { AppState, CreateThreadInput, Effort } from "../shared/types";
 import { api } from "./api";
 import { NEW_TAB } from "./ChatTabs";
 import { startMaking, startReply, taskBeingMade } from "./making";
-import { firstLine, type NewTask } from "./NewChat";
+import type { NewTask } from "./NewChat";
 import { draftKey, draftOf, setDraft } from "./newChatDrafts";
 import { chatOriginQuery, queryClient, stateKey, updateState } from "./queries";
 import { botPage, taskRootOf, type Box, type Shell } from "./shell";
@@ -106,7 +106,8 @@ export async function makeTask(s: Shell, box: Box, target: Target, sent: { text:
       await addBacklog(s, box, { ...input, start: false });
       return;
     case "reviewer":
-      await makeReviewer(s, inProject(), { name: task.title || firstLine(text), instructions: text, model: input.model, effort: input.effort, fast: input.fast });
+      // Its Name, else none: its first line's till the model names it, as a session's is (main's addRepoReviewer).
+      await makeReviewer(s, inProject(), { name: task.title, instructions: text, model: input.model, effort: input.effort, fast: input.fast });
       return;
     // A recurring task: a task as any other, made now (opened, as one run is), and again on its schedule.
     case "recurring": {

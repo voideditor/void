@@ -11,14 +11,15 @@ export const InitialChatTop = createContext<number | undefined>(undefined);
  * library's first scroll, and its keeping up as the chat grows, come a frame late and wait while a mouse button is down (as it
  * is while a tab is pressed): this keeps up in the frame the chat changes, before the library's observer (made after this one)
  * looks. What the user opens or closes stays where it is: the chat keeps to its bottom only if it was there. While `hidden`,
- * neither looks: shown again, it's where it was, or at its bottom.
+ * neither looks: shown again, it's where it was, or at its bottom. `fromTop`: one read from its start (a review's: the user's
+ * call, Dec 18, "dont make it scroll you down to the verdict, start at the top"), at its top first, not following its bottom.
  */
-export function useChatScroll(ready: boolean, modeHidden = false) {
+export function useChatScroll(ready: boolean, modeHidden = false, fromTop = false) {
   // A detached tab measures zero high. Observing that shrink would put it back into follow mode.
   const hidden = !useShown() || modeHidden;
   const savedTop = useContext(InitialChatTop);
   // Only the mode on screen when the tab reopens should use its saved position.
-  const initialTop = useRef(modeHidden ? undefined : savedTop);
+  const initialTop = useRef(modeHidden ? undefined : (savedTop ?? (fromTop ? 0 : undefined)));
   const { scrollRef, contentRef: stickTo, state, stopScroll, scrollToBottom } = useStickToBottom({ initial: "instant", resize: "instant" });
   const opened = useRef(false);
   /** The user opened or closed something in the chat, this frame or the last. */
@@ -81,8 +82,8 @@ export function useChatScroll(ready: boolean, modeHidden = false) {
     follows();
     // Shown again (a kept chat put back by ChatPlace) with no place kept for it (InitialChatTop): it follows its bottom, and
     // the library's told so, or it'd leave it short of it as its messages are laid out again (it heard of none of that).
-    if (!hidden && opened.current && savedTop === undefined) void scrollToBottom("instant");
-  }, [hidden, follows, savedTop, scrollToBottom]);
+    if (!hidden && opened.current && savedTop === undefined && !fromTop) void scrollToBottom("instant");
+  }, [hidden, follows, savedTop, fromTop, scrollToBottom]);
   // Its own box, which the library doesn't follow: made shorter or taller (the window, the input box), at its bottom, it stays there.
   useLayoutEffect(() => {
     const scroll = scrollRef.current;

@@ -604,6 +604,22 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     { first, statuses, statusPicked, todo: todo && { todo: todo.todo, shelved: todo.shelved, unassigned: todo.unassigned ?? null } },
   );
 
+  // ---- a review bot made with no Name: its first line's at first, then the model's, as a session's is (the user's call,
+  // Dec 18: "bots are autonamed ... following similar rules to how it works for sessions"), its page's title swapped to it
+  await page.locator(".page-title .crumb").click();
+  await page.locator(".kanban").waitFor();
+  const botsSaved = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewers.json"), "utf8"));
+  await page.fill(box, "Check every change has a test\nAI title: Test coverage");
+  await page.press(box, "Meta+Enter");
+  const firstNamed = await until(() => botsSaved().find((b) => b.instructions.startsWith("Check every change has a test")), 5000);
+  const renamedBot = await until(() => botsSaved().find((b) => b.instructions.startsWith("Check every change has a test") && b.name === "Test coverage"), 8000);
+  const botTitle = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Bot: Test coverage", 5000);
+  check(
+    firstNamed?.name === "Check every change has a test" && !!renamedBot && !!botTitle,
+    "a review bot made with no Name: its first line's at first, then the model's (Test coverage), its page's title swapped to it",
+    { first: firstNamed?.name ?? null, now: botsSaved().find((b) => b.instructions.startsWith("Check every change has a test"))?.name ?? null, botTitle: !!botTitle },
+  );
+
   check(logs.length === 0, "no errors", logs);
   await app.close();
   console.log(failures === 0 ? "\nall passed" : `\n${failures} failed`);

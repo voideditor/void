@@ -1039,7 +1039,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   schedule's next time, not now (it's run); so one taken out of Repeats is put back the same way. Then Bots, its project's review bots (every
   project's, on All projects, each with its project's name), only while there are any, as any group: its heading a group's (Bots' robot, State icon; one's
   made in the box, its Makes Review bot); each bot a row as a task's is, in its columns (Task row): its robot where a task's dot is
-  (Bot icon, `--muted`, as its heading's: no row brighter than another), its name where a title is, its priority where a
+  (Bot icon, `--muted`, as its heading's: no row brighter than another), its name where a title is (its name alone, no
+  "Bot: " before it on a board: the user's call, Dec 18; swapped in place as it changes, NameIn), its priority where a
   task's is, once it has one, then shared (every bot's the team's: `Users`, "Shared with team") and who made it (their
   Avatar), where a task's are (it runs on this computer, so nothing says where: Andrew's, the where tag gone); its ⋯ where
   a task's is, at its right end while it's pointed at (over its last cell), its right-click the same, as a task's in no
@@ -1076,8 +1077,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (`Play`) is the default. The other choices are Review bot (`BotIcon`) and Repeats (`RotateCw`), those three alone: no
   Backlog (the user's call, Dec 17; a task still goes to Backlog by its Status). ⌘↩ creates a review bot of what's typed,
   whatever's picked. The menu shows ↩ by the selection and ⌘↩ by Review bot. The respective tooltips read "Adds to"
-  and the Status picked ("Adds to In progress" at first), "Reviews new PRs" and "Runs on a schedule". A review bot uses the title or first line as its name and
-  the description as its instructions, and the box's model (its pill), with that model's effort and fast mode, as its own. Repeats shows its schedule just before the task type, initially every day at
+  and the Status picked ("Adds to In progress" at first), "Reviews new PRs" and "Runs on a schedule". A review bot uses its Name, else its first line till the
+  default model names it by what it checks (two to six words, as a session's is: the user's call, Dec 18, "bots are
+  autonamed ... following similar rules to how it works for sessions"; renamed meanwhile, its name's kept; the new name
+  swapped in place on its row and its page's title, NameIn), and the description as its instructions, and the box's model (its pill), with that model's effort and fast mode, as its own. Repeats shows its schedule just before the task type, initially every day at
   the current time. Both run on this computer.
   Just me is available from the board's ⋯ or by right-clicking the board. While enabled, its pill (`User`, "Just me", × to turn it off) sits by Send,
   on the priority row when the box is open. Sending folds the box and resets the title, priority and task type: a session's at once (its page shows at once); a review bot's or a recurring one's once it's made and its page shows, the box keeping what's typed till then (no frame of the board with its box emptied).
@@ -1264,7 +1267,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   open on its list, not on the run (the user's call, Dec 18: "it should have Background tasks tab open not to the bot
   though"; ⌘← returns to the bot), › "Commit: " and its short id, which opens the task's page with its column's Changes on that
   commit's changes; then what that tab shows of the run (A run), its line, what it found, its
-  review chat. The list stays, the run's card picked out (`--selected`); another clicked, its Transcript instead; it stays
+  review chat, opened at its top (its first message), not scrolled down to its Verdict (the user's call, Dec 18: "dont make
+  it scroll you down to the verdict, start at the top"; a review's run page in a Background tasks tab the same). The list stays, the run's card picked out (`--selected`); another clicked, its Transcript instead; it stays
   as the tabs change (Instructions beside it), as a task's column does, and as the page is left and come back to (As it
   was left); its × closes it. A
   file it names opens beside its task's chat. With none yet, "No runs yet" in its

@@ -592,8 +592,8 @@ const reviewers = () => {
     };
   });
   check(
-    made?.runs?.kind === "local" && itsPage === "Bot: Check every change has a test" && same(bot, { name: "Bot: Check every change has a test", shared: "Shared with team", columns: ["task-state", "task-title", "task-prs", "task-lines", "task-priority", "task-share", "task-person", "task-time", "row-buttons task-more"], where: null, person: true, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
-    "sent: a local review bot of the project's, its page opened (its first line its name); back on its board, in Bots, in a task's columns (no where tag: it runs here; shared, and who made it; its ⋯ at its right end), GitHub not asked for",
+    made?.runs?.kind === "local" && itsPage === "Bot: Check every change has a test" && same(bot, { name: "Check every change has a test", shared: "Shared with team", columns: ["task-state", "task-title", "task-prs", "task-lines", "task-priority", "task-share", "task-person", "task-time", "row-buttons task-more"], where: null, person: true, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    "sent: a local review bot of the project's, its page opened (its first line its name); back on its board, in Bots, its name alone (no Bot: on a board row), in a task's columns (no where tag: it runs here; shared, and who made it; its ⋯ at its right end), GitHub not asked for",
     { made, itsPage, bot },
   );
   const withOne = await botsGroup();

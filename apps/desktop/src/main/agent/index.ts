@@ -27,6 +27,8 @@ const OS_NAMES: Partial<Record<NodeJS.Platform, string>> = { darwin: "macOS", wi
 const WINDOWS = process.platform === "win32";
 /** What names a task on a board, by what it asks. */
 export const NAMING = "You name a task on a software project's board by what it asks. Reply with only its name: two to six plain words, no quotes, no period at its end.";
+/** What names a review bot, by what it checks: as a task's name, its words (the user's call, Dec 18). */
+export const BOT_NAMING = "You name a review bot on a software project by what it checks. Reply with only its name: two to six plain words, no quotes, no period at its end.";
 
 /**
  * Everything a reply can use (docs/design.md, Agents): a background agent's all but starting agents and talking to the user

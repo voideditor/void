@@ -649,6 +649,19 @@
   margin-left: auto;
 }
 
+/* Which commit (a review's), at its right before when, lined up row to row, as a commit list's ids are. */
+.running-row > .running-meta {
+  flex: none;
+  margin-left: auto;
+}
+
+/* Its when after it in a column of its own, its words at its right, so every row's commit ends where the next one's does. */
+.running-row > .running-meta + .list-time {
+  min-width: 52px;
+  margin-left: 4px;
+  text-align: right;
+}
+
 /* Its Stop: at its right, as far in as from its top and bottom (36: 5, its line's 1 and 4). */
 .running-row > .running-stop {
   margin-right: -4px;
@@ -660,22 +673,16 @@
 }
 
 /*
- * A bot's Runs: after a review's commit, how it came out (the user's call, Dec 18: "each row says Passed or Failed and what
- * it found"), in its verdict's color, as its Verdict says it: a pass, its word alone, --added (the user's call, Dec 18: "just
- * say Passed ... and maybe in green if appropriate", after "dont color text green" for its whole sentence); a fail --removed.
+ * A status, wherever it shows (the user's call, Dec 18: "the ordering ... is weird and inconsistent ... find best way"):
+ * its icon in its color, then its words right after it in the text's own (a bot's Runs: Passed, Failed; a Verdict's head),
+ * never split by anything else. Colored words in a list of many shout (only the icon needs the color, as status systems
+ * have it: Carbon, Dynatrace, SAP); what it found follows, as any detail.
  */
-.running-row > .running-result[data-verdict="passed"] {
-  color: var(--added);
-}
-
-.running-row > .running-result[data-verdict="failed"] {
-  color: var(--removed);
-}
 
 /*
- * A review's verdict, at the end of its chat (ReviewRunView's Verdict): outlined, --radius-md, 10 by 12 in; its head its
- * verdict's magnifier, Verdict (--muted) and how it came out (500, in its color: Passed --added, Failed --removed,
- * Canceled --muted); under it, what it found, a fail's all of it.
+ * A review's verdict, at the end of its chat (ReviewRunView's Verdict): outlined, --radius-md, 10 by 12 in; its head
+ * "Verdict:" (--muted), then how it came out, its magnifier (its color) and word (500, the text's own color) together, 8
+ * apart as a row's are (a status's icon and words one thing, as everywhere); under it, what it found, a fail's all of it.
  */
 .review-verdict {
   display: flex;
@@ -697,19 +704,10 @@
 }
 
 .review-verdict-outcome {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-weight: var(--weight-medium);
-}
-
-.review-verdict[data-verdict="passed"] .review-verdict-outcome {
-  color: var(--added);
-}
-
-.review-verdict[data-verdict="failed"] .review-verdict-outcome {
-  color: var(--removed);
-}
-
-.review-verdict[data-verdict="canceled"] .review-verdict-outcome {
-  color: var(--muted);
 }
 
 .review-verdict-said {

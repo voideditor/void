@@ -308,24 +308,54 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const atEnd = await box.evaluate((el) => ({ focused: el === document.activeElement, end: el.selectionStart === el.value.length && el.selectionEnd === el.value.length }));
   check(atEnd.focused && atEnd.end, "pressed beside its words (its tab's margin): typing in it, at their end", atEnd);
 
-  // ---- Runs: as the Background tab lists what ran (RunningList): Running now (none), then Past, open, its own runs alone,
-  // newest first, a row each (36 tall): its verdict under its heading's arrow (no icon on the heading, no room before them),
-  // the commit's short id under its heading's name, then how it came out (no subject; a pass its word alone, green), when (no
-  // button of its own: Go to commit is atop its Transcript)
+  // ---- Runs: as the Background tab lists what ran (RunningList): its own runs alone, newest first, a row each (36 tall): its
+  // status first, its icon and word together (the user's call, Dec 18: "the ordering ... is weird and inconsistent"), then
+  // what it found, and at its right which commit and when (no button of its own: Go to commit is atop its Transcript)
   await tab("Runs").click();
   const pastCards = ".bot-page .running-part .running-row";
   await page.locator(pastCards).first().waitFor({ timeout: 3000 });
   const listed = await page.locator(pastCards).evaluateAll((all) =>
-    all.map((c) => ({ run: c.dataset.running, verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, robot: !!c.querySelector(".running-kind .bot-icon"), group: c.closest(".running-part")?.dataset.part, commit: c.querySelector(".label")?.textContent, subject: c.querySelector(".list-detail:not(.running-result)")?.textContent ?? null, result: c.querySelector(".running-result")?.textContent, green: (() => { const probe = document.createElement("span"); probe.style.color = "var(--added)"; document.body.append(probe); const added = getComputedStyle(probe).color; probe.remove(); return getComputedStyle(c.querySelector(".running-result")).color === added; })(), when: c.querySelector(".list-time")?.textContent, tall: Math.round(c.getBoundingClientRect().height), under: Math.round(c.querySelector(".reviewer-icon").getBoundingClientRect().left - c.closest(".running-part").querySelector(".kanban-heading .label").getBoundingClientRect().left), titleUnder: Math.round(c.querySelector(".label").getBoundingClientRect().left - c.closest(".running-part").querySelector(".kanban-heading .label").getBoundingClientRect().left), buttons: c.querySelectorAll("button").length })),
+    all.map((c) => {
+      const heading = c.closest(".running-part").querySelector(".kanban-heading .label").getBoundingClientRect();
+      const [icon, word] = [c.querySelector(".reviewer-icon").getBoundingClientRect(), c.querySelector(".label").getBoundingClientRect()];
+      const colorOf = (token) => {
+        const probe = document.createElement("span");
+        probe.style.color = `var(${token})`;
+        document.body.append(probe);
+        const color = getComputedStyle(probe).color;
+        probe.remove();
+        return color;
+      };
+      const meta = c.querySelector(".running-meta");
+      return {
+        run: c.dataset.running,
+        verdict: c.querySelector(".reviewer-icon")?.dataset.verdict,
+        robot: !!c.querySelector(".running-kind .bot-icon"),
+        group: c.closest(".running-part")?.dataset.part,
+        // Its status first: its icon, then its word right after it (8 apart), in the text's own color.
+        status: c.querySelector(".label")?.textContent,
+        together: Math.round(word.left - icon.right),
+        plain: getComputedStyle(c.querySelector(".label")).color === colorOf("--text"),
+        found: c.querySelector(".running-result")?.textContent ?? null,
+        foundPlain: c.querySelector(".running-result") ? getComputedStyle(c.querySelector(".running-result")).color === colorOf("--muted") : null,
+        // Which commit, at its right before when.
+        commit: meta?.textContent ?? null,
+        metaEnd: meta ? Math.round(meta.getBoundingClientRect().right) : null,
+        when: c.querySelector(".list-time")?.textContent,
+        tall: Math.round(c.getBoundingClientRect().height),
+        under: Math.round(icon.left - heading.left),
+        buttons: c.querySelectorAll("button").length,
+      };
+    }),
   );
   const parts = await page.locator(".bot-page .running-part > .kanban-heading").evaluateAll((all) => all.map((f) => [f.closest(".running-part")?.dataset.part, f.getAttribute("aria-expanded")]));
   const runsPicked = await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent();
   check(
-    same(listed.map(({ when: _, ...r }) => r), [
-      { run: "run:run-totals", verdict: "failed", robot: false, group: "Session: Fix the totals", commit: "Commit: f0e1d2c", subject: null, result: "Failed: Nothing tests the rounding", green: false, tall: 36, under: 0, titleUnder: 22, buttons: 0 },
-      { run: "run:run-receipt", verdict: "passed", robot: false, group: "Session: Add the receipt", commit: `Commit: ${SHA.receipt.slice(0, 7)}`, subject: null, result: "Passed", green: true, tall: 36, under: 0, titleUnder: 22, buttons: 0 },
-    ]) && listed.every((r) => / ago$/.test(r.when ?? "")) && same(parts, [["Session: Fix the totals", "true"], ["Session: Add the receipt", "true"]]) && runsPicked === "Runs",
-    "Runs (picked): its sessions, each under its name (open, Session: before it), the latest run's first; under each, a row a review of its commits (36 tall): a level in from its heading: its verdict where its heading's name starts, its commit's short id past it, then how it came out (Passed alone, in green, or Failed and what it found; no subject), when, no button; no robot by a swarm's name",
+    same(listed.map(({ when: _, metaEnd: __, ...r }) => r), [
+      { run: "run:run-totals", verdict: "failed", robot: false, group: "Session: Fix the totals", status: "Failed", together: 8, plain: true, found: "Nothing tests the rounding", foundPlain: true, commit: "Commit: f0e1d2c", tall: 36, under: 0, buttons: 0 },
+      { run: "run:run-receipt", verdict: "passed", robot: false, group: "Session: Add the receipt", status: "Passed", together: 8, plain: true, found: null, foundPlain: null, commit: `Commit: ${SHA.receipt.slice(0, 7)}`, tall: 36, under: 0, buttons: 0 },
+    ]) && listed.every((r) => / ago$/.test(r.when ?? "")) && new Set(listed.map((r) => r.metaEnd)).size === 1 && same(parts, [["Session: Fix the totals", "true"], ["Session: Add the receipt", "true"]]) && runsPicked === "Runs",
+    "Runs (picked): its sessions, each under its name (open, Session: before it), the latest run's first; under each, a row a review of its commits (36 tall): a level in from its heading, its status first, its icon where its heading's name starts and its word right after it (Passed, Failed: the text's own color, the icon alone colored), then what it found (a fail's, muted), and at its right which commit (lined up row to row) and when; no button; no robot by a swarm's name",
     { listed, parts, runsPicked },
   );
 
@@ -352,10 +382,17 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     page: document.querySelector(".page-title .bar-title")?.textContent ?? null,
   }));
   check(
-    same({ ...shown, verdict: shown.verdict && { outcome: shown.verdict.outcome, said: shown.verdict.said, label: shown.verdict.label, after: shown.verdict.after } }, { tab: "Transcript", right: true, cards: 2, picked: ["run:run-totals"], verdict: { outcome: "Failed", said: "Nothing tests the rounding", label: "Verdict", after: true }, said: true, page: "Bot: Tests" }),
+    same({ ...shown, verdict: shown.verdict && { outcome: shown.verdict.outcome, said: shown.verdict.said, label: shown.verdict.label, after: shown.verdict.after } }, { tab: "Transcript", right: true, cards: 2, picked: ["run:run-totals"], verdict: { outcome: "Failed", said: "Nothing tests the rounding", label: "Verdict:", after: true }, said: true, page: "Bot: Tests" }),
     "a run clicked: its Transcript at the list's right (its review chat from its first message, then at its end its Verdict: Failed, what it found), the list staying, its row picked out, the bot's page still",
     shown,
   );
+  // Its Verdict's head: "Verdict:", then how it came out, its icon and word together (a status's, as on its row).
+  const verdictHead = await page.evaluate(() => {
+    const head = document.querySelector(".bot-page .bot-transcript .review-verdict-head");
+    const outcome = head?.querySelector(".review-verdict-outcome");
+    return { words: head?.textContent ?? null, labelFirst: !!head?.firstElementChild?.matches(".review-verdict-label"), iconWithWord: !!outcome?.firstElementChild?.matches(".reviewer-icon") };
+  });
+  check(same(verdictHead, { words: "Verdict:Failed", labelFirst: true, iconWithWord: true }), "its Verdict's head: Verdict:, then its icon and its word together (Failed)", verdictHead);
   check(same(await pickedOut(), ["demo"]), "its project still picked out in the sidebar", await pickedOut());
   // Opened at its top, its first message in sight, not scrolled down to its Verdict (the user's call, Dec 18: "dont make it
   // scroll you down to the verdict, start at the top"), though it's long enough to scroll.

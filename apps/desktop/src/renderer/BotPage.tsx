@@ -223,30 +223,25 @@ type BotRun = ReturnType<typeof runsOf>[number];
 
 const VERDICT_WORD: Record<Review["state"], string> = { running: "Reviewing", passed: "Passed", failed: "Failed", canceled: "Canceled", none: "No verdict" };
 
-/**
- * How a review came out, on its row: its verdict's word, then what it found (its summary), where it gave one; a pass's, its
- * word alone (the user's call, Dec 18: "instead of saying Passed: .... in the desc just say Passed").
- */
-const resultOf = (review: Review) => {
-  const word = VERDICT_WORD[review.state];
-  return { verdict: review.state, text: review.state !== "passed" && "summary" in review && review.summary ? `${word}: ${review.summary}` : word };
-};
+/** What a review found, on its row after its verdict's word, where it gave one; a pass's nothing (the user's call, Dec 18: "just say Passed"). */
+const findingOf = (review: Review) => (review.state !== "passed" && "summary" in review && review.summary ? { verdict: review.state, text: review.summary } : null);
 
 /**
  * The tasks a bot reviewed (RunningList, by their own group): each swarm under its name, its rows this bot's reviews of its
- * commits (the verdict's icon, the commit's short id, then how it came out, when: no subject),
+ * commits, each its status first, its icon and word together (Passed, Failed), then what it found, and at its right which
+ * commit and when (the user's call, Dec 18: "the ordering ... is weird and inconsistent": a status's icon and its words one
+ * thing, at a row's start, its words in the row's own color; an id at its end, lined up as a commit list's are),
  * no robot by them: the page is the bot's (the user's call, Dec 17: never a bot's robot by a swarm's name). The one whose
  * Transcript is open picked out; one clicked, its Transcript open (BotPage). None yet: Empty.
  */
 function Runs({ runs, bots, picked, onPick }: { runs: BotRun[]; bots: RepoReviewer[]; picked: string | undefined; onPick: (id: string) => void }) {
   // Its robot's in the page's title, not again by each run: a run is a commit of its task's, under the task's name, by its
   // short id alone, no subject (the user's call, Dec 18: "leave out the commit description just the commit and
-  // Passed:/Failed:").
+  // Passed:/Failed:"), "Commit: " before it (runEntry's `meta`).
   const entries = useMemo(() => runs.map(({ run, title }) => {
-    const { bot: _bot, kind: _kind, kindName: _name, detail: _detail, ...entry } = runEntry(run, bots);
-    // "Commit: " before its id, as "Bot: " and "Swarm: " before theirs (the user's call, Dec 17); then how it came out (the
-    // user's call, Dec 18: "each row says Passed or Failed and what it found").
-    return { ...entry, title: `Commit: ${run.commit.sha.slice(0, 7)}`, result: resultOf(run.review), group: { id: run.task, label: `Session: ${title}` } };
+    const { bot: _bot, kind: _kind, kindName: _name, ...entry } = runEntry(run, bots);
+    const found = findingOf(run.review);
+    return { ...entry, title: VERDICT_WORD[run.review.state], ...(found && { result: found }), group: { id: run.task, label: `Session: ${title}` } };
   }), [runs, bots]);
   const [folds, setFolds] = useState<Folds>({});
   return <RunningList by="own" entries={entries} folds={folds} picked={picked && `run:${picked}`} onFold={setFolds} onPick={(pick) => onPick(pick.id)} />;

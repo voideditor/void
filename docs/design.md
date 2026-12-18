@@ -838,7 +838,8 @@ Under each, its rows (`.running-row`), as a board's are: 36 tall, touching, no o
 reviews; slashed, `SearchSlash`, once it was canceled for a newer commit), its kind's icon, named by
 its tooltip (Background agent, `Sparkles`; Background command, `SquareTerminal`; Bot, its bot's robot: Bot icon), its
 words (what a background agent's for; Running command, Ran command, then a short preview of the command in `--font-mono`,
-`--text-sm`, cut short; "Bot: " and a bot's name, then the commit), how it ended (Stopped, Exited with 1; `.list-detail`), and how long
+`--text-sm`, cut short; "Bot: " and a bot's name, its commit, "Commit: " and its short id, at the row's right before when,
+lined up row to row, as a bot's Runs have it: the user's call, Dec 18), how it ended (Stopped, Exited with 1; `.list-detail`), and how long
 it's been at it (a stopwatch, "14s") or when it ended ("5m ago"), at its right, then Stop (`Square`, 12, a small icon button
 named by its tooltip) while a background agent or command goes, here only (none on its page): stopped so, its agent's told
 nothing (it's the user's), and a branch's agent waiting only on it reports to its Main agent as its turn's end would.
@@ -1249,14 +1250,17 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   centered; the user's calls, Dec 17: "should be centered horizontally", "Checks changes -> Reviews changes"; as a chat it
   looked like a message, and the Main agent only starts it, never talks to it); no input box. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is): the sessions it
   reviewed, each a group under its name, "Session: " before it (as the Background tasks tab's groups are: Caret, name, count; open at first), the one
-  with the latest run first, and under each a row a review of its commits, newest first, a level in from its heading: its
-  verdict's icon where its heading's name starts, "Commit: " and the commit's short id past it, no subject (the user's call,
-  Dec 18: "leave out the commit description just the commit and Passed:/Failed:"), then how it came out (the user's
-  call, Dec 18: "each row says Passed or Failed and what it found"): its verdict's word and, where it gave one, what it found
-  ("Failed: Nothing tests the rounding"); a pass's word alone, "Passed" (the user's call, Dec 18: "instead of saying
-  Passed: .... in the desc just say Passed"), in --added (the user's call, Dec 18: "and maybe in green if appropriate",
-  after "dont color text green" for its whole sentence); a fail's in --removed, the rest as any detail; when, no button of
-  its own; no robot by them (the page is the bot's: organization says which is the
+  with the latest run first, and under each a row a review of its commits, newest first, a level in from its heading,
+  its status first (the user's call, Dec 18: "the ordering of pass/fail icon, verdict/commit and Passed/failed is weird and
+  inconsistent ... find best way"): its verdict's icon where its heading's name starts, in its color, and its word right
+  after it, 8 apart, in the text's own color (Passed, Failed, Reviewing, Canceled, No verdict: the label; each row "says
+  Passed or Failed", the user's call, Dec 18), then what it found, where it gave one (a pass's nothing: "just say Passed"),
+  as any detail (`--muted`); and at its right which commit, "Commit: " and its short id (no subject: "leave out the commit
+  description"), then when, in a column of its own (52 wide, its words at its right), so every row's commit ends where
+  the next one's does. Status systems agree on this (Carbon's status indicators, Dynatrace's, SAP Fiori's status labels,
+  NN/g on indicators): a status is its icon and its words together, the icon leading, its color on the icon alone in a
+  list of many (colored words shout), never its color alone; an id, at a row's end, lined up as a commit list's are. No
+  button of its own; no robot by them (the page is the bot's: organization says which is the
   swarm and which the bot); clicked, its Transcript opens in a column at
   the page's right, as a task's side column is beside its chat: under the title bar, its tab bar level with the page's
   (the tabs over the list alone), the split's handle between, down to the page's foot. One tab, Transcript
@@ -1364,9 +1368,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   going as it's written), as a chat with no input box, kept at its bottom as it grows (its words and its tool calls' lines, its runs of calls opened, a line each; read again
   each second while it goes; once it's ended, a call it was still making ended too, Stopped, nothing turning); a review's
   chat (nothing over it: the user's call, Dec 17, "the gray line there means absolutely nothing"), then at its end, where
-  the review ends, its Verdict ("indicate it is the verdict"): a block (outlined, `--radius-md`, 10 by 12 in), its head its
-  verdict's magnifier, "Verdict" (`--muted`) and how it came out, 500 in its color (Passed `--added`, Failed `--removed`,
-  Canceled `--muted`), then what it found (a fail's all of it under that; canceled, "Canceled due to a newer commit"); none
+  the review ends, its Verdict ("indicate it is the verdict"): a block (outlined, `--radius-md`, 10 by 12 in), its head
+  "Verdict:" (`--muted`), then how it came out, its verdict's magnifier (in its color) and its word right after it (500,
+  the text's own color: a status's icon and words together, as on a bot's Runs; the user's call, Dec 18), then what it found (a fail's all of it under that; canceled, "Canceled due to a newer commit"); none
   while it's still reviewing (the commit and its files it was given, what it read: the commit's changes, files; its
   finish_review a line with its verdict's magnifier, "Failed: " or "Passed: " and what it found). A command's is its terminal (`CommandTerminal`, xterm, as the Terminal tab's: its
   font and colors), 4 under its line, in a box of its own (on `--bubble`, `--radius-md`, its words 8 by 12 in), as tall as

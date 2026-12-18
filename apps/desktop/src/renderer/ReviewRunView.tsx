@@ -49,10 +49,13 @@ function Verdict({ review }: { review: Review }) {
   const said = review.state === "passed" || review.state === "failed" ? review.summary : "Canceled due to a newer commit";
   return (
     <section className="review-verdict" data-verdict={review.state} aria-label="Verdict">
+      {/* "Verdict:", then how it came out: its icon and word together, as a status is everywhere (the user's call, Dec 18). */}
       <div className="review-verdict-head">
-        {reviewerIcon(review)}
-        <span className="review-verdict-label">Verdict</span>
-        <span className="review-verdict-outcome">{outcome}</span>
+        <span className="review-verdict-label">Verdict:</span>
+        <span className="review-verdict-outcome">
+          {reviewerIcon(review)}
+          {outcome}
+        </span>
       </div>
       {said && <p className="review-verdict-said">{said}</p>}
       {review.state === "failed" && review.critique && <Markdown text={review.critique} />}

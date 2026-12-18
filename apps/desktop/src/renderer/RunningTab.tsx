@@ -48,8 +48,10 @@ interface Entry {
   botId?: string;
   /** The group it's listed under where a list groups by its own (a bot's Runs: its task's). */
   group?: { id: string; label: string };
-  /** How its review came out, said after its words (a bot's Runs: Passed or Failed and what it found), in its verdict's color. */
+  /** What its review found, after its verdict's word (a bot's Runs: a fail's what it found), as any detail is. */
   result?: { verdict: string; text: string };
+  /** Which commit, at its right before when (a review's): a row's id, as a commit list has it, lined up row to row. */
+  meta?: string;
   stop?: () => void;
   /** What its page shows, read as its card's reached (pointed at, or by the keyboard): clicked, its page shows whole. */
   read?: () => Promise<unknown>;
@@ -89,8 +91,9 @@ export function runEntry(run: ReviewRun, bots: readonly RepoReviewer[]): Entry {
     ended: going ? null : run.at,
     // "Bot: " before its name, "Swarm: " before a swarm's (the user's call, Dec 17: "so i can even follow").
     title: `Bot: ${run.reviewer}`,
-    // The commit by its short id alone: its subject a second name by the bot's, read as a task's (the user's call, Dec 17).
-    detail: `Commit: ${run.commit.sha.slice(0, 7)}`,
+    // The commit by its short id alone (no subject: read as a task's, the user's call, Dec 17), at the row's right, before
+    // when, lined up row to row (a status's icon and words lead a row; an id's at its end: the user's call, Dec 18).
+    meta: `Commit: ${run.commit.sha.slice(0, 7)}`,
     state: reviewerIcon(run.review),
     kind: <BotIcon color={botColor(run.reviewerId, bots)} />,
     // Its robot's tooltip, "Bot" (the user's call, Dec 17: "it should say Bot not Reviewer").
@@ -140,6 +143,7 @@ function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen:
           {entry.result.text}
         </span>
       )}
+      {entry.meta && <span className="list-detail running-meta">{entry.meta}</span>}
       {entry.going ? <Stopwatch since={entry.since} className="list-time" /> : <span className="list-time">{ago(entry.ended ?? entry.since, true)}</span>}
       {stop && (
         <Tip label="Stop">

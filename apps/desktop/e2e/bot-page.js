@@ -294,74 +294,25 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const atEnd = await box.evaluate((el) => ({ focused: el === document.activeElement, end: el.selectionStart === el.value.length && el.selectionEnd === el.value.length }));
   check(atEnd.focused && atEnd.end, "pressed beside its words (its tab's margin): typing in it, at their end", atEnd);
 
-  // ---- Runs, doubly nested (the user's calls, Dec 18): each session it reviewed, a heading (Session: its name, how many
-  // commits), the latest run's first; under it each of its commits, a heading as wide as the list (Commit: its short id, its
-  // subject); under that the bot's review of it, a row (36 tall: its robot, Bot: its name, how it came out, when). Neither
-  // a level in: the commit's caret under the session's, the review's verdict's icon under them. Everything open, nothing picked.
+  // ---- Runs: as the Background tab lists what ran (RunningList): Running now (none), then Past, open, its own runs alone,
+  // newest first, a row each (36 tall): its verdict under its heading's arrow (no icon on the heading, no room before them),
+  // the commit's short id under its heading's name, then its subject, when (no button of its own: Go to commit is atop its
+  // Transcript)
   await tab("Runs").click();
   const pastCards = ".bot-page .running-part .running-row";
   await page.locator(pastCards).first().waitFor({ timeout: 3000 });
-  const tree = await page.evaluate(() => {
-    const x = (el) => el.getBoundingClientRect().left;
-    return [...document.querySelectorAll(".bot-page .running-part")].map((part) => {
-      const head = part.querySelector(":scope > .kanban-heading");
-      const name = head.querySelector(".label");
-      return {
-        session: name.textContent,
-        count: head.querySelector(".kanban-count")?.textContent ?? null,
-        open: head.getAttribute("aria-expanded"),
-        commits: [...part.querySelectorAll(".running-commit")].map((c) => {
-          const ch = c.querySelector(":scope > .running-commit-heading");
-          const label = ch.querySelector(".label");
-          return {
-            commit: label.textContent,
-            subject: ch.querySelector(".list-detail")?.textContent ?? null,
-            open: ch.getAttribute("aria-expanded"),
-            // Its caret under the session's (not a level in); its heading as wide as the list.
-            caretAt: Math.round(x(ch.querySelector(".caret")) - x(head.querySelector(".caret"))),
-            wide: Math.round(ch.getBoundingClientRect().width) === Math.round(part.getBoundingClientRect().width),
-            bots: [...c.querySelectorAll(":scope > .running-row")].map((r) => ({
-              run: r.dataset.running,
-              verdict: r.querySelector(".reviewer-icon")?.dataset.verdict ?? null,
-              robot: !!r.querySelector(".running-kind .bot-icon"),
-              bot: r.querySelector(".label")?.textContent ?? null,
-              result: r.querySelector(".list-detail")?.textContent ?? null,
-              when: / ago$/.test(r.querySelector(".list-time")?.textContent ?? ""),
-              tall: Math.round(r.getBoundingClientRect().height),
-              // Its verdict's icon where the carets' room starts (theirs 12, a pixel in): not a level in.
-              under: Math.round(x(r.querySelector(".reviewer-icon")) - (x(ch.querySelector(".caret")) - 1)),
-              picked: r.classList.contains("selected"),
-            })),
-          };
-        }),
-      };
-    });
-  });
-  const runsPicked = await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent();
-  const noTranscript = (await page.locator(".bot-page .bot-transcript").count()) === 0;
-  const reviewRow = (run, verdict, result) => ({ run, verdict, robot: true, bot: "Bot: Tests", result, when: true, tall: 36, under: 0, picked: false });
-  check(
-    same(tree, [
-      { session: "Session: Fix the totals", count: "1", open: "true", commits: [{ commit: "Commit: f0e1d2c", subject: "Round totals to cents", open: "true", caretAt: 0, wide: true, bots: [reviewRow("run:run-totals", "failed", "Failed")] }] },
-      { session: "Session: Add the receipt", count: "1", open: "true", commits: [{ commit: `Commit: ${SHA.receipt.slice(0, 7)}`, subject: "Add the receipt page", open: "true", caretAt: 0, wide: true, bots: [reviewRow("run:run-receipt", "passed", "Passed")] }] },
-    ]) && runsPicked === "Runs" && noTranscript,
-    "Runs (picked), doubly nested: each session a heading (Session: its name, how many commits), the latest run's first; under it each commit a heading as wide as the list (Commit: its short id, its subject); under that the bot's review, a row (its verdict, its robot, Bot: its name, how it came out, when); neither a level in; everything open, nothing picked, no Transcript",
-    { tree, runsPicked, noTranscript },
+  const listed = await page.locator(pastCards).evaluateAll((all) =>
+    all.map((c) => ({ run: c.dataset.running, verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, robot: !!c.querySelector(".running-kind .bot-icon"), group: c.closest(".running-part")?.dataset.part, commit: c.querySelector(".label")?.textContent, subject: c.querySelector(".list-detail")?.textContent, when: c.querySelector(".list-time")?.textContent, tall: Math.round(c.getBoundingClientRect().height), under: Math.round(c.querySelector(".reviewer-icon").getBoundingClientRect().left - c.closest(".running-part").querySelector(".kanban-heading .label").getBoundingClientRect().left), titleUnder: Math.round(c.querySelector(".label").getBoundingClientRect().left - c.closest(".running-part").querySelector(".kanban-heading .label").getBoundingClientRect().left), buttons: c.querySelectorAll("button").length })),
   );
-  // A commit's heading folds its bot's row, and opens it again; the session's folds its commits.
-  const commitHead = page.locator('.bot-page .running-commit[data-commit="f0e1d2c3b4a5968778695a4b3c2d1e0f12345678"] > .running-commit-heading');
-  await commitHead.click();
-  const commitFolded = { expanded: await commitHead.getAttribute("aria-expanded"), rows: await page.locator('.bot-page .running-row[data-running="run:run-totals"]').count() };
-  await commitHead.click();
-  const sessionHead = page.locator('.bot-page .running-part[data-part="Session: Fix the totals"] > .kanban-heading');
-  await sessionHead.click();
-  const sessionFolded = { expanded: await sessionHead.getAttribute("aria-expanded"), commits: await page.locator('.bot-page .running-part[data-part="Session: Fix the totals"] .running-commit').count() };
-  await sessionHead.click();
-  const reopened = await page.locator(pastCards).count();
+  const parts = await page.locator(".bot-page .running-part > .kanban-heading").evaluateAll((all) => all.map((f) => [f.closest(".running-part")?.dataset.part, f.getAttribute("aria-expanded")]));
+  const runsPicked = await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent();
   check(
-    same(commitFolded, { expanded: "false", rows: 0 }) && same(sessionFolded, { expanded: "false", commits: 0 }) && reopened === 2,
-    "a commit's heading folds its bot's row and opens it again; a session's folds its commits",
-    { commitFolded, sessionFolded, reopened },
+    same(listed.map(({ when: _, ...r }) => r), [
+      { run: "run:run-totals", verdict: "failed", robot: false, group: "Session: Fix the totals", commit: "Commit: f0e1d2c", subject: "Round totals to cents", tall: 36, under: 0, titleUnder: 22, buttons: 0 },
+      { run: "run:run-receipt", verdict: "passed", robot: false, group: "Session: Add the receipt", commit: `Commit: ${SHA.receipt.slice(0, 7)}`, subject: "Add the receipt page", tall: 36, under: 0, titleUnder: 22, buttons: 0 },
+    ]) && listed.every((r) => / ago$/.test(r.when ?? "")) && same(parts, [["Session: Fix the totals", "true"], ["Session: Add the receipt", "true"]]) && runsPicked === "Runs",
+    "Runs (picked): its sessions, each under its name (open, Session: before it), the latest run's first; under each, a row a review of its commits (36 tall): a level in from its heading: its verdict where its heading's name starts, its commit's short id past it, then its subject, when, no button; no robot by a swarm's name",
+    { listed, parts, runsPicked },
   );
 
   // ---- a run clicked: its Transcript beside the list, as the side column is beside a chat (its tab, its ×), what the

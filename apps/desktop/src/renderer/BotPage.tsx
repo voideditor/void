@@ -6,12 +6,12 @@ import { asTyped } from "../shared/instructions";
 import type { RepoReviewer, ReviewRun, Thread } from "../shared/types";
 import { api } from "./api";
 import { BotModel } from "./BotModel";
-import { BotRuns } from "./BotRuns";
 import { TabItem } from "./ChatTabs";
 import { commitsQuery, diffQuery } from "./DiffView";
 import { Kept, KeptPlace, KeptViews, useDrawn, useKept } from "./kept";
 import { queryClient, updateState } from "./queries";
 import { ReviewRunView } from "./ReviewRunView";
+import { runEntry, RunningList, type Folds } from "./RunningTab";
 import { botPage, type BotTab, type Shell, type View } from "./shell";
 import { openCommit, openFile, openRunning, type Panes } from "./sideTabs";
 import { useTabScrollbar } from "./tabScrollbar";
@@ -71,7 +71,7 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
             shown={view.tab}
             view={(tab) =>
               tab === "runs" ? (
-                <BotRuns runs={runs} bots={state.repoReviewers} picked={picked?.run.id} onPick={setOpen} />
+                <Runs runs={runs} bots={state.repoReviewers} picked={picked?.run.id} onPick={setOpen} />
               ) : (
                 <Instructions key={bot.id} bot={bot} />
               )
@@ -212,6 +212,27 @@ function runsOf(reviewRuns: ReviewRun[], threads: Thread[], botId: string) {
     });
 }
 
+/** A bot's runs, each with its task's chat (if it has one) and its title. */
+type BotRun = ReturnType<typeof runsOf>[number];
+
+/**
+ * The tasks a bot reviewed (RunningList, by their own group): each swarm under its name, its rows this bot's reviews of its
+ * commits (the verdict's icon, the commit's short id, then its subject, faded, when),
+ * no robot by them: the page is the bot's (the user's call, Dec 17: never a bot's robot by a swarm's name). The one whose
+ * Transcript is open picked out; one clicked, its Transcript open (BotPage). None yet: Empty.
+ */
+function Runs({ runs, bots, picked, onPick }: { runs: BotRun[]; bots: RepoReviewer[]; picked: string | undefined; onPick: (id: string) => void }) {
+  // Its robot's in the page's title, not again by each run: a run is a commit of its task's, under the task's name; the
+  // commit by its short id first, its subject after (the user's call, Dec 17: "the a1234 thing is first and the description
+  // is the commit text").
+  const entries = useMemo(() => runs.map(({ run, title }) => {
+    const { bot: _bot, kind: _kind, kindName: _name, ...entry } = runEntry(run, bots);
+    // "Commit: " before its id, as "Bot: " and "Swarm: " before theirs (the user's call, Dec 17).
+    return { ...entry, title: `Commit: ${run.commit.sha.slice(0, 7)}`, detail: run.commit.subject, group: { id: run.task, label: `Session: ${title}` } };
+  }), [runs, bots]);
+  const [folds, setFolds] = useState<Folds>({});
+  return <RunningList by="own" entries={entries} folds={folds} picked={picked && `run:${picked}`} onFold={setFolds} onPick={(pick) => onPick(pick.id)} />;
+}
 
 /**
  * A run's Transcript, in the column at the page's right as a task's side column is (its tab, its ×, the split's handle). Atop

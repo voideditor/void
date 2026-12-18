@@ -944,8 +944,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   folder, so its tasks get worktrees, agents, files and a terminal as any project's; chats saved in none are its (from
   before it was a project). Its Remove… is off while it has tasks (the app refuses it then too); empty, it's removed as
   any project is, and a task sent with no project picked brings it back. Right after a project's name, its arrow
-  (`ChevronRight` 14 in --muted, in a row button's box, 24 to click, with no background of its own pointed at: its arrow
-  brighter, --text, the user's call, Dec 17; that box 4 from the name's words so it never touches them, the
+  (`ChevronRight` 10, very small, in --muted, in a row button's box, 24 to click, with no background of its own pointed
+  at: its arrow a little brighter, a third of the way to --text, the user's calls, Dec 17; that box 4 from the name's words
+  so it never touches them, the
   chevron 14 from them; pointing down while it's open),
   which opens it out: its tasks under it, one flat list, all of In progress first, then the rest by their group as the
   board orders them, Done and Canceled (folded there) last; no archived ones (Settings has them); each a sidebar row, as Claude and ChatGPT list chats (the user's

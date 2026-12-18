@@ -101,7 +101,7 @@ const launch = async () => {
     const arrowButton = row.querySelector(".row-expand");
     return {
       expanded: arrowButton.getAttribute("aria-expanded"),
-      // Its box (its hover) 4 from the words, never touching them; its icon's box 9 (the chevron's stroke ~14).
+      // Its box 4 from the words, never touching them; its icon (10, very small) centered in it, 11 (the chevron's stroke ~14).
       gap: Math.round(arrowButton.getBoundingClientRect().left - row.querySelector(".row-main > .label").getBoundingClientRect().right),
       icon: Math.round(arrowButton.querySelector("svg").getBoundingClientRect().left - row.querySelector(".row-main > .label").getBoundingClientRect().right),
       arrow: getComputedStyle(arrowButton).cursor,
@@ -110,7 +110,7 @@ const launch = async () => {
     };
   });
   check(
-    looks.expanded === "false" && Math.abs(looks.gap - 4) <= 1 && Math.abs(looks.icon - 9) <= 1,
+    looks.expanded === "false" && Math.abs(looks.gap - 4) <= 1 && Math.abs(looks.icon - 11) <= 1,
     "a project's arrow right after its name, its box 4 from its words (not touching them), closed",
     looks,
   );

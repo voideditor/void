@@ -175,7 +175,7 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
             fill={sortable.listeners}
             after={
               <button type="button" className="row-expand" aria-label="Sessions" aria-expanded={open} onClick={onToggle}>
-                <ChevronRight size={14} />
+                <ChevronRight size={10} />
               </button>
             }
             onClick={() => actions.openKanban(project.id)}

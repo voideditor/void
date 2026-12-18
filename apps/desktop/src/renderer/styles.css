@@ -477,9 +477,10 @@ svg {
 }
 
 /*
- * A project's arrow: 24 to click, --muted; pointed at, no background of its own, its arrow brighter (--text; the user's call,
- * Dec 17: "dont make it so that theres the hover bg thing going on for that downarrow button, just make it so u can click
- * the downarrow and it changes textcolor on hover"). Never pressed: open is its arrow pointing down.
+ * A project's arrow: very small (10, the user's call, Dec 17: "arrow should be very small even smaller"), 24 to click,
+ * --muted; pointed at, no background of its own, the arrow a little brighter, a third of the way to --text (the user's
+ * calls, Dec 17: "just make it so u can click the downarrow and it changes textcolor on hover", then "the hover effect
+ * should also be subtler and not as strong color on hover"). Never pressed: open is its arrow pointing down.
  */
 .row-expand {
   display: grid;
@@ -492,7 +493,7 @@ svg {
 }
 
 .row-expand:hover {
-  color: var(--text);
+  color: color-mix(in srgb, var(--muted), var(--text) 35%);
 }
 
 .row-expand[aria-expanded="true"] > svg {

@@ -4,7 +4,7 @@
 # chips, which puts in the one the PC has, and latest.yml; for Linux, an AppImage and a .deb for each chip, each built on a
 # machine of its own chip (node-pty has no Linux builds to bring), and latest-linux.yml or latest-linux-arm64.yml.
 # It's called Void everywhere it's shown (Void.app, the Start menu, the app's menu and window). What the OS tells apps apart by
-# is its own, apart from the Void editor's (voideditor.com), which is called Void too:
+# is its own, apart from the original Void editor's (legacy.voideditor.com), which is called Void too:
 # - its id, com.void.dispatch (the Mac's bundle id, and Windows' app id: main.ts); the editor's, com.voideditor.code and Void.Editor
 # - its data folder, dispatch (main.ts); the editor's, Void
 # - the name it runs under, package.json's productName, Dispatch, which Electron files its Keychain key under (the key its
@@ -101,11 +101,10 @@ deb:
 # The AppImage's newer runtime, which needs no FUSE 2 (Ubuntu 22.04 and later leave it out).
 toolsets:
   appimage: "1.0.3"
-# Where the app looks for updates: this repo's releases. Releases up to 0.2.26 look in andrewpareles/dispatch, its name until
-# Dec 12 2026, which GitHub sends on here for as long as no other repo of andrewpareles's takes that name.
+# Update from the app's GitHub releases. The original editor uses voideditor/binaries.
 publish:
   provider: github
-  owner: andrewpareles
+  owner: voideditor
   repo: void
 # The installer's window, as big as its background: Finder (macOS 26 and up) shows its tab bar in it, and its path bar if that's
 # on, though it's told not to, so it's taller than electron-builder's, and the app and Applications, and the arrow between them

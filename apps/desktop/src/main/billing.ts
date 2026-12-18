@@ -2,6 +2,7 @@ import { shell } from "electron";
 import { z } from "zod";
 import { cloudSession } from "./cloud";
 import type { Handlers } from "./ipc";
+import { APP_WEBSITE } from "./identity";
 
 const Team = z.object({
   id: z.string(),
@@ -20,7 +21,7 @@ const Request = z.discriminatedUnion("action", [
 
 // The checks' fake Supabase also stands in for the website. Never send a test session to production.
 function endpoint() {
-  if (!process.argv.includes("--mock-ai")) return "https://void-dispatch.com/api/billing";
+  if (!process.argv.includes("--mock-ai")) return `${APP_WEBSITE}/api/billing`;
   const fake = process.env.VOID_SUPABASE_URL;
   if (!fake || !/^http:\/\/127\.0\.0\.1:\d+$/.test(fake)) throw new Error("Billing isn’t available in this test.");
   return `${fake}/api/billing`;
@@ -57,7 +58,8 @@ async function billing<T>(body: z.infer<typeof Request>, response: z.ZodType<T>)
 /** Match the entire handoff URL before invoking the OS, without normalizing extra paths or parameters. */
 function billingLink(action: "checkout" | "portal" | "handoff", url: string) {
   if (action === "handoff") {
-    if (!/^https:\/\/void-dispatch\.com\/billing#handoff=[A-Za-z0-9_-]{43}$/.test(url)) throw new Error("Invalid billing link.");
+    const prefix = `${APP_WEBSITE}/billing#handoff=`;
+    if (!url.startsWith(prefix) || !/^[A-Za-z0-9_-]{43}$/.test(url.slice(prefix.length))) throw new Error("Invalid billing link.");
     return url;
   }
   const page = URL.parse(url);

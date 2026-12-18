@@ -1,9 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
+import { siteUrl } from "../site-url";
 import { PRODUCTION_URL, SUPABASE_URL } from "../supabase";
 
 export function billingOrigin() {
-  return new URL(process.env.BILLING_ORIGIN || "https://void-dispatch.com").origin;
+  return new URL(process.env.BILLING_ORIGIN || siteUrl).origin;
 }
 
 export interface BillingTeam {

@@ -14,6 +14,7 @@ import { refreshSyncPlans } from "./teamSync";
 import { rateDelay } from "./cloudLimits";
 import { store } from "./data";
 import { emit, type Handlers } from "./ipc";
+import { APP_WEBSITE } from "./identity";
 import { oneAtATime } from "./layout";
 import { clearMemoryCache, retainMemoryProjects } from "./memoryCache";
 import { readJson, writeJson } from "./store";
@@ -23,7 +24,7 @@ import { keepTeamProjects, listedRepos, placeProjects, readTeamProjects, teamPro
 // (cloudSync.ts), and others' in the team picked, followed live. Supabase's row level security says who
 // reads and writes what.
 
-const JOIN = "https://void-dispatch.com/join/";
+const JOIN = `${APP_WEBSITE}/join/`;
 /** A round of sharing every 1.5 s; for the checks (--mock-ai), as often as VOID_SHARE_EVERY_MS says (cloudSync.ts counts them). */
 const EVERY = (process.argv.includes("--mock-ai") && Number(process.env.VOID_SHARE_EVERY_MS)) || 1500;
 

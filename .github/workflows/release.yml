@@ -145,6 +145,16 @@ jobs:
         shell: bash
         run: ls -la apps/desktop/release
 
+      - name: Verify Developer ID and notarization before publishing
+        if: matrix.name == 'mac' && needs.version.outputs.publish == 'true'
+        working-directory: apps/desktop/release
+        run: |
+          for app in mac/Void.app mac-arm64/Void.app mac-universal/Void.app; do
+            codesign --verify --deep --strict "$app"
+            codesign --display --verbose=2 "$app" 2>&1 | grep -Fx 'TeamIdentifier=ZUZ6WG9BCN'
+            xcrun stapler validate "$app"
+          done
+
       # Every program Windows' app ships, and its installer, signed by Glass Devtools; and Claude Code and Codex, which are
       # signed too, still run.
       - name: Signed
@@ -206,6 +216,9 @@ jobs:
       - name: Publish
         run: |
           ls -la built
+          for file in Void-{arm64,x64,universal}.dmg Void-{arm64,x64}.zip Void-Setup.exe Void-{arm64,x86_64}.AppImage latest{,-mac,-linux,-linux-arm64}.yml; do
+            test -s "built/$file" || { echo "Missing $file"; exit 1; }
+          done
           url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
           notes="Download for the Mac ([Apple silicon]($url/Void-arm64.dmg), [Intel]($url/Void-x64.dmg), or [either]($url/Void-universal.dmg)), [Windows]($url/Void-Setup.exe), or Linux (the AppImage or .deb for your chip, below)."
           notes="$notes"$'\n\n'"On Linux, make the AppImage executable (chmod +x) to run it."
@@ -215,7 +228,7 @@ jobs:
           # Each platform's installers, and what the app updates itself from (src/main/updates.ts): latest-mac.yml, latest.yml
           # and latest-linux(-arm64).yml, which say which version's newest, and the files they name, with their blockmaps,
           # so an update downloads only what changed.
-          gh release create "$TAG" built/* --title "Void $TAG" --notes "$notes" --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
+          gh release create "$TAG" built/* --latest --title "Void $TAG" --notes "$notes" --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}

@@ -4,6 +4,7 @@ import type { OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.
 import { OAuthClientInformationFullSchema, OAuthClientInformationSchema, OAuthTokensSchema } from "@modelcontextprotocol/sdk/shared/auth.js";
 import { shell } from "electron";
 import { z } from "zod";
+import { APP_WEBSITE } from "../identity";
 import type { PluginStore } from "./store";
 
 /** The first of these that's free; the site's oauth/client-metadata.json lists them. */
@@ -30,10 +31,10 @@ export function pluginOAuth(id: string, store: PluginStore, signIn: SignIn | und
   const save = (what: string) => (value: unknown) => store.setJson(id, `oauth-${what}`, value);
   const oauth: OAuthClientProvider & { needsSignIn: boolean } = {
     needsSignIn: false,
-    clientMetadataUrl: "https://void-dispatch.com/oauth/client-metadata.json",
+    clientMetadataUrl: `${APP_WEBSITE}/oauth/client-metadata.json`,
     clientMetadata: {
       client_name: "Void",
-      client_uri: "https://void-dispatch.com",
+      client_uri: APP_WEBSITE,
       redirect_uris: PORTS.map(callbackUrl),
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],

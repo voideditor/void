@@ -1,4 +1,5 @@
 import { gitHubStars } from "../lib/github";
+import { siteUrl } from "../lib/site-url";
 import SideStars from "./side-stars";
 import Sky from "./sky";
 import Downloads, { DownloadButton, GitHubButton } from "./downloads";
@@ -10,6 +11,7 @@ import Stars from "./stars";
 import WorktreeRace from "./worktree-race";
 
 export const metadata = {
+  alternates: { canonical: siteUrl },
   description: "Void is an open source IDE that brings the power of swarms and shared memory to your coding team.",
 };
 

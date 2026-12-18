@@ -489,7 +489,7 @@ async function browse(url) {
   const notesUrl = new URL(await until(opened, "the browser opened to sign in"));
   const asked = Object.fromEntries(notesUrl.searchParams);
   check(notesUrl.href.startsWith(`${base}/as/cimd/authorize`), "the authorization server's page opens in the browser", notesUrl.href);
-  check(asked.client_id === "https://void-dispatch.com/oauth/client-metadata.json" && seen.register.length === 0, "Void's client_id is its metadata document's address: nothing registered", asked.client_id);
+  check(asked.client_id === "https://voideditor.com/oauth/client-metadata.json" && seen.register.length === 0, "Void's client_id is its metadata document's address: nothing registered", asked.client_id);
   check(asked.code_challenge_method === "S256" && asked.code_challenge?.length >= 43, "with a PKCE challenge (S256)");
   check(CIMD.redirect_uris.includes(asked.redirect_uri) && /^http:\/\/127\.0\.0\.1:\d+\/callback$/.test(asked.redirect_uri), "it comes back to the app's loopback, which the document lists", asked.redirect_uri);
   check(asked.resource === `${base}/notes/mcp` && !!asked.state, "for the server's resource, with a state", asked);

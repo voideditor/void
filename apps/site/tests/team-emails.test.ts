@@ -13,7 +13,7 @@ const event = {
 };
 
 function run(auth = "Bearer secret") {
-  return GET(new Request("https://void-dispatch.com/api/billing/team-emails?email=other@example.test", {
+  return GET(new Request("https://voideditor.com/api/billing/team-emails?email=other@example.test", {
     headers: { authorization: auth },
   }));
 }
@@ -72,7 +72,7 @@ test("send the claimed trial notice to the owner, then acknowledge that exact le
   assert.match(message.text, /December 25, 2026.*4:00 PM UTC/);
   assert.match(message.html, /Acme &amp; &lt;img/);
   assert.doesNotMatch(message.html, /<img|other@example|\?team=|handoff|Bearer/);
-  assert.match(message.html, /href="https:\/\/void-dispatch.com\/billing"/);
+  assert.match(message.html, /href="https:\/\/voideditor\.com\/billing"/);
   for (const version of [message.text, message.html]) {
     assert.ok(version.includes("UTC. After that, syncing new messages requires an upgrade to the Team plan."));
     assert.ok(version.includes("You won’t be charged automatically, and you can always continue using Void locally without upgrading."));

@@ -485,7 +485,7 @@ async function fakeCloud(seed, options = {}) {
       });
       return { status: 200, json: { teams } };
     }
-    if (action === "handoff") return { status: 200, json: { url: billing.redirect ?? `https://void-dispatch.com/billing#handoff=${"a".repeat(43)}` } };
+    if (action === "handoff") return { status: 200, json: { url: billing.redirect ?? `https://voideditor.com/billing#handoff=${"a".repeat(43)}` } };
     if (action === "checkout" && seats(teamId) < 2) return { status: 409, json: { error: "Add a teammate before upgrading." } };
     if (action === "checkout" || action === "portal") {
       const host = action === "checkout" ? "checkout" : "billing";

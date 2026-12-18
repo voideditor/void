@@ -1,1 +1,1 @@
-export const siteUrl = "https://void-dispatch.com";
+export const siteUrl = "https://voideditor.com";

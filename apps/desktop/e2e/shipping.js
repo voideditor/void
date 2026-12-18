@@ -25,7 +25,7 @@ const TASK = path.join(HOME, ".void", "worktrees", "demo", "notes");
 const GH_LOG = path.join(WORK, "gh.log");
 const PR_LIST = path.join(WORK, "prs.json");
 const CO_AUTHOR = "Co-authored-by: void-swarm[bot] <366858241+void-swarm[bot]@users.noreply.github.com>";
-const MADE_WITH = "Made with [Void](https://void-dispatch.com)";
+const MADE_WITH = "Made with [Void](https://voideditor.com)";
 // The fake gh logs NUL-separated arguments and an empty argument after each call. Keep the PR body's blank lines.
 const gitHubCommands = () => fs.readFileSync(GH_LOG, "utf8").split("\0\0").map((command) => command.split("\0"))
   .filter(([group, action]) => group === "pr" && (action === "merge" || action === "create"));

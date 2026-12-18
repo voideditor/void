@@ -7,6 +7,7 @@ import type { GitHubAccount, PendingComment, PullRequestComment, PullRequestDeta
 import { adopt, exec, release } from "./children";
 import { dataFile } from "./data";
 import { emit, type Handlers } from "./ipc";
+import { APP_WEBSITE } from "./identity";
 import { shellEnv } from "./shellEnv";
 import { onPath } from "./which";
 
@@ -14,7 +15,7 @@ import { onPath } from "./which";
 export const VOID_BOT_EMAIL = "366858241+void-swarm[bot]@users.noreply.github.com";
 export const CO_AUTHOR = `Co-authored-by: void-swarm[bot] <${VOID_BOT_EMAIL}>`;
 /** ...and its pull requests' descriptions end with this line. */
-export const MADE_WITH = "Made with [Void](https://void-dispatch.com)";
+export const MADE_WITH = `Made with [Void](${APP_WEBSITE})`;
 const NOT_INSTALLED = "The GitHub CLI (gh) isn’t installed.";
 
 /**

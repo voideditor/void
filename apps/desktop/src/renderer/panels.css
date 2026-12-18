@@ -90,15 +90,9 @@
   cursor: pointer;
 }
 
-/*
- * A tab with a × (or its lines) after its words: its words in its middle, as much room before them as after them, the
- * ×'s room after them (4, 18, 4: 26) matched by 26 before (the user's call, Dec 17: "center it around the text ... no one
- * side is bigger than others").
- */
 .main-tab:has(+ :is(.main-tab-close, .main-tab-end)),
 .side-tab-main:has(+ .side-tab-close) {
   padding-right: 4px;
-  padding-left: 26px;
 }
 
 /*

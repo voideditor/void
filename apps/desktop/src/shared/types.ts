@@ -475,8 +475,11 @@ export interface RepoReviewer {
   when?: "done" | "pr";
   /** Its priority, as a task's (its row's ⋯, on the board); none, none. */
   priority?: Priority;
-  /** The model its reviews reply with; none, its task's. */
+  /** The model its reviews reply with (picked on its page, or the box's it was made in); none, its session's. */
   model?: string;
+  /** That model's effort and fast mode for its reviews; none, the model's own. */
+  effort?: Effort;
+  fast?: true;
 }
 
 /** A PR reviewer's verdict (Thread.review, ReviewRun.review): canceled too, once a newer commit made it stale. */

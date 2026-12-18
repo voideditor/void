@@ -341,6 +341,20 @@ export const renameThread = (threadId: string, title: string | null) => {
   if (title) editThread(threadId, () => api.renameThread(threadId, title), (t) => ({ ...t, title }));
 };
 
+/** A review bot's model, and that model's effort and fast mode, picked on its page: saved, shown as they're picked. */
+export const setReviewerSettings = (id: string, settings: { model: string; effort?: Effort | undefined; fast?: boolean | undefined }) =>
+  save(
+    () => api.setRepoReviewerSettings(id, settings),
+    (s) => ({
+      ...s,
+      repoReviewers: s.repoReviewers.map((r) => {
+        if (r.id !== id) return r;
+        const { model: _model, effort: _effort, fast: _fast, ...rest } = r;
+        return { ...rest, model: settings.model, ...(settings.effort && { effort: settings.effort }), ...(settings.fast && { fast: true as const }) };
+      }),
+    }),
+  );
+
 export const renameProject = (projectId: string, name: string) =>
   save(() => api.renameProject(projectId, name), (s) => ({ ...s, projects: s.projects.map((p) => (p.id === projectId ? { ...p, name } : p)) }));
 

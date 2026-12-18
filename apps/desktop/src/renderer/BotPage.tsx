@@ -5,6 +5,7 @@ import { Group, Panel, Separator } from "react-resizable-panels";
 import { asTyped } from "../shared/instructions";
 import type { RepoReviewer, ReviewRun, Thread } from "../shared/types";
 import { api } from "./api";
+import { BotModel } from "./BotModel";
 import { TabItem } from "./ChatTabs";
 import { commitsQuery, diffQuery } from "./DiffView";
 import { Kept, KeptPlace, KeptViews, useDrawn, useKept } from "./kept";
@@ -57,6 +58,7 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
         <BotIcon color={botColor(bot.id, state.repoReviewers)} />
         {/* "Bot: " before its name, "Session: " before a session's (the user's calls, Dec 17: "so i can even follow"; every row a session). */}
         <span className="bar-title">Bot: {bot.name}</span>
+        <BotModel bot={bot} onOpenSettings={() => shell.settingsAt({ to: "add-provider" })} />
       </header>
       <Group orientation="horizontal" className="main-split">
         <Panel id="bot" minSize="360px" className="main-pane bot-main">
@@ -143,7 +145,7 @@ function Instructions({ bot }: { bot: RepoReviewer }) {
       <textarea ref={box} className="bot-instructions-box" aria-label="Instructions" placeholder={PLACEHOLDER} value={typed ?? asTyped(bot.instructions)} spellCheck={false} onChange={(e) => change(e.target.value)} onBlur={leave} />
       <p className="bot-instructions-note">
         <BotIcon color={undefined} size={14} />
-        Runs when sessions finish. Checks changes based on your instructions.
+        Runs when sessions finish. Reviews changes based on your instructions.
       </p>
     </div>
   );

@@ -290,11 +290,12 @@ async function begin(repo: string, run: ReviewRun, reviewer: RepoReviewer): Prom
     const files = await commitFiles(worktree.path, run.commit.sha);
     const changed = files ? `The files it changed:\n\n${files}\n\ncommit_diff shows its changes.` : "It changed no file.";
     const text = `Review commit ${short} (“${run.commit.subject}”) against your instructions: your worktree is checked out at it. ${changed} End with finish_review.`;
-    // Its own model, else the one the task's own chat replies with; otherwise its task's settings (its asks show there).
+    // Its own model (with its effort and fast mode), else the one the task's own chat replies with; otherwise its task's
+    // settings (its asks show there).
     const manager = (await store.threads()).find((t) => t.worktreePath === run.task && !t.role && !t.reviewRun && !t.archivedAt);
     if (!manager) throw new Error("The session's chat is no longer available.");
     const now = Date.now();
-    const chat: Thread = { id: run.chat, projectId: run.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: `${run.reviewer} · ${short}`, createdAt: now, updatedAt: now, mode: "legacy", reviewRun: run.id, reviewFor: manager.id, ...inheritedSettings(manager, reviewer.model), messages: [userMessage(text, [], now, [])] };
+    const chat: Thread = { id: run.chat, projectId: run.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: `${run.reviewer} · ${short}`, createdAt: now, updatedAt: now, mode: "legacy", reviewRun: run.id, reviewFor: manager.id, ...inheritedSettings(manager, reviewer.model), ...(reviewer.model && reviewer.effort && { effort: reviewer.effort }), ...(reviewer.model && reviewer.fast && { fast: true }), messages: [userMessage(text, [], now, [])] };
     await store.saveThread(chat);
     await reply(chat.id);
   } catch (err) {

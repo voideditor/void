@@ -806,10 +806,11 @@
   user-select: text;
 }
 
-/* Its robot and words, --muted, their left at the words'. */
+/* Its robot and words, --muted, centered under the box (the user's call, Dec 17: "should be centered horizontally"). */
 .bot-instructions-note {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   color: var(--muted);
   font-size: var(--text-sm);

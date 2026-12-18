@@ -1,7 +1,7 @@
 import type { FileUIPart } from "ai";
 import { flushSync } from "react-dom";
 import { newSettings } from "../shared/chatSettings";
-import type { AppState, CreateThreadInput } from "../shared/types";
+import type { AppState, CreateThreadInput, Effort } from "../shared/types";
 import { api } from "./api";
 import { NEW_TAB } from "./ChatTabs";
 import { startMaking, startReply, taskBeingMade } from "./making";
@@ -106,7 +106,7 @@ export async function makeTask(s: Shell, box: Box, target: Target, sent: { text:
       await addBacklog(s, box, { ...input, start: false });
       return;
     case "reviewer":
-      await makeReviewer(s, inProject(), { name: task.title || firstLine(text), instructions: text });
+      await makeReviewer(s, inProject(), { name: task.title || firstLine(text), instructions: text, model: input.model, effort: input.effort, fast: input.fast });
       return;
     // A recurring task: a task as any other, made now (opened, as one run is), and again on its schedule.
     case "recurring": {
@@ -121,10 +121,12 @@ export async function makeTask(s: Shell, box: Box, target: Target, sent: { text:
  * A PR reviewer (named by its first line, if it's not named), in its board's Bots, its page opened once it's made (A bot): it
  * reviews every commit in its project's tasks on this computer (none's made in the cloud: that's out of the app for now).
  */
-async function makeReviewer(s: Shell, projectId: string, { name, instructions }: { name: string; instructions: string }): Promise<void> {
+async function makeReviewer(s: Shell, projectId: string, bot: { name: string; instructions: string; model?: string | undefined; effort?: Effort | undefined; fast?: boolean | undefined }): Promise<void> {
   const from = s.view;
   const had = new Set(s.state.repoReviewers.map((r) => r.id));
-  await updateState(() => api.addRepoReviewer({ projectId, name, instructions, runs: "local" }));
+  const { name, instructions, model, effort, fast } = bot;
+  // The box's model (its pill), and that model's effort and fast mode, the bot's reviews'.
+  await updateState(() => api.addRepoReviewer({ projectId, name, instructions, runs: "local", ...some("model", model), ...some("effort", effort), ...(fast && { fast }) }));
   // The project's bot that wasn't there before: its page, if the board it was made on still shows.
   const made = queryClient.getQueryData<AppState>(stateKey)?.repoReviewers.find((r) => r.projectId === projectId && !had.has(r.id));
   if (made && s.viewNow.current === from) s.setView(botPage(made));

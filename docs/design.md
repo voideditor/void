@@ -15,6 +15,9 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
   beside them, so a name runs the row's whole width; while the end shows something, the row's own color is under it, fading
   in over the 16 to its left (the user's call, Dec 17: "... shouldnt take up space in left sidebar it should just overlay
   the stuff with a dropshadow to its left ... that way the text can run whole way through").
+- **A session's title in the sidebar never ends in an ellipsis.** It's as wide as its row, as many of its words as fit,
+  the last fading out over its last 16 (the user's call, Dec 17: "the session rows in the side never gets ellipses it just
+  goes as far as it can").
 - **Every row is a session.** What the board and the sidebar list, and the box makes, is a session in every word the app
   shows: New session, Session (Makes, New ›), "Session: " (a bot's runs), No sessions (the user's call, Dec 17: "everywhere
   we call rows a swarm or a task or anything else we should now refer to rows as a session"). The code and this doc still
@@ -1064,7 +1067,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Backlog (the user's call, Dec 17; a task still goes to Backlog by its Status). ⌘↩ creates a review bot of what's typed,
   whatever's picked. The menu shows ↩ by the selection and ⌘↩ by Review bot. The respective tooltips read "Adds to In
   progress", "Reviews new PRs" and "Runs on a schedule". A review bot uses the title or first line as its name and
-  the description as its instructions. Repeats shows its schedule just before the task type, initially every day at
+  the description as its instructions, and the box's model (its pill), with that model's effort and fast mode, as its own. Repeats shows its schedule just before the task type, initially every day at
   the current time. Both run on this computer.
   Just me is available from the board's ⋯ or by right-clicking the board. While enabled, its pill (`User`, "Just me", × to turn it off) sits by Send,
   on the priority row when the box is open. Sending folds the box and resets the title, priority and task type: a session's at once (its page shows at once); a review bot's or a recurring one's once it's made and its page shows, the box keeping what's typed till then (no frame of the board with its box emptied).
@@ -1215,7 +1218,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   ends. Deleting or archiving a chat takes its children and theirs with it, a background agent's own worktree and branch too.
 - **A bot** (`BotPage`): one of a project's review bots (its board's Bots), a page as a task's is: what its row opens,
   and what making one in the box opens once it's made; in the board's place, the sidebar as it was (its project picked
-  out). Its title bar a task's (`.page-title`): its crumbs › its name, nothing at its right. Under it,
+  out). Its title bar a task's (`.page-title`): its crumbs › its name; at its right, where a task's facts are, its model (the
+  box's model picker, `ModelPicker`, `BotModel`: the model its reviews reply with, and that model's effort and fast mode,
+  saved as they're picked; one made before bots had their own says Session's model, as its reviews reply with their
+  session's, till one's picked; the user's call, Dec 17: "should be able to select a model ... choose most tasteful
+  place"). Under it,
   two tabs, no +, each as it was left, and the
   page too, opened again (As it was left: the last 4 bots' kept drawn): Instructions, picked as it first opens (after,
   the tab it was last on), what it checks: its words on the page itself, as Linear's issue description is (no box, no
@@ -1225,7 +1232,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   cursor over all of it), and saved as they're typed (a rest of half a second, the box left, or the page: nothing asked,
   no Save), what's typed kept as typed while it's typed in (what's saved is trimmed: a line just begun never cut as it
   saves; the user's call, Dec 17); under it, 8 down, its robot (14) and "Runs when
-  sessions finish. Checks changes based on your instructions." (`--muted`, `--text-sm`, their left at the box's words'; the
+  sessions finish. Reviews changes based on your instructions." (`--muted`, `--text-sm`, centered under the box; the user's
+  calls, Dec 17: "should be centered horizontally", "Checks changes -> Reviews changes"; the
   user's call, Dec 17: as a chat it looked like a message, and the Main agent only starts it, never talks to it); no
   input box. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is): the sessions it
   reviewed, each a group under its name, "Session: " before it (as the Background tasks tab's groups are: Caret, name, count; open at first), the one

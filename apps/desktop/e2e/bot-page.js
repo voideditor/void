@@ -104,6 +104,10 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   page.on("console", (m) => (m.type() === "error" || m.type() === "warning") && logs.push(`[${m.type()}] ${m.text()}`));
   page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
   await page.waitForSelector(".sidebar");
+  // A provider connected (a key saved), the page reading its settings again with it: a bot's model picker has models.
+  await page.evaluate(() => window.api.saveApiKey("anthropic", "sk-ant-e2e-fake-key-ABCD"));
+  await page.reload();
+  await page.waitForSelector(".sidebar");
   const until = async (fn, ms = 8000) => {
     const end = Date.now() + ms;
     let got;
@@ -159,7 +163,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
         Math.abs(left - right) <= 1 && left >= 24 && r.width <= 720.5 && r.height > main.height * 0.6 && !!note && Math.abs(note.left - r.left) <= 0.5;
       return { text: box.value, note: document.querySelector(".bot-page .bot-instructions-note")?.textContent ?? null, robot: !!document.querySelector(".bot-page .bot-instructions-note svg"), fills };
     });
-  const NOTE = "Runs when sessions finish. Checks changes based on your instructions.";
+  const NOTE = "Runs when sessions finish. Reviews changes based on your instructions.";
 
   // ---- a bot clicked on its board: its page, not its project's settings. Its project › its name and tabs,
   // Instructions (picked) and Runs (History's icon); what it checks, as typed; its project still picked out in the sidebar
@@ -197,7 +201,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     return {
       crumb: bot.querySelector(".page-title .crumb")?.textContent ?? null,
       title: bot.querySelector(".page-title .bar-title")?.textContent ?? null,
-      facts: bot.querySelectorAll(".page-title .task-facts, .page-title .pill").length,
+      // At its right, its model alone (BotModel), where a task's facts are.
+      facts: [...bot.querySelectorAll(".page-title .pill")].map((p) => p.getAttribute("aria-label")),
       backs: bot.querySelectorAll(".main-header .bar-back").length,
       arrows: bot.querySelectorAll(".page-title > .crumb .crumb-arrow").length,
       tabs: tabs.map((t) => t.querySelector(".label")?.textContent),
@@ -211,8 +216,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   });
   check(
     // History's icon, lucide's RotateCcwClock now (History its old name).
-    same(opened, { crumb: "demo", title: "Bot: Tests", facts: 0, backs: 0, arrows: 1, tabs: ["Instructions", "Runs"], icons: [[], []], picked: "Instructions", adds: 0, settings: 0, composer: 0 }),
-    "a bot clicked: its page (not its project's settings): ← demo › Bot: Tests (Back's arrow in its crumb), no Back under it, Instructions (picked) and Runs; no text box",
+    same(opened, { crumb: "demo", title: "Bot: Tests", facts: ["Model"], backs: 0, arrows: 1, tabs: ["Instructions", "Runs"], icons: [[], []], picked: "Instructions", adds: 0, settings: 0, composer: 0 }),
+    "a bot clicked: its page (not its project's settings): ← demo › Bot: Tests (Back's arrow in its crumb), its model at its right, no Back under it, Instructions (picked) and Runs; no text box",
     opened,
   );
   check(same(await pickedOut(), ["demo"]), "its project picked out in the sidebar, as a task's page has it", await pickedOut());
@@ -222,6 +227,37 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     same(instructions, { text: TESTS, note: NOTE, robot: true, fills: true }),
     "its Instructions: what it checks, as typed, every line, plain words on the page as Linear's description (no box, no background), in a column in the tab's middle; under it, its robot and what it does; no input box",
     instructions,
+  );
+
+  // Its robot and words under the box, centered (the user's call, Dec 17).
+  const noteCentered = await page.evaluate(() => {
+    const note = document.querySelector(".bot-page .bot-instructions-note");
+    const box = document.querySelector(".bot-page .bot-instructions-box").getBoundingClientRect();
+    const parts = [...note.childNodes].flatMap((n) => {
+      const r = document.createRange();
+      r.selectNode(n);
+      return [...r.getClientRects()];
+    }).filter((q) => q.width > 0);
+    const middle = (Math.min(...parts.map((q) => q.left)) + Math.max(...parts.map((q) => q.right))) / 2;
+    return Math.round((middle - (box.left + box.right) / 2) * 100) / 100;
+  });
+  check(Math.abs(noteCentered) <= 1, "under its Instructions, its robot and words centered under the box", noteCentered);
+
+  // ---- its model at its title bar's right, as a task's facts are (the box's model picker): one made before bots had their
+  // own says Session's model; one picked, its own, saved (the user's call, Dec 17)
+  const modelPill = page.locator('.bot-page .page-title .task-facts button[aria-label="Model"]');
+  const unsetSays = (await modelPill.textContent())?.trim();
+  await modelPill.click();
+  const choice = page.locator('.model-menu [role="menuitemradio"]').nth(1);
+  const chosen = (await choice.textContent())?.trim();
+  await choice.click();
+  await page.keyboard.press("Escape");
+  const savedModel = await until(() => reviewers().find((r) => r.id === "b-tests")?.model ?? null, 3000);
+  const pillSays = (await modelPill.textContent())?.trim();
+  check(
+    unsetSays === "Session's model" && typeof savedModel === "string" && !!chosen && !!pillSays?.startsWith(chosen),
+    "its model at its title bar's right: Session's model till one's picked; picked, saved as its own, its pill saying it",
+    { unsetSays, chosen, savedModel, pillSays },
   );
 
   // Empty, it says what to write: the box's own words for a Review bot.

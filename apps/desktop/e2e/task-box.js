@@ -76,6 +76,9 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   page.on("console", (m) => m.type() === "error" && logs.push(`[error] ${m.text()}`));
   await page.waitForSelector(".sidebar");
   await page.evaluate(() => window.api.saveApiKey("anthropic", "sk-ant-e2e-fake-key-ABCD"));
+  // The page read its settings before the key was saved: again, with it (the box's model, a bot's made with it).
+  await page.reload();
+  await page.waitForSelector(".sidebar");
   const until = async (fn, ms = 8000) => {
     const end = Date.now() + ms;
     let got;
@@ -300,8 +303,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   });
   const botShown = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Bot: Release notes", 5000);
   check(
-    !!madeBot && madeBot.instructions === "Write the release notes\nKeep them short." && !!botShown,
-    "⌘↩: a review bot made of what's typed, its Name the bot's, its page opened",
+    !!madeBot && madeBot.instructions === "Write the release notes\nKeep them short." && typeof madeBot.model === "string" && !!botShown,
+    "⌘↩: a review bot made of what's typed, its Name the bot's, the box's model its own, its page opened",
     madeBot,
   );
   await page.locator(".page-title .crumb").click();

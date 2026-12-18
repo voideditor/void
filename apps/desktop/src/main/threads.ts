@@ -472,12 +472,15 @@ export const threadHandlers = {
     });
   },
   // One that runs here, whatever it's asked to run as: the cloud's off for now.
-  addRepoReviewer: ({ projectId, name, instructions }) => {
+  addRepoReviewer: ({ projectId, name, instructions, model, effort, fast }) => {
     if (!instructions.trim()) throw new Error("A review bot needs a project and what it checks.");
-    return stated(repoReviewers.add({ projectId, name, instructions: instructions.trim() }));
+    // The box's model it was made with, and that model's effort and fast mode, its reviews' (none: its session's).
+    const settings = model ? { model, ...(effort && { effort }), ...(fast && { fast: true as const }) } : {};
+    return stated(repoReviewers.add({ projectId, name, instructions: instructions.trim(), ...settings }));
   },
   setRepoReviewerInstructions: (id, instructions) => stated(repoReviewers.setInstructions(id, instructions.trim())),
   deleteRepoReviewer: (id) => stated(repoReviewers.remove(id)),
   renameRepoReviewer: (id, name) => stated(repoReviewers.rename(id, name)),
   setRepoReviewerPriority: (id, priority) => stated(repoReviewers.setPriority(id, priority)),
+  setRepoReviewerSettings: (id, settings) => stated(repoReviewers.setSettings(id, settings)),
 } satisfies Partial<Handlers>;

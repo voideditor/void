@@ -1,7 +1,6 @@
 import type { FileUIPart, UIMessage } from "ai";
-import type { TaskStatus } from "./kanban";
 import type { ReviewRun } from "./reviewRuns";
-import type { CloudState } from "./teams";
+import type { CloudState, RemoteTask, TeammateRequest } from "./teams";
 import type { WorkItem } from "./work";
 import type { GitPermissions, GitScope, Proposal } from "./shipping";
 export type { GitAsk, GitPermissions, GitScope, GitStep, Proposal } from "./shipping";
@@ -13,7 +12,7 @@ export type { ReviewRun } from "./reviewRuns";
 /** A chat's background agents and commands, and what one did (shared/work.ts). */
 export type { WorkItem, WorkLog } from "./work";
 /** The account's teams, their members, and the one picked (shared/teams.ts). */
-export type { CloudState, MemoryScope, ProjectMemory, Team, TeamMember } from "./teams";
+export type { CloudState, MemoryScope, OutgoingMessage, ProjectMemory, RemoteChat, RemoteTask, Team, TeamMember, TeammateMessages, TeammateRequest } from "./teams";
 
 export interface Worktree {
   path: string;
@@ -133,6 +132,10 @@ export interface Project {
 export interface Message {
   id: string;
   role: "user" | "assistant";
+  /** The person who sent this message, captured at send time. Absent when signed out, automated or unknown. */
+  sender?: { id: string; name: string };
+  /** A teammate's message, delivered by this inbox entry. Its text and sender stay together. */
+  inboxId?: string;
   /** Its text, without a reply's tool calls or the files sent with it. */
   text: string;
   /** A task's first message: the name typed for the task with it, shown atop it and sent to the agent with it. */
@@ -168,6 +171,9 @@ export interface Message {
  */
 export interface Steer {
   id: string;
+  /** Capture the sender when queued, even if another account is active when the agent takes it in. */
+  sender?: NonNullable<Message["sender"]>;
+  inboxId?: string;
   text: string;
   files?: FileUIPart[];
   /** The app's words (Message.app), steered in as the user's are: its message is the app's too. */
@@ -297,6 +303,8 @@ export type AppCommand = "next-chat" | "previous-chat" | "toggle-terminal" | "to
 
 export interface Thread {
   id: string;
+  /** A replacement Main agent keeps the chat's id. A queued prompt belongs to just one conversation. */
+  conversationId?: string;
   /** null: not in a project. */
   projectId: string | null;
   /** null: no folder, outside a project or in one without a folder. Such a chat can't read files or run commands. */
@@ -359,7 +367,7 @@ export interface Thread {
   /** The team it was made in (an agent's, its task's): shown only while that team is, and shared with it (cloud.ts). */
   teamId?: string;
   /** Human sends awaiting the team's usage check. Only IDs leave a private chat. Cleared after acknowledgment. */
-  pendingTeamSends?: { id: string; at: number }[];
+  pendingTeamSends?: { id: string; at: number; reserved?: true }[];
   /** An agent of a task with no worktree: that task's own chat's ID (one with a worktree, its worktree says whose it is). */
   taskId?: string;
   /**
@@ -480,24 +488,6 @@ export interface RepoReviewer {
 export type Review = { state: "running" | "none" | "canceled" } | { state: "passed"; summary: string } | { state: "failed"; summary: string; critique?: string };
 
 
-/** A task shared with the team picked by someone else (or by this account on another computer): only to read. */
-export interface RemoteTask {
-  id: string;
-  /** The project here with its repository, whose Kanban shows it; null with none. */
-  projectId: string | null;
-  repo: string;
-  title: string;
-  status: TaskStatus;
-  creatorName: string;
-  prNumber: number | null;
-  prUrl: string | null;
-  /** When it was made (its place on the board, not dragged yet), and when it last changed (what its row says). */
-  createdAt: number;
-  updatedAt: number;
-  /** Where it is on its board, as the team dragged it (Thread's rank); null, not dragged yet. */
-  rank: string | null;
-}
-
 /** A PR reviewer's color: its robot's, its badges', and its comments' tag ("[red-bot]: …"), one bot to a color in a project. */
 export const BOT_COLORS = ["red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"] as const;
 export type BotColor = (typeof BOT_COLORS)[number];
@@ -511,15 +501,6 @@ export interface PrBot {
   enabled: boolean;
 }
 
-/** One of a shared task's chats, as the team's cloud has it now. */
-export interface RemoteChat {
-  id: string;
-  kind: "manager" | "agent";
-  ordinal: number;
-  title: string;
-  messages: Message[];
-}
-
 /** How a new project's made: its folder and a private repository on the user's GitHub; or its folder only (local). */
 export type NewProjectKind = "github" | "local";
 
@@ -527,6 +508,7 @@ export type NewProjectKind = "github" | "local";
 export type Visibility = "shared" | "private";
 
 export interface AppState {
+  teammateRequests: TeammateRequest[];
   /** In sidebar order, as are each project's worktrees. */
   projects: Project[];
   /** Oldest first. */

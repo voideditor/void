@@ -1,40 +1,18 @@
 "use client";
 
 import type { User } from "@supabase/supabase-js";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { supabase } from "../lib/supabase";
 import styles from "./account-menu.module.css";
+import { useHeaderMenu } from "./use-header-menu";
 
 export default function AccountMenu({ user }: { user: User }) {
-  const [open, setOpen] = useState(false);
+  const { open, setOpen, root, trigger } = useHeaderMenu();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
   const name: string | undefined = [user.user_metadata?.full_name, user.user_metadata?.name]
     .find(value => typeof value === "string" && value.trim())?.trim();
   const initial = Array.from(name || user.email || "V")[0].toUpperCase();
-
-  useEffect(() => {
-    if (!open) return;
-    function outside(event: Event) {
-      if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false);
-    }
-    function escape(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setOpen(false);
-        trigger.current?.focus();
-      }
-    }
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("focusin", outside);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("focusin", outside);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [open]);
 
   async function signOut() {
     setBusy(true);

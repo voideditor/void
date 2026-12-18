@@ -29,6 +29,7 @@ export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<
   const toTab = ({ key, branch, chat }: AgentChat, label: string): AgentTab => ({
     key,
     label,
+    asking: shell.state.teammateRequests.some((request) => request.chatId === chat.id),
     lines: linesOf(statuses?.[ownWorktree(branch?.path, chat.worktreePath, task?.worktreePath) ?? ""]),
     read: () => readChangesOf(chat.projectId, branch?.path ?? chat.worktreePath),
     onPick: () => pickThread(chat.id),

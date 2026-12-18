@@ -24,7 +24,7 @@ const REPO = path.join(WORK, "demo");
 const SITE = path.join(WORK, "site");
 const SHOTS = path.join(WORK, "shots");
 const TASK = path.join(HOME, ".void", "worktrees", "demo", "feature");
-const TOOLTIP = "Cancel when a newer commit lands";
+const TOOLTIP = "Should we cancel old review bots?";
 
 let failures = 0;
 function check(ok, what, got) {
@@ -196,7 +196,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await until(async () => (await shown()) === "Cancel", 5000);
   check((await shown()) === "Cancel", "Settings › Toggles › Interrupt review bots: a dropdown, at Cancel");
   const labels = await page.locator('.settings-page [data-section="configurations"] .setting > .setting-label').allInnerTexts();
-  check(labels.indexOf("Interrupt review bots") === labels.indexOf("Agent default") + 1, "its row right after Agent default", labels);
+  check(labels.indexOf("Interrupt review bots") === labels.indexOf("Teammate messages") + 1, "its row right after Teammate messages", labels);
   await page.mouse.move(4, 300);
   const info = row.getByRole("img", { name: "About Interrupt review bots", exact: true });
   await info.hover();

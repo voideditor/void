@@ -5,6 +5,7 @@ import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
 import { useBackKeys } from "./backKeys";
 import { showSaved } from "./chat";
+import { openChatRequest } from "./ChatRequests";
 import { makeTask } from "./boxTasks";
 import { WHY } from "./ConnectGitHub";
 import { dictationShortcut } from "./Dictation";
@@ -147,6 +148,8 @@ function projectActions(s: Shell) {
     // list's search).
     openApiKeys: () => s.settingsAt({ to: "add-provider" }),
     openShare: () => s.setInviting(true),
+    openChatRequests: () => void openChatRequest(s).catch(report),
+    reviewRequest: (id: string) => void openChatRequest(s, id).catch(report),
     /** Invite people…'s New team: Settings › Team, its New team lit. */
     openNewTeam: () => s.settingsAt({ to: "new-team" }),
     openBilling: () => s.settingsAt({ to: "team-billing" }),
@@ -386,7 +389,7 @@ function typeIntoChat(event: KeyboardEvent) {
   if (focused && focused !== document.body && !onButton) return;
   // A button takes Space as a click; menus, dialogs and lists take keys of their own.
   if (onButton && (event.key === " " || focused.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="tree"]'))) return;
-  const box = document.querySelector<HTMLTextAreaElement>(".conversation .composer textarea, .kanban .composer textarea");
+  const box = document.querySelector<HTMLTextAreaElement>(".conversation .composer textarea, .kanban .composer textarea, .remote-task .composer textarea");
   // Focused as the key goes down, the box gets the character.
   if (box && !box.disabled) box.focus();
 }
@@ -439,6 +442,7 @@ export function useShellActions(s: Shell) {
       on("browser:opened", (threadId, id) => actions.openBesideChat(threadId, (p) => openBrowser(p, id))),
       on("browser:closed", (id) => actions.closeBrowser(id)),
       on("chat:open", (threadId) => actions.openChat(threadId)),
+      on("chat:review", (id) => actions.reviewRequest(id)),
       on("chat:reply", (threadId) => void import("./chat").then((chat) => chat.replyToSaved(threadId)).catch(report)),
       on("chat:saved", (threadId) => void import("./chat").then((chat) => chat.showSaved(threadId)).catch(report)),
       on("settings:open", () => actions.openSettings()),

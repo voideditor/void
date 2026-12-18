@@ -414,15 +414,15 @@ const HELPERS = () => {
   });
 
   // ---- a new chat: the project's Kanban's box (its row in the sidebar opening it; no project picker, the project's the Kanban's),
-  // on a new worktree and on a worktree picked in it: the pills' icons on their words, all on one line
+  // on a new worktree and on a worktree picked in it: all pills' icons on their words, the footer's pills on one line
   const pills = () =>
     page.evaluate(() => {
       const a = window.__align;
-      const pills = [...document.querySelectorAll(".new-chat .composer-footer .pill")];
+      const pills = [...document.querySelectorAll(".new-chat :is(.composer-actions, .composer-footer) .pill")];
       // A picker's own icon, not its chevron (hidden here).
       const icon = (p) => p.querySelector(":scope > svg:not(.pill-chevron)");
       const icons = pills.filter(icon).map((p) => a.off(icon(p), p.querySelector(".pill-label")));
-      const baselines = pills.map((p) => a.words(p.querySelector(".pill-label")).baseline);
+      const baselines = pills.filter((p) => p.closest(".composer-footer")).map((p) => a.words(p.querySelector(".pill-label")).baseline);
       const inPill = pills.filter(icon).map((p) => a.centered(p, icon(p)));
       return { icons, inPill, baselines: baselines.map((b) => a.round(b - baselines[0])), heights: pills.map((p) => p.getBoundingClientRect().height) };
     });
@@ -431,7 +431,7 @@ const HELPERS = () => {
   await themes("kanban-box", async (theme) => {
     const got = await pills();
     check(got.icons.length >= 1 && near(got.icons) && near(got.inPill), `${theme}: the Kanban's box's pickers' icons on their words' lowercase letters' middle, in the pill's middle`, got);
-    check(near(got.baselines) && new Set(got.heights).size === 1, `${theme}: its pills' words on one baseline, the pills one height`, got);
+    check(near(got.baselines) && new Set(got.heights).size === 1, `${theme}: the footer's pills share a baseline and all pills have the same height`, got);
   });
   await page.click('.kanban .new-chat button[aria-label="Worktree"]');
   await page.getByRole("option", { name: "work", exact: true }).click();
@@ -439,7 +439,7 @@ const HELPERS = () => {
   await themes("kanban-box-worktree", async (theme) => {
     const got = await pills();
     check(got.icons.length >= 1 && near(got.icons) && near(got.inPill), `${theme}: on a worktree picked in it, its pickers' icons on their words' lowercase letters' middle, in the pill's middle`, got);
-    check(near(got.baselines) && new Set(got.heights).size === 1, `${theme}: the pills' words on one baseline, the pills one height`, got);
+    check(near(got.baselines) && new Set(got.heights).size === 1, `${theme}: the footer's pills share a baseline and all pills have the same height`, got);
   });
 
   check(logs.length === 0, "no errors or warnings in the page", logs);

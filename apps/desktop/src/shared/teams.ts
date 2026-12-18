@@ -1,3 +1,6 @@
+import type { TaskStatus } from "./kanban";
+import type { Message } from "./types";
+
 /** A team (a team, to the database): everyone starts as the owner of their own, and an invite link joins someone else's. */
 export type Team = { id: string; name: string; role: "owner" | "member" };
 
@@ -55,4 +58,52 @@ export interface ProjectMemory {
   updatedAt: number;
   origin: "manual" | "automatic";
   sourceTaskId: string | null;
+}
+
+export type TeammateMessages = "ask" | "immediate";
+
+/** The owner sees these before they enter the chat or reach any model. */
+export interface TeammateRequest {
+  id: string;
+  chatId: string;
+  chatTitle: string;
+  teamId: string;
+  senderName: string;
+  text: string;
+}
+
+export type OutgoingMessage = {
+  id: string;
+  text: string;
+  senderName?: string;
+  status: "pending" | "accepted" | "declined" | "delivered";
+};
+
+/** A task shared with the team picked by someone else (or by this account on another computer). */
+export interface RemoteTask {
+  id: string;
+  canMessage?: boolean;
+  /** The project here with its repository, whose Kanban shows it; null with none. */
+  projectId: string | null;
+  repo: string;
+  title: string;
+  status: TaskStatus;
+  creatorName: string;
+  prNumber: number | null;
+  prUrl: string | null;
+  /** When it was made (its place on the board, not dragged yet), and when it last changed (what its row says). */
+  createdAt: number;
+  updatedAt: number;
+  /** Where it is on its board, as the team dragged it (Thread's rank); null, not dragged yet. */
+  rank: string | null;
+}
+
+/** One of a shared task's chats, as the team's cloud has it now. */
+export interface RemoteChat {
+  id: string;
+  outbox?: OutgoingMessage[];
+  kind: "manager" | "agent";
+  ordinal: number;
+  title: string;
+  messages: Message[];
 }

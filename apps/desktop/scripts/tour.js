@@ -427,13 +427,13 @@ async function teamScreens() {
     await sleep(300);
     await shot("kanban-new");
     await recurring.click();
-    await page.locator('.kanban .composer-footer button[aria-label="Makes"]', { hasText: "Repeats" }).waitFor();
+    await page.locator('.kanban .composer-actions > button[aria-label="Makes"]', { hasText: "Repeats" }).waitFor();
     await page.mouse.move(0, 400);
     await sleep(300);
     await shot("kanban-new-box");
     await page.click('.kanban .composer button[aria-label="Makes"]');
     await page.locator("[role=option]", { hasText: "Session" }).click();
-    await page.locator('.kanban .composer-footer button[aria-label="Makes"]', { hasText: "Session" }).waitFor();
+    await page.locator('.kanban .composer-actions > button[aria-label="Makes"]', { hasText: "Session" }).waitFor();
   }
   // A new recurring task's schedule, first daily, then weekly and every three months.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("repeats"))) {

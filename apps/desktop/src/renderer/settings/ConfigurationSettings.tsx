@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import type { SearchEngine, Theme } from "../../shared/types";
+import type { SearchEngine, TeammateMessages, Theme } from "../../shared/types";
 import { api } from "../api";
 import { Picker } from "../Picker";
 import { useAppUpdate, useDrawnWithChanges } from "../queries";
@@ -59,11 +59,48 @@ export const PrivacySettings = () => (
   <ChoiceSetting label="Analytics" query="privacy-mode" choices={[{ label: "Share", value: false }, { label: "Don’t share", value: true }]} get={api.getPrivacyMode} set={api.setPrivacyMode} />
 );
 
+export const teammateSettingsQuery = (account: string | undefined) =>
+  queryOptions({ queryKey: ["teammate-messages", account], queryFn: api.getTeammateMessages, gcTime: account ? Infinity : 0, staleTime: 0 });
+
+/** One choice for this account across all teams. Refresh when Settings opens in case another device changed it. */
+export function TeammateSettings({ account }: { account: string | undefined }) {
+  const label = "Teammate messages";
+  const client = useQueryClient();
+  const query = teammateSettingsQuery(account);
+  const { data, isError } = useQuery(query);
+  const [saving, setSaving] = useState<TeammateMessages>();
+  const change = async (next: TeammateMessages) => {
+    setSaving(next);
+    try {
+      await client.cancelQueries({ queryKey: query.queryKey });
+      client.setQueryData(query.queryKey, await api.setTeammateMessages(next));
+    } catch (err) {
+      showError("Couldn’t save the change", err);
+      await client.invalidateQueries(query);
+    } finally {
+      setSaving(undefined);
+    }
+  };
+  return (
+    <Setting label={label} tip="Should we ask to receive messages from teammates?" className="setting-choice">
+      <Picker
+        label={label}
+        value={saving ?? data ?? ""}
+        disabled={!data || !!saving}
+        placeholder={isError ? "Unavailable" : ""}
+        options={[{ value: "ask", label: "Ask" }, { value: "immediate", label: "Accept" }]}
+        onChange={(next) => void change(next === "immediate" ? "immediate" : "ask")}
+        align="end"
+      />
+    </Setting>
+  );
+}
+
 /** Whether a PR review is canceled once its commit's branch has a newer one (main/prReviews.ts): Cancel at first. */
 export const ReviewSettings = () => (
   <ChoiceSetting
     label="Interrupt review bots"
-    tip="Cancel when a newer commit lands"
+    tip="Should we cancel old review bots?"
     query="cancel-stale-reviews"
     choices={[{ label: "Cancel", value: true }, { label: "Don’t cancel", value: false }]}
     get={api.getCancelStaleReviews}

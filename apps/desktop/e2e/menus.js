@@ -476,7 +476,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     "a task's priority on its row": await edgeOf(task("Jot it down").getByRole("button", { name: "Priority: High" }), task("Jot it down")),
     "a bot's ⋯": await edgeOf(bot.getByRole("button", { name: "More" }), bot),
     "the box's worktree": await edgeOf(box.locator('button[aria-label="Worktree"]')),
-    "what the box makes, by the model": await edgeOf(box.locator('.composer-footer button[aria-label="Makes"]')),
+    "what the box makes, by Send": await edgeOf(box.locator('.composer-actions > button[aria-label="Makes"]')),
   };
   await box.getByRole("button", { name: "Expand" }).click();
   const boxPriority = box.locator('.composer-props button[aria-label="Priority"]');
@@ -499,7 +499,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       // At its right end too, as a task's.
       "a bot's ⋯": "end",
       "the box's worktree": "start",
-      "what the box makes, by the model": "end",
+      "what the box makes, by Send": "end",
       "the box's Priority, opened out": "start",
       "a task's priority, in its title bar": "end",
     }),
@@ -542,7 +542,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   /** The board's box as it is: opened out, what it makes, its words, and whether they're focused (once the menu's let the focus go). */
   const boxNow = async () => ({
     out: (await page.locator(`${boxOf} .composer-props`).count()) === 1 && (await page.locator(`${boxOf} .composer-title`).count()) === 1,
-    makes: await page.locator(`${boxOf} .composer-footer button[aria-label="Makes"] .pill-label`).innerText().catch(() => null),
+    makes: await page.locator(`${boxOf} .composer-actions > button[aria-label="Makes"] .pill-label`).innerText().catch(() => null),
     text: await page.locator(`${boxOf} textarea`).inputValue(),
     focused: await page.waitForFunction((sel) => document.activeElement === document.querySelector(`${sel} textarea`), boxOf, { timeout: 3000 }).then(() => true, () => false),
   });

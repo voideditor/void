@@ -5,7 +5,7 @@ import path from "node:path";
 import type { ToolSet, UIMessage, UIMessageChunk } from "ai";
 import type { Message, ModelOption, Thread } from "../../shared/types";
 import { createTools, systemPrompt, type ToolContext } from "../agent";
-import { fileAsText, type Produced, type Steered } from "../agent/loop";
+import { modelParts, type Produced, type Steered } from "../agent/loop";
 import { NO_IMAGE } from "../agent/stream";
 import type { AgentModelOf, ProviderModel } from "../providers";
 import { shellEnv } from "../shellEnv";
@@ -276,8 +276,7 @@ function replyWords(part: UIMessage["parts"][number]): string[] {
 }
 
 const wordsOf = (message: Message) =>
-  (message.parts ?? [{ type: "text" as const, text: message.text }])
-    .map(fileAsText)
+  modelParts(message)
     .flatMap(partWords)
     .filter(Boolean)
     .join("\n\n");

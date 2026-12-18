@@ -9,6 +9,7 @@ import { showError } from "../ui/ErrorPopups";
 import { Avatar } from "../ui/Avatar";
 import { CopyField } from "../ui/CopyField";
 import { stateKey } from "../queries";
+import { teammateSettingsQuery } from "./ConfigurationSettings";
 import { NameSetting, Setting } from "./ProjectSettings";
 import { billingKey, billingQuery, TeamBilling, useBilling } from "./TeamBilling";
 import "./Settings.css";
@@ -59,6 +60,10 @@ export const inviteLinkQuery = (teamId: string) => queryOptions({ queryKey: ["in
 /** Every team's members and invite link (one each, made once), read as the teams are known: their settings open whole. */
 export function useTeamsRead(cloud: CloudState) {
   const client = useQueryClient();
+  const account = cloud.me?.id;
+  useEffect(() => {
+    if (account) void client.prefetchQuery(teammateSettingsQuery(account));
+  }, [account, client]);
   const ids = cloud.available ? cloud.teams.map((t) => t.id).join(" ") : "";
   const owner = cloud.teams.some((t) => t.role === "owner") ? cloud.me?.id : undefined;
   useEffect(() => {

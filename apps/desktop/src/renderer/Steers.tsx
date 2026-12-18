@@ -118,10 +118,10 @@ function SteerRow({ steer, saving, onTakeBack }: { steer: Steer; saving: boolean
     <div ref={setNodeRef} className={clsx("steer", isDragging && "moving")} style={{ transform: CSS.Translate.toString(transform), transition }} {...listeners}>
       {steer.files && !steer.text && <FileCards className="message-files" files={steer.files} />}
       <div className="message-row">
-        <button type="button" className="icon-button small steer-remove" aria-label="Remove" disabled={saving} onClick={onTakeBack}>
+        {!steer.inboxId && <button type="button" className="icon-button small steer-remove" aria-label="Remove" disabled={saving} onClick={onTakeBack}>
           <X size={14} />
-        </button>
-        {steer.text && <MessageText title={null} text={steer.text} files={steer.files} />}
+        </button>}
+        {steer.text && <MessageText title={null} text={steer.text} files={steer.files} sender={steer.inboxId ? steer.sender?.name : undefined} />}
       </div>
     </div>
   );

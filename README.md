@@ -47,11 +47,10 @@ Run `node apps/desktop/e2e/dictation.js` after building for the simulated microp
 ## What Void keeps about its users
 
 Two places: usage data in PostHog (project 786865, US Cloud), and accounts in Supabase (the `void` project, in the
-VoidScript organization), with what people share with their org (and, from the site, enterprise inquiries: Enterprise
-inquiries, below). Nothing a person types, no file's name or contents, no
-path and no project, repository, branch or chat name goes to either, except for project memories (below) and a task they share with their org (its eye
-open, as new tasks start): its title, branch, pull request and chats go to Supabase, for their org to read (Sharing,
-below); its chats include what its agents did (tool calls, their output cut short), so they can quote code. A project's
+VoidScript organization), with what people share with their team and enterprise inquiries from the site. Supabase
+stores project memories, shared sessions and requests to message a teammate’s chat, including pending and declined
+requests. A shared session’s title, branch, pull request and chats are visible to the team. Chats include what the
+agents did (tool calls with their output cut short), so they can quote code. See [Sharing](#sharing-supabase). A project's
 PR reviewers send each pull request's diff to Claude on Amazon Bedrock, as void-swarm, and keep what they said, which can
 quote it too, but not the diff (PR Reviewers, below). Model keys and MCP servers' settings stay on the computer, encrypted
 with Electron's `safeStorage`.
@@ -124,6 +123,7 @@ read and change only their own rows, and only the columns the migration grants.
 | `email` | The account's email, as Supabase Auth has it (kept by a trigger, not written by the app) |
 | `github_login`, `github_id` | The GitHub account linked by Connect GitHub (asked for where the app uses GitHub, or Settings › Account › GitHub: its Supabase Auth identity), copied there by `link_github()`; PR reviewers go by it |
 | `analytics_enabled` | Whether the person shares analytics: Settings › Toggles › Analytics |
+| `teammate_messages` | How to handle messages to this account’s shared chats across all teams and devices (`ask` by default, or `immediate`) |
 | `created_at`, `updated_at` | |
 
 `devices`, one per computer each person signs in on (added, or seen again, by `device_seen()` as the app opens):
@@ -138,20 +138,45 @@ read and change only their own rows, and only the columns the migration grants.
 
 ### Sharing (Supabase)
 
-Everyone has an org of their own, made with their account; Settings › Share with friends gives its invite link
-(`https://void-dispatch.com/join/<token>`, the site's join page), which joins whoever opens it to that org. The sidebar's
-org switcher picks the org whose shared tasks the Kanban shows, and where tasks shared from then on go. The tables are
-made by [`supabase/migrations/20261209000000_orgs_tasks_bots.sql`](supabase/migrations/20261209000000_orgs_tasks_bots.sql);
-row level security lets an org's members read its rows, and only a task's creator change it:
+Each account starts with a team. Use **Settings › Team** or **Invite people…** in the sidebar’s team switcher
+to copy the invite link (`https://void-dispatch.com/join/<token>`). Private sessions stay off the team.
+
+Open a teammate’s shared session from the board or sidebar, choose **Main agent** or an agent tab and send up to
+16,000 characters of text. The message goes to that chat on the computer running the session. If that computer
+is offline, the request waits until the owner has Void open and signed in there. Your own sessions on another
+computer remain read-only. For legacy drafts, the owner needs to start the task before teammates can message it.
+
+**Settings › Toggles › Teammate messages** applies to all your teams and devices.
+
+- **Ask** is the default. An orange dot marks the task and chat on the session’s computer. Each request waits at
+  the end of its chat. **Accept** sends it to the agent. **Decline** leaves the message visible to everyone in
+  the shared chat with a **Declined** label. The agent never receives it. Use **Chat requests** in the sidebar
+  to cycle through chats with pending requests across teams.
+- **Accept** lets teammates start a turn or steer a running agent without your review. Earlier requests
+  still need a decision. The agent uses your model and the chat’s permissions on your computer. With **Full access**,
+  a teammate’s prompt can cause the agent to edit files or run commands without asking you.
+
+Only the sender and session owner can see a pending request. The owner can copy the text. While it’s pending, the
+sender can **Revoke** it to move the text to the top of their draft in that chat. This clears the request text
+on the server. There’s no editing in place. If the owner already accepted or declined the message, that decision
+stands. Hover over a sender’s initials to see their full name. **Delivered** means the computer saved the message
+or queued it for the running agent. A [team send](docs/team-billing.md#free-team-sync) counts when the server
+saves the request, including requests later declined or revoked.
+
+The sidebar’s team switcher chooses which sessions to show and where to share new ones. The app saves that choice
+in `team.json` in its data folder. Apply the Supabase migrations in order through
+[chat request revocation](supabase/migrations/20261218094131_chat_request_revoke.sql). The session owner’s app
+writes the transcript. Teammates submit requests through `send_chat_message` and withdraw them through
+`revoke_chat_message`. Requests made before that migration retain their original visibility on decline.
 
 | Table | What |
 |---|---|
-| `orgs`, `org_members`, `org_invites` | Each org, its members (owner or member), and its invite link's token |
-| `projects` | A repository an org works on (`github.com/owner/name`), made as a task there is first shared or a PR reviewer made |
-| `tasks`, `task_chats`, `messages` | A shared task (its title, state on the Kanban, branch, pull request, and the computer it's on), its Spec Manager and Agent chats, and their messages (tool output cut short, files left out), written as they change, a reply as it comes; crossing a task's eye takes them down |
+| `orgs`, `org_members`, `org_invites` | Each team, its members (owner or member) and its invite link’s token |
+| `projects` | A repository a team works on (`github.com/owner/name`), added when someone first shares a session or creates a PR reviewer |
+| `tasks`, `task_chats` | The shared session, its computer (`device_id`) and its chats. Each chat has a `conversation_id` so a reset can invalidate earlier requests. |
+| `chat_inbox` | The request text, sender, owner, team, destination chat, conversation and device, delivery preference at send time and status. |
+| `messages` | Shared transcript with tool output shortened and files omitted. `sender_id` identifies the person who sent a message, `inbox_id` links a teammate’s message to its request and `is_app` marks app-generated messages. Older and signed-out messages may have no recorded sender. |
 | `pr_bots`, `pr_bot_runs` | A project's PR reviewers (name, color, system prompt, who last changed it), and each one's verdict on a pull request's commit (summary, comment, tokens used); not the diff, though a comment can quote it |
-
-The app keeps the org picked in `org.json` in its data folder (`apps/desktop/src/main/cloud.ts`).
 
 ### Project memories
 

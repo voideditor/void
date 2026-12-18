@@ -24,11 +24,11 @@ export function savedFiles(given: Attachment[] = []): Attachment[] {
 }
 
 /** The user's message as saved, numbered after `messages` (see sentText); with files, its parts as the AI SDK sends them: the files, then the text. */
-export function userMessage(sent: { id: string; typed: string; files: FileUIPart[]; createdAt: number }, messages: { role: string; text: string }[]): Message {
-  const { id, files, createdAt } = sent;
-  const text = sentText(sent.typed, messages);
+export function userMessage(sent: Pick<Message, "id" | "createdAt" | "sender" | "inboxId" | "app"> & { typed: string; files: FileUIPart[] }, messages: { role: string; text: string }[]): Message {
+  const { typed, files, ...source } = sent;
+  const text = sentText(typed, messages, source.inboxId !== undefined);
   const parts = [...files, ...(text ? [{ type: "text" as const, text }] : [])];
-  return { id, role: "user", text, ...(files.length > 0 && { parts }), createdAt };
+  return { ...source, role: "user", text, ...(files.length > 0 && { parts }) };
 }
 
 /** A model ID a chat can keep (main/ai.ts isModel). */

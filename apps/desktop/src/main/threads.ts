@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { FileUIPart } from "ai";
 import { changedSettings, inheritedSettings, kindOf, newSettings, putSettings, type SettingsChange } from "../shared/chatSettings";
 import { moveTo } from "../shared/kanban";
-import { chatTitle, givenOf, namedAfter, savedFiles, userMessage } from "../shared/newChat";
+import { chatTitle, givenOf, namedAfter, userMessage } from "../shared/newChat";
 import { itemIds } from "../shared/spec";
 import { isAside, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
 import { branchOf } from "./agent/agentTools";
@@ -18,24 +18,17 @@ import { store } from "./data";
 import { createWorktree, filesTree, git, hasCommit, worktreesOf } from "./git";
 import type { Handlers } from "./ipc";
 import { oneAtATime } from "./layout";
-import { branchName } from "./messages";
-import { origin } from "./origin";
+import { branchName, messageInput } from "./messages";
+import { currentSender, origin } from "./origin";
 import { deleteTask, noProject } from "./projects";
 import * as recurring from "./recurring";
+import { going } from "./replies";
 import * as repoReviewers from "./repoReviewers";
 import { allowWaiting } from "./requests";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, steered, stopChat } from "./state";
-import { reorder, takeBack } from "./steering";
+import { acceptTeammate, reorder, takeBack, type TeammateMessage } from "./steering";
 import { isThreadId, type StoredProject } from "./store";
 import { goOnPastMerge, written } from "./taskLife";
-
-/** A message's text and files (data URLs only): with a file, the text can be empty. */
-function message(value: string, given: FileUIPart[] = []) {
-  const files = savedFiles(given);
-  const text = value.trim();
-  if (!text && files.length === 0) throw new Error("Message is empty.");
-  return { text, files };
-}
 
 /** A new worktree in `repo`, its branch named after `name`; with no commit to branch from (a plain folder), the folder itself. */
 async function newWorktree(repo: string, name: string): Promise<Worktree> {
@@ -70,7 +63,7 @@ function newId(given: string | undefined, of = "chat"): string {
 
 /** A new chat saved (in a project with a folder, a task in a new worktree, made first), with what it was made of. */
 async function saveChat(id: string, input: CreateThreadInput, automatic: boolean) {
-  const { text, files } = message(input.text, input.files);
+  const { text, files } = messageInput(input.text, input.files);
   const messageId = newId(input.messageId, "message");
   const names = namesOf(input, text, files);
   const who = await origin();
@@ -78,7 +71,8 @@ async function saveChat(id: string, input: CreateThreadInput, automatic: boolean
   const projectId = input.projectId ?? (await noProject());
   const project = await liveProject(projectId);
   const fresh = input.worktreePath === null;
-  const first = userMessage({ id: messageId, typed: text, files, createdAt: Date.now() }, []);
+  const source = automatic ? { app: true as const } : who.creator && { sender: who.creator };
+  const first = userMessage({ id: messageId, typed: text, files, createdAt: Date.now(), ...source }, []);
   const worktree = await worktreeFor(project, input.worktreePath, names.branch);
   const now = Date.now();
   const thread: Thread = {
@@ -93,7 +87,7 @@ async function saveChat(id: string, input: CreateThreadInput, automatic: boolean
     ...givenOf(input, project !== null),
     ...who,
     // By the ID the page shows it by, so it's the message it edits (UserBubble).
-    messages: [{ ...first, createdAt: now, ...(automatic && { app: true as const }), ...(names.given !== "" && { title: names.given }) }],
+    messages: [{ ...first, createdAt: now, ...(names.given !== "" && { title: names.given }) }],
   };
   if (!automatic) noteTeamSend(thread, first);
   await store.saveThread(thread);
@@ -148,24 +142,36 @@ export async function makeRecurring(r: Recurring): Promise<void> {
 
 /** Prepare the local chat without waiting for a team sync or a network connection. */
 async function prepare([threadId, value, attached, options]: Parameters<Handlers["sendMessage"]>) {
-  const { text, files } = message(value, attached);
+  const { text, files } = messageInput(value, attached);
   const id = newId(options?.id, "message");
-  const thread = await store.need(threadId);
+  const [thread, sender] = await Promise.all([store.need(threadId), currentSender()]);
   if (thread.unassigned) await start(threadId);
   if (options?.pastMerge) await goOnPastMerge(threadId);
-  return { threadId, text, files, id };
+  return { threadId, text, files, id, sender };
 }
 
 /** The user's message, saved in the chat: it, the spec's items before it, and the chat's mode. */
-async function send({ threadId, text, files, id }: Awaited<ReturnType<typeof prepare>>) {
+async function send({ threadId, text, files, id, sender }: Awaited<ReturnType<typeof prepare>>) {
   const sent = await store.update(threadId, (thread) => {
     thread.updatedAt = Date.now();
-    const said = { message: userMessage({ id, typed: text, files, createdAt: thread.updatedAt }, thread.messages), items: itemIds(thread.messages), mode: thread.mode };
+    const said = { message: userMessage({ id, typed: text, files, createdAt: thread.updatedAt, ...(sender && { sender }) }, thread.messages), items: itemIds(thread.messages), mode: thread.mode };
     thread.messages.push(said.message);
     noteTeamSend(thread, said.message);
     return said;
   });
   return { ...sent, withFiles: files.length > 0 };
+}
+
+/** Called by the host's inbox only, never by the renderer. Check and append in a single serialized write. */
+export async function deliverTeammateMessage({ threadId, ...incoming }: TeammateMessage & { threadId: string }): Promise<void> {
+  const result = await store.update(threadId, (thread) => acceptTeammate(thread, incoming, going(threadId)));
+  if (result === "duplicate") return;
+  void written(threadId).then(stateChanged, () => {});
+  if (result !== "queued") {
+    if (going(threadId)?.over) replyTo(threadId);
+    else await specSent(threadId, result);
+  }
+  stateChanged();
 }
 
 const change = (threadId: string, edit: (thread: Thread) => void) => stated(store.update(threadId, edit));
@@ -337,7 +343,7 @@ export const threadHandlers = {
   sendSpec: async (...args) => {
     const prepared = await prepare(args);
     const { threadId, text, files, id } = prepared;
-    if (await steered(threadId, text, files, { id })) {
+    if (await steered(threadId, text, files, { id, ...(prepared.sender && { sender: prepared.sender }) })) {
       void written(threadId).then(stateChanged, () => {});
       track("message_sent", { mode: "chat", kind: "message", with_files: files.length > 0 });
       return loadState();
@@ -443,6 +449,8 @@ export const threadHandlers = {
     await handOver(await store.need(managerId), agent);
     await store.update(managerId, (t) => {
       const sameFolder = agent?.worktreePath === t.worktreePath;
+      t.conversationId = randomUUID();
+      delete t.steers;
       Object.assign(t, { messages: agent?.messages ?? [], updatedAt: Date.now() }, agent?.mode && { mode: agent.mode });
       if (agent) putSettings(t, agent.autoApprove === undefined ? inheritedSettings(t, agent.model) : inheritedSettings(agent));
       if (agent?.agentSession && sameFolder) t.agentSession = agent.agentSession;

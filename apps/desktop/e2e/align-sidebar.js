@@ -976,7 +976,7 @@ function checkSettings(theme, page, s) {
     checkMenu(theme, "the board's ⋯ menu", await menu(() => page.locator(".board-more").click()));
     checkMenu(theme, "a task's right-click menu", await menu(() => featureRow.click({ button: "right" })));
     // In the footer, ↩ marks the selected kind.
-    checkMenu(theme, "the box's Makes", await menu(() => page.click('.kanban .composer-footer button[aria-label="Makes"]')));
+    checkMenu(theme, "the box's Makes", await menu(() => page.click('.kanban .composer-actions > button[aria-label="Makes"]')));
     checkMenu(
       theme,
       "a project's ⋯ menu",

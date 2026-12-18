@@ -322,6 +322,7 @@ function useShellState(state: AppState) {
   const [settingsSection, setSettingsSection] = useState<SettingsSection | SettingsLink>("account");
   // Invite people…'s dialog, open.
   const [inviting, setInviting] = useState(false);
+  const [requestToShow, setRequestToShow] = useState<{ id: string }>();
   const [projectSettingsFor, setProjectSettingsFor] = useState<string | null>(null);
   // Don't reopen a removed project's settings if that project becomes available later.
   if (projectSettingsFor && !state.projects.some((p) => p.id === projectSettingsFor)) setProjectSettingsFor(null);
@@ -370,7 +371,7 @@ function useShellState(state: AppState) {
   }, [shownTab]);
   const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, projectSettingsFor, setProjectSettingsFor };
   const shown = { view, setView, openFrom, behind, backTo, allBoard, ahead, setAhead, viewNow, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
-  return { state, ...dialogs, ...shown, sides, setSides, sideKey, sideChats, sideSize: side.size, threadsNow, panes, sideShown: side.open && panes.side.length > 0 };
+  return { state, ...dialogs, ...shown, requestToShow, setRequestToShow, sides, setSides, sideKey, sideChats, sideSize: side.size, threadsNow, panes, sideShown: side.open && panes.side.length > 0 };
 }
 
 type ShellState = ReturnType<typeof useShellState>;

@@ -9,7 +9,7 @@ import type { Editing } from "./UserBubble";
 
 /** A message the user typed, with words (not an agent's report, a command's output, or files sent alone): one to edit. */
 function typed(m: Message): boolean {
-  if (m.role !== "user") return false;
+  if (m.role !== "user" || m.inboxId) return false;
   const call = userCall(m.text);
   return (call.name === "text" || call.name === "message") && call.text.trim() !== "";
 }

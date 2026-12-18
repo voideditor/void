@@ -1,4 +1,17 @@
 import type { TaskStatus } from "../shared/kanban";
+import type { BotColor, GitPermissions, OutgoingMessage, Team, TeammateMessages } from "../shared/types";
+
+export type InboxRow = Pick<OutgoingMessage, "id" | "text"> & {
+  status: OutgoingMessage["status"] | "revoked";
+  org_id: string;
+  task_id: string;
+  chat_id: string;
+  conversation_id: string;
+  device_id: string;
+  sender_id: string;
+  auto_send: boolean;
+  created_at: string;
+};
 
 export type MemoryRow = {
   id: string;
@@ -30,4 +43,53 @@ export type TaskRow = {
   deleted_at: string | null;
   /** Where it is on its board, as the team dragged it (Thread's rank); null, not dragged yet. Set only by set_task_ranks. */
   rank: string | null;
+};
+
+type Columns<Row> = { Row: Row; Insert: Partial<Row>; Update: Partial<Row>; Relationships: [] };
+/** A table whose rows point at another's: its foreign key `Key`, from `From` to `Table`'s `To` (so a select can embed it). */
+type Pointing<Row, Key extends string, From extends string[], Table extends string, To extends string[]> = Omit<Columns<Row>, "Relationships"> & { Relationships: [{ foreignKeyName: Key; columns: From; isOneToOne: false; referencedRelation: Table; referencedColumns: To }] };
+type Rpc<Args, Returns> = { Args: Args; Returns: Returns };
+type Nothing = Record<string, never>;
+type Member = { user_id: string; display_name: string | null; github_login: string | null; role: Team["role"] };
+export type Device = { install: string; platform: string; arch: string; os_version: string; app_version: string };
+/** The tables and functions the app uses (supabase/migrations), as far as it uses them. */
+export type Database = {
+  public: {
+    Tables: {
+      profiles: Columns<{ id: string; display_name: string | null; analytics_enabled: boolean; teammate_messages: TeammateMessages }>;
+      chat_inbox: Columns<InboxRow>;
+      memories: Columns<MemoryRow>;
+      memory_preferences: Columns<{ project_id: string; org_id: string; user_id: string }>;
+      devices: Columns<{ id: string; install_id: string }>;
+      // removed_at: taken off its team's list (none before supabase/migrations' team_projects).
+      projects: Columns<{ id: string; org_id: string; repo: string; name: string; removed_at?: string | null; git_project_settings: Partial<GitPermissions> }>;
+      tasks: Pointing<TaskRow, "tasks_project", ["project_id", "org_id"], "projects", ["id", "org_id"]>;
+      task_chats: Pointing<{ id: string; task_id: string; conversation_id: string | null; kind: "manager" | "agent"; ordinal: number; title: string; branch: string | null }, "task_chats_task_id_fkey", ["task_id"], "tasks", ["id"]>;
+      messages: Pointing<{ id: string; chat_id: string; seq: number; role: string; parts: unknown; done: boolean; created_at: string; sender_id: string | null; inbox_id: string | null; is_app: boolean }, "messages_chat_id_fkey", ["chat_id"], "task_chats", ["id"]>;
+      pr_bots: Columns<{ id: string; project_id: string; org_id: string; name: string; color: BotColor; system_prompt: string; enabled: boolean; created_at: string }>;
+    };
+    Views: Nothing;
+    Functions: {
+      send_chat_message: Rpc<{ chat: string; body: string; request_id: string }, string>;
+      revoke_chat_message: Rpc<{ request_id: string }, undefined>;
+      respond_chat_message: Rpc<{ request_id: string; device: string; decision: "accept" | "auto" | "decline" | "deliver" }, undefined>;
+      my_orgs: Rpc<Nothing, Team[]>;
+      set_project_git_instruction: Rpc<{ p_project_id: string; p_patch: Partial<GitPermissions> }, undefined>;
+      org_members_of: Rpc<{ org: string }, Member[]>;
+      create_team: Rpc<{ name: string }, string>;
+      team_sync_limit: Rpc<{ org: string }, number>;
+      reserve_team_messages: Rpc<{ org: string; message_ids: string[] }, { accepted: number; seats: number }[]>;
+      invite_link: Rpc<{ org: string }, string>;
+      reset_invite: Rpc<{ org: string }, string>;
+      remove_member: Rpc<{ org: string; person: string }, undefined>;
+      leave_org: Rpc<{ org: string }, undefined>;
+      delete_org: Rpc<{ org: string }, undefined>;
+      rename_org: Rpc<{ org: string; name: string }, undefined>;
+      link_github: Rpc<Nothing, string | null>;
+      device_seen: Rpc<Device, undefined>;
+      set_task_ranks: Rpc<{ ranks: { id: string; rank: string }[] }, undefined>;
+    };
+    Enums: Nothing;
+    CompositeTypes: Nothing;
+  };
 };

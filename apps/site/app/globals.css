@@ -56,9 +56,9 @@ body > main {
   flex: 1 0 auto;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 740px) {
   :root {
-    --bar: 56px;
+    --bar: 72px;
   }
 }
 
@@ -92,6 +92,10 @@ body > main {
   align-items: center;
 }
 
+.site-mobile-menu {
+  display: none;
+}
+
 /* The cube and Void, as voideditor.com has them: its cube picture (brand/cube.png, its logo_cube_noshadow.png) 24 by 27, Void
    at 20, semibold; a link the header's full height, less the line at its foot, from the window's edge (the cube where the
    page's inset puts it) to a page's button's padding past Void */
@@ -116,7 +120,7 @@ body > main {
 }
 
 /* Match Download's height and keep the labels centered in their original space. */
-.site-header-link {
+.site-header-links a {
   display: flex;
   align-items: center;
   height: 36px;
@@ -130,11 +134,11 @@ body > main {
   transition: background-color 0.15s;
 }
 
-.site-header-link:is(:hover, :focus-visible) {
+.site-header-links a:is(:hover, :focus-visible) {
   background: #161618;
 }
 
-.site-header-link[aria-current] {
+.site-header-links a[aria-current] {
   background: #1d1d20;
 }
 
@@ -269,12 +273,43 @@ body > main {
 }
 
 @media (max-width: 740px) {
+  .site-header-row {
+    display: flex;
+  }
+
+  .site-header-links {
+    display: none;
+  }
+
+  .site-mobile-menu {
+    position: relative;
+    display: flex;
+  }
+
   .site-header-actions {
     gap: 8px;
   }
 
-  .site-header-social {
-    gap: 0;
+  .site-header-social a,
+  .site-mobile-menu button {
+    width: 44px;
+    height: 44px;
+    font-size: 24px;
+  }
+
+  .site-mobile-menu button {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .site-mobile-menu button:is(:hover, :focus-visible, [aria-expanded="true"]) {
+    background: #1d1d20;
   }
 
   .site-header .button {
@@ -283,11 +318,6 @@ body > main {
 
   .site-lockup {
     padding-right: 10px;
-  }
-
-  .site-header-link {
-    margin-inline: 2px;
-    padding-inline: 8px;
   }
 }
 
@@ -321,33 +351,11 @@ body > main {
   .site-header-row {
     --inset: 14px;
   }
-
-  .site-lockup span {
-    display: none;
-  }
-
-  .site-header-social {
-    gap: 4px;
-  }
-
-  .site-header-social a {
-    width: 28px;
-    font-size: 18px;
-  }
-
-  .site-header-link {
-    padding-inline: 4px;
-    font-size: 14px;
-  }
 }
 
 @media (max-width: 360px) {
   .site-header-row {
     --inset: 8px;
-  }
-
-  .site-header-link {
-    padding-inline: 2px;
   }
 }
 

@@ -5,6 +5,7 @@ import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdat
 import type { WorkState } from "./kanban";
 import type { BillingTeam, TeamLimit } from "./teams";
 import type { WorktreeMode } from "./worktreeMode";
+import type { OutgoingMessage, TeammateMessages } from "./types";
 
 /** The ID of the message the page is already showing, and whether the chat's branch was merged. */
 type SendOptions = { id?: string | undefined; pastMerge?: boolean };
@@ -91,6 +92,12 @@ export interface Api {
   renameTeam: (teamId: string, name: string) => Promise<void>;
   /** A shared task's chats as they are now. */
   remoteTask: (taskId: string) => Promise<RemoteChat[]>;
+  sendTeammateMessage: (chatId: string, text: string, requestId: string) => Promise<string>;
+  revokeTeammateMessage: (id: string) => Promise<void>;
+  declinedMessages: (chatId: string, conversation: string) => Promise<OutgoingMessage[]>;
+  respondTeammateMessage: (id: string, accept: boolean) => Promise<void>;
+  getTeammateMessages: () => Promise<TeammateMessages>;
+  setTeammateMessages: (value: TeammateMessages) => Promise<TeammateMessages>;
   /** Follows the shared task shown (null: none), its changes sent as "cloud:task-changed". */
   watchRemoteTask: (taskId: string | null) => Promise<void>;
   viewMemories: (scope: MemoryScope) => Promise<void>;
@@ -343,6 +350,7 @@ export interface Events {
   "worktree:changed": [worktreePath: string];
   /** A notification about a chat was clicked. */
   "chat:open": [threadId: string];
+  "chat:review": [requestId: string];
   /** A chat was saved with a message to reply to: reply in it. */
   "chat:reply": [threadId: string];
   /** A chat was saved with a message of the app's that starts no reply (a command's output): show it. */

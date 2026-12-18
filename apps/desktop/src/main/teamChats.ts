@@ -271,8 +271,12 @@ function messageOf(row: { id: string; role: string; parts: unknown; created_at?:
   return { id: row.id, role: row.role === "user" || row.role === "app" ? "user" : "assistant", ...(row.role === "app" && { app: true }), text: textOf(parts), parts, createdAt: row.created_at ? Date.parse(row.created_at) : 0 };
 }
 
-/** Who wrote a task's messages that aren't its agent's: its maker by name, the user as User. */
-const userOf = (scope: Scope, creator: string) => (creator === scope.s.me.id ? "User" : byOf(scope, creator));
+/** Each human turn can be from a different teammate. The task's creator does not identify a legacy message's author. */
+function userOf(scope: Scope, row: { sender_id: string | null; is_app: boolean }): string {
+  if (row.is_app) return "Void";
+  if (!row.sender_id) return "Unknown sender";
+  return row.sender_id === scope.s.me.id ? "User" : byOf(scope, row.sender_id).replace(/\s+/g, " ");
+}
 
 /**
  * The team's chats with every word of `words` in a message (as a web search takes them), newest first, one hit a chat (its
@@ -285,7 +289,7 @@ export async function teamHits(threadId: string, words: string, filters: ChatFil
   if (kinds.length === 0) return [];
   const query = scope.s.client
     .from("messages")
-    .select(`id, chat_id, role, parts, created_at, task_chats!inner(task_id, kind, title, tasks!inner(${TASK}))`)
+    .select(`id, chat_id, role, parts, sender_id, is_app, created_at, task_chats!inner(task_id, kind, title, tasks!inner(${TASK}))`)
     .textSearch("parts", words, { type: "websearch", config: "english" })
     .in("task_chats.tasks.org_id", [...scope.teams.keys()])
     .is("task_chats.tasks.deleted_at", null)
@@ -295,7 +299,7 @@ export async function teamHits(threadId: string, words: string, filters: ChatFil
   for (const row of rows) {
     const chat = row.task_chats;
     if (hits.has(row.chat_id) || here.has(row.chat_id) || !titled(filters, chat.title, chat.tasks.title)) continue;
-    const text = linesOf(messageOf(row), { user: userOf(scope, chat.tasks.creator_id) }).join("\n");
+    const text = linesOf(messageOf(row), { user: userOf(scope, row) }).join("\n");
     const entry = entryOf(scope, chat.tasks, { id: row.chat_id, kind: chat.kind, title: chat.title });
     hits.set(row.chat_id, { ...entry, at: Date.parse(row.created_at), through: row.id, snippet: snippet(text, words), text });
   }
@@ -315,7 +319,7 @@ export async function readTeamChat(threadId: string, chatId: string, { limit, be
   const task: TaskRow | null = chat && ok(await client.from("tasks").select(TASK).eq("id", chat.task_id).is("deleted_at", null).maybeSingle());
   if (!chat || !task) throw new Error(NO_CHAT);
   const cursor = before ?? through;
-  let messages = client.from("messages").select("id, role, parts, done, seq").eq("chat_id", chatId);
+  let messages = client.from("messages").select("id, role, parts, sender_id, is_app, done, seq").eq("chat_id", chatId);
   if (cursor !== undefined) {
     const at = ok(await client.from("messages").select("seq").eq("chat_id", chatId).eq("id", cursor).maybeSingle());
     if (!at) throw new Error(`That chat has no message ${cursor}: pass the earlier read_chat gave, or a hit's through from search_chats.`);
@@ -323,8 +327,7 @@ export async function readTeamChat(threadId: string, chatId: string, { limit, be
   }
   const rows = ok(await messages.order("seq", { ascending: false }).limit(limit + 1)).reverse();
   const shown = rows.length > limit ? rows.slice(1) : rows;
-  const user = userOf(scope, task.creator_id);
-  const transcript = shown.map((row) => linesOf(messageOf(row), { user, going: !row.done }).join("\n")).join("\n\n");
+  const transcript = shown.map((row) => linesOf(messageOf(row), { user: userOf(scope, row), going: !row.done }).join("\n")).join("\n\n");
   const { at: _, ...entry } = entryOf(scope, task, { id: chat.id, kind: chat.kind, title: chat.title });
   return { ...entry, transcript, ...(rows.length > limit && shown[0] && { earlier: shown[0].id }) };
 }

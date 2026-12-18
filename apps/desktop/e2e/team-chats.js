@@ -67,12 +67,13 @@ const CHATS = {
   secret: chat(48, TASKS.secret, "manager", 0, "Secret dark mode"),
 };
 let m = 0;
-const message = (c, role, parts, hours) => ({ id: `m-${++m}`, chat_id: c.id, seq: 0, role, parts, done: true, created_at: ago(hours) });
+const message = (c, role, parts, hours, sender_id = null) => ({ id: `m-${++m}`, chat_id: c.id, seq: 0, role, parts, sender_id, is_app: role === "app", done: true, created_at: ago(hours) });
 const MESSAGES = [
-  message(CHATS.dark, "user", text("[text 1] Add a dark mode toggle to Settings, saved per user"), 24),
+  message(CHATS.dark, "user", text("[text 1] Add a dark mode toggle to Settings, saved per user"), 24, SAM),
   message(CHATS.dark, "assistant", text("I'll put a toggle in Settings and a theme provider behind it."), 23),
-  message(CHATS.darkAgent, "user", text("Wire the toggle to a ThemeProvider"), 3),
+  message(CHATS.darkAgent, "user", text("Wire the toggle to a ThemeProvider"), 3, PRIYA),
   message(CHATS.darkAgent, "assistant", [...text("Added the ThemeProvider."), { type: "tool-edit_file", toolCallId: "c1", state: "output-available", input: { path: "src/theme.tsx" }, output: "ok" }], 2),
+  message(CHATS.darkAgent, "app", text("[text 2] Run the scheduled review"), 1),
   message(CHATS.login, "user", text("[text 1] Make the login page use the new logo"), 30),
   message(CHATS.tokens, "user", text("[text 1] Move the colors into CSS variables in tokens.css"), 50),
   message(CHATS.pricing, "user", text("[text 1] Add a pricing page with three plans"), 300),
@@ -297,6 +298,7 @@ const threads = () =>
   );
   check(got.line === "Read a chat", "its line in the chat", got.line);
   got = await call("read_chat", { id: CHATS.darkAgent.id });
+  check(got.output?.by === "Sam Rivera" && got.output.transcript.includes("Priya Shah: Wire the toggle") && got.output.transcript.includes("Void: [text 2] Run the scheduled review"), "the task creator, teammate and app each keep their own attribution", got.output ?? got.error);
   check(got.output?.transcript.includes('Assistant: Added the ThemeProvider.\n[edit_file {"path":"src/theme.tsx"}] → ok') && got.output.task === "Add dark mode", "an agent's chat: its tool calls, a line each, with what came of them", got.output ?? got.error);
   got = await call("read_chat", { id: CHATS.dark.id, limit: 1 });
   const newest = got.output;

@@ -216,11 +216,11 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     drawnHint,
   );
 
-  // ---- The task picker is available before opening the title and priority fields.
+  // ---- The task picker stays beside Send when the title and priority fields open.
   const toggle = page.locator(".kanban .composer-more");
   const props = page.locator(".kanban .composer-props");
   const title = page.locator(".kanban .composer-title");
-  const makes = page.locator('.kanban .composer-footer [aria-label="Makes"]');
+  const makes = page.locator('.kanban .composer-actions > [aria-label="Makes"]');
   await page.fill(box, "Write the release notes");
   const folded = { props: await props.count(), toggle: await toggle.getAttribute("aria-label") };
   await page.press(box, "Shift+Enter");
@@ -369,7 +369,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 12 });
     await target.click();
   };
-  const schedulePill = page.locator('.kanban .pill[aria-label="How often"]');
+  const schedulePill = page.locator('.kanban .composer-footer .pill[aria-label="How often"]');
   const panel = page.locator(".menu .schedule").last();
   /** The schedule's fields, as shown: which period's picked, the week's days on, and its time. */
   const fieldsOf = () =>
@@ -380,7 +380,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     }));
   const recur = async (title, period, set = async () => {}) => {
     await pick("Makes", "Repeats");
-    check(!(await props.count()) && (await schedulePill.isVisible()), "Repeats exposes the schedule with options still hidden");
+    check(!(await props.count()) && (await schedulePill.isVisible()), "Repeats shows its schedule below the box with options still hidden");
     await schedulePill.click();
     await panel.waitFor();
     await panel.locator(".schedule-option", { hasText: period }).click();

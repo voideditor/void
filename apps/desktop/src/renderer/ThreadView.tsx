@@ -1,10 +1,10 @@
 import { useChat } from "@ai-sdk/react";
 import { getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
 import { Archive, LoaderCircle } from "lucide-react";
-import { memo, startTransition, useEffect, useMemo, useState, type ReactNode } from "react";
+import { memo, startTransition, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { compactionShown } from "../shared/compacting";
 import { callText, userCall } from "../shared/spec";
-import { logOf, specOf, toldText } from "../shared/specState";
+import { logOf, savedLog, senderLabel, specOf, toldText } from "../shared/specState";
 import type { SettingsChange } from "../shared/chatSettings";
 import type { ChatMode, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
@@ -30,7 +30,7 @@ import { useSteers, withSent } from "./Steers";
 import { inputOf, isRecord, isTodo, running, showsToolCall, TodoList, ToolGroup, WorkLinks, type OnAnswer, type Part, type Reply } from "./ToolCall";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { EditingContext, UserBubble } from "./UserBubble";
-import { Widget } from "./Widget";
+import { Remote, Widget } from "./Widget";
 
 type Send = (text: string, files: FileUIPart[], messageId?: string) => Promise<void>;
 
@@ -38,6 +38,7 @@ interface ThreadViewProps {
   thread: Thread;
   mode: ChatMode;
   requests: UserRequest[];
+  pendingMessages?: ReactNode;
   /** Saves the user's message and its files; the reply is asked for after. */
   onSend: Send;
   /** A spec's message, or a chat's while its reply goes: a steer, which the agent takes in as its next tool call ends. */
@@ -77,7 +78,7 @@ function Suggestion({ resume }: { resume: ReactNode }) {
   ) : null;
 }
 
-export function ThreadView({ thread: saved, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onSettingsChange, onOpenSettings, work, onOpenWork, onOpenRunning, since, going, working, autoFocus = true, onModeChange, restore }: ThreadViewProps) {
+export function ThreadView({ thread: saved, mode, requests, pendingMessages, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onSettingsChange, onOpenSettings, work, onOpenWork, onOpenRunning, since, going, working, autoFocus = true, onModeChange, restore }: ThreadViewProps) {
   const spec = mode === "spec";
   // Once shown, the chat and its spec each stay drawn, hidden under the other: back on one, it shows at once, as it was.
   const [drawn, setDrawn] = useState<ReadonlySet<ChatMode>>(() => new Set([mode]));
@@ -125,11 +126,12 @@ export function ThreadView({ thread: saved, mode, requests, onSend, onSendSpec, 
     <WorkLinks.Provider value={links}>
       <EditingContext.Provider value={editing}>
         <div className="thread" data-chat={thread.id}>
-          {drawn.has("legacy") && <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}><ChatLog {...log} /></ChatPane>}
+          {drawn.has("legacy") && <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}><ChatLog {...log} />{!spec && pendingMessages}</ChatPane>}
           {drawn.has("spec") && (
             <ChatPane scroll={specScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={!spec}>
               <SpecView thread={thread} messages={messages} replying={replying} requests={requests} onAnswer={onAnswer} onSend={reply} working={working} />
               <Working replying={replying} reply={replying ? answering : undefined} since={since} requests={requests} />
+              {spec && pendingMessages}
             </ChatPane>
           )}
           <Suggestion resume={resume} />
@@ -226,9 +228,11 @@ interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "onRun"> {
 /** The chat: its messages, and what's still going. What it waits on the user for is over its input box (Asks). */
 function ChatLog({ thread, messages, onRun, pinned, thinking, going, onGitHub, steers }: ChatLogProps) {
   const shown = useMemo(() => withSent(messages, thread.messages), [messages, thread.messages]);
+  // Steering chunks contain the model's copy. Display the original words and authenticated name held by this chat.
+  const incoming = useMemo(() => new Map(savedLog(thread.messages.filter((m) => m.inboxId)).map((m) => [m.id, m])), [thread.messages]);
   return (
     <>
-      <MessageList messages={shown} onRun={onRun} pinned={pinned?.toolCallId ?? null} going={going} />
+      <MessageList messages={shown} incoming={incoming} onRun={onRun} pinned={pinned?.toolCallId ?? null} going={going} />
       {!going && thread.messages.at(-1)?.ranOut && <RanOut />}
       <GitHubWanted messages={messages} onConnected={onGitHub} />
       {thinking && <LoaderCircle size={16} className="spin reply-pending" />}
@@ -309,20 +313,20 @@ function useDrawnFrom(count: number): number {
   return from ?? 0;
 }
 
-export function MessageList({ messages, pinned = null, going = false, ...props }: Omit<Partial<ItemProps>, "message"> & { messages: UIMessage[] }) {
-  const shown = messages.flatMap(steered);
+export function MessageList({ messages, incoming, pinned = null, going = false, ...props }: Omit<Partial<ItemProps>, "message"> & { messages: UIMessage[]; incoming?: ReadonlyMap<string, UIMessage> }) {
+  const shown = messages.flatMap((m) => steered(m, incoming));
   const from = useDrawnFrom(shown.length);
   // Only messages with a checklist are told which is pinned, and only the last whether it's going: the others aren't drawn again when they change.
   return shown.map((m, i) => <MessageItem key={m.id} message={m} pinned={hasTodo(m) ? pinned : null} going={going && i === shown.length - 1} later={i < from} {...props} />);
 }
 
 /** A reply as the turns it was: messages the user added while it ran (spec mode's) where it took them in, between its steps. */
-function steered(m: UIMessage): UIMessage[] {
+function steered(m: UIMessage, incoming?: ReadonlyMap<string, UIMessage>): UIMessage[] {
   if (m.role !== "assistant" || !m.parts.some((part) => part.type === "steering-message")) return [m];
   const out: UIMessage[] = [];
   for (const part of m.parts) {
     const last = out.at(-1);
-    if (part.type === "steering-message") out.push({ id: part.id, role: "user", parts: part.parts });
+    if (part.type === "steering-message") out.push(incoming?.get(part.id) ?? { id: part.id, role: "user", parts: part.parts });
     else if (last?.role === "assistant") last.parts.push(part);
     // Each piece by the ID it's saved by (ai.ts saveReply): the first the reply's own, so it's drawn as it was before.
     else out.push({ ...m, id: out.length === 0 ? m.id : `${m.id}-${out.length}`, parts: [part] });
@@ -332,6 +336,7 @@ function steered(m: UIMessage): UIMessage[] {
 
 /** As typed: its number (what the agent goes by) not shown, a task's name atop its first; files alone, with no words, no bubble. */
 function UserMessage({ message: m }: { message: UIMessage }) {
+  const sender = senderLabel(m, useContext(Remote));
   const files = m.parts.filter((part) => part.type === "file");
   const said = m.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
   const call = userCall(said);
@@ -342,7 +347,7 @@ function UserMessage({ message: m }: { message: UIMessage }) {
   const title = isRecord(m.metadata) && typeof m.metadata.title === "string" ? m.metadata.title : null;
   return (
     <>
-      {title || text ? <UserBubble id={m.id} title={title} text={text} files={files} /> : <FileCards className="message-files" files={files} />}
+      {title || text || sender ? <UserBubble id={m.id} sender={sender} title={title} text={text} files={files} /> : <FileCards className="message-files" files={files} />}
     </>
   );
 }

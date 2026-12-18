@@ -1,10 +1,11 @@
 import type { FileUIPart } from "ai";
 import { randomUUID } from "node:crypto";
-import { savedFiles } from "../shared/newChat";
+import { userMessage } from "../shared/newChat";
 import type { Message, Steer, Thread } from "../shared/types";
 import { store } from "./data";
 import { emit } from "./ipc";
-import { userMessage } from "./messages";
+import { messageInput } from "./messages";
+import type { Going } from "./replies";
 import { noteTeamSend } from "./teamSync";
 
 /**
@@ -15,10 +16,37 @@ import { noteTeamSend } from "./teamSync";
 
 /** A steer of what was typed, and its files (as data URLs only). */
 export function steerOf(value: string, given: FileUIPart[], id: string = randomUUID()): Steer {
-  const files = savedFiles(given);
-  const text = value.trim();
-  if (!text && files.length === 0) throw new Error("Message is empty.");
+  const { text, files } = messageInput(value, given);
   return { id, text, ...(files.length > 0 && { files }), createdAt: Date.now() };
+}
+
+export interface TeammateMessage {
+  text: string;
+  inboxId: string;
+  sender: NonNullable<Message["sender"]>;
+  valid: (thread: Thread) => boolean;
+}
+
+/** An inbox entry that has already been saved, even if it now sits behind Undo edit. */
+function received(messages: Message[], id: string): boolean {
+  return messages.some((m) => m.id === id || m.inboxId === id || (m.edit && received(m.edit.previous, id)));
+}
+
+/** Checked while saving. Chat mode and CLI agents take a queue at their next tool call. A live spec takes the item immediately. */
+export function acceptTeammate(thread: Thread, { text, inboxId, sender, valid }: TeammateMessage, reply?: Going): Message | "queued" | "duplicate" {
+  if (!text.trim() || !sender.id || !inboxId) throw new Error("Invalid teammate message.");
+  if (thread.archivedAt || !valid(thread)) throw new Error("This chat is no longer available.");
+  if (received(thread.messages, inboxId) || thread.steers?.some((s) => s.id === inboxId || s.inboxId === inboxId)) return "duplicate";
+  const source = { id: inboxId, inboxId, sender, createdAt: Date.now() };
+  thread.updatedAt = source.createdAt;
+  if (reply && !reply.over && (thread.mode !== "spec" || !reply.steering)) {
+    thread.steers = [...(thread.steers ?? []), { ...source, text }];
+    return "queued";
+  }
+  const sent = userMessage({ ...source, typed: text, files: [] }, thread.messages);
+  thread.messages.push(sent);
+  noteTeamSend(thread, sent);
+  return sent;
 }
 
 /**
@@ -38,7 +66,7 @@ export const addSteer = (threadId: string, steer: Steer, going: () => boolean): 
 /** A steer taken back: it, unless it's been taken in (or sent) meanwhile. */
 export const takeBack = (threadId: string, id: string): Promise<Steer | null> =>
   store.update(threadId, (thread) => {
-    const steer = thread.steers?.find((s) => s.id === id) ?? null;
+    const steer = thread.steers?.find((s) => s.id === id && !s.inboxId) ?? null;
     if (steer) keep(thread, (thread.steers ?? []).filter((s) => s !== steer));
     return steer;
   });
@@ -67,10 +95,10 @@ function keep(thread: Thread, steers: Steer[]): void {
 /** `steers` sent: each the user's message (by its ID), numbered after those before it, as one sent now is; none left waiting. */
 function send(thread: Thread, steers: Steer[]): Message[] {
   const now = Date.now();
-  const sent = steers.map((steer) => {
-    const message: Message = { ...userMessage(steer.text, steer.files ?? [], now, thread.messages), id: steer.id, steered: true, ...(steer.app && { app: true }) };
+  const sent = steers.map(({ text, files, ...source }) => {
+    const message: Message = { ...userMessage({ ...source, typed: text, files: files ?? [], createdAt: now }, thread.messages), steered: true };
     thread.messages.push(message);
-    if (!steer.app) noteTeamSend(thread, message);
+    if (!source.app) noteTeamSend(thread, message);
     return message;
   });
   delete thread.steers;

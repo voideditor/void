@@ -449,10 +449,10 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     { viaBack, viaClose, viaName, viaNext, allCrumbs, viaAll, forward, viaAllCrumb },
   );
 
-  // ---- a bot made in the box (its Makes, PR reviewer): its page once it's made, its first line its name, every line kept
+  // ---- a bot made in the box (its Makes, Review bot): its page once it's made, its first line its name, every line kept
   await openBoard();
   const desc = page.locator(".kanban .composer textarea");
-  await page.locator('.kanban .composer-footer .pill[aria-label="Makes"]').click();
+  await page.locator('.kanban .composer-actions > .pill[aria-label="Makes"]').click();
   await page.locator(".select-menu .menu-item", { hasText: "Review bot" }).click();
   await page.locator(".select-menu").waitFor({ state: "detached" });
   await sleep(300);

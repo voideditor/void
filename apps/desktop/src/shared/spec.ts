@@ -83,8 +83,10 @@ export function itemIds(messages: { role: string; text: string }[]): number[] {
 }
 
 /** The message for what the user typed: numbered after the last item, unless it has a number, acts on an item (which must be there), or is [keep going] or "[response] …". */
-export function sentText(typed: string, messages: { role: string; text: string }[]): string {
+export function sentText(typed: string, messages: { role: string; text: string }[], literal = false): string {
   const ids = itemIds(messages);
+  // A teammate may submit a new text item only. Even a leading "[done 1]" or "[agent report]" is their literal text.
+  if (literal) return callText({ name: "text", id: Math.max(0, ...ids) + 1, text: typed });
   const call = userCall(typed.trim());
   if (call.name === "message") return callText({ name: "text", id: Math.max(0, ...ids) + 1, text: call.text });
   if (call.name !== "text" && "id" in call && !ids.includes(call.id)) throw new Error(`There's no item ${call.id}.`);

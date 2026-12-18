@@ -1,10 +1,11 @@
-import type { RealtimeChannel, RealtimePostgresChangesPayload } from "@supabase/supabase-js";
-import type { UIMessage } from "ai";
+import { REALTIME_SUBSCRIBE_STATES, type RealtimeChannel, type RealtimePostgresChangesPayload } from "@supabase/supabase-js";
+import { chatsOf, requestHistory } from "./remoteChats";
 import { app } from "electron";
 import { readFileSync, rmSync } from "node:fs";
 import path from "node:path";
-import { BOT_COLORS, type CloudState, type Message, type PrBot, type RemoteChat, type RemoteTask, type Team } from "../shared/types";
-import { cloudClient, currentAccount, ok, onAccountChange, type Cloud, type TaskRow } from "./account";
+import { BOT_COLORS, type CloudState, type PrBot, type RemoteTask, type Team } from "../shared/types";
+import { cloudClient, currentAccount, ok, onAccountChange, registerDevice, type Cloud, type TaskRow } from "./account";
+import { followInbox, registerInbox } from "./chatInbox";
 import { installId } from "./analytics";
 import { existingProjectRow, forgetSent, gitHubProjects, isSent, projectRow, sendShared, sentRanks, why, type Deps, type Session } from "./cloudSync";
 import { refreshSyncPlans } from "./teamSync";
@@ -17,7 +18,7 @@ import { readJson, writeJson } from "./store";
 import { keepTeamProjects, listedRepos, placeProjects, readTeamProjects, teamProjects, type TeamProject } from "./teamProjects";
 
 // What's shared with the account's teams (orgs, to the database): this computer's shared tasks, sent as they change
-// (cloudSync.ts), and others' in the team picked, followed live and shown read only. Supabase's row level security says who
+// (cloudSync.ts), and others' in the team picked, followed live. Supabase's row level security says who
 // reads and writes what.
 
 const JOIN = "https://void-dispatch.com/join/";
@@ -109,6 +110,7 @@ export const remoteTasks = (): RemoteTask[] =>
     title: row.title,
     status: row.status,
     creatorName: names.get(row.creator_id) ?? "Someone",
+    canMessage: !!session && !!row.device_id && row.status !== "unassigned" && row.creator_id !== session.me.id,
     prNumber: row.pr_number,
     prUrl: row.pr_url,
     // As its creator's app made it (cloudSync.ts); a row without it, when it last changed.
@@ -123,6 +125,8 @@ const restart = (): Promise<void> => teamsWork(startAgain);
 let retryOpening: ReturnType<typeof setTimeout> | undefined;
 
 async function startAgain(): Promise<void> {
+  followInbox(null);
+  session = null;
   clearTimeout(retryOpening);
   await unfollow();
   // Another account's, perhaps: all of it's sent again, to what it can see.
@@ -148,6 +152,7 @@ async function startAgain(): Promise<void> {
     keepTeamProjects([]);
     rmSync(keptFile(), { force: true });
   }
+  followInbox(session);
   changed();
 }
 
@@ -170,13 +175,20 @@ async function openSession(): Promise<Session | null> {
   // The team picked last (org.json before teams were called teams).
   const pickedIn = (file: string) => readJson<{ current?: string }>(file).catch(() => null);
   const picked = ((await pickedIn(savedTeam())) ?? (await pickedIn(path.join(store.dir, "org.json"))))?.current;
-  const device = ok(await client.from("devices").select("id").eq("install_id", installId()).maybeSingle());
+  const lookup = async () => ok(await client.from("devices").select("id").eq("install_id", installId()).maybeSingle());
+  // Account sign-in registers the installation in parallel. Never start an unbound host on first login.
+  let device = await lookup();
+  if (!device) {
+    await registerDevice();
+    device = await lookup();
+    if (!device) throw new Error("Couldn’t register this device.");
+  }
   const s: Session = {
     client,
     me: { id: account.id, name: profile?.display_name || account.email?.split("@")[0] || "You" },
     teams,
     current: (teams.find((o) => o.id === picked) ?? teams.find((o) => o.role === "owner") ?? teams.at(0))?.id ?? null,
-    device: device?.id ?? null,
+    device: device.id,
   };
   await follow(s);
   return s;
@@ -200,7 +212,7 @@ function ownRank({ id, rank }: Pick<TaskRow, "id" | "rank">): void {
 /** Its tasks stay shown till another team's (or the same, again) are read in their place: nothing's ever shown gone a while. */
 async function unfollow(): Promise<void> {
   clearMemoryCache();
-  await Promise.all([tasksChannel?.unsubscribe(), projectsChannel?.unsubscribe()]);
+  await Promise.all([tasksChannel?.unsubscribe(), projectsChannel?.unsubscribe(), watch(null)]);
   tasksChannel = null;
   projectsChannel = null;
 }
@@ -285,25 +297,8 @@ export async function setRanks(ranks: { id: string; rank: string }[]): Promise<v
   }
 }
 
-/** Anyone in the team could have written it: only parts that look like parts, their words words. */
-const isPart = (p: unknown): p is UIMessage["parts"][number] =>
-  typeof p === "object" && p !== null && "type" in p && typeof p.type === "string" && (p.type !== "text" || ("text" in p && typeof p.text === "string"));
-
-async function chatsOf(taskId: string): Promise<RemoteChat[]> {
-  if (!session) return [];
-  const { client } = session;
-  const chats = ok(await client.from("task_chats").select("id, kind, ordinal, title").eq("task_id", taskId).order("ordinal"));
-  if (chats.length === 0) return [];
-  const rows = ok(await client.from("messages").select("id, chat_id, seq, role, parts, created_at").in("chat_id", chats.map((c) => c.id)).order("seq"));
-  const messageOf = (r: (typeof rows)[number]): Message => {
-    const parts = (Array.isArray(r.parts) ? r.parts : []).filter(isPart);
-    const text = parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("");
-    return { id: r.id, role: r.role === "user" || r.role === "app" ? "user" : "assistant", ...(r.role === "app" && { app: true }), text, parts, createdAt: Date.parse(r.created_at) };
-  };
-  return chats.map((chat) => ({ ...chat, messages: rows.filter((r) => r.chat_id === chat.id).map(messageOf) }));
-}
-
-async function watch(taskId: string | null): Promise<void> {
+const watching = oneAtATime();
+const watch = (taskId: string | null): Promise<void> => watching(async () => {
   if (watched?.taskId === taskId) return;
   await watched?.channel.unsubscribe();
   watched = null;
@@ -315,8 +310,11 @@ async function watch(taskId: string | null): Promise<void> {
     channel.on("postgres_changes", { event: "*", schema: "public", table: "messages", filter: `chat_id=eq.${id}` }, told);
   }
   channel.on("postgres_changes", { event: "*", schema: "public", table: "task_chats", filter: `task_id=eq.${taskId}` }, told);
-  watched = { taskId, channel: channel.subscribe() };
-}
+  channel.on("postgres_changes", { event: "*", schema: "public", table: "chat_inbox", filter: `task_id=eq.${taskId}` }, told);
+  watched = { taskId, channel: channel.subscribe((status) => {
+    if (status === REALTIME_SUBSCRIBE_STATES.SUBSCRIBED) told();
+  }) };
+});
 
 /** The project's in the team picked, made there if need be (`make`); else, not made by looking (a project the team hasn't got has nothing shared and no bots), null. */
 async function cloudProjectOf(projectId: string, make: boolean): Promise<{ s: Session; team: string; id: string } | null> {
@@ -400,11 +398,15 @@ export function registerCloud(deps: Deps) {
   projectByRepo = new Map(kept?.projects);
   keepTeamProjects(kept?.teamProjects ?? []);
   for (const row of kept?.others ?? []) others.set(row.id, row);
-  onAccountChange(() => void restart());
+  onAccountChange(() => {
+    followInbox(null);
+    void restart();
+  });
   void restart();
   setInterval(() => void sendShared(session, deps), EVERY);
   app.on("browser-window-focus", () => void refreshTeams().catch((err: unknown) => console.error("couldn't read the account's teams:", why(err))));
   return {
+    ...registerInbox(need),
     switchTeam: async (team) => {
       if (!session?.teams.some((o) => o.id === team)) throw new Error("You’re not in that team.");
       await teamsWork(async () => {
@@ -442,7 +444,8 @@ export function registerCloud(deps: Deps) {
       s.teams = s.teams.map((o) => (o.id === team ? { ...o, name } : o));
       changed();
     },
-    remoteTask: chatsOf,
+    remoteTask: (id) => chatsOf(session, id, names),
+    declinedMessages: (chatId, conversation) => requestHistory(session, { chatId, conversation }, names),
     watchRemoteTask: watch,
     bots: botsOf,
     deleteBot,

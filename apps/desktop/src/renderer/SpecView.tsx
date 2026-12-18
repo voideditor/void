@@ -4,10 +4,11 @@ import { Check, ChevronRight, CirclePause, CircleStop, CornerDownRight, Hourglas
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { compactionShown } from "../shared/compacting";
 import { callText } from "../shared/spec";
-import { logOf, shownState, specOf, type Followup, type Item, type Standing } from "../shared/specState";
+import { logOf, senderLabel, shownState, specOf, type Followup, type Item, type Standing } from "../shared/specState";
 import type { UserRequest, Thread } from "../shared/types";
 import { Asks, requestAsk, specAsks, waitingAsk } from "./Asks";
 import { Markdown } from "./Markdown";
+import { MessageSender } from "./MessageText";
 import { Tip } from "./Tip";
 import { describeCall, inputOf, isTodo, PlanSteps, running, showsToolCall, type OnAnswer, type Part, type Reply } from "./ToolCall";
 import { VoidBraille } from "./ui/VoidBraille";
@@ -55,6 +56,7 @@ export function SpecView({ thread, messages, replying, requests, onAnswer, onSen
   const live = last?.role === "assistant" ? last : null;
   const log = useMemo(() => logOf(thread, live), [thread, live]);
   const items = useMemo(() => specOf(log, replying), [log, replying]);
+  const senders = useMemo(() => new Map(log.filter((m) => m.role === "user").map((m) => [m.id, senderLabel(m, readOnly)])), [log, readOnly]);
   const standing = useMemo(() => ({ replying, working }), [replying, working]);
   const calls = useMemo(() => new Map(log.flatMap((m) => m.parts.filter(isToolUIPart)).map((part) => [part.toolCallId, part])), [log]);
   // What the agent asks for under the item its call names (a secret); the rest (commands to allow, a chat's questions), after them all.
@@ -76,7 +78,7 @@ export function SpecView({ thread, messages, replying, requests, onAnswer, onSen
   return (
     <div className="spec-view">
       {items.map((item) => (
-        <SpecItem key={item.key} item={item} standing={standing} requests={byItem.get(item.id) ?? none} calls={calls} readOnly={readOnly} onAnswer={onAnswer} onSend={onSend} />
+        <SpecItem key={item.key} item={item} senders={senders} standing={standing} requests={byItem.get(item.id) ?? none} calls={calls} readOnly={readOnly} onAnswer={onAnswer} onSend={onSend} />
       ))}
       {after.length > 0 && <Asks asks={after} />}
     </div>
@@ -85,6 +87,7 @@ export function SpecView({ thread, messages, replying, requests, onAnswer, onSen
 
 interface SpecItemProps extends Pick<SpecViewProps, "onAnswer" | "onSend"> {
   item: Item;
+  senders: ReadonlyMap<string, string | undefined>;
   /** How its chat stands: a reply going, its agents at work (shownState), those named as they show. */
   standing: Standing & { working: ReadonlyMap<string, string> };
   /** What the agent's reply waits for about it (a secret). */
@@ -94,7 +97,7 @@ interface SpecItemProps extends Pick<SpecViewProps, "onAnswer" | "onSend"> {
 }
 
 /** A message, as the user sent it, its state at its left; under it, its followups (what the agent put to them about it and what they said back), folded; then what it asks of them about it. */
-function SpecItem({ item, standing, requests, calls, readOnly, onAnswer, onSend }: SpecItemProps) {
+function SpecItem({ item, senders, standing, requests, calls, readOnly, onAnswer, onSend }: SpecItemProps) {
   // An answer about it: "[text n] …"; with no number (from before every message was numbered), "[response] …".
   const send: Reply = (text) => onSend(callText(item.id !== null ? { name: "text", id: item.id, text } : { name: "reply", text }));
   const asks = readOnly ? [] : [...specAsks(item, send), ...requests.map((request) => requestAsk(request, calls.get(request.id), onAnswer))];
@@ -104,8 +107,8 @@ function SpecItem({ item, standing, requests, calls, readOnly, onAnswer, onSend 
     // Its number and state as read from the chat, for checks: its number doesn't show, its state as its mark does (shownState:
     // one with an agent at work, in progress).
     <div className="spec-item" data-item={item.id ?? undefined} data-state={item.state}>
-      <UserBubble id={item.key} title={null} text={item.text} files={item.files} row="spec-message" before={<Mark shown={shownState(item, standing, requests.length > 0)} agent={item.agent === null ? undefined : standing.working.get(item.agent)} />} />
-      {followups.length > 0 && <Followups followups={followups} />}
+      <UserBubble id={item.key} sender={senders.get(item.key)} title={null} text={item.text} files={item.files} row="spec-message" before={<Mark shown={shownState(item, standing, requests.length > 0)} agent={item.agent === null ? undefined : standing.working.get(item.agent)} />} />
+      {followups.length > 0 && <Followups followups={followups} senders={senders} />}
       {asks.length > 0 && <Asks asks={asks} />}
     </div>
   );
@@ -127,7 +130,7 @@ function Mark({ shown, agent }: { shown: Shown; agent: string | undefined }) {
  * them along a thin rule, a line each. Closed at first, and there all the same, laid out though they take no room: a visual's
  * measured before it's shown, so they open whole, at once.
  */
-function Followups({ followups }: { followups: Followup[] }) {
+function Followups({ followups, senders }: { followups: Followup[]; senders: SpecItemProps["senders"] }) {
   const [open, setOpen] = useState(false);
   const lines = linesOf(followups);
   return (
@@ -139,12 +142,15 @@ function Followups({ followups }: { followups: Followup[] }) {
       </button>
       <div className="spec-followups-body" inert={!open}>
         <div className="spec-followups-list">
-          {lines.map(({ key, icon: Icon, body, theirs }) => (
-            <div key={key} className={clsx("spec-followup", theirs && "theirs")}>
-              <Icon size={13} />
-              <div className="spec-followup-body">{body}</div>
-            </div>
-          ))}
+          {lines.map(({ key, icon: Icon, body, theirs, message }) => {
+            const sender = message && senders.get(message);
+            return (
+              <div key={key} className={clsx("spec-followup", theirs && "theirs")}>
+                {sender ? <MessageSender name={sender} /> : <Icon size={13} />}
+                <div className="spec-followup-body">{body}</div>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>
@@ -152,7 +158,7 @@ function Followups({ followups }: { followups: Followup[] }) {
 }
 
 /** A followup's line: its icon, what it says, and whether it's the user's. */
-type Line = { key: string; icon: LucideIcon; body: ReactNode; theirs?: boolean };
+type Line = { key: string; icon: LucideIcon; body: ReactNode; theirs?: boolean; message?: string };
 
 /** Its followups as lines, in the order they went: each question its own, and the user's answers to questions asked together each under its own. */
 function linesOf(followups: Followup[]): Line[] {
@@ -171,7 +177,7 @@ function linesOf(followups: Followup[]): Line[] {
     if (each) answered = next;
     for (const [n, q] of f.questions.entries()) {
       lines.push({ key: `${f.key}:${n}`, icon: MessageCircleQuestion, body: q.question });
-      if (each && next) lines.push({ key: `${next.key}:${n}`, icon: CornerDownRight, body: answers[n], theirs: true });
+      if (each && next) lines.push({ key: `${next.key}:${n}`, message: next.key, icon: CornerDownRight, body: answers[n], theirs: true });
     }
   }
   return lines;
@@ -189,7 +195,7 @@ function lineOf(f: Exclude<Followup, { kind: "options" }>): Line {
     case "secret":
       return { key: f.key, icon: KeyRound, body: `Asked for ${f.name}` };
     case "reply":
-      return { key: f.key, icon: CornerDownRight, body: f.text, theirs: true };
+      return { key: f.key, message: f.key, icon: CornerDownRight, body: f.text, theirs: true };
   }
 }
 

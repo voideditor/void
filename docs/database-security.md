@@ -48,6 +48,7 @@ The first quota reached applies. These are conservative launch settings. A chat 
 | Field | Ceiling |
 |---|---|
 | Message parts | 1 MiB of JSON array text, per message. Desktop targets 800 KiB and marks omitted trailing parts on the shared copy |
+| Teammate chat request | 16,000 characters of plain text, with at least one non-whitespace character |
 | Message ID / role | 256 / 64 bytes |
 | Task or chat title / branch / PR URL | 16 KiB / 2 KiB / 4 KiB |
 | Rank update | 1,000 entries and 512 KiB per call, 200 characters per rank |
@@ -61,6 +62,12 @@ The first quota reached applies. These are conservative launch settings. A chat 
 ### Realtime
 
 The [project settings](https://supabase.com/dashboard/project/mehuvnuwnhrvuirpuipr/realtime/settings) showed 10,000 concurrent clients, 2,500 events per second, 1,000 presence events per second and a 3,000 KB payload ceiling. These are project throughput limits, independent of included monthly usage. Connection or channel joins can be rejected. Throughput exhaustion can disconnect clients, which the SDK attempts to reconnect. [Realtime limits](https://supabase.com/docs/guides/realtime/limits)
+
+### Teammate chat requests
+
+The [teammate messages migration](../supabase/migrations/20261218084231_teammate_messages.sql) adds chat requests to shared sessions. `send_chat_message` takes the sender from the authenticated account and looks up the owner, team, device and current conversation from the shared chat. Only the sender and session owner can read a pending request. For requests sent after the [revoke migration](../supabase/migrations/20261218094131_chat_request_revoke.sql), teammates with access to the shared conversation can also read messages the owner explicitly declines. Earlier requests keep their original privacy. The server checks both team memberships and the destination again on `respond_chat_message`. **Teammate messages** defaults to **Ask**. Automatic acceptance requires **Accept** both when the sender submits the request and when the owner’s app processes it.
+
+Realtime tells the desktop when to check `chat_inbox`. On reconnect it also reads outstanding requests for this device. The desktop checks the local session and conversation before delivery and uses the request ID to detect a retry. Only the session owner writes the shared transcript. To attribute a new message to a teammate, the server verifies the sender and text against an accepted or delivered request for the session.
 
 ## Paid pull request reviews
 
@@ -87,6 +94,6 @@ The [billing service](team-billing.md) verifies the owner through Supabase Auth.
 ## Verification and maintenance
 
 - All 14 production public tables had row security enabled. Anonymous clients had no direct table privileges. The only anonymous public RPC was the contact form. No public security-definer function was executable by anonymous or signed-in clients. The four [tables without policies](https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy) are intentionally restricted to controlled functions or service access. The remaining warning concerned [leaked passwords](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection).
-- Keep `void_access`, `private`, `void_git_private` and `void_plan_private` out of API-exposed schemas. Per-account counters store a UUID, scope, window start and totals. The reviewer ledger keeps run, account, project and PR identifiers and reservation times. Expired review entries are pruned when new work arrives.
+- Keep `void_access`, `private`, `void_git_private`, `void_plan_private` and `void_chat_private` out of API-exposed schemas. Per-account counters store a UUID, scope, window start and totals. The reviewer ledger keeps run, account, project and PR identifiers and reservation times. Expired review entries are pruned when new work arrives.
 - Test migrations against a disposable PostgreSQL 17 instance with the Supabase roles and synthetic accounts. Run the rollback checks in [supabase/tests](../supabase/tests), including both plan installation orders. Do not run the synthetic review identity tests against production. The local PostgREST checks covered normal RPCs, 413 and 429 responses, concurrent reads and DELETE during a throttle.
 - Retain the Data API pre-request function when making future changes to the authenticator role. The hook cannot count read volume in read-only transactions. [Supabase API security](https://supabase.com/docs/guides/api/securing-your-api)

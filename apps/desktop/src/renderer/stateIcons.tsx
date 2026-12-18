@@ -51,6 +51,6 @@ export function StateIcon({ state }: { state: BoardState }) {
  * asking you (orange; it wins over at work), or done since you last looked (blue). Nothing once you've seen it: its place
  * blank (the user's call, Dec 17, after a faint dot there: "no longer put a dot if it should be blank").
  */
-export function ActivityDot({ activity }: { activity: Activity | null }) {
-  return activity && <span className="activity-dot" data-activity={activity} role="img" aria-label={ACTIVITY[activity]} />;
+export function ActivityDot({ activity, tab = false }: { activity: Activity | null; tab?: boolean }) {
+  return activity && <span className={tab ? "activity-dot tab-icon" : "activity-dot"} data-activity={activity} role="img" aria-label={ACTIVITY[activity]} />;
 }

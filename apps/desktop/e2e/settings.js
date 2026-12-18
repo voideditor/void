@@ -261,8 +261,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   const setTo = Object.fromEntries(pickers.map(([label, value]) => [label, value]));
   check(
     switches === 0 &&
-      same(pickers.map(([label]) => label), ["Default model", "Permissions", "Main agent default", "Agent default", "Interrupt review bots", "While agents are running", "Theme", "Search engine", "Analytics"]) &&
-      same([setTo.Permissions, setTo["Interrupt review bots"], setTo["While agents are running"], setTo.Analytics], ["Full access", "Cancel", "Caffeinate", "Share"]),
+      same(pickers.map(([label]) => label), ["Default model", "Permissions", "Main agent default", "Agent default", "Teammate messages", "Interrupt review bots", "While agents are running", "Theme", "Search engine", "Analytics"]) &&
+      same([setTo.Permissions, setTo["Teammate messages"], setTo["Interrupt review bots"], setTo["While agents are running"], setTo.Analytics], ["Full access", "Ask", "Cancel", "Caffeinate", "Share"]),
     "every choice in Toggles a dropdown in words, none a switch: Permissions Full access (as saved here), Interrupt review bots Cancel, While agents are running Caffeinate, Analytics Share",
     { switches, pickers },
   );
@@ -408,7 +408,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     await back();
     return { was, now, back: await shown() };
   };
-  const PICKERS = ["Default model", "Permissions", "Main agent default", "Agent default", "Interrupt review bots", "While agents are running", "Theme", "Search engine", "Analytics", "Worktree mode"];
+  const PICKERS = ["Default model", "Permissions", "Main agent default", "Agent default", "Teammate messages", "Interrupt review bots", "While agents are running", "Theme", "Search engine", "Analytics", "Worktree mode"];
   /** Each one's icons, in its pill (its arrow aside) and its list: Settings' are words alone (docs/design.md, On or off). */
   const icons = {};
   const atFirst = {};
@@ -436,7 +436,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   check(Object.keys(icons).length === PICKERS.length && Object.values(icons).every((n) => n === 0), "no icon in any of Settings' dropdowns, in its pill or its list: words alone", icons);
   check(!marked.length, "Settings menus have no default indicators", marked);
   // Only Permissions was saved in this fixture.
-  const DEFAULTS = { "Main agent default": "Spec view", "Agent default": "Chat view", "Interrupt review bots": "Cancel", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", Analytics: "Share", "Worktree mode": process.platform === "win32" ? "Git's default (fast)" : "Void's version (fast)" };
+  const DEFAULTS = { "Main agent default": "Spec view", "Agent default": "Chat view", "Teammate messages": "Ask", "Interrupt review bots": "Cancel", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", Analytics: "Share", "Worktree mode": process.platform === "win32" ? "Git's default (fast)" : "Void's version (fast)" };
   check(Object.entries(DEFAULTS).every(([label, value]) => atFirst[label] === value), "Unsaved settings start with their defaults", atFirst);
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });

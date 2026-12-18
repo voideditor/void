@@ -4,7 +4,7 @@ import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } 
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, ChevronRight, ChevronsUpDown, Download, LoaderCircle, Plus, Settings } from "lucide-react";
+import { ArrowUpRight, ChevronRight, ChevronsUpDown, Download, LoaderCircle, MessagesSquare, Plus, Settings } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { NO_PROJECT, type AppState, type CloudState, type Project, type Thread } from "../shared/types";
@@ -23,11 +23,10 @@ import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClick
 import { readSettings } from "./SettingsModal";
 import { seenBeside } from "./seen";
 import type { ShellActions } from "./shellActions";
-import { ActivityDot, StateIcon } from "./stateIcons";
-import { activityOf, type Row as TaskRowData } from "./TaskRow";
+import { TaskMark, type Row as TaskRowData } from "./TaskRow";
 import { Tip } from "./Tip";
 
-type SidebarActions = Pick<ShellActions, "openKanban" | "removeProject" | "openSettings" | "openShare" | "newTask" | "newTaskIn" | "askNewProject" | "nameProject" | "openPendingProject" | "openProjectSettings" | "openAll"> & BoardActions;
+type SidebarActions = Pick<ShellActions, "openKanban" | "removeProject" | "openSettings" | "openShare" | "openChatRequests" | "newTask" | "newTaskIn" | "askNewProject" | "nameProject" | "openPendingProject" | "openProjectSettings" | "openAll"> & BoardActions;
 
 // The same object each time (DRAG's too): dnd-kit's sensors are made from them, and new ones would draw every row again.
 const VERTICAL = [restrictToVerticalAxis];
@@ -42,6 +41,7 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Sc
   const { state, shown, thread, current, pending, pendingShown, naming, actions } = props;
   // Opened out: by its arrow, or as one of its tasks is opened from a board (openProjects.ts).
   const opened = useOpenProjects();
+  const { teammateRequests } = state;
   const newProjectMenu = useNewProjectMenu(actions.askNewProject);
   const [renaming, setRenaming] = useState<string | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, DRAG));
@@ -95,6 +95,9 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Sc
         </RightClickMenu>
       </DndContext>
       <div className="sidebar-bottom">
+        {teammateRequests.length > 0 && (
+          <Row icon={<MessagesSquare size={14} />} label="Chat requests" end={<span className="count" role="status">{teammateRequests.length}</span>} onClick={actions.openChatRequests} />
+        )}
         <UpdateButton />
         <Row icon={<Settings size={14} />} label="Settings" onClick={actions.openSettings} onPointerEnter={() => void readSettings()} onFocus={() => void readSettings()} />
       </div>
@@ -311,7 +314,7 @@ function menuIn(row: TaskRowData, board: () => void, context: MenuContext): Menu
  */
 function TaskItem(props: { row: TaskRowData; selected: boolean; menu: MenuEntry[] | null; renaming: boolean; onRenamed: (title: string | null) => void; onOpen: () => void; onRename: () => void }) {
   const { row, selected, menu, renaming, onRenamed, onOpen, onRename } = props;
-  const mark = <span className="row-mark">{row.group === "in_progress" ? <ActivityDot activity={activityOf(row)} /> : <StateIcon state={row.group} />}</span>;
+  const mark = <span className="row-mark"><TaskMark row={row} /></span>;
   if (renaming) {
     return (
       <RenameRow end={<span className="row-end">{mark}</span>}>

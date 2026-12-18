@@ -545,7 +545,7 @@ const reviewers = () => {
 
   // ---- one made in the box, its Makes a Review bot: nothing beside it to pick where it runs (the cloud's out of the app)
   const desc = page.locator(".kanban .composer textarea");
-  await page.locator('.kanban .composer-footer .pill[aria-label="Makes"]').click();
+  await page.locator('.kanban .composer-actions > .pill[aria-label="Makes"]').click();
   await page.locator(".select-menu .menu-item", { hasText: "Review bot" }).click();
   await page.locator(".select-menu").waitFor({ state: "detached" });
   await sleep(300);

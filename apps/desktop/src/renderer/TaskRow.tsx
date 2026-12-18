@@ -26,12 +26,12 @@ export type RowPr = Pick<PullRequestSummary, "number" | "title" | "url" | "state
 export type RowEvent = { kind: "push"; at: number } | { kind: "pr"; at: number; pr: RowPr };
 
 /**
- * A task of this computer's (its main agent's chat, which it opens), or one shared with the team from elsewhere (only to
- * read). `status`, its own; `group`, where it shows (boardGroupOf). `shared` null: a task never shared.
+ * A local task opens its main chat unless a chat needs attention (`attentionId`). A remote task opens the shared view.
+ * `status`, its own; `group`, where it shows (boardGroupOf). `shared` null: a task never shared.
  * `unread`: its agents finished since it was last shown. `history`: its pushes and pull requests, newest first.
  */
 export type Row = { key: string; title: string; group: BoardGroup; status: TaskStatus; repeats: Recurring | null; at: number; since: number; person: string | null; shared: boolean | null; priority: Priority | undefined; rank: string | null; place: string | null; unread: boolean; history: RowEvent[] } & (
-  | { kind: "local"; chat: Thread; worktreePath: string | null }
+  | { kind: "local"; chat: Thread; worktreePath: string | null; attentionId: string | undefined }
   | { kind: "remote"; task: RemoteTask }
 );
 
@@ -127,8 +127,7 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
         onOpen();
       }}
     >
-      {/* Where its status goes, as a sidebar row's: in progress, its dot (what its agents are doing); else its group's icon. */}
-      <span className="task-state">{row.group === "in_progress" ? <ActivityDot activity={activityOf(row)} /> : <StateIcon state={row.group} />}</span>
+      <span className="task-state"><TaskMark row={row} /></span>
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
         {!renaming && <RunButton row={row} />}
@@ -152,8 +151,14 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
   return menu ? <RightClickMenu entries={menu}>{line}</RightClickMenu> : line;
 }
 
+/** A pending teammate request stays visible even on a completed or recurring task, without moving its row. */
+export function TaskMark({ row }: { row: Row }) {
+  if (row.group === "in_progress" || (row.kind === "local" && row.attentionId)) return <ActivityDot activity={activityOf(row)} />;
+  return <StateIcon state={row.group} />;
+}
+
 /** A started task's activity, by the dot in its icon: its agents at work, one asking you, or done since you last looked. */
-export function activityOf(row: Row): Activity | null {
+function activityOf(row: Row): Activity | null {
   if (row.status === "working") return "running";
   if (row.status === "needs_you") return "asking";
   return row.unread ? "new" : null;

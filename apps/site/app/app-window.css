@@ -559,7 +559,7 @@
   pointer-events: none;
 }
 
-.aw .aw-pointer svg {
+.aw-pointer svg {
   display: block;
   width: 20px;
   height: 20px;

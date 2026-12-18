@@ -1,10 +1,12 @@
 /*
- * Reviewer agents (review-demo.tsx), across the page's column: the commit, lines out to its three reviewers, lines on from
+ * Reviewer agents (review-demo.tsx): the commit, lines out to its three reviewers, lines on from
  * them to the merge. Gray till it comes to life (alive.ts). Every line one gray, and one light over it once lit; every box one
  * outline; color only where it means something: the bots, a pass (status-mark.tsx), the merge.
  */
 .panel {
-  width: min(1040px, 100%);
+  display: grid;
+  align-items: center;
+  width: 100%;
   container-type: inline-size;
   border: 1px solid var(--line);
   border-radius: 12px;

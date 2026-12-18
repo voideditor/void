@@ -11,7 +11,8 @@ export function noteTeamSend(thread: Thread, message: Message): void {
   if (!thread.teamId || thread.unassigned) return;
   const { name } = userCall(message.text);
   if (name === "done" || name === "undone" || name === "revoke" || name === "unrevoke") return;
-  (thread.pendingTeamSends ??= []).push({ id: message.id, at: Date.now() });
+  // An incoming prompt was already reserved as the sender when it entered the inbox.
+  (thread.pendingTeamSends ??= []).push({ id: message.id, at: Date.now(), ...(message.inboxId && { reserved: true as const }) });
 }
 
 interface Plan {
@@ -53,7 +54,7 @@ export type SyncPlan = { seats: number; accepted: Set<string> };
 /** Resolve in send order across all of this team's tasks. Idempotent IDs let the next sync
  * safely retry after a lost acknowledgment, including the exact message that took the last slot. */
 async function admit(s: Session, team: string, threads: Thread[], plan: Plan) {
-  const entries = threads.flatMap((t) => t.pendingTeamSends ?? []).sort((a, b) => a.at - b.at);
+  const entries = threads.flatMap((t) => t.pendingTeamSends ?? []).filter((e) => !e.reserved).sort((a, b) => a.at - b.at);
   const accepted = new Set<string>();
   for (let i = 0; i < entries.length; i += 100) {
     const ids = entries.slice(i, i + 100).map((entry) => entry.id);
@@ -71,7 +72,8 @@ async function admit(s: Session, team: string, threads: Thread[], plan: Plan) {
 
 export async function checkTeamSync(s: Session, team: string, pending: Thread[], shared: Set<string>): Promise<SyncPlan> {
   const plan = planOf(s, team);
-  const count = pending.reduce((n, t) => n + (t.pendingTeamSends?.length ?? 0), 0);
+  const entries = pending.flatMap((t) => t.pendingTeamSends ?? []);
+  const count = entries.filter((e) => !e.reserved).length;
   const stale = Date.now() - plan.checked >= (plan.seats ? retry : 300_000);
   const changed = count !== plan.pending;
   // A paused team's timer is read-only. No transcript or ID resubmission until the plan changes.
@@ -81,15 +83,18 @@ export async function checkTeamSync(s: Session, team: string, pending: Thread[],
   }
   const accepted = count && (!plan.seats || changed) ? await admit(s, team, pending, plan) : new Set<string>();
   plan.pending = count - accepted.size;
+  for (const entry of entries) if (entry.reserved) accepted.add(entry.id);
   if (!plan.seats) plan.prompted = 0;
-  if (s.current === team && plan.pending && plan.prompted !== plan.seats) {
-    const paused = s.teams.find((t) => t.id === team);
-    if (paused && unsynced(pending, shared, accepted)) {
-      plan.prompted = plan.seats;
-      emit("cloud:team-limit", { seats: plan.seats, team: paused });
-    }
-  }
+  if (s.current === team && unsynced(pending, shared, accepted)) promptLimit(s, team, plan);
   return { seats: plan.seats, accepted };
+}
+
+function promptLimit(s: Session, team: string, plan: Plan) {
+  if (!plan.pending || plan.prompted === plan.seats) return;
+  const paused = s.teams.find((t) => t.id === team);
+  if (!paused) return;
+  plan.prompted = plan.seats;
+  emit("cloud:team-limit", { seats: plan.seats, team: paused });
 }
 
 // Private sends, the tenth message itself and repeated background sync passes don't open a dialog.

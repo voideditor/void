@@ -10,7 +10,7 @@ import { backgroundWorktree } from "../backgroundWorktrees";
 import { emit } from "../ipc";
 import { createWorktree } from "../git";
 import { serialized } from "../layout";
-import { branchName, userMessage } from "../messages";
+import { appMessage, branchName } from "../messages";
 import { origin } from "../origin";
 import { listed, runReviewers } from "../reviewAsks";
 import type { Store } from "../store";
@@ -26,10 +26,26 @@ const TITLE = z.string().describe('What it does, in a few words, e.g. "Add the s
 /** The spec's items handed to it, read back from the call by the page (shared/specState.ts): in progress while it works. */
 const ITEMS = z.array(z.number().int().positive()).optional().describe("The spec's items it's for, by their numbers (none, in a chat with no spec): they show in progress, as its, while it works");
 
+/** Message ids are unique across shared chats. A fork copies the conversation, never its parent's undo history or checkpoints. */
+function forkMessages(messages: Message[]): Message[] {
+  const ids = new Map<string, string>();
+  const idOf = (id: string) => {
+    const copy = ids.get(id) ?? randomUUID();
+    ids.set(id, copy);
+    return copy;
+  };
+  return messages.map(({ edit: _, checkpoint: _checkpoint, ...original }) => {
+    const message = structuredClone(original);
+    message.id = idOf(message.id);
+    for (const part of message.parts ?? []) if (part.type === "steering-message") part.id = idOf(part.id);
+    return message;
+  });
+}
+
 /** Its first messages: its prompt; forked, a copy of its parent's chat first (its tool calls too), so it knows all its parent does. */
 function firstMessages(parent: Thread, prompt: string, fork: boolean | undefined, now: number): Message[] {
-  const copied = fork ? structuredClone(parent.messages) : [];
-  return [...copied, { ...userMessage(prompt, [], now, copied), app: true }];
+  const copied = fork ? forkMessages(parent.messages) : [];
+  return [...copied, appMessage(prompt, [], now, copied)];
 }
 
 /** A child's title: its first line, cut short; refused if another of the parent's has it, so each can be named. */

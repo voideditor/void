@@ -37,23 +37,26 @@ interface UserBubbleProps {
   /** Its message's, as saved. */
   id: string;
   title: string | null;
+  sender?: string | undefined;
   text: string;
   /** Sent with it: atop it, inside its bubble, as cards (Attachments); while it's edited, atop its edit box. */
   files?: FileUIPart[] | undefined;
   /** Its row's class, where it isn't a chat's (Spec view's `spec-message`), and what else is in it there (its state, under it before its pencil). */
   row?: string;
   before?: ReactNode;
+  /** An outgoing request uses the whole action row for its status and Revoke. */
+  hideCopy?: boolean;
 }
 
 /** The user's message (MessageText), its files atop it in its bubble, Copy under it; where it can be edited (Editing), as EditableBubble. */
-export function UserBubble({ id, title, text, files = [], row = "message-row", before }: UserBubbleProps) {
+export function UserBubble({ id, title, text, files = [], row = "message-row", before, sender, hideCopy }: UserBubbleProps) {
   const editing = useContext(EditingContext);
   if (editing?.can(id)) return <EditableBubble editing={editing} id={id} title={title} text={text} files={files} row={row} before={before} />;
   return (
     <div className={row}>
       {before}
-      <MessageText title={title} text={text} files={files} />
-      <MessageCopy title={title} text={text} />
+      <MessageText title={title} text={text} files={files} sender={sender} />
+      {!hideCopy && <MessageCopy title={title} text={text} />}
     </div>
   );
 }

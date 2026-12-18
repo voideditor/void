@@ -1,7 +1,7 @@
 // A stand-in for Void's cloud (Supabase), for the checks: its REST API over the tables the app uses, kept in memory, each
 // request answered as row level security has it for whoever it's from (their teams' rows only, as
 // supabase/migrations say); the functions the app calls; and a session for the app to keep, as signed in (signIn). Not its
-// realtime: its socket's refused, so the app reads only as it's asked. Enough of PostgREST for what the app sends:
+// realtime unless asked (fakeCloud(rows, { realtime: true })). Enough of PostgREST for what the app sends:
 // select with embeds (!inner too) and filters on them, eq, neq, gt(e), lt(e), in, is, (i)like, the full-text searches,
 // or, order, offset, limit; inserts, upserts, updates and deletes, each undone if it breaks a unique key (as checked when
 // it ends: the migrations' are deferred). A table's writes refused, with what's said, as a check sets cloud.refusing; a
@@ -12,7 +12,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
 
-const TABLES = ["profiles", "devices", "orgs", "org_members", "projects", "tasks", "task_chats", "messages", "pr_bots", "pr_bot_runs", "memories", "memory_preferences"];
+const TABLES = ["profiles", "devices", "orgs", "org_members", "projects", "tasks", "task_chats", "messages", "chat_inbox", "pr_bots", "pr_bot_runs", "memories", "memory_preferences"];
 /** What an embed joins on: the row's column and the embedded table's. */
 const JOINS = { "tasks.projects": ["project_id", "id"], "messages.task_chats": ["chat_id", "id"], "task_chats.tasks": ["task_id", "id"] };
 const RESERVED = new Set(["select", "order", "limit", "offset", "on_conflict", "columns", "or"]);
@@ -163,15 +163,17 @@ function project(row, tree) {
   return out;
 }
 
-async function fakeCloud(seed) {
+async function fakeCloud(seed, options = {}) {
   const db = Object.fromEntries(TABLES.map((t) => [t, (seed[t] ?? []).map((row) => ({ ...row }))]));
   // Private to the RPCs. The desktop can't change its subscription or write the ledger through REST.
   db.team_subscriptions = [...(seed.team_subscriptions ?? [])];
   db.team_sends = [...(seed.team_sends ?? [])];
   db.team_trials = (seed.team_trials ?? []).map((row) => ({ ...row }));
   for (const row of db.projects) row.git_project_settings ??= {};
+  for (const row of db.profiles) row.teammate_messages ??= "ask";
   const people = new Map(db.profiles.map((p) => [p.id, p]));
   const member = (who, org) => db.org_members.some((m) => m.org_id === org && m.user_id === who);
+  const shared = (task) => task && !task.deleted_at && db.projects.some((p) => p.id === task.project_id && !p.removed_at);
   const readable = {
     profiles: (who, r) => r.id === who,
     devices: (who, r) => r.user_id === who,
@@ -183,6 +185,9 @@ async function fakeCloud(seed) {
     tasks: (who, r) => member(who, r.org_id),
     task_chats: (who, r) => db.tasks.some((t) => t.id === r.task_id && member(who, t.org_id)),
     messages: (who, r) => db.task_chats.some((c) => c.id === r.chat_id && readable.task_chats(who, c)),
+    chat_inbox: (who, r) => (who === r.sender_id || who === r.owner_id || (r.status === "declined" && r.share_decline && member(who, r.org_id)))
+      && member(r.owner_id, r.org_id) && member(r.sender_id, r.org_id)
+      && db.tasks.some((t) => t.id === r.task_id && t.device_id === r.device_id && shared(t)),
     pr_bots: (who, r) => member(who, r.org_id),
     pr_bot_runs: (who, r) => db.projects.some((p) => p.id === r.project_id && member(who, p.org_id)),
   };
@@ -236,15 +241,80 @@ async function fakeCloud(seed) {
   }
 
   const DEFAULTS = {
+    profiles: () => ({ teammate_messages: "ask" }),
     tasks: (who) => ({ creator_id: who, created_at: now(), updated_at: now(), deleted_at: null, rank: null, device_id: null, branch: null, pr_number: null, pr_url: null, status: "unassigned" }),
     projects: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), removed_at: null, git_project_settings: {} }),
     memories: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), updated_at: now(), version: 1, origin: "manual", source_task_id: null }),
     memory_preferences: (who) => ({ id: randomUUID(), user_id: who }),
-    task_chats: () => ({ created_at: now(), updated_at: now(), branch: null, ordinal: 0 }),
-    messages: () => ({ created_at: now(), updated_at: now(), done: false, parts: [] }),
+    task_chats: () => ({ created_at: now(), updated_at: now(), branch: null, ordinal: 0, conversation_id: null }),
+    messages: () => ({ created_at: now(), updated_at: now(), done: false, parts: [], is_app: false, sender_id: null, inbox_id: null }),
     devices: (who) => ({ id: randomUUID(), user_id: who }),
     pr_bots: () => ({ id: randomUUID(), created_at: now(), enabled: true }),
   };
+
+  const denied = (message) => Object.assign(new Error(message), { code: "42501", status: 403 });
+  const invalid = (message) => Object.assign(new Error(message), { code: "22023", status: 400 });
+  const conversation = (chat) => chat.conversation_id ?? chat.id;
+  function closeRequests(table, before, after) {
+    const reset = table === "task_chats" && conversation(before) !== conversation(after);
+    const moved = table === "tasks" && ((before.device_id ?? null) !== after.device_id || after.deleted_at);
+    if (!reset && !moved) return;
+    for (const r of db.chat_inbox) {
+      if ((reset ? r.chat_id : r.task_id) === before.id && ["pending", "accepted"].includes(r.status)) {
+        r.status = "declined";
+        r.share_decline = false;
+      }
+    }
+  }
+
+  /** Resolve the route from the chat every time, including when an offline host comes back. */
+  function chatRoute(id, sender) {
+    const chat = db.task_chats.find((c) => c.id === id);
+    const task = chat && db.tasks.find((t) => t.id === chat.task_id);
+    if (!shared(task) || !member(sender, task.org_id) || !member(task.creator_id, task.org_id)) return;
+    const profile = people.get(task.creator_id);
+    if (!profile || !task.device_id || !db.devices.some((d) => d.id === task.device_id && d.user_id === task.creator_id)) return;
+    return {
+      chat_id: chat.id, conversation_id: conversation(chat), task_id: task.id, org_id: task.org_id,
+      owner_id: task.creator_id, device_id: task.device_id, sender_id: sender, auto_send: profile.teammate_messages === "immediate",
+    };
+  }
+
+  function sendChatMessage(who, { chat, body, request_id }) {
+    if (!request_id || typeof body !== "string" || !body.trim() || Array.from(body).length > 16_000) throw invalid("Enter a message of up to 16,000 characters.");
+    const route = chatRoute(chat, who);
+    if (!route || route.owner_id === who) throw denied("This team chat is unavailable.");
+    const previous = db.chat_inbox.find((r) => r.sender_id === who && r.request_id === request_id);
+    if (previous) {
+      if (previous.chat_id !== chat || previous.text !== body) throw invalid("Message request already used.");
+      return previous.id;
+    }
+    const id = randomUUID();
+    db.chat_inbox.push({ ...route, id, request_id, text: body, status: "pending", share_decline: true, created_at: now() });
+    return id;
+  }
+
+  function revokeChatMessage(who, { request_id }) {
+    const row = db.chat_inbox.find((r) => r.id === request_id && r.sender_id === who);
+    if (!row || !readable.chat_inbox(who, row)) throw denied("This request is no longer available.");
+    if (row.status === "revoked") return;
+    if (row.status !== "pending") throw invalid("Only pending messages can be revoked.");
+    row.status = "revoked";
+    row.text = "";
+  }
+
+  function respondChatMessage(who, { request_id, device, decision }) {
+    const row = db.chat_inbox.find((r) => r.id === request_id);
+    const route = row && chatRoute(row.chat_id, row.sender_id);
+    if (!route || route.owner_id !== who || row.owner_id !== who || route.device_id !== device || row.device_id !== device
+      || row.conversation_id !== route.conversation_id || (decision === "auto" && !(row.auto_send && route.auto_send))) {
+      throw denied("This message can’t be delivered.");
+    }
+    if (["auto", "accept"].includes(decision) && ["pending", "accepted"].includes(row.status)) row.status = "accepted";
+    else if (decision === "decline" && ["pending", "declined"].includes(row.status)) row.status = "declined";
+    else if (decision === "deliver" && ["accepted", "delivered"].includes(row.status)) row.status = "delivered";
+    else throw invalid("Invalid message decision.");
+  }
 
   function write(table, body, params, prefer, who) {
     const upsert = /resolution=merge-duplicates/.test(prefer);
@@ -261,7 +331,9 @@ async function fakeCloud(seed) {
         db[table].push(row);
         return row;
       }
-      db[table][i] = { ...db[table][i], ...input, updated_at: now() };
+      const next = { ...db[table][i], ...input, updated_at: now() };
+      closeRequests(table, db[table][i], next);
+      db[table][i] = next;
       return db[table][i];
     });
   }
@@ -272,6 +344,8 @@ async function fakeCloud(seed) {
     if (table === "tasks") remove("task_chats", db.task_chats.filter((c) => gone.has(c.task_id)).map((c) => c.id));
     if (table === "tasks") remove("memories", db.memories.filter((m) => gone.has(m.source_task_id)).map((m) => m.id));
     if (table === "task_chats") remove("messages", db.messages.filter((m) => gone.has(m.chat_id)).map((m) => m.id));
+    if (table === "task_chats") db.chat_inbox = db.chat_inbox.filter((r) => !gone.has(r.chat_id));
+    if (table === "devices") db.chat_inbox = db.chat_inbox.filter((r) => !gone.has(r.device_id));
   }
 
   // The ledger predates trials. Existing collaborations start at migration, new ones on their second sender.
@@ -303,7 +377,10 @@ async function fakeCloud(seed) {
       if (!member(who, org)) throw Object.assign(new Error("You’re not in that team."), { code: "42501", status: 403 });
       return db.org_members.filter((m) => m.org_id === org).map((m) => ({ user_id: m.user_id, display_name: people.get(m.user_id)?.display_name ?? null, github_login: people.get(m.user_id)?.github_login ?? null, role: m.role, joined_at: now() }));
     },
-    device_seen: (who, args) => void write("devices", { install_id: args.install, user_id: who }, new URLSearchParams("on_conflict=install_id"), "resolution=merge-duplicates", who),
+    device_seen: (who, args) => void write("devices", { install_id: args.install, user_id: who }, new URLSearchParams("on_conflict=user_id,install_id"), "resolution=merge-duplicates", who),
+    send_chat_message: sendChatMessage,
+    revoke_chat_message: revokeChatMessage,
+    respond_chat_message: respondChatMessage,
     link_github: (who) => people.get(who)?.github_login ?? null,
     invite_link: (who, { org }) => {
       if (!member(who, org)) throw Object.assign(new Error("You’re not in that team."), { code: "42501", status: 403 });
@@ -385,8 +462,7 @@ async function fakeCloud(seed) {
   };
 
   /** Who a request's from: its token's subject (the app's session), or no one (its key alone). */
-  const whoOf = (req) => {
-    const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1] ?? "";
+  const subject = (token = "") => {
     try {
       return JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString()).sub ?? null;
     } catch {
@@ -423,7 +499,7 @@ async function fakeCloud(seed) {
   }
 
   function answer(req, url, body) {
-    const who = whoOf(req);
+    const who = subject(/^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1]);
     if (url.pathname === "/api/billing" && req.method === "POST" && !url.search) return bill(who, body);
     const prefer = req.headers.prefer ?? "";
     const one = (req.headers.accept ?? "").includes("vnd.pgrst.object");
@@ -431,10 +507,14 @@ async function fakeCloud(seed) {
     if (url.pathname.startsWith("/auth/v1/")) return { status: 200, json: { id: who, aud: "authenticated", role: "authenticated" } };
     if (kind) {
       if (!RPC[name]) throw Object.assign(new Error(`Could not find the function public.${name}`), { code: "PGRST202", status: 404 });
+      if (refusing[`rpc/${name}`]) throw Object.assign(new Error(refusing[`rpc/${name}`]), { code: "P0001", status: 400 });
       return { status: 200, json: RPC[name](who, body ?? {}) ?? null };
     }
     if (!TABLES.includes(name)) throw Object.assign(new Error(`Could not find the table 'public.${name}'`), { code: "PGRST205", status: 404 });
     const reads = req.method === "GET" || req.method === "HEAD";
+    if (name === "chat_inbox" && !reads) throw denied("Use the chat message functions.");
+    if (name === "profiles" && body && Object.hasOwn(body, "teammate_messages") && !["ask", "immediate"].includes(body.teammate_messages))
+      throw Object.assign(new Error("Invalid teammate message setting."), { code: "23514", status: 400 });
     const refusal = refusing[reads ? `GET ${name}.${url.searchParams.get("select")}` : name];
     if (refusal) throw Object.assign(new Error(refusal), { code: "P0001", status: 400 });
     const writesGit = !reads && [body].flat().some((row) => row && Object.hasOwn(row, "git_project_settings"));
@@ -452,6 +532,7 @@ async function fakeCloud(seed) {
       if (name === "memories") rows = rows.filter((row) => row.created_by === who);
       if (req.method === "PATCH") atOnce(name, () => rows.forEach((row) => {
         const updated = name === "memories" ? { ...body, version: row.version + 1, updated_at: now() } : body;
+        closeRequests(name, row, { ...row, ...updated });
         Object.assign(db[name].find((r) => r === row || r.id === row.id) ?? {}, updated);
         Object.assign(row, updated);
       }));
@@ -474,7 +555,11 @@ async function fakeCloud(seed) {
       let reply;
       try {
         if (req.url.length > 16_384) throw Object.assign(new Error("Request-URI Too Large"), { code: "414", status: 414 });
-        reply = answer(req, url, raw ? JSON.parse(raw) : undefined);
+        const run = () => answer(req, url, raw ? JSON.parse(raw) : undefined);
+        reply = realtime && req.method !== "GET" && req.method !== "HEAD" ? realtime.writing(run) : run();
+        // The write and Realtime notification succeeded, but the caller never got the acknowledgement.
+        const lost = refusing[`after ${url.pathname.replace(/^\/rest\/v1\//, "")}`];
+        if (lost) throw Object.assign(new Error(lost), { status: 502 });
       } catch (err) {
         reply = { status: err.status ?? 400, json: { code: err.code ?? "PGRST000", message: err.message, details: null, hint: null } };
       }
@@ -482,7 +567,8 @@ async function fakeCloud(seed) {
       res.end(reply.json === undefined || req.method === "HEAD" ? "" : JSON.stringify(reply.json));
     });
   });
-  server.on("upgrade", (_req, socket) => socket.destroy());
+  const realtime = options.realtime ? require("./realtime").fakeRealtime(server, { db, readable, subject }) : null;
+  if (!realtime) server.on("upgrade", (_req, socket) => socket.destroy());
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const url = `http://127.0.0.1:${server.address().port}`;
 
@@ -498,7 +584,11 @@ async function fakeCloud(seed) {
     fs.writeFileSync(path.join(dir, "getting-started.json"), JSON.stringify({ connections: true, done: true }));
   }
 
-  return { url, db, requests, refusing, signIn, billing, close: () => server.close() };
+  function close() {
+    realtime?.close();
+    server.close();
+  }
+  return { url, db, requests, refusing, signIn, billing, realtime, close };
 }
 
 module.exports = { fakeCloud };

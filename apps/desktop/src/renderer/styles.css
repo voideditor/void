@@ -1286,7 +1286,7 @@ svg {
   min-width: 0;
 }
 
-/* When space runs out, move the task type, model and permissions together to the next line. */
+/* When space runs out, move the schedule, model and permissions together to the next line. */
 .new-chat .composer-footer {
   flex-wrap: wrap;
 }
@@ -1296,7 +1296,7 @@ svg {
 }
 
 /* Round up to avoid clipping the last letter as the options fold. */
-.new-chat .composer-footer .pill-label {
+.new-chat :is(.composer-footer, .composer-actions) .pill-label {
   width: calc-size(max-content, round(up, size, 1px));
 }
 
@@ -1335,13 +1335,15 @@ svg {
   min-width: max-content;
 }
 
-/* The box's pills, under it and in it (its choices opened out), all one color (faded ones too dim: the user's call, Dec 17). */
+/* The box's pills, under it and in it, all one color. */
 .composer-footer .pill,
+.composer-actions .pill,
 .composer-props .pill {
   color: var(--text);
 }
 
 .composer-footer .pill-chevron,
+.composer-actions .pill-chevron,
 .composer-props .pill-chevron {
   display: none;
 }
@@ -1349,6 +1351,10 @@ svg {
 .composer-actions {
   display: flex;
   align-items: center;
+}
+
+.composer-actions > .pill {
+  margin-right: 2px;
 }
 
 .send {
@@ -1463,6 +1469,22 @@ svg {
   overflow-wrap: anywhere;
   cursor: auto;
   user-select: text;
+}
+
+/* The same initials as on the board, beside the first line. Files and expanded text stay in the second column. */
+.message.with-sender {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+}
+
+.message.with-sender > :not(.message-sender) {
+  grid-column: 2;
+}
+
+.message-sender {
+  align-self: start;
+  user-select: none;
 }
 
 /* Its words, folded past ten lines (MessageText) as Claude's are: fading out into the bubble over their last two lines. */
@@ -1632,8 +1654,42 @@ svg {
   outline-offset: -1px;
 }
 
+/* Pending words use secondary text. Keep initials and actions at full contrast. */
+.pending-request > .message > .message-text {
+  color: var(--muted);
+}
+
+.outgoing-actions {
+  grid-column: 1 / 3;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .steer-remove {
   grid-area: edit;
+}
+
+/* Teammate requests wait after local steers. Each has its own decision, always visible. */
+.chat-request {
+  grid-template-rows: auto auto;
+  row-gap: 8px;
+  border-radius: var(--radius-lg);
+}
+
+.chat-request-actions {
+  grid-area: 2 / 1 / 3 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.chat-request-actions .field-about {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
 }
 
 /*

@@ -5,6 +5,7 @@ import { useRef, type HTMLAttributes, type MouseEvent, type ReactNode, type Ref 
 import type { AgentThread, Review } from "../shared/types";
 import { LineCounts } from "./LineCounts";
 import { RightClickMenu, type MenuEntry } from "./RightClickMenu";
+import { ActivityDot } from "./stateIcons";
 import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
 import { Tip } from "./Tip";
 import { Keys } from "./ui/Keys";
@@ -22,8 +23,9 @@ export interface AgentTab {
   /** Its branch's worktree. */
   key: string;
   label: string;
+  asking?: boolean;
   onPick: () => void;
-  /** None on someone else's task, which is only read. */
+  /** Only the owner can close an agent on a shared task. */
   onClose?: (() => void) | undefined;
   menu?: MenuEntry[] | undefined;
   /** Its branch's lines since it left its base, committed or not (its Changes tab's All): at its end, while there are any. */
@@ -51,7 +53,7 @@ export function reviewerIcon(review: Review | undefined) {
  * Across the chat's header: the chat's tab, for its mode (Main agent, whatever its mode, over a chat of the app's: `manager`);
  * over a task (docs/design.md, A task), its agents' tabs, then + for another (⌘T).
  */
-export function MainTabs({ mode, view, manager = false, menu, lines, read, onChange, onClose, agents = [], onAddAgent }: {
+export function MainTabs({ mode, view, manager = false, asking = false, menu, lines, read, onChange, onClose, agents = [], onAddAgent }: {
   mode: MainView;
   /** The chat's own lines (its branch's, AgentTab's), on its tab. */
   lines?: Lines | undefined;
@@ -60,6 +62,7 @@ export function MainTabs({ mode, view, manager = false, menu, lines, read, onCha
   /** The tab shown: the chat's, or an agent's (`agentTabValue`). */
   view: string;
   manager?: boolean;
+  asking?: boolean;
   menu?: MenuEntry[] | undefined;
   onChange: (view: MainView) => void;
   /** Its own tab's × (a task's Main agent's: archive the task, asked first). */
@@ -71,14 +74,14 @@ export function MainTabs({ mode, view, manager = false, menu, lines, read, onCha
   const scrollbar = useTabScrollbar(list);
   useShownTabInView(list, view);
   const tabs: (AgentTab & { value: string })[] = [
-    { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Main agent", onPick: () => onChange(mode), menu, lines, read, ...(onClose && { onClose }) },
+    { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Main agent", asking, onPick: () => onChange(mode), menu, lines, read, ...(onClose && { onClose }) },
     ...agents.map((agent) => ({ ...agent, value: agentTabValue(agent.key) })),
   ];
   return (
     <Tabs.Root className="main-tabs" value={view} activationMode="manual" onValueChange={(value) => tabs.find((t) => t.value === value)?.onPick()}>
       <Tabs.List ref={list} className="main-tab-list" aria-label="The chat, as a spec or a conversation, or its agents" {...scrollbar.events}>
-        {tabs.map(({ key, value, label, onPick, onClose, menu: entries, lines: counts, read: reach }) => {
-          const tab = <TabItem key={key} value={value} label={label} selected={value === view} onPick={onPick} onClose={onClose} lines={counts} onPointerEnter={reach} onFocus={reach} />;
+        {tabs.map(({ key, value, label, asking: pending, onPick, onClose, menu: entries, lines: counts, read: reach }) => {
+          const tab = <TabItem key={key} value={value} label={label} icon={pending && <ActivityDot activity="asking" tab />} selected={value === view} onPick={onPick} onClose={onClose} lines={counts} onPointerEnter={reach} onFocus={reach} />;
           return entries ? <RightClickMenu key={key} entries={entries}>{tab}</RightClickMenu> : tab;
         })}
         {onAddAgent && (

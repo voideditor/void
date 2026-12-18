@@ -92,6 +92,7 @@ async function check(app) {
   const listen = async (key) => {
     const idle = await geometry();
     assert.ok(idle.controls.includes("Model"));
+    assert.ok(!idle.controls.includes("Makes"));
     if (key) await input.press(key);
     else await start.click();
     await stop.waitFor();
@@ -128,6 +129,12 @@ async function check(app) {
     await shot(`${box}-idle`);
     const session = await listen();
     await page.getByPlaceholder("Listening…").waitFor();
+    if (box === "task") {
+      const kind = await page.locator('.new-chat .composer-actions [aria-label="Makes"]').boundingBox();
+      const voice = await stop.boundingBox();
+      assert.equal(voice.x - (kind.x + kind.width), 2);
+      assert.equal(voice.y, kind.y);
+    }
     await shot(`${box}-empty-listening`);
     await say(session, "Unsaved words", "Unsaved words");
     await input.press("Escape");

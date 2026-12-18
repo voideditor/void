@@ -7,13 +7,14 @@ import { defaultChatMode, interrupt, isGoing, replyingThreads, replyStarts, repl
 import { runningSubagents } from "./backgroundChats";
 import { isBackgroundWorktree } from "./backgroundWorktrees";
 import { cloudState, remoteTasks } from "./cloud";
+import { teammateRequests } from "./chatInbox";
 import { projectRepo } from "./cloudSync";
 import { store } from "./data";
 import { archivedFrom, worktreesOf } from "./git";
 import { forgetPullRequests } from "./github";
 import { emit, stateAnswer } from "./ipc";
 import { arrange, inPlaces, serialized } from "./layout";
-import { userMessage } from "./messages";
+import { appMessage } from "./messages";
 import * as recurring from "./recurring";
 import * as repoReviewers from "./repoReviewers";
 import { pendingRequests } from "./requests";
@@ -150,6 +151,7 @@ export function loadState(): Promise<AppState> {
       requests: pendingRequests(),
       cloud: cloudState(),
       remoteTasks: remoteTasks(),
+      teammateRequests: teammateRequests(),
       recurring: inShown(recurrings),
       // Those that ran in the cloud (made before it was off) are kept, but out of the app for now: it shows its own. So are
       // those saved from a task's reviewer agent, from while tasks had those (`when`).
@@ -200,10 +202,10 @@ export function stopChat(threadId: string): void {
  * to, if the reply's ended meanwhile. False for what's sent as any message is (Spec mode, or no reply going). The app's words
  * (`app`) stay the app's (Message.app).
  */
-export async function steered(threadId: string, value: string, files: FileUIPart[], options: { id?: string; app?: true }): Promise<boolean> {
+export async function steered(threadId: string, value: string, files: FileUIPart[], options: Pick<Message, "sender" | "app"> & { id?: string }): Promise<boolean> {
   if (!isGoing(threadId) || ((await store.need(threadId)).mode ?? (await defaultChatMode())) === "spec") return false;
   const steer = steerOf(value, files, options.id);
-  if (!(await addSteer(threadId, options.app ? { ...steer, app: true } : steer, () => isGoing(threadId)))) replyTo(threadId);
+  if (!(await addSteer(threadId, { ...steer, ...options }, () => isGoing(threadId)))) replyTo(threadId);
   stateChanged();
   return true;
 }
@@ -215,7 +217,7 @@ export async function say(threadId: string, text: string): Promise<void> {
     .update(threadId, (thread) => {
       const now = Date.now();
       // The app's words, not the user's (Message.app).
-      const message: Message = { ...userMessage(text, [], now, thread.messages), app: true };
+      const message = appMessage(text, [], now, thread.messages);
       thread.messages.push(message);
       thread.updatedAt = now;
       return message;

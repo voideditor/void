@@ -2,6 +2,7 @@ import type { UIMessage } from "ai";
 import { taskStatus } from "../shared/kanban";
 import { isAside, isHiddenChat, type Team, type Thread, type WorktreeStatus } from "../shared/types";
 import { ok, type Cloud } from "./account";
+import { installId } from "./analytics";
 import { runningSubagents } from "./backgroundChats";
 import { exec } from "./children";
 import { sharingBatches, SharingLimits, trimmed } from "./cloudLimits";
@@ -98,8 +99,13 @@ export function forgetSent(all: boolean): void {
   if (all) for (const kept of [sentTasks, sentChats, sentMessages, goingSince, projectRows, wrong]) kept.clear();
 }
 
+/** A restored copy must not take over a different installation's route. Older chats can lack either field. */
+export function hostedHere(s: Session, thread: Thread): boolean {
+  return (!thread.creator || thread.creator.id === s.me.id) && (!thread.deviceId || thread.deviceId === installId());
+}
+
 /** This computer's shared tasks, grouped as its Kanban groups them (Kanban.tsx's kanbanTasks), in projects on GitHub. */
-async function sharedTasks(threads: Thread[]) {
+export async function sharedTasks(threads: Thread[]) {
   const [{ branches }, projects] = await Promise.all([store.layout(), gitHubProjects()]);
   return projects.flatMap(({ project, repo }) => {
     // A side chat is no task's, nor any of its chats (docs/design.md, A side chat); nor is a PR review's, or a reviewer agent's from before.
@@ -235,9 +241,10 @@ async function upload(s: Session, deps: Deps): Promise<void> {
   const ask = !lastSharing || [...lastSharing].some((id) => !sharing.has(id));
   lastSharing = !ask || (await takeDown(s, sharing)) ? sharing : null;
   // Paused tasks must stay in sharing above. Otherwise takeDown would delete their shared history.
-  const pending = threads.filter((t) => t.pendingTeamSends?.length && (!t.creator || t.creator.id === s.me.id));
+  const pending = threads.filter((t) => t.pendingTeamSends?.length && hostedHere(s, t));
   for (const { id } of s.teams) {
-    const own = tasks.filter(({ root }) => (root.teamId ?? active) === id && (!root.creator || root.creator.id === s.me.id));
+    const own = tasks.filter(({ root }) => (root.teamId ?? active) === id && hostedHere(s, root))
+      .map((task) => ({ ...task, agents: task.agents.filter((agent) => hostedHere(s, agent) && (!agent.teamId || agent.teamId === id)) }));
     const sends = pending.filter((t) => t.teamId === id);
     if ((!own.length && !sends.length) || limits.paused(s.me.id, id)) continue;
     await tried(s.me.id, id, "couldn't check team sync:", shareTeam(s, own, sends, { team: id, deps: snapshot, replying }));
@@ -295,9 +302,16 @@ async function takeDown({ client, me, device }: Session, sharing: Set<string>): 
   return all;
 }
 
+async function bindLegacyTask(root: Thread, team: string) {
+  if (!root.teamId || !root.deviceId) await store.update(root.id, (t) => {
+    t.teamId ??= team;
+    t.deviceId ??= installId();
+  });
+}
+
 async function sendTask(s: Session, { root, agents, project, repo }: LocalTask, upload: Upload): Promise<void> {
   const { deps, replying, team, plan } = upload;
-  if (!root.teamId) await store.update(root.id, (t) => void (t.teamId = team));
+  await bindLegacyTask(root, team);
   const status = root.worktreePath === null ? undefined : (await statusOf(deps, project.id))[root.worktreePath];
   const chats = [root, ...agents];
   const progress = taskStatus(chats, { replying, requests: pendingRequests(), subagents: runningSubagents(), merge: status?.merge ?? "none" });
@@ -325,7 +339,9 @@ async function sendTask(s: Session, { root, agents, project, repo }: LocalTask, 
 }
 
 async function sendChats(client: Cloud, chats: Thread[], root: Thread, { deps, replying, plan }: Upload) {
-  const chatRows = chats.map((chat, i) => ({ id: chat.id, task_id: root.id, kind: i === 0 ? ("manager" as const) : ("agent" as const), ordinal: i, title: chat.title, branch: branch(chat) }));
+  const chatRows = chats.map((chat, i) => ({
+    id: chat.id, task_id: root.id, conversation_id: chat.conversationId ?? null, kind: i === 0 ? ("manager" as const) : ("agent" as const), ordinal: i, title: chat.title, branch: branch(chat),
+  }));
   const keptChats = await keptOf(sentChats, root.id, (from, to) => client.from("task_chats").select("id").eq("task_id", root.id).order("id").range(from, to));
   // The batch that reaches the limit can contain messages on both sides of it. Only add
   // the admitted human rows, never their subsequent replies or deletes inferred from a partial list.
@@ -365,7 +381,10 @@ async function sendRank({ client }: Session, { id, rank }: Thread): Promise<void
 }
 
 function messageRows(chat: Thread, deps: Deps, replying: ReadonlySet<string>) {
-  const rows = chat.messages.map((m, seq) => ({ id: m.id, chat_id: chat.id, seq, role: m.role === "user" && (m.app || m.summary) ? "app" : m.role, parts: trimmed(m.parts ?? [{ type: "text", text: m.text }]), done: true, created_at: iso(m.createdAt) }));
+  const rows = chat.messages.map((m, seq) => ({
+    id: m.id, chat_id: chat.id, seq, role: m.role === "user" && (m.app || m.summary) ? "app" : m.role, parts: trimmed(m.parts ?? [{ type: "text", text: m.text }]), done: true, created_at: iso(m.createdAt),
+    sender_id: m.sender?.id ?? null, inbox_id: m.inboxId ?? null, is_app: !!m.app,
+  }));
   const going = replying.has(chat.id) ? deps.liveReply(chat.id) : null;
   if (!going || rows.some((r) => r.id === going.id)) {
     goingSince.delete(chat.id);
@@ -374,5 +393,5 @@ function messageRows(chat: Thread, deps: Deps, replying: ReadonlySet<string>) {
   const since = goingSince.get(chat.id);
   const at = since?.id === going.id ? since.at : Date.now();
   goingSince.set(chat.id, { id: going.id, at });
-  return [...rows, { id: going.id, chat_id: chat.id, seq: rows.length, role: "assistant", parts: trimmed(going.parts), done: false, created_at: iso(at) }];
+  return [...rows, { id: going.id, chat_id: chat.id, seq: rows.length, role: "assistant", parts: trimmed(going.parts), done: false, created_at: iso(at), sender_id: null, inbox_id: null, is_app: false }];
 }

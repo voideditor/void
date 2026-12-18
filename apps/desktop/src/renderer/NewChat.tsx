@@ -149,7 +149,7 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
   };
 }
 
-/** The task type stays available beside the model. More options shows the optional title and priority. */
+/** The task type stays inside the box beside dictation and Send. More options shows the optional title and priority. */
 export function NewChat({ shell: { state, view, justMeFor }, box: { target, send, files }, actions }: { shell: Shell; box: Box; actions: ShellActions }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -221,10 +221,10 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
           head={box.shown && <input className="composer-title" aria-label="Name" value={box.fields.title} placeholder="Name" onChange={(e) => box.change({ title: e.target.value })} />}
           props={box.shown && <TaskOptions priority={box.fields.priority} onPriority={(priority) => box.change({ priority })} me={state.cloud.me?.name} justMe={justMe.pill} />}
           beside={!box.shown && justMe.pill}
+          kindPicker={<KindPicker kind={making} onChange={(kind) => box.change({ kind })} />}
           trailing={
             <div className="composer-settings">
               {making === "recurring" && <SchedulePill schedule={schedule} onChange={setSchedule} />}
-              <KindPicker kind={making} onChange={(kind) => box.change({ kind })} />
               <ModelPicker onChange={setDefaultModel} onOpenSettings={actions.openApiKeys} />
               <PermissionPicker />
             </div>

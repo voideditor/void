@@ -21,6 +21,7 @@ import { NewChat } from "./NewChat";
 import { PopupBoundary } from "./popups";
 import { answer, changeSettings, editThread, renameProject, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus } from "./queries";
 import { RemoteTaskPage } from "./RemoteTask";
+import { ChatRequests } from "./ChatRequests";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
 import { InviteDialog } from "./InviteDialog";
 import { ProjectSettingsPage, SettingsModal } from "./SettingsModal";
@@ -179,7 +180,7 @@ function Crumb({ shell: { back, allBoard, setView, showBoard } }: { shell: Shell
 
 function RemotePage({ shell, taskId }: PageProps & { taskId: string }) {
   const remote = shell.state.remoteTasks.find((t) => t.id === taskId);
-  if (remote) return <RemoteTaskPage task={remote} crumb={<Crumb shell={shell} />} />;
+  if (remote) return <RemoteTaskPage task={remote} viewer={shell.state.cloud.me?.id} crumb={<Crumb shell={shell} />} />;
   return (
     <div className="remote-task">
       <EmptyState>No longer shared</EmptyState>
@@ -327,6 +328,7 @@ function TaskTabs({ shell, actions }: PageProps) {
   return (
     <MainTabs
       manager={!foreign}
+      asking={shell.state.teammateRequests.some((request) => request.chatId === chat?.id)}
       mode={tab}
       view={shownAgent ? agentTabValue(shownAgent.key) : tab}
       // A task's page (its agents' + there): its slot from the first frame, its worktree made or not yet.
@@ -346,6 +348,8 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
     const mine = state.requests.filter((r) => r.threadId === thread?.id);
     return mine.length > 0 ? mine : noRequests;
   }, [state.requests, thread?.id]);
+  const incoming = state.teammateRequests.filter((r) => r.chatId === thread?.id);
+  const shared = shell.taskRoot?.visibility === "shared" && !!state.cloud.me;
   return (
     <KeptChats {...kept}>
       {(id) => {
@@ -358,6 +362,7 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
                 thread={chat}
                 mode={chat.mode ?? aiSettings?.mode ?? "legacy"}
                 requests={shown ? requests : noRequests}
+                pendingMessages={shown && (shared || incoming.length > 0) && <ChatRequests chat={chat} requests={incoming} shell={shell} />}
                 work={state.work[chat.id] ?? noWork}
                 onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { kind: "work", chat: chat.id, id }))}
                 onOpenRunning={() => actions.openBesideChat(chat.id, (p) => openRunning(p, null))}

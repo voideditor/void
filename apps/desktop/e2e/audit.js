@@ -320,7 +320,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   const desc = page.locator(".kanban .composer textarea");
   const toggle = page.locator(".kanban .composer-options > .composer-more");
   const props = page.locator(".kanban .composer-props");
-  const makePicker = page.locator('.kanban .composer-footer [aria-label="Makes"]');
+  const makePicker = page.locator('.kanban .composer-box .composer-actions > [aria-label="Makes"]');
   const optionsState = async () => ({
     label: await toggle.getAttribute("aria-label"),
     expanded: await toggle.getAttribute("aria-expanded"),
@@ -373,12 +373,12 @@ const byId = (id) => saved().find((t) => t.id === id);
   });
   await page.keyboard.press("Escape");
   await page.locator(".select-menu").waitFor({ state: "detached" });
-  const byModel = await makePicker.evaluate((picker) => {
+  const byAction = await makePicker.evaluate((picker) => {
     const makes = picker.getBoundingClientRect();
-    const model = picker.parentElement.querySelector('[aria-label="Model"]').getBoundingClientRect();
-    return { gap: Math.round(model.left - makes.right), level: Math.round(makes.top - model.top) };
+    const next = picker.parentElement.querySelector(".dictation, .send").getBoundingClientRect();
+    return { gap: next.left - makes.right, level: makes.top + makes.height / 2 - (next.top + next.height / 2) };
   });
-  check(byModel.gap >= 0 && byModel.gap <= 10 && Math.abs(byModel.level) <= 2, "46. Session is immediately left of the model picker", byModel);
+  check(byAction.gap === 2 && Math.abs(byAction.level) <= 0.5, "46. Session sits 2px left of dictation or Send, centered with it inside the box", byAction);
   // Opened out, the description is the box's whole width, as the title is: its scrollbar at the box's right.
   const wide = await page.evaluate(() => {
     const r = (q) => document.querySelector(q).getBoundingClientRect();

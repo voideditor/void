@@ -1027,13 +1027,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   of two to six words. In the board row and task header, the first line and the new title crossfade in the same spot over
   250ms. Background runs, bot runs and closed chats use the same transition. Reduced motion and switching tasks show the title
   immediately.
-  Under the box, from its left: its arrows, the Worktree picker, the Project picker where there is one. At its right, the
-  task type (Makes), then the model picker, then permissions. These controls move together to the next line if space runs out.
+  Inside the box, the task type (Makes) sits immediately left of the dictation button, or of Send when dictation
+  is unavailable. It stays there when the box opens out. Below the box, its arrows and the Worktree and Project
+  pickers sit on the left. The model and permissions stay together on the right and wrap if space runs out.
   Session (`Play`) is the default. The other choices are Review bot (`BotIcon`) and Repeats (`RotateCw`).
   The menu shows ↩ by the selection and ⌘↩ by Review bot when another kind is selected.
   The respective tooltips read "Adds to In progress", "Reviews new PRs" and "Runs on a schedule".
   A review bot uses the title or first line as its name and the description as its instructions.
-  Repeats shows its schedule just before the task type, initially every day at
+  Repeats shows its schedule below the box before the model picker, initially every day at
   the current time. Both run on this computer.
   Just me is available from the board's ⋯ or by right-clicking the board. While enabled, its pill (`User`, "Just me", × to turn it off) sits by Send,
   on the priority row when the box is open. Sending folds the box and resets the title, priority and task type: a session's at once (its page shows at once); a review bot's or a recurring one's once it's made and its page shows, the box keeping what's typed till then (no frame of the board with its box emptied).
@@ -1399,12 +1400,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   sign in). Why one couldn't be connected is said once, in its popup ("Couldn’t connect Codex"); signed out, a reply's
   popup says to sign in again there, "Settings › Providers" a link to the agent's Sign in (Lit). Claude Code and Codex
   come with the app (its chip's of each, in its resources), nothing to install: the Agent SDK's Claude Code and OpenAI's
-  Codex CLI (npm's `@openai/codex`), each always the one run (`bundledClaude`, `bundledCodex`), whatever else is installed. Every choice in Toggles is a dropdown (On or off). It has, after Permissions (Ask or
+  Codex CLI (npm's `@openai/codex`), each always the one run (`bundledClaude`, `bundledCodex`), whatever else is installed. Every choice in Toggles is a dropdown. It has, after Permissions (Ask or
   Full access, the latest a new task starts with, as the task box's picker is: A chat's settings), the view each kind of new chat starts in, picked as a chat's is
   (`ModeChoice`, by name alone: Chat view or Spec view): Main agent default (Spec view at first; where the one mode new chats
   all started in was saved, as that was) and Agent default (Chat view at first); a chat's own (`ModeSwitch`) changes it
-  after. Then Interrupt review bots, Cancel (at first) or Don’t cancel, its info icon’s tooltip "Cancel when a newer commit
-  lands" (review bots). Then While agents are running, Caffeinate (at first) or Don’t caffeinate: caffeinating, the
+  after. Then Teammate messages, Ask by default or Accept. One choice applies to the signed-in account across all
+  teams and devices. Its tooltip asks “Should we ask to receive messages from teammates?”
+  Then Interrupt review bots, Cancel (at first) or Don’t cancel. Its tooltip asks “Should we cancel old review bots?”
+  Then While agents are running, Caffeinate (at first) or Don’t caffeinate: caffeinating, the
   computer doesn't sleep on its own while an agent's at work (its reply going and not waiting on the user, or a background
   agent of its), as `caffeinate` keeps a Mac awake; its screen still sleeps (`main/caffeinate.ts`). Then Theme, Search
   engine, and Analytics, Share (at first) or Don’t share. Toggles ends with Version: the app's, and Check for
@@ -1426,6 +1429,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   background and shows the full seat count beside the team’s monthly total, e.g. “3 seats” and “$40/mo”.
   Upgrade to Team opens Stripe Checkout in the owner’s browser. For other members, View team
   opens Settings › Team and highlights the owner. It sends no message or request.
+- **Message authors** appear beside the text in Chat and Spec views, including followups and queued messages.
+  The same initials circle as on the board (`Avatar` in `.message-sender`) shows the full name on hover.
+  On the session’s computer, a teammate’s message has no Edit or Remove action. Someone reading the shared
+  session on another computer sees all known senders, including the session owner. App messages use V for Void.
 - **A chat's messages** (chat mode, the default for new chats): what a task was asked is its first message, a message as any
   other (`.message`: a bubble, every line, as typed; past ten lines, folded there as Claude's are, fading out into the
   bubble over its last two lines, See more under them, a ghost button, opening it all, See less folding it again, measured
@@ -1572,9 +1579,24 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   New team's back, as on Escape (Settings staying open) or a click away; a click away with a name typed leaves it as it
   is. Void's servers out of reach (no teams read): a line, `.empty`, Teams
   aren’t available right now.
-- **Someone else's task**: what its row on the Kanban opens, only to read: its title bar (its project › its title), then a bar
-  with Main agent and its agents' tabs (no ×,
-  no +), its spec as Spec view has it (A spec's messages), or an agent's chat; no input box and no column beside it.
+- **A teammate’s session** opens from the board or sidebar with the project and title above Main agent and the
+  numbered agent tabs. There’s no ×, + or side column. The spec and chat history are read-only. If the session
+  has a computer on record, the input box sends text to the selected chat (up to 16,000 characters, no attachments
+  or commands). Only the owner can answer questions or approve tools. Your own sessions on another computer
+  have no input box. Drafts stay with their sender and chat in the current window. A failed send restores the text.
+  The sender sees Pending, Accepted, Declined or Delivered below each outgoing message until it appears in the
+  shared history. Delivered includes messages queued while the agent is working. Revoke on a pending request
+  returns the text to the top of the sender’s current draft in that chat. The sender can change it there and
+  send again. Revoke sits flush with the right edge of the bubble and is the sender’s only action while
+  the request is pending. Copy appears on hover once the request is resolved.
+- **Chat requests** wait at the end of their chat on the session’s computer, after any messages the owner queued.
+  With Ask, each request has muted text, the sender’s initials and its own Copy, Accept and Decline controls.
+  An orange dot marks the task on the board and in the sidebar, the chat tab and the request itself. Arrivals
+  leave keyboard focus and drafts alone. The Chat requests shortcut near Settings (`MessagesSquare`, count at
+  the right) cycles through chats with pending requests across teams. A notification opens its specific request.
+  Accept starts a turn or steers the running agent. Decline leaves the text and initials visible to the team
+  with a Declined label above any remaining requests. It clears that request’s dot and keeps the message out
+  of the agent’s history. Leaving the chat keeps the request pending. Setting Teammate messages to Accept skips review for new messages.
 - **The team's work, to an agent**: signed in to a team, a chat's agent reads its shared tasks' chats with the user's own
   (`main/teamChats.ts`, `agent/history.ts`): the chats, by who, team, project, branch, status, kind, title, or since and
   until when (`list_chats`), what was said and run in them (`search_chats`), and a chat's messages with its tool calls,

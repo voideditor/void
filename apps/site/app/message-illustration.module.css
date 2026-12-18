@@ -1,0 +1,191 @@
+.visual {
+  container-type: inline-size;
+}
+
+.pane {
+  --pane-line: #2b2926;
+  --pane-text: #efede9;
+  --pane-muted: #a19b93;
+  width: min(400px, calc(100% - 32px));
+  margin-block: clamp(24px, 7cqw, 36px);
+  overflow: hidden;
+  border: 1px solid var(--pane-line);
+  border-radius: 10px;
+  background: #191817;
+  color: var(--pane-text);
+  box-shadow: 0 18px 44px rgb(0 0 0 / 0.4);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.header,
+.header > span,
+.composer,
+.bubble,
+.actions,
+.request {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.header {
+  height: 42px;
+  padding-inline: 16px;
+  border-bottom: 1px solid var(--pane-line);
+  font-size: 13px;
+}
+
+.header > span {
+  margin-left: auto;
+  color: var(--pane-muted);
+}
+
+.chat {
+  display: grid;
+  gap: 16px;
+  padding: clamp(12px, 4cqw, 24px);
+  text-wrap: balance;
+}
+
+.bubble {
+  justify-self: end;
+  max-width: 92%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #2a2826;
+}
+
+/* The request and the answer share the same space, keeping the composer still through the click. */
+.incoming {
+  display: grid;
+  gap: 10px;
+  transition: opacity 300ms ease, translate 350ms ease-out;
+}
+
+.visual[data-phase="idle"] .incoming {
+  opacity: 0;
+  translate: 0 10px;
+  transition: none;
+}
+
+.incoming .bubble {
+  color: var(--pane-muted);
+  transition: color 220ms ease;
+}
+
+.incoming[data-accepted] .bubble {
+  color: var(--pane-text);
+}
+
+.actions,
+.reply {
+  grid-area: 2 / 1;
+  align-self: start;
+  transition: opacity 220ms ease;
+}
+
+.actions {
+  justify-self: end;
+  width: min(284px, 100%);
+  font-size: 12px;
+  color: var(--pane-muted);
+}
+
+.incoming[data-accepted] .actions,
+.visual:not([data-phase="reply"]) .reply {
+  opacity: 0;
+}
+
+.request {
+  margin-right: auto;
+}
+
+.request::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f59a3c;
+}
+
+.decline,
+.accept {
+  padding: 2px 9px;
+  border-radius: 6px;
+}
+
+.decline {
+  color: var(--pane-text);
+  box-shadow: inset 0 0 0 1px #363330;
+}
+
+.accept {
+  position: relative;
+  background: var(--pane-text);
+  color: #191817;
+  transition: scale 110ms ease, background 110ms ease;
+}
+
+.visual[data-phase="click"] .accept {
+  scale: 0.94;
+  background: #c7c4c0;
+}
+
+.target {
+  position: absolute;
+  left: 64%;
+  top: 65%;
+}
+
+.composer {
+  justify-content: space-between;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid #363330;
+  border-radius: 12px;
+  background: #211f1d;
+  color: var(--pane-muted);
+}
+
+.composer svg {
+  width: 20px;
+  height: 20px;
+  padding: 2px;
+  border: 1.5px solid;
+  border-radius: 50%;
+}
+
+@container (max-width: 390px) {
+  .pane {
+    font-size: 13px;
+    line-height: 20px;
+  }
+
+  .actions,
+  .request {
+    gap: 5px;
+  }
+
+  .decline,
+  .accept {
+    padding-inline: 6px;
+  }
+}
+
+@container (max-width: 300px) {
+  .actions > svg {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .visual,
+  .incoming,
+  .incoming .bubble,
+  .actions,
+  .reply,
+  .accept {
+    transition: none;
+  }
+}

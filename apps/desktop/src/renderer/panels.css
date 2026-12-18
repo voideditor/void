@@ -649,6 +649,14 @@
   margin-left: auto;
 }
 
+/*
+ * A bot's Runs, no longer than they need be (the user's call, Dec 18: "when u get to runs its a bit too long"): 560 at most,
+ * from where its Instructions' words start (its column's left), so switching its tabs moves nothing sideways.
+ */
+.bot-page .running-page > .messages-inner > .running-part {
+  max-width: 560px;
+}
+
 /* Which commit (a review's), at its right before when, lined up row to row, as a commit list's ids are. */
 .running-row > .running-meta {
   flex: none;

@@ -1258,7 +1258,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Passed or Failed", the user's call, Dec 18), then what it found, where it gave one (a pass's nothing: "just say Passed"),
   as any detail (`--muted`); and at its right which commit, "Commit: " and its short id (no subject: "leave out the commit
   description"), then when, in a column of its own (52 wide, its words at its right), so every row's commit ends where
-  the next one's does. Status systems agree on this (Carbon's status indicators, Dynatrace's, SAP Fiori's status labels,
+  the next one's does; its groups 560 wide at most, from where its Instructions' words start, so switching tabs moves
+  nothing sideways (the user's call, Dec 18: "when u get to runs its a bit too long"). Status systems agree on this (Carbon's status indicators, Dynatrace's, SAP Fiori's status labels,
   NN/g on indicators): a status is its icon and its words together, the icon leading, its color on the icon alone in a
   list of many (colored words shout), never its color alone; an id, at a row's end, lined up as a commit list's are. No
   button of its own; no robot by them (the page is the bot's: organization says which is the

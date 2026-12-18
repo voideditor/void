@@ -1,4 +1,4 @@
-import { Check, Copy, Lightbulb, Play } from "lucide-react";
+import { Check, Copy, Lightbulb, Sparkles } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useRef, useState, type KeyboardEvent } from "react";
 import type { RepoReviewer } from "../shared/types";
@@ -10,11 +10,13 @@ import { DialogClose } from "./ui/DialogClose";
 import { report, showError } from "./ui/ErrorPopups";
 
 /**
- * A bot's Instructions' suggestions (docs/design.md, A bot; the user's call, Dec 18: "add suggestions ... like Create with
- * session and See examples ... at top row where there is nothing ... in a good looking subtle way"): at its tab bar's right
- * end, where nothing else is, ghost buttons (a toolbar's secondary actions, the least emphasis a button has: Carbon's), each
- * its icon and words in --muted, a background only while pointed at. Create with session: a session in the bot's project,
- * its first message asking its Main agent to write the bot's instructions with you, and to save them to it once you're happy
+ * A bot's Instructions' suggestions (docs/design.md, A bot; the user's calls, Dec 18: "add suggestions ... like Create with
+ * session and See examples ... in a good looking subtle way", then "above where the text starts ... without line between
+ * with icon next to them ... the way grok build would do", then "rounded pills (different from anything elsewhere)"): a row
+ * of suggestions (.suggestion: round pills, a hairline round each, its icon and words in --muted, a background only while
+ * pointed at) right over its instructions' words, in their column, as Grok Build's quick actions are by its box. Create with
+ * session (Sparkles, the app's mark for what an agent does: Running's, a tool call's): a session in the bot's project, its
+ * first message asking its Main agent to write the bot's instructions with you, and to save them to it once you're happy
  * with them (set_reviewer_instructions), as Claude's Create with Claude starts a chat. See examples: instructions to start
  * from, in a dialog, to copy (BotExamples).
  */
@@ -26,11 +28,11 @@ export function BotSuggestions({ bot, shell }: { bot: RepoReviewer; shell: Shell
   };
   return (
     <div className="bot-suggestions">
-      <button type="button" className="button ghost small" onClick={createWithSession}>
-        <Play size={14} />
+      <button type="button" className="suggestion" onClick={createWithSession}>
+        <Sparkles size={14} />
         Create with session
       </button>
-      <button type="button" className="button ghost small" onClick={() => setExamples(true)}>
+      <button type="button" className="suggestion" onClick={() => setExamples(true)}>
         <Lightbulb size={14} />
         See examples
       </button>

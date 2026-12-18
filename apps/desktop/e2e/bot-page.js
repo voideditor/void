@@ -284,7 +284,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.keyboard.press("Enter");
   await page.keyboard.type("Lint it too");
   const saved = await until(() => reviewers().find((r) => r.id === "b-tests")?.instructions === `${TESTS}\nLint it too`, 5000);
-  const afterEdit = { text: await box.inputValue(), focused: await box.evaluate((el) => el === document.activeElement), buttons: await page.locator('.bot-page .bot-instructions button:not([aria-label="Model"])').count() };
+  const afterEdit = { text: await box.inputValue(), focused: await box.evaluate((el) => el === document.activeElement), buttons: await page.locator('.bot-page .bot-instructions > :not(.bot-suggestions) button:not([aria-label="Model"])').count() };
   check(
     !!saved && same(afterEdit, { text: `${TESTS}\nLint it too`, focused: true, buttons: 0 }),
     "typed in at once, nothing to click: saved as it's typed (after a rest), as typed, the box keeping the focus; no Save button",
@@ -585,27 +585,48 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     { viaBack, viaClose, viaName, viaNext, allCrumbs, viaAll, forward, viaAllCrumb },
   );
 
-  // ---- its Instructions' suggestions (the user's call, Dec 18: "Create with session and See examples ... at top row where
-  // there is nothing ... in a good looking subtle way"): at its tab bar's right end, ghost buttons (no border or fill,
-  // --muted, its icon and words), 2 from the bar's top and end as a tab's highlight is; on Runs, none.
+  // ---- its Instructions' suggestions (the user's calls, Dec 18: "Create with session and See examples ... in a good looking
+  // subtle way", then "above where the text starts ... without line between with icon next to them ... the way grok build
+  // would do ... ai symbol instead of play button", then "rounded pills (different from anything elsewhere)"): right over
+  // its words, in their column, round pills (a hairline round each, no fill, --muted, an icon each: Sparkles, then
+  // Lightbulb), 8 apart, the first one's edge where the words start, 32 under the tab bar and 12 over the words (nearer
+  // them: theirs), no line between; on Runs, none.
   await openBoard();
   await botRow("Tests").click();
   await tab("Instructions").click();
   await page.locator(".bot-page .bot-instructions-box").waitFor();
   const suggestions = await page.evaluate(() => {
     const bar = document.querySelector(".bot-page .main-header").getBoundingClientRect();
-    const probe = document.createElement("span");
-    probe.style.color = "var(--muted)";
-    document.body.append(probe);
-    const muted = getComputedStyle(probe).color;
-    probe.remove();
-    const buttons = [...document.querySelectorAll(".bot-page .bot-suggestions > button")];
+    const box = document.querySelector(".bot-page .bot-instructions-box");
+    const words = box.getBoundingClientRect();
+    const token = (name) => {
+      const probe = document.createElement("span");
+      probe.style.color = `var(${name})`;
+      document.body.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    };
+    const [muted, border] = [token("--muted"), token("--border")];
+    const row = box.parentElement.querySelector(":scope > .bot-suggestions");
+    const pills = [...(row?.querySelectorAll(":scope > button") ?? [])];
+    const [first, second] = pills.map((p) => p.getBoundingClientRect());
+    const lines = [row, box, box.parentElement].flatMap((el) => (el ? [getComputedStyle(el).borderTopWidth, getComputedStyle(el).borderBottomWidth] : ["none"]));
     return {
-      buttons: buttons.map((b) => {
+      pills: pills.map((b) => {
         const s = getComputedStyle(b);
-        return { words: b.textContent, icon: !!b.querySelector("svg"), quiet: s.borderTopColor === "rgba(0, 0, 0, 0)" && s.backgroundColor === "rgba(0, 0, 0, 0)" && s.color === muted, top: Math.round(b.getBoundingClientRect().top - bar.top) };
+        return {
+          words: b.textContent,
+          icon: [...(b.querySelector("svg")?.classList ?? [])].find((c) => c !== "lucide") ?? null,
+          round: s.borderTopLeftRadius === "999px" && s.borderTopColor === border && s.borderTopWidth === "1px" && s.backgroundColor === "rgba(0, 0, 0, 0)" && s.color === muted,
+          tall: Math.round(b.getBoundingClientRect().height),
+        };
       }),
-      end: buttons.length ? Math.round(bar.right - buttons.at(-1).getBoundingClientRect().right) : null,
+      atWords: first ? Math.round(first.left - words.left) : null,
+      apart: second ? Math.round(second.left - first.right) : null,
+      underBar: first ? Math.round(first.top - bar.bottom) : null,
+      overWords: first ? Math.round(words.top - first.bottom) : null,
+      noLine: lines.every((w) => w === "0px"),
     };
   });
   await tab("Runs").click();
@@ -614,8 +635,18 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await tab("Instructions").click();
   await page.locator(".bot-page .bot-instructions-box").waitFor();
   check(
-    same(suggestions, { buttons: [{ words: "Create with session", icon: true, quiet: true, top: 2 }, { words: "See examples", icon: true, quiet: true, top: 2 }], end: 2 }) && suggestionsOnRuns === 0,
-    "on its Instructions, at its tab bar's right end: Create with session and See examples, ghost buttons (no border or fill, --muted, an icon each), 2 from the bar's top and end; none on Runs",
+    same(suggestions, {
+      pills: [
+        { words: "Create with session", icon: "lucide-sparkles", round: true, tall: 28 },
+        { words: "See examples", icon: "lucide-lightbulb", round: true, tall: 28 },
+      ],
+      atWords: 0,
+      apart: 8,
+      underBar: 32,
+      overWords: 12,
+      noLine: true,
+    }) && suggestionsOnRuns === 0,
+    "on its Instructions, right over its words, in their column: Create with session (Sparkles) and See examples (Lightbulb), round pills (a hairline round each, no fill, --muted, 28 tall), 8 apart, the first one's edge where the words start, 32 under the tab bar and 12 over the words, no line between; none on Runs",
     { suggestions, suggestionsOnRuns },
   );
   // See examples: a dialog (Examples), its names at its left, the first picked and the list focused, its instructions at its
@@ -639,22 +670,38 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   }));
   await page.keyboard.press("ArrowDown");
   const examplesNext = await examplesDialog.evaluate((d) => ({ picked: d.querySelector('.bot-example[aria-selected="true"]')?.textContent ?? null, text: d.querySelector(".bot-examples-text")?.textContent ?? null }));
+  // Clicked in (another picked, its words selected from), the dialog keeps the focus: its presses reach the instructions'
+  // press-anywhere-to-type through React's portal, which lets them be (the instructions never take the focus meanwhile).
+  await page.evaluate(() => {
+    window.__instructionsFocused = false;
+    document.querySelector(".bot-page .bot-instructions-box").addEventListener("focus", () => (window.__instructionsFocused = true));
+  });
+  await examplesDialog.locator(".bot-example", { hasText: "Security" }).click();
+  await examplesDialog.locator(".bot-examples-text").click();
+  const examplesClicked = await page.evaluate(() => ({ picked: document.querySelector('.bot-examples .bot-example[aria-selected="true"]')?.textContent ?? null, instructionsFocused: window.__instructionsFocused }));
+  await examplesDialog.locator(".bot-example", { hasText: "Code quality" }).click();
   await examplesDialog.locator(".alert-buttons button", { hasText: "Copy" }).click();
   const copiedSays = await until(async () => ((await examplesDialog.locator(".alert-buttons button").textContent()) === "Copied" ? "Copied" : null), 3000);
   const copied = await page.evaluate(() => window.__copied);
   await page.keyboard.press("Escape");
   await examplesDialog.waitFor({ state: "detached" });
-  const pasteReady = await page.evaluate(() => {
-    const box = document.querySelector(".bot-page .bot-instructions-box");
-    return box === document.activeElement && box.selectionStart === box.value.length;
-  });
+  // The dialog gone, the focus is put back a moment after (Radix's, as it closes: a tick later), so it's waited on.
+  const pasteReady = await until(
+    () =>
+      page.evaluate(() => {
+        const box = document.querySelector(".bot-page .bot-instructions-box");
+        return box === document.activeElement && box.selectionStart === box.value.length;
+      }),
+    2000,
+  );
   await sleep(700);
   const untouched = reviewers().find((r) => r.name === "Tests")?.instructions === instructionsBefore;
   check(
     examplesOpened.title === "Examples" && examplesOpened.names.length === 8 && examplesOpened.picked === "Tests" && /^Check that every change comes with tests/.test(examplesOpened.text ?? "") &&
-      same(examplesOpened.buttons, [["Copy", true]]) && examplesOpened.focused && examplesNext.picked === "Code quality" && copiedSays === "Copied" && same(copied, [examplesNext.text]) && pasteReady && untouched,
-    "See examples: a dialog (Examples), its 8 names at its left, the first picked, the list focused, its instructions at its right; Down picks the next; Copy puts it on the clipboard (Copied), the bot's instructions untouched; closed, they have the focus at their end, ready to paste",
-    { examplesOpened, examplesNext, copiedSays, copied, pasteReady, untouched },
+      same(examplesOpened.buttons, [["Copy", true]]) && examplesOpened.focused && examplesNext.picked === "Code quality" && same(examplesClicked, { picked: "Security", instructionsFocused: false }) &&
+      copiedSays === "Copied" && same(copied, [examplesNext.text]) && !!pasteReady && untouched,
+    "See examples: a dialog (Examples), its 8 names at its left, the first picked, the list focused, its instructions at its right; Down picks the next; clicked, one's picked, the dialog keeping the focus; Copy puts it on the clipboard (Copied), the bot's instructions untouched; closed, they have the focus at their end, ready to paste",
+    { pasteReady, untouched, copiedSays, examplesClicked, examplesNext: examplesNext.picked, examplesOpened: { ...examplesOpened, text: examplesOpened.text?.slice(0, 40) }, copied: copied.map((c) => c.slice(0, 40)) },
   );
   // Create with session: a session in its project, opened, its first message asking its Main agent to write them with you (its
   // name, its instructions now, set_reviewer_instructions); the agent's call saves them to the bot.

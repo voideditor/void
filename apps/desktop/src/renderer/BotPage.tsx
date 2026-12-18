@@ -66,8 +66,6 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
         <Panel id="bot" minSize="360px" className="main-pane bot-main">
           <header className="bar main-header">
             <BotTabs tab={view.tab} onPick={(tab) => shell.setView(botPage(bot, tab))} />
-            {/* On its Instructions, at the bar's right where nothing else is: Create with session, See examples. */}
-            {view.tab === "instructions" && <BotSuggestions bot={bot} shell={shell} />}
           </header>
           {/* Each tab kept as it was left while the other's shown: its runs folded, where each is scrolled, its instructions being changed. */}
           <Kept
@@ -77,7 +75,7 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
               tab === "runs" ? (
                 <Runs runs={runs} bots={state.repoReviewers} picked={picked?.run.id} onPick={setOpen} />
               ) : (
-                <Instructions key={bot.id} bot={bot} onOpenSettings={() => shell.settingsAt({ to: "add-provider" })} />
+                <Instructions key={bot.id} bot={bot} shell={shell} onOpenSettings={() => shell.settingsAt({ to: "add-provider" })} />
               )
             }
           />
@@ -109,12 +107,12 @@ const PLACEHOLDER = "Check each PR for…";
 const SAVE_AFTER = 500;
 
 /**
- * What it checks (docs/design.md, A bot): its instructions, a box filling its page, typed in at once (nothing to click to
- * edit), saved as they're typed (a rest, or the box left, or the page); under it its model (BotModel; the user's calls, Dec 18:
- * "at the bottom near the description only on the instructions page", then "one row right above 'runs when session
- * finishes'"), then what it does.
+ * What it checks (docs/design.md, A bot): over its words, its suggestions (BotSuggestions); its instructions, a box filling
+ * its page, typed in at once (nothing to click to edit), saved as they're typed (a rest, or the box left, or the page);
+ * under it its model (BotModel; the user's calls, Dec 18: "at the bottom near the description only on the instructions
+ * page", then "one row right above 'runs when session finishes'"), then what it does.
  */
-function Instructions({ bot, onOpenSettings }: { bot: RepoReviewer; onOpenSettings: () => void }) {
+function Instructions({ bot, shell, onOpenSettings }: { bot: RepoReviewer; shell: Shell; onOpenSettings: () => void }) {
   // What's typed, as typed, while it's typed in (what's saved is trimmed: a line just begun would go as it saves, the user's
   // call, Dec 17: "truncates newlines if u stop typing"); left, the bot's own again, so a change made elsewhere shows.
   const [typed, setTyped] = useState<string | null>(null);
@@ -146,14 +144,16 @@ function Instructions({ bot, onOpenSettings }: { bot: RepoReviewer; onOpenSettin
   // should focus"): typing in it, at its end, as a page's editor does (Linear's description, Notes).
   const typeAtEnd = (e: MouseEvent<HTMLDivElement>) => {
     const field = box.current;
-    // Its model's picker (a button) takes its own press.
-    if (!field || e.target === field || (e.target instanceof Element && e.target.closest("button"))) return;
+    // Its suggestions and its model's picker (buttons) take their own press; so does a dialog or menu opened from one,
+    // whose presses come here too (React's, through its portal) though it's drawn elsewhere.
+    if (!field || e.target === field || !(e.target instanceof Element) || !e.currentTarget.contains(e.target) || e.target.closest("button")) return;
     e.preventDefault();
     field.focus();
     field.setSelectionRange(field.value.length, field.value.length);
   };
   return (
     <div className="bot-instructions" onMouseDown={typeAtEnd}>
+      <BotSuggestions bot={bot} shell={shell} />
       <textarea ref={box} className="bot-instructions-box" aria-label="Instructions" placeholder={PLACEHOLDER} value={typed ?? asTyped(bot.instructions)} spellCheck={false} onChange={(e) => change(e.target.value)} onBlur={leave} />
       <div className="bot-instructions-foot">
         <BotModel bot={bot} onOpenSettings={onOpenSettings} />

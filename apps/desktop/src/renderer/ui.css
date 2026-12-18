@@ -43,7 +43,8 @@
 .file-tab:is(:hover, [data-state="open"]),
 .pr-list-item:hover,
 .schedule-option:hover,
-.schedule-day:hover {
+.schedule-day:hover,
+.suggestion:hover {
   background: var(--hover);
 }
 
@@ -185,6 +186,25 @@
 .pr-suggestion:hover:not(:disabled),
 .update-button:hover:not(:disabled) {
   background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
+}
+
+/*
+ * Suggestions: what you could do next, offered right by what it's for (a bot's instructions: BotSuggestions), as Grok
+ * Build's quick actions are by its box: a round pill, as nothing else here is, 28 tall, its icon (14) then its words, 6
+ * apart, in --muted, 12 in from its ends (10 at its icon's: an icon's edge sits heavier than a word's), a hairline round it
+ * (--border), no fill; pointed at, --hover behind it, its words as they were.
+ */
+.suggestion {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: var(--control-md);
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  color: var(--muted);
+  white-space: nowrap;
 }
 
 /* Icon buttons: 28 square (small: 24), the icon in --muted; pointed at, --hover; pressed or its menu open, --selected. */

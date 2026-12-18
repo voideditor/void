@@ -790,8 +790,8 @@
 /*
  * What it checks (Instructions), as Linear's issue description is (the user's call, Dec 17: "just editor with plaintext
  * editing no bg ... with margin"): its words on the page itself, no box, no background, no outline, typed in at once,
- * filling its tab in a column 720 wide at most in its middle, 32 under the tab bar and 24 in from its sides at least,
- * --text-lg on --leading-lg as a page's words are; under it, what it does.
+ * filling its tab in a column 720 wide at most in its middle, its suggestions over them, 32 under the tab bar, and 24 in
+ * from its sides at least, --text-lg on --leading-lg as a page's words are; under it, what it does.
  */
 .bot-instructions {
   display: flex;
@@ -800,10 +800,15 @@
   gap: 12px;
   min-height: 0;
   padding: 32px 24px 16px;
-  /* Pressed anywhere in it, its words typed in, at their end (BotPage): the text cursor over all of it. */
+  /* Pressed anywhere in it, its words typed in, at their end (BotPage): the text cursor over all of it, its buttons aside. */
   cursor: text;
 }
 
+.bot-instructions button {
+  cursor: default;
+}
+
+.bot-suggestions,
 .bot-instructions-box,
 .bot-instructions-foot {
   width: 100%;
@@ -847,24 +852,16 @@
 }
 
 /*
- * A bot's Instructions' suggestions (BotSuggestions): at its tab bar's right end, where nothing else is, ghost buttons
- * (.button.ghost: no border or fill, --muted, a background only while pointed at), 2 apart, as far in from the bar's end as
- * its tabs are from its start.
+ * Its suggestions (BotSuggestions), right over its words, in their column (the user's calls, Dec 18: "immediately above
+ * where the text starts ... without line between with icon next to them ... the way grok build would do", then "rounded
+ * pills (different from anything elsewhere)"), as Grok Build's quick actions are by its box: round pills (.suggestion), 8
+ * apart, the first one's edge where the words start, 32 under the tab bar (where the words started before) and 12 over the
+ * words, so they read as the words' own: nearer them than anything else (space groups them; no line between).
  */
 .bot-suggestions {
   display: flex;
-  align-self: stretch;
-  align-items: stretch;
-  gap: 2px;
-  margin-left: auto;
-  margin-right: -4px;
-  padding: 2px 0;
-  -webkit-app-region: no-drag;
-}
-
-/* 2 from the bar's top, bottom and end, as a tab's highlight is (SMALL_GAP). */
-.bot-suggestions > .button {
-  height: auto;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 /*

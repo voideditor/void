@@ -17,20 +17,20 @@ export default function TeamFeatures() {
       </section>
       <div className="feature" id="team-features">
         <div className={styles.columns}>
-          <section className={styles.column}>
-            <h2>Levels of autonomy</h2>
-            <p className="feature-line">Pick your level of autonomy, from manual review to automatically merging every change.</p>
-            <AutonomyDemo />
+          <section className={styles.column} id="teammate-messages">
+            <h2>Message from anywhere</h2>
+            <p className="feature-line">View and message the agents that your teammates are running.</p>
+            <MessageIllustration />
           </section>
           <section className={styles.column}>
             <h2>Memories</h2>
             <p className="feature-line">Memories are automatically created for you and sync across your team.</p>
             <MemoryDemo />
           </section>
-          <section className={styles.column} id="teammate-messages">
-            <h2>Message from anywhere</h2>
-            <p className="feature-line">View and message the agents that your teammates are running.</p>
-            <MessageIllustration />
+          <section className={styles.column}>
+            <h2>Levels of autonomy</h2>
+            <p className="feature-line">Pick your level of autonomy, from manual review to automatically merging every change.</p>
+            <AutonomyDemo />
           </section>
           <section className={styles.column} id="voice-dictation">
             <h2>Voice dictation</h2>

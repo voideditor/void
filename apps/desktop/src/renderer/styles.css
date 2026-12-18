@@ -361,6 +361,22 @@ svg {
 }
 
 /*
+ * A project's name in the sidebar, as Claude has a group's (the user's call, Dec 17: "make it so the project name is smaller
+ * and slightly dimmer like how claude does it"): a step under its sessions' titles (12, regular: never the small medium
+ * label) in --muted, kept so pointed at or picked (hover never recolors); typed over, the same.
+ */
+.tree .group > .row > .row-main > .label,
+.tree .group > .row .row-input {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* Typed over, its 12 on its name's screen pixels: half a pixel lower than a row's 13 sits in the box (room under it 2, not 3). */
+.tree .group > .row .row-input {
+  padding-bottom: 2px;
+}
+
+/*
  * Words beside icons, a pixel up: centered in their line, their capitals are, so their lowercase
  * letters' middle is a pixel under the icons'. Up a pixel, it's on it, and the icons stay in the
  * middle of the row's or item's background. A task's other words with it, on its title's baseline;
@@ -460,7 +476,11 @@ svg {
   min-width: 0;
 }
 
-/* As a row's ⋯ is (24, --muted, --selected pointed at), but never pressed: open is its arrow pointing down. */
+/*
+ * A project's arrow: 24 to click, --muted; pointed at, no background of its own, its arrow brighter (--text; the user's call,
+ * Dec 17: "dont make it so that theres the hover bg thing going on for that downarrow button, just make it so u can click
+ * the downarrow and it changes textcolor on hover"). Never pressed: open is its arrow pointing down.
+ */
 .row-expand {
   display: grid;
   flex: none;
@@ -472,7 +492,7 @@ svg {
 }
 
 .row-expand:hover {
-  background: var(--selected);
+  color: var(--text);
 }
 
 .row-expand[aria-expanded="true"] > svg {

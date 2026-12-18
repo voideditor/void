@@ -593,8 +593,8 @@ const byId = (id) => saved().find((t) => t.id === id);
       plus: Math.round(box(head.querySelector('button[aria-label="New project"]')).width),
       height: Math.round(box(head).height),
       picked: getComputedStyle(head, "::before").backgroundColor,
-      // Its word, a section label's: as dark as the rows', in no capitals.
-      words: getComputedStyle(head.querySelector(".sidebar-head-label")).color === getComputedStyle(document.querySelector(".tree .row .label")).color,
+      // Its word, a section label's: as dark as the rows' (New's; a project's name is dimmer, as Claude's group names), in no capitals.
+      words: getComputedStyle(head.querySelector(".sidebar-head-label")).color === getComputedStyle(document.querySelector(".sidebar-top .row .label")).color,
       capitals: getComputedStyle(head.querySelector(".sidebar-head-label")).textTransform,
     };
   });

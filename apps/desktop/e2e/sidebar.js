@@ -378,6 +378,15 @@ const savedThreads = () => savedChats(DATA);
       slots: rows.map((r) => r.querySelector(".row-main").firstElementChild?.className),
       text: [...new Set(rows.map((r) => style(r.querySelector(".label"))))],
       newTask: style(newTask.querySelector(".label")),
+      // A project's name, as Claude's group names: 12, New's weight, --muted.
+      groupName: (() => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--muted)";
+        document.body.append(probe);
+        const muted = getComputedStyle(probe).color;
+        probe.remove();
+        return `12px ${getComputedStyle(newTask.querySelector(".label")).fontWeight} ${muted}`;
+      })(),
       heights: rows.map((r) => Math.round(r.getBoundingClientRect().height)),
       apart: rows.slice(1).map((r, i) => Math.round(r.getBoundingClientRect().top - rows[i].getBoundingClientRect().bottom)),
       // Where its background shows (pointed at, chosen): in from its top and its bottom.
@@ -396,7 +405,11 @@ const savedThreads = () => savedChats(DATA);
   );
   check(look.extras === 0, "no row has a caret, a chat's icon, or a chat of its own");
   check(look.slots.every((c) => c === "label"), "each row is its name alone, no letter before it", look.slots);
-  check(look.text.length === 1 && look.text[0] === look.newTask, "project names are plain rows' text, as New's is, not small muted headings", { rows: look.text, newTask: look.newTask });
+  check(
+    look.text.length === 1 && look.text[0] === look.groupName && look.text[0] !== look.newTask,
+    "project names a step smaller than the rows' words and dimmer (12, --muted, regular: never the small medium label), as Claude's group names are",
+    { rows: look.text, groupName: look.groupName, newTask: look.newTask },
+  );
   check(
     look.heights.every((h) => h === 34) && look.apart.every((a) => a === 0) && same(look.insets, ["1px 1px"]),
     "each row is one line, 34px tall, touching the next, its background 1 in from its top and bottom: 2 apart, it seems",

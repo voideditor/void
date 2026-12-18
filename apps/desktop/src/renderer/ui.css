@@ -585,11 +585,12 @@
 }
 
 /*
- * The title bar's crumbs (Back's arrow and its project's name, a page's way back): pointed at, a box as near its bar's
- * walls as a tab is to its bar's: 2 from the bar's left, 2 under its ceiling (under the window's edge's pixel), 2 over its
- * line (the user's call, Dec 17: "the gap between the walls and the ceiling" a tab's SMALL_GAP); in it, the arrow's ink
- * 10.75 from its left (8, then the arrow's own 2.75), the words' end about as far from its right (10). Its whole height the
- * bar's room (40), the background inside a clear border of 2 (background-clip); its words where they'd be with none, the
+ * The title bar's crumbs (Back's arrow and its project's name, a page's way back): pointed at, a box 32 tall, 4 under the
+ * bar's ceiling (under the window's edge's pixel) and 4 over its line, 2 from its left: the arrow's ink as far from its
+ * left, top and bottom (10.75: 8, then the arrow's own 2.75), the words' end about as far from its right (10). The user's
+ * calls, Dec 17: a tab's 28, then 2 from the bar's walls (36), then "smaller but still larger than before". Its whole
+ * height the bar's room (40) to point at, the background inside a clear border (4 over and under, 2 beside:
+ * background-clip), round inside it (a radius each way, --radius-sm within); its words where they'd be with none, the
  * chevron after it where it was.
  */
 .bar.page-title > .crumb {
@@ -598,8 +599,9 @@
   margin-right: -6px;
   margin-left: -6px;
   padding: 0 10px 0 8px;
-  border: 2px solid transparent;
-  border-radius: calc(var(--radius-sm) + 2px);
+  border: solid transparent;
+  border-width: 4px 2px;
+  border-radius: calc(var(--radius-sm) + 2px) / calc(var(--radius-sm) + 4px);
   background-clip: padding-box;
 }
 

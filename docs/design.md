@@ -337,11 +337,11 @@ checkpoint-before-crumbs is the last version with one there). A page opened from
 All projects (`.crumb`, to All projects as it was left) and a chevron; only then, never on a page opened from its own
 board. Then its project's name (`.crumb`) just as its board's title bar has it, in the same
 place, the same size and color (as Linear has a project's name over an issue), a rounded `--hover` behind it when pointed
-at, as it's clicked: a box as near the bar's walls as a tab is to its bar's, 2 from its left, 2 under its ceiling (under
-the window's edge's pixel) and 2 over its line (36 tall), its words 10 from its sides (the arrow's ink 10.75); the room to
-point at the bar's whole height (a clear border of 2, the background inside it only), its words where they'd be with none
-(the user's calls, Dec 17: generous, then a touch less, then hugging tighter, then "the gap between the walls and the
-ceiling" a tab's). The bar's words (its crumbs', its title's, its facts') sit on its
+at, as it's clicked: a box 32 tall, 4 under the bar's ceiling (under the window's edge's pixel) and 4 over its line, 2
+from its left, the arrow's ink as far from its left, top and bottom (10.75), its words' end 10 from its right; the room to
+point at the bar's whole height (a clear border, 4 over and under, 2 beside, the background inside it only, round within
+it), its words where they'd be with none (the user's calls, Dec 17: generous, then a touch less, then hugging tighter,
+then a tab's gaps to the bar's walls (36 tall), then "smaller but still larger than before"). The bar's words (its crumbs', its title's, its facts') sit on its
 middle, the room over them the room under them to its line, not a pixel up as words beside icons elsewhere are (the user's
 call, Dec 17: "the whole row has a few pixels of space below it"), the bar a pixel taller than its 40 with that pixel at
 its top, under the window's edge (macOS draws a line about a pixel thick there), so what's in it shows as far from that
@@ -924,7 +924,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   followed live, by its repository, so a teammate's added project is everyone's; one not on GitHub in the teams it's been put
   in on this computer alone; No project on every team's; one added, made or set up while a team's picked, in that team; the
   projects from before each was a team's, in the teams their tasks are in, else the team picked): its name alone (its name
-  on the team's list; no letter, where the heading's words start), nothing under it (its tasks are on its board); clicked, its
+  on the team's list; no letter, where the heading's words start), a step under its sessions' titles and dimmer, as Claude
+  has a group's name (`--text-sm`, regular, `--muted`: never the small medium label; kept so pointed at or picked, and
+  typed over; the user's call, Dec 17, "make it so the project name is smaller and slightly dimmer like how claude does
+  it"), nothing under it (its tasks are on its board); clicked, its
   board; picked out while its board shows, or one of its tasks (or chats) does; double-clicked, its
   name typed in place (as every name is: no box or background, its text where it was, all of it picked out to type
   over, as Claude renames); dragged, it moves among the others (each team's in its own order: the projects here in the order they were
@@ -941,7 +944,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   folder, so its tasks get worktrees, agents, files and a terminal as any project's; chats saved in none are its (from
   before it was a project). Its Remove… is off while it has tasks (the app refuses it then too); empty, it's removed as
   any project is, and a task sent with no project picked brings it back. Right after a project's name, its arrow
-  (`ChevronRight` 14 in --muted, a row button's box and hover, that box 4 from the name's words so it never touches them, the
+  (`ChevronRight` 14 in --muted, in a row button's box, 24 to click, with no background of its own pointed at: its arrow
+  brighter, --text, the user's call, Dec 17; that box 4 from the name's words so it never touches them, the
   chevron 14 from them; pointing down while it's open),
   which opens it out: its tasks under it, one flat list, all of In progress first, then the rest by their group as the
   board orders them, Done and Canceled (folded there) last; no archived ones (Settings has them); each a sidebar row, as Claude and ChatGPT list chats (the user's

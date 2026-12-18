@@ -170,7 +170,7 @@ const threads = () =>
   };
   const top = await page.locator(".sidebar-top .row .label").allInnerTexts();
   const bottom = await page.locator(".sidebar-bottom .row .label").allInnerTexts();
-  check(same(top, ["New task"]) && same(bottom, ["Settings"]), "New project is the + by Projects; New task at the sidebar's top, Settings at its bottom", { top, bottom });
+  check(same(top, ["New session"]) && same(bottom, ["Settings"]), "New project is the + by Projects; New session at the sidebar's top, Settings at its bottom", { top, bottom });
   const ways = await newProject("New folder");
   check(same(ways, ["Existing GitHub Repo", "New GitHub Repo", "Existing folder", "New folder"]), "it's made from an existing GitHub repo, a new one, an existing folder or a new one", ways);
   const nameInput = page.locator(".tree .row-input");

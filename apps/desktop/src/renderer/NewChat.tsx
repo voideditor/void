@@ -25,17 +25,17 @@ import { Avatar } from "./ui/Avatar";
 
 const NEW_WORKTREE = "__new_worktree__";
 
-/** What the box makes: a Swarm, a Review bot or a Recurring task, those three alone (the user's call, Dec 17: no Backlog). */
+/** What the box makes: a Session, a Review bot or a Recurring one, those three alone (the user's calls, Dec 17: no Backlog; every row a session). */
 export type Kind = "run" | "reviewer" | "recurring";
 // Each its tooltip in Makes' menu: what it makes.
 const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
-  run: { label: "Swarm", icon: <Play size={14} />, tip: "Adds to In progress" },
+  run: { label: "Session", icon: <Play size={14} />, tip: "Adds to In progress" },
   reviewer: { label: "Review bot", icon: <BotIcon size={14} />, tip: "Reviews new PRs" },
   recurring: { label: "Recurring", icon: <RotateCw size={14} />, tip: "Runs on a schedule" },
 };
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
 /** What the board's right-click menu's New › calls each: what it makes. */
-const NEW: Record<Kind, string> = { run: "Swarm", reviewer: "Review bot", recurring: "Recurring" };
+const NEW: Record<Kind, string> = { run: "Session", reviewer: "Review bot", recurring: "Recurring" };
 
 /** New ›'s entries (docs/design.md, The board): what the box makes, in Makes' order, each with Makes' icon; one picked, `pick` told which. */
 export const newEntries = (pick: (kind: Kind) => void): MenuEntry[] => Object.keys(KIND).filter(isKind).map((kind) => ({ label: NEW[kind], icon: KIND[kind].icon, run: () => pick(kind) }));
@@ -75,7 +75,7 @@ function useAsked(projectId: string | null, asked: (asked: Ask) => void) {
 
 /** What ⌘↩ does, whatever's picked, at the end of the box's placeholder (Ctrl+Enter off a Mac): a Review bot made of what's typed (the user's call, Dec 17). */
 const TO_BOT = `${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} creates a review bot`;
-/** The box's placeholder, as what's picked has ↩ do: a Swarm, ↩ runs it (Enter off a Mac); a Review bot, what to ask of it. */
+/** The box's placeholder, as what's picked has ↩ do: a Session, ↩ runs it (Enter off a Mac); a Review bot, what to ask of it. */
 const HINT: Record<Kind, string> = {
   run: `${platform === "darwin" ? "↩" : "Enter"} to run, ${TO_BOT}`,
   reviewer: "Check each PR for…",
@@ -183,14 +183,20 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   const submit = (how: Kind) => async (typed: string) => {
     setBusy(true);
     setError(null);
-    // Sent: it clears and eases shut at once (what was typed put back if it fails).
-    box.fold();
-    box.write("");
+    // Sent: a session's page shows at once, so the box clears and eases shut at once (what was typed put back if it fails); a
+    // review bot's or a recurring one's shows once it's made, so till then it keeps what's typed (no frame between of the board
+    // with its box emptied).
+    const shut = () => {
+      box.fold();
+      box.write("");
+    };
+    if (how === "run") shut();
     const { title, priority } = box.fields;
     const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }) } as const;
     const made = (kind: Kind, t: typeof task): NewTask => (kind === "recurring" ? { ...t, kind, schedule } : { ...t, kind });
     try {
       await actions.makeTask({ target, send, files }, target, typed, made(how, task));
+      if (how !== "run") shut();
       if (justMe.on) setIncognito(justMe.on, false);
       box.clear();
     } catch (err) {

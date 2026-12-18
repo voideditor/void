@@ -113,7 +113,7 @@ function enqueue(asked: Asked): void {
 export async function askBots(projectId: string, task: string, only: string[]): Promise<string[]> {
   const project = (await store.projects()).find((p) => p.id === projectId && !p.removedAt);
   const repo = project?.path;
-  if (!project || !repo) throw new Error("This task has no project repository.");
+  if (!project || !repo) throw new Error("This session has no project repository.");
   const work = await workCommit(task);
   if (work) {
     const commit = { sha: work, subject: "Work not committed yet", at: Date.now() };
@@ -132,7 +132,7 @@ export async function askBots(projectId: string, task: string, only: string[]): 
       enqueue({ ...place, projectId, repo, bases, commit, only });
     }
   }
-  if (!commits.size) throw new Error("Nothing to review yet: this task has no changes since its base branch.");
+  if (!commits.size) throw new Error("Nothing to review yet: this session has no changes since its base branch.");
   void look();
   return [...commits];
 }
@@ -292,7 +292,7 @@ async function begin(repo: string, run: ReviewRun, reviewer: RepoReviewer): Prom
     const text = `Review commit ${short} (“${run.commit.subject}”) against your instructions: your worktree is checked out at it. ${changed} End with finish_review.`;
     // Its own model, else the one the task's own chat replies with; otherwise its task's settings (its asks show there).
     const manager = (await store.threads()).find((t) => t.worktreePath === run.task && !t.role && !t.reviewRun && !t.archivedAt);
-    if (!manager) throw new Error("The task chat is no longer available.");
+    if (!manager) throw new Error("The session's chat is no longer available.");
     const now = Date.now();
     const chat: Thread = { id: run.chat, projectId: run.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: `${run.reviewer} · ${short}`, createdAt: now, updatedAt: now, mode: "legacy", reviewRun: run.id, reviewFor: manager.id, ...inheritedSettings(manager, reviewer.model), messages: [userMessage(text, [], now, [])] };
     await store.saveThread(chat);

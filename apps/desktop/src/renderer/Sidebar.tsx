@@ -60,7 +60,7 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Sc
       <div className="titlebar" />
       <div className="sidebar-top">
         <TeamSwitcher cloud={state.cloud} onShare={actions.openShare} />
-        <Row icon={<SquarePen size={14} />} label="New task" end={<span className="row-keys">⌘N</span>} onClick={actions.newTask} />
+        <Row icon={<SquarePen size={14} />} label="New session" end={<span className="row-keys">⌘N</span>} onClick={actions.newTask} />
       </div>
       <ProjectsHead all={shown?.kind === "all"} onAll={actions.openAll} project={project} />
       <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={VERTICAL} onDragEnd={onDragEnd}>
@@ -142,7 +142,7 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
   const sortable = useSortable({ id: project.id });
   // New swarm first: a task started there (its board, its box ready to type in).
   const menu: MenuEntry[] = [
-    { label: "New swarm", key: "n", run: () => actions.newTaskIn(project.id) },
+    { label: "New session", key: "n", run: () => actions.newTaskIn(project.id) },
     // Its board's box making a Review bot, its description focused.
     { label: "New review bot", key: "b", run: () => actions.newTaskIn(project.id, "reviewer") },
     "separator",
@@ -173,7 +173,7 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
             dragProps={{ ...sortable.attributes, ...sortable.listeners }}
             fill={sortable.listeners}
             after={
-              <button type="button" className="row-expand" aria-label="Tasks" aria-expanded={open} onClick={onToggle}>
+              <button type="button" className="row-expand" aria-label="Sessions" aria-expanded={open} onClick={onToggle}>
                 <ChevronRight size={14} />
               </button>
             }
@@ -272,7 +272,7 @@ function ProjectTasks({ state, project, thread, current, actions }: { state: App
   }, [current]);
   return (
     <div ref={list} className="project-tasks">
-      {rows.length === 0 && <p className="project-tasks-none">No tasks</p>}
+      {rows.length === 0 && <p className="project-tasks-none">No sessions</p>}
       {rows.slice(0, pages * PAGE).map((row) => (
         <TaskItem
           key={row.key}

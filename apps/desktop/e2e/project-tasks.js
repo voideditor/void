@@ -81,7 +81,7 @@ const launch = async () => {
     return got;
   };
   const project = () => page.locator(".tree .group", { has: page.locator('.row-main > .label:text-is("demo")') });
-  const arrow = () => project().locator('button[aria-label="Tasks"]');
+  const arrow = () => project().locator('button[aria-label="Sessions"]');
   /** The project's tasks as listed: each its mark (its group's icon, a dot, or none) and title, * on the one marked. */
   const listed = () =>
     page.evaluate(() =>
@@ -263,15 +263,15 @@ const launch = async () => {
   }, 3000);
   check(!!further && further.rows >= 23, "another, further down, opened from its board with its project open: the list goes on as far as it, it marked and scrolled into view", further);
 
-  // ---- a project's New swarm (its row's ⋯): its board, its box ready to type in
+  // ---- a project's New session (its row's ⋯): its board, its box ready to type in
   await project().locator(":scope > .row").hover();
   await project().locator(':scope > .row .row-buttons button[aria-label="More"]').click();
   const projectMenu = await page.locator(".menu .menu-item > .label").allTextContents();
-  await page.locator(".menu .menu-item", { hasText: "New swarm" }).click();
+  await page.locator(".menu .menu-item", { hasText: "New session" }).click();
   const swarm = await until(() => page.evaluate(() => (document.activeElement?.matches(".kanban .new-chat textarea") ? document.querySelector(".kanban .board-title")?.textContent : null)), 3000);
-  check(projectMenu[0] === "New swarm" && swarm === "demo", "a project's ⋯: New swarm first, which opens its board, its box focused", { projectMenu, swarm });
+  check(projectMenu[0] === "New session" && swarm === "demo", "a project's ⋯: New session first, which opens its board, its box focused", { projectMenu, swarm });
 
-  // ---- a project's New review bot (under New swarm): its board's box opened out, making a Review bot, its description
+  // ---- a project's New review bot (under New session): its board's box opened out, making a Review bot, its description
   // focused, what was typed kept; from a task's page, its board, the box out at once
   const box = page.locator(".kanban .new-chat textarea");
   await box.fill("Check the API");
@@ -305,11 +305,11 @@ const launch = async () => {
   await page.waitForFunction(() => document.querySelector(".sidebar-head-label")?.getAttribute("aria-pressed") === "true");
   const fromAll = await askBot();
   check(!!fromAll && fromAll.board === "demo", "New review bot from All projects: this project's board, its box out, making a Review bot, focused", fromAll);
-  // New swarm then, the box still making a Review bot: a Swarm again, the box opened out (its Name there to fill in, as New
+  // New session then, the box still making a Review bot: a Session again, the box opened out (its Name there to fill in, as New
   // review bot's), its description focused.
   await project().locator(":scope > .row").hover();
   await project().locator(':scope > .row .row-buttons button[aria-label="More"]').click();
-  await page.locator(".menu .menu-item", { has: page.locator('.label:text-is("New swarm")') }).click();
+  await page.locator(".menu .menu-item", { has: page.locator('.label:text-is("New session")') }).click();
   const swarmAgain = await until(
     () =>
       page.evaluate(() => {
@@ -317,11 +317,11 @@ const launch = async () => {
         const makes = kanban?.querySelector('.composer button[aria-label="Makes"] .pill-label')?.textContent ?? null;
         const focused = !!document.activeElement?.matches(".kanban .new-chat textarea");
         const out = !!kanban?.querySelector(".composer-props") && kanban.querySelector(".composer-title")?.getAttribute("placeholder") === "Name";
-        return makes === "Swarm" && focused && out ? { makes, board: kanban.querySelector(".board-title")?.textContent ?? null } : null;
+        return makes === "Session" && focused && out ? { makes, board: kanban.querySelector(".board-title")?.textContent ?? null } : null;
       }),
     3000,
   );
-  check(!!swarmAgain && swarmAgain.board === "demo", "New swarm after New review bot: its board's box making a Swarm again, opened out (its Name atop), focused", swarmAgain);
+  check(!!swarmAgain && swarmAgain.board === "demo", "New session after New review bot: its board's box making a Session again, opened out (its Name atop), focused", swarmAgain);
 
   // ---- a task double-clicked in the sidebar: its name in place to type over, as its ⋯'s Rename (its page opened by the
   // first click); Enter renames it

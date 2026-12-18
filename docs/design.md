@@ -8,6 +8,11 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 
 - **Quiet.** Text and alignment carry the layout, not boxes. A border or a fill marks something you can act on, something
   floating over the page (a menu, a dialog), or a block of content (code, a tool call). Nothing else gets one.
+- **Every row is a session.** What the board and the sidebar list, and the box makes, is a session in every word the app
+  shows: New session, Session (Makes, New ›), "Session: " (a bot's runs), No sessions (the user's call, Dec 17: "everywhere
+  we call rows a swarm or a task or anything else we should now refer to rows as a session"). The code and this doc still
+  say task (`.task-row`, `TaskRow`, a task's agents); a Review bot keeps its name, and so do Background tasks (a chat's
+  background commands and agents, not rows of the board).
 - **One way to do each thing.** A pane's actions are in its bar, at the right. Nothing to show is said the same way in
   every pane. A choice from a list looks like a menu's choices, wherever the list is.
 - **On the grid.** Sizes and spaces are multiples of 4 (2 for a nudge). Icons sit on the middle of their words' lowercase
@@ -899,8 +904,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **The window**: the sidebar at the left; the chat, with its bar; the panes beside and under it, each with its bar. The
   bars line up across the window.
 - **The sidebar**: at its top, the team picked (its letter on a square in `--text`, then its name; its menu: the teams,
-  Invite people…) and New task (⌘N, shown on hover at its right: the board of the project shown, else the first, else,
-  with no projects yet, every project's (All projects, as the app opens then too), its box ready to type in, making a Swarm). Then
+  Invite people…) and New session (⌘N, shown on hover at its right: the board of the project shown, else the first, else,
+  with no projects yet, every project's (All projects, as the app opens then too), its box ready to type in, making a Session). Then
   Projects, a heading that's a row of its own, as tall as a project's (its word in a row's words, their size and weight,
   `--text`, as dark as the rows, where the projects' names start; the whole row a button but its +, no tooltip (it says
   what it does): clicked, every project's tasks on one board, "All projects", each row with its project's name (plain,
@@ -924,9 +929,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   name typed in place (as every name is: no box or background, its text where it was, all of it picked out to type
   over, as Claude renames); dragged, it moves among the others (each team's in its own order: the projects here in the order they were
   added, whichever team showed first, a teammate's not here after them). Its menu, right-clicked or from
-  its ⋯: New swarm (N: its board, its box opened out as its arrows open it, eased, making a Swarm whatever it was making, its
-  description focused, as New task's for the project shown: the user's call, Dec 17, "create new swarm should also open that
-  box"), New review bot (B: its board,
+  its ⋯: New session (N: its board, its box opened out as its arrows open it, eased, making a Session whatever it was making, its
+  description focused, as New session's at the sidebar's top for the project shown: the user's call, Dec 17, "create new swarm
+  should also open that box"), New review bot (B: its board,
   its box opened out the same, making a Review bot, its Name the bot's, its description focused, what's typed in it kept; from
   another page, the board's box out at once), then Rename (on GitHub, its name on the team's list, for everyone in it: another team's name for it stays); Project settings
   (the project's own settings, in a modal); Remove… (asked first; on GitHub, off the team's list, for everyone in it: "Removes it for everyone in Acme. Nothing on disk is deleted."; in no team then, out of the app,
@@ -947,7 +952,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (wherever it can be archived) and Delete…; a teammate's, none; nothing that only its board shows (Priority, Status,
   Repeats). Clicked, its task's page; double-clicked, its name in place to type over, as Rename (Enter keeps it; a teammate's,
   with no ⋯, not). Ten at a time, See more (in --muted, where a title starts) for ten more; open with none,
-  No tasks there. The task shown is marked (--selected) in its project's list while that's open, the project's row then
+  No sessions there. The task shown is marked (--selected) in its project's list while that's open, the project's row then
   not (it is while it's closed, and while the task shown is an archived one, not listed), and the list goes as far as it and is scrolled to show it, as it's shown from anywhere.
   A task opened from a board opens its project out here if it's closed (as its arrow would), so it's shown there, marked,
   scrolled to (`openProjects.ts`). Which projects are open is kept as they're left. At the bottom, Settings. Plugins is in Settings.
@@ -960,8 +965,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Both ⋯ and right-click offer Project settings
   (Settings on All projects) and Just me where tasks can be created. Right-click also offers New on local boards.
   Task and bot rows keep their own menus. Its filter (Facepile, Everyone's E at least, its menu,
-  Everyone and each one who made a task there); none of who sees them. With none, "Send a task to get started" in its middle
-  (Empty); with none left by its filter, "No tasks match" in its first heading's place, its words where that heading's
+  Everyone and each one who made a task there); none of who sees them. With none, "Send a message to start a session" in its
+  middle (Empty); with none left by its filter, "No sessions match" in its first heading's place, its words where that heading's
   name would be (`.empty`). Under it,
   scrolled, a column at most 1100 wide in the middle (28 in at least), its tasks (Task row) from the top, in groups, each
   with a heading as wide as its rows and 36px tall. The heading is transparent at rest and while dragging a task.
@@ -1009,17 +1014,17 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Can’t be undone."); clicked, its page (A bot). Right-clicked anywhere with no menu of its own (its empty room, a
   group's heading; not a row, a task's or a bot's, whose menu is its own, nor a teammate's task's, which has none; nor
   its box), its own menu, at the pointer as every right-click menu (2 right of it): New, a submenu of what its box makes,
-  in Makes' order, each with Makes' icon: Swarm (`Play`), Review bot (Bots' robot), Recurring (`RotateCw`). Picking one keeps the draft, opens the box out (its Name and Priority there to fill in), and
-  focuses the description. A project's row's New swarm and New review bot do the same on its board, making a Swarm or a
+  in Makes' order, each with Makes' icon: Session (`Play`), Review bot (Bots' robot), Recurring (`RotateCw`). Picking one keeps the draft, opens the box out (its Name and Priority there to fill in), and
+  focuses the description. A project's row's New session and New review bot do the same on its board, making a Session or a
   Review bot (its Name the bot's name). Project settings and Just me follow New on project boards.
   The column
   beside it doesn't show. Under the column, kept at the bottom, the task box, as wide as it and as far in (each at least 28 from
-  the board's sides, `--kanban-inset`; `--text-md`): one line at first, "↩ to run, ⌘↩ creates a review bot" while Swarm's picked (its keys drawn, Keys, centered on its words; "Enter", "Ctrl+Enter" off a Mac; Recurring picked, "⌘↩ creates a review bot" alone; a review bot's, "Check each PR for…"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
+  the board's sides, `--kanban-inset`; `--text-md`): one line at first, "↩ to run, ⌘↩ creates a review bot" while Session's picked (its keys drawn, Keys, centered on its words; "Enter", "Ctrl+Enter" off a Mac; Recurring picked, "⌘↩ creates a review bot" alone; a review bot's, "Check each PR for…"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
   restart too. Switching boards restores the draft immediately.
   Shift+Enter adds a line, and a line more (typed, or pasted) is only that: the box opens out by its arrows alone (Andrew's
   way, the user's call, Dec 17, after a day of Shift+Enter opening it). Its arrows at the left under the box (`Maximize2`,
   turned in once it's out: `Minimize2`; their tooltip "Expand", then "Collapse") open it out or fold it, eased, the cursor
-  staying in the description; never off. New swarm and New review bot open it out too.
+  staying in the description; never off. New session and New review bot open it out too.
   The box grows up or folds over 200ms (`ease`). Opened out, its Name field appears above the description (`--text-lg` 600,
   placeholder "Name"), along its bottom its Priority and who's making it (You, your Avatar; only to read), in the box's pills' color (faded
   ones were too dim: the user's call, Dec 17), and Send stays
@@ -1030,7 +1035,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   250ms. Background tasks, bot runs and closed chats use the same transition. Reduced motion and switching tasks show the title
   immediately.
   Under the box, from its left: its arrows, the Worktree picker, the Project picker where there is one. At its right, the
-  task type (Makes), then the model picker, then permissions. These controls move together to the next line if space runs out. Swarm
+  task type (Makes), then the model picker, then permissions. These controls move together to the next line if space runs out. Session
   (`Play`) is the default. The other choices are Review bot (`BotIcon`) and Recurring (`RotateCw`), those three alone: no
   Backlog (the user's call, Dec 17; a task still goes to Backlog by its Status). ⌘↩ creates a review bot of what's typed,
   whatever's picked. The menu shows ↩ by the selection and ⌘↩ by Review bot. The respective tooltips read "Adds to In
@@ -1038,16 +1043,16 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the description as its instructions. Recurring shows its schedule just before the task type, initially every day at
   the current time. Both run on this computer.
   Just me is available from the board's ⋯ or by right-clicking the board. While enabled, its pill (`User`, "Just me", × to turn it off) sits by Send,
-  on the priority row when the box is open. Sending folds the box and resets the title, priority and task type.
+  on the priority row when the box is open. Sending folds the box and resets the title, priority and task type: a session's at once (its page shows at once); a review bot's or a recurring one's once it's made and its page shows, the box keeping what's typed till then (no frame of the board with its box emptied).
   The Worktree picker lists its project's worktrees (each `GitBranch`, its branches'
   `CornerDownRight` under it), then a new one's, `Plus`, named by the branch it comes off (its project's own checkout's, the
   default branch as a rule; a plain folder's, its name; with no folder, or its folder gone, No folder): never "New worktree". With a worktree picked that other agents
   have chats in (Claude Code's, Codex's, Cursor's, OpenCode's), over the box, 8 above it: Continue in Void (a section
   label), then the three newest of them (each a list item, its agent's logo, in `--muted` till pointed at), one picked
   attached to the box as Markdown; none, nothing there. Every board has the same box, every choice in it (where one can't be made, sending says why:
-  a review bot or a recurring task is a project's). Enter makes it as picked: Swarm starts a task (its swarm) and opens it; Backlog adds it
-  to the board's Backlog (⌘Enter does, whatever's picked); a review bot opens its page once it's made (A bot); a
-  recurring task opens its task, as Swarm does. A recurring
+  a review bot or a recurring task is a project's). Enter makes it as picked: Session starts one (its agents) and opens it; ⌘Enter makes a
+  review bot, whatever's picked; a review bot opens its page once it's made (A bot); a
+  recurring task opens its task, as Session does. A recurring
   task is made now, as a task started, then again on its schedule while the app's open (one missed while it was
   closed, once, within a minute of it opening). ⌘W on a task's page closes the tab in front as its × does, asking first,
   its dialog as the ×'s (an agent's; the Main agent's, Close Main agent?); on a page with no tab, it
@@ -1196,17 +1201,17 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   cursor over all of it), and saved as they're typed (a rest of half a second, the box left, or the page: nothing asked,
   no Save), what's typed kept as typed while it's typed in (what's saved is trimmed: a line just begun never cut as it
   saves; the user's call, Dec 17); under it, 8 down, its robot (14) and "Runs when
-  swarms finish. Checks changes based on your instructions." (`--muted`, `--text-sm`, their left at the box's words'; the
+  sessions finish. Checks changes based on your instructions." (`--muted`, `--text-sm`, their left at the box's words'; the
   user's call, Dec 17: as a chat it looked like a message, and the Main agent only starts it, never talks to it); no
-  input box. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is): the swarms it
-  reviewed, each a group under its name, "Swarm: " before it (as the Background tasks tab's groups are: Caret, name, count; open at first), the one
+  input box. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is): the sessions it
+  reviewed, each a group under its name, "Session: " before it (as the Background tasks tab's groups are: Caret, name, count; open at first), the one
   with the latest run first, and under each a row a review of its commits, newest first, a level in from its heading: its
   verdict's icon where its heading's name starts, "Commit: " and the commit's short id past it, then its subject (`.list-detail`), when (the
   user's call, Dec 17: "the a1234 thing is first and the description is the commit text"), no button of its own; no robot by them (the page is the bot's: organization says which is the
   swarm and which the bot); clicked, its Transcript opens in a column at
   the page's right, as a task's side column is beside its chat: under the title bar, its tab bar level with the page's
   (the tabs over the list alone), the split's handle between, down to the page's foot. One tab, Transcript
-  (`ScrollText`), with its ×; under it, as atop a run's page in a task's Background tasks tab, a bar: Go to Swarm: its task (a crumb, its
+  (`ScrollText`), with its ×; under it, as atop a run's page in a task's Background tasks tab, a bar: Go to Session: its title (a crumb, its
   words cut short, `ArrowUpRight` 14 in `--muted` 4 after them), which opens the task's page with the run open in its
   column's Background tasks tab (⌘← returns to the bot); under it another, "Go to Commit: " and its short id, the same way,
   which opens the task's page with its column's Changes on that commit's changes (the user's call, Dec 17: "goto commit
@@ -1561,7 +1566,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   anything for a task in a repository on GitHub, it checks that no teammate is on it already (Settings › Skills' Check
   for overlap, the user's to change): the same thing, it asks first (its question's card: go ahead, or stop); only
   related, a line, and it goes on; nothing, it says nothing of it.
-- **The sidebar's top and bottom**: at its top, the team switcher and New task (`SquarePen`); at
+- **The sidebar's top and bottom**: at its top, the team switcher and New session (`SquarePen`); at
   its bottom, Settings, the update button, while there's one, over it. New project (Projects' +) opens a menu (as
   right-clicking or double-clicking under the projects does): Existing GitHub Repo (E), New GitHub Repo (N); then, under a
   line, Existing folder (O: the system's folder picker, any folder, a repository or not) and New folder (F: made in the

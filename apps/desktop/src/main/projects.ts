@@ -302,7 +302,7 @@ export const projectHandlers = {
   // Any project but No project while it has tasks (its sidebar menu's Remove… is off then too). While a team shows, out of
   // that team (off its list, for everyone in it), No project from every team.
   removeProject: async (projectId) => {
-    if (projectId === NO_PROJECT && (await store.threads()).some((t) => t.projectId === NO_PROJECT && !t.archivedAt)) throw new Error("No project has tasks in it: delete them first.");
+    if (projectId === NO_PROJECT && (await store.threads()).some((t) => t.projectId === NO_PROJECT && !t.archivedAt)) throw new Error("No project has sessions in it: delete them first.");
     const team = shownTeam();
     if (!team || projectId === NO_PROJECT) return changeProject(projectId, (project) => void (project.removedAt = Date.now()), true);
     await leaveTeam(cloudSession(), team, projectId);

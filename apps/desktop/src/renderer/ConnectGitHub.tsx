@@ -231,7 +231,7 @@ function Waiting({ words }: { words: string }) {
 
 /** Why a moment asks for GitHub (docs/design.md, Connect GitHub). */
 export const WHY = {
-  createPr: "We need access so the agent can open this task’s pull request.",
-  mergePr: "We need access so the agent can merge this task’s pull request.",
+  createPr: "We need access so the agent can open this session’s pull request.",
+  mergePr: "We need access so the agent can merge this session’s pull request.",
   newRepo: (name: string) => `We’ll make a new private ${name} repository on your GitHub.`,
 };

@@ -1,9 +1,10 @@
 // The board (docs/design.md, The Kanban): a project's home, its name with ⋯ (Project settings, Just me), its tasks in groups
 // from the top and the new task's input box kept at the bottom, no tabs and no column beside it. Enter starts a task and
-// opens it; ⌘Enter adds it to the board (its Backlog), whose rows have Start on hover. Tasks are shared with the team unless
+// opens it (⌘Enter makes a review bot: the box makes no backlog tasks since Dec 17; those here are added through the app), and
+// a backlog task's row has Run on hover. Tasks are shared with the team unless
 // made in Just me, which tints the window and shows a person by its name till the next task's sent; each row says who sees it
 // task's row. A task (docs/design.md, A task): its project › its title over Main agent, its agents' tabs (each a branch of its own, in a new worktree: + or ⌘T adds one, × deletes it after
-// asking), each tab with a column beside it of its own. The sidebar has New task at its top, Projects (with + for a new one) a
+// asking), each tab with a column beside it of its own. The sidebar has New session at its top, Projects (with + for a new one) a
 // row each, Settings at its bottom.
 // Usage: node e2e/kanban.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -128,27 +129,32 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     };
   });
   check(
-    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["Expand", "Worktree"]) && home.makes === "Swarm" && home.eye === 0,
-    "the board shows the project name and ⋯ without tabs or a side column, with its arrows (Expand), Worktree and Swarm below the input",
+    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["Expand", "Worktree"]) && home.makes === "Session" && home.eye === 0,
+    "the board shows the project name and ⋯ without tabs or a side column, with its arrows (Expand), Worktree and Session below the input",
     home,
   );
   const stateOf = (title) => row(title).evaluate((el) => el.dataset.status ?? null).catch(() => null);
   check((await groupOf("Plan the work")) === "in_progress" && (await stateOf("Plan the work")) === "ready", "the task already there is In progress, its icon Ready's", { group: await groupOf("Plan the work"), state: await stateOf("Plan the work") });
   const ends = { top: await page.locator(".sidebar-top .row-main .label").allInnerTexts(), bottom: await page.locator(".sidebar-bottom .row-main .label").allInnerTexts() };
-  check(JSON.stringify(ends) === JSON.stringify({ top: ["New task"], bottom: ["Settings"] }), "New task is at the sidebar's top, Settings at its bottom (New project is the + by Projects)", ends);
+  check(JSON.stringify(ends) === JSON.stringify({ top: ["New session"], bottom: ["Settings"] }), "New session is at the sidebar's top, Settings at its bottom (New project is the + by Projects)", ends);
   await shot("kanban");
 
-  // ---- ⌘Enter: to the Backlog, shared, the board still shown; who made it and where, kept on it
-  await page.fill(box, "Write the docs");
-  await page.press(box, `${mod}+Enter`);
+  // ---- A backlog task (not started: added through the app, as the box makes sessions alone): in the Backlog, shared, the board
+  // still shown; who made it and where, kept on it
+  /** Adds `text` to the board's Backlog through the app, not started, and has the board show it (its state changed). */
+  const addBacklog = async (text, visibility = "shared") => {
+    await page.evaluate(({ text, visibility }) => window.api.createThread({ projectId: "p-demo", worktreePath: null, text, spec: true, start: false, visibility }), { text, visibility });
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
+    await row(text).waitFor({ timeout: 5000 });
+  };
+  await addBacklog("Write the docs");
   const docs = await until(() => savedTitled("Write the docs"));
-  await row("Write the docs").waitFor({ timeout: 5000 }).catch(() => {});
   check(
     !!docs && docs.unassigned === true && docs.worktreePath === null && docs.visibility === "shared" && docs.creator?.name === "someone" && typeof docs.deviceId === "string" && docs.mode === "spec",
-    "⌘Enter adds it, not started: no worktree, shared, its creator and computer on it, in Spec mode (as Main agents start at first)",
+    "a backlog task, not started: no worktree, shared, its creator and computer on it, in Spec mode (as Main agents start at first)",
     docs && { unassigned: docs.unassigned, worktreePath: docs.worktreePath, visibility: docs.visibility, creator: docs.creator, deviceId: docs.deviceId, mode: docs.mode },
   );
-  check((await groupOf("Write the docs")) === "backlog" && (await page.locator(".kanban").count()) === 1 && (await page.inputValue(box)) === "", "it's in the Backlog, the board still shown, the box empty", await groupOf("Write the docs"));
+  check((await groupOf("Write the docs")) === "backlog" && (await page.locator(".kanban").count()) === 1, "it's in the Backlog, the board still shown", await groupOf("Write the docs"));
   const runButtons = await row("Write the docs").locator('button[aria-label="Run"]').count();
   await row("Write the docs").hover();
   await row("Write the docs").locator(".task-run").hover();
@@ -178,14 +184,18 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const onMenu = await boardMenu();
   check(JSON.stringify(onMenu) === JSON.stringify(["Project settings", "Just me ✓"]), "Just me is checked in the ⋯ while it's on", onMenu);
   await page.keyboard.press("Escape");
-  await page.fill(box, "Private chore");
-  await page.press(box, `${mod}+Enter`);
-  const chore = await until(() => savedTitled("Private chore"));
-  check(chore?.visibility === "private", "the task made in it isn't shared", chore?.visibility);
-  await row("Private chore").waitFor({ timeout: 5000 }).catch(() => {});
+  await page.fill(box, "Private note");
+  await page.press(box, "Enter");
+  const note = await until(() => savedTitled("Private note"));
+  check(note?.visibility === "private", "the session made in it isn't shared", note?.visibility);
+  // Sent, its page opens: back to its board, its row there.
+  await page.locator(".page-title .crumb").click();
+  await row("Private note").waitFor({ timeout: 5000 }).catch(() => {});
+  // A backlog task kept to this Mac too, for the backlog's order below.
+  await addBacklog("Private chore", "private");
   const sees = (title) => row(title).locator(".task-share-icon").getAttribute("aria-label");
-  const ghosts = { chore: await sees("Private chore"), docs: await sees("Write the docs") };
-  check(ghosts.chore === "Just me" && ghosts.docs === "Shared with team", "who sees it, at its row's right: just you; a shared one's, the team", ghosts);
+  const ghosts = { note: await sees("Private note"), chore: await sees("Private chore"), docs: await sees("Write the docs") };
+  check(ghosts.note === "Just me" && ghosts.chore === "Just me" && ghosts.docs === "Shared with team", "who sees it, at its row's right: just you; a shared one's, the team", ghosts);
   const unghosted = await page.locator(".kanban .composer .just-me").waitFor({ state: "detached", timeout: 5000 }).then(() => true, () => false);
   check(
     unghosted && (await background()) === plain && (await page.evaluate(() => localStorage.getItem("task-visibility:p-demo"))) === "shared",
@@ -247,9 +257,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
 
   // ---- dragged into order: not dragged yet, newest first; one dragged (the board ranked, as it showed), it stays where it's
   // let go, the click it ends in opening nothing; ⌘-clicked, two are picked and dragged together; Esc lets them go
-  await page.fill(box, "Tidy the README");
-  await page.press(box, `${mod}+Enter`);
-  await row("Tidy the README").waitFor({ timeout: 5000 });
+  await addBacklog("Tidy the README");
   const backlog = () => page.locator('.kanban-group[data-group="backlog"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title));
   const ranked = (...titles) => titles.map((t) => savedTitled(t)?.rank ?? null);
   check(JSON.stringify(await backlog()) === JSON.stringify(["Tidy the README", "Private chore", "Write the docs"]), "not dragged yet, newest first", await backlog());
@@ -296,11 +304,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
 
   // ---- four picked and dragged: over the board's scroll (not in it), the one held, then two more, "+1 more"; all four dimmed in the
   // list as it goes; Esc, before it's let go, puts it back
-  for (const title of ["Plan the beta", "Write the FAQ"]) {
-    await page.fill(box, title);
-    await page.press(box, `${mod}+Enter`);
-    await row(title).waitFor({ timeout: 5000 });
-  }
+  for (const title of ["Plan the beta", "Write the FAQ"]) await addBacklog(title);
   const five = await backlog();
   for (const title of five.slice(0, 4)) await row(title).click({ modifiers: [mod] });
   const held = five[3];

@@ -435,8 +435,8 @@ async function teamScreens() {
     await sleep(300);
     await shot("kanban-new-box");
     await page.click('.kanban .composer button[aria-label="Makes"]');
-    await page.locator("[role=option]", { hasText: "Swarm" }).click();
-    await page.locator('.kanban .composer-footer button[aria-label="Makes"]', { hasText: "Swarm" }).waitFor();
+    await page.locator("[role=option]", { hasText: "Session" }).click();
+    await page.locator('.kanban .composer-footer button[aria-label="Makes"]', { hasText: "Session" }).waitFor();
   }
   // A task's Repeats (its menu's): its kinds down the left, Never picked; Weekly picked, Every 1 week, its days, its time.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("repeats"))) {
@@ -479,14 +479,14 @@ async function teamScreens() {
     await page.locator("[role=option]").first().waitFor();
     await sleep(300);
     await shot("kanban-makes");
-    // Pick Review bot, then return to Swarm.
+    // Pick Review bot, then return to Session.
     await page.locator("[role=option]", { hasText: "Review bot" }).click();
     await page.locator('.kanban .composer button[aria-label="Makes"]', { hasText: "Review bot" }).waitFor();
     await page.mouse.move(0, 400);
     await sleep(300);
     await shot("kanban-reviewer");
     await page.click('.kanban .composer button[aria-label="Makes"]');
-    await page.locator("[role=option]", { hasText: "Swarm" }).click();
+    await page.locator("[role=option]", { hasText: "Session" }).click();
     await page.locator(".kanban .composer-more").click();
     await page.locator(".kanban .composer-props").waitFor({ state: "detached" });
     await page.fill(".kanban .composer textarea", "");
@@ -603,7 +603,7 @@ async function teamScreens() {
   }
 
   // Its project opened out in the sidebar (its arrow): its tasks under it, this one marked; then closed again.
-  const projectArrow = page.locator('.tree .row-expand[aria-label="Tasks"]').first();
+  const projectArrow = page.locator('.tree .row-expand[aria-label="Sessions"]').first();
   if ((await projectArrow.getAttribute("aria-expanded")) !== "true") await projectArrow.click();
   await page.locator(".project-tasks").waitFor();
   await sleep(600);

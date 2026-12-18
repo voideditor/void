@@ -79,7 +79,7 @@ function TeamSettings({ team, me, deletable }: { team: Team; me: string | undefi
       client.setQueryData(["invite-link", team.id], await api.resetInvite(team.id)),
     );
   const remove = (userId: string, name: string) =>
-    asked({ title: `Remove ${name}?`, description: `${name} won’t see ${team.name}’s shared tasks any more.`, action: "Remove", danger: true }, `Couldn’t remove ${name}`, async () => {
+    asked({ title: `Remove ${name}?`, description: `${name} won’t see ${team.name}’s shared sessions any more.`, action: "Remove", danger: true }, `Couldn’t remove ${name}`, async () => {
       await api.removeMember(team.id, userId);
       await client.invalidateQueries({ queryKey: ["team-members", team.id] });
     });
@@ -89,7 +89,7 @@ function TeamSettings({ team, me, deletable }: { team: Team; me: string | undefi
       await client.invalidateQueries({ queryKey: stateKey });
     });
   const leave = () =>
-    asked({ title: `Leave ${team.name}?`, description: "You won’t see its shared tasks, until someone invites you again.", action: "Leave", danger: true }, `Couldn’t leave ${team.name}`, async () => {
+    asked({ title: `Leave ${team.name}?`, description: "You won’t see its shared sessions, until someone invites you again.", action: "Leave", danger: true }, `Couldn’t leave ${team.name}`, async () => {
       await api.leaveTeam(team.id);
       await client.invalidateQueries({ queryKey: stateKey });
     });

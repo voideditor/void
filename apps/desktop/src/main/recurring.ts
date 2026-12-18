@@ -33,7 +33,7 @@ async function change(edit: (all: Recurring[]) => Recurring[]): Promise<void> {
 /** Added as a window sent it (its title, else its words' first line), its task made at once: its id. */
 export async function add(input: Omit<Recurring, "id" | "nextAt">): Promise<string> {
   const words = input.text.trim();
-  if (!words) throw new Error("A recurring task needs a project, words and how often.");
+  if (!words) throw new Error("A recurring session needs a project, words and how often.");
   const id = randomUUID();
   await change((all) => [...all, { ...input, title: input.title.trim() || words.replace(/\n[\s\S]*/, "").slice(0, 80), text: words, id, from: Date.now(), nextAt: 0 }]);
   return id;

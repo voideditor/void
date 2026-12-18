@@ -220,7 +220,7 @@ function ChatPage(props: PageProps & ChatProps) {
     <OpenAttachment.Provider value={actions.openAttachment}>
       <header className="bar page-title">
         <Crumb shell={shell} />
-        <NameIn id={named?.id ?? ""} className="bar-title" text={named?.title ?? "New task"} />
+        <NameIn id={named?.id ?? ""} className="bar-title" text={named?.title ?? "New session"} />
         {taskRoot && <TaskFacts state={state} task={taskRoot} />}
       </header>
       <ChatRow {...props} />

@@ -299,7 +299,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
       <BoardMenu menu={menu} project={project}>
         <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()} onContextMenu={offRows}>
           <div className="kanban-tasks">
-            {groups.length === 0 && (rows.length > 0 ? <p className="empty kanban-empty">No tasks match</p> : <EmptyState>Send a task to get started</EmptyState>)}
+            {groups.length === 0 && (rows.length > 0 ? <p className="empty kanban-empty">No sessions match</p> : <EmptyState>Send a message to start a session</EmptyState>)}
             {groups.map(({ id, label, rows: inGroup }) => (
               <Group
                 key={id}

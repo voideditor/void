@@ -267,7 +267,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.fill(".kanban .composer textarea", "Tidy the footer");
   await page.press(".kanban .composer textarea", "Enter");
   const tidy = await until(() => saved().find((t) => t.messages?.[0]?.text?.includes("Tidy the footer")));
-  // Sent (a Swarm: its page opens): Just me off again; back on its board, its row there.
+  // Sent (a Session: its page opens): Just me off again; back on its board, its row there.
   await page.locator(".app.incognito").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   await board("demo");
   const tidyTitle = byId(tidy?.id)?.title ?? "Tidy the footer";
@@ -399,8 +399,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   // Out still, for Just me in its options.
   check(
-    makes === "Swarm" && same(kinds, [["Swarm", "↩"], ["Review bot", "⌘↩"], ["Recurring", null]]),
-    "13. The task menu defaults to Swarm and shows its choices and keyboard shortcuts",
+    makes === "Session" && same(kinds, [["Session", "↩"], ["Review bot", "⌘↩"], ["Recurring", null]]),
+    "13. The task menu defaults to Session and shows its choices and keyboard shortcuts",
     { makes, kinds },
   );
   check(
@@ -497,7 +497,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.press(".kanban .composer textarea", "Enter");
   const tidied = await until(() => saved().find((t) => t.messages?.[0]?.text?.includes("Tidy the footer links")), 8000);
   const renamed = await until(() => byId(tidied?.id)?.title === "Footer links tidy" && byId(tidied.id), 15000);
-  // Its page's title (a Swarm's page opens as it's sent), as its row's on the board would.
+  // Its page's title (a Session's page opens as it's sent), as its row's on the board would.
   const label = page.locator(".page-title > .bar-title");
   const settled = await until(async () => (await label.count()) === 1 && label.evaluate((el) => el.textContent === "Footer links tidy" && !el.matches(".name-crossfade")), 5000);
   const fades = await page.evaluate(() => window.titleFades);
@@ -605,7 +605,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   // Every project's board has the box too: a task sent there goes in the project its picker has, at first the one a message
   // was last sent in (demo's, here).
-  // Sent (a Swarm: its page opens), every project's board again.
+  // Sent (a Session: its page opens), every project's board again.
   const allBoard = async () => {
     await page.locator(".sidebar-head-label").click();
     await page.waitForFunction(() => document.querySelector(".sidebar-head-label")?.getAttribute("aria-pressed") === "true" && !!document.querySelector(".kanban .composer textarea"));

@@ -193,9 +193,9 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.locator(".page-title .crumb").click();
   await row("Low thing").waitFor({ timeout: 5000 });
 
-  // ---- its placeholder, Swarm picked: what ↩ and ⌘↩ do (⌘↩ a review bot, whatever's picked)
+  // ---- its placeholder, Session picked: what ↩ and ⌘↩ do (⌘↩ a review bot, whatever's picked)
   const hint = await page.locator(box).getAttribute("placeholder");
-  check(hint === "↩ to run, ⌘↩ creates a review bot", "the task box's placeholder, Swarm picked: “↩ to run, ⌘↩ creates a review bot”", hint);
+  check(hint === "↩ to run, ⌘↩ creates a review bot", "the task box's placeholder, Session picked: “↩ to run, ⌘↩ creates a review bot”", hint);
   const drawnHint = await page.evaluate(() => {
     const shown = document.querySelector(".new-chat .composer-hint");
     if (!shown) return null;
@@ -229,8 +229,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await toggle.click();
   await props.waitFor({ timeout: 3000 });
   check(
-    same(folded, { props: 0, toggle: "Expand" }) && same(stillFolded, folded) && (await page.inputValue(box)) === "Write the release notes\nKeep them short." && (await makes.innerText()).trim() === "Swarm",
-    "one line, folded (its arrows say Expand); Shift+Enter adds a line, the box still folded (Andrew's way: its arrows alone open it); its arrows open it out, Swarm still picked",
+    same(folded, { props: 0, toggle: "Expand" }) && same(stillFolded, folded) && (await page.inputValue(box)) === "Write the release notes\nKeep them short." && (await makes.innerText()).trim() === "Session",
+    "one line, folded (its arrows say Expand); Shift+Enter adds a line, the box still folded (Andrew's way: its arrows alone open it); its arrows open it out, Session still picked",
     { folded, stillFolded },
   );
   // Settled, as its easing ends.
@@ -263,7 +263,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.keyboard.press("2");
   await page.locator(".select-menu").waitFor({ state: "detached" });
   // Each pointed at: what it makes, in its tooltip at its right; Escape, with one showing, shuts the menu at once.
-  const TIPS = { Swarm: "Adds to In progress", "Review bot": "Reviews new PRs", Recurring: "Runs on a schedule" };
+  const TIPS = { Session: "Adds to In progress", "Review bot": "Reviews new PRs", Recurring: "Runs on a schedule" };
   const kinds = await (async () => {
     await makes.click();
     const got = await page.locator(".select-menu .menu-item .label").allInnerTexts();
@@ -286,13 +286,13 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     const shut = await until(async () => (await page.locator(".select-menu, .tooltip").count()) === 0, 2000);
     return { got, tips, shut: !!shut };
   })();
-  check(same(kinds.got, ["Swarm", "Review bot", "Recurring"]), "in it, what it makes: Swarm, Review bot, Recurring (no Backlog)", kinds.got);
+  check(same(kinds.got, ["Session", "Review bot", "Recurring"]), "in it, what it makes: Session, Review bot, Recurring (no Backlog)", kinds.got);
   check(
     Object.entries(TIPS).every(([label, text]) => kinds.tips[label]?.text === text && kinds.tips[label].gap === 6 && kinds.tips[label].off <= 1 && kinds.tips[label].highlighted) && kinds.shut,
     "Each choice shows its tooltip beside the menu, 6px from the edge and level with the item. Escape closes the menu.",
     kinds,
   );
-  // ⌘↩, Swarm picked: a review bot made of what's typed (its Name the bot's), its page opened; back on the board, the box empty.
+  // ⌘↩, Session picked: a review bot made of what's typed (its Name the bot's), its page opened; back on the board, the box empty.
   await page.press(box, "Meta+Enter");
   const madeBot = await until(() => {
     const bots = JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewers.json"), "utf8"));
@@ -308,7 +308,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.locator(".kanban").waitFor();
   await props.waitFor({ state: "detached" });
   check(
-    (await title.count()) === 0 && (await page.inputValue(box)) === "" && (await makes.innerText()).trim() === "Swarm",
+    (await title.count()) === 0 && (await page.inputValue(box)) === "" && (await makes.innerText()).trim() === "Session",
     "Sending clears the description, hides the extra fields and resets the picker to Start",
   );
   await toggle.click();

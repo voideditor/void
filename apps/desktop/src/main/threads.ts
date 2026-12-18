@@ -180,7 +180,7 @@ function saveAgent(id: string, task: string): Promise<void> {
     // By its worktree; or by its own chat, a task with none (or whose worktree was made as + was pressed: the page asked by its
     // chat, not knowing it yet).
     const manager = threads.find((t) => t.worktreePath === task && !t.role) ?? threads.find((t) => t.id === task && !t.role);
-    if (!manager) throw new Error("Task not found.");
+    if (!manager) throw new Error("Session not found.");
     const { projectId, worktreePath, worktreeLabel } = manager;
     const { branches } = await store.layout();
     const inTask = (t: Thread) => (worktreePath === null ? t.taskId === manager.id : t.worktreePath !== null && (t.worktreePath === worktreePath || branches[t.worktreePath] === worktreePath));

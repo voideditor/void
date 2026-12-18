@@ -170,9 +170,9 @@ const instructing = (s: Shell) => (projectId: string, worktreePath: string, text
 };
 
 /**
- * A task's Swarm Manager's × (its own chat's tab), asked first as a tab's × is: with agents, its red button a menu of them,
- * opening as it's pointed at, the one picked taking over (its conversation the Swarm Manager's, its own chat and tab gone);
- * with none, Start new, a new Swarm Manager there. Either way the old one's chat goes; the task stays as it was.
+ * A task's Main agent's × (its own chat's tab), asked first as a tab's × is: with agents, its red button a menu of them,
+ * opening as it's pointed at, the one picked taking over (its conversation the Main agent's, its own chat and tab gone);
+ * with none, Start new, a new Main agent there. Either way the old one's chat goes; the task stays as it was.
  */
 function closeManager(s: Shell) {
   void (async () => {
@@ -183,9 +183,9 @@ function closeManager(s: Shell) {
     let picked: string | null;
     if (agents.length > 0) {
       const choices = agents.map((a) => ({ value: a.chat.id, label: names.get(a.chat.id) ?? a.chat.title }));
-      picked = await s.choose({ title: "Close Swarm Manager?", description: "Deletes its chat. The agent you pick takes over.", action: "Replace", danger: true, choices });
+      picked = await s.choose({ title: "Close Main agent?", description: "Deletes its chat. The agent you pick takes over.", action: "Replace", danger: true, choices });
     } else {
-      picked = (await s.confirm({ title: "Close Swarm Manager?", description: "Deletes its chat and starts a new one. Can’t be undone.", action: "Start new", danger: true })) ? "" : null;
+      picked = (await s.confirm({ title: "Close Main agent?", description: "Deletes its chat and starts a new one. Can’t be undone.", action: "Start new", danger: true })) ? "" : null;
     }
     if (picked === null) return;
     await updateState(() => api.replaceManager(root.id, picked || null), (st) => ({ ...st, threads: st.threads.filter((t) => t.id !== picked) }));
@@ -360,7 +360,7 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
       if (pane === "side" && s.sideShown && front) s.closeSideTab(front.key);
     },
     // The tab in front where the user is: beside the chat, its tab (in Files, the file in front); over a task, the tab
-    // shown, as its × does (asking first: an agent and its branch, or the Swarm Manager, go); elsewhere (or on a tab with
+    // shown, as its × does (asking first: an agent and its branch, or the Main agent, go); elsewhere (or on a tab with
     // no ×) a page goes back, as its Back does.
     "close-tab": (inBrowser) => {
       const front = frontTab(s, inBrowser);

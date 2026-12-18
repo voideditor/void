@@ -1,5 +1,5 @@
-import type { FileUIPart } from "ai";
 import { flushSync } from "react-dom";
+import { newSettings } from "../shared/chatSettings";
 import type { AppState, CreateThreadInput } from "../shared/types";
 import { api } from "./api";
 import { NEW_TAB } from "./ChatTabs";
@@ -11,9 +11,6 @@ import { botPage, taskRootOf, type Box, type Shell } from "./shell";
 import { closedSide, tabsOf } from "./sideTabs";
 import type { Target } from "./target";
 import { report } from "./ui/ErrorPopups";
-
-// What a board's box makes, sent (shellActions' makeTask): a task run, at once and whole, or put in the backlog; a PR
-// reviewer; a recurring task.
 
 /** An optional prop, left out while it has no value. */
 function some<K extends string, V>(key: K, value: V | null | undefined): Partial<Record<K, V>> {
@@ -70,27 +67,12 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput) {
   );
 }
 
-/** A backlog task: its row on the board at once, as it'll be saved, the box's files gone with what was typed (back if it fails). */
-async function addBacklog(s: Shell, box: Box, input: CreateThreadInput) {
-  const { chat, made } = newTask(s, input);
-  const done = startMaking(chat);
-  const files = (to: FileUIPart[]) => s.setView((current) => (current?.kind === "new" ? { ...current, files: to } : current));
-  if (box.files.length) files([]);
-  try {
-    queryClient.setQueryData(stateKey, (await api.createThread(made)).state);
-    done(true);
-  } catch (err) {
-    done(false);
-    if (box.files.length) files(box.files);
-    throw err;
-  }
-}
-
 /** What a box makes: on every project's board, in the project picked in it (or none). */
 export async function makeTask(s: Shell, box: Box, target: Target, sent: { text: string; task: NewTask }): Promise<void> {
   const { text, task } = sent;
   const made = { title: task.title, visibility: task.visibility, ...some("priority", task.priority) };
-  const input = { ...target, text, files: box.files, spec: s.aiSettings?.startInSpec.manager ?? true, ...made, ...some("model", s.aiSettings?.model) };
+  // Its settings as the box shows them: the latest a task's chats start with (shared/chatSettings.ts).
+  const input = { ...target, text, files: box.files, spec: s.aiSettings?.startInSpec.manager ?? true, ...made, ...(s.aiSettings && newSettings(s.aiSettings, "main")) };
   // A PR reviewer or a recurring task: a project's.
   const inProject = () => {
     if (!target.projectId) throw new Error("Review bots and recurring tasks are a project's: make one on its board.");
@@ -99,9 +81,6 @@ export async function makeTask(s: Shell, box: Box, target: Target, sent: { text:
   switch (task.kind) {
     case "run":
       startChat(s, target, { ...input, ...some("worktreeName", box.send?.worktreeName) });
-      return;
-    case "backlog":
-      await addBacklog(s, box, { ...input, start: false });
       return;
     case "reviewer":
       await makeReviewer(s, inProject(), { name: task.title || firstLine(text), instructions: text });

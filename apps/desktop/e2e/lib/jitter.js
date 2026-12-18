@@ -30,7 +30,7 @@ const TEAMS = {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // What isn't done anywhere: what can't be undone, or starts an agent's work. And a menu's Swarm (New › Swarm, Makes' Swarm): its
 // words are the box's pill's once it's picked, so the menu shutting as the box eases open reads as the words gone a moment
-// (the same opening as Backlog item's, which is swept); and the projects' Existing folder and New folder, which make one.
+// (the same opening as Recurring, which is swept); and the projects' Existing folder and New folder, which make one.
 const DENY = "^(swarm$|send|stop|connect|delete|remove|archive|merge|create pr|create|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder)\\b";
 // The Plugins page's Add too: it adds a plugin (signing in, or running a package's command), which can't be undone here.
 const PLUGINS_DENY = `${DENY.slice(0, -3)}|add)\\b`;
@@ -179,7 +179,7 @@ async function sweep(part, names, only = []) {
       await page.locator(".bot-page").waitFor();
       if ((await page.locator(".bot-page .bot-transcript").count()) === 0) {
         await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
-        await page.locator(".bot-page .running-card").first().click();
+        await page.locator(".bot-page .running-row").first().click();
       }
       await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor();
     }, [() => !!document.querySelector(".bot-page .bot-transcript .run-view .message") && !document.querySelector(".page.settings"), null], [".bot-page .bot-transcript"], { group: "a bot" }),

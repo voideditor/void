@@ -1,12 +1,12 @@
 // review bots here (docs/design.md, Review bots; main/prReviews.ts, main/reviewAsks.ts): a new project has none, however
 // it's made, and earlier versions' three defaults are gone where they're still as made (one changed stays). Three made for
 // demo (Code quality, UI quality, Flash): with Interrupt review bots at Don’t cancel (as it's saved here; stale-reviews.js
-// has it at Cancel), every commit in a task, once its Swarm Manager asks (run_reviewers, which answers at once), gets one
+// has it at Cancel), every commit in a task, once its Main agent asks (run_reviewers, which answers at once), gets one
 // review per reviewer, a pull request or not, made before the reviewer was or after (one added later reviews nothing till
 // it's asked): its chats' commits, an agent's branch's too (as its task's), each reviewed in a worktree of its own checked
 // out at that commit, removed once it's done, its chat told the commit and the files it changed (not its diff: it reads that,
 // commit_diff). They take turns in one queue, newest commits first, two at once; their verdicts on its newest come to the
-// Swarm Manager together once they're all in, a message of the app's ("[agent report] Reviewers finished": each one's, then
+// Main agent together once they're all in, a message of the app's ("[agent report] Review bots finished": each one's, then
 // what each that failed found). No reviewer reviews a commit twice: not once it's merged into another branch, nor once its
 // task's deleted. Each is a run on its task, listed in its Background tab with its verdict (the mock fails a commit whose
 // changes say "do not ship"), and opens to what it found and its review chat. A fake gh says feature's pull request is open
@@ -90,7 +90,7 @@ if (args[0] === "pr" && args[1] === "list") {
   { mode: 0o755 },
 );
 // Data used before (site, made elsewhere), so the app opens on itself; site wasn't made here, so it has no reviewers.
-// Its pull requests made (its settings' AI GitHub instructions: the fake gh can't say the account has any), so its tasks' lines count from its base branch.
+// Its pull requests made (its settings' GitHub instructions: the fake gh can't say the account has any), so its tasks' lines count from its base branch.
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-site", name: "site", path: SITE, gitPermissions: { prs: true } }]));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 // Every commit reviewed, stale or not.
@@ -139,13 +139,13 @@ const short = (sha) => sha.slice(0, 7);
     const now = await looks();
     await until(async () => (await looks()) >= now + 2, 20000);
   };
-  /** A task's own chat, its Swarm Manager's: its ID, once it's there. */
+  /** A task's own chat, its Main agent's: its ID, once it's there. */
   const managerOf = (worktree) => until(async () => (await state()).threads.find((t) => t.worktreePath === worktree && !t.role && !t.reviewRun)?.id, 10000);
   /** Its reports of its reviewers' verdicts so far: a run_reviewers ask's, once they're all in. */
-  const reportsOf = (id) => (thread(id)?.messages ?? []).filter((m) => m.role === "user" && m.text.startsWith("[agent report] Reviewers finished")).map((m) => m.text);
+  const reportsOf = (id) => (thread(id)?.messages ?? []).filter((m) => m.role === "user" && m.text.startsWith("[agent report] Review bots finished")).map((m) => m.text);
   /** What its run_reviewers calls gave back, as its replies have them. */
   const ranIn = (id) => (thread(id)?.messages ?? []).flatMap((m) => m.parts ?? []).filter((p) => p.type === "tool-run_reviewers" || (p.type === "dynamic-tool" && p.toolName === "run_reviewers")).map((p) => p.output);
-  // Its project's reviewers review nothing unasked: a task's Swarm Manager asks them (run_reviewers), here the mock's own call.
+  // Its project's reviewers review nothing unasked: a task's Main agent asks them (run_reviewers), here the mock's own call.
   const asked = new Map();
   const askReviews = async (worktree) => {
     const id = await managerOf(worktree);
@@ -205,12 +205,12 @@ const short = (sha) => sha.slice(0, 7);
     "a commit made before its reviewers were: reviewed by each of them, once they are (its run: reviewer, commit, verdict)",
     beforeRuns,
   );
-  // run_reviewers answers at once, who's reviewing; their verdicts come to the Swarm Manager together once they're all in.
+  // run_reviewers answers at once, who's reviewing; their verdicts come to the Main agent together once they're all in.
   const manager = await managerOf(TASK);
   const firstReport = await until(() => reportsOf(manager)[0], 20000);
   check(
-    same(ranIn(manager)[0]?.reviewing, REVIEWERS) && !("verdicts" in (ranIn(manager)[0] ?? {})) && firstReport === ["[agent report] Reviewers finished", "", ...REVIEWERS.map((name) => `- ${name} passed: It does what the spec asks`)].join("\n"),
-    "run_reviewers answers at once (the three reviewing); their verdicts come to the task's Swarm Manager together once they're in, a message of the app's: Reviewers finished, each one's",
+    same(ranIn(manager)[0]?.reviewing, REVIEWERS) && !("verdicts" in (ranIn(manager)[0] ?? {})) && firstReport === ["[agent report] Review bots finished", "", ...REVIEWERS.map((name) => `- ${name} passed: It does what the spec asks`)].join("\n"),
+    "run_reviewers answers at once (the three reviewing); their verdicts come to the task's Main agent together once they're in, a message of the app's: Review bots finished, each one's",
     { ran: ranIn(manager)[0], firstReport },
   );
 
@@ -309,7 +309,7 @@ const short = (sha) => sha.slice(0, 7);
   await lookedAgain();
   check(runs().length === counted && !runs().some((r) => r.commit.sha === merge), "merged into its task's branch: not reviewed again, nor the merge", runs().slice(counted).map((r) => [r.reviewer, r.commit.subject]));
 
-  // ---- the next commit on feature, reviewed by all four; it says do not ship, so each fails it, and the Swarm Manager's told
+  // ---- the next commit on feature, reviewed by all four; it says do not ship, so each fails it, and the Main agent's told
   // so together: each one's verdict, then what each found
   const held = commit(TASK, "notes.md", "do not ship yet\n", "Hold the notes");
   await askReviews(TASK);
@@ -318,8 +318,8 @@ const short = (sha) => sha.slice(0, 7);
   const failedReport = await until(() => reportsOf(manager).find((text) => text.includes(" failed")), 20000);
   const BY_ORDER = [...REVIEWERS, "Docs"];
   check(
-    failedReport === ["[agent report] Reviewers finished", "", ...BY_ORDER.map((name) => `- ${name} failed: It says do not ship`), ...BY_ORDER.flatMap((name) => ["", `${name} found:`, "", "> Take out what says do not ship."])].join("\n"),
-    "their verdicts to the Swarm Manager, together: each one failed it (why), then what each found",
+    failedReport === ["[agent report] Review bots finished", "", ...BY_ORDER.map((name) => `- ${name} failed: It says do not ship`), ...BY_ORDER.flatMap((name) => ["", `${name} found:`, "", "> Take out what says do not ship."])].join("\n"),
+    "their verdicts to the Main agent, together: each one failed it (why), then what each found",
     failedReport,
   );
 
@@ -349,11 +349,11 @@ const short = (sha) => sha.slice(0, 7);
     if ((await page.locator(".side-body").count()) === 0) await page.locator('button[aria-label="Side panel"]').first().click();
     await page.locator('.side-tabs[data-place="top"] button[aria-label="New tab"]').click();
     await page.locator('.side-body[data-place="top"] .side-new-option', { hasText: "Background" }).click();
-    const past = page.locator('.side-body .running-part[data-part="Past"] > .running-fold');
+    const past = page.locator('.side-body .running-part[data-part="Bots"] > .kanban-heading');
     await past.waitFor({ timeout: 5000 });
     if ((await past.getAttribute("aria-expanded")) === "false") await past.click();
   };
-  const pastCards = '.side-body .running-part[data-part="Past"] .running-card';
+  const pastCards = '.side-body .running-part[data-part="Bots"] .running-row';
   const listedRuns = () =>
     page.locator(pastCards).evaluateAll((all) =>
       all.map((c) => ({ key: c.dataset.running, verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, robot: !!c.querySelector(".running-kind .bot-icon"), name: c.querySelector(".label")?.textContent, commit: c.querySelector(".list-detail")?.textContent, when: c.querySelector(".list-time")?.textContent })),
@@ -365,26 +365,28 @@ const short = (sha) => sha.slice(0, 7);
   }, 10000);
   check(same([...(rows || [])].sort(), ["Plan quietly", "Tidy alone", "Write the notes"]), "the board: the three tasks, no review (nor agent) as a task of its own", rows);
   await openTask("Write the notes");
-  check(same(await tabs(), ["Swarm Manager", "Agent 1"]), "its tab bar: Swarm Manager and its agent, no tab for its reviews", await tabs());
+  check(same(await tabs(), ["Main agent", "Agent 1"]), "its tab bar: Main agent and its agent, no tab for its reviews", await tabs());
   await openRunningTab();
   const listed = (await until(async () => {
     const all = await listedRuns();
     return all.length === 16 && all;
   }, 5000)) || (await listedRuns());
-  const commitOf = (sha, subject) => `${short(sha)} ${subject}`;
+  // A row's commit by its short id alone (its subject, read as a task's name, not by a bot's: the user's call, Dec 17).
+  // A run's commit as its row says it: "Commit: " and its short id (the user's call, Dec 17).
+  const commitOf = (sha, _subject) => `Commit: ${short(sha)}`;
   check(
     listed.length === 16 &&
       listed.slice(0, 4).every((r) => r.verdict === "failed" && r.commit === commitOf(held, "Hold the notes")) &&
       listed.slice(4, 8).every((r) => r.verdict === "passed" && r.commit === commitOf(side, "Add a side note")) &&
       listed.slice(8).every((r) => r.verdict === "passed" && [commitOf(first, "Add the notes"), commitOf(before, "Start the notes")].includes(r.commit)) &&
-      same([...new Set(listed.map((r) => r.name))].sort(), ALL) &&
+      same([...new Set(listed.map((r) => r.name))].sort(), ALL.map((name) => `Bot: ${name}`)) &&
       listed.every((r) => r.key.startsWith("run:") && r.robot && /ago|just now/.test(r.when ?? "")),
     "its Background tab, under Past: its reviews newest first (its agent's commit's too), each its verdict (failed, passed), its bot's robot and name, the commit and when",
     listed,
   );
   await page.locator(`${pastCards} .running-kind`).first().hover();
   const kindTip = await page.locator(".tooltip").first().innerText().catch(() => null);
-  check(kindTip === "Reviewer", "a review's kind, named by its tooltip: Reviewer", kindTip);
+  check(kindTip === "Bot", "a review's kind, named by its tooltip: Bot", kindTip);
   await page.mouse.move(0, 0);
 
   // ---- a review, picked: its page in the tab's place (Back, Background › its bot, its robot), what it found, then its chat,
@@ -396,26 +398,29 @@ const short = (sha) => sha.slice(0, 7);
     crumb: document.querySelector(".side-body .sub-bar .crumb")?.textContent ?? null,
     title: document.querySelector(".side-body .sub-bar .bar-title")?.textContent ?? null,
     robot: document.querySelector(".side-body .sub-bar .crumb-sep + .bot-icon + .bar-title") !== null,
-    found: document.querySelector(".side-body .run-view .review-found .block-head")?.textContent ?? null,
-    critique: document.querySelector(".side-body .run-view .review-found .block-body")?.textContent?.trim() ?? null,
+    verdict: (() => {
+      const v = document.querySelector(".side-body .run-view .review-verdict");
+      const after = v && [...document.querySelectorAll(".side-body .run-view :is(.message, .reply)")].every((m) => m.compareDocumentPosition(v) & Node.DOCUMENT_POSITION_FOLLOWING);
+      return v && { outcome: v.querySelector(".review-verdict-outcome")?.textContent ?? null, said: v.querySelector(".review-verdict-said")?.textContent ?? null, label: v.querySelector(".review-verdict-label")?.textContent ?? null, after, text: v.textContent };
+    })(),
     given: document.querySelector(".side-body .run-view .message")?.textContent ?? "",
     calls: document.querySelectorAll(".side-body .run-view :is(.tool-call, .tool-group)").length,
     composer: document.querySelectorAll(".side-body .run-view .thread-composer").length,
   }));
   const firstName = listed[0]?.name;
   check(
-    opened.tab === "Background" && opened.crumb === "Background" && opened.title === firstName && opened.robot && opened.found === "It says do not ship" && opened.critique === "Take out what says do not ship." && opened.given.includes("Hold the notes") && opened.given.includes("notes.md") && !opened.given.includes("do not ship yet") && opened.calls >= 1 && opened.composer === 0,
-    "a review picked: its page in the side column's Background tab (Background › its bot, its robot), what it found (its verdict, all of it), then its review chat (the commit and its files, what it read, its finish_review), nothing to type in",
+    opened.tab === "Background" && opened.crumb === "Background" && opened.title === firstName && /^Bot: /.test(firstName ?? "") && opened.robot && opened.verdict?.outcome === "Failed" && opened.verdict.said === "It says do not ship" && opened.verdict.text.includes("Take out what says do not ship.") && opened.verdict.after && opened.given.includes("Hold the notes") && opened.given.includes("notes.md") && !opened.given.includes("do not ship yet") && opened.calls >= 1 && opened.composer === 0,
+    "a review picked: its page in the side column's Background tab (Background › Bot: its bot, its robot), its review chat from its first message, then at its end its Verdict (Failed, what it found, all of it) (the commit and its files, what it read, its finish_review), nothing to type in",
     { ...opened, firstName, given: opened.given.slice(0, 160) },
   );
   // What it did, a line each (a run's calls opened): it read the commit's changes, then its verdict (finish_review's).
   const steps = await page.locator(".side-body .run-view .tool-call-title").allInnerTexts();
   check(same(steps.slice(0, 2), ["Read the commit's changes", "Failed: It says do not ship"]), "what it did, a line each: Read the commit's changes, then its verdict (finish_review's: Failed, what it found)", steps);
-  await page.locator(".side-body .sub-bar .bar-back").click();
+  await page.locator(".side-body .sub-bar > .crumb").click();
   await page.locator(pastCards).last().click();
   const second = await until(async () => (await page.locator(".side-body .sub-bar .bar-title").innerText().catch(() => "")) === listed.at(-1)?.name, 3000);
   check(!!second, "Back, then another review picked: its page in the same tab");
-  await page.locator(".side-body .sub-bar .bar-back").click();
+  await page.locator(".side-body .sub-bar > .crumb").click();
 
   // ---- solo's task, with no pull request: its commit's four reviews. Idle's, with no commit: none
   await openTask("Tidy alone");
@@ -424,11 +429,11 @@ const short = (sha) => sha.slice(0, 7);
     const all = await listedRuns();
     return all.length === 4 && all;
   }, 5000)) || (await listedRuns());
-  check(solos.length === 4 && solos.every((r) => r.verdict === "passed" && r.commit === commitOf(lone, "Tidy alone")) && same(solos.map((r) => r.name).sort(), ALL), "a task with no pull request: its Background tab, its commit reviewed by all four", solos);
+  check(solos.length === 4 && solos.every((r) => r.verdict === "passed" && r.commit === commitOf(lone, "Tidy alone")) && same(solos.map((r) => r.name).sort(), ALL.map((name) => `Bot: ${name}`)), "a task with no pull request: its Background tab, its commit reviewed by all four", solos);
   await openTask("Plan quietly");
   // Its page drawn (its tabs with it, from the same state).
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Plan quietly", null, { polling: 25, timeout: 10000 });
-  check(same(await tabs(), ["Swarm Manager"]), "a task with no commit of its own: Swarm Manager's tab alone", await tabs());
+  check(same(await tabs(), ["Main agent"]), "a task with no commit of its own: Main agent's tab alone", await tabs());
 
   // ---- solo's commit taken into idle's branch, then solo's task deleted (its runs with it): never reviewed again
   git(IDLE, "merge", "-q", "--ff-only", "solo");
@@ -466,16 +471,17 @@ const short = (sha) => sha.slice(0, 7);
   const cached = await until(() => reportsOf(manager)[reports]);
   await lookedAgain();
   check(
-    cached === "[agent report] Reviewers finished\n\n- Docs passed: It does what the spec asks" && runs().filter((r) => r.commit.sha === merged).length === 1,
+    cached === "[agent report] Review bots finished\n\n- Docs passed: It does what the spec asks" && runs().filter((r) => r.commit.sha === merged).length === 1,
     "a repeat request reports the cached verdict without another run or waiting for another verdict event",
     cached,
   );
 
   // This fixture asks the mock reviewer to run one fixed assertion before its verdict. With ordinary approvals
-  // enabled, its command must reach the visible Swarm Manager even while that manager waits for the bot.
+  // enabled, its command must reach the visible Main agent even while that manager waits for the bot.
   await until(async () => !(await state()).replying.includes(manager));
   await openTask("Write the notes");
-  await page.evaluate(() => window.api.setAutoApprove(false));
+  // The task's own Full access off: its reviews' asks show in it, by its own.
+  await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [manager, false]);
   const checked = commit(TASK, "reviewer-check.txt", "VOID_MOCK_REVIEW_ASSERT\n", "Verify the reviewer test fixture");
   await askDocs(true);
   const approval = await until(async () => (await state()).requests.find((q) => q.kind === "approval" && q.tool === "bash"));
@@ -487,7 +493,7 @@ const short = (sha) => sha.slice(0, 7);
   check(
     visible && approval.threadId === manager && approval.reviewer === `Docs · ${checked.slice(0, 7)}` && approval.summary.includes("reviewer-check.txt") && pending?.chat !== manager &&
       pending?.review.state === "running" && reviewerPath?.startsWith(REVIEWS + path.sep) && cwd,
-    "the hidden reviewer's test waits for approval in its task's Swarm Manager",
+    "the hidden reviewer's test waits for approval in its task's Main agent",
     { approval, pending, reviewerPath, visible },
   );
   if (visible) await allow.click();

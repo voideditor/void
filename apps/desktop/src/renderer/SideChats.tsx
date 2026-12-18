@@ -1,12 +1,12 @@
 import { Suspense, useMemo } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
-import type { AppState, ReviewRun, Thread, UserRequest, WorkItem } from "../shared/types";
+import type { AppState, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { useKept } from "./kept";
 import { KeptChats, type useKeptChats } from "./KeptChats";
 import { sideChatBeingMade, startMaking } from "./making";
-import { answer, chatOriginQuery, editThread, queryClient, stateKey, updateState } from "./queries";
+import { answer, changeSettings, chatOriginQuery, queryClient, stateKey, updateState } from "./queries";
 import type { Shell } from "./shell";
 import type { ShellActions, SideActions } from "./shellActions";
 import { chooseChat, isKept, openRunning, shownTabs, tabsOf, unchooseChat } from "./sideTabs";
@@ -26,7 +26,6 @@ const KEPT_TABS = 8;
 /** A tab kept drawn: its column's key (its chat's) and its own. */
 export const keptTabId = (column: string, tab: string) => `${column}\n${tab}`;
 
-const noRuns: ReviewRun[] = [];
 
 /**
  * What the column shown has for its tabs: its folder (its chat's), its project, its chat, whose Background tab it has, and its
@@ -34,7 +33,7 @@ const noRuns: ReviewRun[] = [];
  */
 export function columnOf(shell: Shell, actions: SideActions) {
   const owner = shell.thread?.id ?? null;
-  return { column: shell.sideKey, cwd: shell.cwd, projectId: shell.at?.projectId ?? null, actions, owner, runs: shell.taskRoot?.id === owner ? shell.reviewRuns : noRuns };
+  return { column: shell.sideKey, cwd: shell.cwd, projectId: shell.at?.projectId ?? null, actions, owner, runs: shell.taskRoot?.id === owner ? shell.reviewRuns : null };
 }
 export type Column = ReturnType<typeof columnOf>;
 
@@ -91,7 +90,7 @@ export const focusSideChat = () => requestAnimationFrame(() => document.querySel
 export function newSideChat(s: Shell, key: string) {
   const beside = s.thread;
   if (!beside || beside.worktreePath === null || beside.making) return;
-  const chat = sideChatBeingMade(s.state, beside, crypto.randomUUID(), queryClient.getQueryData(chatOriginQuery.queryKey));
+  const chat = sideChatBeingMade(s.state, beside, crypto.randomUUID(), { origin: queryClient.getQueryData(chatOriginQuery.queryKey), ai: s.aiSettings });
   const done = startMaking(chat);
   s.updatePanes((p) => chooseChat(p, key, chat.id), beside.id);
   focusSideChat();
@@ -150,7 +149,7 @@ function SideChat({ chat, state, actions }: { chat: Thread; state: AppState; act
       onOpenFile={actions.openFile}
       onSend={(text, files, id) => updateState(() => api.sendMessage(chat.id, text, files, { id }))}
       onSendSpec={(text, files, id) => updateState(() => api.sendSpec(chat.id, text, files, { id }))}
-      onModelChange={(model) => editThread(chat.id, () => api.setThreadModel(chat.id, model), (t) => ({ ...t, model }))}
+      onSettingsChange={(change) => changeSettings(chat.id, change)}
       onOpenSettings={actions.openApiKeys}
 
       autoFocus={false}

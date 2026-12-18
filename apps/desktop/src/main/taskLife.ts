@@ -20,7 +20,7 @@ export function finished(threadId: string): Promise<void> {
   return store.update(threadId, (t) => void (t.finishedAt = Date.now())).catch(() => {});
 }
 
-/** The user wrote in a chat (not a side chat, nor a background agent's): its task's not done any more, nor shelved in the Backlog or Todo: in progress. */
+/** Writing to a task reopens it. Side chats and background agents leave its status alone. */
 export async function written(threadId: string): Promise<void> {
   const thread = await store.need(threadId);
   if (!isAside(thread)) await reopen(thread);
@@ -37,12 +37,12 @@ export async function goOnPastMerge(threadId: string): Promise<void> {
 
 /**
  * A task's chat's reply ended: it may have opened or merged a pull request, so they're read again. None of its task's chats
- * at work now (`replying`), its task's pull request merged meanwhile (its Swarm Manager merged it, or someone by hand), the
+ * at work now (`replying`), its task's pull request merged meanwhile (its Main agent merged it, or someone by hand), the
  * task goes on past it now, as it would as it's next written to.
  */
 export async function turnEnded(threadId: string, replying: readonly string[]): Promise<void> {
   const thread = await store.thread(threadId);
-  // A review runs in a temporary worktree. The Swarm Manager handles the task's pull request.
+  // A review runs in a temporary worktree. The Main agent handles the task's pull request.
   if (!thread || isAside(thread) || thread.reviewRun || thread.role === "reviewer" || thread.worktreePath === null) return;
   forgetPullRequests();
   const going = new Set(replying);
@@ -63,7 +63,7 @@ async function taskChats(thread: Thread): Promise<Thread[]> {
 
 async function reopen(thread: Thread): Promise<void> {
   for (const chat of await taskChats(thread)) {
-    if (chat.doneAt || chat.canceledAt || chat.shelved) await store.update(chat.id, (t) => moveTo(t, "in_progress", Date.now()));
+    if (chat.doneAt || chat.canceledAt) await store.update(chat.id, (t) => moveTo(t, "in_progress", Date.now()));
   }
 }
 

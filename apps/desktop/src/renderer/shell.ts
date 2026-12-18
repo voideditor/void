@@ -10,6 +10,7 @@ import { useConnectGitHub } from "./ConnectGitHub";
 import type { Scope } from "./Kanban";
 import { madeWith, whenChangesRead } from "./changesFirst";
 import { agentBeingMade, startMaking } from "./making";
+import { askBox, type Kind } from "./NewChat";
 import { draftKey } from "./newChatDrafts";
 import { aiSettingsKey, chatOriginQuery, copiedStatus, editThread, queryClient, stateKey, statusQuery, useAgentThreads, useAiSettings } from "./queries";
 import { readSettings, whenSettingsRead, type SettingsSection } from "./SettingsModal";
@@ -68,7 +69,7 @@ function taskAt(project: Project | undefined, place: Target | null): Task | null
 }
 
 /**
- * A chat's task's own chat: an agent's of a task with no worktree, the one it links to; in a repository, its swarm manager
+ * A chat's task's own chat: an agent's of a task with no worktree, the one it links to; in a repository, its main agent
  * (its first with no role).
  */
 export function taskRootOf(state: AppState, chat: Thread): Thread {
@@ -434,8 +435,14 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     whenChangesRead(chat, () => openThread(threadId), !((chat.sideOf ?? threadId) in s.sides));
   };
   const showBoard = (target: Target) => (s.boxPlaces.has(draftKey(target)) ? s.setView(boxAt(target)) : startNew(target));
-  /** A project's board (none: every project's), its box's input focused once it's drawn: New task's, a project's New swarm. */
-  const newTaskIn = (projectId: string | null) => {
+  /**
+   * A project's board (none: every project's), its box making `kind` (a Swarm unless asked otherwise: New review bot's,
+   * askBox) and its input focused once it's drawn: New task's, ⌘N's, a project's New swarm.
+   */
+  const newTaskIn = (projectId: string | null, kind: Kind = "run") => {
+    // The box opened out (as its arrows open it), its Name and Priority there to fill in: New swarm's as New review bot's
+    // (the user's call, Dec 17: "create new swarm should also open that box").
+    askBox(kind, projectId ?? undefined, true);
     if (projectId) showBoard(projectTarget(projectId));
     else s.setView({ kind: "all" });
     requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".kanban .new-chat textarea")?.focus());
@@ -502,8 +509,8 @@ function addAgent(s: ShellState, openThread: (threadId: string) => void) {
   const of = s.task?.worktreePath ?? s.taskRoot?.id;
   const manager = s.taskRoot ?? (s.task ? chatsIn(s.state.threads, s.task.worktreePath).find((t) => !t.role) : undefined);
   if (!of || !manager) return;
-  const spec = queryClient.getQueryData<AiSettings>(aiSettingsKey)?.startInSpec.agent ?? false;
-  const agent = agentBeingMade(s.state, manager, crypto.randomUUID(), { origin: queryClient.getQueryData(chatOriginQuery.queryKey), spec });
+  const ai = queryClient.getQueryData<AiSettings>(aiSettingsKey);
+  const agent = agentBeingMade(s.state, manager, crypto.randomUUID(), { origin: queryClient.getQueryData(chatOriginQuery.queryKey), spec: ai?.startInSpec.agent ?? false, ai });
   const done = startMaking(agent);
   // What it's made with (its task's changes, copied) doesn't open its column once its branch is made, the chat moved over
   // then; what it changes after does (useChangesFirst).

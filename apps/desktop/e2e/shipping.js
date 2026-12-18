@@ -1,8 +1,8 @@
 // Shipping a task's work (docs/design.md, Shipping; A project's settings): a git project's AI GitHub instructions, in its
-// Project settings (Commits, Push under it, Pull requests, Create and Merge under that, then Merge into), dependent settings disabled with their values kept. Its
-// Swarm Manager's told it ships, and reads what it may do (user_git_preferences). A push it's to ask first is refused till
+// Project settings (Commits, Push under it, Pull requests, Create PR and Merge PR under that, then Merge into), dependent settings disabled with their values kept. Its
+// Main agent's told it ships, and reads what it may do (user_git_preferences). A push it's to ask first is refused till
 // it's proposed: propose_push's card over the input box (Push, Not now), Not now its no; Push its yes, and its push then
-// runs unasked once (Ask permissions). An agent's push is refused (its Swarm Manager ships). propose_create_pr's
+// runs unasked once (Ask permissions). An agent's push is refused (its Main agent ships). propose_create_pr's
 // card shows the pull request as it'll be opened, Create PR its yes (GitHub connected first: the fake gh is). Done comes
 // from set_task_status (the board's Done), and the user's next message has it in progress again. Driven through the built
 // app, hidden, with --mock-ai: a message's "/tool name {json}" lines are the model's calls; a fake gh answers, logging each.
@@ -153,8 +153,8 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   const tab = (label) => page.locator(".main-header .main-tab-item", { has: page.locator(`.main-tab .label:text-is("${label}")`) });
 
   // ---- the project's Project settings (its board's ⋯), its AI GitHub instructions as at first: commits made, each step that leaves the
-  // Mac asked first; pull requests made by default; Push, Create and Merge under the rows they're of, 16 in
-  const GIT_ROWS = ["Commits", "Push", "Pull requests", "Create", "Merge", "Merge into"];
+  // Mac asked first; pull requests made by default; Push, Create PR and Merge PR under the rows they're of, 16 in
+  const GIT_ROWS = ["Commits", "Push", "Pull requests", "Create PR", "Merge PR", "Merge into"];
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator('.kanban .task-row[data-title="Write the notes"]').waitFor({ timeout: 15000 });
   await page.locator(".board-more").click();
@@ -180,28 +180,28 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   };
   const first = await until(async () => {
     const list = await rows();
-    return list.length === GIT_ROWS.length && list[2].value === "Make PRs" ? list : null;
+    return list.length === GIT_ROWS.length && list[2].value === "Use pull requests" ? list : null;
   }, 8000);
   const heading = await projectSettings.locator(".settings-section h2.git-settings-label").textContent().catch(() => null);
   check(
-    heading === "AI GitHub instructions" && JSON.stringify(first?.map((r) => r.label)) === JSON.stringify(GIT_ROWS) && JSON.stringify(first.map((r) => r.value)) === JSON.stringify(["Make commits", "Ask first", "Make PRs", "Ask first", "Ask first", "main"]) && kept() === null,
-    "a git project's Project settings: AI GitHub instructions, Commits (Make commits), Push (Ask first), Pull requests (Make PRs by default), Create and Merge (Ask first), then Merge into (main); nothing kept yet",
+    heading === "AI GitHub instructions" && JSON.stringify(first?.map((r) => r.label)) === JSON.stringify(GIT_ROWS) && JSON.stringify(first.map((r) => r.value)) === JSON.stringify(["Make commits", "Ask first", "Use pull requests", "Ask first", "Ask first", "main"]) && kept() === null,
+    "a git project's Project settings: AI GitHub instructions, Commits (Make commits), Push (Ask first), Pull requests (Use pull requests by default), Create PR and Merge PR (Ask first), then Merge into (main); nothing kept yet",
     { heading, first },
   );
-  check(!fs.existsSync(GH_LOG) || !fs.readFileSync(GH_LOG, "utf8").includes("search/issues"), "No GitHub history query is needed for Make PRs");
-  check(!!first && first[1].sub && first[3].sub && first[4].sub && !first[2].sub && first[1].left - first[0].left === 16, "Push, Create and Merge under the rows they're of, their labels 16 in", first);
+  check(!fs.existsSync(GH_LOG) || !fs.readFileSync(GH_LOG, "utf8").includes("search/issues"), "No GitHub history query is needed for Use pull requests");
+  check(!!first && first[1].sub && first[3].sub && first[4].sub && !first[2].sub && first[1].left - first[0].left === 16, "Push, Create PR and Merge PR under the rows they're of, their labels 16 in", first);
   await projectSettings.locator('button.pill[aria-label="Pull requests"]').click();
   const indicators = page.locator('.menu-default, [aria-description="Default"]');
-  const makePRs = page.getByRole("option", { name: "Make PRs", exact: true });
-  check((await makePRs.getAttribute("data-state")) === "checked" && !(await indicators.count()), "Make PRs is selected without a default marker");
+  const makePRs = page.getByRole("option", { name: "Use pull requests", exact: true });
+  check((await makePRs.getAttribute("data-state")) === "checked" && !(await indicators.count()), "Use pull requests is selected without a default marker");
   await page.keyboard.press("Escape");
   await projectSettings.getByRole("button", { name: "Merge into", exact: true }).click();
-  const main = page.getByRole("menuitem", { name: "main", exact: true });
-  check((await main.getAttribute("data-checked")) === "true" && !(await indicators.count()), "Merge into selects main without a default marker");
+  const main = page.getByRole("menuitem").filter({ has: page.locator('.label:text-is("main")') });
+  check((await main.getAttribute("data-checked")) === "true" && (await main.locator(".menu-value").innerText()) === "Default", "Merge into identifies main as the repository default");
   await page.getByRole("menuitem", { name: "release", exact: true }).click();
   check(await until(async () => (await rows()).at(-1)?.value === "release", 5000), "the project now targets release");
   const checkRows = async (commits, prs, disabled, what) => {
-    const values = [commits ? "Make commits" : "Don’t commit", "Ask first", prs ? "Make PRs" : "Don’t make PRs", "Ask first", "Ask first", "release"];
+    const values = [commits ? "Make commits" : "Don’t commit", "Ask first", prs ? "Use pull requests" : "Push only", "Ask first", "Ask first", "release"];
     const ready = await until(async () => {
       const list = await rows();
       const saved = kept();
@@ -214,30 +214,30 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   await checkRows(false, true, GIT_ROWS.slice(1), "Don’t commit disables every later setting and keeps the selected branch visible");
   await pick("Commits", "Make commits");
   await checkRows(true, true, [], "Make commits restores every setting with the same values");
-  await pick("Pull requests", "Don’t make PRs");
-  await checkRows(true, false, ["Create", "Merge"], "Don’t make PRs disables only Create and Merge, leaving Merge into editable");
-  await pick("Pull requests", "Make PRs");
-  await checkRows(true, true, [], "Make PRs restores Create and Merge");
+  await pick("Pull requests", "Push only");
+  await checkRows(true, false, ["Create PR", "Merge PR"], "Push only disables Create PR and Merge PR, leaving Merge into editable");
+  await pick("Pull requests", "Use pull requests");
+  await checkRows(true, true, [], "Use pull requests restores Create PR and Merge PR");
   check(kept()?.prs === true && kept()?.commits === true, "both back on, kept", kept());
-  for (const action of ["Push", "Create", "Merge"]) {
+  for (const [action, verb] of [["Push", "Push"], ["Create PR", "Create"], ["Merge PR", "Merge"]]) {
     await projectSettings.locator(`button.pill[aria-label="${action}"]`).click();
     const list = page.getByRole("listbox");
     await list.waitFor();
     const choices = await list.getByRole("option").allTextContents();
-    check(choices.includes("Without asking"), `${action} uses the same Without asking option`, choices);
+    check(choices.includes(verb + " without asking"), `${action} offers its own without asking option`, choices);
     await page.keyboard.press("Escape");
     await list.waitFor({ state: "detached" });
   }
   await page.keyboard.press("Escape");
   await projectSettings.waitFor({ state: "detached" });
 
-  // ---- the task: its Swarm Manager's told it ships its work, and reads what it may do and where the work stands
+  // ---- the task: its Main agent's told it ships its work, and reads what it may do and where the work stands
   await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
   await page.locator(".page-title .crumb").waitFor({ timeout: 15000 });
   await page.locator(".messages:not([hidden]):visible").waitFor();
   await turn(ROOT, "/system");
   const told = chat(ROOT).messages.at(-1).text;
-  check(/Shipping this task's work is yours/.test(told) && /user_git_preferences/.test(told) && /propose_create_pr/.test(told) && /set_task_status done/.test(told) && /list_reviewers/.test(told) && /run_reviewers/.test(told), "its Swarm Manager's told it ships the task's work, proposes what's asked first, runs its reviewers and marks it done", told.slice(0, 400));
+  check(/Shipping this task's work is yours/.test(told) && /user_git_preferences/.test(told) && /propose_create_pr/.test(told) && /set_task_status done/.test(told) && /list_reviewers/.test(told) && /run_reviewers/.test(told), "its Main agent's told it ships the task's work, proposes what's asked first, runs its reviewers and marks it done", told.slice(0, 400));
   await turn(ROOT, tool("user_git_preferences", {}));
   const picked = callOf(ROOT, "user_git_preferences")?.output;
   check(picked?.work?.base === "release", "user_git_preferences reads the selected Merge into branch", picked);
@@ -255,9 +255,9 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   const refused = callOf(ROOT, "bash");
   check(/propose it first \(propose_push\)/.test(refused?.error ?? "") && onOrigin("notes") === "", "git push, not proposed: refused, saying to propose it first; nothing on origin", { refused, origin: onOrigin("notes") });
 
-  // The global tool setting must not override Push, even if Create or Merge can run without asking.
+  // The chat's own Full access must not override Push, even if Create or Merge can run without asking.
   const instructions = (change) => page.evaluate((change) => window.api.setGitPermissions("p-demo", change), change);
-  await page.evaluate(() => window.api.setAutoApprove(true));
+  await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [ROOT, true]);
   for (const step of ["create", "merge"]) {
     await instructions({ [step]: "allow" });
     await turn(ROOT, tool("bash", { command: "git push -u origin HEAD" }));
@@ -269,7 +269,7 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
     tool("start_preview", { title: "Preview", command: "gh pr merge 11 --squash" }),
   ].join("\n"));
   check(/propose_push/.test(callOf(ROOT, "run_in_terminal")?.error ?? "") && /propose_merge_pr/.test(callOf(ROOT, "start_preview")?.error ?? ""), "terminal and preview commands are held to the same instructions", chat(ROOT).messages.at(-1));
-  await page.evaluate(() => window.api.setAutoApprove(false));
+  await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [ROOT, false]);
 
   // ---- propose_push: its card over the input box, the turn waiting on it (Needs you); Not now, its no
   const card = page.locator(".asks-dock .asks");
@@ -328,16 +328,16 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   await turn(ROOT, tool("bash", { command: "git push origin HEAD" }));
   check(/propose it first/.test(callOf(ROOT, "bash")?.error ?? ""), "a turn later, its yes gone: refused again", callOf(ROOT, "bash"));
 
-  // ---- an agent's push: refused, its Swarm Manager's to ship
+  // ---- an agent's push: refused, its Main agent's to ship
   await page.locator('.main-header button[aria-label="New agent"]').click();
   await tab("Agent 1").waitFor({ timeout: 10000 });
   const agent = await until(() => saved().find((t) => t.role === "agent" && t.worktreePath && t.worktreePath !== TASK), 20000);
   await page.locator(".messages:not([hidden]):visible").waitFor();
   await turn(agent.id, tool("bash", { command: "git push origin HEAD" }));
-  check(/your Swarm Manager's/.test(callOf(agent.id, "bash")?.error ?? ""), "an agent's push: refused, its Swarm Manager ships", callOf(agent.id, "bash"));
+  check(/your Main agent's/.test(callOf(agent.id, "bash")?.error ?? ""), "an agent's push: refused, its Main agent ships", callOf(agent.id, "bash"));
 
   // ---- propose_create_pr: its card shows the PR without the attribution footer; Create PR its yes (GitHub connected: at once)
-  await tab("Swarm Manager").click();
+  await tab("Main agent").click();
   await page.locator(".messages:not([hidden]):visible").waitFor();
   const other = "Co-authored-by: Ada <ada@example.com>";
   const previous = git(TASK, "rev-parse", "HEAD");

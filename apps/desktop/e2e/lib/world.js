@@ -1,7 +1,7 @@
 // A world with something on every screen, for the checks that go over all of them (e2e/jitter*.js), as scripts/tour.js's:
 // a repository on GitHub (shop) with two tasks' worktrees, one with commits, changes, tests and CI, the other a spec, its
-// pull requests (a stand-in gh); a project without a folder (blog), a chat in no project; tasks on the board in each of its
-// groups (Backlog, Todo, done, a priority, closed); a task's agents; its Claude Code chat; PR reviewers and their runs; a
+// pull requests (a stand-in gh); a project without a folder (blog), a chat in no project; active, done and archived tasks,
+// including saved unstarted tasks and priorities; a task's agents; its Claude Code chat; PR reviewers and their runs; a
 // model with effort levels; plugins' registry and curated list, here. And the app launched on it, hidden, with what reaches
 // outside it stubbed: links and editors open nowhere, sign-ins and updates go nowhere, nothing's put on the clipboard, no
 // folder's asked for.
@@ -56,7 +56,7 @@ function seed(name) {
   write(MAIN, "README.md", "# Shop\n\nA small storefront.\n");
   write(MAIN, "package.json", `${JSON.stringify({ name: "shop", scripts: { test: "node --test" } }, null, 2)}\n`);
   write(MAIN, "src/cart.ts", "export function total(items: { price: number }[]) {\n  return items.reduce((sum, item) => sum + item.price, 0);\n}\n");
-  write(MAIN, "src/checkout.ts", "export function checkout() {\n  return 'todo';\n}\n");
+  write(MAIN, "src/checkout.ts", "export function checkout() {\n  return 'pending';\n}\n");
   write(MAIN, "src/old.ts", "export const old = true;\n");
   write(MAIN, "src/long.ts", Array.from({ length: 120 }, (_, i) => `export const value${i} = ${i};`).join("\n") + "\n");
   write(MAIN, "test/cart.test.js", "// totals\n");
@@ -136,8 +136,9 @@ function seed(name) {
     ],
   });
   thread("specAgent", { worktreePath: TOTALS, worktreeLabel: "fix-totals", title: "Round to cents", role: "agent", createdAt: at + 5, messages: conversation("Cents", 1) });
-  thread("backlog", { title: "Add a receipt page", unassigned: true, messages: [{ id: randomUUID(), role: "user", text: "Add a receipt page", createdAt: at }] });
-  thread("todo", { title: "Write the docs", unassigned: true, todo: true, priority: "low", messages: [{ id: randomUUID(), role: "user", text: "Write the docs", createdAt: at }] });
+  // Tasks saved by older versions stay unstarted until explicitly run.
+  thread("receipt", { title: "Add a receipt page", unassigned: true, messages: [{ id: randomUUID(), role: "user", text: "Add a receipt page", createdAt: at }] });
+  thread("docs", { title: "Write the docs", unassigned: true, priority: "low", messages: [{ id: randomUUID(), role: "user", text: "Write the docs", createdAt: at }] });
   thread("done", { worktreePath: SETUP, worktreeLabel: "setup", title: "Set up the repo", doneAt: at + 1000, createdAt: at - 1000, messages: conversation("Setup", 1) });
   thread("blog", { projectId: "p-blog", title: "Draft the launch post", messages: conversation("The post", 1) });
   thread("loose", { projectId: null, title: "Plan the launch", messages: conversation("The launch", 1) });

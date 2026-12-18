@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ChevronRight, LoaderCircle } from "lucide-react";
+import { ArrowLeft, ChevronRight, LoaderCircle } from "lucide-react";
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef, type Layout } from "react-resizable-panels";
@@ -19,7 +19,7 @@ import { Kanban, TaskFacts, type Scope } from "./Kanban";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { NewChat } from "./NewChat";
 import { PopupBoundary } from "./popups";
-import { answer, editThread, renameProject, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus } from "./queries";
+import { answer, changeSettings, editThread, renameProject, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus } from "./queries";
 import { RemoteTaskPage } from "./RemoteTask";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
 import { InviteDialog } from "./InviteDialog";
@@ -152,24 +152,23 @@ function BoardBox({ scope, box, shell, actions }: PageProps & ChatProps & { scop
   return <NewChat key={box.send?.id} shell={shell} box={box} actions={actions} />;
 }
 
-/**
- * A page's crumbs, before its title (docs/design.md, Project › title): All projects, if it was opened from there (All
- * projects the last board shown), to it as it was left; then its project's name, to its board; a chevron after each.
- * ⌘← returns to the previous page.
- */
+/** The arrow and first board name share a button. Each name opens its own board. */
 function Crumb({ shell: { back, allBoard, setView, showBoard } }: { shell: ShellModel }) {
+  const arrow = <ArrowLeft size={16} className="crumb-arrow" aria-hidden />;
   return (
     back && (
       <>
         {allBoard && (
           <>
             <button type="button" className="crumb" onClick={() => setView(allBoard)}>
+              {arrow}
               All projects
             </button>
             <ChevronRight size={14} className="crumb-sep" aria-hidden />
           </>
         )}
         <button type="button" className="crumb" onClick={() => showBoard(back.target)}>
+          {!allBoard && arrow}
           {back.name}
         </button>
         <ChevronRight size={14} className="crumb-sep" aria-hidden />
@@ -301,7 +300,7 @@ function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel
 }
 
 /** A task's tab's lines before its branch's are read: none, its slot kept from the first frame (TabItem). */
-/** The header's chat (over a task with one of its agents shown, the task's own: its Swarm Manager), and the mode it shows. */
+/** The header's chat (over a task with one of its agents shown, the task's own: its Main agent), and the mode it shows. */
 function headerOf({ thread, taskRoot, agentChats, agentThread, aiSettings }: ShellModel) {
   const shownAgent = agentChats?.find((a) => a.chat.id === thread?.id);
   const chat = shownAgent ? taskRoot : thread;
@@ -312,7 +311,7 @@ function headerOf({ thread, taskRoot, agentChats, agentThread, aiSettings }: She
 }
 
 /**
- * The chat's tab, Swarm Manager over a chat of the app's, for its mode (switched under its input box: ModeSwitch).
+ * The chat's tab, Main agent over a chat of the app's, for its mode (switched under its input box: ModeSwitch).
  * Over a task, its agents' tabs, + for another.
  */
 function TaskTabs({ shell, actions }: PageProps) {
@@ -370,7 +369,7 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
                 onOpenFile={actions.openFile}
                 onSend={(text, files, id) => updateState(() => api.sendMessage(chat.id, text, files, { id, pastMerge: pastMerge(state, chat) }))}
                 onSendSpec={(text, files, id) => updateState(() => api.sendSpec(chat.id, text, files, { id, pastMerge: pastMerge(state, chat) }))}
-                onModelChange={(model) => editThread(chat.id, () => api.setThreadModel(chat.id, model), (t) => ({ ...t, model }))}
+                onSettingsChange={(change) => changeSettings(chat.id, change)}
                 onOpenSettings={actions.openApiKeys}
                 onModeChange={(mode) => editThread(chat.id, () => api.setThreadMode(chat.id, mode), (t) => ({ ...t, mode }))}
                 restore={restoreOf(state, chat)}

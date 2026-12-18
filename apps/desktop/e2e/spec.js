@@ -65,7 +65,7 @@ for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "in
   execFileSync("git", args, { cwd: MAIN, env });
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-// Its chats show as conversations (Chat) until it picks Swarm Manager.
+// Its chats show as conversations (Chat) until it picks Main agent.
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "legacy" }));
 const CHAT = randomUUID();
 const at = Date.now() - 60_000;
@@ -194,11 +194,11 @@ const status = (id, state) => ["item_status", { id, status: state }];
   if ((await page.locator(".side").count()) > 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor({ state: "detached", timeout: 5000 });
 
-  // ---- the chat's header, at its left: Back, then its tabs side by side, its mode's (Chat, or Swarm Manager) and Tests, then +
+  // ---- the chat's header, at its left: Back, then its tabs side by side, its mode's (Chat, or Main agent) and Tests, then +
   // (a new agent); Chat at first
   const toggle = page.locator(".main-header .main-tab-list");
   const onItem = () => toggle.locator('.main-tab[data-state="active"]').innerText();
-  // What it shows: its conversation (chat) or its spec; its name is Swarm Manager either way.
+  // What it shows: its conversation (chat) or its spec; its name is Main agent either way.
   const onView = () => toggle.locator('.main-tab[data-state="active"]').getAttribute("data-view");
   /** Switches the chat's mode, "Chat" or "Spec": its pill under its input box, then the mode in its list (picked already, it stays). */
   const switchTo = async (mode) => {
@@ -226,16 +226,16 @@ const status = (id, state) => ["item_status", { id, status: state }];
     };
   });
   check(
-    (await onItem()) === "Swarm Manager" && (await onView()) === "chat" && same(placed.order, ["Swarm Manager", "+"]) && placed.allLeft && placed.inRow && placed.back,
+    (await onItem()) === "Main agent" && (await onView()) === "chat" && same(placed.order, ["Main agent", "+"]) && placed.allLeft && placed.inRow && placed.back,
     "its project › its title in the title bar, no Back under it; the chat's header has its mode's tab and + side by side at its left, on Chat",
     { on: await onItem(), placed },
   );
   await switchTo("Spec");
   await until(() => saved().mode === "spec", 3000);
-  await until(async () => (await onItem()) === "Swarm Manager", 3000);
+  await until(async () => (await onItem()) === "Main agent", 3000);
   check(
-    (await onItem()) === "Swarm Manager" && saved().mode === "spec" && settingsFile().mode === "legacy",
-    "Spec mode, from its tab's right-click menu, switches it, its tab Swarm Manager, and is remembered (the chat's own: new chats still start in chat mode)",
+    (await onItem()) === "Main agent" && saved().mode === "spec" && settingsFile().mode === "legacy",
+    "Spec mode, from its tab's right-click menu, switches it, its tab Main agent, and is remembered (the chat's own: new chats still start in chat mode)",
     { on: await onItem(), chat: saved().mode, settings: settingsFile() },
   );
   await page.locator(".messages:not([hidden]) .spec-view").waitFor({ timeout: 5000 }).catch(() => {});
@@ -450,7 +450,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await page.fill(".thread-composer textarea", "");
 
   // ---- what waits on the user that's about no item by its number shows after the last item (Asks)
-  await page.evaluate(() => window.api.setAutoApprove(false));
+  await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [CHAT, false]);
   await add(tools(status(7, "in_progress"), ["bash", { command: "echo approved > spec.txt" }], status(7, "done")));
   const approval = page.locator(".messages:not([hidden]) .spec-view > .asks");
   await approval.getByRole("button", { name: "Allow", exact: true }).waitFor({ timeout: 15000 });
@@ -464,7 +464,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await approval.getByRole("button", { name: "Allow", exact: true }).click();
   await until(async () => (await stateOf(7)) === "done", 15000);
   check(fs.existsSync(path.join(REPO, "spec.txt")) && (await stateOf(7)) === "done", "allowed, it runs, and the item's done");
-  await page.evaluate(() => window.api.setAutoApprove(true));
+  await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [CHAT, true]);
   await until(async () => !(await replying()), 15000);
 
   // ---- a question is an item like any other: the agent answers it under it (tell_user) and marks it done; nothing waits
@@ -757,7 +757,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await until(async () => !(await replying()), 15000);
 
   // ---- messages handed to agents (start_agent's items, each marked in progress as it's handed): each turning, its mark's
-  // tooltip naming its agent as its tab does, while that agent works, after the Swarm Manager's turn's over too, and once it's
+  // tooltip naming its agent as its tab does, while that agent works, after the Main agent's turn's over too, and once it's
   // done but its report's held (its siblings still at work), never paused; marked done meanwhile, done; its agent stopped by
   // the user, as any other message (its line in the chat: cut short, paused); its report in and replied to, done
   const handedOff = [nextNumber(), nextNumber() + 1, nextNumber() + 2];
@@ -793,7 +793,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   const turning = (label) => ({ label, spin: true });
   const theirs = [turning("In progress with Agent 1"), turning("In progress with Agent 2"), turning("In progress with Agent 3")];
   await until(async () => same(await handedMarks(), theirs), 10000);
-  check(same(await handedMarks(), theirs) && !(await replying()), "handed to agents, the Swarm Manager's turn over: each message turning while its agent works, named as its tab is", { marks: await handedMarks(), agents });
+  check(same(await handedMarks(), theirs) && !(await replying()), "handed to agents, the Main agent's turn over: each message turning while its agent works, named as its tab is", { marks: await handedMarks(), agents });
   // Pointed at where it is (it turns, so it's never still enough for a hover's wait).
   const markBox = await item(quick).locator(".spec-mark").boundingBox();
   await page.mouse.move(markBox.x + markBox.width / 2, markBox.y + markBox.height / 2);
@@ -813,8 +813,8 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await until(async () => (await stateOf(slow)) === "done", 15000);
   await until(async () => !(await replying()), 15000);
   await pageIdle();
-  check(same(await markOf(slow), { label: "Done", spin: false }) && same(await markOf(quick), theirs[0]), "marked done by the Swarm Manager, its agent still at work: done; the quick one's still its agent's", await handedMarks());
-  // The last one stopped too: the quick one's report goes in, the Swarm Manager's turn on it ends, and it's done.
+  check(same(await markOf(slow), { label: "Done", spin: false }) && same(await markOf(quick), theirs[0]), "marked done by the Main agent, its agent still at work: done; the quick one's still its agent's", await handedMarks());
+  // The last one stopped too: the quick one's report goes in, the Main agent's turn on it ends, and it's done.
   await page.evaluate((id) => window.api.stopReply(id), agents.Slow);
   await until(() => page.evaluate((id) => window.api.getState().then((s) => !s.owing.includes(id)), agents.Quick), 30000);
   await until(async () => (await markOf(quick))?.label === "Done" && !(await replying()), 30000);

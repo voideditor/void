@@ -115,14 +115,19 @@ function PullRequestPage({ url, part, projectId, onPart }: Omit<PullRequestViewP
   return (
     <div className="pr">
       <header className="pr-header">
-        <h2 className="pr-title">{pr.title} <span className="pr-number">#{pr.number}</span></h2>
+        {/* Its title a link to it on GitHub, as a link looks pointed at; View on GitHub right after it (the user's call, Dec 17). */}
+        <h2 className="pr-title">
+          <a className="pr-title-link" href={pr.url} target="_blank" rel="noreferrer">
+            {pr.title} <span className="pr-number">#{pr.number}</span>
+          </a>
+          <Tip label="View on GitHub">
+            <a className="icon-button pr-github" href={pr.url} target="_blank" rel="noreferrer" aria-label="View on GitHub"><ExternalLink size={13} /></a>
+          </Tip>
+        </h2>
         <div className="pr-meta">
           <span className={clsx("pr-state", state)}><PullRequestIcon pr={pr} size={13} />{label}</span>
           <span className="pr-branches"><b>{pr.author}</b> · <code>{pr.headRefName}</code> → <code>{pr.baseRefName}</code></span>
           <span className="pr-counts"><span className="added">+{pr.additions}</span> <span className="removed">−{pr.deletions}</span></span>
-          <Tip label="View on GitHub">
-            <a className="icon-button pr-github" href={pr.url} target="_blank" rel="noreferrer" aria-label="View on GitHub"><ExternalLink size={13} /></a>
-          </Tip>
         </div>
       </header>
       {/* Where a review happens, as on GitHub: the files, with their comments; at first. */}

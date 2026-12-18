@@ -160,7 +160,7 @@ const fake = () => JSON.parse(fs.readFileSync(path.join(DATA, "fake-account.json
   await until(async () => (await page.locator(".bot-page").count()) > 0);
   const itsPage = await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null);
   check(
-    madeHere?.runs?.kind === "local" && itsPage === "Check the cart's totals" && (await page.locator('.error-popup[data-state="open"]').count()) === 0 && (await dialog.count()) === 0,
+    madeHere?.runs?.kind === "local" && itsPage === "Bot: Check the cart's totals" && (await page.locator('.error-popup[data-state="open"]').count()) === 0 && (await dialog.count()) === 0,
     "a PR reviewer, Void's servers out of reach: made here all the same (Local; its page opened), no error, no Connect GitHub",
     { madeHere, itsPage },
   );

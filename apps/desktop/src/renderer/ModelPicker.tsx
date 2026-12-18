@@ -14,9 +14,19 @@ import { reachLink } from "./settingsLinks";
 const EFFORT_NAMES: Record<Effort, string> = { none: "None", low: "Low", medium: "Medium", high: "High", xhigh: "Extra", max: "Max" };
 
 /** What the pill says after the model's name: its effort (picked, else its default), where it has levels. */
-function effortOf(model: ModelOption, settings: AiSettings): string {
-  const effort = model.efforts.length > 1 ? (settings.efforts[model.id] ?? model.defaultEffort) : undefined;
-  return effort ? ` ${EFFORT_NAMES[effort]}` : "";
+function effortOf(model: ModelOption, effort: Effort | undefined): string {
+  const shown = model.efforts.length > 1 ? effort : undefined;
+  return shown ? ` ${EFFORT_NAMES[shown]}` : "";
+}
+
+/**
+ * A model's effort and fast mode as the picker shows them, and how they change: a chat's own (`chat`, shared/chatSettings.ts),
+ * else the latest new tasks start with (the task box's, Settings').
+ */
+function tuningOf(model: ModelOption, settings: AiSettings, chat: ModelPickerProps["chat"]) {
+  if (chat) return { ...chat, effort: chat.effort ?? model.defaultEffort };
+  const onEffort = (effort: Effort) => setEffort(model.id, effort);
+  return { effort: settings.efforts[model.id] ?? model.defaultEffort, fast: settings.fast[model.id] === true, onEffort, onFast: (on: boolean) => setFast(model.id, on) };
 }
 
 /** Picked, a model, its effort or its fast mode: the menu stays open, closed only by clicking off it (or Escape). */
@@ -68,8 +78,10 @@ function showing(groups: Groups, filter: string | null): { on: string | null; sh
 }
 
 interface ModelPickerProps {
-  /** A chat's own model; the default model when unset. */
+  /** A chat's own model; the latest new tasks start with when unset. */
   value?: string | undefined;
+  /** A chat's own effort and fast mode, and their changes; unset, the latest new tasks start with (setEffort, setFast). */
+  chat?: { effort: Effort | undefined; fast: boolean; onEffort: (effort: Effort) => void; onFast: (on: boolean) => void } | undefined;
   onChange: (model: string) => void;
   onOpenSettings: () => void;
 }
@@ -82,7 +94,7 @@ interface ModelPickerProps {
  * disabled where it can't: how hard it thinks (Effort, a menu of its levels) and its fast mode. With no provider yet, a way
  * to Settings instead.
  */
-export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProps) {
+export function ModelPicker({ value, chat, onChange, onOpenSettings }: ModelPickerProps) {
   const settings = useAiSettings();
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<string | null>(null);
@@ -107,6 +119,7 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
     );
   }
   const levels = model.efforts.length > 1;
+  const tuned = tuningOf(model, settings, chat);
   const groups = settings.providers.map((provider) => ({ provider, models: settings.models.filter((m) => m.provider === provider.id) })).filter((g) => g.models.length > 0);
   const { on, shown } = showing(groups, filter);
   const pick = rememberPicks(settings, model, onChange);
@@ -134,9 +147,9 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
         <button type="button" className="pill" aria-label="Model">
           <span className="pill-label">
             {model.label}
-            {effortOf(model, settings)}
+            {effortOf(model, tuned.effort)}
           </span>
-          {model.fast && settings.fast[model.id] && <Zap size={12} fill="currentColor" className="pill-fast" />}
+          {model.fast && tuned.fast && <Zap size={12} fill="currentColor" className="pill-fast" />}
           <ChevronDown size={12} className="pill-chevron" />
         </button>
       </DropdownMenu.Trigger>
@@ -157,8 +170,8 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
               {many ? <SearchedModels groups={shown} picked={model.id} search={search} onPick={pick} /> : <ListedModels groups={shown} picked={model.id} onPick={pick} />}
             </div>
             <DropdownMenu.Separator className="menu-separator" />
-            <EffortMenu model={model} effort={settings.efforts[model.id] ?? model.defaultEffort} disabled={!levels} />
-            <FastToggle model={model} on={model.fast === true && settings.fast[model.id] === true} disabled={!model.fast} />
+            <EffortMenu model={model} effort={tuned.effort} disabled={!levels} onPick={tuned.onEffort} />
+            <FastToggle on={model.fast === true && tuned.fast} disabled={!model.fast} onToggle={tuned.onFast} />
           </div>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -325,13 +338,13 @@ function useEffortTravel(sub: ReturnType<typeof useInstantSub>) {
  * level with Effort), the one picked by its background (no check, as every menu); disabled where it has none. With none
  * picked and no default known (an agent's own), it says Default, and none's picked.
  */
-function EffortMenu({ model, effort, disabled }: { model: ModelOption; effort: Effort | undefined; disabled: boolean }) {
+function EffortMenu({ model, effort, disabled, onPick }: { model: ModelOption; effort: Effort | undefined; disabled: boolean; onPick: (effort: Effort) => void }) {
   const bounds = usePopupBounds();
   const row = useRef<HTMLDivElement>(null);
   const [sideOffset, setSideOffset] = useState(2);
   const pick = (next: string) => {
     const level = model.efforts.find((e) => e === next);
-    if (level) setEffort(model.id, level);
+    if (level) onPick(level);
   };
   // At the menu's right where there's room; else at its left, outside it (Effort's row starts after Fast's, the row they share).
   const onOpenChange = (open: boolean) => {
@@ -384,9 +397,9 @@ function EffortMenu({ model, effort, disabled }: { model: ModelOption; effort: E
 }
 
 /** The model's fast mode, on or off: a lightning bolt, filled while it's on; the menu stays open. Disabled where it has none. */
-function FastToggle({ model, on, disabled }: { model: ModelOption; on: boolean; disabled: boolean }) {
+function FastToggle({ on, disabled, onToggle }: { on: boolean; disabled: boolean; onToggle: (on: boolean) => void }) {
   return (
-    <DropdownMenu.CheckboxItem className="menu-item" checked={on} disabled={disabled} onCheckedChange={(next) => setFast(model.id, next)} onSelect={stayOpen}>
+    <DropdownMenu.CheckboxItem className="menu-item" checked={on} disabled={disabled} onCheckedChange={onToggle} onSelect={stayOpen}>
       <span className="label">Fast</span>
       <Zap size={12} className="menu-icon" fill={on ? "currentColor" : "none"} aria-hidden />
     </DropdownMenu.CheckboxItem>

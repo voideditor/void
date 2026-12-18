@@ -410,8 +410,7 @@ async function teamScreens() {
     await page.keyboard.press("Escape");
     await page.mouse.move(0, 400);
   }
-  // The board right-clicked where it has nothing (under its groups): its own menu, New ›, what its box makes, Backlog item
-  // pointed at, then picked with the extra fields still hidden. Return to Start for the remaining screens.
+  // Right-click the empty board, point at New › Recurring, then select it to open the options.
   if (!ONLY.length || ["kanban-new", "kanban-new-box"].some((name) => ONLY.includes(name))) {
     const at = await page.evaluate(() => {
       const scroll = document.querySelector(".kanban .kanban-scroll").getBoundingClientRect();
@@ -420,15 +419,15 @@ async function teamScreens() {
     });
     await page.mouse.click(at.x, at.y, { button: "right" });
     await page.getByRole("menuitem", { name: "New", exact: true }).hover();
-    const backlog = page.getByRole("menuitem", { name: "Backlog item", exact: true });
-    await backlog.waitFor();
+    const recurring = page.getByRole("menuitem", { name: "Recurring", exact: true });
+    await recurring.waitFor();
     // Into its submenu as a hand goes (a jump straight there shuts a submenu, as Radix reads it).
-    const to = await backlog.boundingBox();
+    const to = await recurring.boundingBox();
     await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
     await sleep(300);
     await shot("kanban-new");
-    await backlog.click();
-    await page.locator('.kanban .composer-footer button[aria-label="Makes"]', { hasText: "Backlog" }).waitFor();
+    await recurring.click();
+    await page.locator('.kanban .composer-footer button[aria-label="Makes"]', { hasText: "Recurring" }).waitFor();
     await page.mouse.move(0, 400);
     await sleep(300);
     await shot("kanban-new-box");
@@ -436,38 +435,33 @@ async function teamScreens() {
     await page.locator("[role=option]", { hasText: "Swarm" }).click();
     await page.locator('.kanban .composer-footer button[aria-label="Makes"]', { hasText: "Swarm" }).waitFor();
   }
-  // A task's Repeats (its menu's): its kinds down the left, Never picked; Weekly picked, Every 1 week, its days, its time.
+  // A new recurring task's schedule, first daily, then weekly and every three months.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("repeats"))) {
-    await page.locator('.kanban .task-row[data-title="Fix totals"]').click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Repeats" }).hover();
+    await page.click('.kanban .composer button[aria-label="Makes"]');
+    await page.locator("[role=option]", { hasText: "Recurring" }).click();
+    await page.click('.kanban .composer button[aria-label="How often"]');
     const panel = page.locator(".menu .schedule").last();
     await panel.waitFor();
-    // Into the panel as a hand goes (a jump straight there shuts a submenu, as Radix reads it), then clicked.
-    const into = async (target) => {
-      const box = await target.boundingBox();
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
-      await target.click();
-    };
-    await into(panel.locator(".schedule-option", { hasText: "Never" }));
     await sleep(300);
     await shot("repeats");
-    await into(panel.locator(".schedule-option", { hasText: "Weekly" }));
+    await panel.locator(".schedule-option", { hasText: "Weekly" }).click();
     await sleep(200);
     await shot("repeats-weekly");
-    await into(panel.locator(".schedule-option", { hasText: "Monthly" }));
+    await panel.locator(".schedule-option", { hasText: "Monthly" }).click();
     await panel.locator('.schedule-number[aria-label="How many months"]').fill("3");
     await sleep(200);
     await shot("repeats-monthly");
     await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
+    await page.click('.kanban .composer button[aria-label="Makes"]');
+    await page.locator("[role=option]", { hasText: "Swarm" }).click();
     await page.mouse.move(0, 400);
   }
-  // More options reveals the title and priority for a multiline description.
+  // Its arrows open the box out (a line more is only a line): its Name, Priority and who's making it.
   if (!ONLY.length || ["kanban-box", "kanban-makes", "kanban-reviewer"].some((name) => ONLY.includes(name))) {
     await page.fill(".kanban .composer textarea", "Add a receipt page");
     await page.press(".kanban .composer textarea", "Shift+Enter");
     await page.keyboard.type("Show what was bought and the total.");
-    await page.locator(".kanban .composer-more").click();
+    if (!(await page.locator(".kanban .composer-props").count())) await page.locator(".kanban .composer-more").click();
     await page.mouse.move(0, 400);
     await page.locator(".kanban .composer-props").waitFor();
     await sleep(300);
@@ -503,21 +497,21 @@ async function teamScreens() {
   if (!ONLY.length || ONLY.some((name) => name.startsWith("bot"))) {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
     await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
-    await page.locator(".bot-page .message").waitFor();
+    await page.locator(".bot-page .bot-instructions-box").waitFor();
     await page.mouse.move(0, 400);
     await shot("bot");
     // Its Runs, as the Running tab lists them; one opened in its Transcript beside them: what it found, then its review chat.
     await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
-    await page.locator(".bot-page .running-card").first().waitFor();
+    await page.locator(".bot-page .running-row").first().waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-runs");
-    await page.locator(".bot-page .running-card").first().click();
+    await page.locator(".bot-page .running-row").first().click();
     await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-run");
     // The Transcript stays as the tabs change, as a task's column does: Instructions beside it.
     await page.locator(".bot-page .main-header .main-tab", { hasText: "Instructions" }).click();
-    await page.locator(".bot-page .bot-main .message").waitFor();
+    await page.locator(".bot-page .bot-main .bot-instructions-box").waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-run-instructions");
     // Go to its task: its page, the run open in its column's Running tab. Then that column as the task first opens it
@@ -558,26 +552,24 @@ async function teamScreens() {
     await page.locator(".thread:not([hidden]) .running .running-line").waitFor();
     await shot("running");
     await page.locator(".thread:not([hidden]) .running .running-line").click();
-    await page.locator('.side-body .running-part[data-part="Running now"] .running-card').nth(1).waitFor();
-    const past = page.locator('.side-body .running-part[data-part="Past"] > .running-fold');
-    if (await past.count()) await past.click();
+    await page.locator('.side-body .running-part[data-part="Background"] .running-row').nth(1).waitFor();
     await sleep(400);
     await shot("running-tab");
-    await page.locator('.side-body .running-card[data-running^="work:"]').first().click();
+    await page.locator('.side-body .running-row[data-running^="work:"]').first().click();
     await page.locator(".side-body .running-item .run-view .tool-call").first().waitFor();
     await sleep(800);
     await shot("running-agent");
-    await page.locator(".side-body .sub-bar .bar-back").click();
-    await page.locator('.side-body .running-card[data-running^="work:"]').nth(1).click();
+    await page.locator(".side-body .sub-bar > .crumb").click();
+    await page.locator('.side-body .running-row[data-running^="work:"]').nth(1).click();
     await page.locator(".side-body .running-item .run-terminal .xterm-rows").waitFor();
     await sleep(2500);
     await shot("running-command");
-    await page.locator(".side-body .sub-bar .bar-back").click();
-    // Each stopped: one leaves Running now as it's stopped (its Stop with it), so always the first one left.
-    const stops = page.locator('.side-body .running-card button[aria-label="Stop"]');
+    await page.locator(".side-body .sub-bar > .crumb").click();
+    // Each stopped: its Stop goes with it as it's stopped, so always the first one left.
+    const stops = page.locator('.side-body .running-row button[aria-label="Stop"]');
     for (let left = await stops.count(); left > 0; left = await stops.count()) {
       await stops.first().click();
-      await page.waitForFunction((n) => document.querySelectorAll('.side-body .running-card button[aria-label="Stop"]').length < n, left, { timeout: 10000 });
+      await page.waitForFunction((n) => document.querySelectorAll('.side-body .running-row button[aria-label="Stop"]').length < n, left, { timeout: 10000 });
     }
     await page.locator(".thread:not([hidden]) .running").waitFor({ state: "detached", timeout: 10000 });
     await closeColumn();
@@ -702,7 +694,7 @@ async function teamScreens() {
     await page.click('.panel-toggles button[aria-label="Side panel"]');
   }
 
-  // A step its Swarm Manager proposes for your yes, over its input box (Shipping): a pull request preview.
+  // A step its Main agent proposes for your yes, over its input box (Shipping): a pull request preview.
   if (!ONLY.length || ONLY.includes("chat-proposal")) {
     await openTask("Add the checkout flow");
     await page.locator(".thread-composer textarea").waitFor();
@@ -827,7 +819,7 @@ async function teamScreens() {
   await page.fill('.plugins-page input[aria-label="Search plugins"]', "");
   await page.locator(".page-back").click();
   await page.locator(".page.settings").waitFor({ state: "detached" });
-  await page.evaluate(() => window.api.setAutoApprove(false));
+  await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [CHAT, false]);
   await openTask("Add the checkout flow");
   await page.locator(".thread-composer textarea").waitFor();
   await page.fill(".thread-composer textarea", '/tool mcp__notes__delete_note {"id":2}');
@@ -838,7 +830,7 @@ async function teamScreens() {
   await shot("plugins-approval");
   await asks.getByRole("button", { name: "Deny" }).click();
   await until(async () => !(await replying(CHAT)), 30000);
-  await page.evaluate(() => window.api.setAutoApprove(true));
+  await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [CHAT, true]);
 
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".page.settings").waitFor();

@@ -110,16 +110,16 @@ const saved = (t) => JSON.parse(threadFile(t));
   const projectRow = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') });
   /** A task's row on the project's Kanban, by its first chat's title; clicked, it opens that chat. */
   const taskRow = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
-  /** The shown task's tab over its chat: its own chat's (Swarm Manager), or an agent's (Agent 1…). */
+  /** The shown task's tab over its chat: its own chat's (Main agent), or an agent's (Agent 1…). */
   const shownTab = () => page.locator(".main-header .main-tab-item.selected .label").innerText({ timeout: 2000 }).catch(() => null);
   // Its other chats, its agents, have no rows: they're its tabs (Fix the tests, Plan the API's agent).
   const AGENTS = { "Fix the tests": ["Plan the API", "Agent 1"] };
   const open = async (title) => {
-    const [task, tab] = AGENTS[title] ?? [title, "Swarm Manager"];
+    const [task, tab] = AGENTS[title] ?? [title, "Main agent"];
     await projectRow.locator(".row-main").click();
     await taskRow(task).click();
     await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, task);
-    if (tab !== "Swarm Manager") await page.locator(".main-header .main-tab", { hasText: tab }).click();
+    if (tab !== "Main agent") await page.locator(".main-header .main-tab", { hasText: tab }).click();
     await until(async () => (await shownTab()) === tab);
   };
   const send = async (text) => {
@@ -407,9 +407,9 @@ const saved = (t) => JSON.parse(threadFile(t));
   check(needsYou.group === "needs_you" && needsYou.why === null, "with two waiting, the project's Kanban has their task's icon Needs you's", needsYou);
   await shot("light-waiting-two");
   await taskRow("Plan the API").click();
-  await until(async () => (await shownTab()) === "Swarm Manager", 3000);
+  await until(async () => (await shownTab()) === "Main agent", 3000);
   check(
-    (await page.locator(".page-title .bar-title").textContent()) === "Plan the API" && (await shownTab()) === "Swarm Manager",
+    (await page.locator(".page-title .bar-title").textContent()) === "Plan the API" && (await shownTab()) === "Main agent",
     "whose row opens the task's own chat",
     await shownTab(),
   );
@@ -423,9 +423,9 @@ const saved = (t) => JSON.parse(threadFile(t));
   await open("Other work");
   await projectRow.locator(".row-main").click();
   await taskRow("Plan the API").click();
-  await until(async () => (await shownTab()) === "Swarm Manager", 3000);
+  await until(async () => (await shownTab()) === "Main agent", 3000);
   check(
-    (await page.locator(".page-title .bar-title").textContent()) === "Plan the API" && (await shownTab()) === "Swarm Manager",
+    (await page.locator(".page-title .bar-title").textContent()) === "Plan the API" && (await shownTab()) === "Main agent",
     "with another of its chats waiting, its task's row still opens its own chat",
     await shownTab(),
   );

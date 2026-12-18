@@ -1,6 +1,6 @@
 // The board's task box, filters, order and priorities (docs/design.md, The Kanban): rows not dragged yet newest first in each
 // group, a row's priority changed from its icon (kept, not moving it: dragging orders rows); the title bar's filters (who
-// sees a task, who made it). More options reveals the title and priority. The task picker is always available, including
+// sees a task, who made it). Its arrows (and they alone: a line more is only a line) open it out: the title, priority and who's making it. The task picker is always available, including
 // Recurring, which runs a task now and again on its schedule.
 // Usage: node e2e/task-box.js
 const { _electron: electron } = require("playwright-core");
@@ -103,9 +103,9 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   // ---- rows not dragged yet newest first in their group; one saved with a priority keeps it
   const loaded = (await page.evaluate(() => window.api.getState())).threads.find((t) => t.title === "Low thing");
   check(
-    same(await inGroup("backlog"), ["Low thing", "Private chore"]) && loaded?.priority === "low",
-    "in Backlog, not dragged yet: newest first; the one saved with a priority (Low) keeps it",
-    { order: await inGroup("backlog"), priority: loaded?.priority },
+    same(await inGroup("in_progress"), ["Low thing", "Private chore", "Old shared task"]) && loaded?.priority === "low",
+    "In progress lists saved and running tasks newest first and keeps the saved Low priority",
+    { order: await inGroup("in_progress"), priority: loaded?.priority },
   );
   const everyTask = (await page.evaluate(() => window.api.getState())).threads.map((t) => t.title);
   check(everyTask.includes("Other team's task") && (await row("Other team's task").count()) === 0, "a board shows its team's tasks alone: one made in another team is kept, but not on it", everyTask);
@@ -153,9 +153,9 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.keyboard.press("1");
   const urgent = await until(() => titled("Low thing")?.priority === "urgent");
   check(
-    icons.none === 0 && icons.low === 1 && same(priorities, ["No priority", "Urgent", "High", "Medium", "Low"]) && same(look.keys, ["0", "1", "2", "3", "4"]) && look.checks === 0 && same(look.picked, ["Low"]) && !!urgent && same(await inGroup("backlog"), ["Low thing", "Private chore"]),
+    icons.none === 0 && icons.low === 1 && same(priorities, ["No priority", "Urgent", "High", "Medium", "Low"]) && same(look.keys, ["0", "1", "2", "3", "4"]) && look.checks === 0 && same(look.picked, ["Low"]) && !!urgent && same(await inGroup("in_progress"), ["Low thing", "Private chore", "Old shared task"]),
     "a row's priority icon only once it has one (Private chore's none: nothing there); Low thing's, clicked: No priority to Low, keys 0 to 4, the one picked by its background (no check); 1, Urgent saved, the row where it was",
-    { icons, priorities, look, saved: titled("Low thing")?.priority, order: await inGroup("backlog") },
+    { icons, priorities, look, saved: titled("Low thing")?.priority, order: await inGroup("in_progress") },
   );
   await row("Private chore").click({ button: "right" });
   check((await menu())[0] === "Priority", "its right-click menu starts with Priority (where a row with none sets one)", await menu());
@@ -193,9 +193,9 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.locator(".page-title .crumb").click();
   await row("Low thing").waitFor({ timeout: 5000 });
 
-  // ---- its placeholder, Swarm picked: what ↩ and ⌘↩ do, backlog lowercase
+  // ---- Swarm shows one shortcut for starting a task.
   const hint = await page.locator(box).getAttribute("placeholder");
-  check(hint === "↩ to run, ⌘↩ adds to backlog", "the task box's placeholder, Swarm picked: “↩ to run, ⌘↩ adds to backlog”", hint);
+  check(hint === "↩ to run", "the task box's placeholder, Swarm picked: “↩ to run”", hint);
   const drawnHint = await page.evaluate(() => {
     const shown = document.querySelector(".new-chat .composer-hint");
     if (!shown) return null;
@@ -211,8 +211,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     };
   });
   check(
-    drawnHint?.text === hint && drawnHint.icons.join() === "lucide-corner-down-left,lucide-command,lucide-corner-down-left" && drawnHint.centered && drawnHint.own === "rgba(0, 0, 0, 0)" && drawnHint.over,
-    "its keys drawn (Keys: ↩, then ⌘↩), centered on its words, where the box's own placeholder would be (unseen)",
+    drawnHint?.text === hint && drawnHint.icons.join() === "lucide-corner-down-left" && drawnHint.centered && drawnHint.own === "rgba(0, 0, 0, 0)" && drawnHint.over,
+    "The Return key icon is centered beside the hint in the placeholder's position",
     drawnHint,
   );
 
@@ -222,30 +222,25 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const title = page.locator(".kanban .composer-title");
   const makes = page.locator('.kanban .composer-footer [aria-label="Makes"]');
   await page.fill(box, "Write the release notes");
+  const folded = { props: await props.count(), toggle: await toggle.getAttribute("aria-label") };
   await page.press(box, "Shift+Enter");
   await page.keyboard.type("Keep them short.");
-  check(
-    (await page.inputValue(box)) === "Write the release notes\nKeep them short." && !(await props.count()) && !(await title.count()) && (await makes.innerText()).trim() === "Swarm",
-    "Shift+Enter adds a line without opening options and Swarm remains available",
-  );
-  const checkToggle = async (label) => {
-    await page.hover(box);
-    await toggle.hover();
-    const icon = await toggle.locator("svg").isVisible();
-    const words = (await toggle.innerText()).trim();
-    const tip = await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null);
-    check(icon && !words && tip === label, `${label} shows only its icon with its name in the tooltip`, { icon, words, tip });
-  };
-  await checkToggle("More options");
+  const stillFolded = { props: await props.count(), toggle: await toggle.getAttribute("aria-label") };
   await toggle.click();
   await props.waitFor({ timeout: 3000 });
-  await checkToggle("Fewer options");
+  check(
+    same(folded, { props: 0, toggle: "Expand" }) && same(stillFolded, folded) && (await page.inputValue(box)) === "Write the release notes\nKeep them short." && (await makes.innerText()).trim() === "Swarm",
+    "one line, folded (its arrows say Expand); Shift+Enter adds a line, the box still folded (Andrew's way: its arrows alone open it); its arrows open it out, Swarm still picked",
+    { folded, stillFolded },
+  );
+  // Settled, as its easing ends.
+  await page.locator(".kanban .composer-box").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {}))));
   const opened = {
     placeholder: await title.getAttribute("placeholder"),
     props: (await props.locator(".pill .pill-label").allInnerTexts()).map((t) => t.trim()),
     toggle: await toggle.getAttribute("aria-label"),
   };
-  check(same(opened, { placeholder: "Title", props: ["No priority"], toggle: "Fewer options" }), "More options shows Title and Priority", opened);
+  check(same(opened, { placeholder: "Name", props: ["No priority", "You"], toggle: "Collapse" }), "opened out: Name atop, Priority and who's making it (You) along its bottom, its arrows turned in (Collapse)", opened);
   await title.fill("Release notes");
   // Its Priority as the row's: No priority and its icon till one's picked, as every priority's; 2, High.
   const boxIcons = () => page.locator('.kanban .pill[aria-label="Priority"] .priority-icon').count();
@@ -268,7 +263,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.keyboard.press("2");
   await page.locator(".select-menu").waitFor({ state: "detached" });
   // Each pointed at: what it makes, in its tooltip at its right; Escape, with one showing, shuts the menu at once.
-  const TIPS = { Swarm: "Adds to In progress", Backlog: "Queues for later", "Review bot": "Reviews new PRs", Recurring: "Runs on a schedule" };
+  const TIPS = { Swarm: "Adds to In progress", "Review bot": "Reviews new PRs", Recurring: "Runs on a schedule" };
   const kinds = await (async () => {
     await makes.click();
     const got = await page.locator(".select-menu .menu-item .label").allInnerTexts();
@@ -291,29 +286,53 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     const shut = await until(async () => (await page.locator(".select-menu, .tooltip").count()) === 0, 2000);
     return { got, tips, shut: !!shut };
   })();
-  check(same(kinds.got, ["Swarm", "Backlog", "Review bot", "Recurring"]), "in it, what it makes: Swarm, Backlog, Review bot, Recurring", kinds.got);
+  check(same(kinds.got, ["Swarm", "Review bot", "Recurring"]), "The picker offers Swarm, Review bot and Recurring", kinds.got);
   check(
     Object.entries(TIPS).every(([label, text]) => kinds.tips[label]?.text === text && kinds.tips[label].gap === 6 && kinds.tips[label].off <= 1 && kinds.tips[label].highlighted) && kinds.shut,
     "Each choice shows its tooltip beside the menu, 6px from the edge and level with the item. Escape closes the menu.",
     kinds,
   );
-  await pick("Makes", "Backlog");
-  await page.press(box, "Enter");
-  const added = await until(() => titled("Release notes"));
+  // Modified Enter leaves the draft untouched in either field.
+  await title.press("Meta+Enter");
+  await page.press(box, "Meta+Enter");
   check(
-    !!added && added.unassigned === true && added.priority === "high" && added.messages[0].text.endsWith("Write the release notes\nKeep them short."),
-    "Enter, on Backlog: the task added, not started, its title and priority as picked, its words as typed",
+    (await title.inputValue()) === "Release notes" && (await page.inputValue(box)) === "Write the release notes\nKeep them short." && !titled("Release notes"),
+    "⌘↩ preserves the name and description without creating a task",
+  );
+  await page.press(box, "Enter");
+  await page.locator(".page-title .bar-title", { hasText: "Release notes" }).waitFor({ timeout: 15000 });
+  const added = await until(() => {
+    const task = titled("Release notes");
+    return task?.messages[0] && task;
+  });
+  check(
+    !!added && !added.unassigned && added.priority === "high" && added.messages[0].text.endsWith("Write the release notes\nKeep them short."),
+    "Enter starts and opens a Swarm with the chosen name, priority and multiline description",
     added && { unassigned: added.unassigned, priority: added.priority, text: added.messages[0].text },
   );
+  await page.locator(".page-title .crumb").click();
+  await row("Release notes").waitFor({ timeout: 5000 });
+  check((await inGroup("in_progress")).includes("Release notes") && (await row("Release notes").locator(".task-run").count()) === 0, "The new Swarm appears in In progress and is already running");
   await props.waitFor({ state: "detached" });
   check(
     (await title.count()) === 0 && (await page.inputValue(box)) === "" && (await makes.innerText()).trim() === "Swarm",
-    "Sending clears the description, hides the extra fields and resets the picker to Start",
+    "Sending clears the description, hides the extra fields and resets the picker to Swarm",
   );
   await toggle.click();
   await props.waitFor({ timeout: 3000 });
+  const titleEmpty = (await title.inputValue()) === "";
   await title.press("Backspace");
-  check((await title.inputValue()) === "" && (await toggle.getAttribute("aria-expanded")) === "true", "The title starts empty again and Backspace keeps options open");
+  await sleep(300);
+  const stillOut = (await toggle.getAttribute("aria-expanded")) === "true" && (await props.count()) === 1;
+  await toggle.click();
+  await props.waitFor({ state: "detached", timeout: 3000 });
+  check(
+    titleEmpty && stillOut && (await title.count()) === 0 && (await toggle.getAttribute("aria-expanded")) === "false",
+    "the title starts empty again; Backspace in the box fully empty leaves it out (its arrows alone fold it: Andrew's way), and they fold it",
+    { titleEmpty, stillOut },
+  );
+  await toggle.click();
+  await props.waitFor({ timeout: 3000 });
   // Toggle twice while closing. Once both animations settle, the fields should be fully visible again.
   await toggle.dblclick();
   await page.locator(".kanban .composer-box").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {}))));
@@ -408,7 +427,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
       return {
         groups: [...new Set(rows.map((r) => r.closest(".kanban-group").dataset.group))],
         rows: rows.map((r) => `${r.dataset.title} · ${r.dataset.every}`),
-        status: rows.filter((r) => r.dataset.status && !r.querySelector(".state-icon, .task-title svg, .tag")).length,
+        // Recurring's icon where its status goes; nothing by its title, no tag.
+        status: rows.filter((r) => r.dataset.status && r.querySelector(".task-state > .state-icon")?.dataset.state === "recurring" && !r.querySelector(".task-title svg, .tag")).length,
         priority: rows.filter((r) => r.querySelector(".task-priority button")).length,
         recurringGroup: document.querySelectorAll('.kanban-group[data-group="recurring"]').length,
       };
@@ -419,7 +439,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   }, 5000);
   check(
     !!section && same(section.groups, ["recurring"]) && same(section.rows, ["Check the logs · day", "Update dependencies · week"]) && section.status === 2 && section.priority === 0 && section.recurringGroup === 1,
-    "on the board, in a Recurring group of their own: each a task's row, as any (no priority set, so none shown; newest first), no icon (Recurring's is its heading's), no tag",
+    "on the board, in a Recurring group of their own: each a task's row, as any (no priority set, so none shown; newest first), Recurring's icon where its status goes, nothing by its title, no tag",
     section,
   );
   const from = await row("Update dependencies").locator(".task-title > .label").boundingBox();
@@ -484,50 +504,12 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.keyboard.press("Escape");
   const gone = await until(async () => !(await row("Check the logs").getAttribute("data-every")) && (await shown()).includes("Check the logs") && (await row("Check the logs").evaluate((r) => r.closest(".kanban-group").dataset.group)) !== "recurring", 5000);
   check(!!none && !!gone && !!flashed, "Repeats › Never, saved: no longer asked again; a task as any, out of Recurring among the others, its row flashing where it went", { left: recurring(), flashed });
-  // A task that doesn't repeat (this one, out of Recurring): its Repeats opens on Daily picked, as if just clicked (its
-  // fields at now's time, when it's next asked, and Save), nothing changed till Save: Escape leaves it as it was. Weekly
-  // picked and saved, it repeats again, back in Recurring, on today at now's time: asked its words a week from now (not now:
-  // it's run).
-  const repeatsOf = async () => {
-    await row("Check the logs").click({ button: "right" });
-    const entries = await menu();
-    await page.getByRole("menuitem", { name: "Repeats" }).hover();
-    await panel.waitFor();
-    return entries;
-  };
-  await repeatsOf();
-  const opensOn = {
-    ...(await fieldsOf()),
-    lines: await panel.locator(".schedule-line > .schedule-word:first-child").allInnerTexts(),
-    next: await panel.locator(".schedule-next").innerText(),
-    save: await page.locator(".menu .menu-button", { hasText: "Save" }).count(),
-  };
-  // Its time now's (or the minute before, if it ticked over since it opened).
-  const minuteOf = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
-  const nowMinute = new Date().getHours() * 60 + new Date().getMinutes();
-  const atNow = /^\d\d:\d\d$/.test(opensOn.at ?? "") && [0, 1].includes((nowMinute - minuteOf(opensOn.at) + 1440) % 1440);
+  await row("Check the logs").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Status" }).waitFor();
+  const stoppedMenu = await menu();
+  check(stoppedMenu.includes("Priority") && stoppedMenu.includes("Status") && !stoppedMenu.includes("Repeats"), "A task loses its Repeats setting when its schedule stops", stoppedMenu);
   await page.keyboard.press("Escape");
-  await panel.waitFor({ state: "detached" });
-  if (await page.locator(".menu").count()) await page.keyboard.press("Escape");
-  await until(async () => (await page.locator(".menu").count()) === 0, 3000);
-  await sleep(300);
-  const leftAsItWas = recurring().length === 0 && !(await row("Check the logs").getAttribute("data-every"));
-  const its2 = await repeatsOf();
-  await into(panel.locator(".schedule-option", { hasText: "Weekly" }));
-  await into(page.locator(".menu .menu-button", { hasText: "Save" }));
-  const repeatsAgain = await until(() => recurring().length === 1 && recurring()[0], 5000);
-  await page.keyboard.press("Escape");
-  const back = await until(async () => (await row("Check the logs").getAttribute("data-every")) === "week" && (await row("Check the logs").evaluate((r) => r.closest(".kanban-group").dataset.group)) === "recurring", 5000);
-  check(
-    its2.slice(0, 3).join(",") === "Priority,Status,Repeats" &&
-      opensOn.every === "Daily" && same(opensOn.lines, ["Every", "At"]) && atNow && /^Next: (Today|Tomorrow) at /.test(opensOn.next) && opensOn.save === 1 && leftAsItWas &&
-      !!back && repeatsAgain?.every === "week" && same(repeatsAgain.days, [today]) && repeatsAgain.nextAt > Date.now() + 6 * 86_400_000 && titled("Check the logs")?.recurringId === repeatsAgain.id,
-    "a task that doesn't repeat: Repeats in its menu opens on Daily picked, as if just clicked (its fields at now's time, when it's next asked, Save); Escape leaves it as it was; Weekly picked and saved, it repeats again, back in Recurring, today's day at now's time, asked again a week from now",
-    { its2, opensOn, atNow, leftAsItWas, repeatsAgain },
-  );
-  // Back as it was for what follows: not repeating.
-  if (repeatsAgain) await page.evaluate((id) => window.api.deleteRecurring(id), repeatsAgain.id);
-  await until(() => recurring().length === 0, 5000);
+  await page.locator(".menu").waitFor({ state: "detached" });
   await recur("Rotate the keys", "Hourly");
   await row("Rotate the keys").click({ button: "right" });
   await page.locator(".menu .menu-item", { hasText: "Delete…" }).click();

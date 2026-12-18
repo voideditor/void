@@ -15,7 +15,6 @@ import { awayOf, boardState, openRow, readOf, rowsOf, type BoardActions, type Me
 import { revealOnBoard } from "./moved";
 import { toggleProject, useOpenProjects } from "./openProjects";
 import { NameInput } from "./NameInput";
-import { askBox } from "./NewChat";
 import { useNewProjectMenu } from "./newProject";
 import { usePopupBounds } from "./popups";
 import { renameProject, renameThread, reorderProjects, statusQuery, switchTeam, useAppUpdate } from "./queries";
@@ -135,15 +134,8 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
   // New swarm first: a task started there (its board, its box ready to type in).
   const menu: MenuEntry[] = [
     { label: "New swarm", key: "n", run: () => actions.newTaskIn(project.id) },
-    // Its board's box opened out, making a Review bot (askBox).
-    {
-      label: "New review bot",
-      key: "b",
-      run: () => {
-        askBox("reviewer", project.id, true);
-        actions.newTaskIn(project.id);
-      },
-    },
+    // Its board's box making a Review bot, its description focused.
+    { label: "New review bot", key: "b", run: () => actions.newTaskIn(project.id, "reviewer") },
     "separator",
     { label: "Rename", key: "r", run: () => setRenaming(project.id) },
     { label: "Project settings", key: "s", run: () => actions.openProjectSettings(project.id) },
@@ -361,7 +353,8 @@ function TeamSwitcher({ cloud, onShare }: { cloud: CloudState; onShare: () => vo
         </div>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="menu team-menu" align="start" sideOffset={4} {...bounds}>
+        {/* Lined up with its right edge, where its up/down arrows are (the user's call, Dec 17: this one alone). */}
+        <DropdownMenu.Content className="menu team-menu" align="end" sideOffset={4} {...bounds}>
           {cloud.teams.map((o) => (
             <DropdownMenu.Item key={o.id} className="menu-item" data-checked={o.id === cloud.currentTeam || undefined} onSelect={() => switchTeam(o.id)}>
               <span className="label">{o.name}</span>

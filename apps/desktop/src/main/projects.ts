@@ -281,10 +281,11 @@ export const projectHandlers = {
     const repo = await projectPath(projectId);
     return repo ? intoBranches(repo) : { branches: [], repoDefault: null };
   },
-  setMergeInto: (projectId, branch) => changeProject(projectId, (project) => {
-    if (branch) project.mergeInto = oneLine(branch);
-    else delete project.mergeInto;
-  }),
+  setMergeInto: (projectId, branch) =>
+    changeProject(projectId, (project) => {
+      if (branch) project.mergeInto = oneLine(branch);
+      else delete project.mergeInto;
+    }),
   setGitPermissions: (projectId, change, scope) => {
     const kept = gitChange(change);
     if (scope) return saveTeamGit(projectId, scope, kept);

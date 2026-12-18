@@ -9,19 +9,19 @@ const BUILT_IN = [
   {
     id: "push",
     name: "Push",
-    description: "A Swarm Manager follows this to push its task's work.",
+    description: "A Main agent follows this to push its task's work.",
     content: "Commit anything that isn't committed yet, then push this branch to origin with git (its own sign-in: no gh).\n",
   },
   {
     id: "create-pr",
     name: "Create PR",
-    description: "A Swarm Manager follows this to open its task's pull request.",
+    description: "A Main agent follows this to open its task's pull request.",
     content: "Push this branch with git, then open a pull request for it with gh into the branch named (--base; none named, the repository's default), with a title and description that sum up its changes.\n",
   },
   {
     id: "merge-pr",
     name: "Merge PR",
-    description: "A Swarm Manager follows this to merge its task's pull request.",
+    description: "A Main agent follows this to merge its task's pull request.",
     content: "Push any commits GitHub doesn't have yet with git, then merge the pull request with gh.\n",
   },
   {

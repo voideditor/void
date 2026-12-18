@@ -126,7 +126,7 @@ function evidence(thread: Thread, answer: Message, secrets: string[]) {
 
 function sharedRoot(thread: Thread, user: string): boolean {
   return thread.visibility === "shared" && !!thread.teamId && !!thread.projectId && thread.creator?.id === user &&
-    !thread.role && !thread.parentId && !thread.taskId && !thread.reviewRun && !thread.archivedAt && !thread.unassigned && !thread.shelved && !thread.sideOf;
+    !thread.role && !thread.parentId && !thread.taskId && !thread.reviewRun && !thread.archivedAt && !thread.unassigned && !thread.sideOf;
 }
 
 const settled = (thread: Thread) => !thread.stopped && !thread.steers?.length && !isBusy(thread.id) && !replyFailed(thread.id);
@@ -166,7 +166,6 @@ function suggestion(raw: string, secrets: string[], rows: ProjectMemory[], prior
 async function extract(thread: Thread, user: string, answer: Message): Promise<void> {
   const { automaticMemories } = await import("./memories.js");
   const source = await automaticMemories(thread.id);
-  if (!source) return;
   const prior = source.rows.find((row) => row.sourceTaskId === thread.id);
   if (prior && (!prior.mine || prior.createdBy !== user || prior.origin !== "automatic")) return;
   const { projectEnv, quickAsk } = await import("./ai.js");

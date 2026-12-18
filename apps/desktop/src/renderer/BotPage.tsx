@@ -1,23 +1,23 @@
 import { ArrowUpRight, ScrollText, X } from "lucide-react";
 import { Tabs } from "radix-ui";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { asTyped } from "../shared/instructions";
 import type { RepoReviewer, ReviewRun, Thread } from "../shared/types";
 import { api } from "./api";
 import { TabItem } from "./ChatTabs";
+import { commitsQuery, diffQuery } from "./DiffView";
 import { Kept, KeptPlace, KeptViews, useDrawn, useKept } from "./kept";
-import { Markdown } from "./Markdown";
-import { updateState } from "./queries";
+import { queryClient, updateState } from "./queries";
 import { ReviewRunView } from "./ReviewRunView";
 import { runEntry, RunningList, type Folds } from "./RunningTab";
 import { botPage, type BotTab, type Shell, type View } from "./shell";
-import { openFile, openRunning, type Panes } from "./sideTabs";
+import { openCommit, openFile, openRunning, type Panes } from "./sideTabs";
 import { useTabScrollbar } from "./tabScrollbar";
 import { chatsIn, folderName } from "./target";
 import { BotIcon, botColor } from "./ui/BotIcon";
+import { showError } from "./ui/ErrorPopups";
 import { NameIn } from "./ui/NameIn";
-import { EditingContext, UserBubble, type Editing } from "./UserBubble";
 
 const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
   { value: "instructions", label: "Instructions" },
@@ -44,12 +44,19 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
     shell.openFrom({ kind: "thread", threadId });
     shell.openBeside(change, threadId);
   };
+  // Go to commit: its task's page, its column's Changes on that commit, once its changes (and its branch's commits, which
+  // name it) are read, so the tab shows them from its first frame, as Changes does as it opens (nothing blank, no "0 files").
+  const goToCommit = (chat: string, run: ReviewRun) => {
+    const read = [queryClient.ensureQueryData(diffQuery(run.task, run.commit.sha)), queryClient.ensureQueryData(commitsQuery(run.task))];
+    void Promise.allSettled(read).then(() => besideTask(chat, (p) => openCommit(p, run.commit.sha)));
+  };
   return (
     <div className="bot-page" data-bot={bot.id}>
       <header className="bar page-title">
         {crumb}
         <BotIcon color={botColor(bot.id, state.repoReviewers)} />
-        <span className="bar-title">{bot.name}</span>
+        {/* "Bot: " before its name, "Swarm: " before a swarm's (the user's call, Dec 17: "so i can even follow"). */}
+        <span className="bar-title">Bot: {bot.name}</span>
       </header>
       <Group orientation="horizontal" className="main-split">
         <Panel id="bot" minSize="360px" className="main-pane bot-main">
@@ -64,11 +71,7 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
               tab === "runs" ? (
                 <Runs runs={runs} bots={state.repoReviewers} picked={picked?.run.id} onPick={setOpen} />
               ) : (
-                <div className="messages">
-                  <div className="messages-inner">
-                    <Instructions key={bot.id} bot={bot} />
-                  </div>
-                </div>
+                <Instructions key={bot.id} bot={bot} />
               )
             }
           />
@@ -78,6 +81,7 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
             run={picked.run}
             task={picked.chat ? picked.title : null}
             onGo={() => picked.chat && besideTask(picked.chat.id, (p) => openRunning(p, { kind: "run", id: picked.run.id }))}
+            onCommit={() => picked.chat && goToCommit(picked.chat.id, picked.run)}
             onClose={() => setOpen(null)}
             onOpenFile={(file, line) => picked.chat && besideTask(picked.chat.id, (p) => openFile(p, file, line))}
           />
@@ -87,29 +91,61 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
   );
 }
 
+/** What its instructions say while they're empty: the box's own words for a Review bot (NewChat's HINT; the user's call, Dec 17). */
+const PLACEHOLDER = "Check each PR for…";
+
+/** How long typing rests before what's typed in its instructions is saved (as it is when the box is left). */
+const SAVE_AFTER = 500;
+
 /**
- * What it checks, as a chat: its words as the user's message, edited in place and saved (Editing a message); under it, what
- * becomes of them, as a reply's words.
+ * What it checks (docs/design.md, A bot): its instructions, a box filling its page, typed in at once (nothing to click to
+ * edit), saved as they're typed (a rest, or the box left, or the page); under it, what it does.
  */
 function Instructions({ bot }: { bot: RepoReviewer }) {
-  const editing = useMemo<Editing>(() => ({
-    can: () => true,
-    send: async (_, text) => {
-      await updateState(() => api.setRepoReviewerInstructions(bot.id, text));
-      return true;
-    },
-    undoable: null,
-    undo: async () => {},
-    action: "Save",
-    files: false,
-  }), [bot.id]);
+  // What's typed, as typed, while it's typed in (what's saved is trimmed: a line just begun would go as it saves, the user's
+  // call, Dec 17: "truncates newlines if u stop typing"); left, the bot's own again, so a change made elsewhere shows.
+  const [typed, setTyped] = useState<string | null>(null);
+  const pending = useRef<string | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const box = useRef<HTMLTextAreaElement>(null);
+  // Its bot's (the page keys it by its id), so the timer and the page's leaving can call it.
+  const save = useCallback(() => {
+    window.clearTimeout(timer.current);
+    const text = pending.current;
+    pending.current = null;
+    if (text === null) return;
+    updateState(() => api.setRepoReviewerInstructions(bot.id, text)).then(
+      () => pending.current === null && document.activeElement !== box.current && setTyped(null),
+      (err: unknown) => showError("Couldn’t save the instructions", err),
+    );
+  }, [bot.id]);
+  // The page gone (or this bot's), what's typed is saved.
+  useEffect(() => save, [save]);
+  const change = (text: string) => {
+    pending.current = text;
+    setTyped(text);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(save, SAVE_AFTER);
+  };
+  // Left: saved if anything's waiting (the bot's own shown once it is), else the bot's own at once.
+  const leave = () => (pending.current === null ? setTyped(null) : save());
+  // Pressed anywhere in its tab, not just on its words (the user's call, Dec 17: "clicking anywhere in the instructions
+  // should focus"): typing in it, at its end, as a page's editor does (Linear's description, Notes).
+  const typeAtEnd = (e: MouseEvent<HTMLDivElement>) => {
+    const field = box.current;
+    if (!field || e.target === field) return;
+    e.preventDefault();
+    field.focus();
+    field.setSelectionRange(field.value.length, field.value.length);
+  };
   return (
-    <EditingContext.Provider value={editing}>
-      <UserBubble id={bot.id} title={null} text={asTyped(bot.instructions)} />
-      <div className="reply">
-        <Markdown text="The Swarm Manager can ask this reviewer to run tests and check your changes. You’ll see its findings in Runs." />
-      </div>
-    </EditingContext.Provider>
+    <div className="bot-instructions" onMouseDown={typeAtEnd}>
+      <textarea ref={box} className="bot-instructions-box" aria-label="Instructions" placeholder={PLACEHOLDER} value={typed ?? asTyped(bot.instructions)} spellCheck={false} onChange={(e) => change(e.target.value)} onBlur={leave} />
+      <p className="bot-instructions-note">
+        <BotIcon color={undefined} size={14} />
+        Runs when swarms finish. Checks changes based on your instructions.
+      </p>
+    </div>
   );
 }
 
@@ -156,7 +192,7 @@ function BotTabs({ tab, onPick }: { tab: BotTab; onPick: (tab: BotTab) => void }
 }
 
 /**
- * A bot's runs, newest first, each with its task: its own chat (its first with no role: its Swarm Manager), looked for once
+ * A bot's runs, newest first, each with its task: its own chat (its first with no role: its Main agent), looked for once
  * a task, and its title; with none, its worktree's name.
  */
 function runsOf(reviewRuns: ReviewRun[], threads: Thread[], botId: string) {
@@ -178,27 +214,31 @@ function runsOf(reviewRuns: ReviewRun[], threads: Thread[], botId: string) {
 type BotRun = ReturnType<typeof runsOf>[number];
 
 /**
- * The tasks a bot reviewed as the Background tab lists them (RunningList): Running now, then Past, a card each with its task's
- * title where its bot's name is (each is this bot's), the one whose Transcript is open picked out; one clicked, its
- * Transcript open (BotPage). None yet: Empty.
+ * The tasks a bot reviewed (RunningList, by their own group): each swarm under its name, its rows this bot's reviews of its
+ * commits (the verdict's icon, the commit's short id, then its subject, faded, when),
+ * no robot by them: the page is the bot's (the user's call, Dec 17: never a bot's robot by a swarm's name). The one whose
+ * Transcript is open picked out; one clicked, its Transcript open (BotPage). None yet: Empty.
  */
 function Runs({ runs, bots, picked, onPick }: { runs: BotRun[]; bots: RepoReviewer[]; picked: string | undefined; onPick: (id: string) => void }) {
-  // Its robot's in the page's title, not again before each run's.
+  // Its robot's in the page's title, not again by each run: a run is a commit of its task's, under the task's name; the
+  // commit by its short id first, its subject after (the user's call, Dec 17: "the a1234 thing is first and the description
+  // is the commit text").
   const entries = useMemo(() => runs.map(({ run, title }) => {
-    const { bot: _, ...entry } = runEntry(run, bots);
-    return { ...entry, title };
+    const { bot: _bot, kind: _kind, kindName: _name, ...entry } = runEntry(run, bots);
+    // "Commit: " before its id, as "Bot: " and "Swarm: " before theirs (the user's call, Dec 17).
+    return { ...entry, title: `Commit: ${run.commit.sha.slice(0, 7)}`, detail: run.commit.subject, group: { id: run.task, label: `Swarm: ${title}` } };
   }), [runs, bots]);
-  // Past open at first: a bot's runs are mostly done, and they're what its page is for.
-  const [folds, setFolds] = useState<Folds>({ now: true, past: true });
-  return <RunningList empty="No runs yet" entries={entries} folds={folds} picked={picked && `run:${picked}`} onFold={setFolds} onPick={(pick) => onPick(pick.id)} />;
+  const [folds, setFolds] = useState<Folds>({});
+  return <RunningList by="own" entries={entries} folds={folds} picked={picked && `run:${picked}`} onFold={setFolds} onPick={(pick) => onPick(pick.id)} />;
 }
 
 /**
  * A run's Transcript, in the column at the page's right as a task's side column is (its tab, its ×, the split's handle). Atop
- * it, as atop a run's page in a task's Background tab, a bar: Go to its task (`task`, its title; none for a task that's gone),
- * `ArrowUpRight` after it, its page with the run open in its column's Background tab. Then what that tab shows of it (A run).
+ * it, as atop a run's page in a task's Background tab, a bar: Go to its task (`task`, its title; none for a task that's
+ * gone), `ArrowUpRight` after it, its page with the run open in its column's Background tab; under it another, Go to
+ * commit (its short id), its page with its column's Changes on that commit. Then what that tab shows of it (A run).
  */
-function Transcript({ run, task, onGo, onClose, onOpenFile }: { run: ReviewRun; task: string | null; onGo: () => void; onClose: () => void; onOpenFile: (file: string, line: number | null) => void }) {
+function Transcript({ run, task, onGo, onCommit, onClose, onOpenFile }: { run: ReviewRun; task: string | null; onGo: () => void; onCommit: () => void; onClose: () => void; onOpenFile: (file: string, line: number | null) => void }) {
   return (
     <>
       <Separator className="split-handle" />
@@ -219,12 +259,20 @@ function Transcript({ run, task, onGo, onClose, onOpenFile }: { run: ReviewRun; 
           </div>
           <div className="side-body">
             {task !== null && (
-              <div className="bar sub-bar">
-                <button type="button" className="crumb go-to" onClick={onGo}>
-                  <NameIn id={run.task} className="label" text={`Go to ${task}`} />
-                  <ArrowUpRight size={14} />
-                </button>
-              </div>
+              <>
+                <div className="bar sub-bar">
+                  <button type="button" className="crumb go-to" onClick={onGo}>
+                    <NameIn id={run.task} className="label" text={`Go to Swarm: ${task}`} />
+                    <ArrowUpRight size={14} />
+                  </button>
+                </div>
+                <div className="bar sub-bar">
+                  <button type="button" className="crumb go-to go-to-commit" onClick={onCommit}>
+                    <span className="label">Go to Commit: {run.commit.sha.slice(0, 7)}</span>
+                    <ArrowUpRight size={14} />
+                  </button>
+                </div>
+              </>
             )}
             <ReviewRunView key={run.id} id={run.id} cwd={run.task} onOpenFile={onOpenFile} />
           </div>

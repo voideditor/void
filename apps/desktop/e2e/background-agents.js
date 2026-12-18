@@ -207,7 +207,7 @@ const firstLine = (m) => m.text.split("\n")[0];
   const mine = saved(agent.id).messages;
   check(helping === 1 && early === 0, "its turn over with its background agent at work: no report yet", { helping, early });
   check(same(kinds(mine), ["message", "reply", "report", "reply"]) && firstLine(mine[2]) === "[agent report] Background agent Branch helper finished", "its background agent's report starts its next turn", kinds(mine));
-  check(firstLine(reports().at(-1)) === "[agent report] Branch one finished" && reports().at(-1).createdAt >= mine[3].createdAt, "only then its own report to the Swarm Manager", reports().at(-1).text.slice(0, 300));
+  check(firstLine(reports().at(-1)) === "[agent report] Branch one finished" && reports().at(-1).createdAt >= mine[3].createdAt, "only then its own report to the Main agent", reports().at(-1).text.slice(0, 300));
 
   check(errors.length === 0, "no errors or warnings", errors);
   await app.close();

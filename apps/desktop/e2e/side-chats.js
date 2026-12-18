@@ -1,4 +1,4 @@
-// The column beside a chat, each tab's own (docs/design.md, The side column): a task's Swarm Manager and its agent each have
+// The column beside a chat, each tab's own (docs/design.md, The side column): a task's Main agent and its agent each have
 // their own, shown or hidden, its tabs and the one in front, its width and its folder (the agent's, its branch), as they were
 // left there, another tab's shown in the frame it's clicked. Side chats (A side chat): Side Chat, first in a column's new
 // tab, a chat there at once (Side Chat 1, Side Chat 2…, numbered in its column), replying in its tab's worktree with its tab's model; no
@@ -187,13 +187,13 @@ function installRecorder() {
   };
   const toolOutput = (id) => JSON.stringify(byId(id)?.messages.flatMap((m) => m.parts ?? []).filter((p) => p.type === "tool-bash").map((p) => p.output) ?? []);
 
-  // ---- the Swarm Manager's column: hidden, as every chat's starts, nothing beside the chat; opened on a new tab, a Terminal
+  // ---- the Main agent's column: hidden, as every chat's starts, nothing beside the chat; opened on a new tab, a Terminal
   // in it (the task's worktree's)
   await openTask();
   await page.locator(".thread-composer textarea").waitFor({ timeout: 5000 }).catch(() => {});
   check(
-    same(await tabs(), ["Swarm Manager"]) && !(await side()).shown && (await side()).pressed === "false" && (await page.locator(".board-pane").count()) === 0,
-    "the task: its Swarm Manager, its column hidden, nothing beside the chat",
+    same(await tabs(), ["Main agent"]) && !(await side()).shown && (await side()).pressed === "false" && (await page.locator(".board-pane").count()) === 0,
+    "the task: its Main agent, its column hidden, nothing beside the chat",
     { tabs: await tabs(), side: await side() },
   );
   await toggle();
@@ -207,13 +207,13 @@ function installRecorder() {
   const agent = await until(() => saved().find((t) => t.role === "agent" && t.worktreePath && t.worktreePath !== TASK), 15000);
   await page.waitForTimeout(300);
   const agentSide = await side();
-  check(!!agent && !agentSide.shown && agentSide.pressed === "false", "+ makes Agent 1 on a branch of its own; its column is its own, hidden though the Swarm Manager's is shown", { agent: agent?.worktreePath, agentSide });
+  check(!!agent && !agentSide.shown && agentSide.pressed === "false", "+ makes Agent 1 on a branch of its own; its column is its own, hidden though the Main agent's is shown", { agent: agent?.worktreePath, agentSide });
   await toggle();
   await choose("Files");
   await until(async () => same((await side()).tabs, ["Files*"]));
   check(same((await side()).tabs, ["Files*"]), "Agent 1's column: its own tabs (Files, chosen in its new tab), no Terminal", await side());
 
-  // ---- each column's folder: Agent 1's changes are its branch's, the Swarm Manager's the task's
+  // ---- each column's folder: Agent 1's changes are its branch's, the Main agent's the task's
   fs.writeFileSync(path.join(agent.worktreePath, "agent.txt"), "from the agent's branch\n");
   await newTab();
   await choose("Changes");
@@ -221,20 +221,20 @@ function installRecorder() {
   check(/agent\.txt/.test(agentChanges ?? ""), "Agent 1's Changes: its branch's (a file made there)", agentChanges);
 
   // ---- switching tabs: each one's column as it was left there, drawn in the frame it's clicked
-  const toManager = await switched("Swarm Manager", () => page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).click());
-  check(toManager.between.length === 0 && toManager.last.tabs === "Terminal*" && toManager.first.tabs === "Files Changes*", "the Swarm Manager again: its column as it was left (its Terminal), in the frame it's clicked", toManager);
+  const toManager = await switched("Main agent", () => page.locator(".main-header .main-tab", { hasText: "Main agent" }).click());
+  check(toManager.between.length === 0 && toManager.last.tabs === "Terminal*" && toManager.first.tabs === "Files Changes*", "the Main agent again: its column as it was left (its Terminal), in the frame it's clicked", toManager);
   await newTab();
   await choose("Changes");
   await page.locator('[data-pane="side"] .changes, [data-pane="side"] .empty-state').first().waitFor({ timeout: 10000 });
   await sleep(500);
   const managerChanges = await page.evaluate(() => [...document.querySelectorAll('[data-pane="side"] .changed-file-header')].map((h) => h.textContent).join("|"));
-  check(!/agent\.txt/.test(managerChanges), "the Swarm Manager's Changes: the task's worktree's, not its agent's branch's", managerChanges);
+  check(!/agent\.txt/.test(managerChanges), "the Main agent's Changes: the task's worktree's, not its agent's branch's", managerChanges);
   const toAgent = await switched("Agent 1", () => page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click());
   check(toAgent.between.length === 0 && toAgent.last.tabs === "Files Changes*", "Agent 1 again: its column as it was left, in the frame it's clicked", toAgent);
 
-  // ---- widths: the Swarm Manager's column dragged narrower is its own; Agent 1's keeps its own
+  // ---- widths: the Main agent's column dragged narrower is its own; Agent 1's keeps its own
   const agentWidth = (await side()).width;
-  await showTab("Swarm Manager");
+  await showTab("Main agent");
   const handle = await page.locator(".main-split > .split-handle").boundingBox();
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
   await page.mouse.down();
@@ -243,10 +243,10 @@ function installRecorder() {
   await sleep(300);
   const managerWidth = (await side()).width;
   const widthToAgent = await switched("Agent 1", () => page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click());
-  const widthToManager = await switched("Swarm Manager", () => page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).click());
+  const widthToManager = await switched("Main agent", () => page.locator(".main-header .main-tab", { hasText: "Main agent" }).click());
   check(
     managerWidth < agentWidth - 100 && Math.abs(widthToAgent.last.width - agentWidth) <= 1 && Math.abs(widthToManager.last.width - managerWidth) <= 1 && widthToAgent.between.length === 0 && widthToManager.between.length === 0,
-    "dragged narrower, the Swarm Manager's column keeps its width; Agent 1's its own; each drawn at its width in the frame its tab's clicked",
+    "dragged narrower, the Main agent's column keeps its width; Agent 1's its own; each drawn at its width in the frame its tab's clicked",
     { agentWidth, managerWidth, toAgent: widthToAgent, toManager: widthToManager },
   );
 
@@ -264,17 +264,21 @@ function installRecorder() {
   check(!!made && took < 400, "Side Chat: its tab, Side Chat 1, and its chat there at once", { made, took });
   check(!!(await until(async () => (await sideChat()).focused, 2000)), "its input box has the focus", await sideChat());
   const chat1 = await until(() => byId(made?.id), 10000);
+  // Its settings a side chat's latest (docs/design.md, A chat's settings): at first a task's, at Low where its model has it.
+  const ai = await page.evaluate(() => window.api.getAiSettings());
+  const low = ai.models.find((m) => m.id === ai.side.model)?.efforts.includes("low") ? "low" : undefined;
+  const latest = (chat) => chat.model === ai.side.model && chat.effort === low && chat.autoApprove === ai.side.autoApprove;
   check(
-    !!chat1 && chat1.role === "side" && chat1.sideOf === MANAGER.id && chat1.worktreePath === TASK && chat1.model === MANAGER.model && chat1.title === "Side Chat 1" && chat1.mode === "legacy",
-    "saved as a chat: a side chat beside the Swarm Manager's, in its worktree, with its model, Side Chat 1",
-    chat1 && { role: chat1.role, sideOf: chat1.sideOf, worktreePath: chat1.worktreePath, model: chat1.model, title: chat1.title, mode: chat1.mode },
+    !!chat1 && chat1.role === "side" && chat1.sideOf === MANAGER.id && chat1.worktreePath === TASK && latest(chat1) && chat1.title === "Side Chat 1" && chat1.mode === "legacy",
+    "saved as a chat: a side chat beside the Main agent's, in its worktree, with a side chat's latest settings, Side Chat 1",
+    chat1 && { role: chat1.role, sideOf: chat1.sideOf, worktreePath: chat1.worktreePath, model: chat1.model, effort: chat1.effort, autoApprove: chat1.autoApprove, latest: ai.side, title: chat1.title, mode: chat1.mode },
   );
-  check(same(await tabs(), ["Swarm Manager", "Agent 1"]), "no tab in the task's bar: it's no agent", await tabs());
+  check(same(await tabs(), ["Main agent", "Agent 1"]), "no tab in the task's bar: it's no agent", await tabs());
 
   // ---- it replies, in its tab's worktree
   const replied = await sayInSide(chat1.id, '/tool bash {"command":"pwd"}');
-  check(!!replied && toolOutput(chat1.id).includes(TASK), "it replies in the Swarm Manager's worktree", toolOutput(chat1.id));
-  check((await page.locator('[data-pane="side"] .reply').count()) > 0 && (await page.locator(".conversation .messages-inner .message").count()) === 1, "its reply's in the column, the Swarm Manager's chat as it was", { side: await page.locator('[data-pane="side"] .reply').count() });
+  check(!!replied && toolOutput(chat1.id).includes(TASK), "it replies in the Main agent's worktree", toolOutput(chat1.id));
+  check((await page.locator('[data-pane="side"] .reply').count()) > 0 && (await page.locator(".conversation .messages-inner .message").count()) === 1, "its reply's in the column, the Main agent's chat as it was", { side: await page.locator('[data-pane="side"] .reply').count() });
   // A plain chat, though it's in the task's own worktree: not its lead (no branches of its own to start).
   const replies = (id) => byId(id)?.messages.filter((m) => m.role === "assistant") ?? [];
   const asked = replies(chat1.id).length;
@@ -282,7 +286,7 @@ function installRecorder() {
   await page.locator('[data-pane="side"] .thread-composer textarea').press("Enter");
   await until(async () => replies(chat1.id).length > asked && !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), chat1.id)), 20000);
   const prompt = replies(chat1.id).at(-1)?.text ?? "";
-  check(/coding agent in Void/.test(prompt) && !/you lead it/.test(prompt), "a plain chat, not the task's lead: none of the Swarm Manager's branches in its prompt", prompt.slice(0, 400));
+  check(/coding agent in Void/.test(prompt) && !/you lead it/.test(prompt), "a plain chat, not the task's lead: none of the Main agent's branches in its prompt", prompt.slice(0, 400));
 
   // ---- another: Side Chat 2, beside Side Chat 1
   await newTab();
@@ -301,21 +305,21 @@ function installRecorder() {
   check(agentChat?.title === "Side Chat 1" && agentChat.worktreePath === agent.worktreePath, "Agent 1's first side chat is its Side Chat 1, in its branch", agentChat && { title: agentChat.title, worktreePath: agentChat.worktreePath });
   await sayInSide(agentChat.id, '/tool bash {"command":"pwd"}');
   check(toolOutput(agentChat.id).includes(agent.worktreePath), "it replies in Agent 1's branch", toolOutput(agentChat.id));
-  const back = await switched("Swarm Manager", () => page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).click());
-  check(back.between.length === 0 && back.last.sideChat === chat2.id && back.last.tabs === "Terminal Changes Side Chat 1 Side Chat 2*", "the Swarm Manager's column again, its Side Chat 2 in front as it was left", back);
+  const back = await switched("Main agent", () => page.locator(".main-header .main-tab", { hasText: "Main agent" }).click());
+  check(back.between.length === 0 && back.last.sideChat === chat2.id && back.last.tabs === "Terminal Changes Side Chat 1 Side Chat 2*", "the Main agent's column again, its Side Chat 2 in front as it was left", back);
 
   // ---- not an agent: + makes Agent 2, after Agent 1; the board has the task's row alone
   await page.locator('.main-header button[aria-label="New agent"]').click();
   await until(async () => (await shownTab()) === "Agent 2");
   const agent2 = await until(() => saved().find((t) => t.role === "agent" && t.id !== agent.id), 15000);
-  check(agent2?.title === "Agent 2" && same(await tabs(), ["Swarm Manager", "Agent 1", "Agent 2"]), "+ again: Agent 2 (side chats aren't agents)", { title: agent2?.title, tabs: await tabs() });
+  check(agent2?.title === "Agent 2" && same(await tabs(), ["Main agent", "Agent 1", "Agent 2"]), "+ again: Agent 2 (side chats aren't agents)", { title: agent2?.title, tabs: await tabs() });
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();
   const rows = await page.locator(".kanban .task-row").evaluateAll((all) => all.map((r) => r.dataset.title));
   check(same(rows, [MANAGER.title]), "the board: the task's row alone, no side chat's", rows);
   await openTask();
   await until(async () => (await sideChat()).id === chat2.id);
-  check((await sideChat()).id === chat2.id, "back on the task, the Swarm Manager's column as it was left", await sideChat());
+  check((await sideChat()).id === chat2.id, "back on the task, the Main agent's column as it was left", await sideChat());
 
   // ---- its ×: closed (Settings' Closed chats has it); a link to it shows its chat, its column open on it
   await page.locator('.side-tab[data-side-tab="chat"]', { hasText: "Side Chat 2" }).hover();
@@ -326,7 +330,7 @@ function installRecorder() {
   await page.evaluate((id) => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: id })), chat2.id);
   // Shown, and saved as open again (a moment after, on a busy computer).
   await until(async () => (await sideChat()).id === chat2.id && !byId(chat2.id)?.archivedAt);
-  check((await shownTab()) === "Swarm Manager" && (await sideChat()).id === chat2.id && !byId(chat2.id)?.archivedAt, "a link to it: open again, its chat shown, its column on it", { tab: await shownTab(), side: await sideChat() });
+  check((await shownTab()) === "Main agent" && (await sideChat()).id === chat2.id && !byId(chat2.id)?.archivedAt, "a link to it: open again, its chat shown, its column on it", { tab: await shownTab(), side: await sideChat() });
 
   // ---- archived with its chat, and back with it; one closed before stays closed
   await page.locator('.side-tab[data-side-tab="chat"]', { hasText: "Side Chat 2" }).hover();
@@ -349,7 +353,7 @@ function installRecorder() {
   await openTask();
   if (!(await side()).shown) await toggle();
   await until(async () => (await side()).tabs.length === 2);
-  check(same((await side()).tabs.map((t) => t.replace("*", "")), ["Side Chat 1", "Side Chat 2"]), "after a restart, the Swarm Manager's column, opened: its side chats", await side());
+  check(same((await side()).tabs.map((t) => t.replace("*", "")), ["Side Chat 1", "Side Chat 2"]), "after a restart, the Main agent's column, opened: its side chats", await side());
 
   // ---- gone with its chat: Agent 1's ×, its branch and its side chat; the task deleted, all of them
   await showTab("Agent 1");

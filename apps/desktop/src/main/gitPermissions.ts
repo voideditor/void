@@ -49,7 +49,7 @@ export async function gitInstructions(project: StoredProject | undefined, teamId
   return { ...local, gitPermissions: resolveGitPermissions(project?.gitPermissions ?? {}) };
 }
 
-/** A Swarm Manager follows the same instructions as the project's settings. */
+/** A Main agent follows the same instructions as the project's settings. */
 export async function gitPermissions(projectId: string, teamId?: string): Promise<GitPermissions> {
   const project = (await store.projects()).find((p) => p.id === projectId && !p.removedAt);
   return (await gitInstructions(project, teamId)).gitPermissions;

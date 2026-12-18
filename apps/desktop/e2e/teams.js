@@ -169,12 +169,12 @@ const mutedNow = (page) => page.evaluate(() => {
   // Every team's members read once the teams are known: by now, as the user would open them.
   await sleep(1500);
 
-  // ---- the team switcher's menu: under its row, its left edge at the row's (the switcher's at the sidebar's left)
+  // ---- the team switcher's menu: under its row, its right edge at the row's, where its up/down arrows are (the user's call, Dec 17)
   await page.locator(".team-switcher").click();
   await page.locator(".team-menu").waitFor();
   await sleep(200);
   let at = await page.evaluate(boxes, { row: ".team-switcher", menu: ".team-menu" });
-  check(near(at.menu.x, at.row.x) && at.menu.y >= at.row.b, "the team switcher's menu: under its row, its left edge at the row's", at);
+  check(near(at.menu.r, at.row.r) && at.menu.y >= at.row.b, "the team switcher's menu: under its row, its right edge at the row's (its up/down arrows')", at);
   const teams = await page.locator(".team-menu .menu-item .label").allTextContents();
   check(same(teams.slice(0, 2), ["Acme", "Side project"]), "its teams: the one it owns and the one it's in", teams);
 

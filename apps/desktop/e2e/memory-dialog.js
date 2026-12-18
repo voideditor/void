@@ -8,6 +8,7 @@ const { TMP } = require("./lib/scratch");
 function bridge() {
   const team = { id: "team", name: "Studio", role: "owner" };
   const me = { id: "me", name: "Sam Lee" };
+  const defaults = { model: null, autoApprove: false, efforts: {}, fast: {} };
   const cloud = { available: true, currentTeam: team.id, me, teams: [team] };
   const projects = [{ id: "project", name: "Orbit", repo: "github.com/studio/orbit", remote: true, path: null, git: false, gitScope: { projectId: "project", teamId: team.id, userId: me.id }, gitPermissions: { commits: true, push: "ask", prs: false, create: "ask", merge: "ask" }, defaultBranch: null, branch: null, archived: [], worktrees: [] }];
   const state = { projects, cloud, threads: [], remoteTasks: [], agentTabs: {}, replying: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
@@ -23,15 +24,13 @@ function bridge() {
       if (/Memor(y|ies)/.test(method) && (scope.teamId !== cloud.currentTeam || scope.userId !== me.id || scope.projectId !== projects[0].id)) throw Error("Wrong memory scope");
       switch (method) {
         case "getState": return structuredClone(state);
-        case "getAiSettings": return { providers: [], models: [], model: null, mode: "spec", startInSpec: { manager: true, agent: false }, efforts: {}, fast: {} };
+        case "getAiSettings": return { ...defaults, side: defaults, before: defaults, providers: [], models: [], mode: "spec", startInSpec: { manager: true, agent: false } };
         case "getStatus": return {};
         case "getAgentThreads": case "skills": case "providerChoices": case "teamMembers": case "suggestProjects": return [];
         case "envVarNames": return [];
         case "setUpProject":
           window.memories.setup = [scope, ...args];
           return { state: structuredClone(state), projectId: null };
-        case "automaticMemoriesEnabled": return !!window.memories.automatic;
-        case "setAutomaticMemories": window.memories.automatic = args[0]; return;
         case "viewMemories": window.memories.opened.push(scope); return;
         default: return null;
       }
@@ -51,8 +50,6 @@ async function check(page) {
   const view = projectSettings.getByRole("button", { name: "View memories", exact: true });
   const heading = projectSettings.locator(".settings-section").getByRole("heading", { name: "Memories", exact: true });
   const automatic = projectSettings.getByRole("combobox", { name: "Automatic memories" });
-  const on = "Create automatically";
-  const off = "Don’t create automatically";
   const open = () => page.getByRole("menuitem", { name: /Project settings/ }).click();
   await page.locator(".sidebar .row-main").filter({ hasText: "Orbit" }).click({ button: "right" });
   await open();
@@ -87,24 +84,18 @@ async function check(page) {
   const controls = projectSettings.locator(".setting").filter({ hasText: "View memories" });
   assert.equal(await controls.locator("button").count(), 1);
   assert.ok(await controls.getByRole("img", { name: "Syncs across the team" }).isVisible());
-  const creation = projectSettings.locator(".setting", { hasText: "Automatic memories" });
-  assert.ok(await creation.getByRole("img", { name: "Only you" }).isVisible());
-  await checkHelp(creation, "Automatic memories", "Let your model save memories for the team when you finish shared tasks in this project.");
-  console.log("ok the team shares memories and only you control automatic creation");
+  assert.equal(await automatic.count(), 0);
+  assert.equal(await projectSettings.getByRole("switch").count(), 0);
+  console.log("ok team memories are shared and automatic creation has no toggle");
   assert.equal(await controls.locator("input,textarea").count(), 0);
   console.log("ok project folder opens for the selected team and account");
-  await automatic.getByText(off, { exact: true }).waitFor();
-  await automatic.click();
-  assert.equal(await page.locator('[role="option"][data-state="checked"]').innerText(), off);
-  assert.equal(await page.locator('.menu-default, [aria-description="Default"]').count(), 0);
-  await page.getByRole("option", { name: on, exact: true }).click();
-  await page.waitForFunction(() => window.memories.automatic);
   await close.click();
   await projectSettings.waitFor({ state: "detached" });
   await page.locator(".board-more").click();
   await open();
-  await automatic.getByText(on, { exact: true }).waitFor();
-  console.log("ok automatic memories defaults to off and the selection persists across both project menus");
+  await view.waitFor();
+  assert.equal(await automatic.count(), 0);
+  console.log("ok both project menus open the same memory settings");
   for (const colorScheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme });
     await close.hover();
@@ -118,10 +109,6 @@ async function check(page) {
   await projectSettings.waitFor({ state: "detached" });
   await page.locator(".board-more").click();
   await open();
-  await automatic.click();
-  await page.getByRole("option", { name: off, exact: true }).click();
-  await page.waitForFunction(() => window.memories.automatic === false);
-  await automatic.getByText(off, { exact: true }).waitFor();
   await page.evaluate(() => {
     window.memories.cloud.currentTeam = null;
     window.memories.emit("state:changed");

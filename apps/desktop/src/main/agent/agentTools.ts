@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { chatLink } from "../../shared/chatLinks";
+import { inheritedSettings } from "../../shared/chatSettings";
 import type { Message, Thread, Worktree } from "../../shared/types";
 import { interrupt, isBusy, isGoing, replyTo, startsInSpec } from "../ai";
 import { track } from "../analytics";
@@ -60,7 +61,7 @@ export async function branchOf(store: Store, repo: string, task: string, title: 
   return worktree;
 }
 
-/** A task's Swarm Manager's: its agents (each on a branch of its own: a worktree of the task's as it was then, uncommitted changes too), and its reviewers. */
+/** A task's Main agent's: its agents (each on a branch of its own: a worktree of the task's as it was then, uncommitted changes too), and its reviewers. */
 export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
   const { repo, task } = lead;
   return {
@@ -81,7 +82,7 @@ export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
         const worktree = await branchOf(store, repo, task, name);
         const now = Date.now();
         const mode = (await startsInSpec("agent")) ? "spec" : "legacy";
-        const thread: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, ...(on !== undefined && { model: on }), mode, role: "agent", parentId: me.id, owed: true, ...(await origin(lead)), messages: firstMessages(me, prompt, fork, now) };
+        const thread: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, on), mode, role: "agent", parentId: me.id, owed: true, ...(await origin(lead)), messages: firstMessages(me, prompt, fork, now) };
         await store.saveThread(thread);
         track("branch_started");
         emit("state:changed");
@@ -118,7 +119,7 @@ export function backgroundTools(ctx: ToolContext, store: Store) {
         const made = input.worktree === "new" && ctx.cwd ? await backgroundWorktree(id, ctx.cwd, name) : null;
         const now = Date.now();
         const place = made ? { worktreePath: made.path, worktreeLabel: made.label } : { worktreePath: ctx.cwd, worktreeLabel: ctx.worktreeLabel };
-        const thread: Thread = { id, projectId: me.projectId, ...place, title: name, createdAt: now, updatedAt: now, ...(model !== undefined && { model }), mode: "legacy", role: "background", parentId: me.id, owed: true, ...(await origin(me)), startCall: toolCallId, ...(input.read_only && { readOnly: true as const }), ...(input.wait && { waited: true as const }), messages: firstMessages(me, input.prompt, input.fork, now) };
+        const thread: Thread = { id, projectId: me.projectId, ...place, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, model), mode: "legacy", role: "background", parentId: me.id, owed: true, ...(await origin(me)), startCall: toolCallId, ...(input.read_only && { readOnly: true as const }), ...(input.wait && { waited: true as const }), messages: firstMessages(me, input.prompt, input.fork, now) };
         await store.saveThread(thread);
         noteBackgroundChat(id, me.id);
         emit("state:changed");
@@ -227,7 +228,7 @@ export function childTools(ctx: ToolContext, store: Store) {
   };
 }
 
-/** The project's PR reviewer bots, run by this task's Swarm Manager. */
+/** The project's PR reviewer bots, run by this task's Main agent. */
 function reviewerTools(ctx: ToolContext, lead: TaskLead) {
   return {
     list_reviewers: tool({

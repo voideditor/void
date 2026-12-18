@@ -1,7 +1,7 @@
 // Interrupt review bots at Cancel (docs/design.md, Review bots; main/prReviews.ts), as the app starts: only a branch's newest
-// commit is asked (its Swarm Manager's run_reviewers), and reviewed; those under it, never asked, have no run. Once its branch
+// commit is asked (its Main agent's run_reviewers), and reviewed; those under it, never asked, have no run. Once its branch
 // gets a newer commit (one on top of its own, or its own amended), a review of it going is stopped and canceled, its worktree
-// removed, what it read kept, and each reviewer's that hadn't begun is canceled, never started (no chat), the Swarm Manager
+// removed, what it read kept, and each reviewer's that hadn't begun is canceled, never started (no chat), the Main agent
 // told so (its reviewers' report: each canceled, a newer commit came); the newer one's reviewed instead. Its task's
 // Background tab lists every canceled run (a slashed magnifier) under Past, and opened, why. Settings › Toggles' dropdown
 // (its help icon's tooltip saying what it does) sets it to Don’t cancel: then every commit's asked, those under the newest too.
@@ -74,7 +74,7 @@ else {
   { mode: 0o755 },
 );
 // Data used before (site, made elsewhere), so the app opens on itself; site wasn't made here, so it has no reviewers.
-// Its pull requests made (its settings' AI GitHub instructions: the fake gh can't say the account has any), so its tasks' lines count from its base branch.
+// Its pull requests made (its settings' GitHub instructions: the fake gh can't say the account has any), so its tasks' lines count from its base branch.
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-site", name: "site", path: SITE, gitPermissions: { prs: true } }]));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 const readJson = (file, empty) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : empty);
@@ -123,11 +123,11 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
     const now = await looks();
     await until(async () => (await looks()) >= now + 2, 20000);
   };
-  /** The task's own chat, its Swarm Manager's: its ID, once it's there. */
+  /** The task's own chat, its Main agent's: its ID, once it's there. */
   const managerOf = () => until(async () => (await state()).threads.find((t) => t.worktreePath === TASK && !t.role && !t.reviewRun)?.id, 10000);
   /** Its reports of its reviewers' verdicts so far: a run_reviewers ask's, once they're all in (or canceled). */
-  const reportsOf = (id) => (thread(id)?.messages ?? []).filter((m) => m.role === "user" && m.text.startsWith("[agent report] Reviewers finished")).map((m) => m.text);
-  // Its project's reviewers review nothing unasked: a task's Swarm Manager asks them (run_reviewers), here the mock's own call.
+  const reportsOf = (id) => (thread(id)?.messages ?? []).filter((m) => m.role === "user" && m.text.startsWith("[agent report] Review bots finished")).map((m) => m.text);
+  // Its project's reviewers review nothing unasked: a task's Main agent asks them (run_reviewers), here the mock's own call.
   let asked = 0;
   const askReviews = async () => {
     const id = await managerOf();
@@ -252,11 +252,11 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   }, 20000);
   const took = Date.now() - madeAt;
   check(!!canceled && took < 15000, "a newer commit on its branch: the reviews going of the one under it stop, canceled (not left the minute the review takes)", { took, runs: runsOf(draft).map((r) => [r.reviewer, r.review]) });
-  // Its Swarm Manager told, once they're all in (the third's never begun): each canceled, a newer commit came.
+  // Its Main agent told, once they're all in (the third's never begun): each canceled, a newer commit came.
   const draftReport = reportsOf(await managerOf())[2];
   check(
-    draftReport === ["[agent report] Reviewers finished", "", ...["Code quality", "UI quality", "Flash"].map((name) => `- ${name} was canceled: a newer commit came`)].join("\n"),
-    "and its Swarm Manager's told, together: each of its reviewers canceled, a newer commit came",
+    draftReport === ["[agent report] Review bots finished", "", ...["Code quality", "UI quality", "Flash"].map((name) => `- ${name} was canceled: a newer commit came`)].join("\n"),
+    "and its Main agent's told, together: each of its reviewers canceled, a newer commit came",
     draftReport,
   );
   const removed = await until(() => whereDrafts.every(({ where, branch }) => !fs.existsSync(where) && !git(REPO, "worktree", "list", "--porcelain").includes(where) && git(REPO, "branch", "--list", branch) === ""), 15000);
@@ -304,38 +304,45 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   if ((await page.locator(".side-body").count()) === 0) await page.locator('button[aria-label="Side panel"]').first().click();
   await page.locator('.side-tabs[data-place="top"] button[aria-label="New tab"]').click();
   await page.locator('.side-body[data-place="top"] .side-new-option', { hasText: "Background" }).click();
-  const past = page.locator('.side-body .running-part[data-part="Past"] > .running-fold');
+  const past = page.locator('.side-body .running-part[data-part="Bots"] > .kanban-heading');
   await past.waitFor({ timeout: 5000 });
   if ((await past.getAttribute("aria-expanded")) === "false") await past.click();
-  const pastCards = '.side-body .running-part[data-part="Past"] .running-card';
-  // The final verdict reaches disk before the corresponding Running row moves into Past.
-  await page.waitForFunction(({ selector, count }) => document.querySelectorAll(selector).length === count, { selector: pastCards, count: runs().length }, { timeout: 10000 });
+  const pastCards = '.side-body .running-part[data-part="Bots"] .running-row';
+  // The final verdict reaches disk before its row's icon stops turning.
+  await page.waitForFunction(({ selector, count }) => document.querySelectorAll(selector).length === count && ![...document.querySelectorAll(selector)].some((row) => row.querySelector('.reviewer-icon[data-verdict="running"]')), { selector: pastCards, count: runs().length }, { timeout: 10000 });
   const listed = await page.locator(pastCards).evaluateAll((all) =>
     all.map((c) => ({ verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, said: c.querySelector(".reviewer-icon")?.getAttribute("aria-label"), commit: c.querySelector(".list-detail")?.textContent })),
   );
   const cut = listed.filter((r) => r.verdict === "canceled");
   check(
-    listed.length === runs().length && cut.length === 6 && cut.every((r) => r.said === "Canceled" && /Draft the notes|Polish the notes$/.test(r.commit ?? "")),
+    listed.length === runs().length && cut.length === 6 && cut.every((r) => r.said === "Canceled" && runs().some((run) => run.review.state === "canceled" && `Commit: ${run.commit.sha.slice(0, 7)}` === r.commit)),
     "its Background tab, under Past: every run, the six canceled ones' verdict a slashed magnifier, “Canceled”",
     listed,
   );
   await shot("running-reviews");
   /** A canceled run's card: of the commit `subject`, by the reviewer `name`. */
+  // Its commit by its short id (a row shows no subject: the user's call, Dec 17), looked up by the commit's subject.
+  const shortOf = (subject) => runs().find((r) => r.commit.subject === subject)?.commit.sha.slice(0, 7) ?? subject;
   const canceledCard = (subject, name) =>
-    page.locator(pastCards, { has: page.locator('.reviewer-icon[data-verdict="canceled"]') }).filter({ hasText: subject }).filter({ has: page.locator(`.label:text-is("${name}")`) }).first();
+    page.locator(pastCards, { has: page.locator('.reviewer-icon[data-verdict="canceled"]') }).filter({ hasText: shortOf(subject) }).filter({ has: page.locator(`.label:text-is("Bot: ${name}")`) }).first();
   // One stopped as it went (one of the first two at the polish), with its chat.
   await canceledCard("Polish the notes", (polishing || [])[0]?.reviewer ?? "").click();
   // Its page in the tab's place (A run), as pr-reviews.js opens one.
   await page.locator(".side-body .running-item .run-view .message").first().waitFor({ timeout: 5000 });
   const opened = await page.evaluate(() => ({
     found: document.querySelector(".side-body .run-view .review-found .block-head")?.textContent ?? null,
-    verdict: document.querySelector(".side-body .run-view .review-found")?.getAttribute("data-verdict") ?? null,
+    head: !!document.querySelector(".side-body .run-view .run-head"),
+    verdict: (() => {
+      const v = document.querySelector(".side-body .run-view .review-verdict");
+      const after = v && [...document.querySelectorAll(".side-body .run-view :is(.message, .reply)")].every((m) => m.compareDocumentPosition(v) & Node.DOCUMENT_POSITION_FOLLOWING);
+      return v && { outcome: v.querySelector(".review-verdict-outcome")?.textContent ?? null, said: v.querySelector(".review-verdict-said")?.textContent ?? null, label: v.querySelector(".review-verdict-label")?.textContent ?? null, after, text: v.textContent };
+    })(),
     given: document.querySelector(".side-body .run-view .message")?.textContent ?? "",
     composer: document.querySelectorAll(".side-body .run-view .thread-composer").length,
   }));
   check(
-    opened.found === "Canceled due to a newer commit" && opened.verdict === "canceled" && opened.given.includes("Polish the notes") && opened.given.includes("notes.md") && opened.composer === 0,
-    "a canceled run opened, in the Background tab: “Canceled due to a newer commit”, then its chat, only to read",
+    !opened.head && opened.verdict?.outcome === "Canceled" && opened.verdict.said === "Canceled due to a newer commit" && opened.verdict.after && opened.given.includes("Polish the notes") && opened.given.includes("notes.md") && opened.composer === 0,
+    "a canceled run opened, in the Background tab: its chat from its first message (no line over it), then at its end its Verdict: Canceled, why; only to read",
     { ...opened, given: opened.given.slice(0, 160) },
   );
   await shot("canceled-run");
@@ -344,16 +351,17 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await shot("canceled-run-dark");
   // One canceled before it began (the draft's third reviewer's): back to the list, and opened; looked at once its chat's read
   // (nothing loading).
-  await page.locator('.side-body .running-item button[aria-label="Back to Background"]').click();
+  await page.locator('.side-body .running-item .sub-bar > .crumb').click();
   await canceledCard("Draft the notes", third?.reviewer ?? "").click();
-  await page.locator(".side-body .run-view .review-found").waitFor({ timeout: 5000 });
+  await page.locator(".side-body .running-item .run-view").waitFor({ timeout: 5000 });
   await page.locator(".side-body .run-view .page-loading").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   const never = await page.evaluate(() => ({
-    found: document.querySelector(".side-body .run-view .review-found .block-head")?.textContent ?? null,
+    head: !!document.querySelector(".side-body .run-view .run-head"),
+    outcome: document.querySelector(".side-body .run-view .review-verdict .review-verdict-outcome")?.textContent ?? null,
     messages: document.querySelectorAll(".side-body .run-view .message").length,
     loading: document.querySelectorAll(".side-body .run-view .page-loading").length,
   }));
-  check(never.found === "Canceled due to a newer commit" && never.messages === 0 && never.loading === 0, "one canceled before it began, opened: why, and no chat (nothing left loading)", never);
+  check(!never.head && never.outcome === "Canceled" && never.messages === 0 && never.loading === 0, "one canceled before it began, opened: no chat (nothing left loading), its Verdict alone: Canceled", never);
   await shot("passed-over-run");
 
   // Interrupt PR reviewers is at Cancel. A snapshot has no moving branch and must not be mistaken for a stale

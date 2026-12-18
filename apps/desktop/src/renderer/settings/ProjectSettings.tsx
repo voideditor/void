@@ -5,7 +5,6 @@ import { useState, type DragEvent, type ReactNode } from "react";
 import type { MemoryScope, Project } from "../../shared/types";
 import { api, pathOf } from "../api";
 import { NameInput } from "../NameInput";
-import { Picker } from "../Picker";
 import { Tip } from "../Tip";
 import { showError, useErrorPopup } from "../ui/ErrorPopups";
 import { folderName } from "../target";
@@ -182,38 +181,12 @@ export function ProjectGeneralSettings({ project, onRename, onSetFolder }: Proje
 
 /** A team's project, even before it's set up here. Only this account's completed shared tasks can contribute. */
 export function MemorySetting({ scope }: { scope: MemoryScope }) {
-  const client = useQueryClient();
-  const queryKey = ["automatic-memories", scope];
-  const enabled = useQuery({ queryKey, queryFn: () => api.automaticMemoriesEnabled(scope), staleTime: 0, refetchOnWindowFocus: true });
-  const change = useMutation({
-    mutationFn: (next: boolean) => api.setAutomaticMemories(scope, next),
-    onSuccess: (_, next) => client.setQueryData(queryKey, next),
-  });
   const view = useMutation({ mutationFn: () => api.viewMemories(scope) });
-  useErrorPopup(enabled.error, "Couldn’t load the memory setting", () => void enabled.refetch());
-  useErrorPopup(change.error, "Couldn’t change the memory setting");
   useErrorPopup(view.error, "Couldn’t open the memories folder");
-  const automatic = change.isPending ? change.variables : enabled.data;
   return (
-    <>
-      <div className="setting setting-choice">
-        <button type="button" className="button" disabled={view.isPending} onClick={() => view.mutate()}>View memories</button>
-        <SettingScope scope="shared" />
-      </div>
-      <Setting
-        scope="local"
-        label="Automatic memories"
-        tip="Let your model save memories for the team when you finish shared tasks in this project."
-      >
-        <Picker
-          label="Automatic memories"
-          align="end"
-          value={automatic === undefined ? "" : String(automatic)}
-          options={[{ label: "Create automatically", value: "true" }, { label: "Don’t create automatically", value: "false" }]}
-          disabled={!enabled.isSuccess || change.isPending}
-          onChange={(next) => change.mutate(next === "true")}
-        />
-      </Setting>
-    </>
+    <div className="setting setting-choice">
+      <button type="button" className="button" disabled={view.isPending} onClick={() => view.mutate()}>View memories</button>
+      <SettingScope scope="shared" />
+    </div>
   );
 }

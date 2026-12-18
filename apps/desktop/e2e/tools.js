@@ -232,32 +232,41 @@ const mutedNow = (page) => page.evaluate(() => {
     return was;
   }
   const inRepo = (file) => fs.existsSync(path.join(REPO, file));
+  // The chat's own Permissions (its picker under the reply box: docs/design.md, A chat's settings), changed as its reply runs.
+  const permissions = page.getByRole("combobox", { name: "Permissions" });
+  async function pickAccess(want) {
+    await permissions.click();
+    await page.getByRole("option", { name: want, exact: true }).click();
+    await until(async () => (await permissions.textContent()) === want, "the picker");
+  }
   let wasAsking;
   await ask([tool("bash", { command: "echo 1 > mid-1.txt" }), tool("str_replace_based_edit_tool", { command: "create", path: "mid-2.txt", file_text: "2" })].join("\n"), {
     during: async () => {
       await page.locator('.asks button:text-is("Allow")').waitFor({ timeout: 15000 });
-      wasAsking = await setAsking(false);
+      wasAsking = (await permissions.textContent()) === "Ask";
+      await pickAccess("Full access");
     },
   });
-  check(wasAsking, "Settings asks first by default");
+  check(wasAsking, "a chat asks first by default");
   check(inRepo("mid-1.txt") && inRepo("mid-2.txt") && (await page.locator(".asks").count()) === 0, "turning asking off mid-reply runs the call that was waiting, and the reply's later calls");
-  check(JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings.json"), "utf8")).autoApprove === true, "and is saved");
+  const own = () => threads().find((t) => t.id === threadId)?.autoApprove;
+  const latest = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings.json"), "utf8")).autoApprove;
+  check(own() === true && latest() === true, "and is saved: the chat's own, and the latest new tasks start with", { own: own(), latest: latest() });
   let askedAgain = false;
   await ask([tool("bash", { command: "sleep 3" }), tool("bash", { command: "echo 3 > mid-3.txt" })].join("\n"), {
     during: async () => {
       await page.locator(".tool-call .spin").waitFor({ timeout: 15000 }); // the sleep, running
-      // This time from the picker under the reply box.
-      const permissions = page.getByRole("combobox", { name: "Permissions" });
-      check((await permissions.textContent()) === "Full access", "the picker under the reply box shows it too");
-      await permissions.click();
-      await page.getByRole("option", { name: "Ask" }).click();
+      await pickAccess("Ask");
       await page.locator('.asks button:text-is("Allow")').waitFor({ timeout: 15000 });
       askedAgain = !inRepo("mid-3.txt");
       await page.locator('.asks button:text-is("Deny")').click();
     },
   });
-  check(askedAgain && !inRepo("mid-3.txt"), "turning asking on mid-reply, there, makes the reply's next call ask");
-  check((await setAsking(false)) === true, "and Settings shows the change");
+  check(askedAgain && !inRepo("mid-3.txt"), "turning asking on mid-reply makes the reply's next call ask");
+  // Settings › Toggles › Permissions: the latest new tasks start with (the chat's pick made it Ask); changed there, no chat's own.
+  check((await setAsking(false)) === true, "Settings shows the chat's pick, the latest new tasks start with");
+  check((await permissions.textContent()) === "Ask" && own() === false, "and Full access picked there leaves the chat's own as it was", { shown: await permissions.textContent(), own: own() });
+  await pickAccess("Full access");
 
   // ---- files and search, without asking now
   await ask(tool("str_replace_based_edit_tool", { command: "str_replace", path: "src/app.txt", old_str: "version = 1", new_str: "version = 2" }));

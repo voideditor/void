@@ -206,7 +206,7 @@ function StepView({ step, connecting: { go, relink, keep } }: { step: Step; conn
       );
     case "accounts":
       return (
-        <Words words={`Your pull requests open as @${step.cli}, but Void has @${step.linked}, so reviewers won’t see them.`}>
+        <Words words={`Your pull requests open as @${step.cli}, but Void has @${step.linked}, so review bots won’t see them.`}>
           <button type="button" className="button" onClick={keep}>Keep @{step.linked}</button>
           <button type="button" className="button primary" onClick={relink}>Use @{step.cli}</button>
         </Words>

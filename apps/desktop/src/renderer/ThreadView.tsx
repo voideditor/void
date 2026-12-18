@@ -5,6 +5,7 @@ import { memo, startTransition, useEffect, useMemo, useState, type ReactNode } f
 import { compactionShown } from "../shared/compacting";
 import { callText, userCall } from "../shared/spec";
 import { logOf, specOf, toldText } from "../shared/specState";
+import type { SettingsChange } from "../shared/chatSettings";
 import type { ChatMode, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { AgentReport, Compacted, TerminalRan } from "./AppLines";
@@ -14,13 +15,12 @@ import { useDraft } from "./chatDraft";
 import { useChatScroll } from "./chatScroll";
 import { useChatEditing } from "./chatEditing";
 import { FileCards } from "./FileCards";
+import { ChatPickers } from "./ChatPickers";
 import { Composer } from "./Composer";
 import { ModeSwitch } from "./ModeSwitch";
 import { GitHubWanted, TRY_AGAIN } from "./GitHubWanted";
 import { FileLinks } from "./fileLinks";
 import { ChatOf, Markdown } from "./Markdown";
-import { ModelPicker } from "./ModelPicker";
-import { PermissionPicker } from "./PermissionPicker";
 import { useStableCallbacks } from "./queries";
 import { RanOut, useResume } from "./Resume";
 import { RightClickMenus } from "./RightClickMenu";
@@ -46,7 +46,8 @@ interface ThreadViewProps {
   /** A reply's command run in the terminal: what it printed goes to `chat` as it ends. */
   onRun: ((command: string, chat?: string) => void) | undefined;
   onOpenFile: (file: string, line: number | null) => void;
-  onModelChange: (model: string) => void;
+  /** Its own settings changed by its pickers (ChatPickers). */
+  onSettingsChange: (change: SettingsChange) => void;
   onOpenSettings: () => void;
   /** What it has running beside its replies (docs/design.md, Running): its background agents and commands. */
   work: WorkItem[];
@@ -76,7 +77,7 @@ function Suggestion({ resume }: { resume: ReactNode }) {
   ) : null;
 }
 
-export function ThreadView({ thread: saved, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, work, onOpenWork, onOpenRunning, since, going, working, autoFocus = true, onModeChange, restore }: ThreadViewProps) {
+export function ThreadView({ thread: saved, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onSettingsChange, onOpenSettings, work, onOpenWork, onOpenRunning, since, going, working, autoFocus = true, onModeChange, restore }: ThreadViewProps) {
   const spec = mode === "spec";
   // Once shown, the chat and its spec each stay drawn, hidden under the other: back on one, it shows at once, as it was.
   const [drawn, setDrawn] = useState<ReadonlySet<ChatMode>>(() => new Set([mode]));
@@ -144,7 +145,7 @@ export function ThreadView({ thread: saved, mode, requests, onSend, onSendSpec, 
                 onStop={active ? () => void (status === "ready" || status === "error" ? api.stopReply(thread.id) : stop()) : undefined}
                 autoFocus={autoFocus}
                 onSubmit={submit}
-                trailing={<><ModelPicker value={thread.model ?? ""} onChange={onModelChange} onOpenSettings={onOpenSettings} /><PermissionPicker /></>}
+                trailing={<ChatPickers thread={thread} onChange={onSettingsChange} onOpenSettings={onOpenSettings} />}
               >
                 <ModeSwitch spec={spec} onChange={onModeChange} />
               </Composer>

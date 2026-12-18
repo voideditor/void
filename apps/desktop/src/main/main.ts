@@ -134,7 +134,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     void agentTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
   });
   startPrReviews();
-  // A project reviewer's verdict: the reviews a Swarm Manager asked may all be in.
+  // A project reviewer's verdict: the reviews a Main agent asked may all be in.
   onVerdict(() => void lookAtReviewAsks());
   watchAsks();
   void sendLeftOver().catch((err: unknown) => console.error("Couldn't send what waited to be steered in:", err));
@@ -229,7 +229,7 @@ function createWindow(): BrowserWindow {
     // A click while another app's in front acts at once, rather than only bringing the window forward.
     acceptFirstMouse: true,
     backgroundColor: windowBackground(),
-    ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 16, y: 13 } } : {}),
+    ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 16, y: 14 } } : {}),
     webPreferences: { preload: path.join(__dirname, "..", "preload", "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: !hidden },
   });
   win.webContents.setWindowOpenHandler(({ url }) => {

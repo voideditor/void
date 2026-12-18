@@ -2,12 +2,11 @@ import type { FileUIPart } from "ai";
 import clsx from "clsx";
 import { CircleArrowUp, LoaderCircle, Square } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
-import { platform } from "./api";
 import { FileCards, useFileTarget } from "./FileCards";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Keys } from "./ui/Keys";
 
-/** A placeholder's keys (the task box's ↩ and ⌘↩). */
+/** A placeholder's keys. */
 const KEYS = /([⌘⇧⌥↩]+)/;
 /** Its own unseen, where Hint draws it. */
 const hinted = (placeholder: string) => (KEYS.test(placeholder) ? "hinted" : undefined);
@@ -31,8 +30,6 @@ interface ComposerProps {
   onTextChange: (text: string) => void;
   /** The caller clears the draft on submit and restores it if saving fails. */
   onSubmit: (text: string) => Promise<void>;
-  /** ⌘Enter (Ctrl+Enter off a Mac): the task box's adds the task to its Backlog. */
-  onSubmitAlt?: ((text: string) => Promise<void>) | undefined;
   /** Sends what's typed as soon as it's drawn. */
   autoSubmit?: boolean | undefined;
   /** Takes the focus as it's drawn (unless told not to). */
@@ -61,7 +58,7 @@ interface ComposerProps {
 }
 
 export function Composer(composer: ComposerProps) {
-  const { placeholder, text, onTextChange, onSubmit, onSubmitAlt = onSubmit, autoSubmit = false, autoFocus = true, busy, onStop, error, onClearError, files = [] } = composer;
+  const { placeholder, text, onTextChange, onSubmit, autoSubmit = false, autoFocus = true, busy, onStop, error, onClearError, files = [] } = composer;
   const { onRemoveFile, onAttach, onError, head, props, beside, children, trailing } = composer;
   useErrorPopup(error, "Couldn’t send");
   const input = useRef<HTMLTextAreaElement>(null);
@@ -69,8 +66,8 @@ export function Composer(composer: ComposerProps) {
   const dropping = useFileTarget(box, false, onAttach, onError);
   const filled = text.trim().length > 0 || files.length > 0;
   const ready = filled && !busy && !composer.saving;
-  const submit = async (send = onSubmit) => {
-    if (ready) await send(text.trim()).catch(() => {});
+  const submit = async () => {
+    if (ready) await onSubmit(text.trim()).catch(() => {});
   };
   // Once: the ref stops StrictMode's second run sending it again.
   const autoSubmitted = useRef(false);
@@ -113,13 +110,12 @@ export function Composer(composer: ComposerProps) {
             onClearError();
           }}
           onKeyDown={(e) => {
-            const command = platform === "darwin" ? e.metaKey : e.ctrlKey;
             if (e.key === "Escape" && onStop) {
               e.preventDefault();
               onStop();
             } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              void submit(command ? onSubmitAlt : onSubmit);
+              void submit();
             }
           }}
         />

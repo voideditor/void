@@ -336,7 +336,7 @@ const threads = () =>
   check(!!plain?.worktreePath && fs.existsSync(plain.worktreePath), "its worktree a folder on disk, as any repository's task's: its files and terminal there", plain?.worktreePath);
   check(same(await projectNames(), ["demo", "Research", "No project", "My Notes"]), "No project among the projects, in their order", await projectNames());
   const loosePage = await shown();
-  check(same(loosePage, { title: "hello plain", tab: "Swarm Manager", back: "No project" }), "its chat: its title starts with No project, the way back to it", loosePage);
+  check(same(loosePage, { title: "hello plain", tab: "Main agent", back: "No project" }), "its chat: its title starts with No project, the way back to it", loosePage);
   await page.locator(".page-title .crumb").click();
   await kanbanOf("No project");
   check(same((await kanbanTasks()).sort(), ["hello plain", OLD].sort()) && (await selected("No project")), "Back: No project's board, each of its tasks there", await kanbanTasks());
@@ -387,7 +387,7 @@ const threads = () =>
   await titled("plan the launch");
   const plannedPage = await shown();
   check(
-    same(plannedPage, { title: "plan the launch", tab: "Swarm Manager", back: "Research" }) && same(await page.locator(".tree .row.selected .label").allTextContents(), ["plan the launch"]),
+    same(plannedPage, { title: "plan the launch", tab: "Main agent", back: "Research" }) && same(await page.locator(".tree .row.selected .label").allTextContents(), ["plan the launch"]),
     "its task's row opens it, its project in its title (its project opened out in the sidebar, its row there picked out)",
     plannedPage,
   );
@@ -420,16 +420,16 @@ const threads = () =>
   const push = projectPage.locator('button.pill[aria-label="Push"]');
   const commits = projectPage.locator('button.pill[aria-label="Commits"]');
   await push.click();
-  await page.getByRole("option", { name: "Without asking", exact: true }).click();
+  await page.getByRole("option", { name: "Push without asking", exact: true }).click();
   await remove.click();
   await add.waitFor();
-  check((await push.textContent()) === "Without asking" && launch().gitPermissions?.push === "allow", "unlinking keeps the project's GitHub instructions visible and saved");
+  check((await push.textContent()) === "Push without asking" && launch().gitPermissions?.push === "allow", "unlinking keeps the project's GitHub instructions visible and saved");
   const mergeInto = projectPage.locator(".setting", { has: page.locator('.setting-label:text-is("Merge into")') });
   check((await mergeInto.textContent()).includes("Repository default") && !(await mergeInto.locator("button").count()), "without a checkout the merge target stays visible without a branch picker");
   await commits.click();
   await page.getByRole("option", { name: "Don’t commit", exact: true }).click();
   await projectPage.locator('button.pill[aria-label="Push"]:disabled').waitFor({ timeout: 3000 });
-  check((await push.textContent()) === "Without asking" && (await mergeInto.isVisible()) && (await mergeInto.textContent()).includes("Repository default"),
+  check((await push.textContent()) === "Push without asking" && (await mergeInto.isVisible()) && (await mergeInto.textContent()).includes("Repository default"),
     "turning commits off with no folder keeps the disabled Push choice and the merge target visible");
   await pickFolder(MAIN);
   await add.click();

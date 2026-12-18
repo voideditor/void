@@ -15,11 +15,10 @@
 .option:hover,
 .pill:is(:hover, [data-state="open"]):not(:disabled),
 .bar:is(.page-title, .sub-bar) > .crumb:hover,
-.running-fold:hover,
 .facepile:is(:hover, [data-state="open"]),
 .tab:hover,
-.list-item:not(.task-row, .bot-row):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
-.list-item:is(.task-row, .bot-row):is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
+.list-item:not(.task-row, .bot-row, .running-row):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
+.list-item:is(.task-row, .bot-row, .running-row):is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .menu-item[data-state="open"]:not([data-highlighted]),
 .menu-item[data-highlighted],
 .command [cmdk-item][data-selected="true"],
@@ -57,6 +56,7 @@
 .icon-button:is(.on, [aria-expanded="true"]),
 .tab:is([data-state="active"], [aria-selected="true"], .selected),
 .list-item.task-row[data-selected]::before,
+.list-item.running-row.selected::before,
 .list-item:is(.selected, [aria-selected="true"], [data-state="active"]),
 .menu-item:is([data-checked], [data-state="checked"]),
 .sidebar-head:has(.sidebar-head-label[aria-pressed="true"])::before,
@@ -79,6 +79,7 @@
 
 /* Words with no room for all of them: on one line, cut short with an ellipsis. */
 .label,
+.task-place,
 .pill-label,
 .bar:is(.page-title, .sub-bar) > .crumb-sep + .bar-title,
 .list-detail,
@@ -258,6 +259,7 @@
 .setting input::placeholder,
 .secret-input::placeholder,
 .pr-comment-editor textarea::placeholder,
+.bot-instructions-box::placeholder,
 .pr-choose-input::placeholder {
   color: var(--faint);
 }
@@ -498,13 +500,26 @@
   font-weight: var(--weight-medium);
 }
 
-/* A page's own bar (a task's, a chat's): taller than a pane's. */
-.bar.page-title {
-  height: calc(var(--title-bar) + 1px);
-  padding-left: 16px;
+/* A page's breadcrumbs (its crumbs, its title, a board's name; a pane's page's): the body's words, no bolder nor bigger
+   (the user's call, Dec 17: "just be the default text size"). */
+.bar:is(.page-title, .sub-bar) > .bar-title {
+  font-weight: normal;
 }
 
-/* Back, at the very left of a pane's page's own bar (one of Running's, .sub-bar): 2 in from it. A page's main bar has none. */
+/*
+ * A page's own bar (a task's, a chat's, a board's): taller than a pane's, 6 in at its left as at its right (the user's
+ * calls, Dec 17: no more room at one side than the other, the lesser of the two). A pixel taller than its 40, that pixel at
+ * its top: macOS draws the window's edge over the bar's top, a line about a pixel thick, so centered on the bar what's in it
+ * looked high (the user's closeup, Dec 17: 23 over the crumb's box, 27 under it, at four times); its room starting under
+ * that edge, what's in it shows as far from it as from its own line, every box on a whole pixel (a menu from its ⋯ too).
+ * The window's buttons a pixel down with it (main.ts), level with its name.
+ */
+.bar.page-title {
+  height: calc(var(--title-bar) + 2px);
+  padding: 1px 6px 0;
+}
+
+/* Back, at the very left of a pane's page's own bar (one of Background's, .sub-bar): 2 in from it. A page's title bar has its Back's arrow in its first crumb. */
 .bar-back {
   margin-left: -6px;
 }
@@ -515,6 +530,27 @@
  */
 .bar.sub-bar > .bar-back + .crumb {
   margin-left: 0;
+}
+
+/*
+ * A title bar's leading mark, one slot on every page so its name never moves between them (the user's call, Dec 17): a
+ * board's icon (.title-mark, Kanban's BoardTitle), or on a page under it Back's arrow, in its first crumb (.crumb-arrow),
+ * 16 wide where its words would start, its words 6 after it; --muted, a pixel up as the words are.
+ */
+.bar.page-title > .title-mark {
+  position: relative;
+  top: -1px;
+  flex: none;
+  /* 4 in, as words there would be; its name 6 after it, as the crumb's after its arrow (the bar's 4 gap, then its own 4 in). */
+  margin: 0 -2px 0 4px;
+  color: var(--muted);
+}
+
+.crumb-arrow,
+.crumb-icon {
+  flex: none;
+  margin-right: 6px;
+  color: var(--muted);
 }
 
 /*
@@ -531,25 +567,64 @@
   -webkit-app-region: no-drag;
 }
 
-/*
- * A page's project before its title (void › Fix the login), as Linear has it: its name just as its board's title bar
- * has it, in the same place, the same size and color; pointed at, a rounded --hover behind it, as it goes back to its
- * board. Then a chevron (16, --faint), as far from each.
- */
+/* Linked names in page and pane headers. */
 .bar:is(.page-title, .sub-bar) > .crumb {
   position: relative;
   top: -1px;
+  display: flex;
   flex: none;
+  align-items: center;
   margin-left: -2px;
   padding: 3px 6px;
   border-radius: var(--radius-sm);
-  font-weight: var(--weight-medium);
   cursor: pointer;
+}
+
+/*
+ * The title bar's crumbs (Back's arrow and its project's name, a page's way back): pointed at, a box round its words, 30
+ * tall and 7 beside them, as much room over and under its arrow and words as before its arrow, about 10 (the user's calls,
+ * Dec 17: generous, then tighter, then "same space top bottom left"); the room to point at a little more all round (a clear
+ * border, 1 over and under, 2 beside: the background inside it only), in the bar's middle; its words where they'd be with
+ * none. The chevron has 6px of space on each side, measured from the visible hover fill.
+ */
+.bar.page-title > .crumb {
+  top: 0;
+  height: var(--control-lg);
+  margin-right: -3px;
+  margin-left: -5px;
+  padding: 0 7px;
+  border: 2px solid transparent;
+  border-width: 1px 2px;
+  border-radius: calc(var(--radius-sm) + 2px);
+  background-clip: padding-box;
+}
+
+/* Pointed at, its --hover inside that clear border too (the shared rule's `background` would spread it under the border). */
+.bar.page-title > .crumb:hover {
+  background-clip: padding-box;
+}
+
+/*
+ * A page's title bar: its words on its middle, the room over them as much as the room under them to its line, not a pixel
+ * up as words beside icons elsewhere are (the user's call, Dec 17: "that whole row has a few pixels of space below it"):
+ * its crumbs', its title's, its mark's and its facts' alike, a board's as a task's, so nothing moves between them.
+ */
+.bar.page-title > :is(.bar-title, .title-mark, .board-title),
+.bar.page-title .pill .pill-label {
+  top: 0;
 }
 
 .crumb-sep {
   margin: 0 2px 0 -4px;
   color: var(--faint);
+}
+
+.bar.page-title > .crumb + .crumb-sep {
+  margin-left: 3px;
+}
+
+.bar.page-title > .crumb-sep + .crumb {
+  margin-left: -2px;
 }
 
 /*
@@ -592,20 +667,16 @@
 }
 
 /*
- * A task on its project's board: a row 36 tall (its background 34), as wide as its group's heading; every row the same
- * columns (a bot's too, empty where it has nothing), each cell in its own, on the one line. Its state (32): a box as wide as
- * a row button under its heading's icon (its center 35 in: the heading's inset, caret and gap, then half the icon), its dot
- * in it. Its title where its heading's name is (--title-in), taking the
- * room, and the room of every cell after it with nothing in it, up to the first with something (only what shows cuts it
- * short). Then, as far right as the rest lets them: its history (24, a row button: its newest's icon alone), its
- * lines (56, +N −M at its right end), its priority (24), who sees it (14: the team, or just them), who made it (20, their
- * face), and when it last changed (32), 12 in from the row's end; pointed at, its ⋯ over that (its menu from its right edge).
+ * The board's task and bot rows share a grid. History, priority, creator and time
+ * each keep a button's width, even when empty. The time ends 12px from the right.
  */
 .list-item:is(.task-row, .bot-row) {
   --row-bg: 34px;
   display: grid;
-  grid-template-columns: [state] calc(var(--title-in, 50px) - var(--inset-row) - 10px) [title] minmax(0, 1fr) [prs] var(--control-sm) [lines] 56px [priority] 24px [share] 14px [person] 20px [time] 32px [end];
-  gap: 10px;
+  grid-template-columns:
+    [state] calc(var(--title-in, 52px) - var(--inset-row) - 8px) [title] minmax(0, 1fr)
+    [history] var(--control-sm) [priority] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm);
+  gap: 8px;
   height: auto;
   min-height: 36px;
   padding: 0 calc(var(--inset-row) + 4px) 0 var(--inset-row);
@@ -618,88 +689,43 @@
 
 .task-state {
   grid-column: state;
+  display: grid;
+  place-items: center;
+  justify-self: end;
+  width: 14px;
+  height: var(--control-sm);
 }
 
-.task-title {
-  grid-column: title / prs;
-}
-
-.task-prs {
-  grid-column: prs;
-}
-
-.task-lines {
-  grid-column: lines;
+.task-history {
+  grid-column: history;
 }
 
 .task-priority {
   grid-column: priority;
 }
 
-.task-share {
-  grid-column: share;
-}
-
 .task-person {
   grid-column: person;
 }
 
-.task-time {
+.task-time,
+.task-more {
   grid-column: time;
-}
-
-.list-item:is(.task-row, .bot-row):where(:has(> .task-prs:empty)) > .task-title {
-  grid-column: title / lines;
-}
-
-.list-item:is(.task-row, .bot-row):where(:has(> .task-prs:empty):has(> .task-lines:empty)) > .task-title {
-  grid-column: title / priority;
-}
-
-.list-item:is(.task-row, .bot-row):where(:has(> .task-prs:empty):has(> .task-lines:empty):has(> .task-priority:empty)) > .task-title {
-  grid-column: title / share;
-}
-
-.list-item:is(.task-row, .bot-row):where(:has(> .task-prs:empty):has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty)) > .task-title {
-  grid-column: title / person;
-}
-
-.list-item:is(.task-row, .bot-row):where(:has(> .task-prs:empty):has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty)) > .task-title {
-  grid-column: title / time;
-}
-
-.list-item:is(.task-row, .bot-row):where(:has(> .task-prs:empty):has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty):has(> .task-time:empty)) > .task-title {
-  grid-column: title / end;
-}
-
-/* On every project's board, a title with its project's name after it keeps to its own column: the names line up down the rows. */
-.list-item:is(.task-row, .bot-row) > .task-title:has(> .task-place) {
-  grid-column: title / prs;
-}
-
-.task-state {
-  display: grid;
-  place-items: center;
-  justify-self: end;
-  width: var(--control-sm);
-  height: var(--control-sm);
-  margin-right: -7px;
 }
 
 .task-state > * {
   grid-area: 1 / 1;
 }
 
-/* Its ⋯ at the row's right end, its dots where its time's words end, over them (hidden while it shows): no room of its own. */
+/* Its dots end where the time's words end. */
 .list-item:is(.task-row, .bot-row) > .task-more {
-  position: absolute;
-  top: 50%;
-  right: calc(var(--inset-row) + 4px - (var(--control-sm) - 14px) / 2);
-  margin: 0;
-  translate: 0 -50%;
+  justify-self: end;
+  margin-right: calc((14px - var(--control-sm)) / 2);
 }
 
 .task-title {
+  grid-column: title;
+  container: task-title / inline-size;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -707,31 +733,34 @@
 }
 
 /* As wide as it is rounded up to a whole pixel, so what follows it is on whole pixels. */
-.task-title > .label,
+.task-title > :is(.label, .line-counts),
 .main-tab > .label {
   width: calc-size(max-content, round(up, size, 1px));
 }
 
-/* On every project's board, a task's project, in --faint: at its title's column's right end, so every row's line up there. */
-.task-place {
-  flex: none;
+/* Keep the counts and Just me together at the right, before the project name. */
+.task-title > :nth-child(1 of .line-counts, .task-share-icon, .task-place) {
   margin-left: auto;
+}
+
+.task-title > .line-counts {
+  justify-content: flex-end;
+}
+
+/* Keep room for the name and its changes on a narrow All projects board. */
+.task-place {
+  flex: 0 0 96px;
+  max-width: round(down, 100% / 3, 1px);
+  text-align: right;
   color: var(--faint);
   font-size: var(--text-sm);
 }
 
-/* Its history: a row button, its newest's icon alone (a pull request's in its color), "See history" its tooltip. */
-.task-prs {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-
-
-.task-lines {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
+/* At the board's narrowest, keep the task name visible beside its counts. */
+@container task-title (width < 180px) {
+  .task-place {
+    display: none;
+  }
 }
 
 /* An archived chat's bar, in its input box's place (ThreadView): its icon, Archived, and Restore (or Reopen) at its right;
@@ -751,14 +780,8 @@
   margin-left: auto;
 }
 
-/* Its priority, a button its menu opens from; with none, nothing's there (its menu, right-clicked, sets one). */
-.task-priority {
-  display: grid;
-  place-items: center;
-}
-
-/* Who sees it, quietly: the team (Users), or just them (User). */
-.task-share,
+.task-history,
+.task-priority,
 .task-person {
   display: grid;
   place-items: center;
@@ -774,11 +797,9 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-}
-
-.task-time {
   color: var(--faint);
   font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -940,19 +961,6 @@
 
 .list-item.large {
   height: var(--control-lg);
-}
-
-/* A card: a list item standing on its own (the Background tab's), outlined, --radius-md, 36 tall; cards 6 apart. */
-.list-item.card {
-  height: 36px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-}
-
-/* Nothing in its place (`.empty`, the Background tab's Nothing running): as tall, its words where a card's are, but no
-   outline: it's no card (docs/design.md, Empty). */
-.list-item.card.empty {
-  border-color: transparent;
 }
 
 /*

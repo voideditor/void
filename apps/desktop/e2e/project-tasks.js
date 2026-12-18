@@ -1,5 +1,5 @@
 // A project's tasks in the sidebar (docs/design.md, The sidebar): its arrow right after its name opens it out; its tasks
-// under it, flat, In progress first (a dot, or none, before each), then the rest by group, Done last, none archived, each
+// under it, flat, In progress first (a dot, or none, before each), then the rest by group, Done and Canceled last, none archived, each
 // its group's icon; ten at a time, See more for ten more; a task's ⋯ while it's pointed at, its board
 // row's menu cut short (Edit in project board first: its board, its row shown there; then Mark as unread, Rename, Archive,
 // Delete…); Mark as unread on the board's menus too; clicked, its page, its row marked (the project's not, while it's
@@ -47,13 +47,12 @@ const thread = (title, extra = {}) => {
   const started = { messages: [{ id: `m-${id}`, role: "user", text: `[text 1] ${title}`, createdAt: at }, { id: `r-${id}`, role: "assistant", text: "Done.", createdAt: at + 1 }], finishedAt: at + 1, seenAt: at + 1 };
   fs.writeFileSync(path.join(DATA, "threads", `${id}.json`), JSON.stringify({ id, projectId: "p-demo", worktreePath: null, worktreeLabel: "", title, createdAt: at - n * 60_000, updatedAt: at - n * 60_000, readAt: at, mode: "legacy", ...started, ...extra }));
 };
-// Three started (In progress), the second done since it was last seen (its blue dot); eight to do; twelve in the backlog;
-// two marked done; one canceled (listed last); six archived (never listed, nor on the board).
+// Of 23 tasks in progress, the second has an unseen reply and Task 8 was saved before its first run.
+// Two completed tasks and one canceled task follow. Six archived tasks stay hidden.
 thread("Started one");
 thread("Started two", { finishedAt: at + 5, seenAt: at });
 thread("Started three");
-for (let i = 1; i <= 8; i++) thread(`To do ${i}`, { messages: [], todo: true, unassigned: true });
-for (let i = 1; i <= 12; i++) thread(`Backlog ${i}`, { messages: [], unassigned: true });
+for (let i = 1; i <= 20; i++) thread(`Task ${i}`, i === 8 ? { messages: [], unassigned: true } : {});
 for (let i = 1; i <= 2; i++) thread(`Done ${i}`, { doneAt: at + 5 + i });
 thread("Canceled 1", { canceledAt: at + 9 });
 for (let i = 1; i <= 6; i++) thread(`Archived ${i}`, { archivedAt: at + i });
@@ -116,14 +115,15 @@ const launch = async () => {
   );
   check(looks.arrow === "pointer" && looks.more === "pointer" && looks.plus === "pointer", "the pointing hand over a project's arrow and ⋯, and over Projects' +", looks);
 
-  // ---- opened out: ten of its tasks, In progress first, then to do; See more
+  // ---- opening the project shows the first ten tasks and See more
   await arrow().click();
   await page.locator(".project-tasks").waitFor();
   const first = await listed();
   const turned = await arrow().evaluate((b) => getComputedStyle(b.querySelector("svg")).rotate);
+  const active = ["- Started one", "dot:new Started two", "- Started three", ...Array.from({ length: 20 }, (_, i) => `- Task ${i + 1}`)];
   check(
-    same(first, ["- Started one", "dot:new Started two", "- Started three", "todo To do 1", "todo To do 2", "todo To do 3", "todo To do 4", "todo To do 5", "todo To do 6", "todo To do 7"]) && (await seeMore()) === 1 && turned === "90deg",
-    "opened (its arrow pointing down): ten of its tasks, In progress first (a dot or none), then to do (their icon), and See more",
+    same(first, active.slice(0, 10)) && (await seeMore()) === 1 && turned === "90deg",
+    "Opening the project turns the arrow down and shows ten tasks with one unread dot and See more",
     { first, turned },
   );
 
@@ -147,19 +147,19 @@ const launch = async () => {
 
   await page.locator(".project-tasks .see-more").click();
   const second = await listed();
-  check(second.length === 20 && same(second.slice(10, 12), ["todo To do 8", "backlog Backlog 1"]) && (await seeMore()) === 1, "See more: ten more, the backlog after the rest to do", second.slice(8, 20));
+  check(same(second, active.slice(0, 20)) && (await seeMore()) === 1, "See more reveals the next ten tasks in order, including the saved unassigned task", second);
   await page.locator(".project-tasks .see-more").click();
   const all = await listed();
   check(
-    all.length === 26 && same(all.slice(-3), ["done Done 1", "done Done 2", "canceled Canceled 1"]) && !all.some((l) => l.includes("Archived")) && (await seeMore()) === 0,
+    same(all, [...active, "done Done 1", "done Done 2", "canceled Canceled 1"]) && (await seeMore()) === 0,
     "again: the rest, Done then Canceled last (its icon a ring with an x), none archived, and no See more",
     all.slice(18),
   );
 
-  // ---- a task's ⋯: there while it's pointed at, short: Edit in project board (its go-to icon) first, then Mark as unread,
-  // Rename, Archive, Delete…; on the board, its row's menu has Mark as unread too, after Repeats
+  // The sidebar menu starts with Edit in project board, followed by Mark as unread, Rename, Archive and Delete.
+  // On the board, Mark as unread follows Status for an unscheduled task.
   const sideRow = (title) => page.locator(".project-tasks .row", { has: page.locator(`.label:text-is("${title}")`) });
-  const toDo = sideRow("To do 3");
+  const taskThree = sideRow("Task 3");
   /** The menu of the sidebar's row `title`, from its ⋯: its entries' words, and whether the first has an icon. */
   const sideMenu = async (title) => {
     await sideRow(title).hover();
@@ -167,16 +167,16 @@ const launch = async () => {
     const got = { labels: await page.locator(".menu .menu-item > .label").allTextContents(), icon: (await page.locator(".menu .menu-item").first().locator("svg").count()) === 1 };
     return got;
   };
-  await toDo.hover();
-  const shown = await toDo.locator(".row-buttons").evaluate((el) => getComputedStyle(el).visibility);
-  const short = await sideMenu("To do 3");
+  await taskThree.hover();
+  const shown = await taskThree.locator(".row-buttons").evaluate((el) => getComputedStyle(el).visibility);
+  const short = await sideMenu("Task 3");
   await page.keyboard.press("Escape");
   check(shown === "visible" && same(short.labels, ["Edit in project board", "Mark as unread", "Rename", "Archive", "Delete…"]) && short.icon, "a task's ⋯ while it's pointed at: Edit in project board (its icon) first, then Mark as unread, Rename, Archive, Delete…", { shown, short });
-  await page.locator(".kanban .task-row", { hasText: "To do 3" }).hover();
-  await page.locator('.kanban .task-row[data-title="To do 3"] .row-buttons button[aria-label="More"]').click();
+  await page.locator(".kanban .task-row", { hasText: "Task 3" }).hover();
+  await page.locator('.kanban .task-row[data-title="Task 3"] .row-buttons button[aria-label="More"]').click();
   const boardMenu = await page.locator(".menu .menu-item > .label").allTextContents();
   await page.keyboard.press("Escape");
-  check(same(boardMenu, ["Priority", "Status", "Repeats", "Mark as unread", "Rename", "Archive", "Delete…"]), "its board row's menu: Mark as unread after Repeats (a chat with no worktree: Archive by Delete…)", boardMenu);
+  check(same(boardMenu, ["Priority", "Status", "Mark as unread", "Rename", "Archive", "Delete…"]), "the task has Mark as unread after Status and no Repeats setting", boardMenu);
 
   // ---- Mark as unread: its blue dot, on its board row and in the sidebar; then Mark as read, gone
   const dots = (title) =>
@@ -232,11 +232,11 @@ const launch = async () => {
   check(same(archivedNowhere, { group: 0, rows: 0 }) && !(await listed()).some((l) => l.includes("Archived")), "archived tasks: none on its board (no Archived group), none in its list", archivedNowhere);
 
   // ---- clicked: its page, its row marked, the project's not; closed, the project's
-  await toDo.locator(".row-main").click();
-  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "To do 3");
+  await taskThree.locator(".row-main").click();
+  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Task 3");
   const marked = (await listed()).filter((l) => l.startsWith("*"));
   const projectMarked = () => project().locator(":scope > .row").evaluate((r) => r.classList.contains("selected"));
-  check(same(marked, ["*todo To do 3"]) && !(await projectMarked()), "clicked: its page, its row marked, the project's not", { marked, project: await projectMarked() });
+  check(same(marked, ["*- Task 3"]) && !(await projectMarked()), "clicked: its page, its row marked, the project's not", { marked, project: await projectMarked() });
   await arrow().click();
   await page.locator(".project-tasks").waitFor({ state: "detached" });
   check(await projectMarked(), "closed: the project's row marked");
@@ -250,8 +250,8 @@ const launch = async () => {
   await page.locator(".project-tasks").waitFor({ state: "detached" });
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();
-  await page.locator('.kanban .task-row[data-title="Backlog 9"]').click();
-  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Backlog 9");
+  await page.locator('.kanban .task-row[data-title="Task 17"]').click();
+  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Task 17");
   const deep = await until(async () => {
     const got = await page.evaluate(() => {
       const row = document.querySelector(".project-tasks .row.selected");
@@ -262,15 +262,15 @@ const launch = async () => {
     return got.marked && got.inView ? got : null;
   }, 3000);
   check(
-    !!deep && deep.rows === 20 && deep.marked === "Backlog 9" && (await arrow().getAttribute("aria-expanded")) === "true",
+    !!deep && deep.rows === 20 && deep.marked === "Task 17" && (await arrow().getAttribute("aria-expanded")) === "true",
     "a task past the ten, opened from its board, its project closed: its project opened out, the list as far as it (twenty), it marked and scrolled into view",
     deep,
   );
   // ---- and with its project open already: the list goes on as far as it, scrolled to it, marked
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();
-  await page.locator('.kanban .task-row[data-title="Backlog 12"]').click();
-  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Backlog 12");
+  await page.locator('.kanban .task-row[data-title="Task 20"]').click();
+  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Task 20");
   const further = await until(async () => {
     const got = await page.evaluate(() => {
       const row = document.querySelector(".project-tasks .row.selected");
@@ -278,7 +278,7 @@ const launch = async () => {
       const box = row?.getBoundingClientRect();
       return { rows: document.querySelectorAll(".project-tasks > .row:not(.see-more)").length, marked: row?.querySelector(".label").textContent ?? null, inView: !!box && box.top >= tree.top && box.bottom <= tree.bottom };
     });
-    return got.marked === "Backlog 12" && got.inView ? got : null;
+    return got.marked === "Task 20" && got.inView ? got : null;
   }, 3000);
   check(!!further && further.rows >= 23, "another, further down, opened from its board with its project open: the list goes on as far as it, it marked and scrolled into view", further);
 
@@ -324,19 +324,36 @@ const launch = async () => {
   await page.waitForFunction(() => document.querySelector(".sidebar-head-label")?.getAttribute("aria-pressed") === "true");
   const fromAll = await askBot();
   check(!!fromAll && fromAll.board === "demo", "New review bot from All projects: this project's board, its box out, making a Review bot, focused", fromAll);
+  // New swarm then, the box still making a Review bot: a Swarm again, the box opened out (its Name there to fill in, as New
+  // review bot's), its description focused.
+  await project().locator(":scope > .row").hover();
+  await project().locator(':scope > .row .row-buttons button[aria-label="More"]').click();
+  await page.locator(".menu .menu-item", { has: page.locator('.label:text-is("New swarm")') }).click();
+  const swarmAgain = await until(
+    () =>
+      page.evaluate(() => {
+        const kanban = document.querySelector(".kanban");
+        const makes = kanban?.querySelector('.composer button[aria-label="Makes"] .pill-label')?.textContent ?? null;
+        const focused = !!document.activeElement?.matches(".kanban .new-chat textarea");
+        const out = !!kanban?.querySelector(".composer-props") && kanban.querySelector(".composer-title")?.getAttribute("placeholder") === "Name";
+        return makes === "Swarm" && focused && out ? { makes, board: kanban.querySelector(".board-title")?.textContent ?? null } : null;
+      }),
+    3000,
+  );
+  check(!!swarmAgain && swarmAgain.board === "demo", "New swarm after New review bot: its board's box making a Swarm again, opened out (its Name atop), focused", swarmAgain);
 
   // ---- a task double-clicked in the sidebar: its name in place to type over, as its ⋯'s Rename (its page opened by the
   // first click); Enter renames it
-  await sideRow("To do 1").locator(".row-main").dblclick();
+  await sideRow("Task 1").locator(".row-main").dblclick();
   const nameInput = page.locator(".project-tasks .row-input");
   await nameInput.waitFor({ timeout: 3000 });
   const editing = await nameInput.evaluate((el) => ({ value: el.value, focused: el === document.activeElement }));
-  await nameInput.fill("To do one, renamed");
+  await nameInput.fill("Task one, renamed");
   await nameInput.press("Enter");
-  const renamedTo = await until(() => page.evaluate(() => window.api.getState().then((s) => s.threads.some((t) => t.title === "To do one, renamed") || null)), 5000);
-  await sideRow("To do one, renamed").waitFor({ timeout: 3000 }).catch(() => {});
+  const renamedTo = await until(() => page.evaluate(() => window.api.getState().then((s) => s.threads.some((t) => t.title === "Task one, renamed") || null)), 5000);
+  await sideRow("Task one, renamed").waitFor({ timeout: 3000 }).catch(() => {});
   check(
-    editing.value === "To do 1" && editing.focused && !!renamedTo && (await sideRow("To do one, renamed").count()) === 1,
+    editing.value === "Task 1" && editing.focused && !!renamedTo && (await sideRow("Task one, renamed").count()) === 1,
     "a task double-clicked in the sidebar: its name in place to type over (as Rename); Enter renames it",
     { editing, renamedTo },
   );

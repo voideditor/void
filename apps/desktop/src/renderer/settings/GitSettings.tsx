@@ -13,8 +13,8 @@ import "./Settings.css";
 type Choices<T> = [{ label: string; value: T }, { label: string; value: T }];
 
 const COMMITS: Choices<boolean> = [{ label: "Make commits", value: true }, { label: "Don’t commit", value: false }];
-const PRS: Choices<boolean> = [{ label: "Make PRs", value: true }, { label: "Don’t make PRs", value: false }];
-const ASK: Choices<GitAsk> = [{ label: "Without asking", value: "allow" }, { label: "Ask first", value: "ask" }];
+const PRS: Choices<boolean> = [{ label: "Use pull requests", value: true }, { label: "Push only", value: false }];
+const asks = (verb: string): Choices<GitAsk> => [{ label: `${verb} without asking`, value: "allow" }, { label: "Ask first", value: "ask" }];
 const OWNER_ONLY = "Only team owners can change shared GitHub instructions.";
 
 interface RowProps<T extends boolean | GitAsk> {
@@ -63,7 +63,7 @@ function MergeInto({ project, attached }: { project: Project; attached: boolean 
   const { branches, repoDefault } = data ?? { branches: picked ? [picked] : [], repoDefault: null };
   const pick = (branch: string) => () =>
     void updateState(() => api.setMergeInto(project.id, branch === repoDefault ? null : branch)).catch((err: unknown) => showError("Couldn’t change the merge branch", err));
-  const entries: MenuEntry[] = branches.map((b) => ({ label: b, id: b, checked: b === picked, run: pick(b) }));
+  const entries: MenuEntry[] = branches.map((b) => ({ label: b, id: b, checked: b === picked, ...(b === repoDefault && { detail: "Default" }), run: pick(b) }));
   return <PillMenu label="Merge into" align="end" disabled={!project.gitPermissions.commits} icon={<GitBranch size={14} />} text={picked ?? "None"} entries={entries} onOpenChange={(open) => open && void refetch()} />;
 }
 
@@ -88,10 +88,10 @@ export function GitSettings({ project }: { project: Project }) {
   return (
     <>
       <Row label="Commits" value={now.commits} choices={COMMITS} access={access} onChange={(commits) => set({ commits })} />
-      <Row label="Push" value={now.push} choices={ASK} sub disabled={!now.commits} access={access} onChange={(push) => set({ push })} />
+      <Row label="Push" value={now.push} choices={asks("Push")} sub disabled={!now.commits} access={access} onChange={(push) => set({ push })} />
       <Row label="Pull requests" value={now.prs} choices={PRS} disabled={!now.commits} access={access} onChange={(prs) => set({ prs })} />
-      <Row label="Create" value={now.create} choices={ASK} sub disabled={prsDisabled} access={access} onChange={(create) => set({ create })} />
-      <Row label="Merge" value={now.merge} choices={ASK} sub disabled={prsDisabled} access={access} onChange={(merge) => set({ merge })} />
+      <Row label="Create PR" value={now.create} choices={asks("Create")} sub disabled={prsDisabled} access={access} onChange={(create) => set({ create })} />
+      <Row label="Merge PR" value={now.merge} choices={asks("Merge")} sub disabled={prsDisabled} access={access} onChange={(merge) => set({ merge })} />
       <Setting label="Merge into" tip={attached ? undefined : "Add a Git repository to choose a branch."} scope="local" disabled={!attached || !now.commits}>
         <MergeInto project={project} attached={attached} />
       </Setting>

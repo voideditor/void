@@ -186,9 +186,9 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
       };
     }));
     const expected = [
-      ["Name", teamScope], ["Folder", localScope], ["View memories", teamScope], ["Automatic memories", localScope],
-      ["Commits", teamScope], ["Push", teamScope], ["Pull requests", teamScope], ["Create", teamScope],
-      ["Merge", teamScope], ["Merge into", localScope],
+      ["Name", teamScope], ["Folder", localScope], ["View memories", teamScope],
+      ["Commits", teamScope], ["Push", teamScope], ["Pull requests", teamScope], ["Create PR", teamScope],
+      ["Merge PR", teamScope], ["Merge into", localScope],
     ];
     check(same(scopes.map(({ label, scope }) => [label, scope]), expected) && !(await gitRows.getByRole("radiogroup").count()),
       "Each row shows who the setting affects, with no GitHub mode switch", scopes);
@@ -215,15 +215,15 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     const marker = setting(label).getByRole("img", { name: scope });
     check((await tipOf(marker, scope)) === scope, `${label} identifies its scope on hover: ${scope}`);
   }
-  check((await option("Push").textContent()) === "Ask first" && (await option("Pull requests").textContent()) === "Make PRs" &&
-    shared(acmeBoth).prs === undefined, "Team projects start with Ask first and Make PRs before GitHub is connected");
+  check((await option("Push").textContent()) === "Ask first" && (await option("Pull requests").textContent()) === "Use pull requests" &&
+    shared(acmeBoth).prs === undefined, "Team projects start with Ask first and Use pull requests before GitHub is connected");
   check(!(await gitRows.locator(".setting-info").count()), "Owners with a repository see no read-only help");
   await shot("team-owner");
-  await pick("Push", "Without asking");
+  await pick("Push", "Push without asking");
   check(await within(() => shared(acmeBoth).push === "allow"), "An owner edits the team's Push instruction", shared(acmeBoth));
-  await pick("Pull requests", "Don’t make PRs");
-  check(await within(() => shared(acmeBoth).prs === false && shared(acmeBoth).push === "allow") && (await option("Create").isDisabled()),
-    "The team's PR choice preserves Push and disables Create", shared(acmeBoth));
+  await pick("Pull requests", "Push only");
+  check(await within(() => shared(acmeBoth).prs === false && shared(acmeBoth).push === "allow") && (await option("Create PR").isDisabled()),
+    "The team's PR choice preserves Push and disables Create PR", shared(acmeBoth));
   check(!local().gitPermissions && cloud.db.profiles.every((p) => !Object.hasOwn(p, "git_project_settings")),
     "Team instructions are stored on the project alone");
   await closeSettings();
@@ -248,13 +248,13 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   await openBoth();
   const readonly = gitRows.locator(".git-readonly");
   check(
-    same(await readonly.allTextContents(), ["Make commits", "Ask first", "Make PRs", "Without asking", "Ask first"]) &&
+    same(await readonly.allTextContents(), ["Make commits", "Ask first", "Use pull requests", "Create without asking", "Ask first"]) &&
       (await gitRows.locator("button.pill").count()) === 1 && (await option("Merge into").isEnabled()),
     "Members see the owner's settings and can pick only the local merge target", await gitRows.locator(".setting").allTextContents(),
   );
   const help = gitRows.locator('.setting-label .setting-info[role="img"][tabindex="0"]');
   check(same(await help.evaluateAll((icons) => icons.map((icon) => icon.getAttribute("aria-label"))),
-    ["About Commits", "About Push", "About Pull requests", "About Create", "About Merge"]), "Each read-only instruction has a help icon beside its label");
+    ["About Commits", "About Push", "About Pull requests", "About Create PR", "About Merge PR"]), "Each read-only instruction has a help icon beside its label");
   check(!!(await tipOf(setting("Push").getByRole("img", { name: "About Push" }), "Only team owners")), "The Push help icon explains who can edit it");
   await option("Merge into").click();
   await page.getByRole("menuitem", { name: "release", exact: true }).click();
@@ -264,7 +264,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   await shot("team-member");
   await setSide(lee, { commits: false, create: "ask", merge: "allow" }).throwOnError();
   await app.evaluate(({ app: electronApp }) => electronApp.emit("browser-window-focus"));
-  check(await within(async () => (await option("Merge into").isDisabled()) && (await setting("Merge").textContent()).includes("Without asking")),
+  check(await within(async () => (await option("Merge into").isDisabled()) && (await setting("Merge PR").textContent()).includes("Merge without asking")),
     "Refreshing after the owner turns commits off disables the local branch picker and shows the updated team instructions");
   await setSide(lee, { commits: true }).throwOnError();
   await app.evaluate(({ app: electronApp }) => electronApp.emit("browser-window-focus"));
@@ -302,8 +302,12 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   check(right === P_LIB && lib?.path === LIB && same(lib.teams, [SIDE]), "Choose folder…: its checkout here, a project with the list's id, in Side project", { right, lib });
 
   // ---- Disconnect a project whose local id differs from BOTH teams' cloud ids. It keeps its place and team settings.
-  const scope = { projectId: "p-both", teamId: SIDE, userId: ME };
-  const automatic = () => page.evaluate((s) => window.api.automaticMemoriesEnabled(s), scope);
+  // An existing automatic memory preference belongs to the team project across local folder changes.
+  cloud.db.memory_preferences.push({ id: id(710), project_id: sideBoth, org_id: SIDE, user_id: ME });
+  const keepsMemories = async () => {
+    const scope = (await shownProject())?.gitScope;
+    return cloud.db.memory_preferences.some((p) => p.project_id === scope?.projectId && p.org_id === scope.teamId && p.user_id === scope.userId);
+  };
   async function setBothFolder(folder) {
     const { state, error } = await page.evaluate((dir) => window.api.setProjectFolder("p-both", dir), folder);
     await changed();
@@ -322,9 +326,8 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     );
   }
   await setBothFolder(null);
-  await page.evaluate((s) => window.api.setAutomaticMemories(s, true), scope);
   check(
-    cloud.db.memory_preferences.some((p) => p.project_id === sideBoth && p.org_id === SIDE && p.user_id === ME) && (await automatic()),
+    await keepsMemories(),
     "With no folder, the memory preference still belongs to Side project's original row",
     cloud.db.memory_preferences,
   );
@@ -343,14 +346,14 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
 
   await setBothFolder(BOTH);
   check(
-    cloud.db.projects.find((p) => p.id === sideBoth)?.name === "both, on the side" && (await automatic()),
+    cloud.db.projects.find((p) => p.id === sideBoth)?.name === "both, on the side" && (await keepsMemories()),
     "Reattached to the same team row with the new name and memory preference",
   );
 
   await setBothFolder(null);
   const reopened = await page.evaluate((dir) => window.api.addProject(dir), BOTH);
   await changed();
-  check(reopened.projectId === "p-both" && readProjects().filter((p) => p.path === BOTH).length === 1 && (await automatic()), "Adding the disconnected repository again reconnects the original project");
+  check(reopened.projectId === "p-both" && readProjects().filter((p) => p.path === BOTH).length === 1 && (await keepsMemories()), "Adding the disconnected repository again reconnects the original project");
 
   // ---- dragged into order in Side project; Acme's, then, as it was
   const sideIds = ["p-notes", "p-both", "p-side", "no-project", P_TOOL, P_LIB];

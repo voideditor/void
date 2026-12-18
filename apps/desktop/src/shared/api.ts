@@ -1,4 +1,5 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
+import type { SettingsChange } from "./chatSettings";
 import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, ChatRole, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, GitPermissions, GitScope, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, Skill, SkillId, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { WorkState } from "./kanban";
 import type { BillingTeam, TeamLimit } from "./teams";
@@ -27,7 +28,7 @@ export interface Api {
   intoBranches: (projectId: string) => Promise<{ branches: string[]; repoDefault: string | null }>;
   /** Where its pull requests go, merged: `branch`, or null for its repository's default. */
   setMergeInto: (projectId: string, branch: string | null) => Promise<AppState>;
-  /** One of a project's AI GitHub instructions picked (what its tasks' Swarm Managers may do with their work), the rest kept. */
+  /** Update the scoped team's GitHub instructions or, without a scope, the local project's instructions. */
   setGitPermissions: (projectId: string, change: Partial<GitPermissions>, scope?: GitScope) => Promise<AppState>;
   /**
    * A team's project not on this computer, set up here (main/teamProjects.ts): its repository cloned, or a folder of it chosen
@@ -43,14 +44,11 @@ export interface Api {
   createThread: (input: CreateThreadInput) => Promise<{ state: AppState; threadId: string }>;
   /** Who a chat made now is made by, and on which computer (main/origin.ts): the page shows one being made as it'll be saved. */
   chatOrigin: () => Promise<Pick<Thread, "creator" | "deviceId">>;
-  /** Starts a backlog task as a task of its own: in a new worktree of its own (in a repository), its agent at work. */
+  /** Starts a previously unstarted task saved by an older version. */
   startThread: (threadId: string) => Promise<AppState>;
   setThreadVisibility: (threadId: string, visibility: Visibility) => Promise<AppState>;
   setPriority: (threadId: string, priority: Priority | null) => Promise<AppState>;
-  /**
-   * A task moved by its Status, any to any (shared/kanban.ts moveTo): Backlog or Todo (one started, shelved: its work kept),
-   * In progress (one not started, started as Run starts it), or Done.
-   */
+  /** Sets the task's status. Moving an unstarted task to In progress also starts it. */
   setStatus: (threadId: string, status: WorkState) => Promise<AppState>;
   /** A chat shown: its task's agents finishing before now aren't new to you (its row's blue dot gone). */
   setSeen: (threadId: string) => Promise<AppState>;
@@ -93,8 +91,6 @@ export interface Api {
   /** Follows the shared task shown (null: none), its changes sent as "cloud:task-changed". */
   watchRemoteTask: (taskId: string | null) => Promise<void>;
   viewMemories: (scope: MemoryScope) => Promise<void>;
-  automaticMemoriesEnabled: (scope: MemoryScope) => Promise<boolean>;
-  setAutomaticMemories: (scope: MemoryScope, enabled: boolean) => Promise<void>;
   /** The project's PR reviewers, the team's: none outside a GitHub repository, or signed out. */
   bots: (projectId: string) => Promise<PrBot[]>;
   deleteBot: (botId: string) => Promise<void>;
@@ -121,11 +117,15 @@ export interface Api {
   /** Whether the computer's kept awake while an agent's at work (Settings › Toggles, main/caffeinate.ts): on at first. */
   getCaffeinate: () => Promise<boolean>;
   setCaffeinate: (on: boolean) => Promise<boolean>;
-  setThreadModel: (threadId: string, model: string) => Promise<AppState>;
+  /**
+   * A chat's own settings changed (its model, effort, fast mode, Full access): for it alone, and they're its kind's latest,
+   * which a new chat of its kind starts with (shared/chatSettings.ts).
+   */
+  setChatSettings: (threadId: string, change: SettingsChange) => Promise<AppState>;
   /** The chat's own mode from now on; new chats start in the one picked last (setChatMode). */
   setThreadMode: (threadId: string, mode: ChatMode) => Promise<AppState>;
   deleteThread: (threadId: string) => Promise<AppState>;
-  /** A task's Swarm Manager (`managerId`, its own chat) replaced: by the agent picked (its conversation moved in, its chat deleted), or, null, a new one. */
+  /** A task's Main agent (`managerId`, its own chat) replaced: by the agent picked (its conversation moved in, its chat deleted), or, null, a new one. */
   replaceManager: (managerId: string, agentId: string | null) => Promise<AppState>;
   /** Git state of each of a project's worktrees, by path. */
   getStatus: (projectId: string) => Promise<Record<string, WorktreeStatus>>;
@@ -182,7 +182,7 @@ export interface Api {
   /** Turns a model's fast mode on or off (`ModelOption.fast`). */
   setFast: (model: string, on: boolean) => Promise<AiSettings>;
   setChatMode: (mode: ChatMode) => Promise<AiSettings>;
-  /** Whether new chats of `role` (Swarm Managers or agents) start in Spec mode. */
+  /** Whether new chats of `role` (Main agents or agents) start in Spec mode. */
   setStartInSpec: (role: ChatRole, on: boolean) => Promise<AiSettings>;
   /**
    * Spec mode: an item, more text on one, or an action ("[text 3] …", "[revoke 3]", "[done 3]"); the agent gets it as soon as it

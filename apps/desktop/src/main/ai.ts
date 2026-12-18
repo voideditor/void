@@ -6,6 +6,7 @@ import { PROVIDER_WANTED } from "../shared/settingsWords";
 import { forAgent, userCall, weave } from "../shared/spec";
 import { logOf, open, savedLog, specOf } from "../shared/specState";
 import type { AiSettings, ChatMode, ChatRole, ConnectMethod, Effort, Message, ModelOption, Thread } from "../shared/types";
+import { settingsOf } from "../shared/chatSettings";
 import { modelChoices, NAMING, systemPrompt, type ToolContext } from "./agent";
 import { apiChunks, historyOf, howItEnded, nativeTools, NO_NATIVE, steerIn, type Produced } from "./agent/loop";
 import { promptContext } from "./agent/promptContext";
@@ -27,12 +28,13 @@ import { pluginTools } from "./plugins";
 import { Providers, type ProviderModel } from "./providers";
 import { failed, going, replies, type Going } from "./replies";
 import { mockModel } from "./providers/mock";
-import { allowWaiting, answerRequest, ask, requestApproval, requestLabel } from "./requests";
+import { answerRequest, ask, requestApproval, requestLabel } from "./requests";
 import { fakeEncryptor, safeStorageEncryptor, Secrets } from "./secrets";
 import { shellEnv } from "./shellEnv";
 import { providerSignIn } from "./providerSignIn";
 import { takeSteers } from "./steering";
-import { readJson, writeJson, type Store } from "./store";
+import { autoApprovedIn, defaultsOf, keepBefore, keepSettingsIn, save, saved, type SavedSettings } from "./chatSettings";
+import type { Store } from "./store";
 
 // For automated checks: keys skip the system keychain (whose first use can prompt), and replies come from a mock model.
 const mockAi = process.argv.includes("--mock-ai");
@@ -40,9 +42,7 @@ const mockAi = process.argv.includes("--mock-ai");
 /** How a reply ended: as the agent ended it (or out of steps), stopped by the user, or failed. */
 export type ReplyOutcome = "done" | "stopped" | "error";
 let ended: (threadId: string, outcome: ReplyOutcome) => void = () => {};
-let autoApprove = false;
-
-let ai: { store: Store; providers: Providers; envVars: EnvVars; settingsFile: string; onChange: () => void } | null = null;
+let ai: { store: Store; providers: Providers; envVars: EnvVars; onChange: () => void } | null = null;
 function app() {
   if (!ai) throw new Error("Replies start once the app's set up.");
   return ai;
@@ -133,20 +133,12 @@ export async function sendSteers(threadId: string): Promise<void> {
   if (!replies.has(threadId) && (await takeSteers(threadId)).length > 0) replyTo(threadId);
 }
 
-/** `fast`: the models whose fast mode is on. */
-type SavedSettings = { model?: string; autoApprove?: boolean; efforts?: Record<string, Effort>; fast?: Record<string, boolean>; mode?: ChatMode; startInSpec?: Partial<Record<ChatRole, boolean>> };
-const saved = async (): Promise<SavedSettings> => (await readJson<SavedSettings>(app().settingsFile)) ?? {};
-const save = (change: (current: SavedSettings) => SavedSettings) =>
-  serialized(async () => {
-    const current = await saved();
-    await writeJson(app().settingsFile, { ...current, ...change(current) });
-  });
 const modeOf = (mode: unknown): ChatMode => (mode === "spec" ? "spec" : "legacy");
 /** What a chat with no mode of its own (from before chats had theirs) goes by. */
 export const defaultChatMode = async (): Promise<ChatMode> => modeOf((await saved().catch(() => null))?.mode);
 const ROLES: readonly string[] = ["manager", "agent"] satisfies ChatRole[];
 /**
- * Whether new chats start in Spec mode, by who they are (Settings › Toggles), as saved: else Swarm Managers do (or as
+ * Whether new chats start in Spec mode, by who they are (Settings › Toggles), as saved: else Main agents do (or as
  * the one mode new chats all started in was saved, before each had its own), agents don't. A Reviewer default saved while
  * tasks had reviewer agents is left in the file, unread.
  */
@@ -154,20 +146,21 @@ const startInSpecOf = ({ mode, startInSpec }: SavedSettings): Record<ChatRole, b
 /** Whether a new chat of `role` starts in Spec mode. */
 export const startsInSpec = async (role: ChatRole): Promise<boolean> => startInSpecOf(await saved().catch(() => ({})))[role];
 
-async function settings(): Promise<AiSettings> {
+/** The AI settings: each kind of chat's latest (main/chatSettings.ts), the first model's where none's picked. */
+export async function aiSettings(): Promise<AiSettings> {
   const [{ providers, models }, kept] = await Promise.all([app().providers.list(), saved()]);
-  const { model, efforts = {}, fast = {}, mode } = kept;
-  const taken = Object.entries(efforts).filter(([id, effort]) => models.find((m) => m.id === id)?.efforts.includes(effort));
-  const fastOn = Object.entries(fast).filter(([id, on]) => on && models.find((m) => m.id === id)?.fast);
-  const picked = (models.find((m) => m.id === model) ?? models.at(0))?.id ?? null;
-  return { providers, models, model: picked, autoApprove, efforts: Object.fromEntries(taken), fast: Object.fromEntries(fastOn), mode: modeOf(mode), startInSpec: startInSpecOf(kept) };
+  const first = { model: models.at(0)?.id ?? null, autoApprove: false };
+  const latest = defaultsOf(kept, models, first);
+  const own = { side: defaultsOf(kept.side ?? {}, models, latest), before: defaultsOf(kept.before ?? kept, models, first) };
+  return { providers, models, ...latest, ...own, mode: modeOf(kept.mode), startInSpec: startInSpecOf(kept) };
 }
+const settings = aiSettings;
 
-/** The chat's own model, unless its provider's gone since, else the default; how hard it thinks, and whether it's fast. */
+/** The chat's own settings (shared/chatSettings.ts): its model, how hard it thinks, and whether it's fast. */
 async function modelFor(thread: Thread) {
-  const { model, models, efforts, fast, mode } = await settings();
-  const option = models.find((m) => m.id === thread.model) ?? models.find((m) => m.id === model);
-  return { option, effort: (option && efforts[option.id]) ?? null, fast: option ? fast[option.id] === true : false, mode, models, efforts };
+  const ai = await settings();
+  const { option, effort, fast } = settingsOf(thread, ai);
+  return { option, effort: effort ?? null, fast, mode: ai.mode, models: ai.models, efforts: ai.efforts };
 }
 
 const languageModel = (option: ModelOption, effort: Effort | null, fast: boolean) => app().providers.languageModel(option, effort, fast, mockAi ? mockModel : undefined);
@@ -214,11 +207,11 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     agents: new CliAgents(store.dir, { mock: mockAi && !process.env.VOID_REAL_AGENTS && !process.env.VOID_AGENT_BIN, env: shellEnv, changed: onChange }),
   });
   const envVars = new EnvVars(path.join(store.dir, "env-vars.json"), encryptor);
-  ai = { store, providers, envVars, settingsFile: path.join(store.dir, "chat-settings.json"), onChange };
+  ai = { store, providers, envVars, onChange };
+  keepSettingsIn(path.join(store.dir, "chat-settings.json"));
+  await keepBefore();
   // Which chats are busy, replying or asked to: how many of a chat's background agents are at work (backgroundChats.ts).
   onBusy(() => [...replies.keys()]);
-  // An unreadable file means asking.
-  autoApprove = (await saved().catch(() => null))?.autoApprove === true;
   const andSettings = async (change: Promise<unknown>) => {
     await change;
     return settings();
@@ -253,12 +246,8 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
       if (!ROLES.includes(role)) throw new Error("Unknown kind of chat.");
       return andSettings(save((current) => ({ startInSpec: { ...current.startInSpec, [role]: on } })));
     },
-    setAutoApprove: async (on) => {
-      await save(() => ({ autoApprove: on }));
-      autoApprove = on;
-      if (on) allowWaiting();
-      return settings();
-    },
+    // What new tasks start with: a chat's own is its own (setChatSettings).
+    setAutoApprove: (on) => andSettings(save(() => ({ autoApprove: on }))),
     answerRequest,
     // Only their names ever leave the main process.
     envVarNames: (projectId) => envVars.names(projectId),
@@ -340,8 +329,9 @@ function requestAddress(ctx: ToolContext, toolCallId: string) {
 /** Asks the user to allow a tool call (offering "always", for a plugin's), unless asking's off. */
 const approval =
   (ctx: ToolContext, always: boolean) =>
-  (toolCallId: string, tool: string, summary: string): Promise<boolean | "always"> => {
-    if (autoApprove) return Promise.resolve(true);
+  async (toolCallId: string, tool: string, summary: string): Promise<boolean | "always"> => {
+    // The chat its asks show in (a review's, its task's): its own Full access, as it is now. An unreadable file means asking.
+    if (autoApprovedIn(await app().store.thread(ctx.requestTarget.threadId), await saved().catch(() => ({})))) return true;
     ctx.notify(`${requestLabel({ kind: "approval", tool })}: ${summary}`);
     return requestApproval({ ...requestAddress(ctx, toolCallId), tool, summary, ...(always && { always }) }, ctx.signal, app().onChange);
   };

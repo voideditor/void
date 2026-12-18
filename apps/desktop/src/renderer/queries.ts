@@ -1,6 +1,7 @@
 import { hashKey, QueryClient, queryOptions, replaceEqualDeep, skipToken, useMutation, useQuery, type QueryKey } from "@tanstack/react-query";
 import { useEffect, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { changedSettings, withSettings, type SettingsChange } from "../shared/chatSettings";
 import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, ChatMode, ChatRole, Effort, PendingComment, RequestAnswer, Suggestion, Thread, WorktreeStatus } from "../shared/types";
 import { api, errorMessage, on } from "./api";
 import type * as CodeEditor from "./CodeEditor";
@@ -311,6 +312,23 @@ export const save = (request: () => Promise<AppState>, optimistic?: (state: AppS
 export const editThread = (id: string, request: () => Promise<AppState>, change: (thread: Thread) => Thread) =>
   save(request, (s) => ({ ...s, threads: s.threads.map((t) => (t.id === id ? change(t) : t)) }));
 
+/**
+ * A chat's own settings changed by its pickers: shown at once, as the main process makes them (shared/chatSettings.ts), then
+ * saved; the latest new chats start with read again after, as the change made them its kind's.
+ */
+export function changeSettings(id: string, change: SettingsChange): void {
+  const ai = queryClient.getQueryData(aiSettingsKey);
+  const shown = (t: Thread): Thread => {
+    try {
+      return ai ? withSettings(t, changedSettings(t, ai, change)) : t;
+    } catch {
+      return t;
+    }
+  };
+  const request = () => api.setChatSettings(id, change).finally(() => void queryClient.invalidateQueries({ queryKey: aiSettingsKey }));
+  editThread(id, request, shown);
+}
+
 const unseen = ({ seenAt: _, ...thread }: Thread): Thread => thread;
 
 /** Mark as unread: the task's chats (`ids`) as if never shown, its blue dot back at once, then saved. */
@@ -332,9 +350,9 @@ export const reorderProjects = (ids: string[]) =>
 /** A recurring task taken out (its row's Repeats › Never): gone at once, then saved. */
 export const removeRecurring = (id: string) => save(() => api.deleteRecurring(id), (s) => ({ ...s, recurring: s.recurring.filter((r) => r.id !== id) }));
 
-const started = ({ unassigned: _, todo: __, shelved: ___, doneAt: ____, canceledAt: _____, ...chat }: Thread): Thread => chat;
+const started = ({ unassigned: _, doneAt: __, canceledAt: ___, ...chat }: Thread): Thread => chat;
 
-/** Out of the Backlog (or Todo), at once: its agent at work; one started before and moved back, in progress as it was. */
+/** Show the first run of a previously saved task as soon as the user starts it. */
 export const startTask = (chat: Thread) =>
   save(() => api.startThread(chat.id), (s) => ({ ...s, threads: s.threads.map((t) => (t.id === chat.id ? started(t) : t)), replying: chat.unassigned ? [...s.replying, chat.id] : s.replying }));
 

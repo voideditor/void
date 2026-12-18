@@ -2,11 +2,12 @@ import { useQueries } from "@tanstack/react-query";
 import clsx from "clsx";
 import { DropdownMenu } from "radix-ui";
 import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
-import { taskStatus } from "../shared/kanban";
+import { boardGroupOf, taskStatus } from "../shared/kanban";
+import { House } from "lucide-react";
 import { isSideChat, type AppState, type Project, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { BoardBots } from "./BoardBots";
-import { FOLDED, GROUPS, groupOf, STATUS, statusMenu, type GroupId } from "./boardStatus";
+import { FOLDED, GROUPS, statusMenu, type GroupId } from "./boardStatus";
 import { byOrder, Group, useBoardOrder, type Drag } from "./boardOrder";
 import { useOpenIn } from "./fileMenu";
 import { setIncognito, useIncognito } from "./incognito";
@@ -21,7 +22,6 @@ import { editThread, markRead, markUnread, renameProject, renameThread, STATUS_E
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import type { ShellActions } from "./shellActions";
 import { openSide } from "./sideTabs";
-import { StateIcon } from "./stateIcons";
 import { taskChats } from "./seen";
 import { chatsIn } from "./target";
 import { historyOf, linesOfRow, remoteHistory, TaskRow, type Row } from "./TaskRow";
@@ -38,7 +38,7 @@ const isChats = (chats: Thread[]): chats is [Thread, ...Thread[]] => chats.lengt
 
 /**
  * A project's tasks. In a repository, a task is a worktree the app made (not a task's branch): its chats and its branches'
- * agents'. Elsewhere, and for a chat without a folder (one in the backlog), each chat, with the agents linked to it.
+ * agents'. Elsewhere, and for a chat without a folder, each chat, with the agents linked to it.
  */
 function tasksOf(state: AppState, project: Project, statuses: Statuses) {
   const replying = new Set(state.replying);
@@ -56,12 +56,12 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses) {
     }),
   ];
   return groups.map(({ chats, worktreePath }) => {
-    // Its swarm manager: its first chat with no role.
+    // Its main agent: its first chat with no role.
     const chat = chats.find((t) => !t.role) ?? chats[0];
     return {
       chat,
       worktreePath,
-      group: taskStatus(chats, { replying, requests: state.requests, subagents: state.subagents, merge: worktreePath === null ? undefined : statuses[worktreePath]?.merge }),
+      status: taskStatus(chats, { replying, requests: state.requests, subagents: state.subagents, merge: worktreePath === null ? undefined : statuses[worktreePath]?.merge }),
       // When it last changed, what its row says; when it was made or started, its place (byOrder).
       at: Math.max(...chats.map((t) => t.updatedAt)),
       since: chat.startedAt ?? chat.createdAt,
@@ -78,17 +78,16 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
   const schedules = new Map(state.recurring.map((r) => [r.id, r]));
   // A project's board, its tasks; every project's, all of them.
   const tasks = projects.flatMap((p) => tasksOf(state, p, statuses));
-  const local = tasks.map(({ chat, worktreePath, group, at, since, unread }): Row => {
+  const local = tasks.map(({ chat, worktreePath, status, at, since, unread }): Row => {
     const repeats = (chat.recurringId && schedules.get(chat.recurringId)) || null;
-    const status = STATUS[group];
     // Only a project on GitHub has its tasks sent to its team (cloud.ts); any other's, just its maker's.
     const shared = projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
     const history = worktreePath ? historyOf(projects, statuses, worktreePath) : [];
-    return { kind: "local", chat, worktreePath, repeats, at, since, status, group: groupOf(status, chat, repeats !== null), key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, place: placeOf(chat.projectId), unread, history };
+    return { kind: "local", chat, worktreePath, repeats, at, since, status, group: boardGroupOf(status, chat, repeats !== null), key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, place: placeOf(chat.projectId), unread, history };
   });
   const remote = state.remoteTasks
     .filter((t) => projects.some((p) => p.id === t.projectId))
-    .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, group: groupOf(STATUS[task.status]), status: STATUS[task.status], repeats: null, at: task.updatedAt, since: task.createdAt, person: task.creatorName, shared: true, priority: undefined, rank: task.rank, place: placeOf(task.projectId), unread: false, history: remoteHistory(task) }));
+    .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, group: boardGroupOf(task.status), status: task.status, repeats: null, at: task.updatedAt, since: task.createdAt, person: task.creatorName, shared: true, priority: undefined, rank: task.rank, place: placeOf(task.projectId), unread: false, history: remoteHistory(task) }));
   // An archived task isn't on the board (Settings has it, to restore).
   return [...local, ...remote].sort(byOrder);
 }
@@ -225,9 +224,8 @@ export function menuOf(row: Row, context: MenuContext): MenuEntry[] | null {
   const worktree = where?.worktrees.find((w) => w.path === row.worktreePath);
   // One with no worktree: Archive (its own chat closed, as the sidebar's does) and Delete…, in Delete's part.
   const own: MenuEntry[] = where && worktree ? worktreeMenu(where, worktree, rename, context) : [rename, "separator", ...awayOf(row, context)];
-  // Every task's Repeats: when it's asked again (Never, if it doesn't), after its Status.
-  const repeats: MenuEntry = { label: "Repeats", submenu: repeatMenu(chat, row.repeats) };
-  return [{ label: "Priority", submenu: priorityMenu(chat) }, status, repeats, ...readOf(row, context), "separator", ...own];
+  const repeats: MenuEntry[] = row.repeats ? [{ label: "Repeats", submenu: repeatMenu(chat.id, row.repeats) }] : [];
+  return [{ label: "Priority", submenu: priorityMenu(chat) }, status, ...repeats, ...readOf(row, context), "separator", ...own];
 }
 
 /** The board background and ⋯ offer the same actions. A side board shares its project's next task preference. */
@@ -246,7 +244,8 @@ function useBoardMenu(project: Project | null, justMeFor: string | null, actions
  * one picked, its box asked for it (askBox). Remote boards offer settings without the New submenu.
  */
 function BoardMenu({ project, menu, children }: { menu: MenuEntry[]; project: Project | null; children: ReactNode }) {
-  const kinds = newEntries((kind) => askBox(kind));
+  // New › on the board: its box making that, opened out, as every New opens it.
+  const kinds = newEntries((kind) => askBox(kind, undefined, true));
   return (
     <RightClickMenu entries={project?.remote ? menu : [{ label: "New", submenu: kinds }, "separator", ...menu]}>
       {children}
@@ -304,7 +303,6 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
                 key={id}
                 id={id}
                 label={label}
-                icon={<StateIcon state={id} />}
                 rows={inGroup}
                 folded={folded.has(id)}
                 order={order}
@@ -373,11 +371,16 @@ function BoardHead(tools: ToolsProps) {
   );
 }
 
-/** A board's title bar: its name (a project's renamed in place, double-clicked); at its right, its tools (`children`). */
+/**
+ * A board's title bar: its icon, a home (`House`, every board's: a project's, All projects', No project's), where a
+ * page under it has Back's arrow, so its name stays put between them (.title-mark); its name (a project's renamed in place, double-clicked);
+ * at its right, its tools (`children`).
+ */
 function BoardTitle({ project, children }: { project: Project | null; children: ReactNode }) {
   const [renaming, setRenaming] = useState(false);
   return (
     <header className="bar board-bar page-title">
+      <House size={16} className="title-mark" aria-hidden />
       {renaming && project ? (
         <NameInput
           className="board-rename"

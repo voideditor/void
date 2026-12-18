@@ -251,7 +251,7 @@ function installRecorder() {
       sideBlank: view ? !view.textContent.trim() : null,
       sideFits: view?.classList.contains("terminal-view") ? view.querySelector(".xterm-screen").getBoundingClientRect().width <= view.getBoundingClientRect().width : null,
       // The Kanban's box: where it goes, what's typed, the other agents' chats it suggests.
-      page: page ? `${[...page.querySelectorAll(".composer-more, .pill .pill-label")].map((p) => p.getAttribute("aria-label") ?? p.textContent).join(" · ")} "${page.querySelector("textarea")?.value}" ${page.querySelectorAll(".new-chat-agent").length}` : null,
+      page: page ? `${[...page.querySelectorAll(".pill .pill-label")].map((p) => p.textContent).join(" · ")} "${page.querySelector("textarea")?.value}" ${page.querySelectorAll(".new-chat-agent").length}` : null,
       // What's being made's page (a project's), there at once, quiet until it's made: its title.
       pending: document.querySelector(".page-pending .bar-title")?.textContent ?? null,
       // A page's bars: the + for another agent, the column's toggle; its title bar's facts (priority, who made it).
@@ -520,7 +520,7 @@ function installRecorder() {
     if (AGENTS[title]) await agentTab(title).click();
     await page.waitForFunction(...shown(title));
   };
-  // A header tab by its name; Chat, the chat's tab showing it as a conversation (an app chat's is named Swarm Manager either way).
+  // A header tab by its name; Chat, the chat's tab showing it as a conversation (an app chat's is named Main agent either way).
   const tabButton = (name) => (name === "Chat" ? page.locator('.main-header .main-tab[data-view="chat"]') : page.locator(".main-header .main-tab", { hasText: name }));
   /** On the project's Kanban, its box set to a worktree, picked in its Worktree picker (the Kanban stays). */
   const pickWorktree = async (tree) => {
@@ -623,7 +623,7 @@ function installRecorder() {
       await show(`${label}: ${what}`, await click(act), isShown);
     }
     await show(`${label}: ⌃Tab, to a chat of 400 messages`, () => shortcut("Tab", "control"), shown("Heavy two"));
-    // Its task's own chat again: over an agent's, the Chat tab (Swarm Manager) is the task's first chat's, so a chat's own Chat and
+    // Its task's own chat again: over an agent's, the Chat tab (Main agent) is the task's first chat's, so a chat's own Chat and
     // Tests tabs are a task's first chat's.
     await show(`${label}: ⌃⇧Tab, back to its task's own chat of 400 messages`, () => shortcut("Tab", "control", "shift"), shown("Heavy one"));
     const whole = () => document.querySelectorAll(".messages:not([hidden]) .messages-inner .message").length === 200 && !document.querySelector(".messages:not([hidden]) .spec-view");
@@ -648,7 +648,7 @@ function installRecorder() {
       ["the project's row, from an agent's chat: its Kanban", projectRow("demo"), kanban()],
       ["a task's row, after another's agent", row("Alpha one"), shown("Alpha one")],
       ["an agent's tab, on a branch", agentTab("Fix agent"), shown("Fix agent")],
-      ["its task's own tab (Swarm Manager), from its agent on a branch", tabButton("Swarm Manager"), shown("Alpha one")],
+      ["its task's own tab (Main agent), from its agent on a branch", tabButton("Main agent"), shown("Alpha one")],
       ["the agent's tab again, from its task's chat", agentTab("Fix agent"), shown("Fix agent")],
       // A project without a folder: its row opens its Kanban, each of its chats a task on it; so does the chats in no project's
       // row, for them.
@@ -928,24 +928,21 @@ function installRecorder() {
   await show("+, on a task: its agent's tab and chat at once", await click(page.locator('.main-header button[aria-label="New agent"]')), agentShown(1));
   await show("⌘T, on a task: another agent's tab and chat at once", () => shortcut("T", "meta"), agentShown(2));
 
-  // A task added to the backlog (⌘Enter in the board's box): its row on the board in the frame the box empties, the board's
-  // other tasks staying as they are, it among them as it's saved.
+  // The old shortcut leaves the draft and visible tasks unchanged on every frame.
   await (await click(projectRow("demo")))();
   await page.waitForFunction(...newPage("main", null));
   await page.fill(".new-chat .composer textarea", "Plan the launch");
   await sleep(300);
   {
-    const listed = () => !!document.querySelector('.kanban .task-row[data-title="Plan the launch"]') && document.querySelector(".new-chat .composer textarea")?.value === "";
-    const { frames } = await record(() => page.press(".new-chat .composer textarea", "Meta+Enter"), listed);
-    const has = (f) => (f.tasks ?? "").split("|").includes("Plan the launch");
-    const typed = (f) => (f.page ?? "").includes('"Plan the launch"');
-    const at = frames.findIndex(has);
+    const { frames } = await record(() => page.press(".new-chat .composer textarea", "Meta+Enter"), () => true);
+    const changed = frames.filter((f) => f.tasks !== frames[0].tasks || !f.page?.includes('"Plan the launch"'));
     check(
-      at > 0 && frames.every((f) => has(f) !== typed(f)) && frames.slice(at).every((f) => f.tasks === frames.at(-1).tasks),
-      "a task added to the backlog: its row on the board in the frame the box empties, and there as it's saved",
-      short(frames.filter((f, i) => has(f) === typed(f) || (i >= at && f.tasks !== frames.at(-1).tasks))),
+      frames.length > 1 && changed.length === 0 && !saved().some((t) => t.title === "Plan the launch"),
+      "⌘Enter keeps the draft and board steady without creating a task",
+      short(changed),
     );
   }
+  await page.fill(".new-chat .composer textarea", "");
   // A worktree picked in the Kanban's box (its project's Kanban, from its row; the Kanban stays): one with another agent's chats
   // to go on with, then one without.
   await (await click(projectRow("demo")))();
@@ -1024,12 +1021,13 @@ function installRecorder() {
       () => !!document.querySelector(".error-popup") && document.querySelector(".new-chat .composer textarea")?.value === "Make it anyway",
     );
     // Its board as it was, but for its Worktree picker: the app finds the folder gone as it can't make the task, and says so
-    // there (No folder, right of the options icon), once it's back.
-    const board = (f) => JSON.stringify([f.view, f.title, f.tasks, f.page?.replace(/^(More options · )[^·]*· /, "$1")]);
+    // there (No folder, its first pill's words), once it's back.
+    // (The box's arrows are an icon, no words: the Worktree picker's are the first pill's.)
+    const board = (f) => JSON.stringify([f.view, f.title, f.tasks, f.page?.replace(/^[^·]*· /, "")]);
     const kinds = frames.map((f) => (board(f) === board(frames[0]) ? "board" : f.title === "Make it anyway" && f.view !== "kanban" ? `chat ${JSON.stringify(f)}` : "other"));
     const order = kinds.filter((k, i) => k !== kinds[i - 1]).map((k) => k.split(" ")[0]);
     check(
-      order.join(" ") === "board chat board" && frames[0].page.startsWith("More options · main · ") && frames.at(-1).page.startsWith("More options · No folder · "),
+      order.join(" ") === "board chat board" && frames[0].page.startsWith("main · ") && frames.at(-1).page.startsWith("No folder · "),
       "a task that can't be made: its page at once, whole and still, then its board as it was, what was typed back in its box; its folder found gone, its Worktree picker says so",
       short(frames.filter((_, i) => kinds[i] === "other" || kinds[i] !== kinds[i - 1] || i === frames.length - 1)),
     );

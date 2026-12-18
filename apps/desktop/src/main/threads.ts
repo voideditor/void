@@ -1,13 +1,15 @@
 import { randomUUID } from "node:crypto";
 import type { FileUIPart } from "ai";
+import { changedSettings, inheritedSettings, kindOf, newSettings, putSettings, type SettingsChange } from "../shared/chatSettings";
 import { moveTo } from "../shared/kanban";
 import { chatTitle, givenOf, namedAfter, savedFiles, userMessage } from "../shared/newChat";
 import { itemIds } from "../shared/spec";
 import { isAside, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
 import { branchOf } from "./agent/agentTools";
 import { cutOff } from "./agent/agents";
-import { defaultChatMode, isModel, nameTask, replyTo, specSent, startsInSpec } from "./ai";
+import { aiSettings, defaultChatMode, nameTask, replyTo, specSent, startsInSpec } from "./ai";
 import { messageKind, track } from "./analytics";
+import { keepLatest } from "./chatSettings";
 import { forgetBackgroundChat, noteBackgroundChat } from "./backgroundChats";
 import { handOver } from "./checkpoints";
 import { setRanks } from "./cloud";
@@ -21,6 +23,7 @@ import { origin } from "./origin";
 import { deleteTask, noProject } from "./projects";
 import * as recurring from "./recurring";
 import * as repoReviewers from "./repoReviewers";
+import { allowWaiting } from "./requests";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, steered, stopChat } from "./state";
 import { reorder, takeBack } from "./steering";
 import { isThreadId, type StoredProject } from "./store";
@@ -41,9 +44,9 @@ async function newWorktree(repo: string, name: string): Promise<Worktree> {
   return worktree;
 }
 
-/** A new chat's worktree: the one it's in (`worktreePath`); else, in a project with a folder, a new one named after `name` (null: none yet). */
-async function worktreeFor(project: StoredProject | null, worktreePath: string | null, name: string | null): Promise<Worktree | null> {
-  if (worktreePath === null) return project?.path && name !== null ? newWorktree(project.path, name) : null;
+/** Use the selected worktree or create one when the project has a folder. */
+async function worktreeFor(project: StoredProject | null, worktreePath: string | null, name: string): Promise<Worktree | null> {
+  if (worktreePath === null) return project?.path ? newWorktree(project.path, name) : null;
   const worktree = (project?.path ? (await worktreesOf(project.path)).worktrees : []).find((w) => w.path === worktreePath);
   if (!worktree) throw new Error("Worktree not found.");
   return worktree;
@@ -75,10 +78,8 @@ async function saveChat(id: string, input: CreateThreadInput, automatic: boolean
   const projectId = input.projectId ?? (await noProject());
   const project = await liveProject(projectId);
   const fresh = input.worktreePath === null;
-  // A backlog task: its worktree's made, and its agent starts, when it's started (startThread).
-  const backlog = fresh && input.start === false;
   const first = userMessage({ id: messageId, typed: text, files, createdAt: Date.now() }, []);
-  const worktree = await worktreeFor(project, input.worktreePath, backlog ? null : names.branch);
+  const worktree = await worktreeFor(project, input.worktreePath, names.branch);
   const now = Date.now();
   const thread: Thread = {
     id,
@@ -87,14 +88,16 @@ async function saveChat(id: string, input: CreateThreadInput, automatic: boolean
     title: names.title,
     createdAt: now,
     updatedAt: now,
-    ...givenOf(input, project !== null, backlog),
+    // Its settings: the task box's, as sent; else the latest a task's chats start with (shared/chatSettings.ts).
+    ...(input.autoApprove === undefined && newSettings(await aiSettings(), "main")),
+    ...givenOf(input, project !== null),
     ...who,
     // By the ID the page shows it by, so it's the message it edits (UserBubble).
     messages: [{ ...first, createdAt: now, ...(automatic && { app: true as const }), ...(names.given !== "" && { title: names.given }) }],
   };
-  if (!backlog && !automatic) noteTeamSend(thread, first);
+  if (!automatic) noteTeamSend(thread, first);
   await store.saveThread(thread);
-  return { thread, worktree, given: names.given, text, files, fresh, backlog };
+  return { thread, worktree, given: names.given, text, files, fresh };
 }
 
 /** A new chat (in a project with a folder, a task in a new worktree), saved; a spec's first reply asked for. Its id. */
@@ -102,13 +105,13 @@ export async function createThread(input: CreateThreadInput, automatic = false):
   const saving = saveChat(newId(input.id), input, automatic);
   // Till it's saved, what's asked of it waits: the page shows it at once, and may ask.
   if (input.id !== undefined) store.makes(input.id, saving);
-  const { thread, worktree, given, text, files, fresh, backlog } = await saving;
+  const { thread, worktree, given, text, files, fresh } = await saving;
   // A new task with no name given: its first line's till the model names it, unless it's renamed meanwhile.
-  if (!backlog && fresh && given === "" && text) void nameByModel(thread.id, thread.title, text);
+  if (fresh && given === "" && text) void nameByModel(thread.id, thread.title, text);
   track("chat_created", { mode: input.spec ? "spec" : "chat", new_worktree: fresh && worktree?.isMain === false, with_files: files.length > 0 });
   // A chat's first reply is asked for by the window that made it (one it gave an ID, which it shows, as it's shown); a spec
   // made otherwise, here.
-  if (input.spec && !backlog && input.id === undefined) replyTo(thread.id);
+  if (input.spec && input.id === undefined) replyTo(thread.id);
   return thread.id;
 }
 
@@ -129,12 +132,12 @@ async function nameByModel(threadId: string, was: string, text: string): Promise
 /** A recurring task, due: its task asked its words again, as the user would; with none (the first time, or it's gone), made. */
 export async function makeRecurring(r: Recurring): Promise<void> {
   const [task] = (await store.threads()).filter((t) => t.recurringId === r.id && !t.archivedAt).sort((a, b) => b.createdAt - a.createdAt);
-  // Asked again, it's in progress again (in Recurring): one its Status put in Done, Backlog or Todo meanwhile comes back.
+  // A scheduled run puts the task back in progress.
   if (task) {
     await written(task.id);
     return say(task.id, r.text);
   }
-  // A task of its own: its Swarm Manager's mode.
+  // A task of its own: its Main agent's mode.
   const spec = await startsInSpec("manager");
   // Only the initial submission (nextAt = 0) is a person sending a new message.
   const input = { projectId: r.projectId, worktreePath: null, text: r.text, title: r.title, visibility: r.visibility, spec, recurringId: r.id, ...(r.priority && { priority: r.priority }) };
@@ -182,7 +185,7 @@ async function agentPlace(projectId: string | null, task: { worktreePath: string
 }
 
 /**
- * A task's new agent saved, as `id`: a plain chat with its model, Agent N among the task's agents (its branches' too), on a
+ * A task's new agent saved, as `id`: a plain chat with the latest settings a task's chats start with, Agent N among the task's agents (its branches' too), on a
  * branch of its own (agentPlace); a task with no worktree's, linked to its own chat till it has one (startThread).
  */
 function saveAgent(id: string, task: string): Promise<void> {
@@ -192,13 +195,13 @@ function saveAgent(id: string, task: string): Promise<void> {
     // chat, not knowing it yet).
     const manager = threads.find((t) => t.worktreePath === task && !t.role) ?? threads.find((t) => t.id === task && !t.role);
     if (!manager) throw new Error("Task not found.");
-    const { projectId, worktreePath, worktreeLabel, model } = manager;
+    const { projectId, worktreePath, worktreeLabel } = manager;
     const { branches } = await store.layout();
     const inTask = (t: Thread) => (worktreePath === null ? t.taskId === manager.id : t.worktreePath !== null && (t.worktreePath === worktreePath || branches[t.worktreePath] === worktreePath));
     const now = Date.now();
     const title = `Agent ${threads.filter((t) => t.role === "agent" && inTask(t)).length + 1}`;
     const place = worktreePath === null ? { worktreePath, worktreeLabel, taskId: manager.id } : await agentPlace(projectId, { worktreePath, worktreeLabel }, title);
-    const thread: Thread = { id, projectId, ...place, title, createdAt: now, updatedAt: now, ...(model !== undefined && { model }), mode: (await startsInSpec("agent")) ? "spec" : "legacy", role: "agent", parentId: manager.id, ...(await origin(manager)), messages: [] };
+    const thread: Thread = { id, projectId, ...place, title, createdAt: now, updatedAt: now, ...newSettings(await aiSettings(), "main"), mode: (await startsInSpec("agent")) ? "spec" : "legacy", role: "agent", parentId: manager.id, ...(await origin(manager)), messages: [] };
     await store.saveThread(thread);
   });
 }
@@ -232,16 +235,16 @@ const makingSideChats = oneAtATime();
 
 /**
  * A side chat saved, as `id` (docs/design.md, A side chat): a plain chat in the column beside `beside`, in its worktree, with
- * its model, Side Chat N among its side chats.
+ * the latest settings a side chat starts with (shared/chatSettings.ts), Side Chat N among its side chats.
  */
 function saveSideChat(id: string, beside: string): Promise<void> {
   return makingSideChats(async () => {
     const chat = await store.need(beside);
     if (chat.worktreePath === null || chat.archivedAt || isAside(chat)) throw new Error("A side chat goes beside a chat with a worktree.");
-    const { projectId, worktreePath, worktreeLabel, model } = chat;
+    const { projectId, worktreePath, worktreeLabel } = chat;
     const others = (await store.threads()).filter((t) => t.sideOf === beside && !t.archivedAt);
     const now = Date.now();
-    const thread: Thread = { id, projectId, worktreePath, worktreeLabel, title: `Side Chat ${others.length + 1}`, createdAt: now, updatedAt: now, ...(model !== undefined && { model }), mode: "legacy", role: "side", sideOf: beside, ...(await origin(chat)), messages: [] };
+    const thread: Thread = { id, projectId, worktreePath, worktreeLabel, title: `Side Chat ${others.length + 1}`, createdAt: now, updatedAt: now, ...newSettings(await aiSettings(), "side"), mode: "legacy", role: "side", sideOf: beside, ...(await origin(chat)), messages: [] };
     await store.saveThread(thread);
   });
 }
@@ -259,11 +262,7 @@ async function dropUnusedBranch(thread: Thread): Promise<void> {
   if (Number(ahead.trim()) === 0 && its === tasks) await deleteTask(thread.projectId, where);
 }
 
-/**
- * A backlog task, started (Run, Send, a message sent to it, or its Status moved to In progress): in a worktree of its own
- * (in a repository), a task as any. One started already and moved back (shelved in the Backlog or Todo): in progress
- * again, as it was.
- */
+/** Only an explicit start gives an unstarted task from an older version a worktree and a first reply. */
 async function start(threadId: string) {
   const thread = await store.need(threadId);
   if (!thread.unassigned) return change(threadId, (t) => moveTo(t, "in_progress", Date.now()));
@@ -275,7 +274,6 @@ async function start(threadId: string) {
     Object.assign(t, placeOf(worktree), { updatedAt: now, startedAt: now });
     delete t.unassigned;
     if (first) noteTeamSend(t, first);
-    delete t.todo;
     delete t.doneAt;
     delete t.canceledAt;
   });
@@ -307,9 +305,8 @@ export const threadHandlers = {
     return { ...(creator && { creator }), ...(deviceId && { deviceId }) };
   },
   startThread: start,
-  // A task's +, any task's: a plain chat beside its own, with its model, on a branch of its own (the page shows it at once).
-  // `task`, its worktree; a task with none (no project's, a folder's that isn't a repository's, a backlog one's), its own
-  // chat's ID, which its agents link to.
+  // A task's +, any task's: a plain chat beside its own, with the latest settings, on a branch of its own (the page shows it at once).
+  // Agents link to the task's worktree or, if it has none, to its chat ID.
   createAgent: async (task, given) => {
     const id = newId(given);
     const saving = saveAgent(id, task);
@@ -387,9 +384,15 @@ export const threadHandlers = {
     const title = oneLine(value);
     return change(threadId, (thread) => void (thread.title = title));
   },
-  setThreadModel: (threadId, model) => {
-    if (!isModel(model)) throw new Error("Unknown model.");
-    return change(threadId, (thread) => void (thread.model = model));
+  // A chat's own settings: changed for it alone, and they're its kind's latest, which a new one starts with. Full access
+  // picked, what it was waiting to be allowed is.
+  setChatSettings: async (threadId, asked: SettingsChange) => {
+    const thread = await store.need(threadId);
+    const next = changedSettings(thread, await aiSettings(), asked);
+    const state = await change(threadId, (t) => putSettings(t, next));
+    await keepLatest(kindOf(thread), next.model ?? "", asked);
+    if (asked.autoApprove) allowWaiting(threadId);
+    return state;
   },
   // A chat archived, or back: a task's own, its agents too (those of a task with no worktree, linked to it); and their side
   // chats, back only those archived with it (not one closed before).
@@ -429,8 +432,8 @@ export const threadHandlers = {
     await dropUnusedBranch(thread);
     return stated(recurring.stopRepeating([thread]));
   },
-  // A task's Swarm Manager closed (its tab's ×): the agent picked takes its place, its conversation the task's own chat's
-  // now (its model and mode too; a coding agent's session only if it worked in the same folder), its own chat deleted, its
+  // A task's Main agent closed (its tab's ×): the agent picked takes its place, its conversation the task's own chat's
+  // now (its settings and mode too: an agent from before each had its own, its model alone; a coding agent's session only if it worked in the same folder), its own chat deleted, its
   // branch kept if it has work on it; none picked, a new one starts there, the chat emptied. The task stays as it was: its
   // own chat's ID, title, place, status and who sees it.
   replaceManager: async (managerId, agentId) => {
@@ -440,7 +443,8 @@ export const threadHandlers = {
     await handOver(await store.need(managerId), agent);
     await store.update(managerId, (t) => {
       const sameFolder = agent?.worktreePath === t.worktreePath;
-      Object.assign(t, { messages: agent?.messages ?? [], updatedAt: Date.now() }, agent?.model && { model: agent.model }, agent?.mode && { mode: agent.mode });
+      Object.assign(t, { messages: agent?.messages ?? [], updatedAt: Date.now() }, agent?.mode && { mode: agent.mode });
+      if (agent) putSettings(t, agent.autoApprove === undefined ? inheritedSettings(t, agent.model) : inheritedSettings(agent));
       if (agent?.agentSession && sameFolder) t.agentSession = agent.agentSession;
       else delete t.agentSession;
     });
@@ -481,7 +485,7 @@ export const threadHandlers = {
   },
   // One that runs here, whatever it's asked to run as: the cloud's off for now.
   addRepoReviewer: ({ projectId, name, instructions }) => {
-    if (!instructions.trim()) throw new Error("A reviewer needs a project and what it checks.");
+    if (!instructions.trim()) throw new Error("A review bot needs a project and what it checks.");
     return stated(repoReviewers.add({ projectId, name, instructions: instructions.trim() }));
   },
   setRepoReviewerInstructions: (id, instructions) => stated(repoReviewers.setInstructions(id, instructions.trim())),

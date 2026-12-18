@@ -228,7 +228,7 @@ svg {
  */
 .sidebar-head,
 .row,
-.list-item:is(.task-row, .bot-row),
+.list-item:is(.task-row, .bot-row, .running-row),
 .kanban-heading {
   position: relative;
   isolation: isolate;
@@ -236,7 +236,7 @@ svg {
 
 .sidebar-head::before,
 .row::before,
-.list-item:is(.task-row, .bot-row)::before,
+.list-item:is(.task-row, .bot-row, .running-row)::before,
 .kanban-heading::before {
   content: "";
   position: absolute;
@@ -245,7 +245,7 @@ svg {
   border-radius: 7px;
 }
 
-.list-item:is(.task-row, .bot-row)::before,
+.list-item:is(.task-row, .bot-row, .running-row)::before,
 .kanban-heading::before {
   border-radius: var(--radius-md);
 }
@@ -371,7 +371,7 @@ svg {
 :is(.row-main, .menu-item, .settings-nav-item, .page-back, .new-chat-agent, .archived li) > :is(.label, .menu-key, .menu-value, .where),
 :is(.list-item, .task-title, .run-head) > :is(.label, .list-detail, .list-time),
 .block-head > .label,
-.task-title > .task-place,
+.task-title > :is(.task-place, .line-counts),
 .task-time,
 .modal-title,
 .main-tab > .label,
@@ -729,7 +729,6 @@ svg {
   background: none;
   color: var(--text);
   font-size: var(--text-md);
-  font-weight: var(--weight-medium);
   field-sizing: content;
   user-select: text;
 }
@@ -774,14 +773,12 @@ svg {
   pointer-events: none;
 }
 
-.kanban-tasks > .empty-state + .kanban-group > .kanban-heading {
-  margin-top: 0;
-}
-
-/* Its rows' titles start where its headings' names do: past a caret, an icon and their gaps (12, 14, 8 each), 8 in. */
+/* Its rows in a level from their headings (the user's call, Dec 17: "tab all the rows on projectboard out so they dont all
+   align with the dropdown"): their icons where their headings' names start (past the arrow's room, 14, and its gap, 8,
+   8 in), their titles past those (another 14 and 8). */
 .kanban-tasks,
 .drag-stack {
-  --title-in: calc(var(--inset-row) + 12px + 8px + 14px + 8px);
+  --title-in: calc(var(--inset-row) + 14px + 8px + 14px + 8px);
 }
 
 /* No tasks (or none its filters leave): the line in its first heading's place (right under its filters), as tall, its words where that heading's name is. */
@@ -789,7 +786,7 @@ svg {
   display: flex;
   align-items: center;
   height: 36px;
-  padding-left: var(--title-in);
+  padding-left: calc(var(--inset-row) + 14px + 8px);
 }
 
 .kanban-group {
@@ -834,7 +831,8 @@ svg {
 
 /*
  * A group's heading is as wide and tall as its rows. Its caret, state icon, name and count start 8px in, with the name
- * aligned to the task titles. Leave 4px above and below the heading and no space between tasks. Click to fold or open.
+ * aligned to the task titles. No room over or under it: headings and rows all 36 tall, touching, every line as far from
+ * the next (the user's call, Dec 17). Click to fold or open.
  */
 .kanban-heading {
   display: flex;
@@ -842,27 +840,15 @@ svg {
   align-items: center;
   gap: 8px;
   height: 36px;
-  margin-top: 4px;
-  margin-bottom: 4px;
   padding: 0 var(--inset-row);
   font-weight: var(--weight-medium);
   text-align: left;
 }
 
-.kanban-group:first-child > .kanban-heading {
-  margin-top: 0;
-}
-
-/* Folded, nothing under it: no room under it either, so folded headings are as far apart as a heading is from its rows (4). */
-.kanban-heading[aria-expanded="false"] {
-  margin-bottom: 0;
-}
-
 /*
- * A board state's icon (StateIcon), the same on a group's heading and in a Status menu, never on a row: 14, lucide's (Bots'
- * our own), in one shade, --muted, every heading's alike (Backlog's and Canceled's too, Bots' as much as any); Done's
- * --added, the check. In progress's and Recurring's have a dot in their ring, --muted. A row has its dot alone (.activity-dot); a task
- * not started, Run in its place on hover, as its ⋯ shows.
+ * A board state's icon (StateIcon), on a row where its status goes (a task's not in progress: its group's) and in a Status
+ * menu, never on a group's heading (the user's call, Dec 17): 14, lucide's (Bots' our own), in --muted. Done's
+ * check uses --added. In progress and Recurring have a dot in their ring. In progress rows use .activity-dot instead.
  */
 .state-icon {
   display: inline-grid;
@@ -876,6 +862,11 @@ svg {
 .state-icon > *,
 .task-state > * {
   grid-area: 1 / 1;
+}
+
+/* A heading's arrow (12) in the middle of an icon's room (14), over its rows' icons. */
+.kanban-heading > .caret {
+  margin: 0 1px;
 }
 
 .state-icon[data-state="done"] {
@@ -913,8 +904,12 @@ svg {
   animation: void-static 0.45s steps(1) infinite, void-breathe 2.4s ease-in-out infinite;
 }
 
-/* Pointed at (or its menu open), a row's ⋯ at its right end (TaskRow; a bot's, BoardBots), over its time, which hides under it. */
-:is(.task-row, .bot-row):is(:hover, :has(:focus-visible), [data-state="open"], :has(.row-button[aria-expanded="true"])):has(> .task-more) > .task-time {
+/*
+ * Pointed at (or a menu of its open), a row's ⋯ over its time, which hides
+ * under it: exactly while the ⋯ shows (.row-buttons), so a button of its focused once its menu's shut (its history's) never
+ * leaves the time hidden with nothing over it.
+ */
+:is(.task-row, .bot-row):is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])):has(> .task-more) > .task-time {
   visibility: hidden;
 }
 
@@ -1139,7 +1134,7 @@ svg {
 }
 
 /*
- * A placeholder with keys in it (Composer's Hint: the task box's ↩ and ⌘↩), drawn over the empty box where its own would be,
+ * A placeholder with keys in it (Composer's Hint draws the task box's ↩), drawn over the empty box where its own would be,
  * as it would be (--faint, the box's size and line), its keys drawn (Keys) on its words' middle; the box's own unseen.
  */
 .composer textarea.hinted::placeholder {
@@ -1262,10 +1257,21 @@ svg {
   width: calc-size(max-content, round(up, size, 1px));
 }
 
-/* Align the expand and contract icons with the description above. */
-.composer-more {
+/* Both labels fit without moving the worktree picker when the options change. */
+/* Its arrows (Expander), lined up with the description over them. */
+.icon-button.composer-more {
   margin-left: 1px;
   color: var(--text);
+}
+
+/* Opened out or not, pointed at as any icon button is: open isn't a pressed look here. */
+.icon-button.composer-more[aria-expanded="true"] {
+  background: none;
+  color: var(--text);
+}
+
+.icon-button.composer-more:hover {
+  background: var(--hover);
 }
 
 .composer-settings {
@@ -1286,7 +1292,7 @@ svg {
   min-width: max-content;
 }
 
-/* The box's pills, under it and in it (its choices opened out), all one color. */
+/* The box's pills, under it and in it (its choices opened out), all one color (faded ones too dim: the user's call, Dec 17). */
 .composer-footer .pill,
 .composer-props .pill {
   color: var(--text);

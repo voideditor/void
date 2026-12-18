@@ -2,7 +2,7 @@
 // worktree "new" gives it a git worktree of its own off the chat's last commit, in the app's own folder, never in the sidebar,
 // its report giving its branch and the commits on it; a message to it goes on there, and it lives as long as its chat, which
 // deleted takes it, branch and all. model: any the user has, one they haven't turned away. read_only: it's told it only reads,
-// and has no tool to run a command with. And the Swarm Manager's start_agent with a model: the agent's chat on it.
+// and has no tool to run a command with. And the Main agent's start_agent with a model: the agent's chat on it.
 // Usage: node e2e/background-options.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");

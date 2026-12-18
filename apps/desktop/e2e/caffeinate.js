@@ -147,7 +147,7 @@ async function launch() {
   check(!!(await until(() => !held())) && (await stays(held)), "its reply stopped, nothing at work: let go");
 
   // ---- a reply waiting on the user (a command to allow): let go while it waits; allowed, held again as its command runs
-  await page.evaluate(() => window.api.setAutoApprove(false));
+  await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [CHAT, false]);
   await send(tool("bash", { command: "sleep 30.4482" }));
   const asked = await until(async () => (await state()).requests.find((r) => r.threadId === CHAT));
   check(!!asked && (await replying()) && !!(await until(() => !held())) && (await stays(held)), "a reply waiting on the user to allow a command: let go", asked);
@@ -155,7 +155,7 @@ async function launch() {
   check(!!(await until(held)), "allowed, its command running: held again");
   await stop();
   check(!!(await until(() => !held())), "stopped: let go");
-  await page.evaluate(() => window.api.setAutoApprove(true));
+  await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [CHAT, true]);
 
   // ---- a background agent its reply left going: held till it's stopped
   await send(tool("start_background_agent", { title: "Wait a while", prompt: tool("bash", { command: "sleep 30.4483" }) }));

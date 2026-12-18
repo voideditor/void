@@ -6,7 +6,7 @@ import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState, ty
 import { flushSync } from "react-dom";
 import { Decoration, Diff, Hunk, parseDiff, type ChangeData, type EventMap, type FileData, type HunkData, type HunkTokens } from "react-diff-view";
 import "react-diff-view/style/index.css";
-import type { ChangesScope } from "../shared/types";
+import type { ChangesScope, CommitSummary } from "../shared/types";
 import { api } from "./api";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { FileIcon } from "./FileIcon";
@@ -182,20 +182,36 @@ function useDrawn(files: FileData[] | undefined) {
   };
 }
 
+/** A commit asked for (Go to commit, from a bot's Runs: sideTabs' openCommit), by its hash, and when (asked again, shown again). */
+type Asked = { commit: string; at: number };
+
+/**
+ * Which changes show: picked in its bar (all of them at first), or a commit asked for, each time it's asked for; a commit
+ * picked that's gone since (amended, say), all of them again. One asked for stays, on the branch or not (an agent's own).
+ */
+function useScope(commits: CommitSummary[], asked: Asked | undefined) {
+  const [chosen, setChosen] = useState<ChangesScope>(asked?.commit ?? "all");
+  const [seen, setSeen] = useState(asked?.at);
+  if (asked && asked.at !== seen) {
+    setSeen(asked.at);
+    setChosen(asked.commit);
+  }
+  const scope = isCommit(chosen) && chosen !== asked?.commit && !commits.some((c) => c.hash === chosen) ? "all" : chosen;
+  return [scope, setChosen] as const;
+}
+
 /**
  * A worktree's changes, file by file, looked at again every few seconds, taking all of the column's width: over them, one
  * bar (ChangesBar) with which changes show (all its branch's since it left its base, those not committed yet, or a commit's;
  * its branch's pull requests), its files (picking one goes to it), and their lines all told.
  */
-export function DiffView({ cwd, projectId, onEdit, onOpenPr }: { cwd: string; projectId: string | null; onEdit: (file: string, line: number | null) => void; onOpenPr: (url: string) => void }) {
+export function DiffView({ cwd, projectId, asked, onEdit, onOpenPr }: { cwd: string; projectId: string | null; asked?: Asked | undefined; onEdit: (file: string, line: number | null) => void; onOpenPr: (url: string) => void }) {
   const fileMenu = useFileMenu();
   // Read again while it's shown: kept out of sight, once it's shown again.
   const shown = useShown();
   const { data: commits = [] } = useQuery({ ...commitsQuery(cwd), refetchInterval: 5000, refetchOnWindowFocus: true, enabled: shown });
   const prs = useProjectStatus(projectId)?.[cwd]?.prs ?? [];
-  const [chosen, setScope] = useState<ChangesScope>("all");
-  // A commit shown that's gone since (amended, say): all the changes again.
-  const scope = isCommit(chosen) && !commits.some((c) => c.hash === chosen) ? "all" : chosen;
+  const [scope, setScope] = useScope(commits, asked);
   const commit = isCommit(scope);
   const { data, error, refetch } = useQuery({
     ...diffQuery(cwd, scope),

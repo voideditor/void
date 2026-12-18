@@ -233,8 +233,8 @@ const AGENTS = new Map([
   [fixAgent, ["Heavy A", "Agent 4"]],
   ...doomed.map((t) => [t, ["proj0 t2 c0", "Agent 3"]]),
 ]);
-/** Where the chat shows: its task's page (titled for its first chat), and its tab over the chat (Swarm Manager, its own; an agent's). */
-const where = (thread) => AGENTS.get(thread) ?? [thread.title, "Swarm Manager"];
+/** Where the chat shows: its task's page (titled for its first chat), and its tab over the chat (Main agent, its own; an agent's). */
+const where = (thread) => AGENTS.get(thread) ?? [thread.title, "Main agent"];
 /** What the chats in no project go by: their row in the sidebar, their Kanban's title. */
 const NONE = "No project";
 /** The project a chat's in, as its row in the sidebar names it: NONE's, for one in none. */
@@ -572,7 +572,7 @@ function installPointer() {
     const first = [];
     for (const t of [heavyA, heavyB, heavyC, heavyD]) first.push(await show(t));
     within("a chat of 500 messages, shown the first time", first, LONG_FIRST);
-    // In the same task: its own tab (Swarm Manager), or its agent's.
+    // In the same task: its own tab (Main agent), or its agent's.
     await show(heavyB);
     const [c, d] = await rounds(4, [opening(heavyA, page.locator(".main-header .main-tab", { hasText: where(heavyA)[1] })), opening(heavyB)]);
     within("a chat of 500 messages, in the same task: its own tab, or its agent's", [...c, ...d], LONG);
@@ -958,7 +958,7 @@ function installPointer() {
       all.push(await pointing(() => clickOn(page.locator(".sidebar-head-label")), ROWS, rows, kanbanShown, "All projects"));
     }
     within("Projects (every project's board), the pointer moved over it at once: the longest wait", all, POINT);
-    // A task's tabs, its own (Swarm Manager) and its agent's, both chats of 500 messages; the pointer over its other agents' tabs.
+    // A task's tabs, its own (Main agent) and its agent's, both chats of 500 messages; the pointer over its other agents' tabs.
     const TABS = ".main-header .main-tab-item";
     await show(heavyA);
     const tabs = [await middle(page.locator(TABS, { hasText: "Agent 2" })), await middle(page.locator(TABS, { hasText: "Agent 3" }))];

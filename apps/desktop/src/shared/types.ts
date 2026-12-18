@@ -100,7 +100,7 @@ export interface Project {
   defaultBranch: string | null;
   /** The branch picked in its settings for its pull requests to go into (Merge into); none, its repository's default. */
   mergeInto?: string;
-  /** What its tasks' Swarm Managers may do with their work (its settings' AI GitHub instructions), each as picked or as at first. */
+  /** What its tasks' Main agents may do with their work (its settings' GitHub instructions), each as picked or as at first. */
   gitPermissions: GitPermissions;
   /** The team project and account for shared GitHub instructions. */
   gitScope?: GitScope;
@@ -308,19 +308,24 @@ export interface Thread {
   updatedAt: number;
   /** Set while closed: not a tab, but in its worktree's chat history and in settings. */
   archivedAt?: number;
-  /** The model its replies come from: the default when unset, or when that model's key is gone. */
+  /**
+   * The model its replies come from, its own (shared/chatSettings.ts): set as it's made, from its kind's latest; unset, or
+   * its key gone, its kind's latest's.
+   */
   model?: string;
+  /** How hard its model thinks, its own; unset, the model's default. */
+  effort?: Effort;
+  /** Its model's fast mode, on. */
+  fast?: true;
+  /**
+   * Commands and file changes run without asking first (Full access), its own: set as it's made. Unset, a chat from before
+   * each had its own, going by the app's settings as they were then (AiSettings.before), till one of its own is picked.
+   */
+  autoApprove?: boolean;
   /** How it shows and works: a conversation (Chat) or a spec, its own; unset (from before chats had their own), the app's. */
   mode?: ChatMode;
-  /** Added to its project's Kanban with ⌘Enter, not started: no worktree and no reply yet, until it's started (Unassigned). */
+  /** Saved by an older version before the task was started. No worktree or reply until the user starts it. */
   unassigned?: true;
-  /** In the Kanban's Todo, not its Backlog: one not started, or one started and moved back (`shelved`), by its Status. */
-  todo?: true;
-  /**
-   * Started, and moved back to the Backlog (or Todo, `todo`) by its Status: its worktree, chats and work kept as they are;
-   * moved on again (In progress, Run, or written to), it's in progress as it was.
-   */
-  shelved?: true;
   /** When it was marked done (the Kanban's Done): only ever yours to mark; written to again, it's not done any more. */
   doneAt?: number;
   /**
@@ -332,7 +337,7 @@ export interface Thread {
   finishedAt?: number;
   /** When it was last shown (any chat of its task's, on this computer): its task's agents finishing after that are new to you. */
   seenAt?: number;
-  /** When it was started, a task that waited in the Backlog first (its place on the board from then); unset, when it was made. */
+  /** Used for board order when an older task was started after it was created. */
   startedAt?: number;
   /** How soon it's wanted; unset, no priority. */
   priority?: Priority;
@@ -358,7 +363,7 @@ export interface Thread {
   /** An agent of a task with no worktree: that task's own chat's ID (one with a worktree, its worktree says whose it is). */
   taskId?: string;
   /**
-   * The chat that started it (docs/design.md, Agents): the Swarm Manager, for an agent it started (start_agent) or one + made;
+   * The chat that started it (docs/design.md, Agents): the Main agent, for an agent it started (start_agent) or one + made;
    * any chat, for a background agent (start_background_agent). Its reports and messages go there.
    */
   parentId?: string;
@@ -376,7 +381,7 @@ export interface Thread {
   waited?: true;
   /** Its conversation in the coding agent its replies last came from (Claude Code, Codex, an ACP agent), which the next goes on with. */
   agentSession?: { agent: string; id: string };
-  /** What it is in its task (unset: the task's own chat, its swarm manager, or a chat of its own). */
+  /** What it is in its task (unset: the task's own chat, its main agent, or a chat of its own). */
   role?: Role;
   /** A side chat's (role "side"): the chat it was made beside, whose column it's a tab of and whose worktree it works in. */
   sideOf?: string;
@@ -384,7 +389,7 @@ export interface Thread {
   review?: Review;
   /** A PR reviewer's review chat (main/prReviews.ts): its run (ReviewRun's id). Never in the state's threads: its run's page shows it (the Background tab's, a bot's Runs'). */
   reviewRun?: string;
-  /** Visible Swarm Manager chat for this review's permission requests. */
+  /** Visible Main agent chat for this review's permission requests. */
   reviewFor?: string;
   messages: Message[];
   /** What the user sent while its reply went, in order, not taken in yet (Steer). */
@@ -597,14 +602,15 @@ export interface CreateThreadInput {
   text: string;
   /** What a new worktree's branch is named after; the message if not given. */
   worktreeName?: string;
-  /** The model for its replies; the default if not given. */
+  /** The model for its replies, and how (as the task box shows them); not given, the latest new tasks start with. */
   model?: string;
+  effort?: Effort;
+  fast?: true;
+  autoApprove?: boolean;
   /** Files sent with the message, as data URLs; with one, the text can be empty. */
   files?: FileUIPart[];
   /** The message is the first item of a spec, which the agent then works on (spec mode). */
   spec?: boolean;
-  /** false: added to the Kanban's Unassigned, its worktree and first reply waiting until it's started (startThread). */
-  start?: boolean;
   /** Shared with the team, or kept on this Mac: the eye by the input box, as it was when it was sent. */
   visibility?: Visibility;
   /** Its name; else its message's first line. */
@@ -683,27 +689,38 @@ export interface ModelOption {
   fast?: true;
 }
 
-/** What the page may know about the AI settings: never the keys themselves. */
-export interface AiSettings {
-  /** Where replies can come from: providers connected in Settings, found in the environment, or running on this computer. */
-  providers: ProviderStatus[];
-  /** Their models, in their order; the first is the default. */
-  models: ModelOption[];
-  /** The model replies come from, or null with no provider. */
+/** The latest picked for a kind of chat (shared/chatSettings.ts), which a new one of its kind starts with. */
+export interface ChatDefaults {
+  /** The model, or null with no provider. */
   model: string | null;
-  /** Commands and file changes run without asking first. */
+  /** Commands and file changes run without asking first (Full access). */
   autoApprove: boolean;
   /** The effort picked for each model, by its ID; one not picked uses its default. */
   efforts: Partial<Record<string, Effort>>;
   /** The models whose fast mode is on, by their IDs. */
   fast: Partial<Record<string, boolean>>;
+}
+
+/**
+ * What the page may know about the AI settings: never the keys themselves. Its own ChatDefaults: the latest picked for a
+ * task's chats (its Main agent's, its agents'), the task box's and Settings' too, which a new one starts with.
+ */
+export interface AiSettings extends ChatDefaults {
+  /** Where replies can come from: providers connected in Settings, found in the environment, or running on this computer. */
+  providers: ProviderStatus[];
+  /** Their models, in their order; the first is the default. */
+  models: ModelOption[];
+  /** The latest picked for a side chat, which a new side chat starts with: at first, a task's, but Low where its model has it. */
+  side: ChatDefaults;
+  /** The app's as they were before each chat had its own settings: what a chat from then goes by till one's picked for it. */
+  before: ChatDefaults;
   /** How chats work: a chat with no mode of its own (from before chats had theirs) goes by it. */
   mode: ChatMode;
-  /** Whether a new chat starts in Spec mode, by who it is (Settings › Toggles): at first, Swarm Managers do. */
+  /** Whether a new chat starts in Spec mode, by who it is (Settings › Toggles): at first, Main agents do. */
   startInSpec: Record<ChatRole, boolean>;
 }
 
-/** Who a new chat is, for the mode it starts in: a task's own (its Swarm Manager), or one of its agents. */
+/** Who a new chat is, for the mode it starts in: a task's own (its Main agent), or one of its agents. */
 export type ChatRole = "manager" | "agent";
 
 /** Something a plugin's server needs given before it's added: a key, or part of its address or command. */

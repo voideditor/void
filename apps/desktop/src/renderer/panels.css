@@ -24,8 +24,9 @@
 }
 
 /*
- * A bar's tabs (and the chat's +), 2 apart: more than fit scroll sideways in their list (its own
- * scrollbar hidden: useTabScrollbar's), never the page.
+ * A bar's tabs (and the chat's +), 2 apart: more than fit scroll sideways in their list (its own scrollbar hidden:
+ * useTabScrollbar's), never the page. The room between them is to see, not a gap to point at: each reaches halfway across
+ * it (below), so a pointer going along them is always over one or another (the user's call, Dec 17).
  */
 .main-tab-list,
 .side-tab-list {
@@ -94,21 +95,18 @@
   padding-right: 4px;
 }
 
-/*
- * A tab's end (TabItem): one slot, the ×'s (18: 4 from its words, 4 from the tab's edge), whatever's in it: a tab's as wide
- * with its lines as with its × alone, its size never changing as they come and go. A tab with a branch has its lines there once it has some, side by side on one line, added (--added, +) then
- * removed (--removed, −), 1.5 apart, no zero said (+4 alone, −3 alone), each two figures at most after its sign (7, 42, .3k,
- * 12k), --text-2xs, digits tabular, in the middle of a room from 2 past the slot's right (2 in from the tab's edge) into
- * its words' padding but never nearer them than 1 (23 in all), all of it theirs, one alone too (the other zero: centered):
- * in the font's own width while they fit, else its condensed width, the few longer than that shrunk to fit. Its × over them takes their place while it's
- * pointed at. All of it picks the tab, as the tab's words do.
- */
+.main-tab:has(+ .main-tab-end > .main-tab-lines) {
+  padding-right: 8px;
+}
+
+/* The counts set the width. The × shares their grid cell, so showing it never moves the tabs. */
 .main-tab-end {
   position: relative;
   display: grid;
   flex: none;
   align-items: center;
-  width: 18px;
+  min-width: 18px;
+  width: calc-size(max-content, round(up, size, 1px));
   height: 100%;
   margin-right: 4px;
   cursor: pointer;
@@ -123,27 +121,34 @@
   margin-right: 0;
 }
 
-/*
- * Only to read: the × over them takes the click (faded, they'd still be on top: a faded thing is drawn over). Their middle
- * the room's (9.5 in from the slot's right); their width (--wdth) and, the few too long, shrink (--fit) set as they're
- * measured (useFitted).
- */
-.main-tab-lines {
-  position: absolute;
-  top: 50%;
-  right: 9.5px;
-  display: flex;
-  gap: 1.5px;
+.main-tab-end > .main-tab-lines {
+  /* With the end's 4px margin, match the 10px before the tab name. */
+  padding-right: 6px;
+  gap: 4px;
   pointer-events: none;
-  font-size: var(--text-2xs);
-  font-variant-numeric: tabular-nums;
-  font-variation-settings: "wdth" var(--wdth, 60);
+  font-size: var(--text-xs);
   white-space: nowrap;
-  transform: translate(50%, -50%) scale(var(--fit, 1));
 }
 
-.main-tab-item:is(:hover, :has(:focus-visible), [data-state="open"]) .main-tab-end:has(.main-tab-close) > .main-tab-lines {
-  opacity: 0;
+/* Slide the 12px fade over the end of the counts, clearing the 18px under the ×. */
+.main-tab-lines:has(+ .main-tab-close) {
+  mask-image: linear-gradient(to left, transparent 18px, black 30px);
+  mask-size: calc(100% + 30px) 100%;
+  mask-position: left;
+}
+
+.main-tab-item:is(:hover, :has(:focus-visible), [data-state="open"]) .main-tab-lines {
+  mask-position: right;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .main-tab-lines {
+    transition: mask-position 120ms ease-out;
+  }
+
+  .main-tab-lines + .main-tab-close {
+    transition: opacity 120ms ease-out;
+  }
 }
 
 /*
@@ -158,8 +163,10 @@
   padding-left: 0;
 }
 
-/* The inset scrolls away with the first tab, so tabs reach the bar's edge as the list scrolls. */
+/* The inset scrolls away with the first tab, so tabs reach the bar's edge as the list scrolls; 1 at its end, the last
+   tab's strip's room. */
 .side-tabs > .side-tab-list {
+  padding-right: 1px;
   padding-left: 4px;
 }
 
@@ -188,9 +195,62 @@
   cursor: pointer;
 }
 
-/* + after the column's tabs: the task tabs' own (a small icon button, Plus 14), looking and pointed at the same. */
+/* + after the column's tabs: the task tabs' own (a small icon button, Plus 14), looking and pointed at the same; 1 after
+   its list's 1 of room at its end (where its last tab's strip reaches: the list's scrolling clips what's outside it). */
 .icon-button.tab-add {
-  margin-left: 2px;
+  margin-left: 1px;
+}
+
+/*
+ * A tab is its trigger wherever the pointer is on it or halfway across the room either side of it (unseen): one strip, the
+ * trigger's own (placed by its tab, the trigger static in it), over all of the tab and 1 out each side, its × above it and
+ * its own; so there it's pointed at, clicked (picked), right-clicked, dragged and middle-clicked as on its words (the user's
+ * calls, Dec 17: "always hovers one even in that space", "clicking should work etc everything", "i cant click on tabs from
+ * right of their x button"). A + reaches 1 after it, and back to its tab's half before it (the chat's, 1 of its 2; the
+ * column's, 3 of its 4).
+ */
+.main-tab-item > .main-tab::after,
+.side-tab > .side-tab-main::after {
+  position: absolute;
+  inset: 0 -1px;
+  content: "";
+}
+
+.main-tab-close,
+.side-tab-close {
+  position: relative;
+  z-index: 1;
+}
+
+.icon-button:is(.tab-add, .main-tab-add)::before,
+.icon-button:is(.tab-add, .main-tab-add)::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  content: "";
+}
+
+.icon-button:is(.tab-add, .main-tab-add)::before {
+  left: -1px;
+}
+
+.icon-button:is(.tab-add, .main-tab-add)::after {
+  right: -1px;
+}
+
+.icon-button:is(.tab-add, .main-tab-add) {
+  position: relative;
+}
+
+.icon-button.tab-add::before {
+  left: -3px;
+  width: 3px;
+}
+
+/* Either bar's +: the hand as its tabs and their × have it (an icon button elsewhere keeps the arrow). */
+.icon-button:is(.tab-add, .main-tab-add) {
+  cursor: pointer;
 }
 
 /* What fills the rest of a column: the split under the chat's title bar, a pane's body, Files' split, Plugins' list. */
@@ -542,44 +602,30 @@
 }
 
 /*
- * The column's Background tab (docs/design.md, Running): Running now, then Past, 16 apart, each folding under its heading (its
- * name, a section label's, how many, and its caret), its cards 4 under it, 6 apart: its state's icon, its kind's (named by a
- * tooltip), its words (a command's preview in --font-mono), how long or how long ago, and Stop while it goes. One clicked: its
- * page, under a bar of its own (Back, Running › its name).
+ * The column's Background tab (docs/design.md, Running), as a board is (Kanban): Running now, then Past, each a group, its
+ * heading a row (.kanban-heading: caret, name, count) and its rows under it, every row 36 tall, touching (the user's
+ * call, Dec 17: no cards, no gaps, no bubble on a count). A row a level in from its heading, as a board's is (the user's
+ * call, Dec 17: "these runs should be tabbed out"): its state's icon where its heading's name starts (past the arrow's
+ * room, 14, and its gap, 8), then its kind's, then its words; a command's preview in --font-mono, how long or how long ago,
+ * and Stop while it goes.
+ * One clicked: its page, under a bar of its own (Background › its name).
  */
 .running-page > .messages-inner {
-  gap: 16px;
+  gap: 0;
 }
 
-.running-part {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+/* The arrow over it, as over a board's row (the user's call, Dec 17); its Stop, a button in it, the hand, as a board row's buttons have it. */
+.list-item.running-row {
+  height: 36px;
+  padding-left: calc(var(--inset-row) + 14px + 8px);
+  border-radius: 0;
 }
 
-.running-fold {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  align-self: flex-start;
-  height: var(--control-sm);
-  padding: 0 var(--inset-row);
-  border-radius: var(--radius-sm);
-  /* Its words at their own size and weight, as every heading's: never a smaller, heavier label's. */
-  color: var(--text);
-}
-
-.running-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.running-card {
+.running-row .running-stop {
   cursor: pointer;
 }
 
-.running-card > .label {
+.running-row > .label {
   flex: none;
   max-width: 60%;
   overflow: hidden;
@@ -587,13 +633,13 @@
   white-space: nowrap;
 }
 
-.running-card > .list-detail {
+.running-row > .list-detail {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.running-card > svg,
+.running-row > svg,
 .running-kind {
   display: flex;
   flex: none;
@@ -603,13 +649,62 @@
   color: var(--muted);
 }
 
-.running-card > .list-time {
+.running-row > .list-time {
   margin-left: auto;
 }
 
 /* Its Stop: at its right, as far in as from its top and bottom (36: 5, its line's 1 and 4). */
-.running-card > .running-stop {
+.running-row > .running-stop {
   margin-right: -4px;
+}
+
+/* Picked out (its page open beside the list), as a board's row is: behind it (::before, ui.css), not on it. */
+.list-item.running-row.selected {
+  background: none;
+}
+
+/*
+ * A review's verdict, at the end of its chat (ReviewRunView's Verdict): outlined, --radius-md, 10 by 12 in; its head its
+ * verdict's magnifier, Verdict (--muted) and how it came out (500, in its color: Passed --added, Failed --removed,
+ * Canceled --muted); under it, what it found, a fail's all of it.
+ */
+.review-verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.review-verdict-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.review-verdict-label {
+  color: var(--muted);
+}
+
+.review-verdict-outcome {
+  font-weight: var(--weight-medium);
+}
+
+.review-verdict[data-verdict="passed"] .review-verdict-outcome {
+  color: var(--added);
+}
+
+.review-verdict[data-verdict="failed"] .review-verdict-outcome {
+  color: var(--removed);
+}
+
+.review-verdict[data-verdict="canceled"] .review-verdict-outcome {
+  color: var(--muted);
+}
+
+.review-verdict-said {
+  margin: 0;
 }
 
 .running-item {
@@ -675,6 +770,53 @@
   height: 100%;
   min-width: 0;
   background: var(--bg);
+}
+
+/*
+ * What it checks (Instructions), as Linear's issue description is (the user's call, Dec 17: "just editor with plaintext
+ * editing no bg ... with margin"): its words on the page itself, no box, no background, no outline, typed in at once,
+ * filling its tab in a column 720 wide at most in its middle, 32 under the tab bar and 24 in from its sides at least,
+ * --text-lg on --leading-lg as a page's words are; under it, what it does.
+ */
+.bot-instructions {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 32px 24px 16px;
+  /* Pressed anywhere in it, its words typed in, at their end (BotPage): the text cursor over all of it. */
+  cursor: text;
+}
+
+.bot-instructions-box,
+.bot-instructions-note {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.bot-instructions-box {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  resize: none;
+  user-select: text;
+}
+
+/* Its robot and words, --muted, their left at the words'. */
+.bot-instructions-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
 
 /* Under its title bar, beside a run's Transcript as a chat is beside its column: its tab bar, then its tab. */

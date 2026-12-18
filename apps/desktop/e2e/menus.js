@@ -587,15 +587,16 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   for (const [name, makes] of [["Session", "Session"], ["Review bot", "Review bot"], ["Recurring", "Recurring"]]) {
     await pickNew(at, name);
     picked[name] = await boxNow();
-    check(same(picked[name], { out: true, makes, text: "", focused: true }), `New › ${name}: ${makes} selected, the box opened out, description focused`, picked[name]);
+    check(same(picked[name], { out: false, makes, text: "", focused: true }), `New › ${name}: ${makes} selected, the box folded (never opened out), description focused`, picked[name]);
   }
-  // The box out already (New › opened it): picking a kind keeps it out and keeps what's typed.
+  // The box opened out by its arrows: picking a kind keeps it out and keeps what's typed.
+  await box.getByRole("button", { name: "Expand" }).click();
   await box.locator(".composer-title").waitFor();
   await page.locator(`${boxOf} textarea`).fill("Add a receipt page");
   await pickNew(await emptyOn(".kanban"), "Recurring");
   await pickNew(await emptyOn(".kanban"), "Review bot");
   const typed = await boxNow();
-  check(same(typed, { out: true, makes: "Review bot", text: "Add a receipt page", focused: true }), "New › on the box out already, with words typed: they're kept, focused, what it makes changed (Review bot)", typed);
+  check(same(typed, { out: true, makes: "Review bot", text: "Add a receipt page", focused: true }), "New › on the box opened out by its arrows, with words typed: it stays out, they're kept, focused, what it makes changed (Review bot)", typed);
   await page.locator(`${boxOf} textarea`).fill("");
   await fold();
   // No project's board: the same.
@@ -603,7 +604,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "No project");
   await pickNew(await emptyOn(".kanban"), "Session");
   const noProject = await boxNow();
-  check(same(noProject, { out: true, makes: "Session", text: "", focused: true }), "New › Session on No project's board: Session selected, the box opened out, description focused", noProject);
+  check(same(noProject, { out: false, makes: "Session", text: "", focused: true }), "New › Session on No project's board: Session selected, the box folded, description focused", noProject);
 
   // All projects opens the app's settings instead of a single project's modal.
   await page.locator(".sidebar-head-label").click();

@@ -247,7 +247,7 @@ function useBoardMenu(project: Project | null, justMeFor: string | null, actions
  */
 function BoardMenu({ project, menu, children }: { menu: MenuEntry[]; project: Project | null; children: ReactNode }) {
   // New › on the board: its box making that, opened out, as every New opens it.
-  const kinds = newEntries((kind) => askBox(kind, undefined, true));
+  const kinds = newEntries((kind) => askBox(kind));
   return (
     <RightClickMenu entries={project?.remote ? menu : [{ label: "New", submenu: kinds }, "separator", ...menu]}>
       {children}

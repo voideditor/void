@@ -40,22 +40,22 @@ const NEW: Record<Kind, string> = { run: "Session", reviewer: "Review bot", recu
 /** New ›'s entries (docs/design.md, The board): what the box makes, in Makes' order, each with Makes' icon; one picked, `pick` told which. */
 export const newEntries = (pick: (kind: Kind) => void): MenuEntry[] => Object.keys(KIND).filter(isKind).map((kind) => ({ label: NEW[kind], icon: KIND[kind].icon, run: () => pick(kind) }));
 
-/** What a box is asked (askBox): what it makes, and whether it opens out (More options) as it's asked. */
-type Ask = { kind: Kind; out: boolean };
+/** What a box is asked (askBox): what it makes. */
+type Ask = { kind: Kind };
 /** The board's box shown, to ask (`useAsked`), and its project; and what's asked of the one about to be drawn (askBox). */
 let asking: { projectId: string | null; ask: (asked: Ask) => void } | null = null;
 let waiting: Ask | null = null;
 
 /**
- * New › picked on a board (no project given: the box shown): its box making `kind`, its description focused, what's typed
- * in it kept, folded or out as it was. A project's row's New review bot (Sidebar, `projectId`, `out`): the same, the box
- * opened out (More options: the bot's name is its title). The box shown, if it's that project's (its board's, or All
- * projects' with it picked); else the one drawn next, as its board shows, takes it as it's drawn (none drawn then, it's
- * forgotten).
+ * New › picked on a board (no project given: the box shown), + New, a project's row's New session or New review bot
+ * (`projectId`): its box making `kind`, its description focused, what's typed in it kept, folded or out as it was, never
+ * opened out (the user's call, Dec 17: "it should not open expanded mode but instead just focus the chat and choose the
+ * correct setting"). The box shown, if it's that project's (its board's, or All projects' with it picked); else the one
+ * drawn next, as its board shows, takes it as it's drawn (none drawn then, it's forgotten).
  */
-export function askBox(kind: Kind, projectId?: string, out = false): void {
-  if (asking && (projectId === undefined || asking.projectId === projectId)) return asking.ask({ kind, out });
-  waiting = { kind, out };
+export function askBox(kind: Kind, projectId?: string): void {
+  if (asking && (projectId === undefined || asking.projectId === projectId)) return asking.ask({ kind });
+  waiting = { kind };
   window.setTimeout(() => {
     waiting = null;
   });
@@ -100,16 +100,16 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
   const key = send === null ? draftKey(target) : null;
   const [text, setText] = useState(() => send ?? (key ? draftOf(key) : ""));
   const [typedFor, setTypedFor] = useState(key);
-  // Drawn as New review bot shows its board: making what was asked, out at once if it was asked out (askBox).
+  // Drawn as New review bot shows its board: making what was asked (askBox), folded.
   const [fields, setFields] = useState<Fields>(() => (waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS));
-  const [open, setOpen] = useState(() => waiting?.out ?? false);
+  const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   if (key !== typedFor) {
     setTypedFor(key);
     setText(key ? draftOf(key) : "");
-    // Moved to the board New review bot showed: making what was asked, out if it was asked out (askBox).
+    // Moved to the board New review bot showed: making what was asked (askBox), folded.
     setFields(waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS);
-    setOpen(waiting?.out ?? false);
+    setOpen(false);
     setClosing(false);
     onMoved();
   }
@@ -130,14 +130,9 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
     setText(typed);
     if (key) setDraft(key, typed);
   };
-  // New picks a task type and returns focus after its menu closes. Keep the draft and the current options; New review bot
-  // opens them out too (eased), as More options does.
-  useAsked(target.projectId, ({ kind, out }) => {
+  // New picks what the box makes and returns focus to it after its menu closes, keeping the draft, folded or out as it was.
+  useAsked(target.projectId, ({ kind }) => {
     setFields((was) => ({ ...was, kind }));
-    if (out && !open) {
-      setClosing(false);
-      setOpen(true);
-    }
     window.setTimeout(() => area.current?.querySelector("textarea")?.focus());
   });
   return {

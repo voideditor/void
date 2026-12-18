@@ -936,11 +936,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   name typed in place (as every name is: no box or background, its text where it was, all of it picked out to type
   over, as Claude renames); dragged, it moves among the others (each team's in its own order: the projects here in the order they were
   added, whichever team showed first, a teammate's not here after them). Its menu, right-clicked or from
-  its ⋯: New session (N: its board, its box opened out as its arrows open it, eased, making a Session whatever it was making, its
-  description focused, as New session's at the sidebar's top for the project shown: the user's call, Dec 17, "create new swarm
-  should also open that box"), New review bot (B: its board,
-  its box opened out the same, making a Review bot, its Name the bot's, its description focused, what's typed in it kept; from
-  another page, the board's box out at once), then Rename (on GitHub, its name on the team's list, for everyone in it: another team's name for it stays); Project settings
+  its ⋯: New session (N: its board, its box making a Session whatever it was making, its description focused, folded or out
+  as it was, as + New's for the project shown: the user's calls, Dec 17, "create new swarm should also open that box", then
+  "it should not open expanded mode but instead just focus the chat and choose the correct setting"), New review bot (B: its
+  board, its box making a Review bot the same way, what's typed in it kept), then Rename (on GitHub, its name on the team's list, for everyone in it: another team's name for it stays); Project settings
   (the project's own settings, in a modal); Remove… (asked first; on GitHub, off the team's list, for everyone in it: "Removes it for everyone in Acme. Nothing on disk is deleted."; in no team then, out of the app,
   nothing on disk gone). One on the team's list that isn't on this computer is a row as any other: its board has the team's
   tasks in it, and Set up in its box's place (Notice). No project is a project as any other
@@ -1024,9 +1023,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Can’t be undone."); clicked, its page (A bot). Right-clicked anywhere with no menu of its own (its empty room, a
   group's heading; not a row, a task's or a bot's, whose menu is its own, nor a teammate's task's, which has none; nor
   its box), its own menu, at the pointer as every right-click menu (2 right of it): New, a submenu of what its box makes,
-  in Makes' order, each with Makes' icon: Session (`Play`), Review bot (Bots' robot), Recurring (`RotateCw`). Picking one keeps the draft, opens the box out (its Name and Priority there to fill in), and
-  focuses the description. A project's row's New session and New review bot do the same on its board, making a Session or a
-  Review bot (its Name the bot's name). Project settings and Just me follow New on project boards.
+  in Makes' order, each with Makes' icon: Session (`Play`), Review bot (Bots' robot), Recurring (`RotateCw`). Picking one keeps the draft and focuses the description, the box making it, folded or out as it
+  was, never opened out (the user's call, Dec 17: "it should not open expanded mode but instead just focus the chat and
+  choose the correct setting"). A project's row's New session and New review bot do the same on its board, making a Session
+  or a Review bot (named by its first line, or its Name with the box out). Project settings and Just me follow New on project boards.
   The column
   beside it doesn't show. Under the column, kept at the bottom, the task box, as wide as it and as far in (each at least 28 from
   the board's sides, `--kanban-inset`; `--text-md`): one line at first, "↩ to run, ⌘↩ creates a review bot" while Session's picked (its keys drawn, Keys, centered on its words; "Enter", "Ctrl+Enter" off a Mac; Recurring picked, "⌘↩ creates a review bot" alone; a review bot's, "Check each PR for…"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
@@ -1034,7 +1034,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Shift+Enter adds a line, and a line more (typed, or pasted) is only that: the box opens out by its arrows alone (Andrew's
   way, the user's call, Dec 17, after a day of Shift+Enter opening it). Its arrows at the left under the box (`Maximize2`,
   turned in once it's out: `Minimize2`; their tooltip "Expand", then "Collapse") open it out or fold it, eased, the cursor
-  staying in the description; never off. New session and New review bot open it out too.
+  staying in the description; never off. Nothing else opens it out: not + New, New session, New review bot or New ›.
   The box grows up or folds over 200ms (`ease`). Opened out, its Name field appears above the description (`--text-lg` 600,
   placeholder "Name"), along its bottom its Priority and who's making it (You, your Avatar; only to read), in the box's pills' color (faded
   ones were too dim: the user's call, Dec 17), and Send stays

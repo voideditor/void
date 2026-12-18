@@ -390,12 +390,6 @@ in `--muted`), when at its right end (`.list-time`, `--text-sm` in `--faint`), b
 nothing to open); `--selected` when it's the one shown. Rows in a list are 2 apart. The sidebar's rows touch instead: each
 6 taller (34), its background 3 in from its top and bottom, so they seem 6 apart with no space between them that's no row's.
 
-### Card — `.list-item.card`
-
-A list item standing on its own (the Background tab's): outlined (1px `--border`), `--radius-md`, 36 tall, its words 8 in, as a
-list item's are; cards 6 apart; `--hover` when pointed at. Its small buttons at its right, as far in as from its top and bottom
-(5, its line's 1 and 4).
-
 ### Hover buttons — `.row-buttons`, `.row-button`
 
 A row's ⋯ (and the other small buttons at its end: a changed file's Edit file, a plugin's Retry, Projects' +): 24 square, shown on
@@ -788,9 +782,16 @@ background agents and 1 command running", which opens the side column's Backgrou
 
 The Background tab (`Layers`; one to a column, from the New tab or that line): what's run beside the column's chat, its own
 and its side chats' background agents and commands, and (the task's own chat's column) its task's reviews, in a column as a
-chat's: Running now, then Past, 16 apart, each folding under its heading (its name, as a section label is, then its Count
-and its Caret; pointed at, `--hover` behind it); Past folded at first, each as it was left (As it was left: a
-page opened and Back again, another tab or task and back). Under each, 4 down, a card each (Card), 6 apart: its state's icon (turning while it goes; then
+chat's, laid out as a board is (the user's call, Dec 17: "do it the same way that tasks work with the same collapsible
+styles"): grouped by kind ("group by bot vs bg"): Background (its chat's and its side chats' background agents and
+commands), then Bots (its task's reviews), each a group (`.kanban-group`) only while it has rows, what goes first in it
+(newest first), then what's ended (the latest to end first); its heading a row (`.kanban-heading`, 36 tall, all of it the
+button: its Caret, its name, how many (`.kanban-count`, `--faint`, no bubble), no icon ("just dropdown"); pointed at,
+`--hover` behind it), clicked, it folds or opens; both open at first, each as it was left (As it was left: a page opened
+and back again, another tab or task and back). A bot's Runs (A bot) are grouped by state instead: Running now (none in it,
+its heading alone, `.static`: no Caret, its room kept, nothing to open, its count saying 0, no line under it), then Past.
+Under each, its rows (`.running-row`), as a board's are: 36 tall, touching, no outline, `--hover` behind one pointed at (its
+::before, 1 in), `--selected` behind the one picked, the arrow over it and the hand over its Stop; in each: its state's icon where its heading's Caret is (turning while it goes; then
 `CircleCheck` in `--added` or `CircleX` in `--removed`; a review's, its verdict, a magnifier: `Search`, 14; a check,
 `SearchCheck`, in `--added` once it passed the commit; a cross, `SearchX`, in `--removed` once it failed it; turning while it
 reviews; slashed, `SearchSlash`, once it was canceled for a newer commit), its kind's icon, named by
@@ -799,10 +800,10 @@ words (what a background agent's for; Running command, Ran command, then a short
 `--text-sm`, cut short; a bot's name, then the commit), how it ended (Stopped, Exited with 1; `.list-detail`), and how long
 it's been at it (a stopwatch, "14s") or when it ended ("5m ago"), at its right, then Stop (`Square`, 12, a small icon button
 named by its tooltip) while a background agent or command goes, here only (none on its page): stopped so, its agent's told
-nothing (it's the user's), and a branch's agent waiting only on it reports to its Swarm Manager as its turn's end would. Running now newest first, with
-none, "Nothing running" (Empty) in its first card's place, no card (no outline); Past the latest to end first, and none, none of it. Nothing run at
-all, "Nothing has run yet" in its middle (Empty). A card clicked opens its page in the tab's place (A run), under a bar of
-its own: Back (`ArrowLeft`, "Back to Background") and Background › its name (Project › title). A task's agents (Agent 1…) aren't
+nothing (it's the user's), and a branch's agent waiting only on it reports to its Swarm Manager as its turn's end would.
+Its kind's icon is under its heading's name. Nothing run at all, "Nothing has run yet" in its middle (Empty). A row
+clicked opens its page in the tab's place (A run), under a bar of its own: Background (one button: its tab's icon,
+`Layers`, 14, `--muted`, 6 before its word; clicked, the list again; no Back of its own: they did the same) › its name. A task's agents (Agent 1…) aren't
 here: each is a session of its own, in its tab; nor is a background agent its reply waited on: it's a call in the chat,
 whose line opens its page.
 
@@ -943,8 +944,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   name would be (`.empty`). Under it,
   scrolled, a column at most 1100 wide in the middle (28 in at least), its tasks (Task row) from the top, in groups, each
   with a heading as wide as its rows and 36px tall. The heading is transparent at rest and while dragging a task.
-  On hover, it shows `--hover` inset 1px from the top and bottom. Leave 4px between groups and 4px between an open
-  heading and its rows. The rows touch. Each heading is a button that folds or opens the group, nothing of it out in the
+  On hover, it shows `--hover` inset 1px from the top and bottom. No room between groups, nor between a heading and its
+  rows: headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). The rows touch. Each heading is a button that folds or opens the group, nothing of it out in the
   column's margin: 8 in, its caret (Caret: right while it's folded, down while open), its icon (14, its color), its name
   (500) and its count (`--faint`); its rows' titles start where its name does; each group's icon its State icon, the
   same on its rows. Its groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those
@@ -1265,12 +1266,16 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   on too), a background command's, or a review's. Atop it, its line, a list item's (28 tall,
   its words 8 in): for a background agent or command, its state's icon (turning while it goes; then `CircleCheck` in
   `--added`, or `CircleX` in `--removed`), how it stands (Working, Running; Done, Failed, Stopped, Exited with 1; `--muted`),
-  and how long (`--faint`, ticking while it goes), no Stop (that's its card's); for a review, its verdict, the commit and
-  when. Under it, what it did: a background agent's chat (what it was asked, then its turns, the one
+  and how long (`--faint`, ticking while it goes), no Stop (that's its row's); a review's has no line atop it, its chat from
+  its first message (the user's call, Dec 17: "just start with the user-looking message"), and ends with its Verdict.
+  Under it, what it did: a background agent's chat (what it was asked, then its turns, the one
   going as it's written), as a chat with no input box, kept at its bottom as it grows (its words and its tool calls' lines, its runs of calls opened, a line each; read again
   each second while it goes; once it's ended, a call it was still making ended too, Stopped, nothing turning); a review's
-  what it found (a Block: its verdict's icon and its line; for a fail, all of it under them; canceled, "Canceled due to a
-  newer commit") and its chat (the commit and its files it was given, what it read: the commit's changes, files; its
+  chat (nothing over it: the user's call, Dec 17, "the gray line there means absolutely nothing"), then at its end, where
+  the review ends, its Verdict ("indicate it is the verdict"): a block (outlined, `--radius-md`, 10 by 12 in), its head its
+  verdict's magnifier, "Verdict" (`--muted`) and how it came out, 500 in its color (Passed `--added`, Failed `--removed`,
+  Canceled `--muted`), then what it found (a fail's all of it under that; canceled, "Canceled due to a newer commit"); none
+  while it's still reviewing (the commit and its files it was given, what it read: the commit's changes, files; its
   finish_review a line with its verdict's magnifier, "Failed: " or "Passed: " and what it found). A command's is its terminal (`CommandTerminal`, xterm, as the Terminal tab's: its
   font and colors), 4 under its line, in a box of its own (on `--bubble`, `--radius-md`, its words 8 by 12 in), as tall as
   what it shows up to 14 rows, past which it scrolls in it (the page never grows), only to read: the command after a prompt (`$`, dimmed), then what it printed, as a

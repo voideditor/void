@@ -164,16 +164,14 @@ async function run(page) {
   await sideTab("Changes").click();
   await back("Files again, after another tab", sideTab("Files"), filesPlace, filesWas);
 
-  // ---- Running: Past unfolded, a run's page and Back; another tab and back
+  // ---- Running: its Bots (its task's reviews, open at first), a run's page and Back; another tab and back
   await newTab("Background");
-  const past = page.locator('.side-body .running-part[data-part="Past"] > .running-fold');
-  await past.click();
-  await page.locator('.side-body .running-part[data-part="Past"] .running-card').first().waitFor();
-  const runningPlace = () => page.evaluate(() => ({ list: !!document.querySelector(".side-body .running-page"), past: document.querySelector('.side-body .running-part[data-part="Past"] > .running-fold')?.getAttribute("aria-expanded") ?? null }));
+  await page.locator('.side-body .running-part[data-part="Bots"] .running-row').first().waitFor();
+  const runningPlace = () => page.evaluate(() => ({ list: !!document.querySelector(".side-body .running-page"), bots: document.querySelector('.side-body .running-part[data-part="Bots"] > .kanban-heading')?.getAttribute("aria-expanded") ?? null }));
   const runningWas = await runningPlace();
-  await page.locator('.side-body .running-part[data-part="Past"] .running-card').first().click();
+  await page.locator('.side-body .running-part[data-part="Bots"] .running-row').first().click();
   await page.locator(".side-body .running-item").waitFor();
-  await back("a run's page, then Back", page.locator(".side-body .sub-bar .bar-back"), runningPlace, runningWas);
+  await back("a run's page, then Back", page.locator(".side-body .sub-bar > .crumb"), runningPlace, runningWas);
   await sideTab("Changes").click();
   await back("Background again, after another tab", sideTab("Background"), runningPlace, runningWas);
 
@@ -183,13 +181,13 @@ async function run(page) {
   await page.locator(".bot-page").waitFor();
   const botTab = (name) => page.locator(".bot-page .main-header .main-tab", { hasText: name });
   await botTab("Runs").click();
-  await page.locator(".bot-page .running-card").first().click();
+  await page.locator(".bot-page .running-row").first().click();
   await page.locator(".bot-page .bot-transcript").waitFor();
   const botPlace = () =>
     page.evaluate(() => ({
       tab: document.querySelector(".bot-page .main-tab[data-state=active] .label")?.textContent ?? null,
       transcript: !!document.querySelector(".bot-page .bot-transcript"),
-      picked: document.querySelector(".bot-page .running-card.selected")?.dataset.running ?? null,
+      picked: document.querySelector(".bot-page .running-row.selected")?.dataset.running ?? null,
     }));
   const botWas = await botPlace();
   check(botWas.tab === "Runs" && botWas.transcript && botWas.picked !== null, "a bot's Runs, a run's Transcript open beside them", botWas);

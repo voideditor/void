@@ -17,12 +17,12 @@ type OpenFile = (file: string, line: number | null) => void;
  * chat with no input box: its line (how it stands, Stop while it goes), then what it did, kept at its bottom as it grows;
  * quiet (Page loading) till it's read. A background command's is its terminal instead (WorkView).
  */
-export function RunView({ head, cwd, onOpenFile, loading, children }: { head: ReactNode; cwd: string | null; onOpenFile: OpenFile; loading: boolean; children: ReactNode }) {
+export function RunView({ head, cwd, onOpenFile, loading, children }: { head?: ReactNode; cwd: string | null; onOpenFile: OpenFile; loading: boolean; children: ReactNode }) {
   const scroll = useChatScroll(!loading);
   return (
     <div className="thread run-view">
       <ChatPane scroll={scroll} worktree={cwd} onOpenFile={onOpenFile}>
-        <div className="run-head">{head}</div>
+        {head !== undefined && <div className="run-head">{head}</div>}
         {children}
       </ChatPane>
       {loading && (

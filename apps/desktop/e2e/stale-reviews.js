@@ -302,12 +302,12 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   if ((await page.locator(".side-body").count()) === 0) await page.locator('button[aria-label="Side panel"]').first().click();
   await page.locator('.side-tabs[data-place="top"] button[aria-label="New tab"]').click();
   await page.locator('.side-body[data-place="top"] .side-new-option', { hasText: "Background" }).click();
-  const past = page.locator('.side-body .running-part[data-part="Past"] > .running-fold');
+  const past = page.locator('.side-body .running-part[data-part="Bots"] > .kanban-heading');
   await past.waitFor({ timeout: 5000 });
   if ((await past.getAttribute("aria-expanded")) === "false") await past.click();
-  const pastCards = '.side-body .running-part[data-part="Past"] .running-card';
-  // The final verdict reaches disk before the corresponding Running row moves into Past.
-  await page.waitForFunction(({ selector, count }) => document.querySelectorAll(selector).length === count, { selector: pastCards, count: runs().length }, { timeout: 10000 });
+  const pastCards = '.side-body .running-part[data-part="Bots"] .running-row';
+  // The final verdict reaches disk before its row's icon stops turning.
+  await page.waitForFunction(({ selector, count }) => document.querySelectorAll(selector).length === count && ![...document.querySelectorAll(selector)].some((row) => row.querySelector('.reviewer-icon[data-verdict="running"]')), { selector: pastCards, count: runs().length }, { timeout: 10000 });
   const listed = await page.locator(pastCards).evaluateAll((all) =>
     all.map((c) => ({ verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, said: c.querySelector(".reviewer-icon")?.getAttribute("aria-label"), commit: c.querySelector(".list-detail")?.textContent })),
   );
@@ -327,13 +327,18 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await page.locator(".side-body .running-item .run-view .message").first().waitFor({ timeout: 5000 });
   const opened = await page.evaluate(() => ({
     found: document.querySelector(".side-body .run-view .review-found .block-head")?.textContent ?? null,
-    verdict: document.querySelector(".side-body .run-view .review-found")?.getAttribute("data-verdict") ?? null,
+    head: !!document.querySelector(".side-body .run-view .run-head"),
+    verdict: (() => {
+      const v = document.querySelector(".side-body .run-view .review-verdict");
+      const after = v && [...document.querySelectorAll(".side-body .run-view :is(.message, .reply)")].every((m) => m.compareDocumentPosition(v) & Node.DOCUMENT_POSITION_FOLLOWING);
+      return v && { outcome: v.querySelector(".review-verdict-outcome")?.textContent ?? null, said: v.querySelector(".review-verdict-said")?.textContent ?? null, label: v.querySelector(".review-verdict-label")?.textContent ?? null, after, text: v.textContent };
+    })(),
     given: document.querySelector(".side-body .run-view .message")?.textContent ?? "",
     composer: document.querySelectorAll(".side-body .run-view .thread-composer").length,
   }));
   check(
-    opened.found === "Canceled due to a newer commit" && opened.verdict === "canceled" && opened.given.includes("Polish the notes") && opened.given.includes("notes.md") && opened.composer === 0,
-    "a canceled run opened, in the Background tab: “Canceled due to a newer commit”, then its chat, only to read",
+    !opened.head && opened.verdict?.outcome === "Canceled" && opened.verdict.said === "Canceled due to a newer commit" && opened.verdict.after && opened.given.includes("Polish the notes") && opened.given.includes("notes.md") && opened.composer === 0,
+    "a canceled run opened, in the Background tab: its chat from its first message (no line over it), then at its end its Verdict: Canceled, why; only to read",
     { ...opened, given: opened.given.slice(0, 160) },
   );
   await shot("canceled-run");
@@ -342,16 +347,17 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await shot("canceled-run-dark");
   // One canceled before it began (the draft's third reviewer's): back to the list, and opened; looked at once its chat's read
   // (nothing loading).
-  await page.locator('.side-body .running-item button[aria-label="Back to Background"]').click();
+  await page.locator('.side-body .running-item .sub-bar > .crumb').click();
   await canceledCard("Draft the notes", third?.reviewer ?? "").click();
-  await page.locator(".side-body .run-view .review-found").waitFor({ timeout: 5000 });
+  await page.locator(".side-body .running-item .run-view").waitFor({ timeout: 5000 });
   await page.locator(".side-body .run-view .page-loading").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   const never = await page.evaluate(() => ({
-    found: document.querySelector(".side-body .run-view .review-found .block-head")?.textContent ?? null,
+    head: !!document.querySelector(".side-body .run-view .run-head"),
+    outcome: document.querySelector(".side-body .run-view .review-verdict .review-verdict-outcome")?.textContent ?? null,
     messages: document.querySelectorAll(".side-body .run-view .message").length,
     loading: document.querySelectorAll(".side-body .run-view .page-loading").length,
   }));
-  check(never.found === "Canceled due to a newer commit" && never.messages === 0 && never.loading === 0, "one canceled before it began, opened: why, and no chat (nothing left loading)", never);
+  check(!never.head && never.outcome === "Canceled" && never.messages === 0 && never.loading === 0, "one canceled before it began, opened: no chat (nothing left loading), its Verdict alone: Canceled", never);
   await shot("passed-over-run");
 
   // Interrupt PR reviewers is at Cancel. A snapshot has no moving branch and must not be mistaken for a stale

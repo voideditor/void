@@ -547,44 +547,38 @@
 }
 
 /*
- * The column's Background tab (docs/design.md, Running): Running now, then Past, 16 apart, each folding under its heading (its
- * name, a section label's, how many, and its caret), its cards 4 under it, 6 apart: its state's icon, its kind's (named by a
- * tooltip), its words (a command's preview in --font-mono), how long or how long ago, and Stop while it goes. One clicked: its
- * page, under a bar of its own (Back, Running › its name).
+ * The column's Background tab (docs/design.md, Running), as a board is (Kanban): Running now, then Past, each a group, its
+ * heading a row (.kanban-heading: caret, icon, name, count) and its rows under it, every row 36 tall, touching (the user's
+ * call, Dec 17: no cards, no gaps, no bubble on a count). A row: its state's icon where a heading's caret is, its kind's
+ * where a heading's icon is, so its words start where a heading's name does; a command's preview in --font-mono, how long
+ * or how long ago, and Stop while it goes. One clicked: its page, under a bar of its own (Background › its name).
  */
 .running-page > .messages-inner {
-  gap: 16px;
+  gap: 0;
 }
 
-.running-part {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+/* A heading with none under it: its caret's room kept (12), nothing to fold. */
+.caret-room {
+  flex: none;
+  width: 12px;
 }
 
-.running-fold {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  align-self: flex-start;
-  height: var(--control-sm);
-  padding: 0 var(--inset-row);
-  border-radius: var(--radius-sm);
-  /* Its words at their own size and weight, as every heading's: never a smaller, heavier label's. */
-  color: var(--text);
+/* The arrow over it, as over a board's row (the user's call, Dec 17); its Stop, a button in it, the hand, as a board row's buttons have it. */
+.list-item.running-row {
+  height: 36px;
+  border-radius: 0;
 }
 
-.running-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.running-card {
+.running-row .running-stop {
   cursor: pointer;
 }
 
-.running-card > .label {
+/* Its state's icon (14) in a heading's caret's room (12): 2 out of it, so its kind's icon is where a heading's is. */
+.running-row > :first-child {
+  margin-right: -2px;
+}
+
+.running-row > .label {
   flex: none;
   max-width: 60%;
   overflow: hidden;
@@ -592,13 +586,13 @@
   white-space: nowrap;
 }
 
-.running-card > .list-detail {
+.running-row > .list-detail {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.running-card > svg,
+.running-row > svg,
 .running-kind {
   display: flex;
   flex: none;
@@ -608,13 +602,62 @@
   color: var(--muted);
 }
 
-.running-card > .list-time {
+.running-row > .list-time {
   margin-left: auto;
 }
 
 /* Its Stop: at its right, as far in as from its top and bottom (36: 5, its line's 1 and 4). */
-.running-card > .running-stop {
+.running-row > .running-stop {
   margin-right: -4px;
+}
+
+/* Picked out (its page open beside the list), as a board's row is: behind it (::before, ui.css), not on it. */
+.list-item.running-row.selected {
+  background: none;
+}
+
+/*
+ * A review's verdict, at the end of its chat (ReviewRunView's Verdict): outlined, --radius-md, 10 by 12 in; its head its
+ * verdict's magnifier, Verdict (--muted) and how it came out (500, in its color: Passed --added, Failed --removed,
+ * Canceled --muted); under it, what it found, a fail's all of it.
+ */
+.review-verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.review-verdict-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.review-verdict-label {
+  color: var(--muted);
+}
+
+.review-verdict-outcome {
+  font-weight: var(--weight-medium);
+}
+
+.review-verdict[data-verdict="passed"] .review-verdict-outcome {
+  color: var(--added);
+}
+
+.review-verdict[data-verdict="failed"] .review-verdict-outcome {
+  color: var(--removed);
+}
+
+.review-verdict[data-verdict="canceled"] .review-verdict-outcome {
+  color: var(--muted);
+}
+
+.review-verdict-said {
+  margin: 0;
 }
 
 .running-item {

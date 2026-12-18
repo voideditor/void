@@ -509,10 +509,10 @@ async function teamScreens() {
     await shot("bot");
     // Its Runs, as the Running tab lists them; one opened in its Transcript beside them: what it found, then its review chat.
     await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
-    await page.locator(".bot-page .running-card").first().waitFor();
+    await page.locator(".bot-page .running-row").first().waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-runs");
-    await page.locator(".bot-page .running-card").first().click();
+    await page.locator(".bot-page .running-row").first().click();
     await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-run");
@@ -559,26 +559,24 @@ async function teamScreens() {
     await page.locator(".thread:not([hidden]) .running .running-line").waitFor();
     await shot("running");
     await page.locator(".thread:not([hidden]) .running .running-line").click();
-    await page.locator('.side-body .running-part[data-part="Running now"] .running-card').nth(1).waitFor();
-    const past = page.locator('.side-body .running-part[data-part="Past"] > .running-fold');
-    if (await past.count()) await past.click();
+    await page.locator('.side-body .running-part[data-part="Background"] .running-row').nth(1).waitFor();
     await sleep(400);
     await shot("running-tab");
-    await page.locator('.side-body .running-card[data-running^="work:"]').first().click();
+    await page.locator('.side-body .running-row[data-running^="work:"]').first().click();
     await page.locator(".side-body .running-item .run-view .tool-call").first().waitFor();
     await sleep(800);
     await shot("running-agent");
-    await page.locator(".side-body .sub-bar .bar-back").click();
-    await page.locator('.side-body .running-card[data-running^="work:"]').nth(1).click();
+    await page.locator(".side-body .sub-bar > .crumb").click();
+    await page.locator('.side-body .running-row[data-running^="work:"]').nth(1).click();
     await page.locator(".side-body .running-item .run-terminal .xterm-rows").waitFor();
     await sleep(2500);
     await shot("running-command");
-    await page.locator(".side-body .sub-bar .bar-back").click();
-    // Each stopped: one leaves Running now as it's stopped (its Stop with it), so always the first one left.
-    const stops = page.locator('.side-body .running-card button[aria-label="Stop"]');
+    await page.locator(".side-body .sub-bar > .crumb").click();
+    // Each stopped: its Stop goes with it as it's stopped, so always the first one left.
+    const stops = page.locator('.side-body .running-row button[aria-label="Stop"]');
     for (let left = await stops.count(); left > 0; left = await stops.count()) {
       await stops.first().click();
-      await page.waitForFunction((n) => document.querySelectorAll('.side-body .running-card button[aria-label="Stop"]').length < n, left, { timeout: 10000 });
+      await page.waitForFunction((n) => document.querySelectorAll('.side-body .running-row button[aria-label="Stop"]').length < n, left, { timeout: 10000 });
     }
     await page.locator(".thread:not([hidden]) .running").waitFor({ state: "detached", timeout: 10000 });
     await closeColumn();

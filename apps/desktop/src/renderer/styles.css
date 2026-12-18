@@ -227,7 +227,7 @@ svg {
  */
 .sidebar-head,
 .row,
-.list-item:is(.task-row, .bot-row),
+.list-item:is(.task-row, .bot-row, .running-row),
 .kanban-heading {
   position: relative;
   isolation: isolate;
@@ -235,7 +235,7 @@ svg {
 
 .sidebar-head::before,
 .row::before,
-.list-item:is(.task-row, .bot-row)::before,
+.list-item:is(.task-row, .bot-row, .running-row)::before,
 .kanban-heading::before {
   content: "";
   position: absolute;
@@ -244,7 +244,7 @@ svg {
   border-radius: 7px;
 }
 
-.list-item:is(.task-row, .bot-row)::before,
+.list-item:is(.task-row, .bot-row, .running-row)::before,
 .kanban-heading::before {
   border-radius: var(--radius-md);
 }
@@ -772,10 +772,6 @@ svg {
   pointer-events: none;
 }
 
-.kanban-tasks > .empty-state + .kanban-group > .kanban-heading {
-  margin-top: 0;
-}
-
 /* Its rows' titles start where its headings' names do: past a caret, an icon and their gaps (12, 14, 8 each), 8 in. */
 .kanban-tasks,
 .drag-stack {
@@ -832,7 +828,8 @@ svg {
 
 /*
  * A group's heading is as wide and tall as its rows. Its caret, state icon, name and count start 8px in, with the name
- * aligned to the task titles. Leave 4px above and below the heading and no space between tasks. Click to fold or open.
+ * aligned to the task titles. No room over or under it: headings and rows all 36 tall, touching, every line as far from
+ * the next (the user's call, Dec 17). Click to fold or open.
  */
 .kanban-heading {
   display: flex;
@@ -840,20 +837,9 @@ svg {
   align-items: center;
   gap: 8px;
   height: 36px;
-  margin-top: 4px;
-  margin-bottom: 4px;
   padding: 0 var(--inset-row);
   font-weight: var(--weight-medium);
   text-align: left;
-}
-
-.kanban-group:first-child > .kanban-heading {
-  margin-top: 0;
-}
-
-/* Folded, nothing under it: no room under it either, so folded headings are as far apart as a heading is from its rows (4). */
-.kanban-heading[aria-expanded="false"] {
-  margin-bottom: 0;
 }
 
 /*

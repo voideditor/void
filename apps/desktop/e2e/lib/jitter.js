@@ -178,7 +178,7 @@ async function sweep(part, names, only = []) {
       await page.locator(".bot-page").waitFor();
       if ((await page.locator(".bot-page .bot-transcript").count()) === 0) {
         await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
-        await page.locator(".bot-page .running-card").first().click();
+        await page.locator(".bot-page .running-row").first().click();
       }
       await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor();
     }, [() => !!document.querySelector(".bot-page .bot-transcript .run-view .message") && !document.querySelector(".page.settings"), null], [".bot-page .bot-transcript"], { group: "a bot" }),

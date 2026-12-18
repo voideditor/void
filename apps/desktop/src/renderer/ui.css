@@ -15,11 +15,10 @@
 .option:hover,
 .pill:is(:hover, [data-state="open"]),
 .bar:is(.page-title, .sub-bar) > .crumb:hover,
-.running-fold:hover,
 .facepile:is(:hover, [data-state="open"]),
 .tab:hover,
-.list-item:not(.task-row, .bot-row):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
-.list-item:is(.task-row, .bot-row):is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
+.list-item:not(.task-row, .bot-row, .running-row):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
+.list-item:is(.task-row, .bot-row, .running-row):is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .menu-item[data-state="open"]:not([data-highlighted]),
 .menu-item[data-highlighted],
 .command [cmdk-item][data-selected="true"],
@@ -30,7 +29,7 @@
 /* :where() keeps this weaker than .selected. */
 .row:where([data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .archived li:hover,
-.kanban-heading:hover::before,
+.kanban-heading:not(.static):hover::before,
 .send:hover:not(:disabled),
 .main-tab-item:hover,
 .side-tab:hover,
@@ -57,6 +56,7 @@
 .icon-button:is(.on, [aria-expanded="true"]),
 .tab:is([data-state="active"], [aria-selected="true"], .selected),
 .list-item.task-row[data-selected]::before,
+.list-item.running-row.selected::before,
 .list-item:is(.selected, [aria-selected="true"], [data-state="active"]),
 .menu-item:is([data-checked], [data-state="checked"]),
 .sidebar-head:has(.sidebar-head-label[aria-pressed="true"])::before,
@@ -532,7 +532,8 @@
   color: var(--muted);
 }
 
-.crumb-arrow {
+.crumb-arrow,
+.crumb-icon {
   flex: none;
   margin-right: 6px;
   color: var(--muted);
@@ -964,19 +965,6 @@
 
 .list-item.large {
   height: var(--control-lg);
-}
-
-/* A card: a list item standing on its own (the Background tab's), outlined, --radius-md, 36 tall; cards 6 apart. */
-.list-item.card {
-  height: 36px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-}
-
-/* Nothing in its place (`.empty`, the Background tab's Nothing running): as tall, its words where a card's are, but no
-   outline: it's no card (docs/design.md, Empty). */
-.list-item.card.empty {
-  border-color: transparent;
 }
 
 /*

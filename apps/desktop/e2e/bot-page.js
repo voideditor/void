@@ -224,19 +224,19 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // ---- Runs: as the Background tab lists what ran (RunningList): Running now (none), then Past, open, its own runs alone,
   // newest first, a card each (36 tall): its verdict, its robot (its kind), its task's title, its commit and when
   await tab("Runs").click();
-  const pastCards = '.bot-page .running-part[data-part="Past"] .running-card';
+  const pastCards = '.bot-page .running-part[data-part="Past"] .running-row';
   await page.locator(pastCards).first().waitFor({ timeout: 3000 });
   const listed = await page.locator(pastCards).evaluateAll((all) =>
     all.map((c) => ({ run: c.dataset.running, verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, robot: !!c.querySelector(".running-kind .bot-icon"), task: c.querySelector(".label")?.textContent, commit: c.querySelector(".list-detail")?.textContent, when: c.querySelector(".list-time")?.textContent, tall: Math.round(c.getBoundingClientRect().height) })),
   );
-  const parts = await page.locator(".bot-page .running-part > .running-fold").evaluateAll((all) => all.map((f) => [f.closest(".running-part")?.dataset.part, f.getAttribute("aria-expanded")]));
+  const parts = await page.locator(".bot-page .running-part > .kanban-heading").evaluateAll((all) => all.map((f) => [f.closest(".running-part")?.dataset.part, f.getAttribute("aria-expanded")]));
   const runsPicked = await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent();
   check(
     same(listed.map(({ when: _, ...r }) => r), [
       { run: "run:run-totals", verdict: "failed", robot: true, task: "Fix the totals", commit: "f0e1d2c Round totals to cents", tall: 36 },
       { run: "run:run-receipt", verdict: "passed", robot: true, task: "Add the receipt", commit: "a1b2c3d Add the receipt page", tall: 36 },
-    ]) && listed.every((r) => / ago$/.test(r.when ?? "")) && same(parts, [["Running now", "true"], ["Past", "true"]]) && runsPicked === "Runs",
-    "Runs (picked), as the Background tab lists what ran: Running now, then Past (open), its own runs alone, newest first, a card each (36 tall): its verdict (failed, passed), its robot, its task's title, its commit (short sha and subject) and when",
+    ]) && listed.every((r) => / ago$/.test(r.when ?? "")) && same(parts, [["Running now", null], ["Past", "true"]]) && runsPicked === "Runs",
+    "Runs (picked), as the Background tab lists what ran: Running now (0, nothing to open), then Past (open), its own runs alone, newest first, a row each (36 tall): its verdict (failed, passed), its robot, its task's title, its commit (short sha and subject) and when",
     { listed, parts, runsPicked },
   );
 
@@ -248,15 +248,19 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const shown = await page.evaluate(() => ({
     tab: document.querySelector(".bot-page .bot-transcript .side-tab.selected .label")?.textContent ?? null,
     right: document.querySelector(".bot-page .bot-transcript").getBoundingClientRect().left > document.querySelector(".bot-page .running-page").getBoundingClientRect().right - 1,
-    cards: document.querySelectorAll(".bot-page .running-card").length,
-    picked: [...document.querySelectorAll(".bot-page .running-card.selected")].map((c) => c.dataset.running),
-    found: document.querySelector(".bot-page .bot-transcript .review-found .block-head")?.textContent ?? null,
+    cards: document.querySelectorAll(".bot-page .running-row").length,
+    picked: [...document.querySelectorAll(".bot-page .running-row.selected")].map((c) => c.dataset.running),
+    verdict: (() => {
+      const v = document.querySelector(".bot-page .bot-transcript .run-view .review-verdict");
+      const after = v && [...document.querySelectorAll(".bot-page .bot-transcript .run-view :is(.message, .reply)")].every((m) => m.compareDocumentPosition(v) & Node.DOCUMENT_POSITION_FOLLOWING);
+      return v && { outcome: v.querySelector(".review-verdict-outcome")?.textContent ?? null, said: v.querySelector(".review-verdict-said")?.textContent ?? null, label: v.querySelector(".review-verdict-label")?.textContent ?? null, after, text: v.textContent };
+    })(),
     said: document.querySelector(".bot-page .bot-transcript .run-view .message")?.textContent?.includes("Review commit f0e1d2c") ?? false,
     page: document.querySelector(".page-title .bar-title")?.textContent ?? null,
   }));
   check(
-    same(shown, { tab: "Transcript", right: true, cards: 2, picked: ["run:run-totals"], found: "Nothing tests the rounding", said: true, page: "Tests" }),
-    "a run clicked: its Transcript at the list's right (what it found, its review chat), the list staying, its card picked out, the bot's page still",
+    same({ ...shown, verdict: shown.verdict && { outcome: shown.verdict.outcome, said: shown.verdict.said, label: shown.verdict.label, after: shown.verdict.after } }, { tab: "Transcript", right: true, cards: 2, picked: ["run:run-totals"], verdict: { outcome: "Failed", said: "Nothing tests the rounding", label: "Verdict", after: true }, said: true, page: "Tests" }),
+    "a run clicked: its Transcript at the list's right (its review chat from its first message, then at its end its Verdict: Failed, what it found), the list staying, its row picked out, the bot's page still",
     shown,
   );
   check(same(await pickedOut(), ["demo"]), "its project still picked out in the sidebar", await pickedOut());
@@ -287,7 +291,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const kept = (await page.locator(".bot-page .bot-transcript .run-view .message").count()) > 0;
   await tab("Runs").click();
   await page.locator(pastCards).first().waitFor({ timeout: 3000 });
-  const stillPicked = await page.locator(".bot-page .running-card.selected").evaluateAll((all) => all.map((c) => c.dataset.running));
+  const stillPicked = await page.locator(".bot-page .running-row.selected").evaluateAll((all) => all.map((c) => c.dataset.running));
   check(kept && same(stillPicked, ["run:run-totals"]), "it stays as the tabs change: Instructions beside it, and back on Runs its card still picked out", { kept, stillPicked });
 
   // ---- Go to: the task's page, its column on its Background tab, open on the run; Back, the bot's page, the Transcript as it was
@@ -303,12 +307,12 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // No Back button (the crumbs and ⌘←): ⌘← with nothing focused goes back.
   await goBack();
   await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor({ timeout: 5000 });
-  const returned = await page.evaluate(() => ({ page: document.querySelector(".bot-page .page-title .bar-title")?.textContent ?? null, picked: [...document.querySelectorAll(".bot-page .running-card.selected")].map((c) => c.dataset.running) }));
+  const returned = await page.evaluate(() => ({ page: document.querySelector(".bot-page .page-title .bar-title")?.textContent ?? null, picked: [...document.querySelectorAll(".bot-page .running-row.selected")].map((c) => c.dataset.running) }));
   check(same(returned, { page: "Tests", picked: ["run:run-totals"] }), "⌘←: the bot's page, on Runs, the run's Transcript open as it was, its card picked out", returned);
 
   await page.locator(".bot-page .bot-transcript .side-tab").hover();
   await page.locator('.bot-page .bot-transcript button[aria-label="Close Transcript"]').click();
-  const again = await until(async () => (await page.locator(".bot-page .bot-transcript").count()) === 0 && (await page.locator(pastCards).count()) === 2 && (await page.locator(".bot-page .running-card.selected").count()) === 0, 3000);
+  const again = await until(async () => (await page.locator(".bot-page .bot-transcript").count()) === 0 && (await page.locator(pastCards).count()) === 2 && (await page.locator(".bot-page .running-row.selected").count()) === 0, 3000);
   check(!!again, "its ×: the Transcript closed, the list as it was, nothing picked out");
 
   // ---- its bars as a task's: its project's name and its first tab where a task's are, its robot where a task's title
@@ -342,7 +346,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   check(docs?.text === "Check the docs read well.", "instructions an earlier version saved under a `# Instructions` line: shown without it", docs);
   await tab("Runs").click();
   const empty = await until(() => page.locator(".bot-page .empty-state").textContent().catch(() => null), 3000);
-  check(empty === "No runs yet" && (await page.locator(".bot-page .running-card").count()) === 0, "a bot with no runs: “No runs yet”, in its middle (Empty)", empty);
+  check(empty === "No runs yet" && (await page.locator(".bot-page .running-row").count()) === 0, "a bot with no runs: “No runs yet”, in its middle (Empty)", empty);
 
   // ---- ⌘←, ⌘W and its project's name: its board. From All projects, All projects › demo › its name: ⌘← goes back there,
   // and ⌘→ in the board's box, empty, goes forward to the page it left, on the tab it had; All projects goes there too

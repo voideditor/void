@@ -126,7 +126,7 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   };
   /** The totals' run, from the bot's Runs (its Transcript beside them), then the file it names: its task's page, the file beside its chat. */
   const openRun = async () => {
-    await page.locator('.bot-page .running-card[data-running="run:run-totals"]').click();
+    await page.locator('.bot-page .running-row[data-running="run:run-totals"]').click();
     await page.locator(".bot-page .bot-transcript .file-link").first().click();
     return shows(RUN);
   };

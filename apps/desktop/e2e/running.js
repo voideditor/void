@@ -107,28 +107,28 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const runningTab = page.locator('.side-tab.selected[data-side-tab="running"]');
   await runningTab.waitFor({ timeout: 5000 });
   const cards = (part) =>
-    page.locator(`.side-body .running-part[data-part="${part}"] .running-card`).evaluateAll((all) =>
+    page.locator(`.side-body .running-part[data-part="${part}"] .running-row`).evaluateAll((all) =>
       all.map((c) => ({ key: c.dataset.running, label: c.querySelector(".label")?.textContent, preview: c.querySelector(".running-preview")?.textContent ?? null, mono: c.querySelector(".running-preview") ? getComputedStyle(c.querySelector(".running-preview")).fontFamily : null, detail: c.querySelector(".list-detail:not(.running-preview)")?.textContent ?? null, time: c.querySelector(".list-time")?.textContent, stop: !!c.querySelector('button[aria-label="Stop"]'), height: Math.round(c.getBoundingClientRect().height), top: Math.round(c.getBoundingClientRect().top), bottom: Math.round(c.getBoundingClientRect().bottom) })),
     );
   const now = await until(async () => {
-    const got = await cards("Running now");
+    const got = await cards("Background");
     return got.length === 2 && got;
   }, 5000);
   check(
     (await runningTab.innerText()).trim() === "Background" &&
       now?.[0]?.key === `work:${agent}` && now[0].label === "Look around" && now[0].preview === null &&
       now[1]?.key === `work:${command}` && now[1].label === "Running command" && now[1].preview?.startsWith("for i in $(seq 1 20)") && /mono|Menlo|monospace/i.test(now[1].mono ?? "") &&
-      now.every((c) => c.stop && /^\d+s$/.test(c.time ?? "") && c.height === 36) && now[1].top - now[0].bottom === 6 && (await page.locator('.side-body .running-part[data-part="Past"]').count()) === 0,
-    "its Background tab, Running now: a card each (36 tall, 6 apart), the newest first, what each is (a command's preview in mono), how long, and Stop; no Past yet",
+      now.every((c) => c.stop && /^\d+s$/.test(c.time ?? "") && c.height === 36) && now[1].top - now[0].bottom === 0 && (await page.locator('.side-body .running-part[data-part="Bots"]').count()) === 0,
+    "its Background tab, its Background group (by kind: its agents and commands): a row each, as a board's (36 tall, touching), the newest first, what each is (a command's preview in mono), how long, and Stop; no Bots (no reviews)",
     now,
   );
   // Its heading: its name, how many, its caret turned down (open).
-  const heading = await page.locator('.side-body .running-part[data-part="Running now"] > .running-fold').evaluate((h) => ({ text: h.textContent, count: h.querySelector(".count")?.textContent, open: h.getAttribute("aria-expanded") }));
-  check(heading.text === "Running now2" && heading.count === "2" && heading.open === "true", "Running now's heading: its name, how many, open", heading);
+  const heading = await page.locator('.side-body .running-part[data-part="Background"] > .kanban-heading').evaluate((h) => ({ text: h.textContent, count: h.querySelector(".kanban-count")?.textContent, open: h.getAttribute("aria-expanded") }));
+  check(heading.text === "Background2" && heading.count === "2" && heading.open === "true", "its heading: its name, how many, open", heading);
   // Each kind's icon, named by its tooltip.
   const tips = [];
   for (const key of [`work:${agent}`, `work:${command}`]) {
-    await page.locator(`.side-body .running-card[data-running="${key}"] .running-kind`).hover();
+    await page.locator(`.side-body .running-row[data-running="${key}"] .running-kind`).hover();
     tips.push(await page.locator(".tooltip").first().innerText().catch(() => null));
     await page.mouse.move(0, 0);
     await until(async () => (await page.locator(".tooltip").count()) === 0, 2000);
@@ -138,7 +138,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   // ---- the command's card clicked: its page in the tab, Back and Background › the command, how it stands (no Stop: that's on its
   // card); its terminal, the command after a prompt, then its output as it prints it, in a box as tall as what it shows up to
   // 14 rows, which it then scrolls in (the page doesn't grow)
-  await page.locator(`.side-body .running-card[data-running="work:${command}"]`).click();
+  await page.locator(`.side-body .running-row[data-running="work:${command}"]`).click();
   const terminal = ".side-body .running-item .run-terminal";
   const screen = () => page.locator(`${terminal} .xterm-rows`).innerText().catch(() => "");
   const output = await until(async () => {
@@ -152,7 +152,8 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     return {
       crumb: document.querySelector(".side-body .sub-bar .crumb")?.textContent,
       title: document.querySelector(".side-body .sub-bar .bar-title")?.textContent,
-      back: document.querySelector('.side-body .sub-bar .bar-back[aria-label="Back to Background"]') !== null,
+      // Background one button, its tab's icon in it (no Back of its own).
+      back: !!document.querySelector(".side-body .sub-bar > .crumb > .crumb-icon") && !document.querySelector(".side-body .sub-bar .bar-back"),
       head: document.querySelector(".side-body .running-item .run-head")?.innerText ?? "",
       buttons: document.querySelectorAll(".side-body .running-item .run-head button").length,
       tabs: [...document.querySelectorAll(".side-tab .label")].map((l) => l.textContent),
@@ -167,7 +168,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     { output: output && output.slice(-120), ...page1 },
   );
   // Back, to the list.
-  await page.locator(".side-body .sub-bar .bar-back").click();
+  await page.locator(".side-body .sub-bar > .crumb").click();
   check((await page.locator(".side-body .running-page").count()) === 1, "Back: the list again");
 
   // ---- the agent's line clicked: its page in the same tab, its steps as they come, no Stop on it
@@ -183,10 +184,9 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   );
 
   // ---- Stop on its card: it ends; over the input box, the command alone; its page says Stopped, nothing in it turning
-  await page.locator(".side-body .sub-bar .bar-back").click();
-  await page.locator(`.side-body .running-card[data-running="work:${agent}"] button[aria-label="Stop"]`).click();
+  await page.locator(".side-body .sub-bar > .crumb").click();
+  await page.locator(`.side-body .running-row[data-running="work:${agent}"] button[aria-label="Stop"]`).click();
   const left = await until(async () => ((await stripSays()) === "1 command running" ? stripSays() : null), 6000);
-  await page.locator('.side-body .running-part[data-part="Past"] > .running-fold').waitFor({ timeout: 5000 });
   await chatPane.locator(`.tool-call[data-work="${agent}"] .tool-call-head`).click();
   const stoppedHead = await until(async () => {
     const text = await page.locator(".side-body .running-item .run-head").innerText().catch(() => "");
@@ -195,42 +195,32 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const stillTurning = await page.locator(".side-body .running-item .run-view .spin").count();
   check(!!stoppedHead && stillTurning === 0 && left === "1 command running", "Stop on its card: over the input box, the command alone; its page says Stopped, nothing in it turning", { stoppedHead, stillTurning, left });
 
-  // ---- the crumb, back to the list: Past, folded at first (how many), then opened: the agent, Stopped. Stop on the command's
-  // card ends it, and nothing's running
+  // ---- the crumb, back to the list: in Background, what goes first (the command, its Stop), then what's ended (the agent,
+  // Stopped, when, no Stop). Stop on the command's row ends it, and nothing's running
   await page.locator(".side-body .sub-bar .crumb").click();
-  const pastHead = page.locator('.side-body .running-part[data-part="Past"] > .running-fold');
-  await pastHead.waitFor({ timeout: 5000 });
-  const folded = await pastHead.evaluate((h) => ({ open: h.getAttribute("aria-expanded"), count: h.querySelector(".count")?.textContent }));
-  check(folded.open === "false" && folded.count === "1" && (await cards("Past")).length === 0, "the crumb: the list again, Past folded at first, how many in it", folded);
-  await pastHead.click();
-  const past = await until(async () => {
-    const got = await cards("Past");
-    return got.length === 1 && got;
+  const order = await until(async () => {
+    const got = await cards("Background");
+    return got.length === 2 && got[1]?.detail === "Stopped" && got;
   }, 5000);
-  check(past?.[0]?.key === `work:${agent}` && past[0].detail === "Stopped" && !past[0].stop && past[0].time === "just now", "Past opened: the agent, Stopped, when it ended, no Stop", past);
-  await page.locator(`.side-body .running-card[data-running="work:${command}"] button[aria-label="Stop"]`).click();
-  const none = await until(async () => (await strip.count()) === 0 && (await page.locator('.side-body .running-part[data-part="Running now"] .empty').innerText().catch(() => "")) === "Nothing running", 6000);
+  check(
+    order?.[0]?.key === `work:${command}` && order[0].stop && order[1]?.key === `work:${agent}` && !order[1].stop && order[1].time === "just now",
+    "the crumb: the list again; in Background, what goes first (the command, its Stop), then what's ended (the agent, Stopped, when, no Stop)",
+    order,
+  );
+  await page.locator(`.side-body .running-row[data-running="work:${command}"] button[aria-label="Stop"]`).click();
+  const none = await until(async () => (await strip.count()) === 0 && (await cards("Background")).every((c) => !c.stop), 6000);
   const stopped = await page.evaluate((id) => window.api.getState().then((s) => s.work[id]?.map((w) => ({ id: w.id, ended: w.endedAt !== null, stopped: w.stopped }))), CHAT);
-  // Its line in a card's place (as tall, its words where a card's are: Past's first, its state's icon), but no card: no outline.
-  const nothing = await page.evaluate(() => {
-    const el = document.querySelector('.side-body .running-part[data-part="Running now"] .empty');
-    const card = document.querySelector('.side-body .running-part[data-part="Past"] .running-card');
-    if (!el || !card) return null;
-    const words = document.createRange();
-    words.selectNodeContents(el);
-    const s = getComputedStyle(el);
-    return { height: el.getBoundingClientRect().height, card: card.getBoundingClientRect().height, left: Math.round(words.getBoundingClientRect().left - card.firstElementChild.getBoundingClientRect().left), outline: s.borderTopColor, background: s.backgroundColor };
-  });
-  check(JSON.stringify(nothing) === JSON.stringify({ height: 36, card: 36, left: 0, outline: "rgba(0, 0, 0, 0)", background: "rgba(0, 0, 0, 0)" }), "Nothing running: in a card's place (as tall, its words where a card's are), but no card: no outline, no background", nothing);
-  const pastNow = await cards("Past");
-  check(!!none && stopped?.every((w) => w.ended && w.stopped) && pastNow.length === 2 && pastNow[0].key === `work:${command}`, "Stop on its card: the command ends; nothing's running (no line; Running now says so), both under Past (still open), the latest to end first", { stopped, pastNow });
-  // Running now folded, then opened again; how it was left stays as a page is opened and Back comes.
-  await page.locator('.side-body .running-part[data-part="Running now"] > .running-fold').click();
-  await page.locator(`.side-body .running-card[data-running="work:${agent}"]`).click();
-  await page.locator(".side-body .sub-bar .bar-back").click();
-  const kept = await page.evaluate(() => [...document.querySelectorAll(".side-body .running-part > .running-fold")].map((h) => h.getAttribute("aria-expanded")));
-  check(JSON.stringify(kept) === JSON.stringify(["false", "true"]), "how each part was left (Running now folded, Past open) stays as a page is opened and Back comes", kept);
-  await page.locator('.side-body .running-part[data-part="Running now"] > .running-fold').click();
+  const ended = await cards("Background");
+  check(
+    !!none && stopped?.every((w) => w.ended && w.stopped) && ended.length === 2 && ended[0].key === `work:${command}` && ended.every((c) => !c.stop),
+    "Stop on its row: the command ends; nothing's running (no line over the input box), both in Background, the latest to end first, no Stop",
+    { stopped, ended },
+  );
+  // How it was left (Background open) stays as a page is opened and its crumb takes it back.
+  await page.locator(`.side-body .running-row[data-running="work:${agent}"]`).click();
+  await page.locator(".side-body .sub-bar > .crumb").click();
+  const kept = await page.evaluate(() => [...document.querySelectorAll(".side-body .running-part > .kanban-heading")].map((h) => h.getAttribute("aria-expanded")));
+  check(JSON.stringify(kept) === JSON.stringify(["true"]), "how the list was left (Background open) stays as a page is opened and its crumb takes it back", kept);
 
   // ---- the New tab offers Running; one open already, it shows, and the new tab goes
   await page.click('.side-tabs button[aria-label="New tab"]');
@@ -258,7 +248,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     "a short command's page: the command after a prompt, what it printed, Done; its box only as tall as its lines (3 rows at most)",
     { shortScreen, ...shortPage },
   );
-  await page.locator(".side-body .sub-bar .bar-back").click();
+  await page.locator(".side-body .sub-bar > .crumb").click();
 
   // ---- check_background's line opens to its output
   await ask(tool("check_background", { id: command }));
@@ -275,11 +265,11 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     return text.includes("Done") && text.includes("hello world") && text;
   }, 8000);
   check(!!waited, "a background agent its reply waited on: its line opens its page, Done, its steps and report", waited && waited.slice(0, 300));
-  await page.locator(".side-body .sub-bar .bar-back").click();
-  // The tab was shown afresh (from the New tab) since: Past folded again.
-  const pastFold = page.locator('.side-body .running-part[data-part="Past"] > .running-fold');
+  await page.locator(".side-body .sub-bar > .crumb").click();
+  // The tab was shown afresh (from the New tab) since: Background open at first.
+  const pastFold = page.locator('.side-body .running-part[data-part="Background"] > .kanban-heading');
   if ((await pastFold.getAttribute("aria-expanded")) === "false") await pastFold.click();
-  const pastAll = await cards("Past");
+  const pastAll = await cards("Background");
   check(pastAll.length === 3 && !pastAll.some((c) => c.label === "Read the readme"), "but it isn't listed (the two commands and the background agent are): a call its reply waited on is in the chat already", pastAll);
 
   // ---- a reply that runs out of steps (6 here): Resume in Chat view, which goes on with it to its end

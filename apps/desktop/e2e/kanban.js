@@ -14,6 +14,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
+const { pickSpecView } = require("./lib/specMenu");
 const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "kanban");
 const DATA = path.join(WORK, "data");
@@ -308,8 +309,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   // let go, the click it ends in opening nothing; ⌘-clicked, two are picked and dragged together; Esc lets them go
   const readme = await runAndReturn("Tidy the README");
   check(
-    readme?.visibility === "shared" && readme.creator?.name === "someone" && typeof readme.deviceId === "string" && readme.mode === "spec",
-    "after Just me the next task is shared and records its creator, device and Spec mode",
+    readme?.visibility === "shared" && readme.creator?.name === "someone" && typeof readme.deviceId === "string" && readme.mode === "chat",
+    "after Just me the next task is shared and records its creator, device and default Chat mode",
     readme && { visibility: readme.visibility, creator: readme.creator, deviceId: readme.deviceId, mode: readme.mode },
   );
   const inProgress = () => page.locator('.kanban-group[data-group="in_progress"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title));
@@ -575,7 +576,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   check((await tabs()).includes("Agent 1") && (await shownTab()) === "Agent 1" && took < 400, "its tab, Agent 1, shows at once", { tabs: await tabs(), shown: await shownTab(), took });
   const agent = await until(() => savedThreads().find((t) => t.title === "Agent 1"), 10000);
   check(
-    !!agent && agent.worktreePath !== TASK && layout().branches[agent.worktreePath] === TASK && fs.existsSync(agent.worktreePath) && agent.role === "agent" && agent.mode === "legacy",
+    !!agent && agent.worktreePath !== TASK && layout().branches[agent.worktreePath] === TASK && fs.existsSync(agent.worktreePath) && agent.role === "agent" && agent.mode === "chat",
     "+ makes an agent: a plain chat on a branch of its own, the task's (a worktree of its own)",
     agent && { worktreePath: agent.worktreePath, task: layout().branches[agent.worktreePath], role: agent.role, mode: agent.mode },
   );
@@ -615,24 +616,18 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await until(async () => (await shownTab()) === "Main agent");
   check(JSON.stringify(await tabs()) === JSON.stringify(["Main agent"]) && (await shownTab()) === "Main agent", "and the task's Main agent shows", { tabs: await tabs(), shown: await shownTab() });
 
-  // ---- the chat's tab: one, Main agent whichever its mode; the pill under its input box, Chat view or Spec view, which it shows
-  const chatView = () => page.locator('.main-header .main-tab:is([data-view="chat"], [data-view="spec"])').getAttribute("data-view");
-  /** Mode `name` ("Chat" or "Spec") picked from the pill's list (picked already, it stays). */
-  const pickMode = async (name) => {
-    await page.locator('.thread-composer .pill[aria-label="Mode"]:visible').click();
-    await page.locator(".select-menu .menu-item", { hasText: `${name} view` }).click();
-    await page.locator(".select-menu").waitFor({ state: "detached" });
-  };
-  await pickMode("Chat");
-  await until(async () => (await chatView()) === "chat");
+  // ---- previewing a Spec task as chat keeps its tab and its saved mode
+  const spec = page.locator(".messages:not([hidden]) .spec-view");
+  await pickSpecView(page, "View hidden chat");
+  await page.locator(".messages:not([hidden]) .messages-inner > .user-message").first().waitFor();
   check(
-    JSON.stringify(await tabs()) === JSON.stringify(["Main agent"]) && (await chatView()) === "chat" && (await page.locator(".messages:not([hidden]) .spec").count()) === 0,
-    "its pill, Chat view: its one tab shows the conversation, its name still Main agent",
-    { tabs: await tabs(), view: await chatView() },
+    JSON.stringify(await tabs()) === JSON.stringify(["Main agent"]) && savedTitled(T.title)?.mode === "spec" && !(await spec.isVisible()),
+    "viewing the conversation keeps one Main agent tab and the task in Spec mode",
+    { tabs: await tabs(), mode: savedTitled(T.title)?.mode },
   );
-  await pickMode("Spec");
-  await until(async () => (await chatView()) === "spec");
-  check(JSON.stringify(await tabs()) === JSON.stringify(["Main agent"]) && (await chatView()) === "spec", "and Spec view, back: the spec, its name the same", { tabs: await tabs(), view: await chatView() });
+  await pickSpecView(page, "Back to spec view");
+  await spec.waitFor();
+  check(JSON.stringify(await tabs()) === JSON.stringify(["Main agent"]) && savedTitled(T.title)?.mode === "spec", "back in Spec mode, the same tab and task", await tabs());
 
   // ---- back on the board: the task from before tasks could be shared says just you (it isn't shared)
   await page.locator(".page-title .crumb").click();

@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { LoaderCircle, Plus, Search, SearchCheck, SearchSlash, SearchX, X, type LucideIcon } from "lucide-react";
 import { Tabs } from "radix-ui";
-import { useRef, type HTMLAttributes, type MouseEvent, type ReactNode, type Ref } from "react";
+import { useRef, useState, type HTMLAttributes, type MouseEvent, type ReactNode, type Ref } from "react";
 import type { AgentThread, Review } from "../shared/types";
 import { LineCounts } from "./LineCounts";
 import { RightClickMenu, type MenuEntry } from "./RightClickMenu";
@@ -17,6 +17,20 @@ export const agentKey = (thread: AgentThread) => `${thread.agent}:${thread.id}`;
 
 /** The chat's mode, as its tab in the header shows it: a conversation (Chat), or a spec. */
 type MainView = "chat" | "spec";
+
+/** A Spec task's transcript is a local display choice. Never change its stored mode or its agents' views. */
+export function useSpecTranscripts() {
+  // Missing until first opened. Keep a visited pane mounted on return so it remembers scroll and pending answers.
+  const [shown, setShown] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+  const menu = (id: string, pickMain: () => void): MenuEntry[] => [{
+    label: shown.get(id) ? "Back to spec view" : "View hidden chat",
+    run: () => {
+      setShown((old) => new Map(old).set(id, !old.get(id)));
+      pickMain();
+    },
+  }];
+  return { shown, menu };
+}
 
 /** A task's agent, as its tab in the task's header: picked, it shows the agent's chat; its × deletes its branch, asking first. */
 export interface AgentTab {
@@ -64,7 +78,7 @@ export function MainTabs({ mode, view, manager = false, asking = false, menu, li
   manager?: boolean;
   asking?: boolean;
   menu?: MenuEntry[] | undefined;
-  onChange: (view: MainView) => void;
+  onChange: () => void;
   /** Its own tab's × (a task's Main agent's: archive the task, asked first). */
   onClose?: (() => void) | undefined;
   agents?: AgentTab[] | undefined;
@@ -74,12 +88,12 @@ export function MainTabs({ mode, view, manager = false, asking = false, menu, li
   const scrollbar = useTabScrollbar(list);
   useShownTabInView(list, view);
   const tabs: (AgentTab & { value: string })[] = [
-    { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Main agent", asking, onPick: () => onChange(mode), menu, lines, read, ...(onClose && { onClose }) },
+    { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Main agent", asking, onPick: onChange, menu, lines, read, ...(onClose && { onClose }) },
     ...agents.map((agent) => ({ ...agent, value: agentTabValue(agent.key) })),
   ];
   return (
     <Tabs.Root className="main-tabs" value={view} activationMode="manual" onValueChange={(value) => tabs.find((t) => t.value === value)?.onPick()}>
-      <Tabs.List ref={list} className="main-tab-list" aria-label="The chat, as a spec or a conversation, or its agents" {...scrollbar.events}>
+      <Tabs.List ref={list} className="main-tab-list" aria-label="Task chats" {...scrollbar.events}>
         {tabs.map(({ key, value, label, asking: pending, onPick, onClose, menu: entries, lines: counts, read: reach }) => {
           const tab = <TabItem key={key} value={value} label={label} icon={pending && <ActivityDot activity="asking" tab />} selected={value === view} onPick={onPick} onClose={onClose} lines={counts} onPointerEnter={reach} onFocus={reach} />;
           return entries ? <RightClickMenu key={key} entries={entries}>{tab}</RightClickMenu> : tab;

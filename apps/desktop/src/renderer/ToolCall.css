@@ -54,9 +54,8 @@
   color: var(--danger);
 }
 
-/* An opened run of calls, and a spec's message's followups opened (SpecView.css): a line each, along a thin rule. */
-.tool-group-body,
-.spec-followups-list {
+/* An opened run of calls, a line each along a thin rule. */
+.tool-group-body {
   display: flex;
   flex-direction: column;
   gap: 4px;

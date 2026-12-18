@@ -261,7 +261,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   const setTo = Object.fromEntries(pickers.map(([label, value]) => [label, value]));
   check(
     switches === 0 &&
-      same(pickers.map(([label]) => label), ["Default model", "Permissions", "Main agent default", "Agent default", "Teammate messages", "Interrupt review bots", "While agents are running", "Theme", "Search engine", "Analytics"]) &&
+      same(pickers.map(([label]) => label), ["Default model", "Permissions", "New Task Mode", "Teammate messages", "Interrupt review bots", "While agents are running", "Theme", "Search engine", "Analytics"]) &&
       same([setTo.Permissions, setTo["Teammate messages"], setTo["Interrupt review bots"], setTo["While agents are running"], setTo.Analytics], ["Full access", "Ask", "Cancel", "Caffeinate", "Share"]),
     "every choice in Toggles a dropdown in words, none a switch: Permissions Full access (as saved here), Interrupt review bots Cancel, While agents are running Caffeinate, Analytics Share",
     { switches, pickers },
@@ -408,7 +408,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     await back();
     return { was, now, back: await shown() };
   };
-  const PICKERS = ["Default model", "Permissions", "Main agent default", "Agent default", "Teammate messages", "Interrupt review bots", "While agents are running", "Theme", "Search engine", "Analytics", "Worktree mode"];
+  const PICKERS = ["Default model", "Permissions", "New Task Mode", "Teammate messages", "Interrupt review bots", "While agents are running", "Theme", "Search engine", "Analytics", "Worktree mode"];
   /** Each one's icons, in its pill (its arrow aside) and its list: Settings' are words alone (docs/design.md, On or off). */
   const icons = {};
   const atFirst = {};
@@ -435,9 +435,9 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   }
   check(Object.keys(icons).length === PICKERS.length && Object.values(icons).every((n) => n === 0), "no icon in any of Settings' dropdowns, in its pill or its list: words alone", icons);
   check(!marked.length, "Settings menus have no default indicators", marked);
-  // Only Permissions was saved in this fixture.
-  const DEFAULTS = { "Main agent default": "Spec view", "Agent default": "Chat view", "Teammate messages": "Ask", "Interrupt review bots": "Cancel", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", Analytics: "Share", "Worktree mode": process.platform === "win32" ? "Git's default (fast)" : "Void's version (fast)" };
-  check(Object.entries(DEFAULTS).every(([label, value]) => atFirst[label] === value), "Unsaved settings start with their defaults", atFirst);
+  // Permissions and New Task Mode were saved in this fixture.
+  const DEFAULTS = { "New Task Mode": "Spec mode (experimental)", "Teammate messages": "Ask", "Interrupt review bots": "Cancel", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", Analytics: "Share", "Worktree mode": process.platform === "win32" ? "Git's default (fast)" : "Void's version (fast)" };
+  check(Object.entries(DEFAULTS).every(([label, value]) => atFirst[label] === value), "Toggles and project defaults reflect saved choices", atFirst);
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });
 
@@ -450,9 +450,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
   await sleep(500);
   check((await page.locator(".messages:not([hidden]) :is(.instructions, .system-prompt-card)").count()) === 0, "atop a chat: none either");
-  // A chat's own view picker keeps its icon: only Settings' dropdowns are words alone.
-  const modeIcons = await page.locator('.thread-composer .pill[aria-label="Mode"]:visible').first().locator("svg").count();
-  check(modeIcons === 2, "a chat's own Mode pill still has its view's icon, beside its name and its arrow", modeIcons);
+  check((await page.locator('.thread-composer [aria-label="Mode"], .thread-composer .composer-options button').count()) === 0, "a Chat task has no mode control");
   const TALK = "aaaaaaaa-0000-4000-8000-000000000002";
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), TALK);
   const talk = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${TALK}.json`), "utf8"));
@@ -462,6 +460,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await until(async () => !(await replying()) && talk().messages.at(-1).role === "assistant", 20000);
   const modelGot = talk().messages.at(-1).text;
   check(modelGot.includes("coding agent in Void") && modelGot.includes("Keep the cart fast."), "the model gets the whole: the app's and the worktree's", modelGot.slice(-200));
+  check(!/item_status|list_items|tell_user|The user works from a spec/.test(modelGot), "a Chat agent receives no Spec instructions even when new tasks use Spec", modelGot.slice(-1000));
 
   check(logs.length === 0, "no errors or warnings in the page", logs);
   await app.close();

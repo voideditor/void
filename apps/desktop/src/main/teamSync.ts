@@ -9,7 +9,7 @@ import { emit } from "./ipc";
  * private ones, but the only usage data sent to the server is the team and random message IDs. */
 export function noteTeamSend(thread: Thread, message: Message): void {
   if (!thread.teamId || thread.unassigned) return;
-  const { name } = userCall(message.text);
+  const name = thread.mode === "spec" ? userCall(message.text).name : "message";
   if (name === "done" || name === "undone" || name === "revoke" || name === "unrevoke") return;
   // An incoming prompt was already reserved as the sender when it entered the inbox.
   (thread.pendingTeamSends ??= []).push({ id: message.id, at: Date.now(), ...(message.inboxId && { reserved: true as const }) });

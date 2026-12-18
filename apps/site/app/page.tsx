@@ -17,7 +17,7 @@ export default async function Home() {
         <Sky />
         <div className="copy">
           <h1>An IDE for teams of humans and agents.</h1>
-          <p className="tagline">An open source tool that brings the power of swarms to your coding team.</p>
+          <p className="tagline">Void is an open source IDE that brings the power of swarms and team memory to your coding team.</p>
           <Downloads stars={stars} />
         </div>
       </header>

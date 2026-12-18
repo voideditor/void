@@ -41,7 +41,7 @@ interface UserBubbleProps {
   text: string;
   /** Sent with it: atop it, inside its bubble, as cards (Attachments); while it's edited, atop its edit box. */
   files?: FileUIPart[] | undefined;
-  /** Its row's class, where it isn't a chat's (Spec view's `spec-message`), and what else is in it there (its state, under it before its pencil). */
+  /** Spec mode adds the `spec-message` class and a status mark beside the bubble. */
   row?: string;
   before?: ReactNode;
   /** An outgoing request uses the whole action row for its status and Revoke. */
@@ -67,7 +67,7 @@ function MessageCopy({ title, text }: { title: string | null; text: string }) {
 }
 
 /**
- * Hover shows Copy and Edit on the right in Chat view, or Edit and Copy beside the status in Spec view.
+ * Hover shows Copy and Edit below the bubble at its right.
  * Edit opens the bubble in place with its files and the action and Cancel underneath. Undo edit follows a saved edit.
  */
 function EditableBubble({ editing, id, title, text, files, row, before }: UserBubbleProps & { editing: Editing; files: FileUIPart[]; row: string }) {

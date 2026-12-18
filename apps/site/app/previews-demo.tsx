@@ -208,7 +208,7 @@ export default function PreviewsDemo() {
         ref={windowRef}
         className={`aw pv${live ? " live" : ""}${shown === null ? "" : " open"}`}
         role="group"
-        aria-label="Void Chat view. The Swarm Manager asks three agents for physics simulations and shares each interactive preview in the conversation."
+        aria-label="Void Chat mode. The Swarm Manager asks three agents for physics simulations and shares each interactive preview in the conversation."
       >
         <Sidebar projects={["sim"]} board={null} />
         <TitleBar project="sim" title="Showcase" />

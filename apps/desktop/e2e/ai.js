@@ -221,7 +221,7 @@ const litIn = (page, selector) =>
   );
   await page.getByRole("option", { name: "Claude Sonnet 5.5" }).click();
   await page.waitForFunction(() => document.querySelector('button[aria-label="Default model"]')?.textContent.includes("Claude Sonnet 5.5"));
-  check(readJson("chat-settings.json").model === "claude-sonnet-5-5", "pick model: saved");
+  check(await until(() => readJson("chat-settings.json").model === "claude-sonnet-5-5"), "pick model: saved");
   await shot(app, "3-settings.png");
 
   // A typed key keeps Settings open until it's connected or cancelled, though another section's shown: Back shows it.
@@ -315,7 +315,8 @@ const litIn = (page, selector) =>
   // 3. Reply in the existing chat: streams, renders Markdown, is saved.
   await send(page, "Show me some *Markdown*");
   await page.waitForSelector('button[aria-label="Stop"]', { timeout: 5000 });
-  check(await page.isVisible(".reply-pending"), "spinner until the first words arrive");
+  const activity = page.locator(".messages:not([hidden]) .reply-pending");
+  check(await activity.locator("canvas.void-braille").isVisible() && (await activity.innerText()) === "", "Chat shows only the animated cube before the first words arrive");
   const lengths = [];
   for (let i = 0; i < 6; i++) {
     lengths.push(await page.$$eval(".messages-inner > .reply", (els) => els.at(-1)?.textContent.length ?? 0));
@@ -323,6 +324,7 @@ const litIn = (page, selector) =>
   }
   console.log("  reply length while streaming:", lengths.join(" → "));
   check(lengths.some((n, i) => i > 0 && n > lengths[i - 1]), "reply grows while streaming");
+  check(!(await activity.isVisible()), "the cube disappears when the text starts streaming");
   await settled(page);
   check(await page.isVisible(".markdown table"), "markdown: table");
   check(await page.isVisible(".markdown pre code"), "markdown: code block");
@@ -546,7 +548,7 @@ const litIn = (page, selector) =>
   await settled(page);
   msgs = await savedOnce((m) => m.at(-1).role === "assistant");
   check(
-    (await popups(page)).length === 0 && msgs.at(-1).text.includes("(mock) got") && /^\[text \d+\] \/fail once$/.test(msgs.at(-2).text),
+    (await popups(page)).length === 0 && msgs.at(-1).text.includes("(mock) got") && /^\/fail once$/.test(msgs.at(-2).text),
     "Retry: the reply comes, once, after the message it failed on; the popup goes",
     msgs.slice(-2).map((m) => `${m.role}: ${m.text.slice(0, 40)}`),
   );
@@ -624,13 +626,13 @@ const litIn = (page, selector) =>
   check(JSON.stringify(order) === JSON.stringify(["Then a header", "Also add a footer"]) && JSON.stringify(savedOrder) === JSON.stringify(order), `dragged above the other: in that order, as saved too (${JSON.stringify({ order, savedOrder })})`);
   await page.locator(".messages .steer").first().waitFor({ state: "detached", timeout: 20000 }).catch(() => {});
   await settled(page);
-  msgs = await savedOnce((m) => m.some((x) => /^\[text \d+\] Also add a footer$/.test(x.text)) && m.at(-1).role === "assistant");
-  const header = msgs.findIndex((m) => /^\[text \d+\] Then a header$/.test(m.text));
+  msgs = await savedOnce((m) => m.some((x) => /^Also add a footer$/.test(x.text)) && m.at(-1).role === "assistant");
+  const header = msgs.findIndex((m) => /^Then a header$/.test(m.text));
   check(
     (await page.locator(".messages .steer").count()) === 0 &&
       (await sentAs("Also add a footer")) === 1 &&
       msgs[header - 1]?.role === "assistant" && JSON.stringify(msgs[header - 1].parts).includes('"tool-bash"') &&
-      /^\[text \d+\] Also add a footer$/.test(msgs[header + 1]?.text ?? "") && msgs[header + 1]?.steered && msgs.every((m) => !m.text.includes("Drop this one")) &&
+      /^Also add a footer$/.test(msgs[header + 1]?.text ?? "") && msgs[header + 1]?.steered && msgs.every((m) => !m.text.includes("Drop this one")) &&
       msgs.at(-1).role === "assistant" && msgs.at(-1).text.includes("Also add a footer"),
     "taken in as the tool call ended, in their order: each the user's message there, no longer waiting, and the reply goes on to them",
   );
@@ -641,12 +643,13 @@ const litIn = (page, selector) =>
   await send(page, "Dumped one");
   await send(page, "Dumped two");
   await steerRow("Dumped two").waitFor({ timeout: 5000 });
+  await until(() => threads()[0].steers?.length === 2);
   await page.click('button[aria-label="Stop"]');
   msgs = await savedOnce((m) => m.at(-1).role === "assistant" && m.at(-1).text.includes("Dumped two"));
   // After the stopped reply (which, stopped in its first tool call, saved nothing): the message it was to.
-  const dumped = msgs.findIndex((m) => /^\[text \d+\] Dumped one$/.test(m.text));
+  const dumped = msgs.findIndex((m) => /^Dumped one$/.test(m.text));
   check(
-    dumped > 0 && msgs.slice(0, dumped).some((m) => m.text.includes('"sleep 8"')) && msgs[dumped].steered && /^\[text \d+\] Dumped two$/.test(msgs[dumped + 1]?.text ?? "") && msgs[dumped + 1]?.steered &&
+    dumped > 0 && msgs.slice(0, dumped).some((m) => m.text.includes('"sleep 8"')) && msgs[dumped].steered && /^Dumped two$/.test(msgs[dumped + 1]?.text ?? "") && msgs[dumped + 1]?.steered &&
       msgs[dumped + 2]?.role === "assistant" && msgs.length === dumped + 3 && msgs.at(-1).text.includes("Dumped two") && (await page.locator(".messages .steer").count()) === 0,
     `Stop with steers waiting: they're sent at once, in order, after the stopped reply, and a reply answers them (${JSON.stringify(msgs.slice(-5).map((m) => `${m.role}${m.steered ? " steered" : ""}: ${m.text.slice(0, 40)}`))})`,
   );

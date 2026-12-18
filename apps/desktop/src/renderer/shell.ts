@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { flushSync } from "react-dom";
 import { isSideChat, type AgentThread, type AiSettings, type AppState, type NewProjectKind, type Project, type RepoReviewer, type Thread, type Worktree } from "../shared/types";
 import { api } from "./api";
-import { agentKey, NEW_TAB } from "./ChatTabs";
+import { agentKey, NEW_TAB, useSpecTranscripts } from "./ChatTabs";
 import { useChoose, useConfirm } from "./ConfirmDialog";
 import { useConnectGitHub } from "./ConnectGitHub";
 import type { Scope } from "./Kanban";
@@ -510,7 +510,7 @@ function addAgent(s: ShellState, openThread: (threadId: string) => void) {
   const manager = s.taskRoot ?? (s.task ? chatsIn(s.state.threads, s.task.worktreePath).find((t) => !t.role) : undefined);
   if (!of || !manager) return;
   const ai = queryClient.getQueryData<AiSettings>(aiSettingsKey);
-  const agent = agentBeingMade(s.state, manager, crypto.randomUUID(), { origin: queryClient.getQueryData(chatOriginQuery.queryKey), spec: ai?.startInSpec.agent ?? false, ai });
+  const agent = agentBeingMade(s.state, manager, crypto.randomUUID(), { origin: queryClient.getQueryData(chatOriginQuery.queryKey), ai });
   const done = startMaking(agent);
   // What it's made with (its task's changes, copied) doesn't open its column once its branch is made, the chat moved over
   // then; what it changes after does (useChangesFirst).
@@ -552,7 +552,7 @@ export function useShell(state: AppState) {
   const toSettings = settingsAt(s);
   // An error popup's words that send the user to Settings (settingsWordsIn) go there as the page's links do.
   useEffect(() => followLinksWith(toSettings, () => void readSettings()));
-  return { ...s, ...side, ...pages(s, side), settingsAt: toSettings, confirm: useConfirm(), choose: useChoose(), connectGitHub: useConnectGitHub(), aiSettings: useAiSettings(), skills };
+  return { ...s, ...side, ...pages(s, side), transcripts: useSpecTranscripts(), settingsAt: toSettings, confirm: useConfirm(), choose: useChoose(), connectGitHub: useConnectGitHub(), aiSettings: useAiSettings(), skills };
 }
 
 export type Shell = ReturnType<typeof useShell>;

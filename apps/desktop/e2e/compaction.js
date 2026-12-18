@@ -219,7 +219,7 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   );
   check((await page.locator('.error-popup[data-state="open"]').count()) === 0, "no error shows: no popup");
 
-  // ---- while its summary's written: Compacting, a line as a running tool's is, in place of the reply's bare spinner; then,
+  // ---- while its summary's written: Compacting, a line as a running tool's is, in place of the reply's thinking cube; then,
   // in its place, Compacted; and only the compaction made is kept
   await open("Slow (slow compaction)");
   const slowBefore = saved(SLOW).messages.length;
@@ -229,7 +229,7 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   const going = await until(async () => (await titles()).includes("Compacting"), 5000);
   const spinner = await page.locator(".messages:not([hidden]) .reply-pending").count();
   const spun = await page.locator(".messages:not([hidden]) .reply .compacted .tool-call-head .spin").count();
-  check(!!going && spinner === 0 && spun === 1, "while its summary's written: Compacting in the reply, its spinner as a running tool's, and no bare one under it", { titles: await titles(), spinner, spun });
+  check(!!going && spinner === 0 && spun === 1, "while its summary's written: Compacting in the reply, its spinner as a running tool's, and no thinking cube under it", { titles: await titles(), spinner, spun });
   await until(async () => saved(SLOW).messages.length >= slowBefore + 2 && !(await replying(SLOW)), 30000);
   const after = await titles();
   check(after.at(-1) === "Compacted" && !after.includes("Compacting"), "then, in its place, Compacted", after);
@@ -272,14 +272,14 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
     roles,
   );
 
-  // ---- its summary not done at the window: Compacting while it's awaited, in place of the bare spinner; then Compacted where it ends
+  // ---- its summary not done at the window: Compacting while it's awaited, in place of the thinking cube; then Compacted where it ends
   await open("Ahead slow (slow compaction)");
   const slowAheadBefore = saved(AHEAD_SLOW).messages.length;
   await page.fill(".thread-composer textarea", views);
   await page.press(".thread-composer textarea", "Enter");
   const awaited = await until(async () => (await titles()).includes("Compacting"), 15000);
   const bare = await page.locator(".messages:not([hidden]) .reply-pending").count();
-  check(!!awaited && bare === 0, "not done at the window: Compacting while it's awaited, in place of the bare spinner", { titles: await titles(), bare });
+  check(!!awaited && bare === 0, "not done at the window: Compacting while it's awaited, in place of the thinking cube", { titles: await titles(), bare });
   await until(async () => saved(AHEAD_SLOW).messages.length >= slowAheadBefore + 2 && !(await replying(AHEAD_SLOW)), 60000);
   const doneTitles = await titles();
   const slowSteps = saved(AHEAD_SLOW).messages.at(-1).parts.map((p) => p.type).filter((t) => t !== "text");

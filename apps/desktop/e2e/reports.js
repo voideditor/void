@@ -6,7 +6,7 @@
 // message to a busy agent (message_agent) goes in at its next tool call; stop_agent stops its turn (and a background agent it
 // waited on), what it set going going on, no report; kill_agent stops all of it and archives it; an agent's message to its
 // Main agent (message_parent), "[agent report] … says", starts its turn. Another chat reads a report as the app's, not the
-// user's; Spec view shows no item for it. (tasks.js checks its words and its line in the chat; previews.js, none after a turn
+// user's; Spec mode shows no item for it. (tasks.js checks its words and its line in the chat; previews.js, none after a turn
 // the user began in the agent's tab.)
 // Usage: node e2e/reports.js
 const { _electron: electron } = require("playwright-core");
@@ -16,6 +16,7 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { pickSpecView } = require("./lib/specMenu");
 const { TMP } = require("./lib/scratch");
 const { savedChats } = require("./lib/saved");
 const WORK = path.join(TMP, "reports");
@@ -47,7 +48,7 @@ async function until(fn, what, timeout = 20000) {
 // ---- a scratch repository, and a worktree of it where the task is
 fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [path.join(DATA, "threads"), MAIN, BIN, HOME]) fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "legacy" }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "spec" }));
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 fs.writeFileSync(path.join(MAIN, "README.md"), "# Demo\n");
@@ -98,6 +99,8 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   const first = `${tool("start_agent", { title: "Quick one", prompt: "Say hi" })}\n${tool("start_agent", { title: "Slow one", prompt: LONG })}`;
   await send(first);
   const M = (await until(() => threads().find((t) => t.messages[0]?.text === `[text 1] ${first}`), "the task")).id;
+  // Follow the conversation while the Spec task runs. Its reports should be visible here alone.
+  await pickSpecView(page, "View hidden chat");
   const agent = (title) => threads().find((t) => t.role === "agent" && t.title === title);
   const quick = await until(() => agent("Quick one"), "the quick one's chat");
   const slow = await until(() => agent("Slow one"), "the slow one's chat");
@@ -217,14 +220,13 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   await sleep(1500);
   check(reports().length === had, "a turn the user began in the agent's tab: no report", reports().length);
 
-  // ---- Spec view: no item for a report
+  // ---- Spec mode: no item for a report
   await openTab("Main agent");
-  await page.locator('.thread-composer .pill[aria-label="Mode"]:visible').click();
-  await page.locator(".select-menu .menu-item", { hasText: "Spec view" }).click();
+  if (!(await page.locator(".messages:not([hidden]) .spec-view").isVisible())) await pickSpecView(page, "Back to spec view");
   await page.locator(".messages:not([hidden]) .spec-view > .spec-item").first().waitFor({ timeout: 10000 });
   const items = await page.locator(".messages:not([hidden]) .spec-view > .spec-item .spec-message .message-text").allTextContents();
   const asked = saved(M).messages.filter((m) => m.role === "user" && m.text.startsWith("[text ")).length;
-  check(items.length === asked && !items.some((t) => /agent report|one finished/.test(t)), "in Spec view, the user's items alone: no report among them", { items: items.map((t) => t.slice(0, 50)), asked });
+  check(items.length === asked && !items.some((t) => /agent report|one finished/.test(t)), "in Spec mode, the user's items alone: no report among them", { items: items.map((t) => t.slice(0, 50)), asked });
 
   check(errors.length === 0, "no errors or warnings", errors);
   await app.close();

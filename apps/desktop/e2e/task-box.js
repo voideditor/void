@@ -99,6 +99,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
 
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await row("Low thing").waitFor({ timeout: 15000 });
+  check((await page.locator('.kanban [aria-label="Mode"], .kanban [aria-label="New Task Mode"]').count()) === 0, "the task box has no per-task mode picker");
 
   // ---- rows not dragged yet newest first in their group; one saved with a priority keeps it
   const loaded = (await page.evaluate(() => window.api.getState())).threads.find((t) => t.title === "Low thing");

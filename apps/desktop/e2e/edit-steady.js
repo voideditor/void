@@ -1,8 +1,7 @@
 // Editing a message moves nothing (docs/design.md, Editing a message): its pencil clicked, the message is its edit box in
-// place, its files, its name and its words just where they were in it, the box as big as the bubble was and where it was (in
-// Chat view at the column's right, as wide as the bubble; in Spec view, as the column), the row under it as tall, Send and
-// Cancel there alone at its left (its pencil and Copy gone; in Spec view its state hidden), and what's under it where it was;
-// the box grows with the draft up to its usual limit, then wraps, and never shrinks below its original width;
+// place, its files, its name and its words just where they were in it, the box as big as the bubble was and where it was.
+// Send and Cancel take the place of Copy and Edit below it. In Spec view the status remains beside the bubble.
+// The box grows with the draft up to its usual limit, then wraps, and never shrinks below its original width;
 // Escape or Cancel, all as it was. In Chat view and Spec view alike, for a task's first message (its name over two lines), a
 // one-line message, one with two files, one of three lines with a file, and a long one over two lines (its words wrapped just
 // as they were). Measured against the chat's column, so a scroll (or its scrollbar coming, the column moved over by half
@@ -15,6 +14,7 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { pickSpecView } = require("./lib/specMenu");
 const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "edit-steady");
 const DATA = path.join(WORK, "data");
@@ -42,7 +42,7 @@ git(MAIN, "commit", "-qm", "init");
 fs.mkdirSync(path.dirname(TREE), { recursive: true });
 git(MAIN, "worktree", "add", "-q", "-b", "shelves", TREE);
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-shop", name: "shop", path: MAIN }]));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "chat" }));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 
 // The chat: a task's first message (its name, then two lines), a one-line message, one with two files, one of three lines with
@@ -70,7 +70,7 @@ const MESSAGES = [
 const CHAT = randomUUID();
 fs.writeFileSync(
   path.join(DATA, "threads", `${CHAT}.json`),
-  JSON.stringify({ id: CHAT, projectId: "p-shop", worktreePath: TREE, worktreeLabel: "shop-shelves", title: "Plan the shelves", createdAt: at, updatedAt: at + n * 1000, readAt: Date.now(), model: "claude-opus-5-5", mode: "legacy", messages: MESSAGES }),
+  JSON.stringify({ id: CHAT, projectId: "p-shop", worktreePath: TREE, worktreeLabel: "shop-shelves", title: "Plan the shelves", createdAt: at, updatedAt: at + n * 1000, readAt: Date.now(), model: "claude-opus-5-5", mode: "spec", messages: MESSAGES }),
 );
 // Each message by words of its own: its name's words for the first, whose name shows only in Chat view.
 const CASES = [
@@ -93,6 +93,7 @@ const CASES = [
   page.on("pageerror", (err) => check(false, "no page errors", err.message));
   await page.waitForSelector(".sidebar .row");
   await page.locator('.kanban .task-row[data-title="Plan the shelves"]').click();
+  await pickSpecView(page, "View hidden chat");
   await page.locator(".thread .messages:not([hidden]) .messages-inner > .user-message").nth(4).waitFor({ timeout: 15000 });
   // Hide both panels to measure the message at the full chat width.
   if ((await page.locator(".board-pane").count()) > 0) await page.click('button[aria-label="Board panel"]');
@@ -116,17 +117,17 @@ const CASES = [
         const holders = [...inner.querySelectorAll(spec ? ".spec-view > .spec-item" : ":scope > .user-message")];
         const holder = holders.find((el) => el.textContent.includes(words) || [...el.querySelectorAll("textarea")].some((t) => t.value.includes(words)));
         if (!holder) return null;
-        const box = holder.querySelector(spec ? ".spec-message > .message" : ".message-row > .message");
+        const box = holder.querySelector(".message-row > .message");
         const editing = box.classList.contains("editing");
         const b = box.getBoundingClientRect();
         const inBox = (el) => el && { top: r(el.getBoundingClientRect().top - b.top), left: r(el.getBoundingClientRect().left - b.left) };
         const files = box.querySelector(editing ? ".message-edit-files" : ".message-attachments");
-        const row = holder.querySelector(spec ? ".spec-message" : ".message-row").getBoundingClientRect();
+        const row = holder.querySelector(".message-row").getBoundingClientRect();
         const next = holder.nextElementSibling?.getBoundingClientRect();
         const mark = holder.querySelector(".spec-mark");
         return {
           editing,
-          limit: r(column * (spec ? 1 : 0.85)),
+          limit: r(column * 0.85),
           box: { top: r(b.top - base), height: r(b.height), left: r(b.left - side), right: r(b.right - side), width: r(b.width) },
           title: inBox(box.querySelector(".message-title")),
           // Where its words start: under its name, if it has one (inside its words' block when shown, over the field when edited).
@@ -164,9 +165,7 @@ const CASES = [
   for (const spec of [false, true]) {
     const view = spec ? "Spec view" : "Chat view";
     if (spec) {
-      await page.locator('.thread-composer .pill[aria-label="Mode"]:visible').click();
-      await page.locator(".select-menu .menu-item", { hasText: "Spec view" }).click();
-      await page.locator(".select-menu").waitFor({ state: "detached" });
+      await pickSpecView(page, "Back to spec view");
       await page.locator(".thread .messages:not([hidden]) .spec-view > .spec-item").nth(3).waitFor({ timeout: 10000 });
       await page.mouse.move(5, 500);
       await sleep(300);
@@ -189,55 +188,53 @@ const CASES = [
       const editing = await measure(c.words, spec);
       check(
         !!editing && editing.editing && steady(before, editing),
-        `${what}: edited, nothing moves: its files, ${c.title && !spec ? "its name, " : ""}its words just where they were in it, the box as big as the bubble was and where it was (${spec ? "as wide as the column" : "at the column's right"}), the row under it as tall, what's under it where it was`,
+        `${what}: edited, nothing moves: its files, ${c.title && !spec ? "its name, " : ""}its words just where they were in it, the box as big as the bubble was and where it was (at the column's right), the row under it as tall, what's under it where it was`,
         { before, editing },
       );
       check(
-        !!editing && same(editing.buttons, ["Send", "Cancel"]) && editing.buttonsAt === 0 && editing.others === 0 && editing.state === (spec ? "hidden" : null),
-        `${what}: in its row, Send and Cancel alone at its left, the main one first (no pencil, no Copy${spec ? ", its state hidden" : ""})`,
+        !!editing && same(editing.buttons, ["Send", "Cancel"]) && editing.buttonsAt === 0 && editing.others === 0 && editing.state === (spec ? "visible" : null),
+        `${what}: in its row, Send and Cancel alone at its left, the main one first (no pencil, no Copy${spec ? ", its state beside the bubble" : ""})`,
         editing && { buttons: editing.buttons, at: editing.buttonsAt, others: editing.others, state: editing.state },
       );
-      if (!spec || c.files) {
-        const field = page.locator(".thread .messages:not([hidden]) .message.editing textarea");
-        if (!spec && c.words === "One line") {
-          const original = await field.inputValue();
-          await field.fill(original + " with several more words");
-          const wider = await measure(c.words, spec);
-          check(
-            !!wider && wider.box.width > before.box.width && wider.box.width < wider.limit && wider.box.height === before.box.height && wider.box.right === before.box.right,
-            `${what}: a longer line grows to the left before it wraps`,
-            { before: before.box, wider: wider?.box },
-          );
-          await field.fill(original);
-        }
-        // A line typed at its end: the box a line taller, nothing atop its words moved.
-        const line = await lineHeight(c.words, spec);
-        await page.keyboard.press("Shift+Enter");
-        await page.keyboard.type("one more");
-        await sleep(100);
-        const grown = await measure(c.words, spec);
-        const atop = (a, b) => same(a.words, b.words) && same(a.files, b.files) && same(a.title, b.title) && a.below === b.below;
+      const field = page.locator(".thread .messages:not([hidden]) .message.editing textarea");
+      if (c.words === "One line") {
+        const original = await field.inputValue();
+        await field.fill(original + " with several more words");
+        const wider = await measure(c.words, spec);
         check(
-          !!grown && grown.box.top === editing.box.top && grown.box.left === editing.box.left && grown.box.width === editing.box.width && Math.abs(grown.box.height - editing.box.height - line) <= 0.5 && atop(grown, editing),
-          `${what}: a line typed, the box a line (${line}) taller, as wide, nothing atop its words moved`,
-          { editing: editing.box, grown: grown?.box, line },
+          !!wider && wider.box.width > before.box.width && wider.box.width < wider.limit && wider.box.height === before.box.height && wider.box.right === before.box.right,
+          `${what}: a longer line grows to the left before it wraps`,
+          { before: before.box, wider: wider?.box },
         );
-        // At the width limit the box wraps, growing down instead of out.
-        await page.keyboard.type(", and then a good many more words besides, typed on and on past the edge of the box, till at last they wrap onto a line of their own");
-        const wrapped = await measure(c.words, spec);
-        check(
-          !!wrapped && wrapped.box.top === grown.box.top && wrapped.box.right === grown.box.right && Math.abs(wrapped.box.width - wrapped.limit) <= 0.5 && wrapped.box.height > grown.box.height && atop(wrapped, grown),
-          `${what}: wraps at the width limit, keeping its right edge in place`,
-          { grown: grown?.box, wrapped: wrapped?.box },
-        );
-        await field.fill(c.words);
-        const shorter = await measure(c.words, spec);
-        check(
-          !!shorter && shorter.box.width === before.box.width && shorter.box.right === before.box.right,
-          `${what}: a shorter draft returns to the original width`,
-          { before: before.box, shorter: shorter?.box },
-        );
+        await field.fill(original);
       }
+      // A line typed at its end: the box a line taller, nothing atop its words moved.
+      const line = await lineHeight(c.words, spec);
+      await page.keyboard.press("Shift+Enter");
+      await page.keyboard.type("one more");
+      await sleep(100);
+      const grown = await measure(c.words, spec);
+      const atop = (a, b) => same(a.words, b.words) && same(a.files, b.files) && same(a.title, b.title) && a.below === b.below;
+      check(
+        !!grown && grown.box.top === editing.box.top && grown.box.left === editing.box.left && grown.box.width === editing.box.width && Math.abs(grown.box.height - editing.box.height - line) <= 0.5 && atop(grown, editing),
+        `${what}: a line typed, the box a line (${line}) taller, as wide, nothing atop its words moved`,
+        { editing: editing.box, grown: grown?.box, line },
+      );
+      // At the width limit the box wraps, growing down instead of out.
+      await page.keyboard.type(", and then a good many more words besides, typed on and on past the edge of the box, till at last they wrap onto a line of their own");
+      const wrapped = await measure(c.words, spec);
+      check(
+        !!wrapped && wrapped.box.top === grown.box.top && wrapped.box.right === grown.box.right && Math.abs(wrapped.box.width - wrapped.limit) <= 0.5 && wrapped.box.height > grown.box.height && atop(wrapped, grown),
+        `${what}: wraps at the width limit, keeping its right edge in place`,
+        { grown: grown?.box, wrapped: wrapped?.box },
+      );
+      await field.fill(c.words);
+      const shorter = await measure(c.words, spec);
+      check(
+        !!shorter && shorter.box.width === before.box.width && shorter.box.right === before.box.right,
+        `${what}: a shorter draft returns to the original width`,
+        { before: before.box, shorter: shorter?.box },
+      );
       // Left by Escape or by Cancel, in turn.
       const leave = i % 2 === 0 ? "Escape" : "Cancel";
       if (leave === "Escape") await page.keyboard.press("Escape");

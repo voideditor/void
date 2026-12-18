@@ -1,6 +1,7 @@
 import type { UIMessage } from "ai";
 import type { Message, OutgoingMessage, RemoteChat } from "../shared/types";
 import { ok, type Cloud } from "./account";
+import { sharedChatHistory } from "./agent/plainChatHistory";
 import type { Session } from "./cloudSync";
 
 /** Anyone in the team could have written it: only parts that look like parts, their words words. */
@@ -29,7 +30,7 @@ export async function chatsOf(session: Session | null, taskId: string, names: Ma
   };
   return chats.map(({ conversation_id, ...chat }) => ({
     ...chat,
-    messages: rows.filter((r) => r.chat_id === chat.id).map(messageOf),
+    ...sharedChatHistory(chat.kind, rows.filter((r) => r.chat_id === chat.id).map(messageOf)),
     outbox: outbox.filter((r) => r.chat_id === chat.id && r.conversation_id === (conversation_id ?? chat.id)),
   }));
 }

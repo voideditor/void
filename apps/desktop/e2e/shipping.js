@@ -107,9 +107,9 @@ fs.writeFileSync(
     updatedAt: at,
     readAt: at,
     model: "claude-sonnet-5-5",
-    mode: "legacy",
+    mode: "chat",
     messages: [
-      { id: "m-1", role: "user", text: "[text 1] Write the notes", createdAt: at },
+      { id: "m-1", role: "user", text: "Write the notes", createdAt: at },
       { id: "r-1", role: "assistant", text: "Done.", createdAt: at },
     ],
   }),

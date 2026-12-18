@@ -11,7 +11,7 @@ import { noteTeamSend } from "./teamSync";
 /**
  * Steering a reply (docs/design.md, Steering a reply): what the user sends a chat while its reply goes waits, in order, as its
  * steers (Thread.steers), till the reply takes them all in as its next tool call ends (takeSteers); each then the user's
- * message, numbered as it's sent, by the steer's ID. What's left as the reply ends is sent then, all at once (ai.ts).
+ * message, by the steer's ID. What's left as the reply ends is sent then, all at once (ai.ts).
  */
 
 /** A steer of what was typed, and its files (as data URLs only). */
@@ -43,7 +43,7 @@ export function acceptTeammate(thread: Thread, { text, inboxId, sender, valid }:
     thread.steers = [...(thread.steers ?? []), { ...source, text }];
     return "queued";
   }
-  const sent = userMessage({ ...source, typed: text, files: [] }, thread.messages);
+  const sent = userMessage({ ...source, typed: text, files: [] }, thread.messages, thread.mode);
   thread.messages.push(sent);
   noteTeamSend(thread, sent);
   return sent;
@@ -92,11 +92,11 @@ function keep(thread: Thread, steers: Steer[]): void {
   else delete thread.steers;
 }
 
-/** `steers` sent: each the user's message (by its ID), numbered after those before it, as one sent now is; none left waiting. */
+/** `steers` sent: each the user's message (by its ID), as one sent now is; none left waiting. */
 function send(thread: Thread, steers: Steer[]): Message[] {
   const now = Date.now();
   const sent = steers.map(({ text, files, ...source }) => {
-    const message: Message = { ...userMessage({ ...source, typed: text, files: files ?? [], createdAt: now }, thread.messages), steered: true };
+    const message: Message = { ...userMessage({ ...source, typed: text, files: files ?? [], createdAt: now }, thread.messages, thread.mode), steered: true };
     thread.messages.push(message);
     if (!source.app) noteTeamSend(thread, message);
     return message;

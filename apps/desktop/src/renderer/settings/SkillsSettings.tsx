@@ -64,7 +64,7 @@ export function SkillsSettings() {
         </SkillBox>
       ))}
       {prompt.data && (
-        <SkillBox id="system-prompt" name="System prompt" about="Every agent gets this, then its worktree's AGENTS.md and CLAUDE.md.">
+        <SkillBox id="system-prompt" name="System prompt" about="New tasks start with this prompt, followed by their worktree’s AGENTS.md and CLAUDE.md.">
           <textarea className="skill-editor" aria-label="System prompt" value={prompt.data} readOnly spellCheck={false} />
         </SkillBox>
       )}

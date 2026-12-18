@@ -25,6 +25,7 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { specMenuItem } = require("./lib/specMenu");
 const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "speed");
 const DATA = path.join(WORK, "data");
@@ -194,7 +195,7 @@ fs.writeFileSync(path.join(P0.tasks[0], ".void", "test-state.json"), JSON.string
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([...projects.map(({ id, name, path }) => ({ id, name, path })), { id: "p-notes", name: "notes" }]));
 fs.writeFileSync(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: [], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches: { [FIX]: P0.tasks[0] } }));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy", autoApprove: true }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "chat", autoApprove: true }));
 
 // proj0's task0: two long chats, two short ones, a closed one; its branch, one; task1: a long one, with the big diff; task5: a
 // short one, its first; proj1, a long one; every worktree, 3 chats of 30 exchanges or more. A project without a folder, and a
@@ -203,8 +204,11 @@ const heavyA = chat("Heavy A", "p0", P0.tasks[0], 250, 2);
 const heavyB = chat("Heavy B", "p0", P0.tasks[0], 250, 2);
 const lightA = chat("Light A", "p0", P0.tasks[0], 3);
 const lightB = chat("Light B", "p0", P0.tasks[0], 3);
-// A short chat that's a task's own (task5's first), for its mode: an agent's (task0's other chats) is its task's.
+// A short chat that's a task's own (task5's first).
 const lightC = chat("Light C", "p0", P0.tasks[5], 3);
+// Dedicated Spec tasks for timing the transcript switch, separate from the Chat navigation benchmarks.
+const shortSpec = chat("Short Spec", "p7", projects[7].tasks[4], 3, 1, { mode: "spec" });
+const longSpec = chat("Long Spec", "p7", projects[7].tasks[5], 250, 2, { mode: "spec" });
 const closed = chat("Closed one", "p0", P0.tasks[0], 30, 1, { archivedAt: now - 1000 });
 const fixAgent = chat("Fix agent", "p0", FIX, 30);
 const heavyC = chat("Heavy C", "p0", P0.tasks[1], 250, 2);
@@ -493,7 +497,7 @@ function installPointer() {
       !document.querySelector(".new-chat") &&
       document.querySelector(".page-title .bar-title")?.textContent === task &&
       document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === tab &&
-      [...document.querySelectorAll(".messages-inner .message")].at(-1)?.textContent === last &&
+      [...document.querySelectorAll(".messages:not([hidden]) .messages-inner .message")].at(-1)?.textContent === last &&
       !!messages &&
       messages.scrollHeight - messages.clientHeight - messages.scrollTop <= 1
     );
@@ -656,29 +660,24 @@ function installPointer() {
     within("Back, on an agent's tab: its project's Kanban", returned, SWITCH);
   }
 
-  // ---- in a chat: Spec and Legacy (the chat drawn whole again, at its bottom), a group of tool calls
+  // ---- A Spec task's full transcript, then its items again. Switching views leaves the task and default modes intact.
   {
-    // The chat mode, from its pill's list under its input box ("Legacy", Chat view; or "Spec", Spec view), timed from its pick
-    // there (the list opened first).
-    const mode = (name) => async () => {
-      await click(page.locator('.thread-composer .pill[aria-label="Mode"]:visible'));
-      const item = page.locator(".select-menu .menu-item", { hasText: name === "Spec" ? "Spec view" : "Chat view" });
-      await item.waitFor();
-      return clickOn(item);
-    };
+    const transcript = async () => clickOn(await specMenuItem(page, "View hidden chat"));
+    const backToSpec = async () => clickOn(await specMenuItem(page, "Back to spec view"));
     const spec = () => !!document.querySelector(".messages:not([hidden]) .spec-view .spec-item");
-    await show(lightC);
-    let [a, b] = await rounds(3, [[mode("Spec"), spec], [mode("Legacy"), chatWhole, whole(lightC)]]);
-    within("Spec, in a short chat", a, SWITCH);
-    within("Legacy, in a short chat", b, SWITCH);
-    // A chat's mode is its own: picking one doesn't change the app's (new chats start in chat mode); Legacy, picked meanwhile, isn't saved over.
-    const modes = () => ({ chat: JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${lightC.id}.json`), "utf8")).mode, app: JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings.json"), "utf8")).mode });
-    await until(() => same(modes(), { chat: "legacy", app: "legacy" }), 10000);
-    check(same(modes(), { chat: "legacy", app: "legacy" }), "Spec, then Legacy at once: the chat's saved as Legacy; new chats still start in chat mode", modes());
-    await show(heavyA);
-    [a, b] = await rounds(3, [[mode("Spec"), spec], [mode("Legacy"), chatWhole, whole(heavyA)]]);
-    within("Spec, in a chat of 500 messages", a, SWITCH);
-    within("Legacy, in a chat of 500 messages", b, LONG);
+    for (const [thread, label, limit] of [[shortSpec, "a short task", SWITCH], [longSpec, "a task of 500 messages", LONG]]) {
+      await show(thread);
+      // Warm up the transcript once, as a Chat task's conversation would already be drawn.
+      await click(await specMenuItem(page, "View hidden chat"));
+      await page.waitForFunction(chatWhole, whole(thread));
+      await idle();
+      const [items, chat] = await rounds(3, [[backToSpec, spec], [transcript, chatWhole, whole(thread)]]);
+      within(`Spec, in ${label}`, items, SWITCH);
+      within(`Chat transcript, in ${label}`, chat, limit);
+      const taskMode = JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${thread.id}.json`), "utf8")).mode;
+      const appMode = JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings.json"), "utf8")).mode;
+      check(taskMode === "spec" && appMode === "chat", "view changes keep the task in Spec and new tasks in Chat", { taskMode, appMode });
+    }
     const head = page.locator(".messages-inner .tool-group-head").last();
     const state = (s) => [...document.querySelectorAll(".messages-inner .tool-group")].at(-1)?.dataset.state === s;
     const [c, d] = await rounds(4, [[() => clickOn(head), state, "open"], [() => clickOn(head), state, "closed"]]);
@@ -1037,8 +1036,7 @@ function installPointer() {
 
   // ---- making things: a message, a new chat, a new worktree's chat, a project, a chat's new name
   {
-    // A chat's message shows numbered: "[text 3] " before it.
-    const sent = (text) => [...document.querySelectorAll(".messages-inner .message")].at(-1)?.textContent.replace(/^\[text \d+\] /, "") === text;
+    const sent = (text) => [...document.querySelectorAll(".messages:not([hidden]) .messages-inner .message")].at(-1)?.textContent === text;
     const send = async (n) => {
       const times = [];
       for (let i = 0; i < n; i++) {

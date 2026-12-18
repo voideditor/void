@@ -3,6 +3,7 @@ import { taskStatus } from "../shared/kanban";
 import { isAside, isHiddenChat, type Team, type Thread, type WorktreeStatus } from "../shared/types";
 import { ok, type Cloud } from "./account";
 import { installId } from "./analytics";
+import { asAgentChat } from "./agent/plainChatHistory";
 import { runningSubagents } from "./backgroundChats";
 import { exec } from "./children";
 import { sharingBatches, SharingLimits, trimmed } from "./cloudLimits";
@@ -313,7 +314,7 @@ async function sendTask(s: Session, { root, agents, project, repo }: LocalTask, 
   const { deps, replying, team, plan } = upload;
   await bindLegacyTask(root, team);
   const status = root.worktreePath === null ? undefined : (await statusOf(deps, project.id))[root.worktreePath];
-  const chats = [root, ...agents];
+  const chats = [root, ...agents.map(asAgentChat)];
   const progress = taskStatus(chats, { replying, requests: pendingRequests(), subagents: runningSubagents(), merge: status?.merge ?? "none" });
   const task = {
     id: root.id,
@@ -381,10 +382,15 @@ async function sendRank({ client }: Session, { id, rank }: Thread): Promise<void
 }
 
 function messageRows(chat: Thread, deps: Deps, replying: ReadonlySet<string>) {
-  const rows = chat.messages.map((m, seq) => ({
-    id: m.id, chat_id: chat.id, seq, role: m.role === "user" && (m.app || m.summary) ? "app" : m.role, parts: trimmed(m.parts ?? [{ type: "text", text: m.text }]), done: true, created_at: iso(m.createdAt),
-    sender_id: m.sender?.id ?? null, inbox_id: m.inboxId ?? null, is_app: !!m.app,
-  }));
+  const rows = chat.messages.map((m, seq) => {
+    const parts = trimmed(m.parts ?? [{ type: "text", text: m.text }]);
+    // Keep the task mode with its first shared part. Older clients ignore this optional metadata.
+    if (seq === 0 && parts[0]) parts[0] = { ...parts[0], voidMode: chat.mode ?? "chat" };
+    return {
+      id: m.id, chat_id: chat.id, seq, role: m.role === "user" && (m.app || m.summary) ? "app" : m.role, parts, done: true, created_at: iso(m.createdAt),
+      sender_id: m.sender?.id ?? null, inbox_id: m.inboxId ?? null, is_app: !!m.app,
+    };
+  });
   const going = replying.has(chat.id) ? deps.liveReply(chat.id) : null;
   if (!going || rows.some((r) => r.id === going.id)) {
     goingSince.delete(chat.id);

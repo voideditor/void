@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { TaskStatus } from "../shared/kanban";
-import { userCall } from "../shared/spec";
+import { fromApp, userCall } from "../shared/spec";
 import { fieldsOf, savedLog, specOf } from "../shared/specState";
 import type { Message, ProjectMemory, Thread } from "../shared/types";
 import { store } from "./data";
@@ -37,7 +37,7 @@ function outcome(thread: Thread): Message | null {
     const message = thread.messages[i];
     if (!message || message.summary) continue;
     if (message.role === "user") {
-      if (userCall(message.text).name === "done") continue;
+      if (thread.mode === "spec" && userCall(message.text).name === "done") continue;
       return null;
     }
     if (message.parts?.length && message.parts.every((p) => p.type === "data-compaction")) continue;
@@ -66,16 +66,14 @@ function finalText(answer: Message): string {
   return text;
 }
 
-/** Only recent user discussion from the shared task itself. Skip revoked spec items. */
+/** Chat text is literal. Older terminal output and agent reports predate the app flag. */
 function discussion(thread: Thread, secrets: string[]): string[] {
   const requests: string[] = [];
-  const revoked = new Map<number, boolean>();
   for (const message of thread.messages.slice(-80).reverse()) {
     if (message.role !== "user" || message.app || message.summary) continue;
-    const call = userCall(words(message));
-    if ((call.name === "revoke" || call.name === "unrevoke") && !revoked.has(call.id)) revoked.set(call.id, call.name === "revoke");
-    if (call.name !== "message" && call.name !== "reply" && !(call.name === "text" && !revoked.get(call.id))) continue;
-    const text = prose(call.text, secrets);
+    const raw = words(message);
+    if (fromApp(userCall(raw))) continue;
+    const text = prose(raw, secrets);
     if (text) requests.push(text.slice(0, 1200));
     if (requests.length === 5) break;
   }
@@ -120,7 +118,7 @@ function specDiscussion(thread: Thread, secrets: string[]) {
 }
 
 function evidence(thread: Thread, answer: Message, secrets: string[]) {
-  if (thread.mode === "spec" || answer.parts?.some(specCall)) return specDiscussion(thread, secrets);
+  if (thread.mode === "spec") return specDiscussion(thread, secrets);
   return { requests: discussion(thread, secrets), result: prose(finalText(answer), secrets).slice(-3600) };
 }
 

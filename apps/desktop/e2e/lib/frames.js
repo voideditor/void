@@ -67,7 +67,7 @@ function recorder() {
   const css = (p) => p.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
   const transparent = (c) => c === "rgba(0, 0, 0, 0)" || c === "transparent";
 
-  /** What each running animation's on, and what it moves: element → "layout" | "motion" | "look" (any of them). */
+  /** What each running animation's on, what it moves, and which CSS transitions are still in progress. */
   const animating = () => {
     const on = new Map();
     let layout = false;
@@ -78,8 +78,14 @@ function recorder() {
       const target = a.effect?.target;
       // One on a pseudo-element (a moved row's ::before flash, moved.ts): none's looked at, and it's over nothing of its element's.
       if (!target || a.effect.pseudoElement) continue;
-      const props = "transitionProperty" in a ? [a.transitionProperty] : a.effect.getKeyframes().flatMap((k) => Object.keys(k)).map(css);
+      const transition = a instanceof CSSTransition;
+      const props = transition ? [a.transitionProperty] : a.effect.getKeyframes().flatMap((k) => Object.keys(k)).map(css);
       const kinds = on.get(target) ?? new Set();
+      if (transition) {
+        kinds.add("transition");
+        // An outgoing control can still be visible as its replacement lights up. A delay before it starts still counts.
+        if (a.transitionProperty === "opacity" && a.currentTime >= a.effect.getTiming().delay && a.effect.getKeyframes().at(-1)?.opacity === "0") kinds.add("exit");
+      }
       for (const p of props) {
         if (["offset", "computed-offset", "easing", "composite"].includes(p) || p.startsWith("--")) continue;
         if (LAYOUT.test(p)) {
@@ -98,6 +104,7 @@ function recorder() {
     const atoms = new Map();
     const add = (atom) => atoms.set(atom, (atoms.get(atom) ?? 0) + 1);
     const { on: moving, layout } = animating();
+    let transitioning = false;
     const view = [0, 0, innerWidth, innerHeight];
     // Each element under its clip (what an ancestor that clips lets show), its opacity, and an animation over it.
     const stack = [[document.body, view, 1, ""]];
@@ -106,11 +113,12 @@ function recorder() {
       if (el.matches(ignore)) continue;
       const style = getComputedStyle(el);
       if (style.display === "none") continue;
+      const kinds = moving.get(el);
+      if (kinds?.has("transition")) transitioning = true;
       const alpha = opacity * Number(style.opacity);
       if (alpha < 0.02) continue;
-      const kinds = moving.get(el);
       // Under a motion (it turns or slides): looked at for being there; under a look's (a fade): not for its opacity or colors.
-      const under = anim + (kinds?.has("motion") ? "m" : "") + (kinds?.has("look") ? "l" : "");
+      const under = anim + (kinds?.has("motion") ? "m" : "") + (kinds?.has("exit") ? "x" : kinds?.has("look") ? "l" : "");
       const r = el.getBoundingClientRect();
       const fixed = style.position === "fixed";
       const box = fixed ? view : clip;
@@ -124,12 +132,12 @@ function recorder() {
       if (sized && !shows) continue;
       const visible = style.visibility === "visible";
       const moved = under.includes("m");
-      const looked = under.includes("l");
+      const fading = under.includes("x") ? "out" : under.includes("l") ? "*" : null;
       // An atom: its kind | where it is | what it is | its turn (a transform) | how it looks. Under an animation, where (~, and
-      // then its turn) or how (*) is any.
+      // then its turn) or how (*) is any. An opacity transition to zero (out) also marks what may be leaving.
       const at = moved ? "~" : `${round(r.left)},${round(r.top)},${round(r.width)},${round(r.height)}`;
       const op = alpha > 0.98 ? "" : `;o${alpha.toFixed(2)}`;
-      const how = (colors) => (looked ? "*" : `${colors}${op}`);
+      const how = (colors) => fading ?? `${colors}${op}`;
       const turn = !moved && style.transform !== "none" ? style.transform : "";
       if (visible && sized && shows) {
         const bg = style.backgroundColor;
@@ -183,7 +191,7 @@ function recorder() {
       const inner = clips && sized ? [Math.max(r.left, box[0]), Math.max(r.top, box[1]), Math.min(r.right, box[2]), Math.min(r.bottom, box[3])] : box;
       for (let c = el.lastElementChild; c; c = c.previousElementSibling) stack.push([c, inner, alpha, under]);
     }
-    return { atoms, layout };
+    return { atoms, layout, transitioning };
   };
 
   // What the pointer's over, deepest first: the browser moves :hover a frame after what was under a still pointer goes.
@@ -204,7 +212,7 @@ function recorder() {
       quiet = 0;
       return;
     }
-    const { atoms, layout } = snapshot();
+    const { atoms, layout, transitioning } = snapshot();
     const over = hover();
     const moved = over !== hovered;
     hovered = over;
@@ -228,7 +236,8 @@ function recorder() {
       // The pointer's over something else, or the page busy or done, nothing else changed: kept, for whether a frame before
       // it was the browser's, or shown while the page was busy.
       if ((moved || turned) && keeping) log.push({ f: frame, t: Math.round(performance.now() - started), add, del, layout, hover: over, busy: waits });
-      quiet++;
+      // A transition's wildcard can stay the same for many frames. Wait for its actual endpoint before the next watch.
+      quiet = transitioning ? 0 : quiet + 1;
     }
     prev = atoms;
   };
@@ -292,7 +301,8 @@ function recorder() {
       look(skip);
       busy = wait;
       if (!keeping) idle = performance.now();
-      return until(() => quiet >= n && !isBusy(), ms);
+      const at = frame;
+      return until(() => frame > at && quiet >= n && !isBusy(), ms);
     },
     /**
      * Starts keeping each frame: what's there now, then each frame's changes, and whether `wait` (a selector: what's busy) is
@@ -364,6 +374,7 @@ const split = (atom) => {
 };
 /** An atom without where it is: what it draws. */
 const look = (atom) => atom.replace(/^([A-Z])\|[^|]*\|/, "$1||");
+const animatedLook = (a) => a.how === "*" || a.how === "out";
 /**
  * A frame's atoms with each one an animation's on (somewhere, ~, or looking some way, *) as the one before or after it is,
  * where there's one that it is.
@@ -373,26 +384,29 @@ function resolve(atoms, pool) {
   for (const [atom, n] of atoms) {
     if (pool.atoms.has(atom)) continue;
     const a = split(atom);
-    if (a.where !== "~" && a.how !== "*") continue;
+    if (a.where !== "~" && !animatedLook(a)) continue;
     // One that's free: not drawn as itself in the frame already (a switch's thumb sliding is that switch's, not one beside it
     // that looks the same).
     const free = (c) => (pool.atoms.get(c.atom) ?? 0) - (out.get(c.atom) ?? 0) >= n;
-    const match = (pool.byWhat.get(`${a.kind}|${a.what}`) ?? []).find((c) => (a.where === "~" || (c.where === a.where && c.turn === a.turn)) && (a.how === "*" || c.how === a.how) && free(c));
+    const match = (pool.byWhat.get(`${a.kind}|${a.what}`) ?? []).find((c) => (a.where === "~" || (c.where === a.where && c.turn === a.turn)) && (animatedLook(a) || c.how === a.how) && free(c));
     if (!match) continue;
     if (out === atoms) out = new Map(atoms);
     out.delete(atom);
+    // Only an actual exit from the before frame can fade away. New words or shifted geometry still fail the check.
+    if (a.how === "out" && match.gone >= n) continue;
     out.set(match.atom, (out.get(match.atom) ?? 0) + n);
   }
   return out;
 }
-/** Before's and after's atoms that aren't any (no ~ or *), by kind and what they are. */
+/** Before's and after's concrete atoms by kind and content, including how many leave. */
 function poolOf(before, after) {
   const byWhat = new Map();
   const atoms = new Map(before);
   for (const [a, n] of after) atoms.set(a, Math.max(n, atoms.get(a) ?? 0));
   for (const a of atoms.keys()) {
     const p = split(a);
-    if (p.where === "~" || p.how === "*") continue;
+    if (p.where === "~" || animatedLook(p)) continue;
+    p.gone = (before.get(a) ?? 0) - (after.get(a) ?? 0);
     const key = `${p.kind}|${p.what}`;
     byWhat.set(key, [...(byWhat.get(key) ?? []), p]);
   }
@@ -627,6 +641,11 @@ async function selfTest(page) {
     ["words gone a frame before the new ones", "next(() => { a.textContent = ''; }); next(() => { a.textContent = 'new'; });", ["blank"]],
     ["after, then before again, then after", "next(() => { a.textContent = 'B'; }); next(() => { a.textContent = 'first'; }); next(() => { a.textContent = 'B'; });", ["flicker"]],
     ["a box growing, animated", "c.style.transition = 'height 0.2s linear'; next(() => { c.style.height = '80px'; });", []],
+    ["one tab lights up as the previous tab's button fades out", "c.style.transition = 'opacity 120ms linear'; next(() => { a.textContent = 'new'; c.style.opacity = '0'; });", []],
+    ["a button starts fading a frame late", "c.style.transition = 'opacity 120ms linear'; next(() => { a.textContent = 'new'; }); next(() => { c.style.opacity = '0'; });", ["late"]],
+    ["words change under a fading button", "b.style.transition = 'opacity 120ms linear'; next(() => { b.style.opacity = '0'; b.textContent = 'wrong'; });", ["flash"]],
+    // A sliding mask leaves the box's paint unchanged. Stopping mid-transition would leave a wildcard in the final frame.
+    ["a sliding mask settles before the next hover", "c.style.transition = 'mask-position 180ms linear'; next(() => { c.style.maskPosition = 'right'; });", [], { quiet: 2, unchanged: true }],
     ["a row growing and fading in at once", "next(() => { const x = document.createElement('div'); x.id = 'ft-x'; x.textContent = 'grown'; x.style.cssText = 'height:16px;overflow:hidden'; box.insertBefore(x, c); x.animate([{ height: '0px', opacity: 0 }, { height: '16px', opacity: 1 }], { duration: 200 }); });", []],
     ["new words fading in while a box grows", "c.style.transition = 'height 0.2s linear'; next(() => { c.style.height = '80px'; const x = document.createElement('div'); x.id = 'ft-x'; x.textContent = 'never'; box.append(x); x.animate([{ opacity: 0.5 }, { opacity: 1 }], { duration: 400 }); }); next(() => {}); next(() => box.querySelector('#ft-x').remove());", ["flash"]],
     ["a spinner turning", "c.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 300, iterations: Infinity });", []],
@@ -635,11 +654,11 @@ async function selfTest(page) {
     ["words in the answer's place while the page is busy", `${ASKED} next(() => { b.textContent = 'loading'; }); next(() => { b.textContent = 'answer'; box.removeAttribute('aria-busy'); });`, ["flash"], { busy: BUSY }],
   ];
   const results = [];
-  for (const [what, script, expected, options = {}] of cases) {
+  for (const [what, script, expected, { unchanged, ...options } = {}] of cases) {
     await plant(script);
     const result = await watch(page, run, { quiet: what === "a spinner turning" ? 10 : 20, timeout: 3000, ...options });
     const kinds = [...new Set(result.problems.map((p) => p.kind))];
-    results.push({ what, expected, kinds, ok: JSON.stringify(kinds) === JSON.stringify(expected) && (result.settled || what === "a spinner turning"), result });
+    results.push({ what, expected, kinds, ok: (!unchanged || !result.changed) && JSON.stringify(kinds) === JSON.stringify(expected) && (result.settled || what === "a spinner turning"), result });
   }
   await page.evaluate(() => document.querySelector("#frames-test")?.remove());
   return results;

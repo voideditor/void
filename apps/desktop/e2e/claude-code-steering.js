@@ -154,14 +154,14 @@ function carried(requests, texts) {
   const { port } = server.address();
 
   // ---- one steer, given as the tool's call ends: in the request with its result, in the same turn
-  const one = await turn(port, ["[text 2] Also check the README."]);
-  const oneIn = carried(one.requests, ["[text 2] Also check the README."]);
+  const one = await turn(port, ["Also check the README."]);
+  const oneIn = carried(one.requests, ["Also check the README."]);
   check(!one.error && one.results.length === 1, "a turn with a steer: answered by the stand-in, one result (no turn of its own after)", one);
-  check(oneIn.at === 1 && oneIn.inOrder, "the steer goes to the model in the very request with the tool's result, after it, as the user's", oneIn);
+  check(oneIn.at === 1 && oneIn.inOrder && !oneIn.said.includes("[text "), "the Chat steer goes to the model as typed, after the tool's result in the same request", oneIn);
   check(one.requests.length === 2, "and no request after the turn's answer: the steer was taken in, not left for later", one.requests.length);
   console.log(`     (as the model got it: ${JSON.stringify(oneIn.said?.slice(0, 400))})`);
 
-  // ---- two, in the order given
+  // ---- two numbered Spec messages, in the order given
   const two = await turn(port, ["[text 2] First this.", "[text 3] Then that."]);
   const twoIn = carried(two.requests, ["[text 2] First this.", "[text 3] Then that."]);
   check(!two.error && two.results.length === 1 && twoIn.at === 1 && twoIn.inOrder, "two steers: both in that request, in the order given, in the one turn", { twoIn, results: two.results, error: two.error });

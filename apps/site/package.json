@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
+    "test:downloads": "node --import tsx --test tests/download-*.test.ts",
     "test:billing": "node --import tsx --test tests/billing.test.ts"
   },
   "dependencies": {

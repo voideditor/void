@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import CommunityLink from "./community-link";
+import { DownloadButton } from "./downloads";
 import Stardust from "./mark";
 
 export default function SiteFooter() {
@@ -9,13 +10,16 @@ export default function SiteFooter() {
     <footer className="site-footer">
       <div className="site-column">
         <div className="site-footer-main">
-          <Stardust />
+          <div className="site-footer-brand">
+            <Stardust />
+            <p className="site-footer-legal">© Glass Devtools, Inc.</p>
+          </div>
           <nav className="site-footer-nav" aria-label="Footer">
             <div>
               <h2>Product</h2>
               <ul>
                 <li>
-                  <a href="#top">Download</a>
+                  <DownloadButton placement="footer" className="site-footer-download" />
                 </li>
                 <li>
                   <Link href="/pricing">Pricing</Link>
@@ -49,7 +53,6 @@ export default function SiteFooter() {
             </div>
           </nav>
         </div>
-        <p className="site-footer-legal">© Glass Devtools, Inc.</p>
       </div>
     </footer>
   );

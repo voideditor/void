@@ -7,7 +7,7 @@
 // Kanban's tasks, the header's tabs, the chat, its
 // content and where it's scrolled, the board panel at its left and the column beside it, as they were before or as they are
 // after. So do a chat's Chat and Tests tabs (another agent's too, and Refresh, which goes to the
-// spec with its item in it), Legacy and Spec, deleting the chat shown (an agent's tab's ×), each kind of tab
+// spec with its item in it), a Spec task and its transcript, deleting the chat shown (an agent's tab's ×), each kind of tab
 // beside the chat (a side chat too) chosen, shown, and closed (its × and ⌘W), a file's tab closed, chats of hundreds of
 // messages, and what's made: a new worktree's page, its chat sent and the worktree made, a worktree picked in
 // the Kanban's box, a project, one from its
@@ -27,6 +27,7 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { specMenuItem } = require("./lib/specMenu");
 const { TMP } = require("./lib/scratch");
 const { savedChats } = require("./lib/saved");
 const WORK = path.join(TMP, "flicker");
@@ -154,8 +155,8 @@ const chat = (n, title, projectId, worktreePath, exchanges, extra = {}) => {
     messages.push({ id: `${n}-a${i}`, role: "assistant", text: "", parts: reply(i), createdAt: now - 1e6 + n * 1000 + i });
   }
   const at = now - 1e6 + n * 1000;
-  // Each a conversation (Chat), its own mode; new chats start as specs.
-  const thread = { id: id(n), projectId, worktreePath, worktreeLabel: worktreePath ? path.basename(worktreePath).replace("demo-", "") : "", title, createdAt: at, updatedAt: at, readAt: now, model: "claude-sonnet-5-5", mode: "legacy", messages, ...extra };
+  // Fixtures default to Chat. New tasks created below start in Spec mode.
+  const thread = { id: id(n), projectId, worktreePath, worktreeLabel: worktreePath ? path.basename(worktreePath).replace("demo-", "") : "", title, createdAt: at, updatedAt: at, readAt: now, model: "claude-sonnet-5-5", mode: "chat", messages, ...extra };
   fs.writeFileSync(path.join(DATA, "threads", `${thread.id}.json`), JSON.stringify(thread));
 };
 chat(1, "Alpha one", "p-demo", ALPHA, 8);
@@ -171,6 +172,7 @@ chat(8, "Loose chat", null, null, 1);
 // Spec mode's: two items, and what the agent did for them.
 const status = (item, state) => call("item_status", { id: item, status: state }, "Shown to the user.");
 chat(9, "Spec chat", "p-demo", SPECS, 0, {
+  mode: "spec",
   messages: [
     { id: "s-u1", role: "user", text: "[text 1] Add a settings page", createdAt: now },
     { id: "s-u2", role: "user", text: "[text 2] Write the README", createdAt: now + 1 },
@@ -178,7 +180,7 @@ chat(9, "Spec chat", "p-demo", SPECS, 0, {
   ],
 });
 // Chats of 400 messages; chats to close (and open again), and one to delete in each pass.
-chat(10, "Heavy one", "p-demo", GAMMA, 200);
+chat(10, "Heavy one", "p-demo", GAMMA, 200, { mode: "spec" });
 chat(11, "Heavy two", "p-demo", GAMMA, 200, { role: "agent" });
 chat(12, "Delta one", "p-demo", DELTA, 2);
 chat(13, "Delta two", "p-demo", DELTA, 2, { role: "agent" });
@@ -531,19 +533,12 @@ function installRecorder() {
     await sleep(300);
   };
 
-  // The chat mode: its pill under its input box opened, `name`'s in its list ("Legacy", Chat view; or "Spec", Spec view).
-  const mode = async (name) => {
-    await page.locator('.thread-composer .pill[aria-label="Mode"]:visible').click();
-    const item = page.locator(".select-menu .menu-item", { hasText: name === "Spec" ? "Spec view" : "Chat view" });
-    await item.waitFor();
-    return item;
-  };
-  /** The chat shown in `name` mode ("Legacy" or "Spec") before what's recorded: switched to it, unrecorded, if it isn't. */
-  const inMode = async (name) => {
-    const spec = name === "Spec";
-    if ((await page.locator(".main-header .main-tab").first().getAttribute("data-view")) === (spec ? "spec" : "chat")) return;
-    await (await mode(name)).click();
-    await page.waitForFunction((spec) => document.querySelector(".main-header .main-tab")?.dataset.view === (spec ? "spec" : "chat"), spec);
+  /** Open the menu before measuring the view change. */
+  const viewAction = (spec) => specMenuItem(page, spec ? "Back to spec view" : "View hidden chat");
+  const showSpec = async (spec) => {
+    if ((await page.locator(".messages:not([hidden]) .spec-view").count() > 0) === spec) return;
+    await (await viewAction(spec)).click();
+    await page.waitForFunction((spec) => !!document.querySelector(".messages:not([hidden]) .spec-view") === spec, spec);
     await sleep(300);
   };
   const testsShown = (count) => [(n) => document.querySelectorAll(".tests-view .test-suite").length === n && !!document.querySelector(".tests-view .tests-refresh"), count];
@@ -605,7 +600,7 @@ function installRecorder() {
     }
   };
 
-  /** Chats of 400 messages: shown from the Kanban and from one another, the Kanban from them, their Chat and Tests tabs (scrolled up too), Legacy and Spec. */
+  /** Chats of 400 messages: shown from the Kanban and from one another, the Kanban from them, their Chat and Tests tabs (scrolled up too), a Spec task and its transcript. */
   const heavy = async (label) => {
     await open("Alpha one");
     await sleep(300);
@@ -626,9 +621,10 @@ function installRecorder() {
     // Its task's own chat again: over an agent's, the Chat tab (Main agent) is the task's first chat's, so a chat's own Chat and
     // Tests tabs are a task's first chat's.
     await show(`${label}: ⌃⇧Tab, back to its task's own chat of 400 messages`, () => shortcut("Tab", "control", "shift"), shown("Heavy one"));
+    await showSpec(false);
     const whole = () => document.querySelectorAll(".messages:not([hidden]) .messages-inner .message").length === 200 && !document.querySelector(".messages:not([hidden]) .spec-view");
-    await show(`${label}: Spec, over a chat of 400 messages`, await click(await mode("Spec")), () => !!document.querySelector(".messages:not([hidden]) .spec-view .spec-item"));
-    await show(`${label}: Legacy, over it again`, await click(await mode("Legacy")), whole);
+    await show(`${label}: Spec, over a chat of 400 messages`, await click(await viewAction(true)), () => !!document.querySelector(".messages:not([hidden]) .spec-view .spec-item"));
+    await show(`${label}: the transcript again`, await click(await viewAction(false)), whole);
   };
 
   /** The chats' lines at their bottom, scrolled up and at the top; showing other chats. */
@@ -681,12 +677,12 @@ function installRecorder() {
     await toggle(`${label}: a group of tool calls, in a chat`, ".tool-group-head", -1, "bottom");
     await show(`${label}: Back, the Kanban of Alpha's project`, await click(back), kanban());
 
-    // Legacy and Spec, over a chat, each drawn whole in the frame it shows.
+    // A Spec task and its transcript, each drawn whole in the frame it shows.
     await open("Spec chat");
-    await inMode("Legacy");
+    await showSpec(false);
     await sleep(300);
-    await show(`${label}: Spec, over a chat`, await click(await mode("Spec")), () => document.querySelectorAll(".messages:not([hidden]) .spec-item").length === 2 && !document.querySelector(".messages:not([hidden]) .messages-inner > :is(.message-row, .user-message)"));
-    await show(`${label}: Legacy, over it again`, await click(await mode("Legacy")), () => document.querySelectorAll(".messages:not([hidden]) .message").length === 2 && !document.querySelector(".messages:not([hidden]) .spec-view"));
+    await show(`${label}: Spec, over a chat`, await click(await viewAction(true)), () => document.querySelectorAll(".messages:not([hidden]) .spec-item").length === 2 && !document.querySelector(".messages:not([hidden]) .messages-inner > :is(.message-row, .user-message)"));
+    await show(`${label}: the transcript again`, await click(await viewAction(false)), () => document.querySelectorAll(".messages:not([hidden]) .message").length === 2 && !document.querySelector(".messages:not([hidden]) .spec-view"));
 
     // Back, on a task's page whichever tab shows: its project's Kanban (⌘W is its tab's ×, asking first). Deleting the chat shown,
     // an agent's, by its tab's ×: the chat shown before it, in the frame it goes.
@@ -786,10 +782,10 @@ function installRecorder() {
   }
   await page.waitForFunction(() => !document.querySelector('button[aria-label="Stop"]'), null, { timeout: 60000 });
 
-  // ---- spec mode: a spec's row on the Kanban (each chat has its own mode: this one's made a spec), Back from it, and another
+  // ---- Spec mode: a Spec task's row on the Kanban, Back from it, and another
   // chat's row, a conversation
   await open("Spec chat");
-  await (await mode("Spec")).click();
+  await showSpec(true);
   await page.waitForFunction(() => document.querySelectorAll(".messages:not([hidden]) .spec-view .spec-item").length === 2);
   await open("Alpha one");
   await back.click();
@@ -850,9 +846,9 @@ function installRecorder() {
     if (ONLY) await resize(1600);
     await columns(true);
     await sleep(400);
-    /** The chat shows, the last message from the user in it `text`, numbered ("[text 3] " before it); sent from the Kanban's box, none's left. */
+    /** The chat shows, the last message from the user in it `text`; sent from the Kanban's box, none's left. */
     const going = (text) => [
-      (text) => !document.querySelector(".tests-view, .new-chat") && [...document.querySelectorAll(".messages:not([hidden]) .messages-inner .message")].at(-1)?.textContent.replace(/^\[text \d+\] /, "") === text,
+      (text) => !document.querySelector(".tests-view, .new-chat") && [...document.querySelectorAll(".messages:not([hidden]) .messages-inner .message")].at(-1)?.textContent === text,
       text,
     ];
     /** A spec shows, `text` its first item, its reply done. */

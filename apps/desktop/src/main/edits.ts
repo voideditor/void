@@ -33,12 +33,12 @@ function messageAt(thread: Thread, id: string): Message {
 }
 
 /**
- * Its words edited: a numbered one (as every message the user types is) keeps its number; its files as its edit box left them
+ * Its words edited: a Spec item keeps its number; its files as its edit box left them
  * (`attached`, data URLs only, as any sent), else those sent with it. Neither words nor files, it isn't sent.
  */
-function edited(old: Message, typed: string, attached: FileUIPart[] | undefined): Pick<Message, "text" | "parts"> {
-  const call = userCall(old.text);
-  const text = call.name === "text" ? callText({ name: "text", id: call.id, text: typed }) : typed;
+function edited(thread: Thread, old: Message, typed: string, attached: FileUIPart[] | undefined): Pick<Message, "text" | "parts"> {
+  const call = thread.mode === "spec" ? userCall(old.text) : null;
+  const text = call?.name === "text" ? callText({ name: "text", id: call.id, text: typed }) : typed;
   const files = attached ? savedFiles(attached) : (old.parts ?? []).filter((part) => part.type === "file");
   if (!typed.trim() && files.length === 0) throw new Error("Message is empty.");
   return { text, ...(files.length > 0 && { parts: [...files, { type: "text", text }] }) };
@@ -54,7 +54,7 @@ export const editHandlers: Pick<Handlers, "editChanged" | "editMessage" | "undoE
     const sender = await currentSender();
     // Turned away before anything's stopped or put back: words or files, files as any sent are.
     const original = await store.need(threadId);
-    edited(messageAt(original, messageId), typed, attached);
+    edited(original, messageAt(original, messageId), typed, attached);
     const id = randomUUID();
     // A reply going stopped first, as Stop would, its steers kept for the reply the edit asks for.
     await interrupt(threadId, true);
@@ -65,7 +65,7 @@ export const editHandlers: Pick<Handlers, "editChanged" | "editMessage" | "undoE
     // The files as they are, for Undo edit, before they're put back as they were when it was sent.
     const before = back && worktree ? await checkpoint(worktree, threadId) : null;
     if (back && worktree) await restore(worktree, back);
-    const message: Message = { ...edited(old, typed, attached), id, role: "user", createdAt: Date.now(), ...(sender && { sender }), ...(old.title && { title: old.title }), ...(back && { checkpoint: back }) };
+    const message: Message = { ...edited(thread, old, typed, attached), id, role: "user", createdAt: Date.now(), ...(sender && { sender }), ...(old.title && { title: old.title }), ...(back && { checkpoint: back }) };
     await store.update(threadId, (saved) => {
       const at = placeOf(saved, messageId);
       message.edit = { previous: saved.messages.slice(at), ...(before && { files: before }) };

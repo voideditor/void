@@ -51,7 +51,7 @@ async function post(chat: string, text: string, wake: boolean, force = false): P
   const sent = await data.store
     .update(chat, (saved) => {
       const now = Date.now();
-      const message = appMessage(text, [], now, saved.messages);
+      const message = appMessage(text, [], now, saved);
       saved.messages.push(message);
       saved.updatedAt = now;
       return message;

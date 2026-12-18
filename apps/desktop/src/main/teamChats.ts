@@ -1,4 +1,5 @@
 import { boardGroupName, boardGroupOf, type TaskStatus } from "../shared/kanban";
+import { syncedChatMode } from "../shared/newChat";
 import type { Message, Thread } from "../shared/types";
 import { ok } from "./account";
 import { cloudSession } from "./cloud";
@@ -247,7 +248,11 @@ export async function teamChats(threadId: string, filters: ChatFilters, here: Re
   const chats = ok(await client.from("task_chats").select("id, task_id, kind, ordinal, title").in("task_id", rows.map((r) => r.id)).in("kind", kinds).order("ordinal"));
   const firsts = chats.filter((c) => c.kind === "manager").map((c) => c.id);
   const opening = firsts.length === 0 ? [] : ok(await client.from("messages").select("chat_id, parts").in("chat_id", firsts).eq("seq", 0));
-  const asked = new Map(opening.map((m) => [m.chat_id, cut(textOf(partsOf(m.parts)).replace(/^\[text \d+\] /, ""), ASKED)]));
+  const asked = new Map(opening.map((m) => {
+    const parts = partsOf(m.parts);
+    const text = textOf(parts);
+    return [m.chat_id, cut(syncedChatMode(parts[0]) === "chat" ? text : text.replace(/^\[text \d+\] /, ""), ASKED)];
+  }));
   const entries = rows.flatMap((task) =>
     chats.filter((c) => c.task_id === task.id && !here.has(c.id) && titled(filters, c.title, task.title)).map((c) => entryOf(scope, task, c, asked.get(c.id))),
   );

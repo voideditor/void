@@ -100,8 +100,7 @@
 .tool-group-title,
 .pr-branches,
 .pr-comment-head b,
-.pr-list-title,
-.working-what {
+.pr-list-title {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1112,7 +1111,7 @@
 
 .caret.open,
 .skill[data-state="open"] .skill-chevron,
-:is(.tool-call, .tool-group, .todo, .compacted, .agent-report, .terminal-ran, .spec-followups)[data-state="open"] > :is(.tool-call-head, .tool-group-head) > .tool-call-chevron,
+:is(.tool-call, .tool-group, .todo, .compacted, .agent-report, .terminal-ran)[data-state="open"] > :is(.tool-call-head, .tool-group-head) > .tool-call-chevron,
 .changed-file[data-state="open"] .changed-file-chevron,
 .file-node-chevron.open {
   transform: rotate(90deg);

@@ -3,7 +3,7 @@ import path from "node:path";
 import type { FileUIPart } from "ai";
 import { isHiddenChat, type AppState, type Message, type Project, type Thread, type WorkItem, type Worktree } from "../shared/types";
 import { backgroundWork, owing } from "./agent/agents";
-import { defaultChatMode, interrupt, isGoing, replyingThreads, replyStarts, replyTo, specSent } from "./ai";
+import { interrupt, isGoing, replyingThreads, replyStarts, replyTo, specSent } from "./ai";
 import { runningSubagents } from "./backgroundChats";
 import { isBackgroundWorktree } from "./backgroundWorktrees";
 import { cloudState, remoteTasks } from "./cloud";
@@ -141,7 +141,7 @@ export function loadState(): Promise<AppState> {
     const [recurrings, reviewers, runs, background] = await Promise.all([recurring.list(), repoReviewers.list(), reviewRuns.list(), backgroundWork(store)]);
     return stateAnswer({
       projects,
-      threads,
+      threads: store.restoreAgentModes(threads, new Set(projects.filter((p) => p.git).map((p) => p.id)), layout.branches),
       agentTabs: layout.agentTabs,
       replying: replyingThreads(),
       replyingSince: replyStarts(),
@@ -203,7 +203,7 @@ export function stopChat(threadId: string): void {
  * (`app`) stay the app's (Message.app).
  */
 export async function steered(threadId: string, value: string, files: FileUIPart[], options: Pick<Message, "sender" | "app"> & { id?: string }): Promise<boolean> {
-  if (!isGoing(threadId) || ((await store.need(threadId)).mode ?? (await defaultChatMode())) === "spec") return false;
+  if (!isGoing(threadId) || (await store.need(threadId)).mode === "spec") return false;
   const steer = steerOf(value, files, options.id);
   if (!(await addSteer(threadId, { ...steer, ...options }, () => isGoing(threadId)))) replyTo(threadId);
   stateChanged();
@@ -217,7 +217,7 @@ export async function say(threadId: string, text: string): Promise<void> {
     .update(threadId, (thread) => {
       const now = Date.now();
       // The app's words, not the user's (Message.app).
-      const message = appMessage(text, [], now, thread.messages);
+      const message = appMessage(text, [], now, thread);
       thread.messages.push(message);
       thread.updatedAt = now;
       return message;

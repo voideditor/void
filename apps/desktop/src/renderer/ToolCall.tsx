@@ -233,7 +233,7 @@ const chevron = <ChevronRight size={12} className="tool-call-chevron" />;
 
 /**
  * Tool calls in a row, as one quiet line, "Ran tools" (a single call, its own); opened, a line each. One waiting for the user
- * is a line as any: what it asks is over the input box (Asks).
+ * keeps its line in the reply. Its question or approval appears separately (Asks).
  */
 export function ToolGroup({ calls, opened = false }: { calls: Part[]; opened?: boolean | undefined }) {
   const [open, setOpen] = useState(opened);

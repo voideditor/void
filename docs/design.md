@@ -247,7 +247,7 @@ pointed at, and clicking anywhere on it toggles it.
 In Settings, something on or off is never a switch: it's a dropdown of the two (`Picker`, a pill), each in words saying what it does
 (Caffeinate or Don’t caffeinate, Share or Don’t share, Ask or Full access), the one it is in the pill; and so is a choice
 of a few (Worktree mode offers Void's version or Git's default). Settings'
-are words alone, no icon in the pill or its list (the views, Chat view or Spec view, without the icons a chat's own has). In a setting's row it's at the row's right, its list lined up
+are words alone, no icon in the pill or its list. In a setting's row it's at the row's right, its list lined up
 with its right, and the row's label says what it's about (While agents are running, Analytics), as long as it is
 (`.setting-choice`). A dependent row (Push under Commits, for example) has its label 16 in (`.setting-sub`).
 When its parent setting is off, the row stays in place at 40% opacity and its picker is disabled.
@@ -543,7 +543,7 @@ taken 0.4s (most don't), fading in over 0.3s; no words, and nothing else on the 
 
 ### Internal tool calls
 
-Chat and Spec view omit item lookups, item and task status updates, and GitHub permission checks from tool activity.
+Chat and Spec mode omit item lookups, item and task status updates, and GitHub permission checks from tool activity.
 The spec and board still reflect those changes. `tell_user` shows just the message. Only visible calls count toward
 a group or supply the current activity label.
 
@@ -558,7 +558,7 @@ instead, `ArrowUpRight`, and opens its page in the side column's Background tab:
 says Running command, Ran command once it's ended, then a short preview of it in `--font-mono`, cut short), `--hover`
 behind its line pointed at (out past its words, which stay where they are), as has a group's heading on the board, at its left. A compaction
 whose summary is still being written has none: Compacting, a line as a running tool's is (`LoaderCircle` spinning in its
-icon's place), in place of the reply's bare spinner; it becomes Compacted in its place, opening to the summary (an agent's
+icon's place), in place of the thinking cube; it becomes Compacted in its place, opening to the summary (an agent's
 that gives none, Codex's, the line alone). Claude Code's and Codex's own compactions show the same, as they say them. A reply
 at work near its window writes its summary ahead, as it goes on, so it shows nothing until it goes on from it: Compacted, then,
 where that summary ends (what's after it was sent as it was), and Compacting only while one not yet done is awaited. One that
@@ -566,7 +566,7 @@ ends near it (answered without its tools, say) leaves its summary being written 
 way, is at its start. A chat with Claude on Anthropic's own API, whose prompt cache keeps what began its last turn an hour, left
 idle 50 minutes at 200k tokens or more, is compacted then, while the cache still has it (Claude Code's idle compaction):
 Compacted, a message of its own at its end, as /compact's, and the reply after the pause goes on from it. A reply stopped shows
-no Compacting. In Spec view, only a message's followups fold, as a run of tool calls does (A spec's messages).
+no Compacting.
 
 ### Section label — `.section-label`
 
@@ -789,18 +789,19 @@ where an agent's at work: 2⅜, its dots 1.5 apart, 13.5 by 16.5 (`assets/void-b
 `make-spinner.mjs` there (`--size 2.5`, the small one; each drawn at the most under the size asked for that sits on the
 dots). Lucide's `LoaderCircle` spins everywhere else.
 
-### Working — `Working`
+### Waiting for a reply — `VoidBraille`
 
-Under a spec while its agent works. The plan it keeps for this reply, if it has one: its steps in a box, as a checklist's
-are, not opened or closed. Under it a line: the Braille cube, small, under the plan's icons; what the agent's doing, in
-`--muted` (the tool it's running as its line says it, "Editing cart.ts"; "Waiting on you" while a request holds it;
-"Compacting" while its chat's summary is written; else "Thinking"); and how long the reply's been going, in `--faint` ("11m 14s"). No reply going, nothing. What else the chat has
-running (its background agents and commands) is over its input box (Running), in either mode.
+Chat shows the small animated cube at the end of the conversation while waiting for the agent. It has the accessible
+name “Thinking” and no visible label or timer. The cube disappears when text, a tool, a question or compaction shows
+what's happening, or when the reply ends.
+
+Spec shows item status and the current reply's plan below its items. Both layouts show background agents and
+commands above the input box (Running).
 
 ### Running — `Running`, `RunningTab`
 
 What a chat has running beside its reply, over its input box as its plan is (in its column, 6 over the box), in Chat view
-and Spec view alike: one line (a call's, `LoaderCircle` turning, `ArrowUpRight` after it) saying how many of each, "2
+and Spec mode alike: one line (a call's, `LoaderCircle` turning, `ArrowUpRight` after it) saying how many of each, "2
 background agents and 1 command running", which opens the side column's Background tab on its list. Nothing running, no line.
 
 The Background tab (`Layers`; one to a column, from the New tab or that line): what's run beside the column's chat, its own
@@ -858,11 +859,11 @@ words (Push, Create PR, Merge PR: a pull request's connects GitHub first, if it 
 to reply on; "2 of 5" at its right while there's more than one step. Enter presses the main one. Answered, a step goes at
 once, and the next one waiting shows. What a chat-mode reply ended waiting
 for (ask_user_text) is about "Waiting for you", its few words its line, with no field: the input box answers it, and its
-next message ends it. In Chat view, every ask a chat waits on (its replies', its background agents', and a spec's seen in
-Chat view) is in one, over its input box (in its column, 6 over it, under the plan and Running), never in
-the chat, whose call is a line as any; Resume floats over it, as over all that's over the input box. In Spec view, each message's own are under it, and those that name none (a tool call
+next message ends it. In Chat, choice and text questions appear together at the end of the conversation and scroll
+with it. This includes questions from a spec and from background agents. Approvals, secrets and proposals
+stay above the input box, below the plan and Running. In Spec mode, each message's own are under it, and those that name none (a tool call
 to allow, a question asked in Chat view, Waiting for you) after the last (A spec's messages). Switching views loses none.
-Settled, each stays in the chat as its call's line (in Spec view, a spec's among its message's followups, its answer under
+Settled, each stays in the chat as its call's line (in Spec mode, a spec's among its message's followups, its answer under
 it): a call that failed is in `--danger`, opening to its error in it; one the
 user said no to (questions skipped, a secret not given, a call not allowed, an agent's own too: `shared/saidNo.ts`) is no
 failure, its line as any call's, opening to Skipped (questions, a secret) or Denied (a call), in `--muted`; the agent's told
@@ -1139,13 +1140,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   chats is at work, the task goes on past it (Task row: a task goes on as long as it's written to).
 - **A task**: what a task's row opens, in the board's place, the sidebar as it was. Its title bar (`.page-title`, 40 tall
   over its line, 8 taller than the tab bar under it): its project › its title (`--text-md`, 500), and at its right its
-  priority and who made it (Project › title). Under its input box, at its left, its mode (`ModeSwitch`), a pill as the
-  task box's Makes is, the one it's in, its icon and name: Chat view (`MessageSquare`), a conversation, or Spec view
-  (`ListChecks`), the chat as a spec, its items. Its list has both, the one it's in picked; the other picked, shown at once,
-  then saved (a side chat has none: it's a conversation). In a narrow
-  chat it keeps its room: the model's pill beside it is cut short first, never over it.
-  Under it, its tab bar: its tabs: its chat's, one, Main agent
-  whichever its mode (its name the same; nothing on it right-clicked), then Agent 1, Agent 2…,
+  priority and who made it (Project › title). Each task keeps the mode it was created in. Only its Main agent
+  can use Spec mode. Right-click the Main agent tab of a Spec task to choose View hidden chat. Right-click it
+  again and choose Back to spec view to return to the items. This also works on read-only shared tasks.
+  Both layouts use the same Spec prompts, tools and item numbers. Chat tasks and other tabs have no such menu.
+  The tab bar starts with Main agent in either mode, then Agent 1, Agent 2…,
   oldest first, each with its × (an agent on a branch, its branch too), which deletes it after asking;
   then + at the very right, on every task (its tooltip "New agent ⌘T"; ⌘T too): a new agent, a plain chat on a branch of
   its own, as the Main agent's start_agent makes one (a worktree of the task's as it is then, its uncommitted changes
@@ -1160,7 +1159,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   report or line of an agent's is a line (`Fold`, `.agent-report`: `Sparkles`, a background command's `SquareTerminal`; the
   agent named as its tab is, a background agent "Background agent" and its title, then how its turn ended, or that it says
   something: "Agent 1 finished", "Agent 1 says", "Agent 1 was stopped by the user") that opens to the rest, in the box a
-  compaction's has; nothing in Spec view. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything
+  compaction's has; nothing in Spec mode. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything
   else. The Main agent runs the project's review bots and gets their verdicts together (Shipping).
   A reviewer agent's chat from while tasks
   had those is kept as it was, shown nowhere: no tab, not among the app's chats (`isHiddenChat`). Its review bots' runs
@@ -1401,10 +1400,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   popup says to sign in again there, "Settings › Providers" a link to the agent's Sign in (Lit). Claude Code and Codex
   come with the app (its chip's of each, in its resources), nothing to install: the Agent SDK's Claude Code and OpenAI's
   Codex CLI (npm's `@openai/codex`), each always the one run (`bundledClaude`, `bundledCodex`), whatever else is installed. Every choice in Toggles is a dropdown. It has, after Permissions (Ask or
-  Full access, the latest a new task starts with, as the task box's picker is: A chat's settings), the view each kind of new chat starts in, picked as a chat's is
-  (`ModeChoice`, by name alone: Chat view or Spec view): Main agent default (Spec view at first; where the one mode new chats
-  all started in was saved, as that was) and Agent default (Chat view at first); a chat's own (`ModeSwitch`) changes it
-  after. Then Teammate messages, Ask by default or Accept. One choice applies to the signed-in account across all
+  Full access, the latest a new task starts with, as the task box's picker is: A chat's settings), New Task Mode.
+  The choices are Chat mode (default) and Spec mode (experimental). This global setting applies when a task is created.
+  Existing tasks keep their modes. Side chats and new agents use Chat. Then Teammate messages, Ask by default or Accept. One choice applies to the signed-in account across all
   teams and devices. Its tooltip asks “Should we ask to receive messages from teammates?”
   Then Interrupt review bots, Cancel (at first) or Don’t cancel. Its tooltip asks “Should we cancel old review bots?”
   Then While agents are running, Caffeinate (at first) or Don’t caffeinate: caffeinating, the
@@ -1459,46 +1457,32 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   that ends as the chat replies comes after that reply). None for what the user types in the terminal, nor from a shell that
   doesn't mark commands (fish, PowerShell, bash before 4.4). In Chat view, a line as an agent's report is (`Fold`,
   `.terminal-ran`: `SquareTerminal`, "Ran npm test in the terminal", its exit code too unless 0) that opens to what it
-  printed; nothing in Spec view.
-- **A spec's messages** (Spec view, `SpecView`): the chat as what the user asked for, each of their messages a message as in
-  Chat view (`.message`, its number not shown) that spans the column. A row 4px below the message starts at the left
-  with its status (`.spec-mark`, 14), followed by Edit and Copy, vertically centered and 4px apart. On read-only items,
-  Copy follows the status directly. While editing, Send and Cancel take the place of this group.
-  A question waiting on the user takes priority and shows an orange dot (`--busy`, 10). Completed items show a
-  `Check` in `--added`. An active reply shows a spinning `LoaderCircle` in `--busy`, a paused item shows `CirclePause`
-  in `--faint`, and a dropped item from an earlier version shows `CircleStop` in `--faint`.
-  Under each that has any, its followups (`.spec-followups`): a line at the column's left, as a
-  run of tool calls' is (`MessagesSquare`, "3 followups", its Caret; `--hover` behind it pointed at), closed at first, that
-  opens at once to them along a thin rule, a line each, in the order they went: the agent's notes (tell_user, `Info`, in
-  Markdown, the line's size) and visuals (show_widget, `Shapes`) about it, and what it asked them about it once answered
-  (each question, `MessageCircleQuestion`; what it waited for, `Hourglass`, its few words, then all of it; a secret,
-  `KeyRound`, Asked for its name), in `--muted`; and what the user said about it under what it answers, `CornerDownRight`
-  in `--text`, theirs (answers to questions asked together, each under its own): a followup, never a message of the
-  chat's. Closed, they're there all the same, laid out (a visual measured), taking no room and out of reach, so they open
-  whole; each stays open or closed as it was left. What it asks and waits on is under them (Asks), and what names no
-  message after the last. Working appears below the items while the agent works. The only message actions are Edit
-  and Copy. The agent marks items done with `item_status`. A note or a visual waits on no
-  one. Someone else's task's is the same, its asks among its followups, nothing to answer or edit.
-- **Editing a message** (`UserBubble`, `main/edits.ts`): a message the user typed, in Chat view and Spec view alike (an
-  answer too, in Chat view: in Spec view it's a followup; not an agent's report, a command's output, or files sent with no words), has a pencil
-  under it (`Pencil` 14, a small icon button, `.message-edit`). In Chat view, Copy and Edit sit on the right. In Spec
-  view, Edit and Copy follow the status on the left. The buttons sit 4px apart and 4px below the message. Copy
+  printed; nothing in Spec mode.
+- **A spec's messages** (Spec mode, `SpecView`). Only Spec numbers user requests and gives the model item tools
+  and instructions. Chat sends the user's words directly. Both keep internal message IDs for editing and sync.
+  Spec uses the same right-aligned, content-sized message bubbles as Chat. A 14px status mark (`.spec-mark`) sits
+  8px to the left of the bubble, vertically centered. A pending question takes priority and shows an orange dot.
+  Completed items show a green check, an active item a spinning loader, and a paused item a pause icon.
+  Each item's follow-ups appear directly below it in order, including notes, visuals, questions and answers.
+  They are always visible. Questions awaiting a reply sit below the related message, or at the end for a question
+  without an item. On a shared task other people can read the conversation and the items.
+- **Editing a message** (`UserBubble`, `main/edits.ts`): a message the user typed, in Chat view and Spec mode alike (an
+  answer too, in Chat view: in Spec mode it's a followup; not an agent's report, a command's output, or files sent with no words), has a pencil
+  under it (`Pencil` 14, a small icon button, `.message-edit`). In both layouts, Copy and Edit sit on the right.
+  The buttons sit 4px apart and 4px below the message. Copy
   (`Copy` 14, `.message-copy`) copies the words as typed, with the title on the first line when present. A check in
   `--added` confirms the copy for 1.5s. Both buttons appear on hover, with
   their space kept while hidden (Hover buttons), no tooltip. Any message the user typed has its Copy, one they can't edit
-  too. Their row is as tall as they are whether they're there or not, so nothing under the message moves. In Chat view the
-  message and its row are at the column's right, as wide as its words, at least 160, at most 85%; in Spec view, as wide as
-  the column.
-  Clicked, the pencil makes the message its edit box in place: the bubble as it was, as wide as it was (in Chat view at the
-  column's right, its words wrapped in it as they were; in Spec view, as wide as the column), its files atop
+  too. Their row is as tall as they are whether they're there or not, so nothing under the message moves. In both layouts
+  the message and its row sit at the column's right and size to fit the words, at least 160px and at most 85%.
+  Clicking the pencil opens the editor in place at the original bubble's width, its files atop
   it just where they were, each with its × (Attachments: files dropped while it's the box they're for are added; a bot's
   instructions have none), its words where they were, nothing atop them moved, in a field focused at their end.
-  In Chat view, the original bubble width is the minimum while editing. The box grows with the draft up to 85% of the
-  current column, then wraps. In Spec view it keeps filling the column. At the left of the row below the box, Send
-  (primary) and Cancel replace the pencil, Copy and, in Spec view, the message's state. Both buttons are small (24 tall,
+  The original bubble width is the minimum while editing. The box grows with the draft up to 85% of the
+  current column, then wraps. Send and Cancel replace Edit and Copy. The Spec status stays beside the bubble. Both buttons are small (24 tall,
   as the pencil and Copy are), 4 apart, so nothing under the box moves. ↩ sends, ⇧↩ is a new line, Escape cancels.
   While it's edited, what sending it will take away is dimmed
-  (`--dimmed`): in Chat view, all after it (a reply going too) but what waits to be steered in; in Spec view, what's under it
+  (`--dimmed`): in Chat view, all after it (a reply going too) but what waits to be steered in; in Spec mode, what's under it
   in its item and, for an item's own message, the items after it. Nothing is crossed out or hides. Sent, the chat goes back
   to before it (what came after it gone, a reply going stopped first, what waited to be steered in left waiting for the
   next) and it's sent again as edited, with its files as its edit box left them and its name (neither words nor files, Send
@@ -1522,7 +1506,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Code chat`; where that isn't known (a file sent before it was kept, or dragged from a page, on no disk), `Local file`. 160 wide, 10 in, on `--bubble` (inside a message's bubble, sent or edited, on `--raised`, a step lighter than
   the bubble); pointed at, `--hover` over that color, so it only shades, never turns a color of another kind. In a row, 8 apart: over the input
   box's words; in the chat, atop the message inside its bubble, 8 over its words, as in its edit box; a message of files
-  alone, just the row, at the column's right as a message is (in Spec view, at its left). Where it can be taken off (the input box, an edit box), its × is a circle on
+  alone, just the row, at the column's right as a message is. Where it can be taken off (the input box, an edit box), its × is a circle on
   its top-right corner, 6 out over it (20, in its card's color, a `--border` line, `--shadow-sm`, `X` 12), shown as the card's pointed
   at (Hover buttons); pointed at itself, `--hover` over that color, still a solid circle. Clicked, an image opens over the window (`ImageViewer`): the window dimmed as under a dialog
   (`.overlay`), the image as big as fits 48 in from its edges (never bigger than it is), on whole pixels, `--radius-lg`,
@@ -1548,7 +1532,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   first: they're sent as it ends). Agents that can't take a message mid-turn (Codex, ACP agents) leave them till the turn's
   end. Whenever a reply ends with some still waiting (it finished, the user stopped it, or it failed), they're sent then,
   all at once, in order, each its own message, and replied to (an edit's stop leaves them for the reply it asks for; an
-  archived chat's are sent, not replied to). There's no queue to send only once the reply's done, and Spec view's messages
+  archived chat's are sent, not replied to). There's no queue to send only once the reply's done, and Spec mode's messages
   are its items, as ever.
 - **The team switcher**: once there's an account, at the sidebar's top, a row with the team picked's letter (`.mark`) and
   name, and `ChevronsUpDown` (14, `--muted`: as the Projects heading's +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside

@@ -129,7 +129,8 @@ function passes(thread: Thread, f: ChatFilters, root: Thread | undefined, window
  * on its board (`board`); `gone`, archived, or its project removed from the app (on no board).
  */
 function entryOf(thread: Thread, { kind, root, project, status, board, gone }: { kind: ChatKind; root: Thread | undefined; project: string; status: TaskStatus; board: string; gone: boolean }): ChatEntry {
-  const asked = kind === "task" ? thread.messages.find((m) => m.role === "user")?.text.replace(/^\[text \d+\] /, "") : undefined;
+  const first = kind === "task" ? thread.messages.find((m) => m.role === "user")?.text : undefined;
+  const asked = thread.mode === "spec" ? first?.replace(/^\[text \d+\] /, "") : first;
   return {
     id: thread.id,
     title: thread.title,

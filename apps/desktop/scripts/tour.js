@@ -12,6 +12,7 @@ const APP = path.join(__dirname, "..");
 const { _electron: electron } = require("playwright-core");
 const ELECTRON = require("electron");
 const OUT = path.resolve(process.argv[2] ?? "tour-out");
+const { specMenuItem } = require("../e2e/lib/specMenu");
 const ONLY = process.argv.slice(3);
 // Its scratch repos and data where the checks' go (e2e/lib/scratch.js): this checkout's own, so two checkouts' tours don't share one.
 const WORK = path.join(require("../e2e/lib/scratch").TMP, "tour");
@@ -574,15 +575,6 @@ async function teamScreens() {
     await page.locator(".thread:not([hidden]) .running").waitFor({ state: "detached", timeout: 10000 });
     await closeColumn();
   }
-  // The chat's mode, its pill's list: Chat view and Spec view, the one it's in picked.
-  if (!ONLY.length || ONLY.includes("mode-menu")) {
-    await page.click('.thread-composer button[aria-label="Mode"]');
-    await page.locator(".select-menu").waitFor();
-    await sleep(300);
-    await shot("mode-menu");
-    await page.keyboard.press("Escape");
-    await page.locator(".select-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
-  }
   // The model menu: the models, then what the one picked can be told: its effort (its levels' menu open beside it) and its
   // fast mode (a bolt).
   if (!ONLY.length || ONLY.includes("model-menu")) {
@@ -708,7 +700,7 @@ async function teamScreens() {
     await until(async () => !(await replying(CHAT)), 30000);
   }
 
-  // What a chat's agent asks it waits on, over its input box, a step at a time: two questions, the first shown.
+  // Two questions at the end of the chat, the first shown.
   if (!ONLY.length || ONLY.includes("chat-asks")) {
     await openTask("Add the checkout flow");
     await page.locator(".thread-composer textarea").waitFor();
@@ -718,7 +710,7 @@ async function teamScreens() {
     ];
     await page.fill(".thread-composer textarea", `/tool ask_user_options ${JSON.stringify({ questions })}`);
     await page.press(".thread-composer textarea", "Enter");
-    const chatAsks = page.locator(".asks-dock:not([hidden]) .asks:visible");
+    const chatAsks = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child:visible");
     await chatAsks.locator(".question-option").first().waitFor();
     await shot("chat-asks");
     await chatAsks.getByRole("button", { name: "Skip" }).click();
@@ -729,12 +721,16 @@ async function teamScreens() {
   await page.locator(".thread-composer textarea").waitFor();
   await page.locator(".messages:not([hidden]) .spec-view .asks").waitFor();
   await shot("spec");
-  // Its first message's followups opened: the question asked, the answer under it, what the agent told them.
-  const followups = page.locator(".messages:not([hidden]) .spec-followups").first();
-  await followups.locator(":scope > .tool-call-head").click();
-  await page.mouse.move(0, 0);
-  await shot("spec-followups");
-  await followups.locator(":scope > .tool-call-head").click();
+  await page.locator(".messages:not([hidden]) .spec-followup").first().waitFor();
+  const showTranscript = await specMenuItem(page, "View hidden chat");
+  await shot("spec-menu");
+  await showTranscript.click();
+  await page.locator(".messages:not([hidden]) .messages-inner > .user-message").first().waitFor();
+  await shot("spec-transcript");
+  const returnToSpec = await specMenuItem(page, "Back to spec view");
+  await shot("spec-transcript-menu");
+  await returnToSpec.click();
+  await page.locator(".messages:not([hidden]) .spec-view").waitFor();
 
   await openTask("Add the checkout flow", { button: "right" });
   await page.getByRole("menu").waitFor();

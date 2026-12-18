@@ -3,16 +3,15 @@ import { Command } from "cmdk";
 import { ChevronLeft, LoaderCircle, Trash2 } from "lucide-react";
 import { RadioGroup } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
-import type { ChatRole, ConnectField, ConnectMethod, ProviderChoice, AiSettings as Settings, SignInWay } from "../../shared/types";
+import type { ConnectField, ConnectMethod, ProviderChoice, AiSettings as Settings, SignInWay } from "../../shared/types";
 import { api, errorMessage, on } from "../api";
 import { useConfirm } from "../ConfirmDialog";
 import { Tip } from "../Tip";
 import { useErrorPopup } from "../ui/ErrorPopups";
 import { PERMISSIONS } from "../PermissionPicker";
 import { Picker } from "../Picker";
-import { aiSettingsKey as settingsKey, setAutoApprove, setDefaultModel, setStartInSpec, useAiSettings } from "../queries";
+import { aiSettingsKey as settingsKey, setAutoApprove, setDefaultModel, setChatMode, useAiSettings } from "../queries";
 import { SearchField } from "../ui/SearchField";
-import { ModeChoice } from "../ModeSwitch";
 import { Setting } from "./ProjectSettings";
 import { SignInTerminal } from "./SignInTerminal";
 import "./Settings.css";
@@ -342,8 +341,8 @@ function FieldInput({ label, field, value, onChange }: { label: string; field: C
 }
 
 /**
- * In Settings › Toggles: the default model, whether to ask before commands and edits, and the view each kind of new chat
- * starts in. Each changed shown at once, with the click, then saved (queries.ts's aiSetting), as the chat's own pickers are.
+ * Settings › Toggles controls the default model, permissions and mode for new tasks. Each choice shows at once and is
+ * then saved (queries.ts's aiSetting).
  */
 export function ChatSettings() {
   const settings = useAiSettings();
@@ -368,18 +367,14 @@ export function ChatSettings() {
       <Setting label="Permissions" className="setting-choice">
         <Picker label="Permissions" value={settings.autoApprove ? "full" : "ask"} options={PERMISSIONS} onChange={(value) => setAutoApprove(value === "full")} align="end" />
       </Setting>
-      {/* Each kind of new chat's view, picked as a chat's is (ModeChoice), by its name alone. */}
-      {DEFAULTS.map(({ role, label }) => (
-        <Setting key={role} label={label} className="setting-choice">
-          <ModeChoice label={label} spec={settings.startInSpec[role]} onChange={(mode) => setStartInSpec(role, mode === "spec")} align="end" words />
-        </Setting>
-      ))}
+      <Setting label="New Task Mode" className="setting-choice">
+        <Picker label="New Task Mode" value={settings.mode} options={TASK_MODES} onChange={(value) => setChatMode(value === "spec" ? "spec" : "chat")} align="end" />
+      </Setting>
     </>
   );
 }
 
-/** The view each new chat starts in, by who it is: at first, Main agents' Spec view, agents' Chat view. */
-const DEFAULTS: { role: ChatRole; label: string }[] = [
-  { role: "manager", label: "Main agent default" },
-  { role: "agent", label: "Agent default" },
+const TASK_MODES = [
+  { value: "chat", label: "Chat mode (default)" },
+  { value: "spec", label: "Spec mode (experimental)" },
 ];

@@ -1,7 +1,7 @@
 // Alignment in the chat and the column beside it, to the pixel, light and dark: each icon (chevron,
 // dot, chip, radio) beside words with its middle on their lowercase letters' middle; a spec's messages
 // at the column's right as a chat's, what's under them at its left; a run of tool
-// calls' lines under its title, a spec's message's followups under theirs; a background around what it holds, with as much room each side;
+// calls' lines under its title; a background around what it holds, with as much room each side;
 // buttons in a bar the same size, on one line. Where words sit is read from layout (a zero-size box
 // on their baseline) and the font's x-height, on the device's pixels as they're drawn; within 0.5px.
 // Usage: node e2e/align-chat.js [shots-prefix]
@@ -38,7 +38,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Within half a pixel, each of them. */
 const near = (values) => values.length > 0 && values.every((v) => typeof v === "number" && Math.abs(v) <= 0.5);
 
-// ---- a repo with a worktree: commits on its branch and changes not committed; a conversation and a spec in it
+// ---- a conversation in a worktree with changes and a separate Spec task on main
 fs.rmSync(WORK, { recursive: true, force: true });
 fs.mkdirSync(HOME, { recursive: true });
 for (const dir of [path.join(DATA, "threads"), BIN, REPO, OUT]) fs.mkdirSync(dir, { recursive: true });
@@ -64,7 +64,7 @@ write(WT, "README.md", "# Demo\n\nHow to run it: npm start.\n");
 write(WT, "notes.txt", "a new file\n");
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "legacy" }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "chat" }));
 const at = Date.now() - 60 * 60_000;
 let n = 0;
 const call = (name, input, extra = {}) => ({ type: `tool-${name}`, toolCallId: `c-${++n}`, state: "output-available", input, output: "ok", ...extra });
@@ -108,7 +108,7 @@ const spec = [
   },
   { role: "user", text: "[text 4] Tabs or spaces? Tabs" },
 ];
-thread("bbbbbbbb-0000-4000-8000-000000000002", "Spec", spec, 2, { mode: "spec" });
+thread("bbbbbbbb-0000-4000-8000-000000000002", "Spec", spec, 2, { mode: "spec", worktreePath: REPO, worktreeLabel: "main" });
 thread("cccccccc-0000-4000-8000-000000000003", "Asks", [{ role: "user", text: "Asks" }], 3);
 
 /** In the page: where words and icons sit, as drawn. */
@@ -191,15 +191,15 @@ const HELPERS = () => {
   };
   // The project's row in the sidebar opens its Kanban.
   const projectRow = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') });
-  // Conversation is its task's own chat, its row's on the Kanban; Spec and Asks are its agents, oldest first, each a tab over
-  // its chat.
-  const TABS = { Conversation: "Main agent", Spec: "Agent 1", Asks: "Agent 2" };
+  // Conversation and Spec each have a board row. Asks is an agent on Conversation.
   const open = async (title) => {
+    const task = title === "Asks" ? "Conversation" : title;
+    const tab = title === "Asks" ? "Agent 1" : "Main agent";
     await projectRow.locator(".row-main").click();
-    await page.locator('.kanban .task-row[data-title="Conversation"]').click();
-    await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Conversation");
-    if (TABS[title] !== "Main agent") await page.locator(".main-header .main-tab", { hasText: TABS[title] }).click();
-    await page.locator(".main-header .main-tab-item.selected", { hasText: TABS[title] }).waitFor();
+    await page.locator(`.kanban .task-row[data-title="${task}"]`).click();
+    await page.waitForFunction((task) => document.querySelector(".page-title .bar-title")?.textContent === task, task);
+    await page.getByRole("tab", { name: tab, exact: true }).click();
+    await page.locator(".main-header .main-tab-item.selected", { hasText: tab }).waitFor();
   };
 
   // ---- a conversation: tool calls' lines, a run of them, a checklist, files sent, a shell block, the composer
@@ -252,7 +252,7 @@ const HELPERS = () => {
     check(near([send.off]) && new Set(send.inset).size === 1, `${theme}: the composer's ↵ on its line's lowercase letters' middle, as far in from the box's right as from its top and bottom`, send);
   });
 
-  // ---- questions waiting, in the sequence over the input box: each step's icon and each radio on the words beside them, in
+  // ---- questions waiting at the end of the chat: each step's icon and each radio on the words beside them, in
   // the middle of their backgrounds; the radios over the words typed under them
   await open("Asks");
   const asked = { questions: [{ question: "Which store?", header: "Store", options: [{ label: "Zustand", description: "Small" }, { label: "Redux" }] }, { question: "Which router?", header: "Router", options: [{ label: "TanStack" }, { label: "React Router" }] }] };
@@ -283,48 +283,34 @@ const HELPERS = () => {
   });
   await page.locator('.asks button:text-is("Skip")').click();
 
-  // ---- a spec, as a chat: each message a bubble as wide as the column (an answer's no bubble: it's a followup), its state,
-  // pencil and Copy under it; what's under it (its followups' line, a card of what it asks) at its left; its followups
-  // opened, each line's icon on its words, under the line's words, along a rule under its icon
+  // ---- Spec uses Chat's bubbles, with each mark at the left of its bubble. Questions and followups start at the column's left.
   await open("Spec");
   await page.locator(".messages:not([hidden]) .spec-view > .spec-item").nth(10).waitFor({ timeout: 10000 });
-  for (const head of await page.locator(".messages:not([hidden]) .spec-followups > .tool-call-head").all()) await head.click();
   await themes("spec", async (theme) => {
     const got = await page.evaluate(() => {
       const a = window.__align;
       const q = (s, root = document) => root.querySelector(s);
       const column = a.box(q(".messages:not([hidden]) .messages-inner"));
-      const out = { right: [], full: [], left: [], heads: [], lines: [], under: [], rules: [], marks: [], pencils: [] };
+      const out = { right: [], widths: [], left: [], lines: [], marks: [], controls: [] };
       for (const item of document.querySelectorAll(".messages:not([hidden]) .spec-view > .spec-item")) {
-        for (const bubble of item.querySelectorAll(".message")) out.right.push(a.round(a.box(bubble).right - column.right));
-        // The status, Edit (when available) and Copy share one line on the left, 4px apart.
-        const [mark, own, pencil, copy] = [".spec-mark", ".message", ".message-edit", ".message-copy"].map((s) => q(`.spec-message > ${s}`, item));
-        out.full.push(a.round(a.box(own).left - column.left));
-        out.marks.push(a.round(a.box(mark).left - column.left), a.round(Math.min(a.box(mark).top, a.box(copy).top) - a.box(own).bottom - 4));
-        if (pencil) out.pencils.push(a.round(a.box(pencil).left - a.box(mark).right - 4), a.round(a.box(pencil).mid - a.box(mark).mid));
-        out.pencils.push(a.round(a.box(copy).left - a.box(pencil ?? mark).right - 4), a.round(a.box(copy).mid - a.box(mark).mid));
+        const [mark, bubble, pencil, copy] = [".spec-mark", ".message", ".message-edit", ".message-copy"].map((s) => a.box(q(`.spec-message > ${s}`, item)));
+        out.right.push(a.round(bubble.right - column.right));
+        // Each of the short messages in this fixture fits the usual minimum width.
+        out.widths.push(a.round(bubble.right - bubble.left));
+        out.marks.push(a.round(bubble.left - mark.right - 8), a.round(mark.mid - bubble.mid));
+        out.controls.push(a.round(pencil.right - bubble.right), a.round(pencil.top - bubble.bottom - 4), a.round(pencil.left - copy.right - 4), a.round(pencil.mid - copy.mid));
         for (const el of item.querySelectorAll(":scope > :is(.spec-followups, .asks)")) out.left.push(a.round(a.box(el).left - column.left));
-        const followups = q(":scope > .spec-followups", item);
-        if (!followups) continue;
-        const head = q(":scope > .tool-call-head", followups);
-        const title = q(".tool-call-title", head);
-        out.heads.push(a.off(q(":scope > svg", head), title), a.off(q(".tool-call-chevron", head), title));
-        for (const line of followups.querySelectorAll(".spec-followup")) {
+        for (const line of item.querySelectorAll(":scope > .spec-followups > .spec-followup")) {
           out.lines.push(a.off(q(":scope > svg", line), q(".spec-followup-body", line)));
-          out.under.push(a.round(a.box(q(":scope > svg", line)).left - a.words(title).left));
         }
-        out.rules.push(a.round(q(".spec-followups-list", followups).getBoundingClientRect().left + 0.5 - a.box(q(":scope > svg", head)).center));
       }
       return out;
     });
-    check(got.right.length === 11 && near(got.right), `${theme}: each message a bubble out to the column's right, and nothing else (an answer's a followup)`, got.right);
-    check(got.full.length === 11 && near(got.full), `${theme}: each message as wide as the column, from its left to its right`, got.full);
-    check(got.left.length === 4 && near(got.left), `${theme}: what's under a message (its followups' line, a card of what it asks) at the column's left`, got.left);
-    check(got.heads.length === 4 && near(got.heads), `${theme}: a followups line's icon and chevron on its words' lowercase letters' middle`, got.heads);
-    check(got.lines.length === 3 && near(got.lines), `${theme}: each followup's icon on its words' lowercase letters' middle (a note, a question, an answer)`, got.lines);
-    check(near(got.under) && near(got.rules), `${theme}: the followups under their line's words, along a rule under its icon`, { under: got.under, rules: got.rules });
-    check(got.marks.length === 22 && near(got.marks), `${theme}: each message's state under it, 4 down, at the column's left`, got.marks);
-    check(got.pencils.length >= 22 && near(got.pencils), `${theme}: each spec item has Edit and Copy directly after its status, 4px apart and vertically centered`, got.pencils);
+    check(got.right.length === 11 && near(got.right) && got.widths.every((width) => width === 160), `${theme}: short Spec bubbles use Chat's 160px minimum at the right edge`, got);
+    check(got.left.length === 4 && near(got.left), `${theme}: followups and pending questions start at the left of the column`, got.left);
+    check(got.lines.length === 3 && near(got.lines), `${theme}: every followup's icon aligns with its first line of text`, got.lines);
+    check(near(got.marks), `${theme}: each status is centered 8px to the left of its bubble`, got.marks);
+    check(near(got.controls), `${theme}: Copy and Edit sit 4px apart, 4px below the right edge of each bubble`, got.controls);
   });
 
   // ---- the column beside the chat: its tabs; Files' tree and open files; Changes' list and each file's row

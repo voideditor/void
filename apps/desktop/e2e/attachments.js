@@ -37,7 +37,7 @@ const near = (a, b, by = 1) => Math.abs(a - b) <= by;
 
 fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [DATA, BIN, MAIN, HOME, ORIGINALS, OUT]) fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "chat" }));
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, env, encoding: "utf8" }).trim();
@@ -448,7 +448,7 @@ function launch() {
   await page.waitForFunction(() => !document.querySelector(".thread .message.editing"), null, { timeout: 10000 });
   const edited = savedChats(DATA).find((t) => t.id === chatId())?.messages.findLast((m) => m.role === "user");
   check(
-    !!edited && same((edited.parts ?? []).map((p) => (p.type === "file" ? p.filename : `${p.type}:${p.text}`)), ["shot.png", "more.md", "plan.md", `text:${edited.text}`]) && /^\[text \d+\] Like these$/.test(edited.text),
+    !!edited && same((edited.parts ?? []).map((p) => (p.type === "file" ? p.filename : `${p.type}:${p.text}`)), ["shot.png", "more.md", "plan.md", `text:${edited.text}`]) && edited.text === "Like these",
     "edit: sent with its files as the edit box left them, then its words",
     edited && edited.parts,
   );
@@ -462,10 +462,14 @@ function launch() {
   check(same(await marked(), { boxes: [], edit: 0 }), "text dragged over the window marks no box", await marked());
   await drag(".sidebar", [], ["dragleave"]);
 
-  // ---- Spec view: an item's files over it, at the column's left
-  await page.locator('.thread-composer .pill[aria-label="Mode"]:visible').click();
-  await page.locator(".select-menu .menu-item", { hasText: "Spec view" }).click();
-  await page.locator(".select-menu").waitFor({ state: "detached" });
+  // ---- A new Spec task shows the same three files inside its first bubble.
+  await page.evaluate(() => window.api.setChatMode("spec"));
+  await page.reload();
+  await page.locator(".new-chat .composer textarea").waitFor();
+  await drop(".sidebar", [SHOT, MORE, PLAN]);
+  check(same(await cards(".new-chat .composer-files", 3), ["shot.png", "more.md", "plan.md"]), "the Spec task starts with all three attachments");
+  await page.fill(".new-chat .composer textarea", "Review these files (quiet)");
+  await page.press(".new-chat .composer textarea", "Enter");
   const specRow = ".thread .messages:not([hidden]) .spec-item .message > .message-attachments";
   await page.waitForFunction((row) => document.querySelector(row), specRow, { timeout: 5000 }).catch(() => {});
   const spec = await page.evaluate((row) => {
@@ -475,9 +479,7 @@ function launch() {
   }, specRow);
   check(!!spec && same(spec.names, ["shot.png", "more.md", "plan.md"]) && spec.left === 14 && spec.first, "spec: an item's files atop it as cards, inside its bubble", spec);
   await shot("spec-files");
-  await page.locator('.thread-composer .pill[aria-label="Mode"]:visible').click();
-  await page.locator(".select-menu .menu-item", { hasText: "Chat view" }).click();
-  await page.locator(".select-menu").waitFor({ state: "detached" });
+  await page.locator('.thread .send[aria-label="Send"]').waitFor({ timeout: 15000 });
 
   // ---- the chat's own copy: the original deleted, the app started again, the image's still there, whole; where it came from
   // kept only as words, its folder's

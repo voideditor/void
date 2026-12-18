@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { savedLog } from "../shared/specState";
 import type { OutgoingMessage, RemoteChat, RemoteTask, Thread } from "../shared/types";
 import { api, errorMessage, on } from "./api";
-import { agentTabValue, MainTabs } from "./ChatTabs";
+import { agentTabValue, MainTabs, useSpecTranscripts } from "./ChatTabs";
 import { useChatScroll } from "./chatScroll";
 import { Composer } from "./Composer";
 import { DeclinedMessage } from "./DeclinedMessage";
@@ -29,7 +29,7 @@ const asThread = (task: RemoteTask, chat: RemoteChat): Thread => ({
   title: chat.title,
   createdAt: chat.messages.at(0)?.createdAt ?? task.createdAt,
   updatedAt: task.updatedAt,
-  mode: "spec",
+  mode: chat.mode ?? "chat",
   messages: chat.messages,
 });
 
@@ -57,14 +57,23 @@ function useRemoteChats(task: RemoteTask, viewer: string | undefined) {
   return chats;
 }
 
+function remoteTabs(chats: RemoteChat[], shownId: string | null) {
+  const manager = chats.find((c) => c.kind === "manager") ?? chats.at(0);
+  const agents = chats.filter((c) => c.kind === "agent");
+  const shown = chats.find((c) => c.id === shownId) ?? manager;
+  return { manager, agents, shown };
+}
+
 /** The host owns the transcript. Pending requests are private and declined requests are visible to the team. */
 export function RemoteTaskPage({ task, viewer, crumb }: { task: RemoteTask; viewer: string | undefined; crumb: ReactNode }) {
   const chats = useRemoteChats(task, viewer);
   const [shownId, setShownId] = useState<string | null>(null);
-  const manager = chats?.find((c) => c.kind === "manager") ?? chats?.at(0);
-  const agents = chats?.filter((c) => c.kind === "agent") ?? [];
-  const shown = chats?.find((c) => c.id === shownId) ?? manager;
+  const { manager, agents, shown } = remoteTabs(chats ?? [], shownId);
   const kept = useKeptChats(shown?.id, chats ?? []);
+  const transcripts = useSpecTranscripts();
+  const spec = manager?.kind === "manager" && manager.mode === "spec";
+  const tab = spec ? "spec" : "chat";
+  const pickMain = () => setShownId(null);
   return (
     <div className="remote-task" data-title={task.title}>
       <header className="bar page-title">
@@ -73,9 +82,11 @@ export function RemoteTaskPage({ task, viewer, crumb }: { task: RemoteTask; view
       </header>
       <header className="bar main-header">
         <MainTabs
-          mode="spec"
-          view={shown && shown !== manager ? agentTabValue(shown.id) : "spec"}
-          onChange={() => setShownId(null)}
+          manager
+          mode={tab}
+          view={shown && shown !== manager ? agentTabValue(shown.id) : tab}
+          onChange={pickMain}
+          menu={spec ? transcripts.menu(manager.id, pickMain) : undefined}
           agents={agents.map((chat, i) => ({ key: chat.id, label: `Agent ${i + 1}`, onPick: () => setShownId(chat.id) }))}
         />
       </header>
@@ -84,9 +95,10 @@ export function RemoteTaskPage({ task, viewer, crumb }: { task: RemoteTask; view
         <KeptChats {...kept}>
           {(id) => {
             const chat = chats?.find((c) => c.id === id);
+            const showSpec = spec && chat === manager && !transcripts.shown.get(id);
             return chat && (
               <>
-                <SharedChat task={task} chat={chat} manager={chat === manager} viewer={viewer} />
+                <SharedChat key={showSpec ? "spec" : "chat"} task={task} chat={chat} spec={showSpec} viewer={viewer} />
                 {task.canMessage && viewer && <RemoteComposer viewer={viewer} task={task} chat={chat} />}
               </>
             );
@@ -98,7 +110,7 @@ export function RemoteTaskPage({ task, viewer, crumb }: { task: RemoteTask; view
   );
 }
 
-function SharedChat({ task, chat, manager, viewer }: { task: RemoteTask; chat: RemoteChat; manager: boolean; viewer: string | undefined }) {
+function SharedChat({ task, chat, spec, viewer }: { task: RemoteTask; chat: RemoteChat; spec: boolean; viewer: string | undefined }) {
   const messages = useMemo(() => savedLog(chat.messages), [chat.messages]);
   const { scrollRef, contentRef } = useChatScroll(true);
   return (
@@ -107,10 +119,10 @@ function SharedChat({ task, chat, manager, viewer }: { task: RemoteTask; chat: R
         {/* What's in it came from them: its visuals aren't drawn here (Widget.tsx). */}
         <Remote.Provider value>
           <div className="messages-inner" ref={contentRef}>
-            {manager ? (
+            {spec ? (
               <SpecView thread={asThread(task, chat)} messages={messages} replying={task.status === "working"} requests={[]} onAnswer={noop} onSend={nothing} readOnly />
             ) : (
-              <MessageList messages={messages} />
+              <MessageList messages={messages} spec={chat.kind === "manager" && chat.mode === "spec"} />
             )}
             {viewer && <Outbox task={task} chat={chat} viewer={viewer} />}
           </div>

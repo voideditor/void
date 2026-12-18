@@ -1330,7 +1330,7 @@ svg {
   flex: none;
 }
 
-/* A chat's mode, its pill, keeps its room in a narrow chat: what's beside it (the model's pill) is cut short first, never over it. */
+/* Keep the Spec view switch visible in a narrow chat. The model's label truncates first. */
 .thread-composer .composer-options {
   min-width: max-content;
 }
@@ -1515,7 +1515,7 @@ svg {
  * down, at its right, Copy, then its pencil, 4 apart (a steer's ×, where the pencil is); while it's edited, at its left, its
  * action and Cancel instead. Placed by area, whatever their order, with no gaps between them, so one that isn't there takes
  * no room; their row as tall as they are whether they're there or not, so nothing under it moves (docs/design.md, Editing a
- * message). Spec view's has its state at its left and is as wide as the column (SpecView.css).
+ * message). Spec view shows the message's state at its left (SpecView.css).
  */
 .message-row {
   display: grid;
@@ -1553,7 +1553,7 @@ svg {
   grid-area: copy;
 }
 
-/* Chat view places Copy just before Edit at the right edge. */
+/* Copy just before Edit at the right edge. */
 .message-row > .message-edit ~ .message-copy {
   margin-right: 4px;
 }
@@ -1566,7 +1566,6 @@ svg {
 }
 
 .message-row:hover > :is(.message-edit, .message-copy),
-.spec-message:hover > :is(.message-edit, .message-copy),
 :is(.message-edit, .message-copy):focus-visible {
   opacity: 1;
 }
@@ -1575,8 +1574,7 @@ svg {
   color: var(--muted);
 }
 
-/* Keep the bubble's original width as a floor. The row grows with the draft up to its usual limit, even after a resize.
-   In Spec view the row already fills the column (SpecView.css). */
+/* Keep the bubble's original width as a floor. The row grows with the draft up to its usual limit, even after a resize. */
 .user-message.editing > .message-row {
   min-width: min(var(--bubble-width), 85%);
 }
@@ -1739,8 +1737,9 @@ svg {
 }
 
 .reply-pending {
+  display: flex;
   align-self: flex-start;
-  color: var(--faint);
+  color: var(--muted);
 }
 
 .thread-composer {

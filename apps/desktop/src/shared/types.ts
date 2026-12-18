@@ -181,12 +181,8 @@ export interface Steer {
   createdAt: number;
 }
 
-/**
- * How chats show: legacy, as a conversation; spec, as the user's numbered items (each message
- * "[text 3] …", and more text, "[revoke 3]" or "[done 3]" on one), each with what the agent showed
- * them about it. The same chat, either way.
- */
-export type ChatMode = "legacy" | "spec";
+/** Chosen at task creation. A Spec task can also display its conversation without changing its mode. */
+export type ChatMode = "chat" | "spec";
 
 /** A newer version of the app, found among its GitHub releases. */
 export interface AppUpdate {
@@ -330,7 +326,7 @@ export interface Thread {
    * each had its own, going by the app's settings as they were then (AiSettings.before), till one of its own is picked.
    */
   autoApprove?: boolean;
-  /** How it shows and works: a conversation (Chat) or a spec, its own; unset (from before chats had their own), the app's. */
+  /** Fixed when the task is created. Older chats without a mode are normalized on read. */
   mode?: ChatMode;
   /** Saved by an older version before the task was started. No worktree or reply until the user starts it. */
   unassigned?: true;
@@ -591,8 +587,6 @@ export interface CreateThreadInput {
   autoApprove?: boolean;
   /** Files sent with the message, as data URLs; with one, the text can be empty. */
   files?: FileUIPart[];
-  /** The message is the first item of a spec, which the agent then works on (spec mode). */
-  spec?: boolean;
   /** Shared with the team, or kept on this Mac: the eye by the input box, as it was when it was sent. */
   visibility?: Visibility;
   /** Its name; else its message's first line. */
@@ -696,14 +690,9 @@ export interface AiSettings extends ChatDefaults {
   side: ChatDefaults;
   /** The app's as they were before each chat had its own settings: what a chat from then goes by till one's picked for it. */
   before: ChatDefaults;
-  /** How chats work: a chat with no mode of its own (from before chats had theirs) goes by it. */
+  /** The global default for new tasks only. */
   mode: ChatMode;
-  /** Whether a new chat starts in Spec mode, by who it is (Settings › Toggles): at first, Main agents do. */
-  startInSpec: Record<ChatRole, boolean>;
 }
-
-/** Who a new chat is, for the mode it starts in: a task's own (its Main agent), or one of its agents. */
-export type ChatRole = "manager" | "agent";
 
 /** Something a plugin's server needs given before it's added: a key, or part of its address or command. */
 export interface PluginInput {

@@ -1,8 +1,5 @@
-// The view new chats start in (docs/design.md, Settings; Settings › Toggles): each kind's default, Chat view or Spec
-// view, picked as a chat's is: Main agents' Spec view at first (none saved), agents' Chat view (no Reviewer default:
-// there are no reviewer agents). A task sent from its board's box starts in Spec; an agent added (+) and a branch's agent
-// (start_agent) in Chat. Each default picked the other way (kept in chat-settings.json), the next of its kind starts the
-// other way. Driven through the built app, hidden, with --mock-ai.
+// A task's mode comes from Settings › Toggles › New Task Mode and stays fixed. A Spec task can show its conversation.
+// New agents always use Chat. Driven through the built desktop app, hidden, with --mock-ai.
 // Usage: node e2e/start-modes.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -11,6 +8,7 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { pickSpecView, checkNoSpecMenu } = require("./lib/specMenu");
 const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "start-modes");
 const DATA = path.join(WORK, "data");
@@ -38,7 +36,7 @@ git(REPO, "add", ".");
 git(REPO, "commit", "-qm", "init");
 git(REPO, "worktree", "add", "-qb", "task", TASK);
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
-// No mode saved: each kind starts as it does at first.
+// No saved preference. New tasks should start in Chat.
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 const at = Date.now() - 30 * 60_000;
 // A task whose Main agent is in Chat mode: what it's sent ("/tool …") the mock does, making its branches.
@@ -87,14 +85,19 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
     }
     return got;
   };
-  const LABELS = ["Main agent default", "Agent default"];
-  const pillOf = (label) => page.locator(`.page.settings [data-section="configurations"] .setting-choice .pill[aria-label="${label}"]`);
-  /** Settings › Toggles: each kind's default, Spec view (true) or Chat view, as its pill says. */
-  const defaults = async () => Promise.all(LABELS.map(async (label) => (await pillOf(label).locator(".pill-label").innerText().catch(() => null)) === "Spec view"));
+  const label = "New Task Mode";
+  const pill = page.locator('.page.settings [data-section="configurations"] .setting-choice .pill[aria-label="New Task Mode"]');
+  const spec = page.locator(".messages:not([hidden]) .spec-view");
+  const noSwitch = async () => !(await page.locator('.thread-composer [aria-label="Mode"], .thread-composer .composer-options button').count()) &&
+    !(await page.getByRole("button", { name: /^(View as chat|Back to Spec mode|View hidden chat|Back to spec view)$/i }).count());
+  const chatOnly = async () => {
+    await checkNoSpecMenu(page, page.locator('.main-header .main-tab[data-state="active"]'));
+    return !(await spec.isVisible()) && await noSwitch();
+  };
   const openToggles = async () => {
     await page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
     await page.locator(".page.settings .settings-nav-item", { hasText: /^Toggles$/ }).click();
-    await pillOf(LABELS[0]).waitFor({ timeout: 5000 });
+    await pill.waitFor({ timeout: 5000 });
   };
   const closeSettings = async () => {
     await page.keyboard.press("Escape");
@@ -111,8 +114,10 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
     await page.press(".kanban .composer textarea", "Enter");
     return until(() => saved().find((t) => !t.role && t.messages[0]?.text.endsWith(text)));
   };
-  /** The view its pill says, under the chat's input box ("Chat view" or "Spec view"). */
-  const modeShows = () => page.locator('.thread-composer .pill[aria-label="Mode"]:visible .pill-label').innerText().catch(() => null);
+  const waitForTask = async (id) => {
+    await page.locator('.thread[data-chat="' + id + '"] .thread-composer textarea').waitFor({ timeout: 15000 });
+    await until(async () => saved().find((t) => t.id === id)?.messages.at(-1)?.role === "assistant" && (await page.evaluate((id) => window.api.getState().then((s) => !s.replying.includes(id)), id)));
+  };
   const openNotes = async () => {
     await openBoard();
     await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
@@ -129,21 +134,36 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
     await page.press(".thread-composer textarea", "Enter");
     return until(() => saved().find(made));
   };
-  /** An agent added with +: as saved (the task's agent that wasn't there before), and its mode's pill. */
   const addAgent = async () => {
     const had = new Set(saved().map((t) => t.id));
     await page.locator('.main-header button[aria-label="New agent"]').click();
     const made = await until(() => saved().find((t) => !had.has(t.id) && t.role === "agent" && !t.making));
-    const shows = await until(async () => (await modeShows()) ?? null, 5000);
-    return { mode: made?.mode, shows };
+    await page.locator('.thread[data-chat="' + made.id + '"] .thread-composer textarea').waitFor();
+    return made;
+  };
+  const pick = async (mode) => {
+    await openToggles();
+    await pill.click();
+    const name = mode === "spec" ? "Spec mode (experimental)" : "Chat mode (default)";
+    await page.getByRole("option", { name, exact: true }).click();
+    await page.locator(".select-menu").waitFor({ state: "detached" });
+    check(!!(await until(() => settings().mode === mode, 3000)) && (await pill.locator(".pill-label").innerText()) === name, "the new task preference is saved as " + mode, settings().mode);
+    const skill = page.locator('.page.settings .skill[data-skill="system-prompt"]');
+    await skill.locator(".skill-trigger").click();
+    const prompt = await until(async () => {
+      const value = await skill.locator("textarea").inputValue();
+      return value.includes("coding agent in Void") && value.includes("item_status") === (mode === "spec") && value;
+    }, 5000);
+    check(!!prompt, "Skills shows the prompt for new tasks in " + mode + " mode");
+    await closeSettings();
   };
 
-  // ---- at first: Main agents start in Spec, agents in Chat; no Reviewer default
+  const old = await page.evaluate((id) => window.api.getState().then((s) => s.threads.find((t) => t.id === id)), ROOT);
+  check(old?.mode === "chat" && old.messages[0]?.text === "Write the notes", "previous Chat tasks load without their old item number", old);
   await openToggles();
-  const first = await defaults();
-  const reviewerRow = await page.locator('.page.settings [data-section="configurations"] .setting-choice', { hasText: "Reviewer default" }).count();
-  // Each a pill at its row's right, as a chat's mode is; its list, Chat view and Spec view, lined up with its right.
-  await pillOf(LABELS[0]).click();
+  const first = await pill.locator(".pill-label").innerText();
+  const oldDefaults = await page.locator('.page.settings [data-section="configurations"] .setting-choice', { hasText: /Agent default|Reviewer default/i }).count();
+  await pill.click();
   await page.locator(".select-menu").waitFor();
   const modes = await page.getByRole("option").evaluateAll((els) => els.map((el) => [el.innerText.trim(), el.dataset.state === "checked"]));
   const lined = await page.evaluate((label) => {
@@ -151,52 +171,53 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
     const row = document.querySelector(`.page.settings .pill[aria-label="${label}"]`).closest(".setting").getBoundingClientRect();
     const list = document.querySelector(".select-menu").getBoundingClientRect();
     return { pillAtRight: Math.round(row.right - pill.right), listAtRight: Math.round(pill.right - list.right) };
-  }, LABELS[0]);
+  }, label);
   await page.keyboard.press("Escape");
   await page.locator(".select-menu").waitFor({ state: "detached" });
   check(
-    same(first, [true, false]) && reviewerRow === 0 && same(modes, [["Chat view", false], ["Spec view", true]]) && lined.pillAtRight === 0 && lined.listAtRight === 0,
-    "Settings › Toggles: Main agent default Spec view, Agent default Chat view (no Reviewer default), each a pill at its row's right, its list showing Spec view selected, lined up with its right",
-    { first, reviewerRow, modes, lined },
+    first === "Chat mode (default)" && oldDefaults === 0 && same(modes, [["Chat mode (default)", true], ["Spec mode (experimental)", false]]) && lined.pillAtRight === 0 && lined.listAtRight === 0,
+    "Settings › Toggles offers Chat by default and experimental Spec in one right-aligned New Task Mode menu",
+    { first, oldDefaults, modes, lined },
   );
   await closeSettings();
 
-  const task = await sendTask("Plan the launch");
-  const taskShows = await until(async () => ((await modeShows()) === "Spec view" ? "Spec view" : null), 10000);
-  check(task?.mode === "spec" && taskShows === "Spec view", "a task sent from the box: its Main agent in Spec mode, its pill on Spec view", { mode: task?.mode, shows: await modeShows() });
+  const text = "[text 47] Plan the launch";
+  const task = await sendTask(text);
+  await waitForTask(task.id);
+  const shown = await page.locator(".messages:not([hidden]) .message-row .message-text").first().textContent();
+  check(task.mode === "chat" && task.messages[0].text === text && shown === text && await chatOnly(), "Chat preserves bracketed words on disk and in the bubble and has no mode selector", { task, shown });
+  await pick("spec");
+  check((await chatOnly()) && saved().find((t) => t.id === task.id)?.mode === "chat", "changing the setting leaves an existing Chat task alone");
+
+  const plan = await sendTask("Ship the launch");
+  await waitForTask(plan.id);
+  await spec.waitFor();
+  check(plan.mode === "spec" && plan.messages[0].text === "[text 1] Ship the launch", "the next task starts in Spec mode with a numbered message", plan);
+  check(await noSwitch(), "Spec tasks have no visible mode button");
+  const child = await addAgent();
+  check(child.mode === "chat" && await chatOnly(), "a Spec task’s agent has no Spec menu or switch");
+  await pickSpecView(page, "View hidden chat");
+  await page.locator('.thread[data-chat="' + plan.id + '"] .messages:not([hidden]) .messages-inner > .user-message').first().waitFor();
+  check(!(await spec.isVisible()) && await noSwitch(), "the Main agent menu opens the hidden chat from an agent tab with no visible switch");
+  await page.fill(".thread-composer textarea", "Add a changelog");
+  await page.press(".thread-composer textarea", "Enter");
+  const kept = await until(() => saved().find((t) => t.id === plan.id && t.messages.some((m) => m.text === "[text 2] Add a changelog")));
+  check(kept?.mode === "spec", "a follow-up sent while viewing the conversation stays a numbered Spec message", kept);
+  await pickSpecView(page, "Back to spec view");
+  await spec.waitFor();
+  await waitForTask(plan.id);
 
   await openNotes();
-  const agent1 = await addAgent();
-  check(agent1.mode === "legacy" && agent1.shows === "Chat view", "an agent added (+): in Chat mode", agent1);
-  const branch1 = await tell('/tool start_agent {"title":"Draft the intro","prompt":"Draft the intro."}', (t) => t.role === "agent" && t.title === "Draft the intro");
-  check(branch1?.mode === "legacy", "a branch's agent (start_agent): in Chat mode", branch1 && { mode: branch1.mode });
+  const added = await addAgent();
+  check(added.mode === "chat" && await chatOnly(), "an agent added with + starts in Chat even when new tasks use Spec", added);
+  const branch = await tell('/tool start_agent {"title":"Draft the intro","prompt":"Draft the intro."}', (t) => t.role === "agent" && t.title === "Draft the intro");
+  check(branch?.mode === "chat" && branch.messages[0]?.text === "Draft the intro.", "start_agent creates a Chat with no item number", branch);
 
-  // ---- each default picked the other way: kept, and the next of each kind starts the other way
-  await openToggles();
-  for (const label of LABELS) {
-    await pillOf(label).click();
-    await page.locator('.select-menu .menu-item:not([data-state="checked"])').click();
-    await page.locator(".select-menu").waitFor({ state: "detached" });
-  }
-  const turned = await until(async () => {
-    const now = await defaults();
-    return same(now, [false, true]) && now;
-  }, 3000);
-  const kept = await until(() => {
-    const s = settings().startInSpec;
-    return s?.manager === false && s.agent === true && s;
-  }, 3000);
-  check(!!turned && !!kept, "each picked the other way: kept (chat-settings.json)", { turned, kept: settings().startInSpec });
-  await closeSettings();
-
-  await openNotes();
-  const agent2 = await addAgent();
-  check(agent2.mode === "spec" && agent2.shows === "Spec view", "then an agent added (+): in Spec mode", agent2);
-  const branch2 = await tell('/tool start_agent {"title":"Draft the outro","prompt":"Draft the outro."}', (t) => t.role === "agent" && t.title === "Draft the outro");
-  check(branch2?.mode === "spec", "a branch's agent (start_agent): in Spec mode", branch2 && { mode: branch2.mode });
-  const task2 = await sendTask("Ship the launch");
-  const task2Shows = await until(async () => ((await modeShows()) === "Chat view" ? "Chat view" : null), 10000);
-  check(task2?.mode === "legacy" && task2Shows === "Chat view", "a task sent from the box: its Main agent in Chat mode", { mode: task2?.mode, shows: await modeShows() });
+  await pick("chat");
+  check(saved().find((t) => t.id === plan.id)?.mode === "spec", "changing the default back to Chat leaves the Spec task alone");
+  const next = await sendTask("Write an announcement");
+  await waitForTask(next.id);
+  check(next.mode === "chat" && next.messages[0].text === "Write an announcement" && await chatOnly(), "the next task is a plain Chat", next);
 
   check(logs.length === 0, "no errors", logs);
   await app.close();

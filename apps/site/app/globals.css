@@ -56,12 +56,6 @@ body > main {
   flex: 1 0 auto;
 }
 
-@media (max-width: 740px) {
-  :root {
-    --bar: 72px;
-  }
-}
-
 .site-column {
   width: 100%;
   max-width: calc(var(--column) + 2 * var(--inset));
@@ -169,7 +163,7 @@ body > main {
   color: var(--text);
 }
 
-/* Download uses the smaller header button. */
+/* The platform action uses the smaller header button. */
 .site-header .button {
   height: 36px;
   padding: 0 14px;
@@ -185,32 +179,16 @@ body > main {
   margin-top: clamp(72px, 9vw, 128px);
 }
 
-/* The same stars as the homepage, brightest along the bottom edge. */
+/* A little of the cube’s grain along the bottom edge, clear of the links above. */
 .site-footer::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: 50% 0 0;
   z-index: -1;
   pointer-events: none;
-  background: url(/side-stars.svg) center bottom;
-  mask-image: linear-gradient(transparent, rgb(0 0 0 / 0.22) 48%, rgb(0 0 0 / 0.8));
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    .site-footer::before {
-      animation: footer-stars linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 90%;
-    }
-  }
-}
-
-@keyframes footer-stars {
-  from {
-    opacity: 0;
-    background-position: center bottom -24px;
-  }
+  background: url(/footer-grain.svg);
+  opacity: 0.27;
+  mask-image: radial-gradient(ellipse 82% 100% at 50% 100%, #000, rgb(0 0 0 / 0.35) 55%, transparent);
 }
 
 .site-footer .site-column {
@@ -222,21 +200,24 @@ body > main {
   align-items: center;
   justify-content: space-between;
   gap: 32px;
-  padding: 48px 0 32px;
+  padding: 48px 0;
 }
 
-/* The visible cube spans the middle 70px of its 100px button. */
-.site-footer .mark {
-  margin-left: -15px;
+/* Keep the cube centered on the columns, with a small caption just beneath it. */
+.site-footer-brand {
+  position: relative;
 }
 
 .site-footer-legal {
+  position: absolute;
+  top: 100%;
+  width: 100%;
   margin: 0;
-  padding-bottom: 16px;
   color: var(--faint);
-  font-size: 10px;
+  font-size: 9px;
   line-height: 14px;
-  text-align: right;
+  text-align: center;
+  white-space: nowrap;
 }
 
 .site-footer-nav {
@@ -260,7 +241,18 @@ body > main {
   list-style: none;
 }
 
-.site-footer-nav a {
+button.site-footer-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.site-footer-nav :is(a, button) {
   color: var(--muted);
   font-size: 14px;
   line-height: 20px;
@@ -268,11 +260,15 @@ body > main {
   transition: color 0.15s;
 }
 
-.site-footer-nav a:is(:hover, :focus-visible) {
+.site-footer-nav :is(a, button):is(:hover, :focus-visible) {
   color: var(--text);
 }
 
 @media (max-width: 740px) {
+  :root {
+    --bar: 72px;
+  }
+
   .site-header-row {
     display: flex;
   }
@@ -323,39 +319,50 @@ body > main {
 
 /* On phones the cube sits above the two link columns. */
 @media (max-width: 600px) {
-  .site-header .button.primary {
-    display: none;
-  }
-
   .site-footer-main {
     flex-direction: column;
-    gap: 24px;
-    padding: 32px 0;
-  }
-
-  .site-footer .mark {
-    margin-left: 0;
+    gap: 44px;
+    padding: 32px 0 48px;
   }
 
   .site-footer-nav {
     gap: 80px;
   }
-
-  .site-footer-legal {
-    text-align: center;
-  }
 }
 
-/* Keep both community links and the account menu in reach on narrow phones. */
+/* Make room for the device action, community links, account and menu on narrow phones. */
 @media (max-width: 480px) {
   .site-header-row {
     --inset: 14px;
+  }
+
+  .site-lockup span {
+    display: none;
+  }
+
+  .site-header-social {
+    gap: 4px;
+  }
+
+  .site-header-social a {
+    width: 32px;
+    font-size: 20px;
   }
 }
 
 @media (max-width: 360px) {
   .site-header-row {
     --inset: 8px;
+  }
+
+  .site-header-actions {
+    gap: 4px;
+  }
+
+  .site-header .button {
+    gap: 4px;
+    padding-inline: 6px;
+    font-size: 14px;
   }
 }
 
@@ -475,6 +482,10 @@ h1 {
   text-decoration: none;
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s;
+}
+
+button.button {
+  font-family: inherit;
 }
 
 .button:hover {

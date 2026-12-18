@@ -18,7 +18,7 @@ function awaiting(thread: Thread): boolean {
 
 /** Something in the chat's spec waits on the user (an item's orange dot). */
 function specWaits(thread: Thread, replying: boolean): boolean {
-  return itemIds(thread.messages).length > 0 && specOf(savedLog(thread.messages), replying).some((item) => item.state !== "revoked" && item.awaiting.length > 0);
+  return thread.mode === "spec" && itemIds(thread.messages).length > 0 && specOf(savedLog(thread.messages), replying).some((item) => item.state !== "revoked" && item.awaiting.length > 0);
 }
 
 /**

@@ -25,7 +25,7 @@ function some<K extends string, V>(key: K, value: V | null | undefined): Partial
  */
 function newTask(s: Shell, input: CreateThreadInput) {
   const made = { ...input, id: crypto.randomUUID(), messageId: crypto.randomUUID() };
-  return { chat: taskBeingMade(s.state, made, queryClient.getQueryData(chatOriginQuery.queryKey)), made };
+  return { chat: taskBeingMade(s.state, { ...made, mode: s.aiSettings?.mode ?? "chat" }, queryClient.getQueryData(chatOriginQuery.queryKey)), made };
 }
 
 /**
@@ -72,7 +72,7 @@ export async function makeTask(s: Shell, box: Box, target: Target, sent: { text:
   const { text, task } = sent;
   const made = { title: task.title, visibility: task.visibility, ...some("priority", task.priority) };
   // Its settings as the box shows them: the latest a task's chats start with (shared/chatSettings.ts).
-  const input = { ...target, text, files: box.files, spec: s.aiSettings?.startInSpec.manager ?? true, ...made, ...(s.aiSettings && newSettings(s.aiSettings, "main")) };
+  const input = { ...target, text, files: box.files, ...made, ...(s.aiSettings && newSettings(s.aiSettings, "main")) };
   // A PR reviewer or a recurring task: a project's.
   const inProject = () => {
     if (!target.projectId) throw new Error("Review bots and repeating sessions are a project's: make one on its board.");

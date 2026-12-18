@@ -57,7 +57,7 @@ export function useDraft(thread: Thread, messages: UIMessage[]) {
       const createdAt = Date.now();
       const next: Outgoing = kind === "steer"
         ? { kind, message: { id, text: typed, files, createdAt } }
-        : { kind, message: userMessage({ id, typed, files, createdAt }, thread.messages) };
+        : { kind, message: userMessage({ id, typed, files, createdAt }, thread.messages, thread.mode) };
       setOutgoing(next);
       setText("");
       setFiles([]);

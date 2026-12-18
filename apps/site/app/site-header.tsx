@@ -6,7 +6,7 @@ import { FiMenu, FiX } from "react-icons/fi";
 import AccountMenu from "./account-menu";
 import styles from "./account-menu.module.css";
 import CommunityLink from "./community-link";
-import { useDownload } from "./downloads";
+import { DownloadButton } from "./downloads";
 import { useAccount } from "./site-account";
 import { useHeaderMenu } from "./use-header-menu";
 
@@ -46,11 +46,10 @@ function MobileMenu() {
 
 /**
  * The header stays at the top of every page (layout.tsx). The cube and Void link home. Pricing, Enterprise and Blog
- * move into a menu on narrow screens. Download offers the build for the visitor's platform and hides on phones.
+ * move into a menu on narrow screens. The device determines whether to show Download or Send email at any width.
  */
 export default function SiteHeader() {
   const path = usePathname();
-  const download = useDownload();
   const account = useAccount();
   return (
     <header className="site-header">
@@ -67,9 +66,7 @@ export default function SiteHeader() {
             <CommunityLink name="GitHub" iconOnly />
             <CommunityLink name="Discord" iconOnly />
           </div>
-          <a className="button primary" href={download.href} onClick={download.onClick}>
-            Download
-          </a>
+          <DownloadButton placement="header" className="button primary" />
           {account?.user && <AccountMenu key={path + account.user.id} user={account.user} />}
           <MobileMenu key={path} />
         </div>

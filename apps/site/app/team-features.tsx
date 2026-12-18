@@ -23,8 +23,8 @@ export default function TeamFeatures() {
             <AutonomyDemo />
           </section>
           <section className={styles.column}>
-            <h2>Shared memory</h2>
-            <p className="feature-line">Memories and chat messages automatically sync across your team.</p>
+            <h2>Memories</h2>
+            <p className="feature-line">Memories are automatically created for you and sync across your team.</p>
             <MemoryDemo />
           </section>
           <section className={styles.column} id="teammate-messages">

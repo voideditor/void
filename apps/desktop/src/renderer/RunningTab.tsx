@@ -11,7 +11,7 @@ import { useAppState } from "./queries";
 import { workIcon } from "./Running";
 import { StateIcon, standing, WorkView } from "./RunView";
 import type { RunningPick } from "./sideTabs";
-import { Stopwatch } from "./SpecView";
+import { Stopwatch } from "./Stopwatch";
 import { Tip } from "./Tip";
 import { commandPreview } from "./ToolCall";
 import { ago } from "./time";

@@ -12,6 +12,7 @@ const { fakeCloud } = require("./fakes/cloud");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { pickSpecView, checkNoSpecMenu } = require("./lib/specMenu");
 const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "team-chats");
 const HOME = path.join(WORK, "home");
@@ -69,7 +70,7 @@ const CHATS = {
 let m = 0;
 const message = (c, role, parts, hours, sender_id = null) => ({ id: `m-${++m}`, chat_id: c.id, seq: 0, role, parts, sender_id, is_app: role === "app", done: true, created_at: ago(hours) });
 const MESSAGES = [
-  message(CHATS.dark, "user", text("[text 1] Add a dark mode toggle to Settings, saved per user"), 24, SAM),
+  message(CHATS.dark, "user", [{ type: "text", voidMode: "spec", text: "Add a dark mode toggle to Settings, saved per user" }], 24, SAM),
   message(CHATS.dark, "assistant", text("I'll put a toggle in Settings and a theme provider behind it."), 23),
   message(CHATS.darkAgent, "user", text("Wire the toggle to a ThemeProvider"), 3, PRIYA),
   message(CHATS.darkAgent, "assistant", [...text("Added the ThemeProvider."), { type: "tool-edit_file", toolCallId: "c1", state: "output-available", input: { path: "src/theme.tsx" }, output: "ok" }], 2),
@@ -127,15 +128,15 @@ for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "in
 }
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "chat" }));
 fs.writeFileSync(path.join(DATA, "team.json"), JSON.stringify({ current: ACME }));
 // The user's own task here, on the same thing as Sam's: shared with the team, so it's in the cloud too, and never listed.
 const at = Date.now() - 600_000;
 fs.writeFileSync(
   path.join(DATA, "threads", `${OWN}.json`),
   JSON.stringify({
-    id: OWN, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Make a dark mode toggle", createdAt: at, updatedAt: at, readAt: at, mode: "legacy", visibility: "shared",
-    messages: [{ id: "own-1", role: "user", text: "[text 1] Make a dark mode toggle", createdAt: at }, { id: "own-2", role: "assistant", text: "On it.", createdAt: at }],
+    id: OWN, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Make a dark mode toggle", createdAt: at, updatedAt: at, readAt: at, mode: "chat", visibility: "shared",
+    messages: [{ id: "own-1", role: "user", text: "Make a dark mode toggle", createdAt: at }, { id: "own-2", role: "assistant", text: "On it.", createdAt: at }],
   }),
 );
 const threads = () =>
@@ -215,6 +216,26 @@ const threads = () =>
   await showKanban();
   await page.locator('.kanban .task-row[data-title="Add dark mode"]').waitFor({ timeout: 20000 });
   check(true, "signed in to the stand-in cloud: Sam's shared task is on the board");
+  // The Main agent’s menu on someone else's Spec task works from an agent tab too. Both views are read-only.
+  await page.locator('.kanban .task-row[data-title="Add dark mode"]').click();
+  const shared = page.locator('.remote-task[data-title="Add dark mode"]');
+  const specItem = shared.locator(".messages:not([hidden]) .spec-item");
+  await specItem.waitFor();
+  const agentTab = shared.getByRole("tab", { name: "Agent 1", exact: true });
+  await agentTab.click();
+  await shared.locator(".message", { hasText: "Wire the toggle" }).waitFor();
+  await checkNoSpecMenu(page, agentTab);
+  await pickSpecView(page, "View hidden chat");
+  await shared.locator(".reply", { hasText: "theme provider behind it" }).waitFor();
+  check(!(await specItem.isVisible()) && (await shared.locator(".thread-composer").count()) === 0, "the shared Main agent transcript has no composer or switch");
+  await pickSpecView(page, "Back to spec view");
+  await specItem.waitFor();
+  check((await shared.locator(".thread-composer").count()) === 0, "the shared Spec returns with its items and no composer");
+  await showKanban();
+  await page.locator('.kanban .task-row[data-title="Login page"]').click();
+  await page.locator(".remote-task .message", { hasText: "Make the login page" }).waitFor();
+  await checkNoSpecMenu(page, page.getByRole("tab", { name: "Main agent", exact: true }));
+
   // The user's own task here is shared once the app's up (its chat's messages too), as teammates see it.
   await until(() => cloud.db.tasks.some((t) => t.id === OWN) && cloud.db.messages.some((row) => row.chat_id === OWN && JSON.stringify(row.parts).includes("dark mode")), "the user's own task in the cloud");
   check(cloud.db.tasks.find((t) => t.id === OWN)?.org_id === ACME, "the user's own task is shared with the team picked, Acme");
@@ -292,7 +313,7 @@ const threads = () =>
   // ---- read_chat: a teammate's chat, every message, its tool calls with what came of them; paged; through a hit
   got = await call("read_chat", { id: CHATS.dark.id });
   check(
-    got.output?.transcript === "Sam Rivera: [text 1] Add a dark mode toggle to Settings, saved per user\n\nAssistant: I'll put a toggle in Settings and a theme provider behind it." && got.output.by === "Sam Rivera" && got.output.on === "another computer" && got.output.team === "Acme",
+    got.output?.transcript === "Sam Rivera: Add a dark mode toggle to Settings, saved per user\n\nAssistant: I'll put a toggle in Settings and a theme provider behind it." && got.output.by === "Sam Rivera" && got.output.on === "another computer" && got.output.team === "Acme",
     "read_chat: a teammate's chat, its messages, the user's words as theirs, by name; whose, where, its team",
     got.output ?? got.error,
   );
@@ -305,7 +326,7 @@ const threads = () =>
   got = await call("read_chat", { id: CHATS.dark.id, before: newest?.earlier });
   check(newest?.transcript.startsWith("Assistant:") && typeof newest.earlier === "string" && got.output?.transcript.startsWith("Sam Rivera:") && got.output.earlier === undefined, "paged: the newest first, earlier to go back from", { newest, older: got.output });
   got = await call("read_chat", { id: CHATS.dark.id, through: hit?.through });
-  check(got.output?.transcript.startsWith("Sam Rivera: [text 1] Add a dark mode") && !got.output.transcript.includes("theme provider"), "through a search's hit: up to it, and it", got.output ?? got.error);
+  check(got.output?.transcript.startsWith("Sam Rivera: Add a dark mode") && !got.output.transcript.includes("theme provider"), "through a search's hit: up to it, and it", got.output ?? got.error);
   got = await call("read_chat", { id: CHATS.billing.id });
   check(got.output?.team === "Side project", "another of the user's teams' chats, by its id", got.output ?? got.error);
   for (const [id, what] of [[CHATS.secret.id, "never a team's the user isn't in"], [CHATS.deleted.id, "nor a deleted task's"], ["chat-1", "an id that isn't one: the same, in words"]]) {

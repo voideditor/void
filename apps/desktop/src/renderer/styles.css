@@ -337,9 +337,12 @@ svg {
   text-align: left;
 }
 
-/* In the sidebar, a row's icon in the place a project's letter takes (20 wide), so every name starts at one edge. */
+/*
+ * In the sidebar, a row's icon (New's +, Settings' gear) 3 in, its name 6 past its box (the user's call, Dec 17: "too much
+ * space between + and New"; it was a project's letter's 20 wide room, then 9): New's and Settings' names at one edge.
+ */
 .sidebar .row-main > svg {
-  margin: 0 3px;
+  margin: 0 -3px 0 3px;
 }
 
 .agent-icon {
@@ -462,12 +465,13 @@ svg {
 
 /*
  * A project's arrow, right after its name (Sidebar): its tasks under it while it points down. Its name's button as wide as
- * its name and 4 more, so the arrow's box (its hover) is 4 from its words, never touching them, its chevron 14 from them;
- * the room after it still the row's (`.row-fill`: clicked, the project's board; dragged, the project).
+ * its name, the arrow's box (16 wide, 24 tall to click, no background of its own) right after its words, its chevron about
+ * 6 from them (the user's call, Dec 17: "too much space between projectname and downarrow"); the room after it still the
+ * row's (`.row-fill`: clicked, the project's board; dragged, the project).
  */
 .row-main.fit {
   flex: 0 1 auto;
-  padding-right: 4px;
+  padding-right: 0;
 }
 
 .row-fill {
@@ -486,7 +490,7 @@ svg {
   display: grid;
   flex: none;
   place-items: center;
-  width: var(--control-sm);
+  width: 16px;
   height: var(--control-sm);
   border-radius: var(--radius-xs);
   color: var(--muted);
@@ -534,6 +538,50 @@ svg {
 
 .row:is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) .row-end:has(.row-buttons) > .row-mark {
   visibility: hidden;
+}
+
+/*
+ * A sidebar row's end (a project's ⋯, a session's status and ⋯) over its words, not beside them, so its name runs the row's
+ * whole width (the user's call, Dec 17: "... shouldnt take up space in left sidebar it should just overlay the stuff with a
+ * dropshadow to its left ... that way the text can run whole way through"): 4 from the row's end, as it was. While it shows
+ * something, the row's own color under it (the sidebar's, the row's tint over it: pointed at, --hover; picked, --selected),
+ * fading in over the 16 to its left, over the words there.
+ */
+.sidebar .row {
+  --row-tint: transparent;
+}
+
+.sidebar .row:where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) {
+  --row-tint: var(--hover);
+}
+
+.sidebar .row.selected {
+  --row-tint: var(--selected);
+}
+
+.sidebar .row > :is(.row-buttons, .row-end) {
+  position: absolute;
+  top: 50%;
+  right: calc((var(--row-bg) - var(--control-sm)) / 2);
+  margin-right: 0;
+  translate: 0 -50%;
+}
+
+.sidebar .row > :is(.row-buttons, .row-end:has(.row-mark > *)),
+.sidebar .row:where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) > .row-end:has(.row-buttons) {
+  background: linear-gradient(var(--row-tint), var(--row-tint)), var(--sidebar);
+}
+
+.sidebar .row > :is(.row-buttons, .row-end:has(.row-mark > *))::before,
+.sidebar .row:where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) > .row-end:has(.row-buttons)::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 100%;
+  bottom: 0;
+  width: 16px;
+  background: linear-gradient(to right, transparent, var(--row-tint)), linear-gradient(to right, transparent, var(--sidebar));
+  pointer-events: none;
 }
 
 .see-more .label {

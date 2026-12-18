@@ -11,6 +11,10 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **Recurring is Repeats.** Wherever the app names sessions asked again on a schedule (Makes, New ›, the board's group,
   its icon's name, what's said when one can't be made) it says Repeats, or repeating in a sentence (the user's call,
   Dec 17: "rename recurring to repeats everywhere"); the code still says recurring (`kind: "recurring"`, `addRecurring`).
+- **A sidebar row's end floats.** A project's ⋯ and a session's status and ⋯ sit over the row's words, 4 from its end, not
+  beside them, so a name runs the row's whole width; while the end shows something, the row's own color is under it, fading
+  in over the 16 to its left (the user's call, Dec 17: "... shouldnt take up space in left sidebar it should just overlay
+  the stuff with a dropshadow to its left ... that way the text can run whole way through").
 - **Every row is a session.** What the board and the sidebar list, and the box makes, is a session in every word the app
   shows: New session, Session (Makes, New ›), "Session: " (a bot's runs), No sessions (the user's call, Dec 17: "everywhere
   we call rows a swarm or a task or anything else we should now refer to rows as a session"). The code and this doc still
@@ -911,7 +915,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **The window**: the sidebar at the left; the chat, with its bar; the panes beside and under it, each with its bar. The
   bars line up across the window.
 - **The sidebar**: at its top, the team picked (its letter on a square in `--text`, then its name; its menu: the teams,
-  Invite people…) and New (`Plus`, the user's call, Dec 17: "just + New"; ⌘N, shown on hover at its right: the board of the project shown, else the first, else,
+  Invite people…) and New (`Plus`, the user's call, Dec 17: "just + New"; its name 6 past the icon's box, as Settings' is,
+  "too much space between + and New"; ⌘N, shown on hover at its right: the board of the project shown, else the first, else,
   with no projects yet, every project's (All projects, as the app opens then too), its box ready to type in, making a Session). Then
   Projects, a heading that's a row of its own, as tall as a project's (its word in a row's words, their size and weight,
   `--text`, as dark as the rows, where the projects' names start; the whole row a button but its +, no tooltip (it says
@@ -950,10 +955,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   folder, so its tasks get worktrees, agents, files and a terminal as any project's; chats saved in none are its (from
   before it was a project). Its Remove… is off while it has tasks (the app refuses it then too); empty, it's removed as
   any project is, and a task sent with no project picked brings it back. Right after a project's name, its arrow
-  (`ChevronRight` 10, very small, in --muted, in a row button's box, 24 to click, with no background of its own pointed
-  at: its arrow a little brighter, a third of the way to --text, the user's calls, Dec 17; that box 4 from the name's words
-  so it never touches them, the
-  chevron 14 from them; pointing down while it's open),
+  (`ChevronRight` 10, very small, in --muted, in a box 16 wide and 24 tall to click, with no background of its own
+  pointed at: its arrow a little brighter, a third of the way to --text, the user's calls, Dec 17; that box right after
+  the name's words, the chevron about 6 from them, "too much space between projectname and downarrow"; pointing down while
+  it's open),
   which opens it out: its tasks under it, one flat list, all of In progress first, then the rest by their group as the
   board orders them, Done and Canceled (folded there) last; no archived ones (Settings has them); each a sidebar row, as Claude and ChatGPT list chats (the user's
   call, Dec 17): its title from the row's start, where its project's name starts, nothing before it; at its right end, in

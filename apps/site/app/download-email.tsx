@@ -7,9 +7,8 @@ import { useAccount } from "./site-account";
 import styles from "./download-email.module.css";
 
 const link = `${siteUrl}/`;
-const draft = `mailto:?subject=Download%20Void&body=${encodeURIComponent("Open this link on your computer and choose Download to install Void.\n\n" + link)}`;
 
-export default function DownloadEmail({ enabled, onClose }: { enabled: boolean; onClose: () => void }) {
+export default function DownloadEmail({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const account = useAccount();
   const [email, setEmail] = useState(account?.user?.email ?? "");
@@ -35,7 +34,7 @@ export default function DownloadEmail({ enabled, onClose }: { enabled: boolean; 
       });
       if (response.status === 429) setStatus("limited");
       else if (response.status === 400) setStatus("invalid");
-      else if (response.ok && (await response.json()).ok) setStatus("sent");
+      else if (response.ok && (await response.json()).ok === true) setStatus("sent");
       else setStatus("failed");
     } catch {
       setStatus("failed");
@@ -67,22 +66,17 @@ export default function DownloadEmail({ enabled, onClose }: { enabled: boolean; 
         ) : (
           <>
             <h2 id="download-email-title">Get Void on desktop</h2>
-            <p>{enabled ? "We’ll email you a link to download Void on your computer." : "Send yourself a download link to open on your computer."}</p>
-            {enabled && (
-              <form onSubmit={send}>
-                <input aria-label="Email address" type="email" name="email" autoComplete="email" placeholder="you@example.com"
-                  required maxLength={254} value={email} disabled={busy} onChange={event => { setEmail(event.target.value); setStatus("ready"); }} />
-                {status === "invalid" && <p role="alert">Enter a valid email address.</p>}
-                {status === "limited" && <p role="alert">Too many requests. Copy the link or try again later.</p>}
-                {status === "failed" && <p role="alert">We couldn’t confirm the send. Check your inbox or use your email app.</p>}
-                <button className="button primary" disabled={busy}>
-                  <FiMail aria-hidden="true" />{busy ? "Sending…" : "Send email"}
-                </button>
-              </form>
-            )}
-            {(!enabled || status === "failed") && (
-              <a className={enabled ? "button" : "button primary"} href={draft}><FiMail aria-hidden="true" />Open email app</a>
-            )}
+            <p>We’ll email you a link to download Void on your computer.</p>
+            <form onSubmit={send}>
+              <input aria-label="Email address" type="email" name="email" autoComplete="email" placeholder="you@example.com"
+                required maxLength={254} value={email} disabled={busy} onChange={event => { setEmail(event.target.value); setStatus("ready"); }} />
+              {status === "invalid" && <p role="alert">Enter a valid email address.</p>}
+              {status === "limited" && <p role="alert">Too many requests. Copy the link or try again later.</p>}
+              {status === "failed" && <p role="alert">We couldn’t confirm the send. Check your inbox, try again, or copy the link.</p>}
+              <button type="submit" className="button primary" disabled={busy}>
+                <FiMail aria-hidden="true" />{busy ? "Sending…" : status === "failed" ? "Try again" : "Send email"}
+              </button>
+            </form>
             {copy === "manual" ? <input readOnly aria-label="Download link" value={link} onFocus={event => event.target.select()} /> : (
               <button type="button" className={styles.copy} onClick={copyLink} aria-live="polite">
                 {copy === "copied" ? <><FiCheck aria-hidden="true" />Link copied</> : <><FiCopy aria-hidden="true" />Copy link</>}

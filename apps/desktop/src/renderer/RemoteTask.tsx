@@ -38,20 +38,42 @@ function useRemoteChats(task: RemoteTask, viewer: string | undefined) {
     queryKey: ["remote-task", task.id, viewer],
     queryFn: () => api.remoteTask(task.id),
     staleTime: 0,
-    refetchInterval: ({ state }) => state.data?.some((chat) => chat.outbox?.some((row) => row.status === "pending" || row.status === "accepted")) ? 5000 : false,
+    gcTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: ({ state }) => {
+      if (state.error || state.data?.some((chat) => chat.outbox?.some((row) => row.status === "pending" || row.status === "accepted"))) return 5000;
+      return 60_000;
+    },
   });
   useErrorPopup(error, "Couldn’t load this session");
   // The message subscription has one filter per chat. Rebuild it when an agent appears or disappears.
   const chatIds = chats?.map((chat) => chat.id).join(",");
   useEffect(() => {
-    if (chatIds === undefined) return;
-    void api.watchRemoteTask(task.id).catch(noop);
+    const queryKey = ["remote-task", task.id, viewer];
+    let loading = false;
+    let dirty = false;
+    // Let a slow fetch finish instead of repeatedly cancelling it during streaming.
+    // If it started before the notification it needs one trailing refresh.
+    const refresh = async () => {
+      loading = true;
+      dirty = queryClient.isFetching({ queryKey }) > 0;
+      for (;;) {
+        await queryClient.refetchQueries({ queryKey }, { cancelRefetch: false });
+        if (!dirty) break;
+        dirty = false;
+      }
+      loading = false;
+    };
     const off = on("cloud:task-changed", (id) => {
-      if (id === task.id) void queryClient.invalidateQueries({ queryKey: ["remote-task", id] });
+      if (id !== task.id) return;
+      if (loading) dirty = true;
+      else void refresh();
     });
+    void api.watchRemoteTask(task.id, chatIds ? chatIds.split(",") : []).catch(noop);
     return () => {
       off();
-      void api.watchRemoteTask(null).catch(noop);
+      dirty = false;
+      void api.watchRemoteTask(null, []).catch(noop);
     };
   }, [task.id, viewer, chatIds]);
   return chats;

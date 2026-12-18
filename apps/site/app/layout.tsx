@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { downloadEmailEnabled } from "../lib/server/download-email";
 import { latestFiles } from "../lib/github";
 import { DownloadFiles } from "./downloads";
 import { SiteAccount } from "./site-account";
@@ -24,7 +23,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang="en">
       <body>
         <SiteAccount>
-          <DownloadFiles files={files} emailEnabled={downloadEmailEnabled()}>
+          <DownloadFiles files={files}>
             <SiteHeader />
             {children}
             <SiteFooter />

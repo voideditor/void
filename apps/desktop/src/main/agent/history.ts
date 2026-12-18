@@ -243,7 +243,7 @@ function hitIn(thread: Thread, words: string[]) {
 function searchTool(ctx: ToolContext, store: Store) {
   return tool({
     description:
-      "Search what was said and done in the user's chats and their team's (as list_chats has them): their messages, and their tool calls, what each was given and what came of it, a reply still being written too. Finds the messages with every word, in any order, ignoring case; one hit a chat (its newest such message), with the words around them: chats with the exact phrase first, then the most recent. The same filters as list_chats. read_chat reads one; with the hit's through, up to the message found.",
+      "Search the user's local chats and shared team conversations, including live replies. Only local chats include tool calls and their results. Finds the messages with every word, in any order, ignoring case; one hit a chat (its newest such message), with the words around them: chats with the exact phrase first, then the most recent. The same filters as list_chats. read_chat reads one; with the hit's through, up to the message found.",
     inputSchema: z.object({ query: z.string().min(2).describe("The words to look for"), ...filters, limit: z.number().int().min(1).max(MOST_HITS).optional().describe(`How many hits, at most (${HITS} if not given)`) }),
     execute: async ({ query, limit = HITS, ...f }) => {
       const phrase = query.toLowerCase().trim();
@@ -276,7 +276,7 @@ function page(messages: Message[], limit: number, { before, through }: { before?
 
 function readTool(ctx: ToolContext, store: Store) {
   return tool({
-    description: `One of the user's chats or their team's, by its id (from list_chats or search_chats): its newest messages (${READ_MESSAGES} unless limit says), oldest of them first, each the user's words (a teammate's, by name), or the agent's and its tool calls, a line each ([tool, what it was given] → what came of it, cut short); a reply still being written, so marked. With earlier in what it gives, there's more before: pass it as before for the messages before these.`,
+    description: `One of the user's chats or their team's, by its id (from list_chats or search_chats): its newest messages (${READ_MESSAGES} unless limit says), oldest of them first, with teammate names and a mark on live replies. Only local chats include tool calls and their results. With earlier in what it gives, there's more before: pass it as before for the messages before these.`,
     inputSchema: z.object({
       id: z.string(),
       limit: z.number().int().min(1).max(MOST_MESSAGES).optional().describe(`How many messages, at most (${READ_MESSAGES} if not given)`),

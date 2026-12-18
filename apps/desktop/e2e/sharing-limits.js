@@ -1,6 +1,7 @@
 // Run with node e2e/sharing-limits.js after building the desktop app. No account or network needed.
 const assert = require("node:assert/strict");
-const { SharingLimits, trimmed } = require("../dist/main/cloudLimits");
+const { SharingLimits } = require("../dist/main/cloudLimits");
+const { trimmed } = require("../dist/main/sharedTranscript");
 
 const limits = new SharingLimits();
 const original = Date.now;
@@ -40,7 +41,6 @@ assert.match(shared.at(-1).text, /too large to share/);
 assert.equal(local.length, 8);
 assert.deepEqual(trimmed([{ type: "file", filename: "notes", url: "private" }, { type: "tool-read_memory", output: "secret" }]), [
   { type: "text", text: "(notes)" },
-  { type: "text", text: "(read_memory)" },
 ]);
 console.log("ok  Large messages stay within the UTF-8 limit and show a notice. Files and memory results stay private.");
 

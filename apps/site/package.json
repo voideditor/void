@@ -9,6 +9,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test:downloads": "node --import tsx --test tests/download-*.test.ts",
+    "test:emails": "node --import tsx --test tests/download-email.test.ts tests/team-emails.test.ts ../../supabase/auth/configure.test.mjs",
     "test:billing": "node --import tsx --test tests/billing.test.ts"
   },
   "dependencies": {

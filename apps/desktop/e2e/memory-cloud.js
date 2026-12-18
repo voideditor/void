@@ -25,7 +25,7 @@ async function until(check) {
 }
 
 let session;
-const thread = { id: "chat", title: "Sharing", createdAt: Date.now(), worktreePath: null, teamId: "one", projectId: "checkout", creator: { id: "me" }, visibility: "shared", messages: [] };
+const thread = { id: "chat", title: "Sharing", createdAt: Date.now(), worktreePath: null, teamId: "one", deviceId: "install", projectId: "checkout", creator: { id: "me" }, visibility: "shared", messages: [] };
 const scope = { teamId: "one", userId: "me", projectId: "checkout" };
 const projects = [
   { id: "a", org_id: "one", repo: "github.com/acme/shop" },
@@ -36,6 +36,7 @@ function mock(name, exports) {
   const id = require.resolve("../dist/main/" + name);
   require.cache[id] = { id, filename: id, loaded: true, exports };
 }
+mock("analytics", { installId: () => "install" });
 mock("ipc", {});
 mock("data", { store: { dir, thread: async () => ({ ...thread }), threads: async () => [thread], layout: async () => ({ branches: {} }), projects: async () => [{ id: "checkout", path: "/shop" }] } });
 mock("cloud", { cloudSession: () => session });
@@ -109,9 +110,8 @@ test("project memory cache, Realtime changes and scoped writes", async (t) => {
   }];
   const draft = { type: "tool-add_memory", state: "input-streaming", input: { content: "unapproved draft" } };
   await sendShared(session, { replying: () => [thread.id], liveReply: () => ({ id: "live", role: "assistant", parts: [draft] }) });
-  assert.equal(fake.db.messages.length, 2);
-  assert.doesNotMatch(JSON.stringify(fake.db.messages), /draft|deleted body/);
-  assert.match(JSON.stringify(fake.db.messages), /add_memory/);
+  assert.equal(fake.db.task_chats.length, 1, "the chat itself was shared");
+  assert.deepEqual(fake.db.messages, [], "tool-only live and saved replies leave no shared row");
   const read = () => memoriesForThread(thread.id);
   const reads = () => fake.requests.filter((r) => r === "GET memories").length;
 
@@ -154,7 +154,7 @@ test("project memory cache, Realtime changes and scoped writes", async (t) => {
   await assert.rejects(api.viewMemories({ ...scope, userId: "peer" }), /team/);
   await assert.rejects(api.viewMemories({ ...scope, projectId: "c" }), /GitHub/);
   thread.role = "background";
-  await assert.rejects(automaticMemories("chat"), /main task/);
+  await assert.rejects(automaticMemories("chat"), /main chat/);
   delete thread.role;
 
   // Always on: the preference the server checks is set as the first automatic memory's due, once.

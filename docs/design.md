@@ -1563,6 +1563,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   New team's back, as on Escape (Settings staying open) or a click away; a click away with a name typed leaves it as it
   is. Void's servers out of reach (no teams read): a line, `.empty`, Teams
   aren’t available right now.
+- **Shared transcripts** contain user messages, attachment names, visible replies, questions, and Spec updates.
+  The host keeps tool inputs and results, hidden Spec text, reasoning, app instructions, and forked context local.
+  Chat mode belongs to the chat record so an incoming first message keeps its exact sender and text.
+  Live replies and saved history use the same filter. On reconnect, Void rereads the board and the open chat.
+  A missed write confirmation triggers a fresh read of the affected task before retrying.
 - **A teammate’s session** opens from the board or sidebar with the project and title above Main agent and the
   numbered agent tabs. There’s no ×, + or side column. The spec and chat history are read-only. If the session
   has a computer on record, the input box sends text to the selected chat (up to 16,000 characters, no attachments
@@ -1583,9 +1588,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   of the agent’s history. Leaving the chat keeps the request pending. Setting Teammate messages to Accept skips review for new messages.
 - **The team's work, to an agent**: signed in to a team, a chat's agent reads its shared tasks' chats with the user's own
   (`main/teamChats.ts`, `agent/history.ts`): the chats, by who, team, project, branch, status, kind, title, or since and
-  until when (`list_chats`), what was said and run in them (`search_chats`), and a chat's messages with its tool calls,
-  paged (`read_chat`); of the team the task is shared with, unless it asks for every team the user's in; never the chat
-  itself, nor a team the user isn't in. Each session's `board` field is its board group, one of In progress, Done,
+  until when (`list_chats`), visible messages (`search_chats`), and paged history (`read_chat`).
+  Tool details are available only for local chats. The default scope is the current team. An explicit request
+  can include every team the user belongs to. The current chat is always excluded. Each session's `board` field is its board group, one of In progress, Done,
   Canceled or Repeats, as determined by `boardGroupOf` in `shared/kanban.ts`. A removed project's chats are
   included only when archived chats are requested, with "removed" after the project name. These tools run without
   prompting. Their activity lines use `MessagesSquare` (Read the team's chats, Searched your chats, Read a chat).

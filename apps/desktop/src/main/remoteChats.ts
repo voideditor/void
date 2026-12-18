@@ -1,17 +1,33 @@
 import type { UIMessage } from "ai";
+import { fromApp, userCall } from "../shared/spec";
 import type { Message, OutgoingMessage, RemoteChat } from "../shared/types";
 import { ok, type Cloud } from "./account";
 import { sharedChatHistory } from "./agent/plainChatHistory";
 import type { Session } from "./cloudSync";
+import { trimmed } from "./sharedTranscript";
 
-/** Anyone in the team could have written it: only parts that look like parts, their words words. */
+/** Legacy mode detection needs the old tags. Only fresh display parts reach the renderer. */
 const isPart = (p: unknown): p is UIMessage["parts"][number] =>
   typeof p === "object" && p !== null && "type" in p && typeof p.type === "string" && (p.type !== "text" || ("text" in p && typeof p.text === "string"));
+
+function visibleHistory(chat: Pick<RemoteChat, "kind"> & { mode: RemoteChat["mode"] | null }, raw: Message[]) {
+  const { mode, messages } = chat.mode === "chat" || chat.mode === "spec"
+    ? { mode: chat.kind === "manager" ? chat.mode : "chat" as const, messages: raw }
+    : sharedChatHistory(chat.kind, raw);
+  const visible = messages.flatMap((m) => {
+    if (m.app || (m.role === "user" && !m.sender && fromApp(userCall(m.text)))) return [];
+    const parts = trimmed(m.parts, m.role, mode);
+    if (!parts.length) return [];
+    const text = parts.map((p) => p.text).join("");
+    return [{ ...m, text, parts, ...(parts[0]?.voidFinished && { finished: true as const }) }];
+  });
+  return { mode: mode ?? "chat", messages: visible };
+}
 
 export async function chatsOf(session: Session | null, taskId: string, names: Map<string, string>): Promise<RemoteChat[]> {
   if (!session) return [];
   const { client } = session;
-  const chats = ok(await client.from("task_chats").select("id, kind, ordinal, title, conversation_id").eq("task_id", taskId).order("ordinal"));
+  const chats = ok(await client.from("task_chats").select("id, kind, ordinal, title, conversation_id, mode").eq("task_id", taskId).order("ordinal"));
   if (chats.length === 0) return [];
   const [rows, outgoing] = await Promise.all([
     transcript(client, chats.map((c) => c.id)),
@@ -30,7 +46,7 @@ export async function chatsOf(session: Session | null, taskId: string, names: Ma
   };
   return chats.map(({ conversation_id, ...chat }) => ({
     ...chat,
-    ...sharedChatHistory(chat.kind, rows.filter((r) => r.chat_id === chat.id).map(messageOf)),
+    ...visibleHistory(chat, rows.filter((r) => r.chat_id === chat.id && (r.role === "user" || r.role === "assistant")).map(messageOf)),
     outbox: outbox.filter((r) => r.chat_id === chat.id && r.conversation_id === (conversation_id ?? chat.id)),
   }));
 }

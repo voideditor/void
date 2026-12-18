@@ -64,7 +64,7 @@ export type Database = {
       // removed_at: taken off its team's list (none before supabase/migrations' team_projects).
       projects: Columns<{ id: string; org_id: string; repo: string; name: string; removed_at?: string | null; git_project_settings: Partial<GitPermissions> }>;
       tasks: Pointing<TaskRow, "tasks_project", ["project_id", "org_id"], "projects", ["id", "org_id"]>;
-      task_chats: Pointing<{ id: string; task_id: string; conversation_id: string | null; kind: "manager" | "agent"; ordinal: number; title: string; branch: string | null }, "task_chats_task_id_fkey", ["task_id"], "tasks", ["id"]>;
+      task_chats: Pointing<{ id: string; task_id: string; conversation_id: string | null; kind: "manager" | "agent"; mode: "chat" | "spec" | null; ordinal: number; title: string; branch: string | null }, "task_chats_task_id_fkey", ["task_id"], "tasks", ["id"]>;
       messages: Pointing<{ id: string; chat_id: string; seq: number; role: string; parts: unknown; done: boolean; created_at: string; sender_id: string | null; inbox_id: string | null; is_app: boolean }, "messages_chat_id_fkey", ["chat_id"], "task_chats", ["id"]>;
       pr_bots: Columns<{ id: string; project_id: string; org_id: string; name: string; color: BotColor; system_prompt: string; enabled: boolean; created_at: string }>;
     };
@@ -78,6 +78,7 @@ export type Database = {
       org_members_of: Rpc<{ org: string }, Member[]>;
       create_team: Rpc<{ name: string }, string>;
       team_sync_limit: Rpc<{ org: string }, number>;
+      replace_shared_turn: Rpc<{ target_chat: string; replacement: object; displaced: string[] }, undefined>;
       reserve_team_messages: Rpc<{ org: string; message_ids: string[] }, { accepted: number; seats: number }[]>;
       invite_link: Rpc<{ org: string }, string>;
       reset_invite: Rpc<{ org: string }, string>;

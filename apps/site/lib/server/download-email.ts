@@ -1,27 +1,8 @@
 import { createHmac } from "node:crypto";
 import { isIP } from "node:net";
-import { siteUrl } from "../site-url";
+import { downloadEmail } from "./email-templates";
+import { address, emailSettings, sendEmail } from "./resend";
 import { SUPABASE_URL } from "../supabase";
-
-function address(value: unknown) {
-  if (typeof value !== "string" || /[\r\n]/.test(value)) return null;
-  const email = value.trim();
-  if (email.length > 254) return null;
-  const [local, domain, ...extra] = email.split("@");
-  if (extra.length || !domain || local.length > 64 || !/^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*$/i.test(local)) return null;
-  const parts = domain.split(".");
-  if (parts.length < 2 || !parts.every(part => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(part))) return null;
-  return email;
-}
-
-function settings() {
-  const key = process.env.RESEND_API_KEY?.trim();
-  const sender = address(process.env.RESEND_FROM_EMAIL);
-  const service = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  return key && sender && service ? { key, sender, service } : null;
-}
-
-export const downloadEmailEnabled = () => settings() !== null;
 
 // Bind quotas to an opaque address or network without storing either in Postgres.
 // Vercel sets this header. Other hosts share a single bucket until a trusted proxy is configured.
@@ -79,9 +60,9 @@ export async function sendDownloadEmail(request: Request) {
   const email = await recipient(request);
   if (email instanceof Response) return email;
   if (!email) return reply(400);
-  const config = settings();
+  const config = emailSettings();
   if (!config) return reply(503);
-  const { key, service, sender } = config;
+  const { service } = config;
 
   try {
     const recipientId = limitKey(service, "recipient", email.toLowerCase());
@@ -101,30 +82,8 @@ export async function sendDownloadEmail(request: Request) {
     }
 
     // Never include the requesting page's URL. It might hold an invitation or billing credential.
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${key}`,
-        "Content-Type": "application/json",
-        "Idempotency-Key": `void-download/${recipientId}/${Math.floor(Date.now() / 300_000)}`,
-      },
-      body: JSON.stringify({
-        from: `Void <${sender}>`,
-        to: [email],
-        subject: "Your Void download link",
-        text: `Open ${siteUrl}/ on your computer and choose Download to install Void for macOS, Windows, or Linux.\n\nIf you didn’t request this link, you can ignore this email.`,
-        html: `<div style="max-width:460px;margin:32px auto;font:16px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif">
-          <h1 style="font-size:26px">Download Void</h1>
-          <p>Open this link on your computer and choose Download to install Void for macOS, Windows, or Linux.</p>
-          <p style="margin:28px 0"><a href="${siteUrl}/" style="display:inline-block;padding:11px 22px;background:#111;color:white;border-radius:8px;text-decoration:none">Open Void’s website</a></p>
-          <p style="color:#737373;font-size:13px">If you didn’t request this link, you can ignore this email.</p>
-        </div>`,
-      }),
-      signal: AbortSignal.timeout(8000),
-      redirect: "error",
-    });
-    if (!response.ok || !(await response.json())?.id) return reply(503);
-    return reply(200);
+    const id = `void-download/${recipientId}/${Math.floor(Date.now() / 300_000)}`;
+    return reply(await sendEmail(config, email, id, downloadEmail()) ? 200 : 503);
   } catch {
     // Do not log email addresses, the request, or provider error bodies.
     return reply(503);

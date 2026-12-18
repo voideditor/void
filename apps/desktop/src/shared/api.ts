@@ -99,7 +99,7 @@ export interface Api {
   getTeammateMessages: () => Promise<TeammateMessages>;
   setTeammateMessages: (value: TeammateMessages) => Promise<TeammateMessages>;
   /** Follows the shared task shown (null: none), its changes sent as "cloud:task-changed". */
-  watchRemoteTask: (taskId: string | null) => Promise<void>;
+  watchRemoteTask: (taskId: string | null, chatIds: string[]) => Promise<void>;
   viewMemories: (scope: MemoryScope) => Promise<void>;
   /** The project's PR reviewers, the team's: none outside a GitHub repository, or signed out. */
   bots: (projectId: string) => Promise<PrBot[]>;

@@ -231,6 +231,18 @@ function reportedAgent(text: string): string | null {
 const RESUMED = "Go on with this, from where you stopped:\n\n";
 const textOf = (m: UIMessage) => m.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
 
+/** Remote Specs carry only display text and item state. They never need to replay a tool call. */
+function sharedUpdate(part: Fields, key: string, byId: Map<number, Item>, answering: Item | null) {
+  const item = typeof part.voidItem === "number" ? byId.get(part.voidItem) : answering;
+  if (!item || item.state === "revoked" || typeof part.text !== "string") return;
+  switch (part.voidDisplay) {
+    case "working": item.state = "in_progress"; break;
+    case "done": item.state = "done"; break;
+    case "note": item.followups.push({ kind: "note", key, text: part.text }); break;
+    case "question": item.awaiting.push({ kind: "ask", key, what: part.text }); break;
+  }
+}
+
 /** The spec's items, from the chat: each first "[text n] …", and what the user's calls and the agent's tools did with it since. */
 export function specOf(log: UIMessage[], replying: boolean): Item[] {
   const items: Item[] = [];
@@ -291,8 +303,12 @@ export function specOf(log: UIMessage[], replying: boolean): Item[] {
     for (const item of items) if (agent !== null && item.agent === agent) item.agent = null;
   };
 
+  const endTurn = () => {
+    for (const item of items) if (open(item) && item.agent === null) item.state = "done";
+  };
   const agentDid = (m: UIMessage) => {
-    for (const part of m.parts) {
+    for (const [index, part] of m.parts.entries()) {
+      if ("voidDisplay" in part) sharedUpdate(fieldsOf(part), m.id + "-" + index, byId, answering);
       if (!isTool(part) || part.state === "input-streaming") continue;
       const input = fieldsOf(part.input);
       handOff(part, input, byId);
@@ -305,7 +321,7 @@ export function specOf(log: UIMessage[], replying: boolean): Item[] {
     unread = [];
     // Its turn ended as its agent ended it: every message left open is done with (each turn ends with each done, waiting on
     // the user, or handed off), but one with an agent still.
-    if (fieldsOf(m.metadata).finished === true) for (const item of items) if (open(item) && item.agent === null) item.state = "done";
+    if (fieldsOf(m.metadata).finished === true) endTurn();
   };
 
   for (const m of log) (m.role === "user" ? userSaid : agentDid)(m);

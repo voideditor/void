@@ -71,7 +71,9 @@ let m = 0;
 const message = (c, role, parts, hours, sender_id = null) => ({ id: `m-${++m}`, chat_id: c.id, seq: 0, role, parts, sender_id, is_app: role === "app", done: true, created_at: ago(hours) });
 const MESSAGES = [
   message(CHATS.dark, "user", [{ type: "text", voidMode: "spec", text: "Add a dark mode toggle to Settings, saved per user" }], 24, SAM),
-  message(CHATS.dark, "assistant", text("I'll put a toggle in Settings and a theme provider behind it."), 23),
+  message(CHATS.dark, "assistant", [
+    { type: "tool-tell_user", state: "output-available", toolCallId: "local", input: { text: "I'll put a toggle in Settings and a theme provider behind it." }, output: "private result" },
+  ], 23),
   message(CHATS.darkAgent, "user", text("Wire the toggle to a ThemeProvider"), 3, PRIYA),
   message(CHATS.darkAgent, "assistant", [...text("Added the ThemeProvider."), { type: "tool-edit_file", toolCallId: "c1", state: "output-available", input: { path: "src/theme.tsx" }, output: "ok" }], 2),
   message(CHATS.darkAgent, "app", text("[text 2] Run the scheduled review"), 1),
@@ -227,6 +229,7 @@ const threads = () =>
   await checkNoSpecMenu(page, agentTab);
   await pickSpecView(page, "View hidden chat");
   await shared.locator(".reply", { hasText: "theme provider behind it" }).waitFor();
+  check(!(await shared.innerText()).includes("private result"), "the teammate sees the update without the tool result");
   check(!(await specItem.isVisible()) && (await shared.locator(".thread-composer").count()) === 0, "the shared Main agent transcript has no composer or switch");
   await pickSpecView(page, "Back to spec view");
   await specItem.waitFor();
@@ -300,7 +303,7 @@ const threads = () =>
   got = await call("search_chats", { query: "ThemeProvider" });
   check(same(hitTitles(got.output), ["Theme switch"]) && got.output.hits[0].task === "Add dark mode", "an agent's chat searched too", got.output ?? got.error);
   got = await call("search_chats", { query: "theme.tsx" });
-  check(same(hitTitles(got.output), ["Theme switch"]), "and what its tool calls were given", got.output ?? got.error);
+  check(same(hitTitles(got.output), []), "a query matching only legacy tool input returns no hit", got.output ?? got.error);
   got = await call("search_chats", { query: "dark mode", teams: "all" });
   check(same(hitTitles(got.output), ["Billing page", "Add dark mode"]), "every team the user's in, when asked (newest first)", got.output ?? got.error);
   got = await call("search_chats", { query: "dark mode", who: "me" });
@@ -310,7 +313,7 @@ const threads = () =>
   got = await call("search_chats", { query: "dark mode", kind: ["agent"] });
   check(got.output?.count === 0, "by kind: no agent's chat says it", got.output ?? got.error);
 
-  // ---- read_chat: a teammate's chat, every message, its tool calls with what came of them; paged; through a hit
+  // ---- read_chat: a teammate's chat, visible messages alone; paged; through a hit
   got = await call("read_chat", { id: CHATS.dark.id });
   check(
     got.output?.transcript === "Sam Rivera: Add a dark mode toggle to Settings, saved per user\n\nAssistant: I'll put a toggle in Settings and a theme provider behind it." && got.output.by === "Sam Rivera" && got.output.on === "another computer" && got.output.team === "Acme",
@@ -319,8 +322,8 @@ const threads = () =>
   );
   check(got.line === "Read a chat", "its line in the chat", got.line);
   got = await call("read_chat", { id: CHATS.darkAgent.id });
-  check(got.output?.by === "Sam Rivera" && got.output.transcript.includes("Priya Shah: Wire the toggle") && got.output.transcript.includes("Void: [text 2] Run the scheduled review"), "the task creator, teammate and app each keep their own attribution", got.output ?? got.error);
-  check(got.output?.transcript.includes('Assistant: Added the ThemeProvider.\n[edit_file {"path":"src/theme.tsx"}] → ok') && got.output.task === "Add dark mode", "an agent's chat: its tool calls, a line each, with what came of them", got.output ?? got.error);
+  check(got.output?.by === "Sam Rivera" && got.output.transcript.includes("Priya Shah: Wire the toggle") && !got.output.transcript.includes("scheduled review"), "teammate attribution survives while app instructions stay local", got.output ?? got.error);
+  check(got.output?.transcript.includes("Assistant: Added the ThemeProvider.") && !/edit_file|src\/theme|→ ok/.test(got.output.transcript) && got.output.task === "Add dark mode", "an agent's visible answer without the legacy tool call or result", got.output ?? got.error);
   got = await call("read_chat", { id: CHATS.dark.id, limit: 1 });
   const newest = got.output;
   got = await call("read_chat", { id: CHATS.dark.id, before: newest?.earlier });

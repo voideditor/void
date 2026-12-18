@@ -48,7 +48,7 @@ function setup(cloud, who) {
   const common = { projectId: "demo", teamId: team, deviceId: device, creator, worktreePath: null, worktreeLabel: "", updatedAt: at + 5, readAt: at + 6 };
   const messages = (title) => [
     { id: uuid(), role: "user", text: "[text 1] " + title, sender: creator, createdAt: at + 3 },
-    { id: uuid(), role: "assistant", text: "Ready", createdAt: at + 4 },
+    { id: uuid(), role: "assistant", text: "Ready", finished: true, createdAt: at + 4 },
   ];
   write("threads/" + task, { ...common, id: task, mode: "spec", visibility: "shared", title: "Review checkout", createdAt: at, messages: messages("Review checkout") });
   write("threads/" + agent, { ...common, id: agent, taskId: task, mode: "legacy", title: "Review totals", createdAt: at + 1, messages: messages("Review totals") });
@@ -126,6 +126,8 @@ async function exercise(cloud) {
   await until(() => db.messages.length === 4 && realtime.joined(owner, "chat_inbox", "device_id=eq." + binding.id), "host subscription and upload");
   assert.equal(db.tasks[0].device_id, binding.id);
   assert.equal(db.messages.find((r) => r.role === "user").sender_id, owner);
+  assert.deepEqual(db.messages.find((m) => m.chat_id === task && m.role === "assistant").parts, [{ type: "text", text: "", voidFinished: true }]);
+  assert.deepEqual(db.messages.find((m) => m.chat_id === agent && m.role === "assistant").parts, [{ type: "text", text: "Ready" }]);
   const viewer = await launch(cloud, sender);
   const row = (page, name) => page.locator(".sidebar .row-main", { hasText: name }).first();
   await row(viewer, "Demo").click();

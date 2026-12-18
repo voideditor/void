@@ -9,16 +9,17 @@ The website calls `POST /api/download-email` with a single `email` field. The se
 ### Enable automatic delivery
 
 1. Apply the [quota migration](../supabase/migrations/20261218080002_download_email_limits.sql) to the site's Supabase database after the database guardrails and Data API concurrency migrations. Verify it with [the quota tests](../supabase/tests/download_email_limits.sql) in a disposable database.
-2. Use a [verified Resend domain](https://resend.com/domains) and create a [sending-only API key](https://resend.com/api-keys) scoped to that domain. A suggested sender is `downloads@void-dispatch.com`.
+2. Use a [verified Resend domain](https://resend.com/domains) and create a [sending-only API key](https://resend.com/api-keys) scoped to that domain. The website uses `notifications@void-dispatch.com`.
 3. In the [site's Vercel environment](https://vercel.com/glass-devtools/void-dispatch/settings/environment-variables), set the following values before building and deploying. Use separate test credentials and a separate database for previews.
 
 | Name | Value |
 | --- | --- |
+| `CRON_SECRET` | Random secret shared with Vercel Cron for scheduled team notices and billing reconciliation |
 | `RESEND_API_KEY` | Server-side sending key, stored as a secret |
 | `RESEND_FROM_EMAIL` | Bare sender address on the verified domain |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-side key for the same project as `NEXT_PUBLIC_SUPABASE_URL`, stored as a secret |
 
-4. Rebuild the website. With any setting missing, the mobile dialog offers a prefilled draft in the user's email app and a copyable link. With all three present, it offers the inline email form. Keep API keys out of client bundles and logs.
+4. Redeploy the website. The mobile dialog always offers an email field and **Copy link**. The API checks the settings on each request. If settings are missing or delivery cannot be confirmed, visitors can choose **Try again** or **Copy link**. Void never opens a mail app. Keep API keys out of client bundles and logs.
 5. Run `pnpm --filter @void/site test:downloads` for offline tests. Check a wide tablet and a narrow desktop. In a configured test deployment, use a controlled test inbox and verify the sender, the link, and the installer on the receiving computer.
 
 ### Abuse controls
@@ -41,4 +42,20 @@ Reservations count attempts, including provider errors. If Postgres cannot autho
 - Under [Subscriptions and emails](https://dashboard.stripe.com/settings/billing/automatic), review failed card and bank debit notices, expiring cards, and the Stripe-hosted confirmation link for payments requiring customer action. Upcoming renewal reminders are a separate choice.
 - Keep [billing webhooks](team-billing.md) active. Email delivery never controls team access.
 
-Void currently handles its card-free trial in Supabase. Stripe cannot see that trial. A future Void reminder could notify the owner once about a day before sync will pause, only for an unpaid team that has used its ten free messages and still has multiple active senders. Recheck the team's eligibility before sending. Explain that there is no automatic charge. Use the public billing page without a token. This reminder is not part of the download form.
+## Team notifications
+
+The site sends two notices to one confirmed team owner through Resend. No email is sent to other team members. Edit [the website templates](../apps/site/lib/server/email-templates.ts) for all three messages sent directly by the site. Edit [the account templates](account-email.md) separately.
+
+| Subject | Trigger |
+| --- | --- |
+| Your Void download link | A visitor submits the mobile email form |
+| Your Void Team trial ends soon | Between 24 hours and one hour before the end of the free week, once the team has used ten messages |
+| Message sync is paused for your Void team | At the end of the free week or on the tenth message, whichever comes later |
+
+Apply [team_emails.sql](../supabase/migrations/20261218193014_team_emails.sql) after the team trial and existing server permissions migrations. Run [the database tests](../supabase/tests/team_emails.sql) in an isolated database. The migration skips historical pauses. It creates a private queue with at most one record per team and notice type. It stores no address or message content.
+
+The [Vercel cron job](../apps/site/vercel.json) calls [the worker](../apps/site/app/api/billing/team-emails/route.ts) every five minutes. Keep `CRON_SECRET` in production on Vercel. It also authenticates billing reconciliation. The worker does not require Stripe keys. It checks the team immediately before sending and skips active checkouts, subscriptions, previously upgraded teams, unverified or disabled owners and teams without two current members who have sent messages. Notifications use the public billing page, without a login credential. A team owner with multiple teams can select the named team there.
+
+Only the service role can claim a notice. Each claim expires in five minutes. The worker uses the same event ID as the [Resend idempotency key](https://resend.com/docs/dashboard/emails/idempotency-keys) on every attempt. Failures retry with increasing delays starting at 15 minutes. Retries stop after six attempts, 23 hours from the notice time, or a change of recipient or team details. A provider outage stops the current run. If a run fails, check its Vercel status and Resend delivery logs before retrying. Emails never grant access, charge a card or change sync.
+
+Run `pnpm --filter @void/site test:emails` to test the worker, templates, account setup and download form with simulated providers. After environment variables are present, deploy the site, confirm that Vercel Cron is active and use an authorized test inbox to verify delivery.

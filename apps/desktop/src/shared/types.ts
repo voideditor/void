@@ -132,6 +132,8 @@ export interface Project {
 export interface Message {
   id: string;
   role: "user" | "assistant";
+  /** A fork's local context. Its parent owns the shared transcript and the original send. */
+  inheritedFromFork?: true;
   /** The person who sent this message, captured at send time. Absent when signed out, automated or unknown. */
   sender?: { id: string; name: string };
   /** A teammate's message, delivered by this inbox entry. Its text and sender stay together. */

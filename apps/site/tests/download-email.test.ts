@@ -62,7 +62,16 @@ test("reserve pseudonymous quotas before sending a fixed desktop link, with the 
   const message = await calls[1].json();
   assert.deepEqual(message.to, [email]);
   assert.ok(message.from.includes("downloads@example.test"));
-  assert.ok(message.html.includes(origin) && message.text.includes(origin));
+  const url = origin + "/";
+  assert.deepEqual(message.text.match(/https?:\/\/\S+/g), [url]);
+  assert.ok(message.text.split("\n").includes(url));
+  assert.match(message.html, /<h1\b[^>]*>Download Void<\/h1>/);
+  assert.ok(message.html.includes(`<a href="${url}" style="`));
+  const body = "Use this link to download Void for macOS, Windows, or Linux.";
+  assert.ok(message.text.includes(body));
+  assert.ok(message.html.includes(body));
+  assert.match(message.html, />Download Void<\/a>/);
+  assert.ok(message.text.includes("Download Void\n" + url));
   assert.doesNotMatch(JSON.stringify(message), /INJECTED/i);
 });
 

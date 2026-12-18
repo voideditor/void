@@ -12,7 +12,7 @@ type DownloadTarget = { href: string } | { email: () => void };
 const Download = createContext<DownloadTarget>({ href: LATEST });
 
 /** All download actions share one platform check and one email dialog. */
-export function DownloadFiles({ files, emailEnabled, children }: { files: Files; emailEnabled: boolean; children: ReactNode }) {
+export function DownloadFiles({ files, children }: { files: Files; children: ReactNode }) {
   const [target, setTarget] = useState<DownloadTarget>({ href: LATEST });
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -33,7 +33,7 @@ export function DownloadFiles({ files, emailEnabled, children }: { files: Files;
   return (
     <Download.Provider value={target}>
       {children}
-      {open && <DownloadEmail enabled={emailEnabled} onClose={() => setOpen(false)} />}
+      {open && <DownloadEmail onClose={() => setOpen(false)} />}
     </Download.Provider>
   );
 }

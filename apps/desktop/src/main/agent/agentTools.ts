@@ -38,13 +38,14 @@ function forkMessages(messages: Message[]): Message[] {
   return messages.map(({ edit: _, checkpoint: _checkpoint, ...original }) => {
     const message = structuredClone(original);
     message.id = idOf(message.id);
+    message.inheritedFromFork = true;
     for (const part of message.parts ?? []) if (part.type === "steering-message") part.id = idOf(part.id);
     return message;
   });
 }
 
 /** Agents work in Chat. A fork keeps its parent's history, including tool calls, without numbering the agent's messages. */
-function firstMessages(parent: Thread, prompt: string, fork: boolean | undefined, now: number): Message[] {
+export function firstMessages(parent: Thread, prompt: string, fork: boolean | undefined, now: number): Message[] {
   const copied = fork ? forkMessages(parent.messages) : [];
   const history = parent.mode === "spec" ? plainChatHistory(copied) : copied;
   return [...history, appMessage(prompt, [], now, { mode: "chat", messages: history })];
@@ -154,19 +155,14 @@ export function parentTools(ctx: ToolContext, store: Store) {
   return {
     message_agent: tool({
       description:
-        "Message one of your agents or background agents: to steer it, answer what it asked you, ask more of it, or have it try again. If it's working, it takes it in at its next tool call; if not, it starts its turn, even if it was stopped. Its report comes to you once that turn ends.",
+        "Message one of your agents or background agents: to steer it, answer what it asked you, ask more of it, or have it try again. If it's working, it takes it in at its next tool call or starts a follow-up turn. Otherwise it starts a turn, even if it was stopped. Its report comes to you once that turn ends.",
       inputSchema: z.object({ agent: AGENT, message: z.string(), ...(ctx.spec && { items: ITEMS }) }),
       execute: async ({ agent, message }) => {
         const me = await store.need(ctx.threadId);
         const child = await findChild(store, me, agent);
         const busy = isBusy(child.id);
-        await store.update(child.id, (t) => {
-          t.owed = true;
-          t.parentId ??= me.id;
-          delete t.recap;
-        });
-        await deliver(child.id, message, true);
-        return { sent: true, id: child.id, ...(busy && { note: "It's working: it takes this in at its next tool call." }) };
+        await deliver(child.id, message, me.id);
+        return { sent: true, id: child.id, ...(busy && { note: "It will take this in at its next tool call or start a follow-up turn." }) };
       },
     }),
     stop_agent: tool({
@@ -229,7 +225,7 @@ export function childTools(ctx: ToolContext, store: Store) {
         const me = await store.need(ctx.threadId);
         const parent = await parentOf(store, me);
         if (!parent) throw new Error("This chat has no parent to message.");
-        await deliver(parent.id, saysText(me, message), false);
+        await deliver(parent.id, saysText(me, message));
         return { sent: true };
       },
     }),

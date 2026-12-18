@@ -176,8 +176,37 @@ body > main {
 
 /* ---- Shared footer (site-footer.tsx) */
 .site-footer {
+  position: relative;
+  isolation: isolate;
   margin-top: clamp(72px, 9vw, 128px);
-  border-top: 1px solid var(--line);
+}
+
+/* The same stars as the homepage, brightest along the bottom edge. */
+.site-footer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url(/side-stars.svg) center bottom;
+  mask-image: linear-gradient(transparent, rgb(0 0 0 / 0.22) 48%, rgb(0 0 0 / 0.8));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .site-footer::before {
+      animation: footer-stars linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
+  }
+}
+
+@keyframes footer-stars {
+  from {
+    opacity: 0;
+    background-position: center bottom -24px;
+  }
 }
 
 .site-footer .site-column {
@@ -189,32 +218,21 @@ body > main {
   align-items: center;
   justify-content: space-between;
   gap: 32px;
-  padding: 48px 0;
+  padding: 48px 0 32px;
 }
 
 /* The visible cube spans the middle 70px of its 100px button. */
-.site-footer-brand {
-  display: flex;
-  align-items: center;
-}
-
 .site-footer .mark {
   margin-left: -15px;
 }
 
-.site-footer-name {
-  color: var(--text);
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  text-decoration: none;
-}
-
 .site-footer-legal {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 20px;
+  margin: 0;
+  padding-bottom: 16px;
+  color: var(--faint);
+  font-size: 10px;
+  line-height: 14px;
+  text-align: right;
 }
 
 .site-footer-nav {
@@ -273,7 +291,7 @@ body > main {
   }
 }
 
-/* On phones the footer brand sits above the two link columns. */
+/* On phones the cube sits above the two link columns. */
 @media (max-width: 600px) {
   .site-header .button.primary {
     display: none;
@@ -282,11 +300,19 @@ body > main {
   .site-footer-main {
     flex-direction: column;
     gap: 24px;
-    padding: 32px 0 40px;
+    padding: 32px 0;
+  }
+
+  .site-footer .mark {
+    margin-left: 0;
   }
 
   .site-footer-nav {
     gap: 80px;
+  }
+
+  .site-footer-legal {
+    text-align: center;
   }
 }
 
@@ -572,8 +598,7 @@ h1 {
   width: min(1040px, 100%);
 }
 
-/* At the foot of the page, over the footer: the hero's words again, and Download and View on GitHub side by side (one under
-   the other on a phone), as the enterprise page's buttons are. */
+/* The closing invitation and its Download and GitHub buttons stack on phones. */
 .closing {
   display: flex;
   flex-direction: column;

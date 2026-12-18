@@ -4,19 +4,12 @@ import Link from "next/link";
 import CommunityLink from "./community-link";
 import Stardust from "./mark";
 
-/** The cube plays its animation independently of the home link beside it. */
 export default function SiteFooter() {
   return (
     <footer className="site-footer">
       <div className="site-column">
         <div className="site-footer-main">
-          <div className="site-footer-brand">
-            <Stardust />
-            <div>
-              <Link className="site-footer-name" href="/">Void</Link>
-              <p className="site-footer-legal">© Glass Devtools, Inc.</p>
-            </div>
-          </div>
+          <Stardust />
           <nav className="site-footer-nav" aria-label="Footer">
             <div>
               <h2>Product</h2>
@@ -56,6 +49,7 @@ export default function SiteFooter() {
             </div>
           </nav>
         </div>
+        <p className="site-footer-legal">© Glass Devtools, Inc.</p>
       </div>
     </footer>
   );

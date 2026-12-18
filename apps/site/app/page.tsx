@@ -65,7 +65,7 @@ export default async function Home() {
         </section>
         <TeamFeatures />
         <section className="closing">
-          <h2>Start coding with swarms.</h2>
+          <h2>Get started with Void</h2>
           <div className="closing-actions">
             <DownloadButton className="button primary" />
             <GitHubButton label="GitHub" stars={null} />

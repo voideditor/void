@@ -12,6 +12,7 @@ import "./worktree-race.css";
 
 export const metadata: Metadata = {
   title: "Void",
+  icons: { icon: { url: "/brand/favicon.png", type: "image/png", sizes: "1200x1200" } },
   description: "Void is an experimental AI coding tool.",
 };
 

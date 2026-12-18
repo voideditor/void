@@ -1,26 +1,3 @@
-.visual {
-  container-type: inline-size;
-}
-
-.pane {
-  --pane-line: #2b2926;
-  --pane-text: #efede9;
-  --pane-muted: #a19b93;
-  width: min(400px, calc(100% - 32px));
-  margin-block: clamp(24px, 7cqw, 36px);
-  overflow: hidden;
-  border: 1px solid var(--pane-line);
-  border-radius: 10px;
-  background: #191817;
-  color: var(--pane-text);
-  box-shadow: 0 18px 44px rgb(0 0 0 / 0.4);
-  font-size: 14px;
-  line-height: 21px;
-}
-
-.header,
-.header > span,
-.composer,
 .bubble,
 .actions,
 .request {
@@ -29,22 +6,12 @@
   gap: 8px;
 }
 
-.header {
-  height: 42px;
-  padding-inline: 16px;
-  border-bottom: 1px solid var(--pane-line);
-  font-size: 13px;
-}
-
-.header > span {
-  margin-left: auto;
-  color: var(--pane-muted);
-}
-
 .chat {
   display: grid;
+  flex: 1;
+  align-content: space-between;
   gap: 16px;
-  padding: clamp(12px, 4cqw, 24px);
+  padding: var(--pad);
   text-wrap: balance;
 }
 
@@ -63,7 +30,7 @@
   transition: opacity 300ms ease, translate 350ms ease-out;
 }
 
-.visual[data-phase="idle"] .incoming {
+[data-phase="idle"] .incoming {
   opacity: 0;
   translate: 0 10px;
   transition: none;
@@ -93,7 +60,7 @@
 }
 
 .incoming[data-accepted] .actions,
-.visual:not([data-phase="reply"]) .reply {
+[data-phase]:not([data-phase="reply"]) .reply {
   opacity: 0;
 }
 
@@ -127,7 +94,7 @@
   transition: scale 110ms ease, background 110ms ease;
 }
 
-.visual[data-phase="click"] .accept {
+[data-phase="click"] .accept {
   scale: 0.94;
   background: #c7c4c0;
 }
@@ -141,10 +108,6 @@
 .composer {
   justify-content: space-between;
   margin-top: 14px;
-  padding: 10px 12px;
-  border: 1px solid #363330;
-  border-radius: 12px;
-  background: #211f1d;
   color: var(--pane-muted);
 }
 
@@ -157,11 +120,6 @@
 }
 
 @container (max-width: 390px) {
-  .pane {
-    font-size: 13px;
-    line-height: 20px;
-  }
-
   .actions,
   .request {
     gap: 5px;
@@ -180,7 +138,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .visual,
   .incoming,
   .incoming .bubble,
   .actions,

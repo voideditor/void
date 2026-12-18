@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { LuArrowUp, LuCopy, LuMessageSquare } from "react-icons/lu";
+import { useIllustration } from "./alive";
 import { Avatar, ME, MORGAN, Pointer, movePointer, pressPointer } from "./app-window";
 import card from "./team-card.module.css";
 import styles from "./message-illustration.module.css";
@@ -14,41 +15,12 @@ const steps = [
   [3380, "accepted"],
   [4150, "reply"],
 ] as const;
-type Phase = "idle" | (typeof steps)[number][1];
 
 /** Play once on entering the viewport. Without motion or scripts the request stays open for review. */
 export default function MessageIllustration() {
   const ref = useRef<HTMLDivElement>(null);
   const pointer = useRef<HTMLSpanElement>(null);
-  const [phase, setPhase] = useState<Phase>("request");
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-    let timers: number[] = [];
-    const clear = () => timers.forEach((timer) => window.clearTimeout(timer));
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry || reduced.matches) return;
-      clear();
-      setPhase("idle");
-      if (entry.intersectionRatio >= 0.4) {
-        timers = steps.map(([ms, next]) => window.setTimeout(() => setPhase(next), ms));
-      }
-    }, { threshold: 0.4 });
-    const watch = () => {
-      clear();
-      observer.disconnect();
-      if (reduced.matches) setPhase("request");
-      else observer.observe(el);
-    };
-    watch();
-    reduced.addEventListener("change", watch);
-    return () => {
-      clear();
-      observer.disconnect();
-      reduced.removeEventListener("change", watch);
-    };
-  }, []);
+  const phase = useIllustration(ref, steps, "idle", "request");
 
   // The origin follows the button, including when the question wraps on a phone.
   useLayoutEffect(() => {
@@ -66,14 +38,14 @@ export default function MessageIllustration() {
   return (
     <div
       ref={ref}
-      className={`${card.card} ${styles.visual}`}
+      className={`${card.card} ${card.visual}`}
       data-phase={phase}
       data-alive={phase !== "idle" || undefined}
       role="img"
       aria-label={`After Alex’s agent fixes checkout for saved cards, Morgan asks, “${question}” Alex clicks Accept and the agent reports that guest checkout passed.`}
     >
-      <div className={styles.pane} aria-hidden="true">
-        <div className={styles.header}>
+      <div className={card.pane} aria-hidden="true">
+        <div className={card.header}>
           <LuMessageSquare /> Checkout
           <span><Avatar name={ME} /> {ME}</span>
         </div>
@@ -98,7 +70,7 @@ export default function MessageIllustration() {
             </div>
             <div className={styles.reply}>Guest checkout passed too. No account required.</div>
           </div>
-          <div className={styles.composer}>Reply <LuArrowUp /></div>
+          <div className={`${card.composer} ${styles.composer}`}>Reply <LuArrowUp /></div>
         </div>
       </div>
     </div>

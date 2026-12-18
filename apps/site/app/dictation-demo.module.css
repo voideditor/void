@@ -1,0 +1,145 @@
+.shortcut kbd {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid #413d39;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 12px;
+}
+
+.shortcut kbd + kbd {
+  margin-left: -4px;
+}
+
+.speech {
+  display: grid;
+  flex: 1;
+  place-content: center stretch;
+  gap: 24px;
+  min-height: 210px;
+  padding: 20px clamp(20px, 7cqw, 36px);
+}
+
+.wave,
+.meter,
+.status,
+.controls {
+  display: flex;
+  align-items: center;
+}
+
+.wave {
+  height: clamp(74px, 21cqw, 106px);
+  justify-content: space-between;
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+
+.wave i,
+.meter i {
+  width: clamp(2px, 0.58cqw, 3px);
+  border-radius: 4px;
+  background: currentColor;
+  opacity: 0.18;
+  transition: opacity 260ms ease;
+}
+
+.wave i[data-spoken] {
+  opacity: 0.95;
+}
+
+.status {
+  gap: 6px;
+  justify-content: center;
+  color: var(--pane-muted);
+  font-size: 13px;
+}
+
+.draft {
+  flex-direction: column;
+  align-items: stretch;
+  margin: 0 var(--pad) var(--pad);
+}
+
+/* Unspoken words reserve their own space, including line wraps on a phone. */
+.text {
+  position: relative;
+}
+
+.text span:not([data-shown], .placeholder) {
+  visibility: hidden;
+}
+
+.text [data-pending],
+.placeholder,
+.controls > svg:nth-last-child(2) {
+  color: var(--pane-muted);
+}
+
+.placeholder {
+  position: absolute;
+  inset: 0;
+}
+
+.controls {
+  justify-content: flex-end;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.controls > :nth-child(2) {
+  margin-inline: 6px 3px;
+}
+
+.meter {
+  width: 18px;
+  height: 20px;
+  justify-content: space-between;
+}
+
+.meter i {
+  width: 2px;
+  height: 15px;
+  opacity: 1;
+}
+
+.meter i:first-child,
+.meter i:last-child {
+  height: 8px;
+}
+
+.meter i:nth-child(3) {
+  height: 20px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-phase="listening"] .shortcut kbd {
+    animation: press 350ms ease;
+  }
+
+  [data-phase="listening"] .wave i,
+  .meter i {
+    animation: speak 580ms ease-in-out infinite alternate;
+  }
+
+  .wave i:nth-child(3n),
+  .meter i:nth-child(3) {
+    animation-delay: -320ms;
+  }
+
+  .wave i:nth-child(4n + 1) {
+    animation-delay: -520ms;
+  }
+}
+
+@keyframes press {
+  45% { transform: translateY(1px); background: var(--pane-text); color: #191817; }
+}
+
+@keyframes speak {
+  0% { transform: scaleY(0.42); }
+  35% { transform: scaleY(1); }
+  60% { transform: scaleY(0.64); }
+  100% { transform: scaleY(0.88); }
+}

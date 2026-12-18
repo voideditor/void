@@ -2,25 +2,20 @@
 
 import { useLayoutEffect, useRef } from "react";
 import { LuArrowUp, LuCopy, LuMessageSquare } from "react-icons/lu";
-import { useIllustration } from "./alive";
+import { useBeats } from "./alive";
 import { Avatar, ME, MORGAN, Pointer, movePointer, pressPointer } from "./app-window";
 import card from "./team-card.module.css";
 import styles from "./message-illustration.module.css";
 
 const question = "Can you test guest checkout too?";
-const steps = [
-  [650, "request"],
-  [1900, "point"],
-  [3080, "click"],
-  [3380, "accepted"],
-  [4150, "reply"],
-] as const;
+const BEATS = [250, 1400, 2580, 2880, 3650];
+const phases = ["idle", "request", "point", "click", "accepted", "reply"] as const;
 
-/** Play once on entering the viewport. Without motion or scripts the request stays open for review. */
 export default function MessageIllustration() {
   const ref = useRef<HTMLDivElement>(null);
   const pointer = useRef<HTMLSpanElement>(null);
-  const phase = useIllustration(ref, steps, "idle", "request");
+  const { alive, beat } = useBeats(ref, BEATS);
+  const phase = phases[beat];
 
   // The origin follows the button, including when the question wraps on a phone.
   useLayoutEffect(() => {
@@ -40,7 +35,7 @@ export default function MessageIllustration() {
       ref={ref}
       className={`${card.card} ${card.visual}`}
       data-phase={phase}
-      data-alive={phase !== "idle" || undefined}
+      data-alive={alive || undefined}
       role="img"
       aria-label={`After Alex’s agent fixes checkout for saved cards, Morgan asks, “${question}” Alex clicks Accept and the agent reports that guest checkout passed.`}
     >
@@ -49,13 +44,13 @@ export default function MessageIllustration() {
           <LuMessageSquare /> Checkout
           <span><Avatar name={ME} /> {ME}</span>
         </div>
-        <div className={styles.chat}>
-          <div className={styles.bubble}>Why did checkout fail?</div>
+        <div className={card.chat}>
+          <div className={card.bubble}>Why did checkout fail?</div>
           <div>The billing ZIP code was missing.</div>
-          <div className={styles.bubble}>Use the ZIP from the saved card.</div>
+          <div className={card.bubble}>Use the ZIP from the saved card.</div>
           <div>Fixed. Checkout passed for signed-in users.</div>
           <div className={styles.incoming} data-accepted={accepted || undefined}>
-            <div className={styles.bubble}>
+            <div className={`${card.bubble} ${styles.message}`}>
               <Avatar name={MORGAN} />
               {question}
             </div>

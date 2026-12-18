@@ -44,6 +44,7 @@
 
 .header,
 .header > span,
+.bubble,
 .composer {
   display: flex;
   align-items: center;
@@ -60,6 +61,23 @@
 .header > span {
   margin-left: auto;
   color: var(--pane-muted);
+}
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 16px;
+  padding: var(--pad);
+  text-wrap: balance;
+}
+
+.bubble {
+  align-self: end;
+  max-width: 92%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #2a2826;
 }
 
 .composer {

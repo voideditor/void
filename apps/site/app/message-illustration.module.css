@@ -1,26 +1,8 @@
-.bubble,
 .actions,
 .request {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.chat {
-  display: grid;
-  flex: 1;
-  align-content: space-between;
-  gap: 16px;
-  padding: var(--pad);
-  text-wrap: balance;
-}
-
-.bubble {
-  justify-self: end;
-  max-width: 92%;
-  padding: 9px 12px;
-  border-radius: 12px;
-  background: #2a2826;
 }
 
 /* The request and the answer share the same space, keeping the composer still through the click. */
@@ -36,12 +18,13 @@
   transition: none;
 }
 
-.incoming .bubble {
+.message {
+  justify-self: end;
   color: var(--pane-muted);
   transition: color 220ms ease;
 }
 
-.incoming[data-accepted] .bubble {
+.incoming[data-accepted] .message {
   color: var(--pane-text);
 }
 
@@ -139,7 +122,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .incoming,
-  .incoming .bubble,
+  .message,
   .actions,
   .reply,
   .accept {

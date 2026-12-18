@@ -497,10 +497,11 @@
   font-weight: var(--weight-medium);
 }
 
-/* A page's own bar (a task's, a chat's): taller than a pane's. */
+/* A page's own bar (a task's, a chat's, a board's): taller than a pane's, as far in at its right as at its left (the user's
+   call, Dec 17: no more room at one side than the other). */
 .bar.page-title {
   height: calc(var(--title-bar) + 1px);
-  padding-left: 16px;
+  padding: 0 16px;
 }
 
 /* Back, at the very left of a pane's page's own bar (one of Background's, .sub-bar): 2 in from it. A page's title bar has its Back's arrow in its first crumb. */
@@ -570,14 +571,35 @@
 }
 
 /*
- * The title bar's crumbs (Back's arrow and its project's name, a page's way back): a generous box to point at, 8 over and
- * under its words, 10 beside them (the user's call, Dec 17: "more generous larger hitbox"), its words just where they were
- * (as much out each side as it grew), the chevron after it too.
+ * The title bar's crumbs (Back's arrow and its project's name, a page's way back): pointed at, a box hugging its words, 28
+ * tall and 7 beside them, the room to point at 2 more all round (a clear border, the background inside it only), in the
+ * bar's middle (the user's calls, Dec 17: generous, then tighter, never off-center); its words where they'd be with none,
+ * as much out each side as it grew, the chevron after it where it was.
  */
 .bar.page-title > .crumb {
-  margin-right: -4px;
-  margin-left: -6px;
-  padding: 8px 10px;
+  top: 0;
+  height: var(--control-lg);
+  margin-right: -3px;
+  margin-left: -5px;
+  padding: 0 7px;
+  border: 2px solid transparent;
+  border-radius: calc(var(--radius-sm) + 2px);
+  background-clip: padding-box;
+}
+
+/* Pointed at, its --hover inside that clear border too (the shared rule's `background` would spread it under the border). */
+.bar.page-title > .crumb:hover {
+  background-clip: padding-box;
+}
+
+/*
+ * A page's title bar: its words on its middle, the room over them as much as the room under them to its line, not a pixel
+ * up as words beside icons elsewhere are (the user's call, Dec 17: "that whole row has a few pixels of space below it"):
+ * its crumbs', its title's, its mark's and its facts' alike, a board's as a task's, so nothing moves between them.
+ */
+.bar.page-title > :is(.bar-title, .title-mark, .board-title),
+.bar.page-title .pill .pill-label {
+  top: 0;
 }
 
 .crumb-sep {

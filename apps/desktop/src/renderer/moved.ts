@@ -7,13 +7,19 @@ import { useSyncExternalStore } from "react";
 const WATCH = 2000;
 const FLASH = 3200;
 
-/** Where a task's row is in its board's list (not on the screen: scrolling doesn't move it), or null while it isn't drawn. */
-function placeOf(key: string): { el: HTMLElement; top: number } | null {
+/**
+ * Where a task's row is in its board's list (not on the screen: scrolling doesn't move it), and that board; null while it
+ * isn't drawn, or its board's out of sight (kept, hidden, while another page shows: its rows have no place then).
+ */
+function placeOf(key: string): { el: HTMLElement; board: HTMLElement; top: number } | null {
   const el = document.querySelector<HTMLElement>(`.task-row[data-key="${CSS.escape(key)}"]`);
-  const scroller = el?.closest<HTMLElement>(".kanban-scroll");
-  if (!el || !scroller) return null;
-  return { el, top: el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop };
+  const board = el?.closest<HTMLElement>(".kanban-scroll");
+  if (!el || !board || el.getClientRects().length === 0) return null;
+  return { el, board, top: el.getBoundingClientRect().top - board.getBoundingClientRect().top + board.scrollTop };
 }
+
+/** Whether a board's in sight now. */
+const boardShown = () => [...document.querySelectorAll(".kanban-scroll")].some((b) => b.getClientRects().length > 0);
 
 /** It there now: the view scrolled to it at once if it's out of it, and a film of --flash over it that fades away. */
 function flash(el: HTMLElement) {
@@ -31,16 +37,20 @@ function flash(el: HTMLElement) {
 
 /**
  * A task moved by what was picked in its menu (its status, priority or schedule; docs/design.md, Moved rows): call before
- * the change. Each time its row's drawn somewhere else than it was, for a little while after, it flashes there (and the
- * view goes to it); one that stays put doesn't.
+ * the change. Each time its row's seen to move, for a little while after (drawn before and now, on the same board, in sight,
+ * somewhere else), it flashes there (and the view goes to it); one that stays put doesn't, nor one only drawn now: a board
+ * come back to (Back from its page), its row there as it was, isn't a move (the user's call, Dec 17: "when i click back
+ * button the row acts like it was moved").
  */
 export function watchMove(key: string): void {
-  let last = placeOf(key)?.top ?? null;
+  let last = placeOf(key);
   const until = performance.now() + WATCH;
   const look = () => {
     const now = placeOf(key);
-    if (now && now.top !== last) flash(now.el);
-    last = now?.top ?? last;
+    if (now && last && now.board === last.board && now.top !== last.top) flash(now.el);
+    // Kept through a frame it isn't drawn in (a group it's moving to); forgotten once its board's out of sight.
+    if (now) last = now;
+    else if (!boardShown()) last = null;
     if (performance.now() < until) requestAnimationFrame(look);
   };
   requestAnimationFrame(look);

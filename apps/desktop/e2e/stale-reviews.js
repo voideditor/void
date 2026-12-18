@@ -313,7 +313,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   );
   const cut = listed.filter((r) => r.verdict === "canceled");
   check(
-    listed.length === runs().length && cut.length === 6 && cut.every((r) => r.said === "Canceled" && runs().some((run) => run.review.state === "canceled" && run.commit.sha.slice(0, 7) === r.commit)),
+    listed.length === runs().length && cut.length === 6 && cut.every((r) => r.said === "Canceled" && runs().some((run) => run.review.state === "canceled" && `Commit: ${run.commit.sha.slice(0, 7)}` === r.commit)),
     "its Background tab, under Past: every run, the six canceled ones' verdict a slashed magnifier, “Canceled”",
     listed,
   );

@@ -279,7 +279,9 @@ A task's row moved by what was picked in its menu (Status, Priority, Repeats' Sa
 goes to it at once if it's out of view (no smooth scroll), and a film of `--flash` over it, a soft blue (`--unread`'s, faint:
 not `--hover`'s gray, which is everywhere else), holds a moment and fades away over 3.2 s, ease-out, slowly enough to follow
 to where it went, as Apple's lists show a moved item. One that stays put
-doesn't flash; one moved again as its change is saved flashes again where it went.
+doesn't flash; one moved again as its change is saved flashes again where it went. Only a move seen is one: drawn before
+and after on the same board, in sight; a board come back to (Back from the task's page, after changing its Priority
+there), its row only drawn now, doesn't flash (the user's call, Dec 17: "the row acts like it was moved").
 
 ### Lit — `[data-linked]`, `SettingsLink`
 
@@ -329,8 +331,11 @@ checkpoint-before-crumbs is the last version with one there). A page opened from
 All projects (`.crumb`, to All projects as it was left) and a chevron; only then, never on a page opened from its own
 board. Then its project's name (`.crumb`) just as its board's title bar has it, in the same
 place, the same size and color (as Linear has a project's name over an issue), a rounded `--hover` behind it when pointed
-at, as it's clicked; its box generous to point at, 8 over and under its words and 10 beside them, its words where they'd
-be with none (the user's call, Dec 17: "more generous larger hitbox"); then a chevron (`ChevronRight`, 14, `--faint`), then its title, cut short with an ellipsis before
+at, as it's clicked: a box hugging its words (28 tall, 7 beside them), the room to point at 2 more all round (a clear
+border, the background inside it only), in the bar's middle, its words where they'd be with none (the user's calls, Dec 17:
+generous, then a touch less, then hugging tighter). The bar's words (its crumbs', its title's, its facts') sit on its
+middle, the room over them the room under them to its line, not a pixel up as words beside icons elsewhere are (the user's
+call, Dec 17: "the whole row has a few pixels of space below it"), and the bar is 16 in at its right as at its left; then a chevron (`ChevronRight`, 14, `--faint`), then its title, cut short with an ellipsis before
 the project's name is. At the title bar's right, a task's facts, as its row on the board has them (`TaskFacts`): its
 priority (a pill, its icon and name; with none, "No priority" and its icon, as every priority's: its menu changes it, as its row's does) and who made it (a pill
 only to read: their Avatar and name), each pointed at as any pill is. No status there: it can't be changed. What ships its work is its Main agent's (Shipping), a step it proposes a card
@@ -368,8 +373,11 @@ nothing, and its board's filters count it as only yours.
 Words in `--text` (an icon by them `--muted`), as a row's are, shown or not, pointed at or not: nothing darkens or gets
 bolder. As rows have it, `--hover` behind one pointed at and `--selected` behind the one shown (`--radius-sm`, 28 tall in
 a bar, 24 in a pane's `.tab-bar`), no line under it; dragged, on `--bg`. Pointed at, the hand, as its × and the bar's
-+ have it too (the user's call, Dec 17: the + kept the arrow while all else in the bar had the hand). Tabs touch, no room between them, so a pointer going along them is always over one or another (the user's call, Dec
-17), the first 2 in from the bar's left (a side column's, 4); more than fit scroll sideways in their bar (the page never scrolls for them), out to
++ have it too (the user's call, Dec 17: the + kept the arrow while all else in the bar had the hand). Tabs are 2 apart, the room between them to see, not a gap to point at:
+each tab is its trigger all over and halfway across the room either side (one unseen strip, the trigger's own, its × above
+it), so along them the pointer is always over one, and there it's pointed at, clicked, right-clicked, dragged and
+middle-clicked as on its words, right of its × too (the user's calls, Dec 17); a + reaches across its half the same way.
+The first is 2 in from the bar's left (a side column's, 4); more than fit scroll sideways in their bar (the page never scrolls for them), out to
 its edges: scrolled, they run right to the bar's edge (or to the buttons after them), never cut off short of it over a
 strip of the bar, the insets inside what scrolls. Their scrollbar VS Code's (the list's own hidden): a thumb 3 high,
 `--scrollbar`, floating over the bar's bottom edge, taking no room, fading in quickly as they're pointed at or scrolled,
@@ -794,7 +802,7 @@ opened and back again, another tab or task and back). A bot's robot only ever by
 to tell if its a swarm vs a bot ... ideally ... organization tells you"): a Bots row is its bot's robot, its name, and the
 commit by its short id alone (its subject, read as a task's name, not there).
 Under each, its rows (`.running-row`), as a board's are: 36 tall, touching, no outline, `--hover` behind one pointed at (its
-::before, 1 in), `--selected` behind the one picked, the arrow over it and the hand over its Stop; in each: nothing in its heading's Caret's room (the user's call, Dec 17: "the dropdown arrow column should be blank"), its state's icon where its heading's name starts, as a board row's is (turning while it goes; then
+::before, 1 in), `--selected` behind the one picked, the arrow over it and the hand over its Stop; in each: its state's icon under its heading's Caret (no blank room before it: the user's call, Dec 17, "no wide blank space to left"), its kind's under its heading's name (turning while it goes; then
 `CircleCheck` in `--added` or `CircleX` in `--removed`; a review's, its verdict, a magnifier: `Search`, 14; a check,
 `SearchCheck`, in `--added` once it passed the commit; a cross, `SearchX`, in `--removed` once it failed it; turning while it
 reviews; slashed, `SearchSlash`, once it was canceled for a newer commit), its kind's icon, named by
@@ -951,13 +959,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   with a heading as wide as its rows and 36px tall. The heading is transparent at rest and while dragging a task.
   On hover, it shows `--hover` inset 1px from the top and bottom. No room between groups, nor between a heading and its
   rows: headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). The rows touch. Each heading is a button that folds or opens the group, nothing of it out in the
-  column's margin: 8 in, its caret (Caret: right while it's folded, down while open), its icon (14, its color: its State
-  icon, the user's call, Dec 17, back after a day without), its name (500) and its count (`--faint`); its icon over its rows'
-  icons, where a row's status goes, as the sidebar's rows have them, nothing under its caret: an In progress task its dot
+  column's margin: 8 in, its caret (Caret: right while it's folded, down while open) in an icon's room (14), no icon (the
+  user's calls, Dec 17: the arrow in the icon's place), its name (500) and its count (`--faint`); its rows a level in (the
+  user's call, Dec 17: "tab all the rows on projectboard out"), their icons where its name starts, where a row's status
+  goes, as the sidebar's rows have them: an In progress task its dot
   (what its agents are doing: at work, asking you, done since you last looked; seen, a faint one, --faint a third there,
   all but lost in the row, so its place isn't empty: the user's call, Dec 17, "quite subtle"); any other its group's State
-  icon (Todo's ring, Backlog's dashed one, Done's check, Canceled's x, Recurring's cycle); a bot its robot; their titles
-  where its name starts. Its groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those
+  icon (Todo's ring, Backlog's dashed one, Done's check, Canceled's x, Recurring's cycle); a bot its robot; their titles a
+  level past its name (22). Its groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those
   marked done (its Status; In progress takes one back, and so does writing to it); In progress, every started task, its
   icon's dot saying what its agents are doing, its history a button (its newest's icon alone, no tooltip: its pushes and pull requests); Todo, those moved there;
   Backlog, those not started, and those moved back there. A row's Status (a submenu under its Priority) is the same on
@@ -1171,23 +1180,26 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   out). Its title bar a task's (`.page-title`): its crumbs › its name, nothing at its right. Under it,
   two tabs, no +, each as it was left, and the
   page too, opened again (As it was left: the last 4 bots' kept drawn): Instructions, picked as it first opens (after,
-  the tab it was last on), what it checks: its words in a box filling the tab (16 in from its sides, 12 from its top; a
-  field's outline on `--input`, `--accent` while it's typed in), as typed, every line (a `# Instructions` line an earlier
-  version put atop them not shown), typed in at once, nothing to click to edit, and saved as they're typed (a rest of
-  half a second, the box left, or the page: nothing asked, no Save); under it, 8 down, its robot (14) and "Runs when
+  the tab it was last on), what it checks: its words on the page itself, as Linear's issue description is (no box, no
+  background, no outline; a column 720 wide at most in the tab's middle, 32 under the tab bar, 24 in from its sides at
+  least, `--text-lg` on `--leading-lg`), as typed, every line (a `# Instructions` line an earlier
+  version put atop them not shown), typed in at once, nothing to click to edit, pressed anywhere in its tab typing in it at their end (the text
+  cursor over all of it), and saved as they're typed (a rest of half a second, the box left, or the page: nothing asked,
+  no Save), what's typed kept as typed while it's typed in (what's saved is trimmed: a line just begun never cut as it
+  saves; the user's call, Dec 17); under it, 8 down, its robot (14) and "Runs when
   swarms finish. Checks changes based on your instructions." (`--muted`, `--text-sm`, their left at the box's words'; the
   user's call, Dec 17: as a chat it looked like a message, and the Main agent only starts it, never talks to it); no
   input box. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is): the swarms it
   reviewed, each a group under its name, "Swarm: " before it (as the Background tasks tab's groups are: Caret, name, count; open at first), the one
-  with the latest run first, and under each a row a review of its commits, newest first: nothing under its heading's
-  caret, its verdict's icon under its heading's name, the commit's short id, then its subject (`.list-detail`), when (the
+  with the latest run first, and under each a row a review of its commits, newest first: its verdict's icon under its
+  heading's caret, "Commit: " and the commit's short id under its name, then its subject (`.list-detail`), when (the
   user's call, Dec 17: "the a1234 thing is first and the description is the commit text"), no button of its own; no robot by them (the page is the bot's: organization says which is the
   swarm and which the bot); clicked, its Transcript opens in a column at
   the page's right, as a task's side column is beside its chat: under the title bar, its tab bar level with the page's
   (the tabs over the list alone), the split's handle between, down to the page's foot. One tab, Transcript
   (`ScrollText`), with its ×; under it, as atop a run's page in a task's Background tasks tab, a bar: Go to Swarm: its task (a crumb, its
   words cut short, `ArrowUpRight` 14 in `--muted` 4 after them), which opens the task's page with the run open in its
-  column's Background tasks tab (⌘← returns to the bot); under it another, Go to commit and its short id, the same way,
+  column's Background tasks tab (⌘← returns to the bot); under it another, "Go to Commit: " and its short id, the same way,
   which opens the task's page with its column's Changes on that commit's changes (the user's call, Dec 17: "goto commit
   should be below goto swarm; it should not be on hover"); then what that tab shows of the run (A run), its line, what it found, its
   review chat. The list stays, the run's card picked out (`--selected`); another clicked, its Transcript instead; it stays

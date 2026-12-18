@@ -9,7 +9,6 @@ import { api } from "./api";
 import { BoardBots } from "./BoardBots";
 import { FOLDED, GROUPS, groupOf, STATUS, statusMenu, type GroupId } from "./boardStatus";
 import { byOrder, Group, useBoardOrder, type Drag } from "./boardOrder";
-import { StateIcon } from "./stateIcons";
 import { useOpenIn } from "./fileMenu";
 import { setIncognito, useIncognito } from "./incognito";
 import { NameInput } from "./NameInput";
@@ -306,7 +305,6 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
                 key={id}
                 id={id}
                 label={label}
-                icon={<StateIcon state={id} />}
                 rows={inGroup}
                 folded={folded.has(id)}
                 order={order}

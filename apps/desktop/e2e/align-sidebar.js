@@ -331,7 +331,6 @@ function kanbanRows() {
   });
   const headings = [...document.querySelectorAll(".kanban .kanban-heading")].map((heading) => {
     const caret = heading.querySelector(":scope > .caret");
-    const icon = heading.querySelector(":scope > .state-icon");
     const b = box(heading);
     return {
       group: heading.closest(".kanban-group")?.dataset.group,
@@ -340,8 +339,8 @@ function kanbanRows() {
       // Its edges and height, its rows' too.
       edges: { x: b.x, r: b.r, h: b.h },
       caret: box(caret),
-      // Its icon's middle.
-      icon: icon && { cx: box(icon).cx, cy: box(icon).cy },
+      // No icon of its own: its arrow in the icon's place.
+      icons: heading.querySelectorAll(":scope > .state-icon").length,
       label: words(heading.querySelector(":scope > .label")),
       count: words(heading.querySelector(":scope > .kanban-count")),
     };
@@ -628,9 +627,9 @@ function checkKanban(theme, { rows, headings }) {
     const middle = (h.background.y + h.background.b) / 2;
     return [
       // On its name's capitals' middle (Needs you, Ready: what the eye goes by), not its lowercase letters' as a row's.
-      ...(h.icon ? [] : [`${h.group}'s heading has no icon`]),
-      ...offBy([[`${h.group}'s caret off its name's capitals' middle`, h.caret.cy, h.label.capMid], [`${h.group}'s icon off its name's capitals' middle`, h.icon?.cy ?? 0, h.label.capMid]]),
-      ...offBy([[`${h.group}'s caret off its middle`, h.caret.cy, middle], [`${h.group}'s icon off its middle`, h.icon?.cy ?? 0, middle]], 0.01),
+      ...(h.icons ? [`${h.group}'s heading has an icon`] : []),
+      ...offBy([[`${h.group}'s caret off its name's capitals' middle`, h.caret.cy, h.label.capMid]]),
+      ...offBy([[`${h.group}'s caret off its middle`, h.caret.cy, middle]], 0.01),
       ...offBy(
         under.flatMap((r) => [
           [`${h.group}'s left off ${named(r)}'s`, h.edges.x, r.row.x],
@@ -638,16 +637,15 @@ function checkKanban(theme, { rows, headings }) {
           [`${h.group}'s height off ${named(r)}'s`, h.edges.h, r.row.h],
         ]),
       ),
-      // Its rows in under its name: their titles start where its name does, their icons and dots under its icon (by their middles).
-      ...offBy(under.map((r) => [`${h.group}'s name over ${named(r)}'s title`, h.label.left, r.label?.left ?? 0])),
-      ...offBy(under.filter((r) => r.icon).map((r) => [`${h.group}'s icon over ${named(r)}'s icon`, h.icon?.cx ?? 0, r.icon.cx])),
-      ...offBy(under.filter((r) => r.dot).map((r) => [`${h.group}'s icon over ${named(r)}'s dot`, h.icon?.cx ?? 0, r.dot.cx])),
-      ...(under.some((r) => (h.icon?.cx ?? 0) + 7 > (r.label?.left ?? 0)) ? [`${h.group}'s icon not left of its rows' titles`] : []),
+      // Its rows a level in (the user's call, Dec 17): their icons where its name starts (a dot, 8 across, by its middle: 7 in), their titles past them (22).
+      ...offBy(under.filter((r) => r.icon).map((r) => [`${h.group}'s name over ${named(r)}'s icon`, h.label.left, r.icon.x])),
+      ...offBy(under.filter((r) => r.dot).map((r) => [`${h.group}'s name over ${named(r)}'s dot`, h.label.left + 7, r.dot.cx])),
+      ...offBy(under.map((r) => [`${named(r)}'s title a level past ${h.group}'s name`, h.label.left + 22, r.label?.left ?? 0])),
       ...offPixels([[`${h.group}'s caret`, h.caret]]),
       ...(h.count ? offBy([[`${h.group}'s count off its name's baseline`, h.count.baseline, h.label.baseline]]) : [`${h.group}'s count missing`]),
     ];
   });
-  check(shown.length > 0 && heads.length === 0, at("each group's heading: its caret and icon on its name's capitals' middle, its count on its name's baseline, in its middle; as tall and wide as its rows; their titles under its name, their icons and dots under its icon"), heads);
+  check(shown.length > 0 && heads.length === 0, at("each group's heading: no icon, its caret (in the icon's place) on its name's capitals' middle, its count on its name's baseline, in its middle; as tall and wide as its rows; its rows a level in: their icons and dots where its name starts, their titles past them"), heads);
 }
 
 /**

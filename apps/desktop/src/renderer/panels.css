@@ -24,14 +24,14 @@
 }
 
 /*
- * A bar's tabs (and the chat's +), touching: no room between them, so a pointer going along them is always over one or
- * another (the user's call, Dec 17); more than fit scroll sideways in their list (its own scrollbar hidden:
- * useTabScrollbar's), never the page.
+ * A bar's tabs (and the chat's +), 2 apart: more than fit scroll sideways in their list (its own scrollbar hidden:
+ * useTabScrollbar's), never the page. The room between them is to see, not a gap to point at: each reaches halfway across
+ * it (below), so a pointer going along them is always over one or another (the user's call, Dec 17).
  */
 .main-tab-list,
 .side-tab-list {
   display: flex;
-  gap: 0;
+  gap: 2px;
   min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
@@ -154,13 +154,15 @@
 .side-tabs {
   position: relative;
   align-self: stretch;
-  gap: 0;
+  gap: 2px;
   min-width: 0;
   padding-left: 0;
 }
 
-/* The inset scrolls away with the first tab, so tabs reach the bar's edge as the list scrolls. */
+/* The inset scrolls away with the first tab, so tabs reach the bar's edge as the list scrolls; 1 at its end, the last
+   tab's strip's room. */
 .side-tabs > .side-tab-list {
+  padding-right: 1px;
   padding-left: 4px;
 }
 
@@ -189,9 +191,57 @@
   cursor: pointer;
 }
 
-/* + after the column's tabs: the task tabs' own (a small icon button, Plus 14), looking and pointed at the same. */
+/* + after the column's tabs: the task tabs' own (a small icon button, Plus 14), looking and pointed at the same; 1 after
+   its list's 1 of room at its end (where its last tab's strip reaches: the list's scrolling clips what's outside it). */
 .icon-button.tab-add {
-  margin-left: 2px;
+  margin-left: 1px;
+}
+
+/*
+ * A tab is its trigger wherever the pointer is on it or halfway across the room either side of it (unseen): one strip, the
+ * trigger's own (placed by its tab, the trigger static in it), over all of the tab and 1 out each side, its × above it and
+ * its own; so there it's pointed at, clicked (picked), right-clicked, dragged and middle-clicked as on its words (the user's
+ * calls, Dec 17: "always hovers one even in that space", "clicking should work etc everything", "i cant click on tabs from
+ * right of their x button"). A + reaches 1 after it, and back to its tab's half before it (the chat's, 1 of its 2; the
+ * column's, 3 of its 4).
+ */
+.main-tab-item > .main-tab::after,
+.side-tab > .side-tab-main::after {
+  position: absolute;
+  inset: 0 -1px;
+  content: "";
+}
+
+.main-tab-close,
+.side-tab-close {
+  position: relative;
+  z-index: 1;
+}
+
+.icon-button:is(.tab-add, .main-tab-add)::before,
+.icon-button:is(.tab-add, .main-tab-add)::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  content: "";
+}
+
+.icon-button:is(.tab-add, .main-tab-add)::before {
+  left: -1px;
+}
+
+.icon-button:is(.tab-add, .main-tab-add)::after {
+  right: -1px;
+}
+
+.icon-button:is(.tab-add, .main-tab-add) {
+  position: relative;
+}
+
+.icon-button.tab-add::before {
+  left: -3px;
+  width: 3px;
 }
 
 /* Either bar's +: the hand as its tabs and their × have it (an icon button elsewhere keeps the arrow). */
@@ -550,9 +600,9 @@
 /*
  * The column's Background tab (docs/design.md, Running), as a board is (Kanban): Running now, then Past, each a group, its
  * heading a row (.kanban-heading: caret, name, count) and its rows under it, every row 36 tall, touching (the user's
- * call, Dec 17: no cards, no gaps, no bubble on a count). A row: nothing in its heading's caret's room (the user's call,
- * Dec 17: "the dropdown arrow column should be blank"), its state's icon where its heading's name starts, as a board's row's
- * is, then its kind's, then its words; a command's preview in --font-mono, how long or how long ago, and Stop while it goes.
+ * call, Dec 17: no cards, no gaps, no bubble on a count). A row: its state's icon under its heading's arrow (no room
+ * before it: the user's call, Dec 17, "no wide blank space to left"), as a board's row's is, then its kind's, then its
+ * words; a command's preview in --font-mono, how long or how long ago, and Stop while it goes.
  * One clicked: its page, under a bar of its own (Background tasks › its name).
  */
 .running-page > .messages-inner {
@@ -562,7 +612,6 @@
 /* The arrow over it, as over a board's row (the user's call, Dec 17); its Stop, a button in it, the hand, as a board row's buttons have it. */
 .list-item.running-row {
   height: 36px;
-  padding-left: calc(var(--inset-row) + 12px + 8px);
   border-radius: 0;
 }
 
@@ -730,6 +779,8 @@
   gap: 12px;
   min-height: 0;
   padding: 32px 24px 16px;
+  /* Pressed anywhere in it, its words typed in, at their end (BotPage): the text cursor over all of it. */
+  cursor: text;
 }
 
 .bot-instructions-box,

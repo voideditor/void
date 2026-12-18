@@ -6,11 +6,10 @@ import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { RowPeople } from "./RowPeople";
 import { BotIcon, botColor } from "./ui/BotIcon";
 import { Caret } from "./ui/Caret";
-import { StateIcon } from "./stateIcons";
 
 /**
  * A board's Bots (docs/design.md, Bots): its projects' PR reviewers, each the team's (shared), reviewing every commit in a
- * task here. Its heading as a group's, Bots' icon (StateIcon) on it, over its rows' robots (one's made in the box, its Makes a Review bot); each
+ * task here. Its heading as a group's, its arrow over its rows' robots (one's made in the box, its Makes a Review bot); each
  * bot's row its own robot, in its color, where a task's dot is, and its ⋯ (`menuOf`) where a task's is. A bot, clicked, its
  * page (BotPage).
  */
@@ -43,7 +42,6 @@ export function BoardBots({ bots, me, placeOf, folded, onFold, renaming, setRena
     <section className="kanban-group" data-group="bots">
       <button type="button" className="kanban-heading" aria-expanded={!folded} onClick={onFold}>
         <Caret open={!folded} />
-        <StateIcon state="bots" />
         <span className="label">Bots</span>
         <span className="kanban-count">{bots.length}</span>
       </button>

@@ -772,11 +772,12 @@ svg {
   pointer-events: none;
 }
 
-/* Its rows' titles start where its headings' names do: past a caret, an icon and their gaps (12, 14, 8 each), 8 in; their
-   icons under their headings'. */
+/* Its rows in a level from their headings (the user's call, Dec 17: "tab all the rows on projectboard out so they dont all
+   align with the dropdown"): their icons where their headings' names start (past the arrow's room, 14, and its gap, 8,
+   8 in), their titles past those (another 14 and 8). */
 .kanban-tasks,
 .drag-stack {
-  --title-in: calc(var(--inset-row) + 12px + 8px + 14px + 8px);
+  --title-in: calc(var(--inset-row) + 14px + 8px + 14px + 8px);
 }
 
 /* No tasks (or none its filters leave): the line in its first heading's place (right under its filters), as tall, its words where that heading's name is. */
@@ -784,7 +785,7 @@ svg {
   display: flex;
   align-items: center;
   height: 36px;
-  padding-left: var(--title-in);
+  padding-left: calc(var(--inset-row) + 14px + 8px);
 }
 
 .kanban-group {
@@ -863,10 +864,9 @@ svg {
   grid-area: 1 / 1;
 }
 
-/* A heading's own icon that's no board state's (the Background tasks tab's, Layers): as a state icon is, 14, --muted. */
-.kanban-heading > .group-icon {
-  flex: none;
-  color: var(--muted);
+/* A heading's arrow (12) in the middle of an icon's room (14), over its rows' icons. */
+.kanban-heading > .caret {
+  margin: 0 1px;
 }
 
 .state-icon[data-state="done"] {

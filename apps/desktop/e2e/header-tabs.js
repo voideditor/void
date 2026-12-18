@@ -138,12 +138,21 @@ const appMode = () => readJson("chat-settings.json")?.mode;
       specIn: Math.round(spec.left - header.left),
       tabsApart: getComputedStyle(document.querySelector(".main-tab-list")).columnGap,
       addAfterSpec: Math.round(add.left - spec.right),
+      // The room between the tab and its +, pointed at: the tab's half, then the +'s.
+      betweenIs: (() => {
+        const el = document.elementFromPoint(spec.right + 0.5, spec.top + spec.height / 2);
+        return el?.closest(".main-tab-item") ? "tab" : el?.closest(".main-tab-add") ? "add" : el?.className ?? null;
+      })(),
+      beforeAddIs: (() => {
+        const el = document.elementFromPoint(add.left - 0.5, spec.top + spec.height / 2);
+        return el?.closest(".main-tab-item") ? "tab" : el?.closest(".main-tab-add") ? "add" : el?.className ?? null;
+      })(),
       spaceAfter: Math.round(header.right - add.right),
     };
   });
   check(
-    JSON.stringify(placed.title) === JSON.stringify(["project demo", "›", "title", "task-facts"]) && placed.backs === 0 && placed.specIn === 2 && placed.tabsApart === "0px" && placed.addAfterSpec === 0 && placed.spaceAfter > 200,
-    "the title bar: ← its project's name, ›, its title, its facts; under it, no Back: Main agent first (2 in), then +, the very last, touching (no room between tabs)",
+    JSON.stringify(placed.title) === JSON.stringify(["project demo", "›", "title", "task-facts"]) && placed.backs === 0 && placed.specIn === 2 && placed.tabsApart === "2px" && placed.addAfterSpec === 2 && placed.spaceAfter > 200 && placed.betweenIs === "tab" && placed.beforeAddIs === "add",
+    "the title bar: ← its project's name, ›, its title, its facts; under it, no Back: Main agent first (2 in), then +, the very last, 2 apart; the room between them pointed at, the nearer of the two (halfway each)",
     placed,
   );
 

@@ -10,7 +10,6 @@ import { readRun, ReviewRunView } from "./ReviewRunView";
 import { useAppState } from "./queries";
 import { workIcon } from "./Running";
 import { StateIcon, standing, WorkView } from "./RunView";
-import { StateIcon as BoardStateIcon } from "./stateIcons";
 import type { RunningPick } from "./sideTabs";
 import { Stopwatch } from "./SpecView";
 import { Tip } from "./Tip";
@@ -88,7 +87,7 @@ export function runEntry(run: ReviewRun, bots: readonly RepoReviewer[]): Entry {
     // "Bot: " before its name, "Swarm: " before a swarm's (the user's call, Dec 17: "so i can even follow").
     title: `Bot: ${run.reviewer}`,
     // The commit by its short id alone: its subject a second name by the bot's, read as a task's (the user's call, Dec 17).
-    detail: run.commit.sha.slice(0, 7),
+    detail: `Commit: ${run.commit.sha.slice(0, 7)}`,
     state: reviewerIcon(run.review),
     kind: <BotIcon color={botColor(run.reviewerId, bots)} />,
     // Its robot's tooltip, "Bot" (the user's call, Dec 17: "it should say Bot not Reviewer").
@@ -152,21 +151,20 @@ function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen:
   );
 }
 
-/** A group of the list: its id (its fold's), its name and its icon (the Background tasks tab's; a bot's Runs' none), its rows, and whether it's open. */
-type Group = { id: string; label: string; icon?: ReactNode; entries: Entry[]; open: boolean };
+/** A group of the list: its id (its fold's), its name, its rows, and whether it's open. */
+type Group = { id: string; label: string; entries: Entry[]; open: boolean };
 type PartProps = { group: Group; picked: string | undefined; onFold: (open: boolean) => void; onPick: (pick: Pick) => void };
 
 /**
- * A part of the list, as a board's group is (Kanban): its heading a row as tall as its rows, its caret, its icon (back, the
- * user's call, Dec 17), its name and how many (`.kanban-count`, no bubble), its icon over its rows' first icons; clicked,
- * it folds or opens, none in it too (pointed at and clicked as any: the user's call, Dec 17).
+ * A part of the list, as a board's group is (Kanban): its heading a row as tall as its rows, its caret where an icon would
+ * be (no icon, the user's call, Dec 17), its name and how many (`.kanban-count`, no bubble), its caret over its rows' first
+ * icons; clicked, it folds or opens, none in it too (pointed at and clicked as any: the user's call, Dec 17).
  */
-function Part({ group: { label, icon, entries, open }, picked, onFold, onPick }: PartProps) {
+function Part({ group: { label, entries, open }, picked, onFold, onPick }: PartProps) {
   return (
     <section className="kanban-group running-part" data-part={label}>
       <button type="button" className="kanban-heading" aria-expanded={open} onClick={() => onFold(!open)}>
         <Caret open={open} />
-        {icon}
         <span className="label">{label}</span>
         <span className="kanban-count">{entries.length}</span>
       </button>
@@ -201,8 +199,8 @@ function groupsOf(listed: Entry[], by: GroupBy, folds: Folds, bots: boolean): Gr
   const ordered = (entries: Entry[]) => [...going(entries), ...ended(entries)];
   if (by === "kind") {
     const kinds = [
-      { id: "background", label: "Background tasks", icon: <Layers size={14} className="group-icon" aria-hidden />, entries: listed.filter((e) => e.pick.kind !== "run") },
-      ...(bots ? [{ id: "bots", label: "Bots", icon: <BoardStateIcon state="bots" />, entries: listed.filter((e) => e.pick.kind === "run") }] : []),
+      { id: "background", label: "Background tasks", entries: listed.filter((e) => e.pick.kind !== "run") },
+      ...(bots ? [{ id: "bots", label: "Bots", entries: listed.filter((e) => e.pick.kind === "run") }] : []),
     ];
     return kinds.map((k) => ({ ...k, entries: ordered(k.entries), open: folds[k.id] ?? true }));
   }

@@ -39,9 +39,9 @@ const ICONS: Record<BoardState, LucideIcon> = {
 const DOTTED: ReadonlySet<BoardState> = new Set(["in_progress", "recurring"]);
 
 /**
- * A board state's icon: by a group's name on its heading, on a row where its status goes (a task's not in progress: its
- * group's; a bot's, Bots'), as the sidebar's rows have it, under its heading's, and in a Status menu (the user's calls,
- * Dec 17: the rows' icons, then the headings' back too).
+ * A board state's icon: on a row where its status goes (a task's not in progress: its group's; a bot's, Bots'), as the
+ * sidebar's rows have it, under its heading's arrow, and in a Status menu; never on a heading (the user's calls, Dec 17:
+ * its arrow in the icon's place).
  */
 export function StateIcon({ state }: { state: BoardState }) {
   const Icon = ICONS[state];

@@ -1,6 +1,6 @@
 import { ArrowUpRight, ScrollText, X } from "lucide-react";
 import { Tabs } from "radix-ui";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { asTyped } from "../shared/instructions";
 import type { RepoReviewer, ReviewRun, Thread } from "../shared/types";
@@ -99,10 +99,12 @@ const SAVE_AFTER = 500;
  * edit), saved as they're typed (a rest, or the box left, or the page); under it, what it does.
  */
 function Instructions({ bot }: { bot: RepoReviewer }) {
-  // What's typed, till it's saved: the bot's own then, so a change made elsewhere shows.
+  // What's typed, as typed, while it's typed in (what's saved is trimmed: a line just begun would go as it saves, the user's
+  // call, Dec 17: "truncates newlines if u stop typing"); left, the bot's own again, so a change made elsewhere shows.
   const [typed, setTyped] = useState<string | null>(null);
   const pending = useRef<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
+  const box = useRef<HTMLTextAreaElement>(null);
   // Its bot's (the page keys it by its id), so the timer and the page's leaving can call it.
   const save = useCallback(() => {
     window.clearTimeout(timer.current);
@@ -110,7 +112,7 @@ function Instructions({ bot }: { bot: RepoReviewer }) {
     pending.current = null;
     if (text === null) return;
     updateState(() => api.setRepoReviewerInstructions(bot.id, text)).then(
-      () => pending.current === null && setTyped(null),
+      () => pending.current === null && document.activeElement !== box.current && setTyped(null),
       (err: unknown) => showError("Couldn’t save the instructions", err),
     );
   }, [bot.id]);
@@ -122,9 +124,20 @@ function Instructions({ bot }: { bot: RepoReviewer }) {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(save, SAVE_AFTER);
   };
+  // Left: saved if anything's waiting (the bot's own shown once it is), else the bot's own at once.
+  const leave = () => (pending.current === null ? setTyped(null) : save());
+  // Pressed anywhere in its tab, not just on its words (the user's call, Dec 17: "clicking anywhere in the instructions
+  // should focus"): typing in it, at its end, as a page's editor does (Linear's description, Notes).
+  const typeAtEnd = (e: MouseEvent<HTMLDivElement>) => {
+    const field = box.current;
+    if (!field || e.target === field) return;
+    e.preventDefault();
+    field.focus();
+    field.setSelectionRange(field.value.length, field.value.length);
+  };
   return (
-    <div className="bot-instructions">
-      <textarea className="bot-instructions-box" aria-label="Instructions" value={typed ?? asTyped(bot.instructions)} spellCheck={false} onChange={(e) => change(e.target.value)} onBlur={save} />
+    <div className="bot-instructions" onMouseDown={typeAtEnd}>
+      <textarea ref={box} className="bot-instructions-box" aria-label="Instructions" value={typed ?? asTyped(bot.instructions)} spellCheck={false} onChange={(e) => change(e.target.value)} onBlur={leave} />
       <p className="bot-instructions-note">
         <BotIcon color={undefined} size={14} />
         Runs when swarms finish. Checks changes based on your instructions.
@@ -209,7 +222,8 @@ function Runs({ runs, bots, picked, onPick }: { runs: BotRun[]; bots: RepoReview
   // is the commit text").
   const entries = useMemo(() => runs.map(({ run, title }) => {
     const { bot: _bot, kind: _kind, kindName: _name, ...entry } = runEntry(run, bots);
-    return { ...entry, title: run.commit.sha.slice(0, 7), detail: run.commit.subject, group: { id: run.task, label: `Swarm: ${title}` } };
+    // "Commit: " before its id, as "Bot: " and "Swarm: " before theirs (the user's call, Dec 17).
+    return { ...entry, title: `Commit: ${run.commit.sha.slice(0, 7)}`, detail: run.commit.subject, group: { id: run.task, label: `Swarm: ${title}` } };
   }), [runs, bots]);
   const [folds, setFolds] = useState<Folds>({});
   return <RunningList by="own" entries={entries} folds={folds} picked={picked && `run:${picked}`} onFold={setFolds} onPick={(pick) => onPick(pick.id)} />;
@@ -251,7 +265,7 @@ function Transcript({ run, task, onGo, onCommit, onClose, onOpenFile }: { run: R
                 </div>
                 <div className="bar sub-bar">
                   <button type="button" className="crumb go-to go-to-commit" onClick={onCommit}>
-                    <span className="label">Go to commit {run.commit.sha.slice(0, 7)}</span>
+                    <span className="label">Go to Commit: {run.commit.sha.slice(0, 7)}</span>
                     <ArrowUpRight size={14} />
                   </button>
                 </div>

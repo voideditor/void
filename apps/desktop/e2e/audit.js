@@ -138,7 +138,7 @@ const byId = (id) => saved().find((t) => t.id === id);
       onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-run")).length,
       states: document.querySelectorAll(".kanban .task-row > .task-state").length,
       rows: document.querySelectorAll(".kanban .task-row").length,
-      onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !!h.querySelector(".state-icon")),
+      onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !h.querySelector(".state-icon")),
       rowIcons: [...document.querySelectorAll(".kanban .task-row")].every((r) => (["backlog", "todo", "done", "canceled", "recurring"].includes(r.dataset.status) ? !!r.querySelector(".task-state > .state-icon") : !r.querySelector(".task-state > .state-icon"))),
       // A heading's background is its ::before's, 1 in from its top and bottom, as its rows' are.
       headings: [...document.querySelectorAll(".kanban-heading")].map((h) => getComputedStyle(h, "::before").backgroundColor),
@@ -152,16 +152,13 @@ const byId = (id) => saved().find((t) => t.id === id);
       looks.headings.length > 1 &&
       looks.headings[0] !== "rgba(0, 0, 0, 0)" &&
       looks.headings.slice(1).every((bg) => bg === "rgba(0, 0, 0, 0)"),
-    "3. The board: a row's priority only once it has one (none, nothing there); its state its first column's (in progress, its dot; else its group's icon), no icon by its title, its group's icon on its heading too; only the hovered heading is highlighted",
+    "3. The board: a row's priority only once it has one (none, nothing there); its state its first column's (in progress, its dot; else its group's icon), no icon by its title nor on a heading (its arrow there); only the hovered heading is highlighted",
     looks,
   );
-  // The board's groups top to bottom, each heading its state's icon in its color (its rows' too: the user's call, Dec 17).
+  // The board's groups top to bottom, no icon on any heading, its arrow in the icon's place (its rows have theirs: the user's
+  // call, Dec 17).
   const statuses = await page.evaluate(() =>
-    [...document.querySelectorAll(".kanban-heading")].map((h) => {
-      const icon = h.querySelector(".state-icon");
-      const caret = h.querySelector(".caret");
-      return [h.querySelector(".label")?.textContent, icon?.dataset.state, icon && getComputedStyle(icon).color, caret && getComputedStyle(caret).color];
-    }),
+    [...document.querySelectorAll(".kanban-heading")].map((h) => [h.querySelector(".label")?.textContent, h.closest(".kanban-group")?.dataset.group, h.querySelectorAll(".state-icon").length]),
   );
   const GROUPS = { Done: "done", "In progress": "in_progress", Todo: "todo", Backlog: "backlog", Recurring: "recurring", Canceled: "canceled", Bots: "bots" };
   // Light or dark: every row's icon but Done's the one shade, --muted (Backlog's and Canceled's, Recurring's too); Done the
@@ -190,12 +187,12 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   check(
     statuses.length > 1 &&
-      statuses.every(([name, status, color, caret]) => GROUPS[name] === status && (!COLOR[status] || COLOR[status].includes(color)) && (status === "done" || color === caret)) &&
+      statuses.every(([name, group, icons]) => GROUPS[name] === group && icons === 0) &&
       statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)) &&
       rowIcons.length > 0 &&
       rowIcons.every(([state, color, group]) => state === group && group !== "in_progress" && COLOR[state]?.includes(color)) &&
       dots.every(([state, color, group]) => group === "in_progress" && COLOR[state]?.includes(color)),
-    "45. The board's groups and Bots top to bottom, each heading its icon in its color: Done, In progress, Todo, Backlog, Recurring, Canceled, Bots; each row its group's icon in its color too (Done's green), an In progress one its dot in its color (asking you orange, new to you blue)",
+    "45. The board's groups and Bots top to bottom, no icon on a heading (its arrow there): Done, In progress, Todo, Backlog, Recurring, Canceled, Bots; each row its group's icon in its color (Done's green), an In progress one its dot in its color (asking you orange, new to you blue)",
     { statuses, rowIcons, dots },
   );
   // A row with none: its priority's menu from its right-click menu's Priority.
@@ -227,14 +224,14 @@ const byId = (id) => saved().find((t) => t.id === id);
       // Its tasks 12 under its title bar, no line between.
       under: Math.round(box(".kanban-tasks").top - box(".board-bar").bottom),
       line: getComputedStyle(document.querySelector(".kanban .board-bar")).borderBottomColor,
-      // Its ⋯ as far in from the title bar's right as a bar's last button (6).
+      // Its ⋯ as far in from the title bar's right as its words are from its left (16: the user's call, Dec 17).
       right: Math.round(box(".kanban .board-bar").right - box(".board-more").right),
       titleBar: Math.round(box(".kanban .board-bar").height),
       windowButtons: Math.round(box(".kanban .board-title").top + box(".kanban .board-title").height / 2),
     };
   });
   check(
-    placed.seen.length === 0 && placed.inTitleBar === 2 && placed.under === 12 && placed.line === "rgba(0, 0, 0, 0)" && placed.right === 6,
+    placed.seen.length === 0 && placed.inTitleBar === 2 && placed.under === 12 && placed.line === "rgba(0, 0, 0, 0)" && placed.right === 16,
     "4. Its filter (who made them; none of who sees them) and the project's ⋯ at its title bar's right, in it, no line under it, its tasks 12 under",
     placed,
   );

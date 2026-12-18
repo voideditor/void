@@ -858,8 +858,10 @@
  * theirs and theirs about 31 under the tab bar: nearer the words than anything else, so they read as the words' own, as
  * Notion's Add icon and Add cover read as a title's (Refactoring UI: more space around a group than within it).
  *
- * Shown only while the instructions are pointed at or typed in, or while their dialog's open (the user's call, Dec 18:
- * "only appear on hover or on active text"), their room kept meanwhile so nothing moves; wiped in from the left ("fancy
+ * Shown only while the instructions are active (typed in: a press anywhere on them puts the caret there; or one of these
+ * has the focus), or while their dialog's open, never just as they're pointed at (the user's calls, Dec 18: "only appear on
+ * hover or on active text", then "transition in on active not on hover"), their room kept meanwhile so nothing moves;
+ * wiped in from the left ("fancy
  * left to right fade-in ... not just abrupt"): a soft edge (a mask, 20% of its sweep wide) sweeps them in left to right as
  * each drifts 4 right into place, the second a beat (60ms) after the first, 480ms, slowing as it lands (an entrance
  * decelerates: Material's motion); gone quicker (180ms, an exit's), back the way it came; at once with less motion asked for.
@@ -886,7 +888,7 @@
   transition: translate 180ms ease-in;
 }
 
-.bot-instructions:is(:hover, :focus-within) > .bot-suggestions,
+.bot-instructions:focus-within > .bot-suggestions,
 .bot-suggestions[data-open] {
   visibility: visible;
   mask-position: 0 0;
@@ -895,13 +897,13 @@
     visibility 0s;
 }
 
-.bot-instructions:is(:hover, :focus-within) > .bot-suggestions > .button,
+.bot-instructions:focus-within > .bot-suggestions > .button,
 .bot-suggestions[data-open] > .button {
   translate: 0 0;
   transition: translate 480ms cubic-bezier(0.33, 1, 0.68, 1);
 }
 
-.bot-instructions:is(:hover, :focus-within) > .bot-suggestions > .button + .button,
+.bot-instructions:focus-within > .bot-suggestions > .button + .button,
 .bot-suggestions[data-open] > .button + .button {
   transition-delay: 60ms;
 }
@@ -909,8 +911,8 @@
 @media (prefers-reduced-motion: reduce) {
   .bot-suggestions,
   .bot-suggestions > .button,
-  .bot-instructions:is(:hover, :focus-within) > .bot-suggestions,
-  .bot-instructions:is(:hover, :focus-within) > .bot-suggestions > .button,
+  .bot-instructions:focus-within > .bot-suggestions,
+  .bot-instructions:focus-within > .bot-suggestions > .button,
   .bot-suggestions[data-open],
   .bot-suggestions[data-open] > .button {
     transition: none;

@@ -588,10 +588,11 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // ---- its Instructions' suggestions (the user's calls, Dec 18: "Create with session and See examples ... in a good looking
   // subtle way", "above where the text starts ... without line between with icon next to them ... ai symbol instead of play
   // button", "make them only appear on hover or on active text ... fancy left to right fade-in", "create with ai, examples
-  // should be text too"): right over its words, in their column, text buttons (no border or fill, --muted, an icon each:
-  // Sparkles, then Lightbulb), 4 apart, the first one's icon where the words start, 24 under the tab bar, their boxes right
-  // on the words', no line between; hidden till the instructions are pointed at or typed in (their room kept: the words
-  // don't move), then wiped in from the left (a mask sweeping left to right, 480ms; out in 180ms); on Runs, none.
+  // should be text too", "transition in on active not on hover"): right over its words, in their column, text buttons (no
+  // border or fill, --muted, an icon each: Sparkles, then Lightbulb), 4 apart, the first one's icon where the words start,
+  // 24 under the tab bar, their boxes right on the words', no line between; hidden till the instructions are active (typed
+  // in), not as they're pointed at (their room kept: the words don't move), then wiped in from the left (a mask sweeping
+  // left to right, 480ms; out in 180ms); on Runs, none.
   await openBoard();
   await botRow("Tests").click();
   await tab("Instructions").click();
@@ -635,17 +636,17 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     const got = await suggestionsLook();
     return !got.shown && got.mask === "100% 0px" && got;
   }, 3000);
-  // Pointed at: wiped in.
+  // Only pointed at: still hidden.
   await page.locator(".bot-page .bot-instructions-box").hover();
-  const pointed = await until(async () => {
+  await sleep(250);
+  const pointed = await suggestionsLook();
+  // Typed in (pressed: the caret in it), the pointer away: wiped in.
+  await page.locator(".bot-page .bot-instructions-box").click();
+  await page.locator(".bot-page .main-header").hover();
+  const active = await until(async () => {
     const got = await suggestionsLook();
     return got.shown && got.mask === "0px 0px" && got;
   }, 3000);
-  // Typed in, the pointer away: still shown.
-  await page.locator(".bot-page .bot-instructions-box").focus();
-  await page.locator(".bot-page .main-header").hover();
-  await sleep(250);
-  const typedIn = await suggestionsLook();
   await page.evaluate(() => document.activeElement?.blur());
   await tab("Runs").click();
   await page.locator(".bot-page .running-row").first().waitFor({ timeout: 3000 });
@@ -655,7 +656,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   check(
     !!rest &&
       rest.wordsUnderBar === 48 &&
-      same(pointed && { ...pointed, wipe: undefined }, {
+      !pointed.shown &&
+      same(active && { ...active, wipe: undefined }, {
         shown: true,
         mask: "0px 0px",
         wipe: undefined,
@@ -670,12 +672,11 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
         wordsUnderBar: 48,
         noLine: true,
       }) &&
-      pointed.wipe === "from the left mask-position 0.48s" &&
+      active.wipe === "from the left mask-position 0.48s" &&
       rest.wipe === "from the left mask-position 0.18s" &&
-      typedIn.shown &&
       suggestionsOnRuns === 0,
-    "on its Instructions, right over its words, in their column: Create with AI (Sparkles) and Examples (Lightbulb), text buttons (no border or fill, --muted), 4 apart, the first icon where the words start, 24 under the tab bar, right on the words, no line between; hidden till pointed at or typed in (the words 48 under the tab bar either way), wiped in from the left (480ms; out in 180ms); none on Runs",
-    { rest, pointed, typedIn: typedIn.shown, suggestionsOnRuns },
+    "on its Instructions, right over its words, in their column: Create with AI (Sparkles) and Examples (Lightbulb), text buttons (no border or fill, --muted), 4 apart, the first icon where the words start, 24 under the tab bar, right on the words, no line between; hidden till the instructions are typed in, not just pointed at (the words 48 under the tab bar either way), wiped in from the left (480ms; out in 180ms); none on Runs",
+    { rest, pointed: pointed.shown, active, suggestionsOnRuns },
   );
   // Examples: a dialog (Examples), its names at its left, the first picked and the list focused, its instructions at its
   // right; Down picks the next; Copy (its one button) puts it on the clipboard, never in the bot's instructions (the user's
@@ -685,7 +686,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     window.__copied = [];
     navigator.clipboard.writeText = async (text) => void window.__copied.push(text);
   });
-  await page.locator(".bot-page .bot-instructions-box").hover();
+  await page.locator(".bot-page .bot-instructions-box").focus();
   await page.locator(".bot-page .bot-suggestions > button", { hasText: "Examples" }).click();
   const examplesDialog = page.locator(".alert.bot-examples");
   await examplesDialog.waitFor({ timeout: 3000 });
@@ -734,7 +735,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   );
   // Create with AI: a session in its project, opened, its first message asking its Main agent to write them with you (its
   // name, its instructions now, set_reviewer_instructions); the agent's call saves them to the bot.
-  await page.locator(".bot-page .bot-instructions-box").hover();
+  await page.locator(".bot-page .bot-instructions-box").focus();
   await page.locator(".bot-page .bot-suggestions > button", { hasText: "Create with AI" }).click();
   const askedChat = () =>
     fs.readdirSync(path.join(DATA, "threads")).flatMap((f) => {

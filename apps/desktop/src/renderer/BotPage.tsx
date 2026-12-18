@@ -3,7 +3,7 @@ import { Tabs } from "radix-ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { asTyped } from "../shared/instructions";
-import type { RepoReviewer, ReviewRun, Thread } from "../shared/types";
+import type { RepoReviewer, Review, ReviewRun, Thread } from "../shared/types";
 import { api } from "./api";
 import { BotModel } from "./BotModel";
 import { TabItem } from "./ChatTabs";
@@ -58,7 +58,6 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
         <BotIcon color={botColor(bot.id, state.repoReviewers)} />
         {/* "Bot: " before its name, "Session: " before a session's (the user's calls, Dec 17: "so i can even follow"; every row a session). */}
         <span className="bar-title">Bot: {bot.name}</span>
-        <BotModel bot={bot} onOpenSettings={() => shell.settingsAt({ to: "add-provider" })} />
       </header>
       <Group orientation="horizontal" className="main-split">
         <Panel id="bot" minSize="360px" className="main-pane bot-main">
@@ -73,7 +72,7 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
               tab === "runs" ? (
                 <Runs runs={runs} bots={state.repoReviewers} picked={picked?.run.id} onPick={setOpen} />
               ) : (
-                <Instructions key={bot.id} bot={bot} />
+                <Instructions key={bot.id} bot={bot} onOpenSettings={() => shell.settingsAt({ to: "add-provider" })} />
               )
             }
           />
@@ -101,9 +100,10 @@ const SAVE_AFTER = 500;
 
 /**
  * What it checks (docs/design.md, A bot): its instructions, a box filling its page, typed in at once (nothing to click to
- * edit), saved as they're typed (a rest, or the box left, or the page); under it, what it does.
+ * edit), saved as they're typed (a rest, or the box left, or the page); under it, what it does, and its model (BotModel; the
+ * user's call, Dec 18: "at the bottom near the description only on the instructions page").
  */
-function Instructions({ bot }: { bot: RepoReviewer }) {
+function Instructions({ bot, onOpenSettings }: { bot: RepoReviewer; onOpenSettings: () => void }) {
   // What's typed, as typed, while it's typed in (what's saved is trimmed: a line just begun would go as it saves, the user's
   // call, Dec 17: "truncates newlines if u stop typing"); left, the bot's own again, so a change made elsewhere shows.
   const [typed, setTyped] = useState<string | null>(null);
@@ -135,7 +135,8 @@ function Instructions({ bot }: { bot: RepoReviewer }) {
   // should focus"): typing in it, at its end, as a page's editor does (Linear's description, Notes).
   const typeAtEnd = (e: MouseEvent<HTMLDivElement>) => {
     const field = box.current;
-    if (!field || e.target === field) return;
+    // Its model's picker (a button) takes its own press.
+    if (!field || e.target === field || (e.target instanceof Element && e.target.closest("button"))) return;
     e.preventDefault();
     field.focus();
     field.setSelectionRange(field.value.length, field.value.length);
@@ -143,10 +144,11 @@ function Instructions({ bot }: { bot: RepoReviewer }) {
   return (
     <div className="bot-instructions" onMouseDown={typeAtEnd}>
       <textarea ref={box} className="bot-instructions-box" aria-label="Instructions" placeholder={PLACEHOLDER} value={typed ?? asTyped(bot.instructions)} spellCheck={false} onChange={(e) => change(e.target.value)} onBlur={leave} />
-      <p className="bot-instructions-note">
+      <div className="bot-instructions-note">
         <BotIcon color={undefined} size={14} />
         Runs when sessions finish. Reviews changes based on your instructions.
-      </p>
+        <BotModel bot={bot} onOpenSettings={onOpenSettings} />
+      </div>
     </div>
   );
 }
@@ -215,6 +217,11 @@ function runsOf(reviewRuns: ReviewRun[], threads: Thread[], botId: string) {
 /** A bot's runs, each with its task's chat (if it has one) and its title. */
 type BotRun = ReturnType<typeof runsOf>[number];
 
+const VERDICT_WORD: Record<Review["state"], string> = { running: "Reviewing", passed: "Passed", failed: "Failed", canceled: "Canceled", none: "No verdict" };
+
+/** How a review came out, on its row: its verdict's word, then what it found (its summary), where it gave one. */
+const resultOf = (review: Review) => ({ verdict: review.state, text: "summary" in review && review.summary ? `${VERDICT_WORD[review.state]}: ${review.summary}` : VERDICT_WORD[review.state] });
+
 /**
  * The tasks a bot reviewed (RunningList, by their own group): each swarm under its name, its rows this bot's reviews of its
  * commits (the verdict's icon, the commit's short id, then its subject, faded, when),
@@ -227,8 +234,9 @@ function Runs({ runs, bots, picked, onPick }: { runs: BotRun[]; bots: RepoReview
   // is the commit text").
   const entries = useMemo(() => runs.map(({ run, title }) => {
     const { bot: _bot, kind: _kind, kindName: _name, ...entry } = runEntry(run, bots);
-    // "Commit: " before its id, as "Bot: " and "Swarm: " before theirs (the user's call, Dec 17).
-    return { ...entry, title: `Commit: ${run.commit.sha.slice(0, 7)}`, detail: run.commit.subject, group: { id: run.task, label: `Session: ${title}` } };
+    // "Commit: " before its id, as "Bot: " and "Swarm: " before theirs (the user's call, Dec 17); after its subject, how it
+    // came out (the user's call, Dec 18: "each row says Passed or Failed and what it found").
+    return { ...entry, title: `Commit: ${run.commit.sha.slice(0, 7)}`, detail: run.commit.subject, result: resultOf(run.review), group: { id: run.task, label: `Session: ${title}` } };
   }), [runs, bots]);
   const [folds, setFolds] = useState<Folds>({});
   return <RunningList by="own" entries={entries} folds={folds} picked={picked && `run:${picked}`} onFold={setFolds} onPick={(pick) => onPick(pick.id)} />;

@@ -161,7 +161,9 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       const fills =
         look.borderTopWidth === "0px" && look.backgroundColor === "rgba(0, 0, 0, 0)" && look.outlineStyle === "none" &&
         Math.abs(left - right) <= 1 && left >= 24 && r.width <= 720.5 && r.height > main.height * 0.6 && !!note && Math.abs(note.left - r.left) <= 0.5;
-      return { text: box.value, note: document.querySelector(".bot-page .bot-instructions-note")?.textContent ?? null, robot: !!document.querySelector(".bot-page .bot-instructions-note svg"), fills };
+      // Its note's own words (its model's picker after them aside).
+      const noteWords = [...(document.querySelector(".bot-page .bot-instructions-note")?.childNodes ?? [])].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join("").trim();
+      return { text: box.value, note: noteWords || null, robot: !!document.querySelector(".bot-page .bot-instructions-note svg"), fills };
     });
   const NOTE = "Runs when sessions finish. Reviews changes based on your instructions.";
 
@@ -201,7 +203,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     return {
       crumb: bot.querySelector(".page-title .crumb")?.textContent ?? null,
       title: bot.querySelector(".page-title .bar-title")?.textContent ?? null,
-      // At its right, its model alone (BotModel), where a task's facts are.
+      // Nothing at its right (its model's at its Instructions' foot).
       facts: [...bot.querySelectorAll(".page-title .pill")].map((p) => p.getAttribute("aria-label")),
       backs: bot.querySelectorAll(".main-header .bar-back").length,
       arrows: bot.querySelectorAll(".page-title > .crumb .crumb-arrow").length,
@@ -216,8 +218,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   });
   check(
     // History's icon, lucide's RotateCcwClock now (History its old name).
-    same(opened, { crumb: "demo", title: "Bot: Tests", facts: ["Model"], backs: 0, arrows: 1, tabs: ["Instructions", "Runs"], icons: [[], []], picked: "Instructions", adds: 0, settings: 0, composer: 0 }),
-    "a bot clicked: its page (not its project's settings): ← demo › Bot: Tests (Back's arrow in its crumb), its model at its right, no Back under it, Instructions (picked) and Runs; no text box",
+    same(opened, { crumb: "demo", title: "Bot: Tests", facts: [], backs: 0, arrows: 1, tabs: ["Instructions", "Runs"], icons: [[], []], picked: "Instructions", adds: 0, settings: 0, composer: 0 }),
+    "a bot clicked: its page (not its project's settings): ← demo › Bot: Tests (Back's arrow in its crumb), nothing at its right, no Back under it, Instructions (picked) and Runs; no text box",
     opened,
   );
   check(same(await pickedOut(), ["demo"]), "its project picked out in the sidebar, as a task's page has it", await pickedOut());
@@ -243,9 +245,9 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   });
   check(Math.abs(noteCentered) <= 1, "under its Instructions, its robot and words centered under the box", noteCentered);
 
-  // ---- its model at its title bar's right, as a task's facts are (the box's model picker): one made before bots had their
-  // own says Session's model; one picked, its own, saved (the user's call, Dec 17)
-  const modelPill = page.locator('.bot-page .page-title .task-facts button[aria-label="Model"]');
+  // ---- its model at its Instructions' foot, in its note (the model picker every box has; the user's call, Dec 18): one made
+  // before bots had their own shows your default chat model (its reviews reply with it); one picked, its own, saved
+  const modelPill = page.locator('.bot-page .bot-instructions-note button[aria-label="Model"]');
   const unsetSays = (await modelPill.textContent())?.trim();
   await modelPill.click();
   const choice = page.locator('.model-menu [role="menuitemradio"]').nth(1);
@@ -255,8 +257,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const savedModel = await until(() => reviewers().find((r) => r.id === "b-tests")?.model ?? null, 3000);
   const pillSays = (await modelPill.textContent())?.trim();
   check(
-    unsetSays === "Session's model" && typeof savedModel === "string" && !!chosen && !!pillSays?.startsWith(chosen),
-    "its model at its title bar's right: Session's model till one's picked; picked, saved as its own, its pill saying it",
+    !!unsetSays && unsetSays !== "Session's model" && unsetSays !== "Add provider" && typeof savedModel === "string" && !!chosen && !!pillSays?.startsWith(chosen),
+    "its model at its Instructions' foot: your default chat model till one's picked; picked, saved as its own, its pill saying it",
     { unsetSays, chosen, savedModel, pillSays },
   );
 
@@ -270,7 +272,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.keyboard.press("Enter");
   await page.keyboard.type("Lint it too");
   const saved = await until(() => reviewers().find((r) => r.id === "b-tests")?.instructions === `${TESTS}\nLint it too`, 5000);
-  const afterEdit = { text: await box.inputValue(), focused: await box.evaluate((el) => el === document.activeElement), buttons: await page.locator(".bot-page .bot-instructions button").count() };
+  const afterEdit = { text: await box.inputValue(), focused: await box.evaluate((el) => el === document.activeElement), buttons: await page.locator('.bot-page .bot-instructions button:not([aria-label="Model"])').count() };
   check(
     !!saved && same(afterEdit, { text: `${TESTS}\nLint it too`, focused: true, buttons: 0 }),
     "typed in at once, nothing to click: saved as it's typed (after a rest), as typed, the box keeping the focus; no Save button",
@@ -302,18 +304,22 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const pastCards = ".bot-page .running-part .running-row";
   await page.locator(pastCards).first().waitFor({ timeout: 3000 });
   const listed = await page.locator(pastCards).evaluateAll((all) =>
-    all.map((c) => ({ run: c.dataset.running, verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, robot: !!c.querySelector(".running-kind .bot-icon"), group: c.closest(".running-part")?.dataset.part, commit: c.querySelector(".label")?.textContent, subject: c.querySelector(".list-detail")?.textContent, when: c.querySelector(".list-time")?.textContent, tall: Math.round(c.getBoundingClientRect().height), under: Math.round(c.querySelector(".reviewer-icon").getBoundingClientRect().left - c.closest(".running-part").querySelector(".kanban-heading .label").getBoundingClientRect().left), titleUnder: Math.round(c.querySelector(".label").getBoundingClientRect().left - c.closest(".running-part").querySelector(".kanban-heading .label").getBoundingClientRect().left), buttons: c.querySelectorAll("button").length })),
+    all.map((c) => ({ run: c.dataset.running, verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, robot: !!c.querySelector(".running-kind .bot-icon"), group: c.closest(".running-part")?.dataset.part, commit: c.querySelector(".label")?.textContent, subject: c.querySelector(".list-detail:not(.running-result)")?.textContent, result: c.querySelector(".running-result")?.textContent, when: c.querySelector(".list-time")?.textContent, tall: Math.round(c.getBoundingClientRect().height), under: Math.round(c.querySelector(".reviewer-icon").getBoundingClientRect().left - c.closest(".running-part").querySelector(".kanban-heading .label").getBoundingClientRect().left), titleUnder: Math.round(c.querySelector(".label").getBoundingClientRect().left - c.closest(".running-part").querySelector(".kanban-heading .label").getBoundingClientRect().left), buttons: c.querySelectorAll("button").length })),
   );
   const parts = await page.locator(".bot-page .running-part > .kanban-heading").evaluateAll((all) => all.map((f) => [f.closest(".running-part")?.dataset.part, f.getAttribute("aria-expanded")]));
   const runsPicked = await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent();
   check(
     same(listed.map(({ when: _, ...r }) => r), [
-      { run: "run:run-totals", verdict: "failed", robot: false, group: "Session: Fix the totals", commit: "Commit: f0e1d2c", subject: "Round totals to cents", tall: 36, under: 0, titleUnder: 22, buttons: 0 },
-      { run: "run:run-receipt", verdict: "passed", robot: false, group: "Session: Add the receipt", commit: `Commit: ${SHA.receipt.slice(0, 7)}`, subject: "Add the receipt page", tall: 36, under: 0, titleUnder: 22, buttons: 0 },
+      { run: "run:run-totals", verdict: "failed", robot: false, group: "Session: Fix the totals", commit: "Commit: f0e1d2c", subject: "Round totals to cents", result: "Failed: Nothing tests the rounding", tall: 36, under: 0, titleUnder: 22, buttons: 0 },
+      { run: "run:run-receipt", verdict: "passed", robot: false, group: "Session: Add the receipt", commit: `Commit: ${SHA.receipt.slice(0, 7)}`, subject: "Add the receipt page", result: "Passed: Its page has a test", tall: 36, under: 0, titleUnder: 22, buttons: 0 },
     ]) && listed.every((r) => / ago$/.test(r.when ?? "")) && same(parts, [["Session: Fix the totals", "true"], ["Session: Add the receipt", "true"]]) && runsPicked === "Runs",
-    "Runs (picked): its sessions, each under its name (open, Session: before it), the latest run's first; under each, a row a review of its commits (36 tall): a level in from its heading: its verdict where its heading's name starts, its commit's short id past it, then its subject, when, no button; no robot by a swarm's name",
+    "Runs (picked): its sessions, each under its name (open, Session: before it), the latest run's first; under each, a row a review of its commits (36 tall): a level in from its heading: its verdict where its heading's name starts, its commit's short id past it, then its subject, how it came out (Passed or Failed and what it found), when, no button; no robot by a swarm's name",
     { listed, parts, runsPicked },
   );
+
+  // Its model's picker on its Instructions tab alone (the user's call, Dec 18: "only on the instructions page").
+  const modelOnRuns = await page.evaluate(() => [...document.querySelectorAll('.bot-page button[aria-label="Model"]')].some((b) => b.checkVisibility()));
+  check(!modelOnRuns, "on Runs, no model picker: it's on its Instructions tab alone", modelOnRuns);
 
   // ---- a run clicked: its Transcript beside the list, as the side column is beside a chat (its tab, its ×), what the
   // Background tab shows of it (A run): what it found, then its review chat; the list stays, its card picked out, the bot's

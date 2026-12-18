@@ -1219,11 +1219,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   ends. Deleting or archiving a chat takes its children and theirs with it, a background agent's own worktree and branch too.
 - **A bot** (`BotPage`): one of a project's review bots (its board's Bots), a page as a task's is: what its row opens,
   and what making one in the box opens once it's made; in the board's place, the sidebar as it was (its project picked
-  out). Its title bar a task's (`.page-title`): its crumbs › its name; at its right, where a task's facts are, its model (the
-  box's model picker, `ModelPicker`, `BotModel`: the model its reviews reply with, and that model's effort and fast mode,
-  saved as they're picked; one made before bots had their own says Session's model, as its reviews reply with their
-  session's, till one's picked; the user's call, Dec 17: "should be able to select a model ... choose most tasteful
-  place"). Under it,
+  out). Its title bar a task's (`.page-title`): its crumbs › its name, nothing at its right. Under it,
   two tabs, no +, each as it was left, and the
   page too, opened again (As it was left: the last 4 bots' kept drawn): Instructions, picked as it first opens (after,
   the tab it was last on), what it checks: its words on the page itself, as Linear's issue description is (no box, no
@@ -1234,12 +1230,18 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   no Save), what's typed kept as typed while it's typed in (what's saved is trimmed: a line just begun never cut as it
   saves; the user's call, Dec 17); under it, 8 down, its robot (14) and "Runs when
   sessions finish. Reviews changes based on your instructions." (`--muted`, `--text-sm`, centered under the box; the user's
-  calls, Dec 17: "should be centered horizontally", "Checks changes -> Reviews changes"; the
+  calls, Dec 17: "should be centered horizontally", "Checks changes -> Reviews changes"), then, 8 after its words, its model
+  (the model picker every box has, `ModelPicker`, `BotModel`: the model its reviews reply with, and that model's effort and
+  fast mode, saved as they're picked; a bot is made with your default chat model, the box's, and one made before bots had
+  their own replies with your default too and shows it; on Instructions alone, the user's call, Dec 18: "at the bottom near
+  the description only on the instructions page"; the
   user's call, Dec 17: as a chat it looked like a message, and the Main agent only starts it, never talks to it); no
   input box. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is): the sessions it
   reviewed, each a group under its name, "Session: " before it (as the Background tasks tab's groups are: Caret, name, count; open at first), the one
   with the latest run first, and under each a row a review of its commits, newest first, a level in from its heading: its
-  verdict's icon where its heading's name starts, "Commit: " and the commit's short id past it, then its subject (`.list-detail`), when (the
+  verdict's icon where its heading's name starts, "Commit: " and the commit's short id past it, then its subject (`.list-detail`), then how it came out (the user's
+  call, Dec 18: "each row says Passed or Failed and what it found"): its verdict's word and, where it gave one, what it found
+  ("Failed: Nothing tests the rounding"), in its verdict's color (Passed --added, Failed --removed, the rest --muted), when (the
   user's call, Dec 17: "the a1234 thing is first and the description is the commit text"), no button of its own; no robot by them (the page is the bot's: organization says which is the
   swarm and which the bot); clicked, its Transcript opens in a column at
   the page's right, as a task's side column is beside its chat: under the title bar, its tab bar level with the page's

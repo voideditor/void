@@ -48,6 +48,8 @@ interface Entry {
   botId?: string;
   /** The group it's listed under where a list groups by its own (a bot's Runs: its task's). */
   group?: { id: string; label: string };
+  /** How its review came out, said after its words (a bot's Runs: Passed or Failed and what it found), in its verdict's color. */
+  result?: { verdict: string; text: string };
   stop?: () => void;
   /** What its page shows, read as its card's reached (pointed at, or by the keyboard): clicked, its page shows whole. */
   read?: () => Promise<unknown>;
@@ -133,6 +135,11 @@ function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen:
       <NameIn id={entry.key} className="label" text={entry.title} />
       {entry.preview && <code className="list-detail running-preview">{entry.preview}</code>}
       {entry.detail && <span className="list-detail">{entry.detail}</span>}
+      {entry.result && (
+        <span className="list-detail running-result" data-verdict={entry.result.verdict}>
+          {entry.result.text}
+        </span>
+      )}
       {entry.going ? <Stopwatch since={entry.since} className="list-time" /> : <span className="list-time">{ago(entry.ended ?? entry.since, true)}</span>}
       {stop && (
         <Tip label="Stop">

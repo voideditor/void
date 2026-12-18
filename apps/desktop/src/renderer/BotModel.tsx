@@ -3,10 +3,10 @@ import { ModelPicker } from "./ModelPicker";
 import { setReviewerSettings, useAiSettings } from "./queries";
 
 /**
- * A bot's model, at its page's title bar's right where a task's facts are (the user's call, Dec 17: "should be able to select
- * a model idk where to put this but should choose most tasteful place"): the box's model picker, the model its reviews reply
- * with, and that model's effort and fast mode, saved as they're picked (a model picked, its own effort and fast mode). One
- * made before bots had their own says Session's model, as its reviews reply with their session's, till one's picked.
+ * A bot's model, at the foot of its Instructions tab, in its note (the user's call, Dec 18: "at the bottom near the description
+ * only on the instructions page"): the model picker every box has, the model its reviews reply with, and that model's effort
+ * and fast mode, saved as they're picked (a model picked, its own effort and fast mode). A bot is made with your default chat
+ * model (the box's); one made before bots had their own replies with your default too, and says so.
  */
 export function BotModel({ bot, onOpenSettings }: { bot: RepoReviewer; onOpenSettings: () => void }) {
   const ai = useAiSettings();
@@ -18,9 +18,5 @@ export function BotModel({ bot, onOpenSettings }: { bot: RepoReviewer; onOpenSet
     onEffort: (effort: Effort) => save({ effort, fast: bot.fast }),
     onFast: (fast: boolean) => save({ effort: bot.effort, fast }),
   };
-  return (
-    <div className="task-facts">
-      <ModelPicker value={bot.model} unset="Session's model" chat={chat} onChange={(next) => setReviewerSettings(bot.id, { model: next })} onOpenSettings={onOpenSettings} />
-    </div>
-  );
+  return <ModelPicker value={bot.model} chat={chat} onChange={(next) => setReviewerSettings(bot.id, { model: next })} onOpenSettings={onOpenSettings} />;
 }

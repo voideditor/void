@@ -84,8 +84,6 @@ interface ModelPickerProps {
   chat?: { effort: Effort | undefined; fast: boolean; onEffort: (effort: Effort) => void; onFast: (on: boolean) => void } | undefined;
   onChange: (model: string) => void;
   onOpenSettings: () => void;
-  /** What it says while `value`'s unset, where that isn't the default (a review bot's with none picked: Session's model). */
-  unset?: string | undefined;
 }
 
 /**
@@ -96,7 +94,7 @@ interface ModelPickerProps {
  * disabled where it can't: how hard it thinks (Effort, a menu of its levels) and its fast mode. With no provider yet, a way
  * to Settings instead.
  */
-export function ModelPicker({ value, chat, onChange, onOpenSettings, unset }: ModelPickerProps) {
+export function ModelPicker({ value, chat, onChange, onOpenSettings }: ModelPickerProps) {
   const settings = useAiSettings();
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<string | null>(null);
@@ -147,8 +145,11 @@ export function ModelPicker({ value, chat, onChange, onOpenSettings, unset }: Mo
     <DropdownMenu.Root open={open} onOpenChange={onOpenChange}>
       <DropdownMenu.Trigger asChild>
         <button type="button" className="pill" aria-label="Model">
-          <span className="pill-label">{value === undefined && unset !== undefined ? unset : `${model.label}${effortOf(model, tuned.effort)}`}</span>
-          {(value !== undefined || unset === undefined) && model.fast && tuned.fast && <Zap size={12} fill="currentColor" className="pill-fast" />}
+          <span className="pill-label">
+            {model.label}
+            {effortOf(model, tuned.effort)}
+          </span>
+          {model.fast && tuned.fast && <Zap size={12} fill="currentColor" className="pill-fast" />}
           <ChevronDown size={12} className="pill-chevron" />
         </button>
       </DropdownMenu.Trigger>

@@ -660,6 +660,18 @@
 }
 
 /*
+ * A bot's Runs: after a review's commit, how it came out (the user's call, Dec 18: "each row says Passed or Failed and what
+ * it found"), in its verdict's color, as its Verdict says it: Passed --added, Failed --removed, the rest --muted.
+ */
+.running-row > .running-result[data-verdict="passed"] {
+  color: var(--added);
+}
+
+.running-row > .running-result[data-verdict="failed"] {
+  color: var(--removed);
+}
+
+/*
  * A review's verdict, at the end of its chat (ReviewRunView's Verdict): outlined, --radius-md, 10 by 12 in; its head its
  * verdict's magnifier, Verdict (--muted) and how it came out (500, in its color: Passed --added, Failed --removed,
  * Canceled --muted); under it, what it found, a fail's all of it.
@@ -806,7 +818,10 @@
   user-select: text;
 }
 
-/* Its robot and words, --muted, centered under the box (the user's call, Dec 17: "should be centered horizontally"). */
+/*
+ * Its robot and words, --muted, centered under the box (the user's call, Dec 17: "should be centered horizontally"), then its
+ * model's picker (BotModel), 8 after them.
+ */
 .bot-instructions-note {
   display: flex;
   align-items: center;
@@ -814,6 +829,10 @@
   gap: 6px;
   color: var(--muted);
   font-size: var(--text-sm);
+}
+
+.bot-instructions-note > .pill {
+  margin-left: 2px;
 }
 
 /* Under its title bar, beside a run's Transcript as a chat is beside its column: its tab bar, then its tab. */

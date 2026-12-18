@@ -1,4 +1,4 @@
-import type { TaskStatus } from "../shared/kanban";
+import { boardGroupName, boardGroupOf, type TaskStatus } from "../shared/kanban";
 import type { Message, Thread } from "../shared/types";
 import { ok } from "./account";
 import { cloudSession } from "./cloud";
@@ -45,6 +45,8 @@ export interface ChatEntry {
   project: string;
   branch?: string;
   status?: TaskStatus;
+  /** Its task's group on its project's board (Backlog, Todo, In progress, Done, Canceled, Recurring), as the board has it. */
+  board?: string;
   pullRequest?: string;
   active: string;
   /** A task's own chat: what it was asked (its first message), cut short. */
@@ -216,6 +218,8 @@ function entryOf(scope: Scope, task: TaskRow, chat: { id: string; kind: keyof ty
     project: project?.repo ?? project?.name ?? "",
     ...(task.branch && { branch: task.branch }),
     status: task.status,
+    // A teammate's, by its status, as the board puts their rows.
+    board: boardGroupName(boardGroupOf(task.status)),
     ...(task.pr_url && { pullRequest: task.pr_url }),
     active: ago(at),
     ...(kind === "task" && asked && { asked }),

@@ -1,4 +1,4 @@
-import { moveTo, type TaskStatus, type WorkState } from "../shared/kanban";
+import { BOARD_GROUPS, boardGroupOf, moveTo, type BoardGroup, type TaskStatus, type WorkState } from "../shared/kanban";
 import { isSideChat, type AppState, type Project, type Thread } from "../shared/types";
 import { api } from "./api";
 import { restoreWorktree, unarchive, updateState } from "./queries";
@@ -24,19 +24,11 @@ export const STATUS: Record<TaskStatus, Status> = { needs_you: "needs_you", work
  * Canceled folded at first, as Linear folds what's finished. An archived task isn't on it: Settings has those (Archived
  * worktrees, Closed chats), to restore.
  */
-export const GROUPS = [["done", "Done"], ["in_progress", "In progress"], ["todo", "Todo"], ["backlog", "Backlog"], ["recurring", "Recurring"], ["canceled", "Canceled"]] as const;
-export type GroupId = (typeof GROUPS)[number][0];
+export const GROUPS = BOARD_GROUPS;
+export type GroupId = BoardGroup;
 export const FOLDED: GroupId[] = ["done", "canceled"];
-/**
- * Its group: Done, Canceled, Backlog or Todo as its Status put it (a recurring one too, till it's asked again; a teammate's,
- * as its status says), else Recurring or In progress.
- */
-export const groupOf = (status: Status, chat?: Thread, repeats = false): GroupId => {
-  if (chat ? chat.doneAt !== undefined : status === "done") return "done";
-  if (chat?.canceledAt) return "canceled";
-  if (status === "backlog" || chat?.shelved) return chat?.todo ? "todo" : "backlog";
-  return repeats ? "recurring" : "in_progress";
-};
+/** Its group (shared/kanban.ts boardGroupOf, as the agents' tools have it too): Backlog, its Status's not started. */
+export const groupOf = (status: Status, chat?: Thread, repeats = false): GroupId => boardGroupOf(status === "backlog" ? "unassigned" : status, chat, repeats);
 
 /**
  * A project's archived tasks (on no board, nor in the sidebar: an archived one shown marks its project's row there): its

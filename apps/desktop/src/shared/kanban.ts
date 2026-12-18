@@ -39,6 +39,27 @@ export function taskStatus(
   return merge === "pr-open" ? "in_pr" : "ready";
 }
 
+/**
+ * A board's groups, Linear's, top to bottom as a task goes up them (renderer/boardStatus.tsx GROUPS, which says more), by
+ * their headings' names: the board's, and the agents' tools' (list_chats' `board`), alike.
+ */
+export const BOARD_GROUPS = [["done", "Done"], ["in_progress", "In progress"], ["todo", "Todo"], ["backlog", "Backlog"], ["recurring", "Recurring"], ["canceled", "Canceled"]] as const;
+export type BoardGroup = (typeof BOARD_GROUPS)[number][0];
+
+/**
+ * A task's group on its board: Done, Canceled, Backlog or Todo as its Status put it (a recurring one too, till it's asked
+ * again; a teammate's, as its status says), else Recurring (`repeats`: asked again on a schedule) or In progress.
+ */
+export function boardGroupOf(status: TaskStatus, chat?: Pick<Thread, "doneAt" | "canceledAt" | "shelved" | "todo">, repeats = false): BoardGroup {
+  if (chat ? chat.doneAt !== undefined : status === "done") return "done";
+  if (chat?.canceledAt) return "canceled";
+  if (status === "unassigned" || chat?.shelved) return chat?.todo ? "todo" : "backlog";
+  return repeats ? "recurring" : "in_progress";
+}
+
+/** A board group by its heading's name. */
+export const boardGroupName = (group: BoardGroup): string => BOARD_GROUPS.find(([id]) => id === group)?.[1] ?? group;
+
 /** Where a row's Status moves a task (its board's groups but Recurring, which says how it repeats). */
 export type WorkState = "backlog" | "todo" | "in_progress" | "done" | "canceled";
 

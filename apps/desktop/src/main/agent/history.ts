@@ -1,13 +1,14 @@
 import { z } from "zod";
-import { taskStatus, type TaskStatus } from "../../shared/kanban";
+import { boardGroupName, boardGroupOf, taskStatus, type TaskStatus } from "../../shared/kanban";
 import { isHiddenChat, type Message, type Thread } from "../../shared/types";
 import { liveReply, replyingThreads } from "../ai";
 import { runningSubagents } from "../backgroundChats";
 import { repoOf } from "../cloudSync";
 import { messageOf } from "../cli-agents/types";
 import { projectWorktreeStatus } from "../projects";
+import * as recurring from "../recurring";
 import { pendingRequests } from "../requests";
-import type { Store } from "../store";
+import type { Store, StoredProject } from "../store";
 import { ago, readTeamChat, snippet, teamChats, teamHits, timeOf, whoTakesMe, type ChatEntry, type ChatFilters, type ChatKind } from "../teamChats";
 import { linesOf, textOf } from "../transcript";
 import { tool, type ToolContext } from "./context";
@@ -41,12 +42,12 @@ const filters = {
   status: z
     .array(z.enum(STATUSES))
     .optional()
-    .describe("Only those whose task is: needs_you (waiting on whoever made it), working, ready (to review), in_pr (its pull request open), unassigned (not started), done"),
+    .describe("Only those whose task is: needs_you (waiting on whoever made it), working, ready (to review), in_pr (its pull request open), unassigned (not started: in its board's Backlog or Todo, or Canceled before it started), done"),
   kind: z.array(z.enum(KINDS)).optional().describe("Only these: task (a task's own chat, its Swarm Manager's), agent (one of its agents'), side (a side chat), background (a background agent's)"),
   title: z.string().optional().describe("Only those whose title, or their task's, has this in it"),
   since: z.string().optional().describe("Only those active since then: a date (2026-12-01), a time, or days back (7d)"),
   until: z.string().optional().describe("Only those last active before then: a date, a time, or days back"),
-  include_archived: z.boolean().optional().describe("This computer's archived chats too (not by default)"),
+  include_archived: z.boolean().optional().describe("This computer's archived chats too, and those of projects removed from the app (on no board): not by default"),
 };
 
 /** One of this computer's chats, with what the tools say of it. */
@@ -123,8 +124,11 @@ function passes(thread: Thread, f: ChatFilters, root: Thread | undefined, window
   return kind;
 }
 
-/** One of this computer's chats as the tools say it: its task's (`root`), its project's name, its task's status. */
-function entryOf(thread: Thread, { kind, root, project, status }: { kind: ChatKind; root: Thread | undefined; project: string; status: TaskStatus }): ChatEntry {
+/**
+ * One of this computer's chats as the tools say it: its task's (`root`), its project's name, its task's status and its group
+ * on its board (`board`); `gone`, archived, or its project removed from the app (on no board).
+ */
+function entryOf(thread: Thread, { kind, root, project, status, board, gone }: { kind: ChatKind; root: Thread | undefined; project: string; status: TaskStatus; board: string; gone: boolean }): ChatEntry {
   const asked = kind === "task" ? thread.messages.find((m) => m.role === "user")?.text.replace(/^\[text \d+\] /, "") : undefined;
   return {
     id: thread.id,
@@ -136,30 +140,55 @@ function entryOf(thread: Thread, { kind, root, project, status }: { kind: ChatKi
     project,
     ...(thread.worktreeLabel && { branch: thread.worktreeLabel }),
     status,
+    board,
     active: ago(thread.updatedAt),
     ...(asked && { asked: asked.length > ASKED ? `${asked.slice(0, ASKED - 1)}…` : asked }),
-    ...(thread.archivedAt !== undefined && { archived: true }),
+    ...(gone && { archived: true }),
     at: thread.updatedAt,
   };
+}
+
+/** What localChats reads once: the projects by id, each chat's task and its status, the schedules, and the filters' window. */
+type Seen = {
+  named: Map<string, StoredProject>;
+  keyOf: (t: Thread) => string;
+  roots: Map<string, Thread>;
+  statusOf: ReturnType<typeof statuses>;
+  repeating: Set<string>;
+  window: { since: number; until: number };
+};
+
+/** A chat's project and its name; one removed from the app said so (its chats on no board, as an archived one's). */
+function projectOf(thread: Thread, named: Map<string, StoredProject>) {
+  const project = thread.projectId ? named.get(thread.projectId) : undefined;
+  const removed = project?.removedAt !== undefined;
+  return { project, removed, name: project ? `${project.name}${removed ? " (removed)" : ""}` : "" };
+}
+
+/** One of this computer's chats, if the filters leave it (one of a removed project's only with the archived), with what's said of it. */
+async function localOf(thread: Thread, me: string, f: ChatFilters, seen: Seen): Promise<Local | null> {
+  const root = seen.roots.get(seen.keyOf(thread));
+  const kind = thread.id === me ? null : passes(thread, f, root, seen.window);
+  const { project, removed, name } = projectOf(thread, seen.named);
+  if (!kind || (removed && !f.include_archived) || (f.project && !(await projectIs(project, f.project)))) return null;
+  const status = await seen.statusOf(seen.keyOf(thread), root);
+  if (f.status?.length && !f.status.includes(status)) return null;
+  const board = boardGroupName(boardGroupOf(status, root, !!root?.recurringId && seen.repeating.has(root.recurringId)));
+  return { thread, entry: entryOf(thread, { kind, root, project: name, status, board, gone: removed || thread.archivedAt !== undefined }) };
 }
 
 /** This computer's chats the filters leave (none for others' only), each with what the tools say of it; never this chat. */
 async function localChats(ctx: ToolContext, store: Store, f: ChatFilters): Promise<Local[]> {
   if (!(await whoTakesMe(ctx.threadId, f.who))) return [];
-  const [threads, projects, { branches }] = await Promise.all([store.threads(), store.projects(), store.layout()]);
-  const named = new Map(projects.map((p) => [p.id, p]));
+  const [threads, projects, { branches }, schedules] = await Promise.all([store.threads(), store.projects(), store.layout(), recurring.list()]);
   const { keyOf, roots } = tasksOf(threads, branches);
-  const statusOf = statuses(threads, keyOf);
   const window = { since: f.since === undefined ? -Infinity : timeOf(f.since), until: f.until === undefined ? Infinity : timeOf(f.until) };
+  const seen: Seen = { named: new Map(projects.map((p) => [p.id, p])), keyOf, roots, statusOf: statuses(threads, keyOf), repeating: new Set(schedules.map((r) => r.id)), window };
   const found: Local[] = [];
   // A PR review's chat, or a reviewer agent's from before, is no chat of the user's to read.
   for (const thread of threads.filter((t) => !isHiddenChat(t))) {
-    const root = roots.get(keyOf(thread));
-    const kind = thread.id === ctx.threadId ? null : passes(thread, f, root, window);
-    const project = thread.projectId ? named.get(thread.projectId) : undefined;
-    if (!kind || (f.project && !(await projectIs(project, f.project)))) continue;
-    const status = await statusOf(keyOf(thread), root);
-    if (!f.status?.length || f.status.includes(status)) found.push({ thread, entry: entryOf(thread, { kind, root, project: project?.name ?? "", status }) });
+    const local = await localOf(thread, ctx.threadId, f, seen);
+    if (local) found.push(local);
   }
   return found;
 }
@@ -179,7 +208,7 @@ const shownOf = ({ at: _, ...entry }: ChatEntry) => entry;
 function listTool(ctx: ToolContext, store: Store) {
   return tool({
     description:
-      "The user's chats in this app and their team's, most recently active first: on this computer (every one), and the tasks their teams share, teammates' and theirs from other computers. Each its id (read_chat takes it), title, its task's (if it isn't the task's own), kind, who made it, where it is, project, branch, status, pull request, when it was last active, and (a task's own) what it was asked. The filters narrow it; search_chats searches what was said and done in them.",
+      "The user's chats in this app and their team's, most recently active first: on this computer (every one), and the tasks their teams share, teammates' and theirs from other computers. Each its id (read_chat takes it), title, its task's (if it isn't the task's own), kind, who made it, where it is, project, branch, status, board (its task's group on its project's board: Backlog, Todo, In progress, Done, Canceled or Recurring), pull request, when it was last active, and (a task's own) what it was asked. Each project has a board of its own: the user's backlog is a board's Backlog (this task's project's, unless they say), its tasks' board Backlog, not every task not started. The filters narrow it; search_chats searches what was said and done in them.",
     inputSchema: z.object({ ...filters, limit: z.number().int().min(1).max(MOST_LISTED).optional().describe(`How many, at most (${LISTED} if not given)`) }),
     execute: async ({ limit = LISTED, ...f }) => {
       const local = await localChats(ctx, store, f);

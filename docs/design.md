@@ -1497,7 +1497,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (`main/teamChats.ts`, `agent/history.ts`): the chats, by who, team, project, branch, status, kind, title, or since and
   until when (`list_chats`), what was said and run in them (`search_chats`), and a chat's messages with its tool calls,
   paged (`read_chat`); of the team the task is shared with, unless it asks for every team the user's in; never the chat
-  itself, nor a team the user isn't in. They ask no one: their calls are lines as any other's, `MessagesSquare` their
+  itself, nor a team the user isn't in. Each task listed says its group on its project's board (`board`: Backlog, Todo, In
+  progress, Done, Canceled or Recurring, as its board has it: `shared/kanban.ts` boardGroupOf), so the user's backlog is a
+  board's Backlog, not every task not started; a project removed from the app is on no board, so its chats are left out as
+  archived ones are, unless those are asked for, then said "removed" after its name (the user's call, Dec 17: their swarm
+  counted 4 in the backlog where their board had 1). They ask no one: their calls are lines as any other's, `MessagesSquare` their
   icon (Listed the team's chats in …, Searched for "…" in chats, Read a chat). Before it first changes
   anything for a task in a repository on GitHub, it checks that no teammate is on it already (Settings › Skills' Check
   for overlap, the user's to change): the same thing, it asks first (its question's card: go ahead, or stop); only

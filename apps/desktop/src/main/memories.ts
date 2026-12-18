@@ -27,7 +27,7 @@ async function resolve({ projectId, userId, teamId }: MemoryScope): Promise<Memo
 
 function requireSharedTask(thread: Thread, user: string): void {
   if (thread.parentId || thread.taskId || thread.role || thread.readOnly || thread.archivedAt || thread.unassigned) {
-    throw new Error("Publish memories from the main task chat.");
+    throw new Error("Publish memories from the session's main chat.");
   }
   if (thread.visibility !== "shared" || thread.creator?.id !== user) throw new Error(SCOPE_CHANGED);
 }

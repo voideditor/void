@@ -1,9 +1,9 @@
 // The board (docs/design.md, The Kanban): a project's home, its name with ⋯ (Project settings, Just me), its tasks in groups
 // from the top and the new task's input box kept at the bottom, no tabs and no column beside it. Enter starts a task and
-// opens it. An older task saved before it was started can still run from its row. Tasks are shared with the team unless
+// opens it. ⌘Enter makes a review bot. An older task saved before it was started can still run from its row. Tasks are shared with the team unless
 // made in Just me, which tints the window and shows a person by its name till the next task's sent; each row says who sees it
 // task's row. A task (docs/design.md, A task): its project › its title over Main agent, its agents' tabs (each a branch of its own, in a new worktree: + or ⌘T adds one, × deletes it after
-// asking), each tab with a column beside it of its own. The sidebar has New task at its top, Projects (with + for a new one) a
+// asking), each tab with a column beside it of its own. The sidebar has New at its top, Projects (with + for a new one) a
 // row each, Settings at its bottom.
 // Usage: node e2e/kanban.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -142,14 +142,14 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     };
   });
   check(
-    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["Expand", "Worktree"]) && home.makes === "Swarm" && home.eye === 0,
-    "the board shows the project name and ⋯ without tabs or a side column, with its arrows (Expand), Worktree and Swarm below the input",
+    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["Expand", "Worktree"]) && home.makes === "Session" && home.eye === 0,
+    "the board shows the project name and ⋯ without tabs or a side column, with its arrows (Expand), Worktree and Session below the input",
     home,
   );
   const stateOf = (title) => row(title).evaluate((el) => el.dataset.status ?? null).catch(() => null);
-  check((await groupOf("Plan the work")) === "in_progress" && (await stateOf("Plan the work")) === "ready", "the task already there is In progress, its icon Ready's", { group: await groupOf("Plan the work"), state: await stateOf("Plan the work") });
+  check((await groupOf("Plan the work")) === "in_progress" && (await stateOf("Plan the work")) === "ready", "the task already there is In progress with Ready status", { group: await groupOf("Plan the work"), state: await stateOf("Plan the work") });
   const ends = { top: await page.locator(".sidebar-top .row-main .label").allInnerTexts(), bottom: await page.locator(".sidebar-bottom .row-main .label").allInnerTexts() };
-  check(JSON.stringify(ends) === JSON.stringify({ top: ["New task"], bottom: ["Settings"] }), "New task is at the sidebar's top, Settings at its bottom (New project is the + by Projects)", ends);
+  check(JSON.stringify(ends) === JSON.stringify({ top: ["New"], bottom: ["Settings"] }), "New is at the sidebar's top, Settings at its bottom (New project is the + by Projects)", ends);
   await shot("kanban");
 
   // Previously saved, unstarted tasks appear alongside active work without starting an agent.
@@ -247,7 +247,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     other: !!document.querySelector(".page.settings, .overlay"),
   }));
   check(repo.title === "demo" && JSON.stringify(repo.rows.slice(0, 2)) === JSON.stringify(["Name", "Folder"]) && repo.fullPage && !repo.other, "Project settings fills the window with the project name and folder", repo);
-  check(!repo.rows.some((label) => label === "Reviewers" || label === "Recurring"), "Project settings omits Reviewers and Recurring", repo.rows);
+  check(!repo.rows.some((label) => label === "Reviewers" || label === "Repeats"), "Project settings omits Reviewers and Repeats", repo.rows);
   await page.keyboard.press("Escape");
   await projectSettings.waitFor({ state: "detached" });
   await row("Write the docs").waitFor();
@@ -323,7 +323,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     await page.mouse.down();
     await page.mouse.move(a.x + 10, a.y + a.height / 2 + (b.y > a.y ? 8 : -8), { steps: 3 });
     await page.mouse.move(a.x + 10, b.y + b.height / 2, { steps: 12 });
-    // Mid-drag (its card over the board, drawn with the board's drag): no Start shows, on the row passed over nor on the one
+    // Mid-drag (its card over the board, drawn with the board's drag): no Run shows, on the row passed over nor on the one
     // held (its card, under the pointer).
     await page.locator(".drag-stack").waitFor({ timeout: 5000 }).catch(() => {});
     runs.push(await page.evaluate(() => [...document.querySelectorAll(".kanban .task-run, .drag-stack .task-run")].filter((b) => getComputedStyle(b).display !== "none").length));
@@ -333,7 +333,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   };
   const runs = [];
   await drag("Write the docs", "Tidy the README");
-  check(runs[0] === 0, "while a task's dragged over others, no row shows its Start, the one held neither", runs);
+  check(runs[0] === 0, "while a task's dragged over others, no row shows its Run, the one held neither", runs);
   await until(async () => JSON.stringify(await inProgress()) === JSON.stringify(["Write the docs", "Tidy the README", "Private chore", T.title]), 5000).catch(() => {});
   const once = { order: await inProgress(), ranks: ranked("Write the docs", "Tidy the README", "Private chore"), board: await page.locator(".kanban").count() };
   check(
@@ -401,7 +401,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     const t = savedTitled("Write the docs");
     return t && !t.unassigned && t.worktreePath ? t : null;
   }, 10000);
-  check(!!started && fs.existsSync(started.worktreePath), "Start makes its worktree", started?.worktreePath);
+  check(!!started && fs.existsSync(started.worktreePath), "Run makes its worktree", started?.worktreePath);
   const alongside = savedThreads().filter((t) => t.id !== started?.id && t.worktreePath === started?.worktreePath).map((t) => t.title);
   check(!!started && alongside.length === 0, "a task of its own: no other task's chats in its worktree", alongside);
   const running = await until(async () => (await groupOf(docs.title)) === "in_progress" && (await row(docs.title).locator(".task-run").count()) === 0);
@@ -431,6 +431,9 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     const title = document.querySelector(".kanban .board-title");
     return window.__titleLook(document.querySelector(".kanban .title-mark"), title.firstChild);
   });
+  // The board's home icon not drawn, its room kept (its name where a task's page has its project's, after Back's arrow).
+  const markShown = await page.evaluate(() => getComputedStyle(document.querySelector(".kanban .title-mark")).visibility);
+  check(markShown === "hidden", "a board's title: no home icon, its room kept", markShown);
   await page.fill(box, "Add a footer");
   await page.press(box, "Enter");
   await page.locator(".page-title .crumb").waitFor({ timeout: 10000 });

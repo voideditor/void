@@ -40,7 +40,7 @@ export function taskStatus(
 }
 
 /** Group headings in display order, shared by the board and list_chats. */
-export const BOARD_GROUPS = [["done", "Done"], ["in_progress", "In progress"], ["recurring", "Recurring"], ["canceled", "Canceled"]] as const;
+export const BOARD_GROUPS = [["done", "Done"], ["in_progress", "In progress"], ["recurring", "Repeats"], ["canceled", "Canceled"]] as const;
 export type BoardGroup = (typeof BOARD_GROUPS)[number][0];
 
 /** A closed task stays in its chosen group until reopened, even if it has a schedule. */

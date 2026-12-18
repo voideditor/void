@@ -436,13 +436,12 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
   };
   const showBoard = (target: Target) => (s.boxPlaces.has(draftKey(target)) ? s.setView(boxAt(target)) : startNew(target));
   /**
-   * A project's board (none: every project's), its box making `kind` (a Swarm unless asked otherwise: New review bot's,
-   * askBox) and its input focused once it's drawn: New task's, ⌘N's, a project's New swarm.
+   * A project's board (none: every project's), its box making `kind` (a Session unless asked otherwise: New review bot's,
+   * askBox) and its input focused once it's drawn, folded or out as it was, never opened out (the user's call, Dec 17): + New's,
+   * ⌘N's, a project's New session.
    */
   const newTaskIn = (projectId: string | null, kind: Kind = "run") => {
-    // The box opened out (as its arrows open it), its Name and Priority there to fill in: New swarm's as New review bot's
-    // (the user's call, Dec 17: "create new swarm should also open that box").
-    askBox(kind, projectId ?? undefined, true);
+    askBox(kind, projectId ?? undefined);
     if (projectId) showBoard(projectTarget(projectId));
     else s.setView({ kind: "all" });
     requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".kanban .new-chat textarea")?.focus());

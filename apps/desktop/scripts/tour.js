@@ -107,7 +107,7 @@ thread(randomUUID(), WT2, "fix-totals", "Round to cents", { createdAt: at + 5 })
 // A chat in no project, from before every chat was a project's: No project's row, and its Kanban.
 thread(randomUUID(), null, null, "Plan the launch", { projectId: null });
 // Shop's PR reviewers (its board's Bots, each opening a bot's page), three made for it; and their
-// reviews of the checkout's commit (its Running tab; a bot's Runs): two passed it, Code quality failed it; each its chat (told
+// reviews of the checkout's commit (its Background tab; a bot's Runs): two passed it, Code quality failed it; each its chat (told
 // the commit and its files, it read the changes), kept out of the app's chats, its worktree gone once it was done. Before
 // them, UI quality's of the checkout's first try, canceled as the commit came; and Code quality passed the totals' earlier
 // (commits since rebased away, so nothing's reviewed again while the tour runs).
@@ -372,7 +372,7 @@ async function teamScreens() {
     await until(async () => !(await replying(id)), 30000);
     await sleep(400);
   };
-  /** The column beside the chat, its Running tab closed, hidden. */
+  /** The column beside the chat, its Background tab closed, hidden. */
   const closeColumn = async () => {
     for (const close of await page.locator('.side-tab[data-side-tab="running"] .side-tab-close').all()) await close.click();
     if (await page.locator(".side-body").count()) await page.locator('button[aria-label="Side panel"]').first().click();
@@ -410,7 +410,7 @@ async function teamScreens() {
     await page.keyboard.press("Escape");
     await page.mouse.move(0, 400);
   }
-  // Right-click the empty board, point at New › Recurring, then select it to open the options.
+  // Right-click the empty board and pick New › Repeats to focus the description.
   if (!ONLY.length || ["kanban-new", "kanban-new-box"].some((name) => ONLY.includes(name))) {
     const at = await page.evaluate(() => {
       const scroll = document.querySelector(".kanban .kanban-scroll").getBoundingClientRect();
@@ -419,7 +419,7 @@ async function teamScreens() {
     });
     await page.mouse.click(at.x, at.y, { button: "right" });
     await page.getByRole("menuitem", { name: "New", exact: true }).hover();
-    const recurring = page.getByRole("menuitem", { name: "Recurring", exact: true });
+    const recurring = page.getByRole("menuitem", { name: "Repeats", exact: true });
     await recurring.waitFor();
     // Into its submenu as a hand goes (a jump straight there shuts a submenu, as Radix reads it).
     const to = await recurring.boundingBox();
@@ -427,18 +427,18 @@ async function teamScreens() {
     await sleep(300);
     await shot("kanban-new");
     await recurring.click();
-    await page.locator('.kanban .composer-footer button[aria-label="Makes"]', { hasText: "Recurring" }).waitFor();
+    await page.locator('.kanban .composer-footer button[aria-label="Makes"]', { hasText: "Repeats" }).waitFor();
     await page.mouse.move(0, 400);
     await sleep(300);
     await shot("kanban-new-box");
     await page.click('.kanban .composer button[aria-label="Makes"]');
-    await page.locator("[role=option]", { hasText: "Swarm" }).click();
-    await page.locator('.kanban .composer-footer button[aria-label="Makes"]', { hasText: "Swarm" }).waitFor();
+    await page.locator("[role=option]", { hasText: "Session" }).click();
+    await page.locator('.kanban .composer-footer button[aria-label="Makes"]', { hasText: "Session" }).waitFor();
   }
   // A new recurring task's schedule, first daily, then weekly and every three months.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("repeats"))) {
     await page.click('.kanban .composer button[aria-label="Makes"]');
-    await page.locator("[role=option]", { hasText: "Recurring" }).click();
+    await page.locator("[role=option]", { hasText: "Repeats" }).click();
     await page.click('.kanban .composer button[aria-label="How often"]');
     const panel = page.locator(".menu .schedule").last();
     await panel.waitFor();
@@ -453,7 +453,7 @@ async function teamScreens() {
     await shot("repeats-monthly");
     await page.keyboard.press("Escape");
     await page.click('.kanban .composer button[aria-label="Makes"]');
-    await page.locator("[role=option]", { hasText: "Swarm" }).click();
+    await page.locator("[role=option]", { hasText: "Session" }).click();
     await page.mouse.move(0, 400);
   }
   // Its arrows open the box out (a line more is only a line): its Name, Priority and who's making it.
@@ -471,14 +471,14 @@ async function teamScreens() {
     await page.locator("[role=option]").first().waitFor();
     await sleep(300);
     await shot("kanban-makes");
-    // Pick Review bot, then return to Swarm.
+    // Pick Review bot, then return to Session.
     await page.locator("[role=option]", { hasText: "Review bot" }).click();
     await page.locator('.kanban .composer button[aria-label="Makes"]', { hasText: "Review bot" }).waitFor();
     await page.mouse.move(0, 400);
     await sleep(300);
     await shot("kanban-reviewer");
     await page.click('.kanban .composer button[aria-label="Makes"]');
-    await page.locator("[role=option]", { hasText: "Swarm" }).click();
+    await page.locator("[role=option]", { hasText: "Session" }).click();
     await page.locator(".kanban .composer-more").click();
     await page.locator(".kanban .composer-props").waitFor({ state: "detached" });
     await page.fill(".kanban .composer textarea", "");
@@ -500,7 +500,7 @@ async function teamScreens() {
     await page.locator(".bot-page .bot-instructions-box").waitFor();
     await page.mouse.move(0, 400);
     await shot("bot");
-    // Its Runs, as the Running tab lists them; one opened in its Transcript beside them: what it found, then its review chat.
+    // Its Runs, as the Background tab lists them; one opened in its Transcript beside them: what it found, then its review chat.
     await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
     await page.locator(".bot-page .running-row").first().waitFor();
     await page.mouse.move(0, 400);
@@ -514,7 +514,7 @@ async function teamScreens() {
     await page.locator(".bot-page .bot-main .bot-instructions-box").waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-run-instructions");
-    // Go to its task: its page, the run open in its column's Running tab. Then that column as the task first opens it
+    // Go to its task: its page, the run open in its column's Background tab. Then that column as the task first opens it
     // (Changes alone), for the screens after.
     await page.locator(".bot-page .bot-transcript .go-to").click();
     await page.locator(".side-body .running-item .run-view .message").first().waitFor();
@@ -522,7 +522,7 @@ async function teamScreens() {
     await shot("bot-run-task");
     await page.click('.side-tabs button[aria-label="New tab"]');
     await page.locator(".side-body .side-new-option", { hasText: "Changes" }).click();
-    // Changes, chosen, shows once its diff is read: then Running closed.
+    // Changes, chosen, shows once its diff is read: then Background closed.
     await page.locator('.side .side-tab.selected[data-side-tab="changes"]').waitFor();
     await page.locator('.side-tab[data-side-tab="running"] .side-tab-close').click();
   }
@@ -544,7 +544,7 @@ async function teamScreens() {
     await page.locator(".messages:not([hidden]) .message.editing").waitFor({ state: "detached" });
   }
   // What's running, over the input box (Running): a background command and a background agent, one line; clicked, the side
-  // column's Running tab (Running now, Past opened, the task's reviews in it); the agent's card, its page, its steps as they
+  // column's Background tab (Background and Bots, the task's reviews in Bots); the agent's card, its page, its steps as they
   // come; the command's, its terminal; both stopped.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("running"))) {
     await send(CHAT, '/tool bash {"command":"for i in 1 2 3; do echo built $i; sleep 1; done; sleep 90","run_in_background":true}');
@@ -595,7 +595,7 @@ async function teamScreens() {
   }
 
   // Its project opened out in the sidebar (its arrow): its tasks under it, this one marked; then closed again.
-  const projectArrow = page.locator('.tree .row-expand[aria-label="Tasks"]').first();
+  const projectArrow = page.locator('.tree .row-expand[aria-label="Sessions"]').first();
   if ((await projectArrow.getAttribute("aria-expanded")) !== "true") await projectArrow.click();
   await page.locator(".project-tasks").waitFor();
   await sleep(600);

@@ -71,7 +71,7 @@ async function run(page) {
   const title = swapProblems(sent, "title", FIRST, NAMED);
   check(title.length === 0, "a task sent with no name: its page's title its first line, then the model's swapped in for it, the first fading out as it fades in, nothing in the title bar moving", title);
   // Its project opened out in the sidebar (its arrow), so its row's there, the one picked out, named.
-  const arrow = page.locator(".tree .row", { has: page.locator('.label:text-is("shop")') }).locator('.row-expand[aria-label="Tasks"]');
+  const arrow = page.locator(".tree .row", { has: page.locator('.label:text-is("shop")') }).locator('.row-expand[aria-label="Sessions"]');
   if ((await arrow.getAttribute("aria-expanded")) !== "true") await arrow.click();
   await rowNamed(NAMED);
   check(true, "and its row in the sidebar, the one picked out, has the model's name");

@@ -180,7 +180,7 @@ const TOOLS: [string, Describe][] = [
   ["read_chat", () => step(MessagesSquare, "Read", "a chat")],
   ["search_chats", (i) => step(MessagesSquare, "Search", clip(`${whose(i)}chats`, 60), `for "${str(i.query)}" in ${whose(i)}chats`)],
   // An earlier version's team tools: list_chats, search_chats and read_chat read the team's chats now.
-  ["list_team_tasks", () => step(Users, "List", "the team's tasks")], ["read_team_chat", () => step(Users, "Read", "a team chat")], ["search_team_chats", (i) => step(Users, "Look for", `team chats about ${clip(str(i.query))}`, `team chats about ${str(i.query)}`)],
+  ["list_team_tasks", () => step(Users, "List", "the team's sessions")], ["read_team_chat", () => step(Users, "Read", "a team chat")], ["search_team_chats", (i) => step(Users, "Look for", `team chats about ${clip(str(i.query))}`, `team chats about ${str(i.query)}`)],
   // A task's agents (an earlier version's names too: start_branch, list_branches, wait_for_branches, message_branch).
   ["start_agent start_branch", (i) => named(GitBranch, `Agent: ${str(i.title)}`)],
   // Look up reviewers with the magnifier. Run them with the same bot icon as on the board.

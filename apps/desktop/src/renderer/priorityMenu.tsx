@@ -53,7 +53,7 @@ export const repeatMenu = (threadId: string, repeats: Recurring): MenuEntry[] =>
           void updateState(
             () => api.repeatTask(threadId, schedule),
             (s) => ({ ...s, recurring: s.recurring.map((r) => (r.id === repeats.id ? { ...r, ...schedule } : r)) }),
-          ).catch((err: unknown) => showError("Couldn’t change when the task repeats", err));
+          ).catch((err: unknown) => showError("Couldn’t change when the session repeats", err));
         }}
       />
     ),

@@ -55,7 +55,7 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
       <header className="bar page-title">
         {crumb}
         <BotIcon color={botColor(bot.id, state.repoReviewers)} />
-        {/* "Bot: " before its name, "Swarm: " before a swarm's (the user's call, Dec 17: "so i can even follow"). */}
+        {/* "Bot: " before its name, "Session: " before a session's (the user's calls, Dec 17: "so i can even follow"; every row a session). */}
         <span className="bar-title">Bot: {bot.name}</span>
       </header>
       <Group orientation="horizontal" className="main-split">
@@ -143,7 +143,7 @@ function Instructions({ bot }: { bot: RepoReviewer }) {
       <textarea ref={box} className="bot-instructions-box" aria-label="Instructions" placeholder={PLACEHOLDER} value={typed ?? asTyped(bot.instructions)} spellCheck={false} onChange={(e) => change(e.target.value)} onBlur={leave} />
       <p className="bot-instructions-note">
         <BotIcon color={undefined} size={14} />
-        Runs when swarms finish. Checks changes based on your instructions.
+        Runs when sessions finish. Checks changes based on your instructions.
       </p>
     </div>
   );
@@ -226,7 +226,7 @@ function Runs({ runs, bots, picked, onPick }: { runs: BotRun[]; bots: RepoReview
   const entries = useMemo(() => runs.map(({ run, title }) => {
     const { bot: _bot, kind: _kind, kindName: _name, ...entry } = runEntry(run, bots);
     // "Commit: " before its id, as "Bot: " and "Swarm: " before theirs (the user's call, Dec 17).
-    return { ...entry, title: `Commit: ${run.commit.sha.slice(0, 7)}`, detail: run.commit.subject, group: { id: run.task, label: `Swarm: ${title}` } };
+    return { ...entry, title: `Commit: ${run.commit.sha.slice(0, 7)}`, detail: run.commit.subject, group: { id: run.task, label: `Session: ${title}` } };
   }), [runs, bots]);
   const [folds, setFolds] = useState<Folds>({});
   return <RunningList by="own" entries={entries} folds={folds} picked={picked && `run:${picked}`} onFold={setFolds} onPick={(pick) => onPick(pick.id)} />;
@@ -262,7 +262,7 @@ function Transcript({ run, task, onGo, onCommit, onClose, onOpenFile }: { run: R
               <>
                 <div className="bar sub-bar">
                   <button type="button" className="crumb go-to" onClick={onGo}>
-                    <NameIn id={run.task} className="label" text={`Go to Swarm: ${task}`} />
+                    <NameIn id={run.task} className="label" text={`Go to Session: ${task}`} />
                     <ArrowUpRight size={14} />
                   </button>
                 </div>

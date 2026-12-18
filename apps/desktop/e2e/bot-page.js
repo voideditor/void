@@ -159,7 +159,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
         Math.abs(left - right) <= 1 && left >= 24 && r.width <= 720.5 && r.height > main.height * 0.6 && !!note && Math.abs(note.left - r.left) <= 0.5;
       return { text: box.value, note: document.querySelector(".bot-page .bot-instructions-note")?.textContent ?? null, robot: !!document.querySelector(".bot-page .bot-instructions-note svg"), fills };
     });
-  const NOTE = "Runs when swarms finish. Checks changes based on your instructions.";
+  const NOTE = "Runs when sessions finish. Checks changes based on your instructions.";
 
   // ---- a bot clicked on its board: its page, not its project's settings. Its project › its name and tabs,
   // Instructions (picked) and Runs (History's icon); what it checks, as typed; its project still picked out in the sidebar
@@ -272,10 +272,10 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const runsPicked = await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent();
   check(
     same(listed.map(({ when: _, ...r }) => r), [
-      { run: "run:run-totals", verdict: "failed", robot: false, group: "Swarm: Fix the totals", commit: "Commit: f0e1d2c", subject: "Round totals to cents", tall: 36, under: 0, titleUnder: 22, buttons: 0 },
-      { run: "run:run-receipt", verdict: "passed", robot: false, group: "Swarm: Add the receipt", commit: `Commit: ${SHA.receipt.slice(0, 7)}`, subject: "Add the receipt page", tall: 36, under: 0, titleUnder: 22, buttons: 0 },
-    ]) && listed.every((r) => / ago$/.test(r.when ?? "")) && same(parts, [["Swarm: Fix the totals", "true"], ["Swarm: Add the receipt", "true"]]) && runsPicked === "Runs",
-    "Runs (picked): its swarms, each under its name (open, Swarm: before it), the latest run's first; under each, a row a review of its commits (36 tall): a level in from its heading: its verdict where its heading's name starts, its commit's short id past it, then its subject, when, no button; no robot by a swarm's name",
+      { run: "run:run-totals", verdict: "failed", robot: false, group: "Session: Fix the totals", commit: "Commit: f0e1d2c", subject: "Round totals to cents", tall: 36, under: 0, titleUnder: 22, buttons: 0 },
+      { run: "run:run-receipt", verdict: "passed", robot: false, group: "Session: Add the receipt", commit: `Commit: ${SHA.receipt.slice(0, 7)}`, subject: "Add the receipt page", tall: 36, under: 0, titleUnder: 22, buttons: 0 },
+    ]) && listed.every((r) => / ago$/.test(r.when ?? "")) && same(parts, [["Session: Fix the totals", "true"], ["Session: Add the receipt", "true"]]) && runsPicked === "Runs",
+    "Runs (picked): its sessions, each under its name (open, Session: before it), the latest run's first; under each, a row a review of its commits (36 tall): a level in from its heading: its verdict where its heading's name starts, its commit's short id past it, then its subject, when, no button; no robot by a swarm's name",
     { listed, parts, runsPicked },
   );
 
@@ -322,7 +322,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     const go = document.querySelector(".bot-page .bot-transcript .side-body > .sub-bar > .crumb.go-to");
     return { words: go?.textContent ?? null, arrow: !!go?.querySelector(":scope > svg.lucide-arrow-up-right"), first: !!go && go.closest(".side-body")?.firstElementChild === go.parentElement };
   });
-  check(same(goTo, { words: "Go to Swarm: Fix the totals", arrow: true, first: true }), "atop the Transcript, a bar: Go to Swarm: its task, ArrowUpRight after it", goTo);
+  check(same(goTo, { words: "Go to Session: Fix the totals", arrow: true, first: true }), "atop the Transcript, a bar: Go to Session: its task, ArrowUpRight after it", goTo);
 
   // ---- it stays as the tabs change, as a task's column does: Instructions beside it; back on Runs, its card still picked out
   await tab("Instructions").click();
@@ -354,7 +354,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const again = await until(async () => (await page.locator(".bot-page .bot-transcript").count()) === 0 && (await page.locator(pastCards).count()) === 2 && (await page.locator(".bot-page .running-row.selected").count()) === 0, 3000);
   check(!!again, "its ×: the Transcript closed, the list as it was, nothing picked out");
 
-  // ---- a run's Go to commit (under Go to Swarm atop its Transcript, its short id after it): its task's page, its column's
+  // ---- a run's Go to commit (under Go to Session atop its Transcript, its short id after it): its task's page, its column's
   // Changes on that commit's changes; ⌘← back to the bot's page, on Runs, its Transcript as it was
   await page.locator('.bot-page .running-row[data-running="run:run-receipt"]').click();
   const commitBar = page.locator(".bot-page .bot-transcript .side-body > .sub-bar > .crumb.go-to-commit");
@@ -372,8 +372,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     8000,
   );
   check(
-    same(goBars, ["Go to Swarm: Add the receipt", `Go to Commit: ${SHA.receipt.slice(0, 7)}`]) && same(atCommit, { page: "Add the receipt", tab: "Changes", files: ["receipt.js"] }),
-    "atop a run's Transcript, Go to Swarm, then under it Go to commit (its short id): its task's page, its column's Changes on that commit's changes (its one file)",
+    same(goBars, ["Go to Session: Add the receipt", `Go to Commit: ${SHA.receipt.slice(0, 7)}`]) && same(atCommit, { page: "Add the receipt", tab: "Changes", files: ["receipt.js"] }),
+    "atop a run's Transcript, Go to Session, then under it Go to commit (its short id): its task's page, its column's Changes on that commit's changes (its one file)",
     { goBars, atCommit },
   );
   await goBack();

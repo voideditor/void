@@ -1,7 +1,7 @@
 // The board's task box, filters, order and priorities (docs/design.md, The Kanban): rows not dragged yet newest first in each
 // group, a row's priority changed from its icon (kept, not moving it: dragging orders rows); the title bar's filters (who
 // sees a task, who made it). Its arrows (and they alone: a line more is only a line) open it out: the title, priority and who's making it. The task picker is always available, including
-// Recurring, which runs a task now and again on its schedule.
+// Repeats, which runs a task now and again on its schedule.
 // Usage: node e2e/task-box.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -193,9 +193,9 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.locator(".page-title .crumb").click();
   await row("Low thing").waitFor({ timeout: 5000 });
 
-  // ---- Swarm shows one shortcut for starting a task.
+  // ---- its placeholder, Session picked: what ↩ and ⌘↩ do (⌘↩ a review bot, whatever's picked)
   const hint = await page.locator(box).getAttribute("placeholder");
-  check(hint === "↩ to run", "the task box's placeholder, Swarm picked: “↩ to run”", hint);
+  check(hint === "↩ to run, ⌘↩ creates a review bot", "the task box's placeholder, Session picked: “↩ to run, ⌘↩ creates a review bot”", hint);
   const drawnHint = await page.evaluate(() => {
     const shown = document.querySelector(".new-chat .composer-hint");
     if (!shown) return null;
@@ -211,8 +211,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     };
   });
   check(
-    drawnHint?.text === hint && drawnHint.icons.join() === "lucide-corner-down-left" && drawnHint.centered && drawnHint.own === "rgba(0, 0, 0, 0)" && drawnHint.over,
-    "The Return key icon is centered beside the hint in the placeholder's position",
+    drawnHint?.text === hint && drawnHint.icons.join() === "lucide-corner-down-left,lucide-command,lucide-corner-down-left" && drawnHint.centered && drawnHint.own === "rgba(0, 0, 0, 0)" && drawnHint.over,
+    "Both keyboard hints are centered in the placeholder's position",
     drawnHint,
   );
 
@@ -229,8 +229,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await toggle.click();
   await props.waitFor({ timeout: 3000 });
   check(
-    same(folded, { props: 0, toggle: "Expand" }) && same(stillFolded, folded) && (await page.inputValue(box)) === "Write the release notes\nKeep them short." && (await makes.innerText()).trim() === "Swarm",
-    "one line, folded (its arrows say Expand); Shift+Enter adds a line, the box still folded (Andrew's way: its arrows alone open it); its arrows open it out, Swarm still picked",
+    same(folded, { props: 0, toggle: "Expand" }) && same(stillFolded, folded) && (await page.inputValue(box)) === "Write the release notes\nKeep them short." && (await makes.innerText()).trim() === "Session",
+    "one line, folded (its arrows say Expand); Shift+Enter adds a line, the box still folded (Andrew's way: its arrows alone open it); its arrows open it out, Session still picked",
     { folded, stillFolded },
   );
   // Settled, as its easing ends.
@@ -263,7 +263,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.keyboard.press("2");
   await page.locator(".select-menu").waitFor({ state: "detached" });
   // Each pointed at: what it makes, in its tooltip at its right; Escape, with one showing, shuts the menu at once.
-  const TIPS = { Swarm: "Adds to In progress", "Review bot": "Reviews new PRs", Recurring: "Runs on a schedule" };
+  const TIPS = { Session: "Adds to In progress", "Review bot": "Reviews new PRs", Repeats: "Runs on a schedule" };
   const kinds = await (async () => {
     await makes.click();
     const got = await page.locator(".select-menu .menu-item .label").allInnerTexts();
@@ -286,18 +286,11 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     const shut = await until(async () => (await page.locator(".select-menu, .tooltip").count()) === 0, 2000);
     return { got, tips, shut: !!shut };
   })();
-  check(same(kinds.got, ["Swarm", "Review bot", "Recurring"]), "The picker offers Swarm, Review bot and Recurring", kinds.got);
+  check(same(kinds.got, ["Session", "Review bot", "Repeats"]), "The picker offers Session, Review bot and Repeats", kinds.got);
   check(
     Object.entries(TIPS).every(([label, text]) => kinds.tips[label]?.text === text && kinds.tips[label].gap === 6 && kinds.tips[label].off <= 1 && kinds.tips[label].highlighted) && kinds.shut,
     "Each choice shows its tooltip beside the menu, 6px from the edge and level with the item. Escape closes the menu.",
     kinds,
-  );
-  // Modified Enter leaves the draft untouched in either field.
-  await title.press("Meta+Enter");
-  await page.press(box, "Meta+Enter");
-  check(
-    (await title.inputValue()) === "Release notes" && (await page.inputValue(box)) === "Write the release notes\nKeep them short." && !titled("Release notes"),
-    "⌘↩ preserves the name and description without creating a task",
   );
   await page.press(box, "Enter");
   await page.locator(".page-title .bar-title", { hasText: "Release notes" }).waitFor({ timeout: 15000 });
@@ -307,16 +300,41 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   });
   check(
     !!added && !added.unassigned && added.priority === "high" && added.messages[0].text.endsWith("Write the release notes\nKeep them short."),
-    "Enter starts and opens a Swarm with the chosen name, priority and multiline description",
+    "Enter starts and opens a Session with the chosen name, priority and multiline description",
     added && { unassigned: added.unassigned, priority: added.priority, text: added.messages[0].text },
   );
   await page.locator(".page-title .crumb").click();
   await row("Release notes").waitFor({ timeout: 5000 });
-  check((await inGroup("in_progress")).includes("Release notes") && (await row("Release notes").locator(".task-run").count()) === 0, "The new Swarm appears in In progress and is already running");
+  check((await inGroup("in_progress")).includes("Release notes") && (await row("Release notes").locator(".task-run").count()) === 0, "The new Session appears in In progress and is already running");
   await props.waitFor({ state: "detached" });
   check(
-    (await title.count()) === 0 && (await page.inputValue(box)) === "" && (await makes.innerText()).trim() === "Swarm",
-    "Sending clears the description, hides the extra fields and resets the picker to Swarm",
+    (await title.count()) === 0 && (await page.inputValue(box)) === "" && (await makes.innerText()).trim() === "Session",
+    "Sending clears the description, hides the extra fields and resets the picker to Session",
+  );
+
+  await page.fill(box, "Check the release notes");
+  await toggle.click();
+  await title.fill("Review notes");
+  // ⌘↩ creates a review bot even when Session is selected.
+  await page.press(box, "Meta+Enter");
+  const madeBot = await until(() => {
+    const file = path.join(DATA, "repo-reviewers.json");
+    if (!fs.existsSync(file)) return null;
+    const bots = JSON.parse(fs.readFileSync(file, "utf8"));
+    return bots.find((b) => b.name === "Review notes");
+  });
+  const botShown = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Bot: Review notes", 5000);
+  check(
+    !!madeBot && madeBot.instructions === "Check the release notes" && !!botShown,
+    "⌘↩ creates a review bot with the supplied name and instructions and opens its page",
+    madeBot,
+  );
+  await page.locator(".page-title .crumb").click();
+  await page.locator(".kanban").waitFor();
+  await props.waitFor({ state: "detached" });
+  check(
+    (await title.count()) === 0 && (await page.inputValue(box)) === "" && (await makes.innerText()).trim() === "Session",
+    "Sending clears the description, hides the extra fields and resets the picker to Session",
   );
   await toggle.click();
   await props.waitFor({ timeout: 3000 });
@@ -341,8 +359,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await toggle.click();
   await props.waitFor({ state: "detached" });
 
-  // ---- Recurring: a task as any other (in the board's Recurring group), made now and opened, as a run task is, then asked
-  // its words again on its schedule. Its row a task's (its priority, its icon, Recurring's, dragged into order, its menu:
+  // ---- Repeats: a task as any other (in the board's Repeats group), made now and opened, as a run task is, then asked
+  // its words again on its schedule. Its row a task's (its priority, its icon, Repeats', dragged into order, its menu:
   // Status, then Repeats, its schedule or Never). Stopping repeats keeps the task. Deleting the task stops repeats too.
   /** Into a menu's part as a hand goes (a jump straight there closes a submenu, as Radix reads it), then clicked. */
   const into = async (target) => {
@@ -361,8 +379,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
       at: p.querySelector(".schedule-time")?.value ?? p.querySelector('.schedule-number[aria-label="Minute past the hour"]')?.value ?? null,
     }));
   const recur = async (title, period, set = async () => {}) => {
-    await pick("Makes", "Recurring");
-    check(!(await props.count()) && (await schedulePill.isVisible()), "Recurring exposes the schedule with options still hidden");
+    await pick("Makes", "Repeats");
+    check(!(await props.count()) && (await schedulePill.isVisible()), "Repeats exposes the schedule with options still hidden");
     await schedulePill.click();
     await panel.waitFor();
     await panel.locator(".schedule-option", { hasText: period }).click();
@@ -411,7 +429,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   })();
   check(
     !!listed && listed.every === "week" && listed.hour === 9 && listed.minute === 30 && same([...listed.days].sort(), [today, (today + 1) % 7].sort()) && listed.nextAt === nextDay,
-    "Recurring, weekly on those days at 9:30: kept, next asked at its first 9:30 on one of them",
+    "Repeats, weekly on those days at 9:30: kept, next asked at its first 9:30 on one of them",
     listed,
   );
   check(
@@ -420,15 +438,15 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     weekly.task && { projectId: weekly.task.projectId, unassigned: weekly.task.unassigned, recurringId: weekly.task.recurringId, opened: weekly.opened },
   );
   await recur("Check the logs", "Daily");
-  // Recurring tasks in a group of their own, Recurring, each a task's row, Recurring's icon at its left (nothing says how often).
+  // Repeats tasks in a group of their own, Repeats, each a task's row, Repeats' icon at its left (nothing says how often).
   const repeatingOf = () =>
     page.evaluate(() => {
       const rows = [...document.querySelectorAll(".kanban .task-row")].filter((r) => r.dataset.every);
       return {
         groups: [...new Set(rows.map((r) => r.closest(".kanban-group").dataset.group))],
         rows: rows.map((r) => `${r.dataset.title} · ${r.dataset.every}`),
-        // Recurring's icon where its status goes; nothing by its title, no tag.
-        status: rows.filter((r) => r.dataset.status && r.querySelector(".task-state > .state-icon")?.dataset.state === "recurring" && !r.querySelector(".task-title svg, .tag")).length,
+        // Repeats' icon where its status goes; nothing by its title, no tag.
+        status: rows.filter((r) => r.dataset.status && r.querySelector(".task-state > .state-icon")?.dataset.state === "recurring" && ![...r.querySelectorAll(".task-title svg, .tag")].some((icon) => !icon.closest(".task-share-icon"))).length,
         priority: rows.filter((r) => r.querySelector(".task-priority button")).length,
         recurringGroup: document.querySelectorAll('.kanban-group[data-group="recurring"]').length,
       };
@@ -439,7 +457,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   }, 5000);
   check(
     !!section && same(section.groups, ["recurring"]) && same(section.rows, ["Check the logs · day", "Update dependencies · week"]) && section.status === 2 && section.priority === 0 && section.recurringGroup === 1,
-    "on the board, in a Recurring group of their own: each a task's row, as any (no priority set, so none shown; newest first), Recurring's icon where its status goes, nothing by its title, no tag",
+    "on the board, in a Repeats group of their own: each a task's row, as any (no priority set, so none shown; newest first), Repeats' icon where its status goes, nothing by its title, no tag",
     section,
   );
   const from = await row("Update dependencies").locator(".task-title > .label").boundingBox();
@@ -482,7 +500,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
   const settings = page.locator(".page.project-settings");
   await settings.locator(".settings-page").waitFor();
-  check(recurring().length === 2 && !(await settings.locator('.setting-label:text-is("Recurring")').count()), "Project settings omit Recurring even with active schedules");
+  check(recurring().length === 2 && !(await settings.locator('.setting-label:text-is("Repeats")').count()), "Project settings omit Repeats even with active schedules");
   await page.keyboard.press("Escape");
   await settings.waitFor({ state: "detached" });
 
@@ -499,11 +517,11 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   check(!!stopped && !!kept, "Stopping one task's schedule keeps its task and the other schedule", recurring());
   await stopRepeating("Check the logs");
   const none = await until(() => recurring().length === 0, 5000);
-  // Moved out of Recurring: its row flashes where it went (a film over it, fading).
+  // Moved out of Repeats: its row flashes where it went (a film over it, fading).
   const flashed = await until(() => row("Check the logs").evaluate((r) => r.getAnimations({ subtree: true }).some((a) => a.effect?.pseudoElement === "::before")).catch(() => false), 1200);
   await page.keyboard.press("Escape");
   const gone = await until(async () => !(await row("Check the logs").getAttribute("data-every")) && (await shown()).includes("Check the logs") && (await row("Check the logs").evaluate((r) => r.closest(".kanban-group").dataset.group)) !== "recurring", 5000);
-  check(!!none && !!gone && !!flashed, "Repeats › Never, saved: no longer asked again; a task as any, out of Recurring among the others, its row flashing where it went", { left: recurring(), flashed });
+  check(!!none && !!gone && !!flashed, "Repeats › Never, saved: no longer asked again; a task as any, out of Repeats among the others, its row flashing where it went", { left: recurring(), flashed });
   await row("Check the logs").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Status" }).waitFor();
   const stoppedMenu = await menu();
@@ -521,7 +539,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const water = await recur("Water the plants", "Hourly");
   const asked = (t) => (t?.messages ?? []).filter((m) => m.role === "user" && m.text.includes("Water the plants")).length;
   const before = asked(titled("Water the plants"));
-  // Marked Done meanwhile (its Status): asked again, it's in progress again, back in Recurring.
+  // Marked Done meanwhile (its Status): asked again, it's in progress again, back in Repeats.
   if (water.task) await page.evaluate((id) => window.api.setStatus(id, "done"), water.task.id);
   const markedDone = await until(() => !!titled("Water the plants")?.doneAt, 5000);
   fs.writeFileSync(path.join(DATA, "recurring.json"), JSON.stringify(recurring().map((r) => ({ ...r, nextAt: 0 }))));
@@ -533,7 +551,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const backIn = await until(async () => (await row("Water the plants").evaluate((r) => r.closest(".kanban-group").dataset.group).catch(() => null)) === "recurring", 5000);
   check(
     !!water.task && !!markedDone && !!again && !!backIn && again.id === water.task.id && saved().filter((t) => t.title === "Water the plants").length === 1,
-    "due again (marked Done meanwhile): asked its words again in its own chat, and replied to, back in Recurring; no other task made",
+    "due again (marked Done meanwhile): asked its words again in its own chat, and replied to, back in Repeats; no other task made",
     { before, after: asked(titled("Water the plants")), tasks: saved().filter((t) => t.title === "Water the plants").length },
   );
 

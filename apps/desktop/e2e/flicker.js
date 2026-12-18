@@ -928,21 +928,17 @@ function installRecorder() {
   await show("+, on a task: its agent's tab and chat at once", await click(page.locator('.main-header button[aria-label="New agent"]')), agentShown(1));
   await show("⌘T, on a task: another agent's tab and chat at once", () => shortcut("T", "meta"), agentShown(2));
 
-  // The old shortcut leaves the draft and visible tasks unchanged on every frame.
+  // A review bot made (⌘Enter in the board's box, whatever's picked): its page at once, no frame in between.
   await (await click(projectRow("demo")))();
   await page.waitForFunction(...newPage("main", null));
   await page.fill(".new-chat .composer textarea", "Plan the launch");
   await sleep(300);
-  {
-    const { frames } = await record(() => page.press(".new-chat .composer textarea", "Meta+Enter"), () => true);
-    const changed = frames.filter((f) => f.tasks !== frames[0].tasks || !f.page?.includes('"Plan the launch"'));
-    check(
-      frames.length > 1 && changed.length === 0 && !saved().some((t) => t.title === "Plan the launch"),
-      "⌘Enter keeps the draft and board steady without creating a task",
-      short(changed),
-    );
-  }
-  await page.fill(".new-chat .composer textarea", "");
+  await show(
+    "⌘↩ in the board's box: a review bot made, its page",
+    () => page.press(".new-chat .composer textarea", "Meta+Enter"),
+    [() => document.querySelector(".bot-page .page-title .bar-title")?.textContent === "Bot: Plan the launch", null],
+    { bottom: false },
+  );
   // A worktree picked in the Kanban's box (its project's Kanban, from its row; the Kanban stays): one with another agent's chats
   // to go on with, then one without.
   await (await click(projectRow("demo")))();

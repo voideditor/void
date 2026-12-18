@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { BOARD_GROUPS, boardGroupName, moveTo, type BoardGroup, type WorkState } from "../shared/kanban";
 import { isSideChat, type AppState, type Project, type Thread } from "../shared/types";
 import { api } from "./api";
@@ -10,6 +11,34 @@ import { showError } from "./ui/ErrorPopups";
 export const GROUPS = BOARD_GROUPS;
 export type GroupId = BoardGroup;
 export const FOLDED: GroupId[] = ["done", "canceled"];
+/** The groups over Bots: In progress and those over it. */
+export const OVER_BOTS: ReadonlySet<GroupId> = new Set(GROUPS.slice(0, GROUPS.findIndex(([id]) => id === "in_progress") + 1).map(([id]) => id));
+
+type Fold = GroupId | "bots";
+
+/**
+ * A folded group something's added to, opened (`unfold`) so it shows there (the user's call, Dec 17: "if something gets added
+ * to a category ... it should always do this"): a row new on the board or come from another group (its Status picked, Run, a
+ * teammate's moved), a bot made. Not as a board's first drawn, or another board's shown in its place (`scope`), nor for a
+ * teammate's task first seen (synced in as the app opens).
+ */
+export function useOpenAdded(
+  scope: string,
+  rows: readonly { key: string; group: GroupId; kind: "local" | "remote" }[],
+  bots: readonly { id: string }[],
+  board: { folded: ReadonlySet<Fold>; unfold: (groups: ReadonlySet<Fold>) => void },
+): void {
+  const now = new Map<string, Fold>([...rows.map((r) => [r.key, r.group] as const), ...bots.map((b) => [`bot:${b.id}`, "bots"] as const)]);
+  const sig = [scope, ...[...now].map(([key, group]) => `${key}:${group}`)].join("\n");
+  const [seen, setSeen] = useState({ scope, sig, groups: now });
+  if (seen.sig === sig) return;
+  setSeen({ scope, sig, groups: now });
+  if (seen.scope !== scope) return;
+  const remote = new Set(rows.filter((r) => r.kind === "remote").map((r) => r.key));
+  const moved = ([key, group]: [string, Fold]) => seen.groups.get(key) !== group && (seen.groups.has(key) || !remote.has(key));
+  const added = new Set([...now].filter((entry) => moved(entry) && board.folded.has(entry[1])).map(([, group]) => group));
+  if (added.size > 0) board.unfold(added);
+}
 
 /**
  * A project's archived tasks (on no board, nor in the sidebar: an archived one shown marks its project's row there): its

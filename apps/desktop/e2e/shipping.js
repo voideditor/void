@@ -424,7 +424,9 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   await page.locator(".page-title .crumb").click();
   const done = page.locator('.kanban-group[data-group="done"]');
   await done.waitFor({ timeout: 8000 });
-  await done.locator(".kanban-heading").click();
+  // Done opens as its task's added to it (the user's call, Dec 17); still folded if its board wasn't drawn as it was.
+  const inDone = done.locator('.task-row[data-title="Write the notes"]');
+  if (!(await inDone.waitFor({ timeout: 2000 }).then(() => true, () => false))) await done.locator(".kanban-heading").click();
   check((await done.locator('.task-row[data-title="Write the notes"]').count()) === 1, "on the board, in Done", await page.locator(".kanban .kanban-heading .label").allInnerTexts());
   await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
   await page.locator(".messages:not([hidden]):visible").waitFor();

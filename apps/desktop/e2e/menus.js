@@ -317,8 +317,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const shopMore = await moreMenu(project("shop"));
   await rows("opened project ⋯");
   check(
-    same(shopMore, ["New swarm N", "New review bot B", "Rename R", "Project settings S", "Remove…"]) && same(shopMore, shopRight),
-    "its ⋯ and right-click menus: New swarm, New review bot, then Rename, Project settings and Remove…",
+    same(shopMore, ["New session N", "New review bot B", "Rename R", "Project settings S", "Remove…"]) && same(shopMore, shopRight),
+    "its ⋯ and right-click menus: New session, New review bot, then Rename, Project settings and Remove…",
     { shopMore, shopRight },
   );
   await shot("project-menu");
@@ -508,7 +508,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   );
 
   // ---- the board's own right-click menu, anywhere on it with none of its own (not a row, nor its box), at the pointer: New ›,
-  // what its box makes (Swarm, Review bot, Recurring, each with Makes' icon, in Makes' order); one picked, the
+  // what its box makes (Session, Review bot, Repeats, each with Makes' icon, in Makes' order); one picked, the
   // box keeps its options and its draft, with the chosen type and focus in the description. No project's board's too.
   const boxOf = ".kanban .new-chat";
   /** A point on the board `root` (its selector) with nothing on it: under its groups, else in its margin; `on`, nothing there but the board. */
@@ -566,8 +566,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const sub = await openNew(at);
   const kinds = await sub.getByRole("menuitem").evaluateAll((items) => items.map((item) => [item.textContent, [...(item.querySelector("svg")?.classList ?? [])].find((c) => c.startsWith("lucide-")) ?? null]));
   check(
-    same(kinds, [["Swarm", "lucide-play"], ["Review bot", "lucide-bot"], ["Recurring", "lucide-rotate-cw"]]),
-    "New offers Swarm, Review bot and Recurring with the same icons and order as Makes",
+    same(kinds, [["Session", "lucide-play"], ["Review bot", "lucide-bot"], ["Repeats", "lucide-rotate-cw"]]),
+    "New offers Session, Review bot and Repeats with the same icons and order as Makes",
     kinds,
   );
   await page.keyboard.press("Escape");
@@ -578,28 +578,29 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await menu.first().waitFor();
   check(same(await entries(), projectMenu), "a group's heading right-clicked: the board's menu, New (it has none of its own)", await entries());
   await closeMenu();
-  // Picking a type opens the options and focuses the description.
+  // Picking a type keeps the optional fields folded and focuses the description.
   const picked = {};
-  for (const makes of ["Swarm", "Review bot", "Recurring"]) {
+  for (const makes of ["Session", "Review bot", "Repeats"]) {
     await pickNew(at, makes);
     picked[makes] = await boxNow();
-    check(same(picked[makes], { out: true, makes, text: "", focused: true }), `New › ${makes} opens the options and focuses the description`, picked[makes]);
+    check(same(picked[makes], { out: false, makes, text: "", focused: true }), `New › ${makes} keeps the options folded and focuses the description`, picked[makes]);
   }
-  // The box out already (New › opened it): picking a kind keeps it out and keeps what's typed.
+  // The box opened out by its arrows: picking a kind keeps it out and keeps what's typed.
+  await box.getByRole("button", { name: "Expand" }).click();
   await box.locator(".composer-title").waitFor();
   await page.locator(`${boxOf} textarea`).fill("Add a receipt page");
-  await pickNew(await emptyOn(".kanban"), "Recurring");
-  await pickNew(await emptyOn(".kanban"), "Swarm");
+  await pickNew(await emptyOn(".kanban"), "Repeats");
+  await pickNew(await emptyOn(".kanban"), "Review bot");
   const typed = await boxNow();
-  check(same(typed, { out: true, makes: "Swarm", text: "Add a receipt page", focused: true }), "Switching from Recurring to Swarm keeps the draft, focus and open options", typed);
+  check(same(typed, { out: true, makes: "Review bot", text: "Add a receipt page", focused: true }), "Switching from Repeats to Review bot keeps the draft, focus and open options", typed);
   await page.locator(`${boxOf} textarea`).fill("");
   await fold();
   // No project's board: the same.
   await project("No project").locator(".row-main").click();
   await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "No project");
-  await pickNew(await emptyOn(".kanban"), "Swarm");
+  await pickNew(await emptyOn(".kanban"), "Session");
   const noProject = await boxNow();
-  check(same(noProject, { out: true, makes: "Swarm", text: "", focused: true }), "New › Swarm on No project's board: Swarm selected, the box opened out, description focused", noProject);
+  check(same(noProject, { out: false, makes: "Session", text: "", focused: true }), "New › Session on No project's board: Session selected, the box folded, description focused", noProject);
 
   // All projects opens the app's settings instead of a single project's settings page.
   await page.locator(".sidebar-head-label").click();

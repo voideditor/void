@@ -1,5 +1,5 @@
 // A project's tasks in the sidebar (docs/design.md, The sidebar): its arrow right after its name opens it out; its tasks
-// under it, flat, In progress first (a dot, or none, before each), then the rest by group, Done and Canceled last, none archived, each
+// under it, flat, In progress first (a dot, or none, at the right), then the rest by group, Done and Canceled last, none archived, each
 // its group's icon; ten at a time, See more for ten more; a task's ⋯ while it's pointed at, its board
 // row's menu cut short (Edit in project board first: its board, its row shown there; then Mark as unread, Rename, Archive,
 // Delete…); Mark as unread on the board's menus too; clicked, its page, its row marked (the project's not, while it's
@@ -80,7 +80,7 @@ const launch = async () => {
     return got;
   };
   const project = () => page.locator(".tree .group", { has: page.locator('.row-main > .label:text-is("demo")') });
-  const arrow = () => project().locator('button[aria-label="Tasks"]');
+  const arrow = () => project().locator('button[aria-label="Sessions"]');
   /** The project's tasks as listed: each its mark (its group's icon, a dot, or none) and title, * on the one marked. */
   const listed = () =>
     page.evaluate(() =>
@@ -100,7 +100,7 @@ const launch = async () => {
     const arrowButton = row.querySelector(".row-expand");
     return {
       expanded: arrowButton.getAttribute("aria-expanded"),
-      // Its box (its hover) 4 from the words, never touching them; its icon's box 9 (the chevron's stroke ~14).
+      // Its box 4 from the words, never touching them; its icon (10, very small) centered in it, 11 (the chevron's stroke ~14).
       gap: Math.round(arrowButton.getBoundingClientRect().left - row.querySelector(".row-main > .label").getBoundingClientRect().right),
       icon: Math.round(arrowButton.querySelector("svg").getBoundingClientRect().left - row.querySelector(".row-main > .label").getBoundingClientRect().right),
       arrow: getComputedStyle(arrowButton).cursor,
@@ -109,7 +109,7 @@ const launch = async () => {
     };
   });
   check(
-    looks.expanded === "false" && Math.abs(looks.gap - 4) <= 1 && Math.abs(looks.icon - 9) <= 1,
+    looks.expanded === "false" && Math.abs(looks.gap - 4) <= 1 && Math.abs(looks.icon - 11) <= 1,
     "a project's arrow right after its name, its box 4 from its words (not touching them), closed",
     looks,
   );
@@ -129,10 +129,10 @@ const launch = async () => {
 
   // ---- the empty project takes one more row when expanded, its message aligned with task names
   const empty = page.locator(".tree .group", { has: page.locator('.row-main > .label:text-is("No project")') });
-  const toggle = empty.getByRole("button", { name: "Tasks", exact: true });
+  const toggle = empty.getByRole("button", { name: "Sessions", exact: true });
   const closed = await empty.evaluate((group) => group.getBoundingClientRect().height);
   await toggle.click();
-  const none = await empty.locator(".project-tasks-none").evaluate((el) => {
+  const none = await empty.locator('.project-tasks-none:text-is("No sessions")').evaluate((el) => {
     const range = document.createRange();
     range.selectNodeContents(el);
     return {
@@ -142,9 +142,38 @@ const launch = async () => {
     };
   });
   check(none.height === 34 && none.group - closed === 34 && none.margin === "0px" && none.left === none.taskLeft,
-    "No tasks takes exactly one sidebar row, with no extra margins and the same left edge as task titles", none);
+    "The No sessions message takes exactly one sidebar row, with no extra margins and the same left edge as task titles", none);
   await toggle.click();
 
+  // As Claude and ChatGPT list chats (the user's call, Dec 17): each title from its row's start, where its project's name starts,
+  // nothing before it; its status at its right end in its ⋯'s box (4 from the row's end), the ⋯ in its place while it's pointed at.
+  const listRow = page.locator('.project-tasks > .row[data-title="Started two"]');
+  const rowLook = () =>
+    listRow.evaluate((row) => {
+      const r = (el) => el.getBoundingClientRect();
+      const mid = (el) => Math.round((r(el).left + r(el).width / 2) * 4) / 4;
+      const name = r(row.closest(".group").querySelector(":scope > .row .row-main > .label"));
+      const end = row.querySelector(".row-end");
+      const mark = end.querySelector(".row-mark");
+      const more = end.querySelector(".row-buttons");
+      return {
+        title: Math.round(r(row.querySelector(".row-main > .label")).left - name.left),
+        before: row.querySelector(".row-main").children.length,
+        end: Math.round(r(row).right - r(end).right),
+        status: getComputedStyle(mark).visibility,
+        more: getComputedStyle(more).visibility,
+        onePlace: mid(mark) === mid(more),
+      };
+    });
+  const atRest = await rowLook();
+  await listRow.hover();
+  const pointed = await rowLook();
+  await page.mouse.move(700, 400);
+  check(
+    same(atRest, { title: 0, before: 1, end: 4, status: "visible", more: "hidden", onePlace: true }) && same(pointed, { ...atRest, status: "hidden", more: "visible" }),
+    "a session's row, as Claude's and ChatGPT's chats: its title where its project's name starts, nothing before it; its status at its right end, the ⋯ in its place while it's pointed at",
+    { atRest, pointed },
+  );
   await page.locator(".project-tasks .see-more").click();
   const second = await listed();
   check(same(second, active.slice(0, 20)) && (await seeMore()) === 1, "See more reveals the next ten tasks in order, including the saved unassigned task", second);
@@ -282,16 +311,17 @@ const launch = async () => {
   }, 3000);
   check(!!further && further.rows >= 23, "another, further down, opened from its board with its project open: the list goes on as far as it, it marked and scrolled into view", further);
 
-  // ---- a project's New swarm (its row's ⋯): its board, its box ready to type in
+  // ---- a project's New session (its row's ⋯): its board, its box ready to type in
   await project().locator(":scope > .row").hover();
   await project().locator(':scope > .row .row-buttons button[aria-label="More"]').click();
   const projectMenu = await page.locator(".menu .menu-item > .label").allTextContents();
-  await page.locator(".menu .menu-item", { hasText: "New swarm" }).click();
-  const swarm = await until(() => page.evaluate(() => (document.activeElement?.matches(".kanban .new-chat textarea") ? document.querySelector(".kanban .board-title")?.textContent : null)), 3000);
-  check(projectMenu[0] === "New swarm" && swarm === "demo", "a project's ⋯: New swarm first, which opens its board, its box focused", { projectMenu, swarm });
+  await page.locator(".menu .menu-item", { hasText: "New session" }).click();
+  const session = await until(() => page.evaluate(() => (document.activeElement?.matches(".kanban .new-chat textarea") ? document.querySelector(".kanban .board-title")?.textContent : null)), 3000);
+  check(projectMenu[0] === "New session" && session === "demo", "a project's ⋯: New session first, which opens its board, its box focused", { projectMenu, session });
 
-  // ---- a project's New review bot (under New swarm): its board's box opened out, making a Review bot, its description
-  // focused, what was typed kept; from a task's page, its board, the box out at once
+  // ---- a project's New review bot (under New session): its board's box making a Review bot, its description focused, what
+  // was typed kept, never opened out (the user's call, Dec 17: "just focus the chat and choose the correct setting"); from a
+  // task's page, its board, the same
   const box = page.locator(".kanban .new-chat textarea");
   await box.fill("Check the API");
   const askBot = async () => {
@@ -304,43 +334,40 @@ const launch = async () => {
           const kanban = document.querySelector(".kanban");
           const makes = kanban?.querySelector('.composer button[aria-label="Makes"] .pill-label')?.textContent ?? null;
           const focused = !!document.activeElement?.matches(".kanban .new-chat textarea");
-          const out = !!kanban?.querySelector(".composer-props");
-          return makes === "Review bot" && focused && out ? { makes, text: document.activeElement.value, board: kanban.querySelector(".board-title")?.textContent ?? null } : null;
+          const folded = !!kanban && !kanban.querySelector(".composer-props");
+          return makes === "Review bot" && focused && folded ? { makes, text: document.activeElement.value, board: kanban.querySelector(".board-title")?.textContent ?? null } : null;
         }),
       3000,
     );
   };
   const onBoard = await askBot();
-  check(!!onBoard && onBoard.text === "Check the API" && onBoard.board === "demo", "New review bot, its board shown: its box opened out, making a Review bot, its description focused, what was typed kept", onBoard);
+  check(!!onBoard && onBoard.text === "Check the API" && onBoard.board === "demo", "New review bot, its board shown: its box making a Review bot, folded (never opened out), its description focused, what was typed kept", onBoard);
   await box.fill("");
   await page.locator('.kanban .task-row[data-title="Started one"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Started one");
   const fromPage = await askBot();
-  check(!!fromPage && fromPage.board === "demo", "New review bot from a task's page: its board, the box out at once, making a Review bot, focused", fromPage);
-  // From All projects (its box on this project, or on none): this project's board, its box out there all the same.
-  await page.locator(".kanban .composer-more").click();
-  await page.locator(".kanban .composer-props").waitFor({ state: "detached" });
+  check(!!fromPage && fromPage.board === "demo", "New review bot from a task's page: its board, its box making a Review bot, folded, focused", fromPage);
+  // From All projects (its box on this project, or on none): this project's board, its box the same.
   await page.locator(".sidebar-head-label").click();
   await page.waitForFunction(() => document.querySelector(".sidebar-head-label")?.getAttribute("aria-pressed") === "true");
   const fromAll = await askBot();
-  check(!!fromAll && fromAll.board === "demo", "New review bot from All projects: this project's board, its box out, making a Review bot, focused", fromAll);
-  // New swarm then, the box still making a Review bot: a Swarm again, the box opened out (its Name there to fill in, as New
-  // review bot's), its description focused.
+  check(!!fromAll && fromAll.board === "demo", "New review bot from All projects: this project's board, its box making a Review bot, folded, focused", fromAll);
+  // New session then, the box still making a Review bot: a Session again, folded, its description focused.
   await project().locator(":scope > .row").hover();
   await project().locator(':scope > .row .row-buttons button[aria-label="More"]').click();
-  await page.locator(".menu .menu-item", { has: page.locator('.label:text-is("New swarm")') }).click();
-  const swarmAgain = await until(
+  await page.locator(".menu .menu-item", { has: page.locator('.label:text-is("New session")') }).click();
+  const sessionAgain = await until(
     () =>
       page.evaluate(() => {
         const kanban = document.querySelector(".kanban");
         const makes = kanban?.querySelector('.composer button[aria-label="Makes"] .pill-label')?.textContent ?? null;
         const focused = !!document.activeElement?.matches(".kanban .new-chat textarea");
-        const out = !!kanban?.querySelector(".composer-props") && kanban.querySelector(".composer-title")?.getAttribute("placeholder") === "Name";
-        return makes === "Swarm" && focused && out ? { makes, board: kanban.querySelector(".board-title")?.textContent ?? null } : null;
+        const folded = !!kanban && !kanban.querySelector(".composer-props");
+        return makes === "Session" && focused && folded ? { makes, board: kanban.querySelector(".board-title")?.textContent ?? null } : null;
       }),
     3000,
   );
-  check(!!swarmAgain && swarmAgain.board === "demo", "New swarm after New review bot: its board's box making a Swarm again, opened out (its Name atop), focused", swarmAgain);
+  check(!!sessionAgain && sessionAgain.board === "demo", "New session after New review bot: its board's box making a Session again, folded, focused", sessionAgain);
 
   // ---- a task double-clicked in the sidebar: its name in place to type over, as its ⋯'s Rename (its page opened by the
   // first click); Enter renames it

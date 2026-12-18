@@ -175,7 +175,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   const statuses = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban-heading")].map((h) => [h.querySelector(".label")?.textContent, h.closest(".kanban-group")?.dataset.group, h.querySelectorAll(".state-icon").length]),
   );
-  const GROUPS = { Done: "done", "In progress": "in_progress", Recurring: "recurring", Canceled: "canceled", Bots: "bots" };
+  const GROUPS = { Done: "done", "In progress": "in_progress", Bots: "bots", Repeats: "recurring", Canceled: "canceled" };
   // Light or dark: every row's icon but Done's the one shade, --muted; Done the
   // check, --added (green). An In progress row's dot: one asking you
   // --busy (orange), one new to you --unread (blue), one at work the void's static on --faint.
@@ -205,7 +205,7 @@ const byId = (id) => saved().find((t) => t.id === id);
       rowIcons.length > 0 &&
       rowIcons.every(([state, color, group]) => state === group && group !== "in_progress" && COLOR[state]?.includes(color)) &&
       dots.every(([state, color, group]) => group === "in_progress" && COLOR[state]?.includes(color)),
-    "45. Done comes before In progress. Headings have arrows and rows show a green Done check or an activity dot",
+    "45. Groups follow Done, In progress, Bots, Repeats, Canceled order. Headings have arrows and rows show state icons or activity dots",
     { statuses, rowIcons, dots },
   );
   await doneHeading.click();
@@ -366,7 +366,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await makePicker.click();
   const kinds = await page.locator(".select-menu .menu-item").evaluateAll((items) => items.map((i) => [i.querySelector(".label")?.textContent, i.querySelector(".menu-key")?.textContent ?? null]));
   // The one picked shown by its background, darker than the one pointed at's; no check.
-  await page.locator(".select-menu .menu-item", { hasText: "Review bot" }).hover();
+  await page.locator(".select-menu .menu-item", { hasText: "Repeats" }).hover();
   const shades = await page.evaluate(() => {
     const bg = (q) => (document.querySelector(q) ? getComputedStyle(document.querySelector(q)).backgroundColor : null);
     return { checks: document.querySelectorAll(".select-menu .menu-check").length, picked: bg('.select-menu .menu-item[data-state="checked"]'), pointed: bg(".select-menu .menu-item[data-highlighted]") };
@@ -378,7 +378,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     const model = picker.parentElement.querySelector('[aria-label="Model"]').getBoundingClientRect();
     return { gap: Math.round(model.left - makes.right), level: Math.round(makes.top - model.top) };
   });
-  check(byModel.gap >= 0 && byModel.gap <= 10 && Math.abs(byModel.level) <= 2, "46. Start is immediately left of the model picker", byModel);
+  check(byModel.gap >= 0 && byModel.gap <= 10 && Math.abs(byModel.level) <= 2, "46. Session is immediately left of the model picker", byModel);
   // Opened out, the description is the box's whole width, as the title is: its scrollbar at the box's right.
   const wide = await page.evaluate(() => {
     const r = (q) => document.querySelector(q).getBoundingClientRect();
@@ -420,8 +420,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   // Out still, for Just me in its options.
   check(
-    makes === "Swarm" && same(kinds, [["Swarm", "↩"], ["Review bot", null], ["Recurring", null]]),
-    "13. The task menu defaults to Swarm and shows its choices and keyboard shortcuts",
+    makes === "Session" && same(kinds, [["Session", "↩"], ["Review bot", "⌘↩"], ["Repeats", null]]),
+    "13. The task menu defaults to Session and shows its choices and keyboard shortcuts",
     { makes, kinds },
   );
   check(
@@ -618,8 +618,8 @@ const byId = (id) => saved().find((t) => t.id === id);
       plus: Math.round(box(head.querySelector('button[aria-label="New project"]')).width),
       height: Math.round(box(head).height),
       picked: getComputedStyle(head, "::before").backgroundColor,
-      // Its word, a section label's: as dark as the rows', in no capitals.
-      words: getComputedStyle(head.querySelector(".sidebar-head-label")).color === getComputedStyle(document.querySelector(".tree .row .label")).color,
+      // Its word, a section label's: as dark as the rows' (New's; a project's name is dimmer, as Claude's group names), in no capitals.
+      words: getComputedStyle(head.querySelector(".sidebar-head-label")).color === getComputedStyle(document.querySelector(".sidebar-top .row .label")).color,
       capitals: getComputedStyle(head.querySelector(".sidebar-head-label")).textTransform,
     };
   });
@@ -667,14 +667,14 @@ const byId = (id) => saved().find((t) => t.id === id);
   const stays = { board: await page.locator(".sidebar-head-label").getAttribute("aria-pressed"), pill: (await projectPill.textContent()).trim() };
   check(
     pills.indexOf("Project") === pills.indexOf("Worktree") + 1 && first === "demo" && JSON.stringify(projectChoices) === JSON.stringify(["demo", "site", "No project", "New project"]) && toSite?.projectId === "p-site" && stays.board === "true" && stays.pill === "site",
-    "55. On every project's board, its box's project picker, right of the worktree's: at first the project last written to; picked, what's sent goes there, and the board stays",
+    "55. On every project's board, its box's project picker, right of the worktree's: at first the project last written to; picked, what's sent goes there, and it stays picked",
     { pills, first, projectChoices, projectId: toSite?.projectId, stays },
   );
   await projectPill.click();
   await page.locator(".menu .menu-item", { hasText: "No project" }).click();
   const toNone = await runAndReturn("Email the checkout page receipt once more", "All projects");
   check(!!toNone && toNone.projectId === "no-project" && (await projectPill.textContent()).trim() === "No project", "56. No project picked: what's sent goes in No project, a project as any other", toNone && { projectId: toNone.projectId });
-  const noneRow = row("Email the checkout page receipt once more");
+  const noneRow = row(byId(toNone?.id)?.title ?? "Email the checkout page receipt once more");
   const nonePlace = await until(async () => (await noneRow.count()) === 1 && (await noneRow.locator(".task-place").textContent())?.trim(), 5000);
   check(nonePlace === "No project", "59. Every project's board has No project's tasks too, each said to be in it", nonePlace);
   await projectPill.click();
@@ -720,11 +720,15 @@ const byId = (id) => saved().find((t) => t.id === id);
   const crumb = await page.locator(".page-title .crumb").evaluate((el) => {
     const css = getComputedStyle(el);
     const end = el.getBoundingClientRect().right - (css.backgroundClip === "padding-box" ? parseFloat(css.borderRightWidth) : 0);
-    return { fontSize: css.fontSize, radius: css.borderTopLeftRadius, fill: css.backgroundColor, gap: el.nextElementSibling.getBoundingClientRect().left - end };
+    // The SVG box includes empty space. Measure to the round cap of the chevron's stroke.
+    const path = el.nextElementSibling.querySelector("path");
+    const stroke = parseFloat(getComputedStyle(path).strokeWidth) * path.getScreenCTM().a;
+    const inkLeft = path.getBoundingClientRect().left - stroke / 2;
+    return { fontSize: css.fontSize, radius: css.borderTopLeftRadius, fill: css.backgroundColor, gap: inkLeft - end };
   });
   check(
-    crumb.fontSize === sizes.title.fontSize && crumb.radius !== "0px" && crumb.fill !== "rgba(0, 0, 0, 0)" && crumb.gap === 6,
-    "20. Back and the project name share a rounded hover background ending 6px before the chevron",
+    crumb.fontSize === sizes.title.fontSize && crumb.radius !== "0px" && crumb.fill !== "rgba(0, 0, 0, 0)" && Math.abs(crumb.gap - 4) < 0.1,
+    "20. Back and the project name share a rounded hover background ending 4px before the visible chevron",
     crumb,
   );
   const inTask = await page.evaluate(() => {

@@ -1,5 +1,5 @@
 import { CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Play, Plus, RotateCw, User, X } from "lucide-react";
-import { useEffect, useEffectEvent, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, type Schedule, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage, platform } from "./api";
@@ -25,34 +25,35 @@ import { Avatar } from "./ui/Avatar";
 
 const NEW_WORKTREE = "__new_worktree__";
 
+/** What the box makes: a Session, a Review bot or Repeats (a session on a schedule), those three alone (the user's calls, Dec 17: no Backlog; every row a session; "rename recurring to repeats everywhere"). */
 export type Kind = "run" | "reviewer" | "recurring";
 // Each its tooltip in Makes' menu: what it makes.
 const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
-  run: { label: "Swarm", icon: <Play size={14} />, tip: "Adds to In progress" },
+  run: { label: "Session", icon: <Play size={14} />, tip: "Adds to In progress" },
   reviewer: { label: "Review bot", icon: <BotIcon size={14} />, tip: "Reviews new PRs" },
-  recurring: { label: "Recurring", icon: <RotateCw size={14} />, tip: "Runs on a schedule" },
+  recurring: { label: "Repeats", icon: <RotateCw size={14} />, tip: "Runs on a schedule" },
 };
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
 
 /** New ›'s entries (docs/design.md, The board): what the box makes, in Makes' order, each with Makes' icon; one picked, `pick` told which. */
 export const newEntries = (pick: (kind: Kind) => void): MenuEntry[] => Object.keys(KIND).filter(isKind).map((kind) => ({ label: KIND[kind].label, icon: KIND[kind].icon, run: () => pick(kind) }));
 
-/** What a box is asked (askBox): what it makes, and whether it opens out (More options) as it's asked. */
-type Ask = { kind: Kind; out: boolean };
+/** What a box is asked (askBox): what it makes. */
+type Ask = { kind: Kind };
 /** The board's box shown, to ask (`useAsked`), and its project; and what's asked of the one about to be drawn (askBox). */
 let asking: { projectId: string | null; ask: (asked: Ask) => void } | null = null;
 let waiting: Ask | null = null;
 
 /**
- * New › picked on a board (no project given: the box shown): its box making `kind`, its description focused, what's typed
- * in it kept, folded or out as it was. A project's row's New review bot (Sidebar, `projectId`, `out`): the same, the box
- * opened out (More options: the bot's name is its title). The box shown, if it's that project's (its board's, or All
- * projects' with it picked); else the one drawn next, as its board shows, takes it as it's drawn (none drawn then, it's
- * forgotten).
+ * New › picked on a board (no project given: the box shown), + New, a project's row's New session or New review bot
+ * (`projectId`): its box making `kind`, its description focused, what's typed in it kept, folded or out as it was, never
+ * opened out (the user's call, Dec 17: "it should not open expanded mode but instead just focus the chat and choose the
+ * correct setting"). The box shown, if it's that project's (its board's, or All projects' with it picked); else the one
+ * drawn next, as its board shows, takes it as it's drawn (none drawn then, it's forgotten).
  */
-export function askBox(kind: Kind, projectId?: string, out = false): void {
-  if (asking && (projectId === undefined || asking.projectId === projectId)) return asking.ask({ kind, out });
-  waiting = { kind, out };
+export function askBox(kind: Kind, projectId?: string): void {
+  if (asking && (projectId === undefined || asking.projectId === projectId)) return asking.ask({ kind });
+  waiting = { kind };
   window.setTimeout(() => {
     waiting = null;
   });
@@ -70,10 +71,13 @@ function useAsked(projectId: string | null, asked: (asked: Ask) => void) {
   }, [projectId]);
 }
 
+/** What ⌘↩ does, whatever's picked, at the end of the box's placeholder (Ctrl+Enter off a Mac): a Review bot made of what's typed (the user's call, Dec 17). */
+const TO_BOT = `${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} creates a review bot`;
+/** The box's placeholder, as what's picked has ↩ do: a Session, ↩ runs it (Enter off a Mac); a Review bot, what to ask of it. */
 const HINT: Record<Kind, string> = {
-  run: `${platform === "darwin" ? "↩" : "Enter"} to run`,
+  run: `${platform === "darwin" ? "↩" : "Enter"} to run, ${TO_BOT}`,
   reviewer: "Check each PR for…",
-  recurring: "Describe the recurring task…",
+  recurring: TO_BOT,
 };
 /** Linear's keys: 0 none, 1 urgent to 4 low. */
 const PRIORITY_OPTIONS = [
@@ -94,16 +98,16 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
   const key = send === null ? draftKey(target) : null;
   const [text, setText] = useState(() => send ?? (key ? draftOf(key) : ""));
   const [typedFor, setTypedFor] = useState(key);
-  // Drawn as New review bot shows its board: making what was asked, out at once if it was asked out (askBox).
+  // Drawn as New review bot shows its board: making what was asked (askBox), folded.
   const [fields, setFields] = useState<Fields>(() => (waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS));
-  const [open, setOpen] = useState(() => waiting?.out ?? false);
+  const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   if (key !== typedFor) {
     setTypedFor(key);
     setText(key ? draftOf(key) : "");
-    // Moved to the board New review bot showed: making what was asked, out if it was asked out (askBox).
+    // Moved to the board New review bot showed: making what was asked (askBox), folded.
     setFields(waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS);
-    setOpen(waiting?.out ?? false);
+    setOpen(false);
     setClosing(false);
     onMoved();
   }
@@ -124,14 +128,9 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
     setText(typed);
     if (key) setDraft(key, typed);
   };
-  // New picks a task type and returns focus after its menu closes. Keep the draft and the current options; New review bot
-  // opens them out too (eased), as More options does.
-  useAsked(target.projectId, ({ kind, out }) => {
+  // New picks what the box makes and returns focus to it after its menu closes, keeping the draft, folded or out as it was.
+  useAsked(target.projectId, ({ kind }) => {
     setFields((was) => ({ ...was, kind }));
-    if (out && !open) {
-      setClosing(false);
-      setOpen(true);
-    }
     window.setTimeout(() => area.current?.querySelector("textarea")?.focus());
   });
   return {
@@ -148,14 +147,6 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
     /** Typed in: a line more (⇧↩, or pasted) is a line more, nothing else; it opens out by its arrows alone (the user's call, Dec 17: Andrew's way). */
     type: write,
   };
-}
-
-/** A former shortcut for saving without running should never start an agent. */
-function preventModifiedSubmit(e: KeyboardEvent) {
-  if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) {
-    e.preventDefault();
-    e.stopPropagation();
-  }
 }
 
 /** The task type stays available beside the model. More options shows the optional title and priority. */
@@ -182,17 +173,23 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   const here: Box = { target, send: null, files };
   const add = (path: string) => (onNoProject ? actions.askNewProject({ add: path }, here) : void addProject(path).then((id) => id && move(projectTarget(id))));
   /** Just me applies to one task and resets when the task is sent. */
-  const submit = async (typed: string) => {
+  const submit = (how: Kind) => async (typed: string) => {
     setBusy(true);
     setError(null);
-    // Sent: it clears and eases shut at once (what was typed put back if it fails).
-    box.fold();
-    box.write("");
+    // Sent: a session's page shows at once, so the box clears and eases shut at once (what was typed put back if it fails); a
+    // review bot's or a recurring one's shows once it's made, so till then it keeps what's typed (no frame between of the board
+    // with its box emptied).
+    const shut = () => {
+      box.fold();
+      box.write("");
+    };
+    if (how === "run") shut();
     const { title, priority } = box.fields;
     const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }) } as const;
-    const made: NewTask = making === "recurring" ? { ...task, kind: making, schedule } : { ...task, kind: making };
+    const made: NewTask = how === "recurring" ? { ...task, kind: how, schedule } : { ...task, kind: how };
     try {
       await actions.makeTask({ target, send, files }, target, typed, made);
+      if (how !== "run") shut();
       if (justMe.on) setIncognito(justMe.on, false);
       box.clear();
     } catch (err) {
@@ -206,7 +203,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   return (
     <div className="new-chat">
       <AgentChats target={target} onContinue={actions.attachAgentChat} />
-      <div className="new-chat-box" ref={box.area} onKeyDownCapture={preventModifiedSubmit}>
+      <div className="new-chat-box" ref={box.area}>
         <Composer
           placeholder={HINT[making]}
           // ⌘→ with nothing in it: the page Back left, again.
@@ -231,7 +228,8 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
               <PermissionPicker />
             </div>
           }
-          onSubmit={submit}
+          onSubmit={submit(making)}
+          onSubmitAlt={submit("reviewer")}
         >
           <Expander open={box.open} onToggle={box.toggle} />
           <WorktreePicker target={target} project={project} onPick={move} />
@@ -279,13 +277,17 @@ function TaskOptions({ priority, onPriority, me, justMe }: { priority: Priority 
 }
 
 function KindPicker({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => void }) {
+  const keysOf = (value: string) => {
+    if (value === kind) return "↩";
+    return value === "reviewer" ? "⌘↩" : undefined;
+  };
   return (
     <Picker
       label="Makes"
       align="end"
       icon={KIND[kind].icon}
       value={kind}
-      options={Object.entries(KIND).map(([value, option]) => ({ value, ...option, keys: value === kind ? "↩" : undefined }))}
+      options={Object.entries(KIND).map(([value, option]) => ({ value, ...option, keys: keysOf(value) }))}
       onChange={(value) => isKind(value) && onChange(value)}
     />
   );

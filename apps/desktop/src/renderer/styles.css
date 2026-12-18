@@ -362,6 +362,22 @@ svg {
 }
 
 /*
+ * A project's name in the sidebar, as Claude has a group's (the user's call, Dec 17: "make it so the project name is smaller
+ * and slightly dimmer like how claude does it"): a step under its sessions' titles (12, regular: never the small medium
+ * label) in --muted, kept so pointed at or picked (hover never recolors); typed over, the same.
+ */
+.tree .group > .row > .row-main > .label,
+.tree .group > .row .row-input {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* Typed over, its 12 on its name's screen pixels: half a pixel lower than a row's 13 sits in the box (room under it 2, not 3). */
+.tree .group > .row .row-input {
+  padding-bottom: 2px;
+}
+
+/*
  * Words beside icons, a pixel up: centered in their line, their capitals are, so their lowercase
  * letters' middle is a pixel under the icons'. Up a pixel, it's on it, and the icons stay in the
  * middle of the row's or item's background. A task's other words with it, on its title's baseline;
@@ -461,7 +477,12 @@ svg {
   min-width: 0;
 }
 
-/* As a row's ⋯ is (24, --muted, --selected pointed at), but never pressed: open is its arrow pointing down. */
+/*
+ * A project's arrow: very small (10, the user's call, Dec 17: "arrow should be very small even smaller"), 24 to click,
+ * --muted; pointed at, no background of its own, the arrow a little brighter, a third of the way to --text (the user's
+ * calls, Dec 17: "just make it so u can click the downarrow and it changes textcolor on hover", then "the hover effect
+ * should also be subtler and not as strong color on hover"). Never pressed: open is its arrow pointing down.
+ */
 .row-expand {
   display: grid;
   flex: none;
@@ -473,7 +494,7 @@ svg {
 }
 
 .row-expand:hover {
-  background: var(--selected);
+  color: color-mix(in srgb, var(--muted), var(--text) 35%);
 }
 
 .row-expand[aria-expanded="true"] > svg {
@@ -481,9 +502,11 @@ svg {
 }
 
 /*
- * A project's tasks, opened out under it: the sidebar's rows, their dot (In progress) or their group's icon where a row's
- * icon goes (`.row-mark`: an icon's box, 20 with its room, so every title starts at one edge); See more and No tasks in
- * --muted, where a title starts.
+ * A project's sessions, opened out under it: the sidebar's rows, each title from the row's start as a project's name is
+ * (nothing before it: the user's call, Dec 17, as Claude and ChatGPT list chats); See more and No sessions in --muted, where
+ * a title starts. At a row's right end (`.row-end`) its status (`.row-mark`: its dot while In progress, else its group's
+ * icon, 14) in a ⋯'s box (24, as far in from the row's end as a ⋯ is), and over it the ⋯, which takes its place while the
+ * row's pointed at or its menu's open; a teammate's row, with no ⋯, keeps its status.
  */
 .row-mark {
   display: inline-grid;
@@ -491,7 +514,27 @@ svg {
   place-items: center;
   width: 14px;
   height: 14px;
-  margin: 0 3px;
+}
+
+.row-end {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  margin-right: calc((var(--row-bg) - var(--control-sm)) / 2);
+}
+
+.row-end > * {
+  grid-area: 1 / 1;
+}
+
+.row-end > .row-buttons {
+  margin-right: 0;
+}
+
+.row:is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) .row-end:has(.row-buttons) > .row-mark {
+  visibility: hidden;
 }
 
 .see-more .label {
@@ -503,7 +546,7 @@ svg {
   align-items: center;
   height: 34px;
   margin: 0;
-  padding-left: calc(8px + 20px + 9px);
+  padding-left: 8px;
   color: var(--muted);
 }
 

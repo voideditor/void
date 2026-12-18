@@ -290,13 +290,22 @@ With it, a message like `/tool read_file {"path":"README.md"}` makes the mock mo
 
 ## Releases
 
-Bump `version` in `apps/desktop/package.json` and push to `main`: the Release workflow builds the Mac app, a `.dmg` for Apple
-silicon and one for Intel, and publishes them as a GitHub release, which the download links above always point at. It's
-signed and notarized as Void was, when the repository has Void's secrets: `CERTIFICATE_OSX_P12_DATA` (the Developer ID
-certificate, base64) and `CERTIFICATE_OSX_P12_PASSWORD`, and `CERTIFICATE_OSX_ID`, `CERTIFICATE_OSX_APP_PASSWORD` and
-`CERTIFICATE_OSX_TEAM_ID` (the Apple ID, app-specific password and team that notarize); without them it's signed ad hoc, and macOS opens it once it's
-allowed in System Settings › Privacy & Security. `pnpm --filter @void/desktop dist` builds the same locally, into
-`apps/desktop/release`.
+The website and desktop updater use the [latest stable release](https://github.com/voideditor/void/releases/latest).
+Push a version bump in `apps/desktop/package.json` to `main` to start the [Release workflow](.github/workflows/release.yml).
+To test packaging without publishing, run it manually with **Publish the release** unchecked.
+
+CI builds Apple silicon, Intel and universal Mac disk images, a Windows installer for both architectures,
+and Linux AppImages and Debian packages for x64 and ARM64. It smoke-tests the packaged apps and checks all
+17 release files, including the updater manifests, Mac ZIPs and blockmaps, before publishing.
+
+Mac publishing requires a Developer ID certificate (`CERTIFICATE_OSX_P12_DATA` in base64 and
+`CERTIFICATE_OSX_P12_PASSWORD`) and working Apple notarization credentials (`CERTIFICATE_OSX_ID`,
+`CERTIFICATE_OSX_APP_PASSWORD` and `CERTIFICATE_OSX_TEAM_ID`). CI verifies the team signature and stapled ticket.
+Windows uses Azure Artifact Signing through the repository's `release` environment. Its federated identity
+must trust that environment. Configure `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `ARTIFACT_SIGNING_ACCOUNT`,
+`ARTIFACT_SIGNING_ENDPOINT` and `ARTIFACT_SIGNING_PROFILE` for the signing job.
+
+For a local build, run `pnpm --filter @void/desktop dist`. The files appear in `apps/desktop/release`.
 
 ## Updating the website's numbers
 

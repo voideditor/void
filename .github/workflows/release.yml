@@ -246,15 +246,13 @@ jobs:
       - name: Publish
         run: |
           ls -la built
-          for file in Void-{arm64,x64,universal}.dmg Void-{arm64,x64}.zip Void-Setup.exe Void-{arm64,x86_64}.AppImage latest{,-mac,-linux,-linux-arm64}.yml; do
+          for file in Void-{arm64,x64,universal}.dmg Void-{arm64,x64}.zip{,.blockmap} Void-Setup.exe{,.blockmap} \
+                      Void-{arm64,x86_64}.AppImage Void-{amd64,arm64}.deb latest{,-mac,-linux,-linux-arm64}.yml; do
             test -s "built/$file" || { echo "Missing $file"; exit 1; }
           done
           url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
           notes="Download for the Mac ([Apple silicon]($url/Void-arm64.dmg), [Intel]($url/Void-x64.dmg), or [either]($url/Void-universal.dmg)), [Windows]($url/Void-Setup.exe), or Linux (the AppImage or .deb for your chip, below)."
           notes="$notes"$'\n\n'"On Linux, make the AppImage executable (chmod +x) to run it."
-          if [ -z "$SIGNED" ]; then
-            notes="$notes"$'\n\n'"The Mac's isn't notarized: if macOS won't open it, allow it in System Settings › Privacy & Security (Open Anyway)."
-          fi
           # Each platform's installers, and what the app updates itself from (src/main/updates.ts): latest-mac.yml, latest.yml
           # and latest-linux(-arm64).yml, which say which version's newest, and the files they name, with their blockmaps,
           # so an update downloads only what changed.
@@ -262,4 +260,3 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
-          SIGNED: ${{ secrets.CERTIFICATE_OSX_P12_DATA != '' && 'yes' || '' }}

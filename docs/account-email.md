@@ -19,6 +19,8 @@ Supabase Auth issues and verifies the codes. Resend delivers them over SMTP. Voi
 
 ## Setting up a new sender
 
-Void’s [README](../README.md) documents `auth@voideditor.com`. If Resend already handles Auth email, leave the SMTP key in place.
+Void sends account emails from `auth@voideditor.com`. Reuse a Resend SMTP key only if it can send from
+this domain. When changing domains, create a sending-only key scoped to the new domain if the existing
+key is restricted to the previous one.
 
 For a new project or a deliberate key rotation, verify the domain in Resend and create a separate sending-only key for Auth. Disable click and open tracking for these messages. Set `RESEND_AUTH_FROM_EMAIL` to the bare verified sender and `RESEND_AUTH_API_KEY` to the new key in the operator environment. Use `node supabase/auth/configure.mjs "$PROJECT_REF" --apply --smtp` only when you intend to replace the **project-wide SMTP settings** as well as those templates. It configures [Resend SMTP](https://resend.com/docs/send-with-supabase-smtp) with the sender name Void. Keep the old key available for rollback until you have verified delivery. Review the project’s [Auth rate limits](https://supabase.com/docs/guides/auth/auth-smtp) separately. The script preserves them.

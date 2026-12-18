@@ -266,19 +266,16 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const pastCards = ".bot-page .running-part .running-row";
   await page.locator(pastCards).first().waitFor({ timeout: 3000 });
   const listed = await page.locator(pastCards).evaluateAll((all) =>
-    all.map((c) => ({ run: c.dataset.running, verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, robot: !!c.querySelector(".running-kind .bot-icon"), group: c.closest(".running-part")?.dataset.part, commit: c.querySelector(".label")?.textContent, subject: c.querySelector(".list-detail")?.textContent, when: c.querySelector(".list-time")?.textContent, tall: Math.round(c.getBoundingClientRect().height), under: (() => {
-      const [icon, caret] = [c.querySelector(".reviewer-icon").getBoundingClientRect(), c.closest(".running-part").querySelector(".kanban-heading .caret").getBoundingClientRect()];
-      return Math.round(icon.left + icon.width / 2 - (caret.left + caret.width / 2));
-    })(), titleUnder: Math.round(c.querySelector(".label").getBoundingClientRect().left - c.closest(".running-part").querySelector(".kanban-heading .label").getBoundingClientRect().left), buttons: c.querySelectorAll("button").length })),
+    all.map((c) => ({ run: c.dataset.running, verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, robot: !!c.querySelector(".running-kind .bot-icon"), group: c.closest(".running-part")?.dataset.part, commit: c.querySelector(".label")?.textContent, subject: c.querySelector(".list-detail")?.textContent, when: c.querySelector(".list-time")?.textContent, tall: Math.round(c.getBoundingClientRect().height), under: Math.round(c.querySelector(".reviewer-icon").getBoundingClientRect().left - c.closest(".running-part").querySelector(".kanban-heading .label").getBoundingClientRect().left), titleUnder: Math.round(c.querySelector(".label").getBoundingClientRect().left - c.closest(".running-part").querySelector(".kanban-heading .label").getBoundingClientRect().left), buttons: c.querySelectorAll("button").length })),
   );
   const parts = await page.locator(".bot-page .running-part > .kanban-heading").evaluateAll((all) => all.map((f) => [f.closest(".running-part")?.dataset.part, f.getAttribute("aria-expanded")]));
   const runsPicked = await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent();
   check(
     same(listed.map(({ when: _, ...r }) => r), [
-      { run: "run:run-totals", verdict: "failed", robot: false, group: "Swarm: Fix the totals", commit: "Commit: f0e1d2c", subject: "Round totals to cents", tall: 36, under: 0, titleUnder: 0, buttons: 0 },
-      { run: "run:run-receipt", verdict: "passed", robot: false, group: "Swarm: Add the receipt", commit: `Commit: ${SHA.receipt.slice(0, 7)}`, subject: "Add the receipt page", tall: 36, under: 0, titleUnder: 0, buttons: 0 },
+      { run: "run:run-totals", verdict: "failed", robot: false, group: "Swarm: Fix the totals", commit: "Commit: f0e1d2c", subject: "Round totals to cents", tall: 36, under: 0, titleUnder: 22, buttons: 0 },
+      { run: "run:run-receipt", verdict: "passed", robot: false, group: "Swarm: Add the receipt", commit: `Commit: ${SHA.receipt.slice(0, 7)}`, subject: "Add the receipt page", tall: 36, under: 0, titleUnder: 22, buttons: 0 },
     ]) && listed.every((r) => / ago$/.test(r.when ?? "")) && same(parts, [["Swarm: Fix the totals", "true"], ["Swarm: Add the receipt", "true"]]) && runsPicked === "Runs",
-    "Runs (picked): its swarms, each under its name (open, Swarm: before it), the latest run's first; under each, a row a review of its commits (36 tall): its verdict under its heading's arrow, the commit's short id under its heading's name, then its subject, when, no button; no robot by a swarm's name",
+    "Runs (picked): its swarms, each under its name (open, Swarm: before it), the latest run's first; under each, a row a review of its commits (36 tall): a level in from its heading: its verdict where its heading's name starts, its commit's short id past it, then its subject, when, no button; no robot by a swarm's name",
     { listed, parts, runsPicked },
   );
 

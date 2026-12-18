@@ -807,7 +807,7 @@ opened and back again, another tab or task and back). A bot's robot only ever by
 to tell if its a swarm vs a bot ... ideally ... organization tells you"): a Bots row is its bot's robot, its name, and the
 commit by its short id alone (its subject, read as a task's name, not there).
 Under each, its rows (`.running-row`), as a board's are: 36 tall, touching, no outline, `--hover` behind one pointed at (its
-::before, 1 in), `--selected` behind the one picked, the arrow over it and the hand over its Stop; in each: its state's icon under its heading's Caret (no blank room before it: the user's call, Dec 17, "no wide blank space to left"), its kind's under its heading's name (turning while it goes; then
+::before, 1 in), `--selected` behind the one picked, the arrow over it and the hand over its Stop; each a level in from its heading, as a board's rows are (the user's call, Dec 17: "these runs should be tabbed out"): its state's icon where its heading's name starts, then its kind's (turning while it goes; then
 `CircleCheck` in `--added` or `CircleX` in `--removed`; a review's, its verdict, a magnifier: `Search`, 14; a check,
 `SearchCheck`, in `--added` once it passed the commit; a cross, `SearchX`, in `--removed` once it failed it; turning while it
 reviews; slashed, `SearchSlash`, once it was canceled for a newer commit), its kind's icon, named by
@@ -1196,8 +1196,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   user's call, Dec 17: as a chat it looked like a message, and the Main agent only starts it, never talks to it); no
   input box. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is): the swarms it
   reviewed, each a group under its name, "Swarm: " before it (as the Background tasks tab's groups are: Caret, name, count; open at first), the one
-  with the latest run first, and under each a row a review of its commits, newest first: its verdict's icon under its
-  heading's caret, "Commit: " and the commit's short id under its name, then its subject (`.list-detail`), when (the
+  with the latest run first, and under each a row a review of its commits, newest first, a level in from its heading: its
+  verdict's icon where its heading's name starts, "Commit: " and the commit's short id past it, then its subject (`.list-detail`), when (the
   user's call, Dec 17: "the a1234 thing is first and the description is the commit text"), no button of its own; no robot by them (the page is the bot's: organization says which is the
   swarm and which the bot); clicked, its Transcript opens in a column at
   the page's right, as a task's side column is beside its chat: under the title bar, its tab bar level with the page's

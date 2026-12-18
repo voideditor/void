@@ -600,9 +600,10 @@
 /*
  * The column's Background tab (docs/design.md, Running), as a board is (Kanban): Running now, then Past, each a group, its
  * heading a row (.kanban-heading: caret, name, count) and its rows under it, every row 36 tall, touching (the user's
- * call, Dec 17: no cards, no gaps, no bubble on a count). A row: its state's icon under its heading's arrow (no room
- * before it: the user's call, Dec 17, "no wide blank space to left"), as a board's row's is, then its kind's, then its
- * words; a command's preview in --font-mono, how long or how long ago, and Stop while it goes.
+ * call, Dec 17: no cards, no gaps, no bubble on a count). A row a level in from its heading, as a board's is (the user's
+ * call, Dec 17: "these runs should be tabbed out"): its state's icon where its heading's name starts (past the arrow's
+ * room, 14, and its gap, 8), then its kind's, then its words; a command's preview in --font-mono, how long or how long ago,
+ * and Stop while it goes.
  * One clicked: its page, under a bar of its own (Background tasks › its name).
  */
 .running-page > .messages-inner {
@@ -612,6 +613,7 @@
 /* The arrow over it, as over a board's row (the user's call, Dec 17); its Stop, a button in it, the hand, as a board row's buttons have it. */
 .list-item.running-row {
   height: 36px;
+  padding-left: calc(var(--inset-row) + 14px + 8px);
   border-radius: 0;
 }
 

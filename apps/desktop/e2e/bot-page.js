@@ -167,7 +167,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       const noteWords = [...(document.querySelector(".bot-page .bot-instructions-note")?.childNodes ?? [])].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join("").trim();
       return { text: box.value, note: noteWords || null, robot: !!document.querySelector(".bot-page .bot-instructions-note svg"), fills };
     });
-  const NOTE = "Runs when sessions finish. Reviews changes based on your instructions.";
+  const NOTE = "Runs when sessions finish. Checks changes based on your instructions.";
 
   // ---- a bot clicked on its board: its page, not its project's settings. Its project › its name and tabs,
   // Instructions (picked) and Runs (History's icon); what it checks, as typed; its project still picked out in the sidebar

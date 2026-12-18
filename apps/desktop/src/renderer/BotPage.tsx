@@ -150,7 +150,7 @@ function Instructions({ bot, onOpenSettings }: { bot: RepoReviewer; onOpenSettin
         <BotModel bot={bot} onOpenSettings={onOpenSettings} />
         <div className="bot-instructions-note">
           <BotIcon color={undefined} size={14} />
-          Runs when sessions finish. Reviews changes based on your instructions.
+          Runs when sessions finish. Checks changes based on your instructions.
         </div>
       </div>
     </div>

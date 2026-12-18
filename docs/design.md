@@ -1246,8 +1246,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   saved as they're picked; a bot is made with your default chat model, the box's, and one made before bots had their own
   replies with your default too and shows it; on Instructions alone, the user's calls, Dec 18: "at the bottom near the
   description only on the instructions page", then "one row right above 'runs when session finishes'"), and 4 under it
-  its robot (14) and "Runs when sessions finish. Reviews changes based on your instructions." (`--muted`, `--text-sm`,
-  centered; the user's calls, Dec 17: "should be centered horizontally", "Checks changes -> Reviews changes"; as a chat it
+  its robot (14) and "Runs when sessions finish. Checks changes based on your instructions." (`--muted`, `--text-sm`,
+  centered; the user's calls, Dec 17: "should be centered horizontally"; Dec 18: "Reviews changes based on your
+  instructions -> Checks changes based on your instructions", back from Dec 17's "Checks changes -> Reviews changes"; as a chat it
   looked like a message, and the Main agent only starts it, never talks to it); no input box. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is): the sessions it
   reviewed, each a group under its name, "Session: " before it (as the Background tasks tab's groups are: Caret, name, count; open at first), the one
   with the latest run first, and under each a row a review of its commits, newest first, a level in from its heading,

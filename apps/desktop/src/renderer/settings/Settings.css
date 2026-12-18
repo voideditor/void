@@ -47,6 +47,13 @@
   width: 104px;
 }
 
+/* A row whose value's a picker at its right: its label as wide as its words (104 at least), never cut short (Create pull
+   requests, Merge pull requests: the user's call, Dec 17); a field after a label keeps the 104, the fields lined up. */
+.setting:has(> .pill) > .setting-label {
+  width: auto;
+  min-width: 104px;
+}
+
 .memory-toggle {
   margin-left: auto;
 }

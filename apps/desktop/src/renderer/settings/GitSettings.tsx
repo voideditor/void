@@ -9,7 +9,8 @@ import "./Settings.css";
 type Choices<T> = { options: [{ label: string; value: T }, { label: string; value: T }]; byDefault?: T };
 
 const COMMITS: Choices<boolean> = { options: [{ label: "Make commits", value: true }, { label: "Don’t commit", value: false }], byDefault: true };
-const PRS: Choices<boolean> = { options: [{ label: "Make PRs", value: true }, { label: "Don’t make PRs", value: false }] };
+// Pull requests: used, or the work pushed only (the user's call, Dec 17: "Pull requests; Use pull requests; Push only").
+const PRS: Choices<boolean> = { options: [{ label: "Use pull requests", value: true }, { label: "Push only", value: false }] };
 const asks = (verb: string): Choices<GitAsk> => ({ options: [{ label: `${verb} without asking`, value: "allow" }, { label: "Ask first", value: "ask" }], byDefault: "ask" });
 
 /**
@@ -32,8 +33,9 @@ function Row<T extends boolean | GitAsk>({ label, value, choices, onChange }: { 
 
 /**
  * A git project's GitHub instructions (docs/design.md, A project's settings; main/gitPermissions.ts): what its tasks' Swarm
- * Managers may do with their work. Commits, then Push under it, of their own accord or asked first; Pull requests, then
- * Create and Merge under it, each of their own accord or asked first. Push and Pull requests only while they commit, Create
+ * Managers may do with their work. Commits, then Push under it, of their own accord or asked first; Pull requests (Use pull
+ * requests, or Push only), then Create pull requests and Merge pull requests under it, each of their own accord or asked
+ * first. Push and Pull requests only while they commit, Create
  * and Merge only while they make pull requests: what's under one turned off goes. Picked, shown at once, then saved.
  */
 export function GitSettings({ project }: { project: Project }) {
@@ -49,8 +51,8 @@ export function GitSettings({ project }: { project: Project }) {
       <Row label="Commits" value={now.commits} choices={COMMITS} onChange={(commits) => set({ commits })} />
       {now.commits && <Row label="Push" value={now.push} choices={asks("Push")} onChange={(push) => set({ push })} />}
       {now.commits && <Row label="Pull requests" value={now.prs} choices={PRS} onChange={(prs) => set({ prs })} />}
-      {now.commits && now.prs && <Row label="Create" value={now.create} choices={asks("Create")} onChange={(create) => set({ create })} />}
-      {now.commits && now.prs && <Row label="Merge" value={now.merge} choices={asks("Merge")} onChange={(merge) => set({ merge })} />}
+      {now.commits && now.prs && <Row label="Create pull requests" value={now.create} choices={asks("Create")} onChange={(create) => set({ create })} />}
+      {now.commits && now.prs && <Row label="Merge pull requests" value={now.merge} choices={asks("Merge")} onChange={(merge) => set({ merge })} />}
     </>
   );
 }

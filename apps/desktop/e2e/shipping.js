@@ -153,7 +153,7 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
 
   // ---- the project's Project settings (its board's ⋯), its GitHub instructions as at first: commits made, each step that leaves the
   // Mac asked first; pull requests made (octo has some); Push, Create and Merge under the rows they're of, every label at one left
-  const GIT_ROWS = ["Commits", "Push", "Pull requests", "Create", "Merge"];
+  const GIT_ROWS = ["Commits", "Push", "Pull requests", "Create pull requests", "Merge pull requests"];
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator('.kanban .task-row[data-title="Write the notes"]').waitFor({ timeout: 15000 });
   await page.locator(".board-more").click();
@@ -172,8 +172,8 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   const first = await until(async () => ((await rows()).length === 5 ? rows() : null), 8000);
   const heading = await modal.locator(".git-settings-label").textContent().catch(() => null);
   check(
-    heading === "GitHub instructions" && JSON.stringify(first?.map((r) => r.label)) === JSON.stringify(GIT_ROWS) && JSON.stringify(first.map((r) => r.value)) === JSON.stringify(["Make commits", "Ask first", "Make PRs", "Ask first", "Ask first"]) && kept() === null,
-    "a git project's Project settings: GitHub instructions, Commits (Make commits), Push (Ask first), Pull requests (Make PRs: octo has some), Create and Merge (Ask first); nothing kept yet",
+    heading === "GitHub instructions" && JSON.stringify(first?.map((r) => r.label)) === JSON.stringify(GIT_ROWS) && JSON.stringify(first.map((r) => r.value)) === JSON.stringify(["Make commits", "Ask first", "Use pull requests", "Ask first", "Ask first"]) && kept() === null,
+    "a git project's Project settings: GitHub instructions, Commits (Make commits), Push (Ask first), Pull requests (Use pull requests: octo has some), Create pull requests and Merge pull requests (Ask first); nothing kept yet",
     { heading, first },
   );
   check(!!first && first.every((r) => !r.sub && r.left === first[0].left), "Push, Create and Merge under the rows they're of, every label at one left edge (none in from it)", first);
@@ -182,10 +182,10 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   check(off?.length === 1 && JSON.stringify(kept()) === JSON.stringify({ commits: false }), "Don’t commit: Push and the pull request rows gone at once; kept on the project, alone", { off, kept: kept() });
   await pick("Commits", "Make commits");
   await until(async () => (await rows()).length === 5, 3000);
-  await pick("Pull requests", "Don’t make PRs");
+  await pick("Pull requests", "Push only");
   const noPrs = await until(async () => ((await rows()).length === 3 ? rows() : null), 3000);
-  check(JSON.stringify(noPrs?.map((r) => r.label)) === JSON.stringify(["Commits", "Push", "Pull requests"]) && kept()?.prs === false, "Don’t make PRs: Create and Merge gone; kept", { noPrs, kept: kept() });
-  await pick("Pull requests", "Make PRs");
+  check(JSON.stringify(noPrs?.map((r) => r.label)) === JSON.stringify(["Commits", "Push", "Pull requests"]) && kept()?.prs === false, "Push only: Create pull requests and Merge pull requests gone; kept", { noPrs, kept: kept() });
+  await pick("Pull requests", "Use pull requests");
   await until(async () => (await rows()).length === 5, 3000);
   check(kept()?.prs === true && kept()?.commits === true, "both back on, kept", kept());
   await page.keyboard.press("Escape");

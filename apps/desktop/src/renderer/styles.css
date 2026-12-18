@@ -888,15 +888,6 @@ svg {
   border-radius: var(--radius-full);
 }
 
-/* An In progress task's with nothing to see: as big, a gray all but lost in its row's background (--faint, a third there). */
-.idle-dot {
-  width: var(--dot);
-  height: var(--dot);
-  border-radius: var(--radius-full);
-  background: var(--faint);
-  opacity: 0.35;
-}
-
 .activity-dot[data-activity="asking"] {
   background: var(--busy);
 }

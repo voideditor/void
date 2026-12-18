@@ -968,8 +968,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   user's calls, Dec 17: the arrow in the icon's place), its name (500) and its count (`--faint`); its rows a level in (the
   user's call, Dec 17: "tab all the rows on projectboard out"), their icons where its name starts, where a row's status
   goes, as the sidebar's rows have them: an In progress task its dot
-  (what its agents are doing: at work, asking you, done since you last looked; seen, a faint one, --faint a third there,
-  all but lost in the row, so its place isn't empty: the user's call, Dec 17, "quite subtle"); any other its group's State
+  (what its agents are doing: at work, asking you, done since you last looked; seen, nothing, its place blank: the user's
+  call, Dec 17, after a day with a faint dot there); any other its group's State
   icon (Todo's ring, Backlog's dashed one, Done's check, Canceled's x, Recurring's cycle); a bot its robot; their titles a
   level past its name (22). Its groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those
   marked done (its Status; In progress takes one back, and so does writing to it); In progress, every started task, its
@@ -1058,9 +1058,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   that branch is available again.
   On team projects, **View memories** opens the synced folder. Automatic memories are always on (the user's call, Dec 17:
   no switch): finishing a shared task lets your model save what the team should remember there.
-  **GitHub instructions** apply to this project. Commits defaults to Make commits. Don’t commit hides Push
-  and Pull requests and leaves the work uncommitted. Make PRs enables Create and Merge. Push, Create, and Merge
-  each default to Ask first and can be set to run without asking. The initial PR preference follows whether
+  **GitHub instructions** apply to this project, five rows: Commits, Push, Pull requests, Create pull requests, Merge
+  pull requests (the user's call, Dec 17). Commits defaults to Make commits. Don’t commit hides Push and Pull requests and
+  leaves the work uncommitted. Pull requests is Use pull requests or Push only; Use pull requests shows Create pull
+  requests and Merge pull requests. Push, Create pull requests and Merge pull requests each default to Ask first and can
+  be set to run without asking. The initial PR preference follows whether
   the user has previously opened a pull request on GitHub.
 - **Review bots** (`main/repoReviewers.ts`, `main/prReviews.ts`): a project's own reviewers, each with
   a name and what it checks, its instructions, each made in the box (its Makes, Review bot): a new project has none,

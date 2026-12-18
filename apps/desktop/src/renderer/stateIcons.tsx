@@ -55,11 +55,9 @@ export function StateIcon({ state }: { state: BoardState }) {
 
 /**
  * A row's dot, Claude's size (8 across), only while there's something to see: its agents at work (gray, the void's static),
- * asking you (orange; it wins over at work), or done since you last looked (blue). Nothing once you've seen it, unless
- * `idle`: an In progress task's row then has a faint gray dot all but lost in its background, so its place isn't just empty
- * (the user's call, Dec 17: "quite subtle").
+ * asking you (orange; it wins over at work), or done since you last looked (blue). Nothing once you've seen it: its place
+ * blank (the user's call, Dec 17, after a faint dot there: "no longer put a dot if it should be blank").
  */
-export function ActivityDot({ activity, idle = false }: { activity: Activity | null; idle?: boolean }) {
-  if (activity) return <span className="activity-dot" data-activity={activity} role="img" aria-label={ACTIVITY[activity]} />;
-  return idle && <span className="idle-dot" aria-hidden />;
+export function ActivityDot({ activity }: { activity: Activity | null }) {
+  return activity && <span className="activity-dot" data-activity={activity} role="img" aria-label={ACTIVITY[activity]} />;
 }

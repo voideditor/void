@@ -311,7 +311,7 @@ function menuIn(row: TaskRowData, board: () => void, context: MenuContext): Menu
  */
 function TaskItem(props: { row: TaskRowData; selected: boolean; menu: MenuEntry[] | null; renaming: boolean; onRenamed: (title: string | null) => void; onOpen: () => void; onRename: () => void }) {
   const { row, selected, menu, renaming, onRenamed, onOpen, onRename } = props;
-  const mark = <span className="row-mark">{row.group === "in_progress" ? <ActivityDot activity={activityOf(row)} idle /> : <StateIcon state={row.group} />}</span>;
+  const mark = <span className="row-mark">{row.group === "in_progress" ? <ActivityDot activity={activityOf(row)} /> : <StateIcon state={row.group} />}</span>;
   if (renaming) {
     return (
       <RenameRow>

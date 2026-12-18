@@ -128,7 +128,7 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
       }}
     >
       {/* Where its status goes, as a sidebar row's: in progress, its dot (what its agents are doing); else its group's icon. */}
-      <span className="task-state">{row.group === "in_progress" ? <ActivityDot activity={activityOf(row)} idle /> : <StateIcon state={row.group} />}</span>
+      <span className="task-state">{row.group === "in_progress" ? <ActivityDot activity={activityOf(row)} /> : <StateIcon state={row.group} />}</span>
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
         {!renaming && <RunButton row={row} />}

@@ -343,15 +343,6 @@ only to read (`.static`: Just me, a task's maker) is pointed at the same, with n
 nothing to select. The × on Just me, file chips, pending comments, errors, search fields and individual settings
 shows on hover, with its space reserved. Tabs reserve room for their × and show it on hover or keyboard focus.
 
-### Suggestion — `.suggestion`
-
-What you could do next, offered right by what it's for (a bot's Create with session and See examples, over its
-instructions), as Grok Build's quick actions are by its box: a round pill, as nothing else here is (the user's call, Dec
-18: "rounded pills (different from anything elsewhere)"), 28 tall, `--radius-full`, a hairline round it (`--border`), no
-fill; its icon (14) then its words, 6 apart, in `--muted`, 12 in from its ends (10 at its icon's, whose edge sits heavier
-than a word's); pointed at, `--hover` behind it, its words as they were. A row of them 8 apart, the first one's edge where
-what it's for starts.
-
 ### Bar — `.bar`
 
 32 tall over its 1px `--border`. A page's top bar is its title bar: its crumbs (Project › title), where it has a project,
@@ -1261,8 +1252,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   two tabs, no +, each as it was left, and the
   page too, opened again (As it was left: the last 4 bots' kept drawn): Instructions, picked as it first opens (after,
   the tab it was last on), what it checks: its words on the page itself, as Linear's issue description is (no box, no
-  background, no outline; a column 720 wide at most in the tab's middle, its suggestions right over it, 32 under the tab
-  bar, 24 in from its sides at least, `--text-lg` on `--leading-lg`), as typed, every line (empty, the box's own words for a Review bot as its placeholder, "Check each PR for…", --faint; a `# Instructions` line an earlier
+  background, no outline; a column 720 wide at most in the tab's middle, its suggestions' room right over it, the words 48
+  under the tab bar, 24 in from its sides at least, `--text-lg` on `--leading-lg`), as typed, every line (empty, the box's own words for a Review bot as its placeholder, "Check each PR for…", --faint; a `# Instructions` line an earlier
   version put atop them not shown), typed in at once, nothing to click to edit, pressed anywhere in its tab typing in it at their end (the text
   cursor over all of it), and saved as they're typed (a rest of half a second, the box left, or the page: nothing asked,
   no Save), what's typed kept as typed while it's typed in (what's saved is trimmed: a line just begun never cut as it
@@ -1275,21 +1266,29 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   centered; the user's calls, Dec 17: "should be centered horizontally"; Dec 18: "Reviews changes based on your
   instructions -> Checks changes based on your instructions", back from Dec 17's "Checks changes -> Reviews changes"; as a chat it
   looked like a message, and the Main agent only starts it, never talks to it); no input box.
-  Right over its words, in their column, on Instructions alone, two suggestions (`.suggestion`; the user's calls, Dec 18:
-  "add suggestions ... like Create with session and See examples ... in a good looking subtle way", then "immediately
-  above where the text starts (appropriate amount of space) without line between with icon next to them, in sleek subtle
-  way the way grok build would do", then "the buttons should look rounded pills (different from anything elsewhere)"), as
-  Grok Build's quick actions are by its box: round pills, a hairline round each, their icon and words `--muted`, 8 apart,
-  the first one's edge where the words start, 32 under the tab bar (where the words started before) and 12 over the words,
-  so they read as the words' own, nearer them than anything else: space groups them, no line between (Refactoring UI: more
-  space around a group than within it, fewer borders). Suggestions where a page would start empty, as starter examples are
-  (NN/g, Material). Create with
-  session (`Sparkles`, the app's mark for what an agent does, as Running's and a tool call's are; the user's call, Dec 18:
+  Right over its words, in their column, on Instructions alone, two suggestions (the user's calls, Dec 18: "add
+  suggestions ... like Create with session and See examples ... in a good looking subtle way", "immediately above where the
+  text starts ... without line between with icon next to them", "make them only appear on hover or on active text and ...
+  fancy left to right fade-in effect or something so it's not just abrupt", "create with ai, examples should be text
+  too"): Create with AI and Examples, text buttons (`.button.ghost.small`: no border or fill, their icon and words
+  `--muted`, a background only as they're pointed at), 4 apart, the first one's icon where the words start (the row hung
+  its padding past the column's edge: what lines up is what's seen), 24 under the tab bar and right on the words (their
+  boxes touching: the words' first letters about 14 under theirs, theirs about 31 under the tab bar), so they read as
+  the words' own, as Notion's Add icon and Add cover read as a title's: space groups them, more round the group than
+  within it, no line between (Refactoring UI). Shown only while the instructions are pointed at or typed in, or while
+  Examples is open (hidden, not clickable or reached by Tab), their room kept either way so the words never move (48
+  under the tab bar); shown, wiped in from the left: a soft edge (a mask) sweeps across them left to right as each
+  drifts 4 into place, the second 60ms after the first, 480ms, slowing as it lands (an entrance decelerates); hidden,
+  back the way they came in 180ms (an exit is quicker); at once with less motion asked for. Hover-only suits
+  secondary actions like these, never essential ones (WCAG's visible controls; ServiceNow's guidelines), and typing in
+  the instructions shows them too. Suggestions where a page would start empty, as starter examples are (NN/g,
+  Material). Create with
+  AI (`Sparkles`, the app's mark for what an agent does, as Running's and a tool call's are; the user's call, Dec 18:
   "ai symbol instead of play button"; Google's research found a sparkle alone reads as AI, NN/g that it needs its words
   beside it): a session in the bot's project, opened, its first message asking its Main agent to write the
   bot's instructions with you (the bot by its name, what it does, its instructions now), then to save them to it once you're
   happy with them (`set_reviewer_instructions`, by its name: its chat says "Saved instructions for …"), as Claude's Create
-  with Claude starts a chat. See examples (`Lightbulb`): a dialog, Examples,
+  with Claude starts a chat. Examples (`Lightbulb`): a dialog, Examples,
   720 wide, as a template picker is (Supabase's dialogs, GitHub's license picker): eight names at its left (Tests, Code
   quality, Security, UI quality, No flashes, Accessibility, Performance, Docs; 30-tall rows, the one picked `--selected`, the
   first as it opens, the list focused: Up and Down pick another), at its right, in a box of its own, the one picked's line of

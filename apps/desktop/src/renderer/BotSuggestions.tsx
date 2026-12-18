@@ -12,13 +12,14 @@ import { report, showError } from "./ui/ErrorPopups";
 /**
  * A bot's Instructions' suggestions (docs/design.md, A bot; the user's calls, Dec 18: "add suggestions ... like Create with
  * session and See examples ... in a good looking subtle way", then "above where the text starts ... without line between
- * with icon next to them ... the way grok build would do", then "rounded pills (different from anything elsewhere)"): a row
- * of suggestions (.suggestion: round pills, a hairline round each, its icon and words in --muted, a background only while
- * pointed at) right over its instructions' words, in their column, as Grok Build's quick actions are by its box. Create with
- * session (Sparkles, the app's mark for what an agent does: Running's, a tool call's): a session in the bot's project, its
- * first message asking its Main agent to write the bot's instructions with you, and to save them to it once you're happy
- * with them (set_reviewer_instructions), as Claude's Create with Claude starts a chat. See examples: instructions to start
- * from, in a dialog, to copy (BotExamples).
+ * with icon next to them ... the way grok build would do", then "make them only appear on hover or on active text ... fancy
+ * left to right fade-in", "create with ai, examples should be text too"): text buttons right over its instructions' words,
+ * in their column, as Notion's Add icon and Add cover are over a page's title: their icon and words in --muted, no border or
+ * fill, a background only while pointed at; shown only while the instructions are pointed at or typed in, or while their
+ * dialog's open (data-open), wiped in from the left (panels.css). Create with AI (Sparkles, the app's mark for what an agent
+ * does: Running's, a tool call's): a session in the bot's project, its first message asking its Main agent to write the
+ * bot's instructions with you, and to save them to it once you're happy with them (set_reviewer_instructions), as Claude's
+ * Create with Claude starts a chat. Examples: instructions to start from, in a dialog, to copy (BotExamples).
  */
 export function BotSuggestions({ bot, shell }: { bot: RepoReviewer; shell: Shell }) {
   const [examples, setExamples] = useState(false);
@@ -27,14 +28,14 @@ export function BotSuggestions({ bot, shell }: { bot: RepoReviewer; shell: Shell
     makeTask(shell, { target, send: null, files: [] }, target, { text: sessionAsk(bot), task: { title: "", visibility: "shared", kind: "run" } }).catch(report);
   };
   return (
-    <div className="bot-suggestions">
-      <button type="button" className="suggestion" onClick={createWithSession}>
+    <div className="bot-suggestions" data-open={examples || undefined}>
+      <button type="button" className="button ghost small" onClick={createWithSession}>
         <Sparkles size={14} />
-        Create with session
+        Create with AI
       </button>
-      <button type="button" className="suggestion" onClick={() => setExamples(true)}>
+      <button type="button" className="button ghost small" onClick={() => setExamples(true)}>
         <Lightbulb size={14} />
-        See examples
+        Examples
       </button>
       {examples && <BotExamples onClose={() => setExamples(false)} />}
     </div>

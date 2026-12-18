@@ -586,70 +586,98 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   );
 
   // ---- its Instructions' suggestions (the user's calls, Dec 18: "Create with session and See examples ... in a good looking
-  // subtle way", then "above where the text starts ... without line between with icon next to them ... the way grok build
-  // would do ... ai symbol instead of play button", then "rounded pills (different from anything elsewhere)"): right over
-  // its words, in their column, round pills (a hairline round each, no fill, --muted, an icon each: Sparkles, then
-  // Lightbulb), 8 apart, the first one's edge where the words start, 32 under the tab bar and 12 over the words (nearer
-  // them: theirs), no line between; on Runs, none.
+  // subtle way", "above where the text starts ... without line between with icon next to them ... ai symbol instead of play
+  // button", "make them only appear on hover or on active text ... fancy left to right fade-in", "create with ai, examples
+  // should be text too"): right over its words, in their column, text buttons (no border or fill, --muted, an icon each:
+  // Sparkles, then Lightbulb), 4 apart, the first one's icon where the words start, 24 under the tab bar, their boxes right
+  // on the words', no line between; hidden till the instructions are pointed at or typed in (their room kept: the words
+  // don't move), then wiped in from the left (a mask sweeping left to right, 480ms; out in 180ms); on Runs, none.
   await openBoard();
   await botRow("Tests").click();
   await tab("Instructions").click();
   await page.locator(".bot-page .bot-instructions-box").waitFor();
-  const suggestions = await page.evaluate(() => {
-    const bar = document.querySelector(".bot-page .main-header").getBoundingClientRect();
-    const box = document.querySelector(".bot-page .bot-instructions-box");
-    const words = box.getBoundingClientRect();
-    const token = (name) => {
+  const suggestionsLook = () =>
+    page.evaluate(() => {
+      const bar = document.querySelector(".bot-page .main-header").getBoundingClientRect();
+      const box = document.querySelector(".bot-page .bot-instructions-box");
+      const words = box.getBoundingClientRect();
       const probe = document.createElement("span");
-      probe.style.color = `var(${name})`;
+      probe.style.color = "var(--muted)";
       document.body.append(probe);
-      const color = getComputedStyle(probe).color;
+      const muted = getComputedStyle(probe).color;
       probe.remove();
-      return color;
-    };
-    const [muted, border] = [token("--muted"), token("--border")];
-    const row = box.parentElement.querySelector(":scope > .bot-suggestions");
-    const pills = [...(row?.querySelectorAll(":scope > button") ?? [])];
-    const [first, second] = pills.map((p) => p.getBoundingClientRect());
-    const lines = [row, box, box.parentElement].flatMap((el) => (el ? [getComputedStyle(el).borderTopWidth, getComputedStyle(el).borderBottomWidth] : ["none"]));
-    return {
-      pills: pills.map((b) => {
-        const s = getComputedStyle(b);
-        return {
-          words: b.textContent,
-          icon: [...(b.querySelector("svg")?.classList ?? [])].find((c) => c !== "lucide") ?? null,
-          round: s.borderTopLeftRadius === "999px" && s.borderTopColor === border && s.borderTopWidth === "1px" && s.backgroundColor === "rgba(0, 0, 0, 0)" && s.color === muted,
-          tall: Math.round(b.getBoundingClientRect().height),
-        };
-      }),
-      atWords: first ? Math.round(first.left - words.left) : null,
-      apart: second ? Math.round(second.left - first.right) : null,
-      underBar: first ? Math.round(first.top - bar.bottom) : null,
-      overWords: first ? Math.round(words.top - first.bottom) : null,
-      noLine: lines.every((w) => w === "0px"),
-    };
-  });
+      const row = box.parentElement.querySelector(":scope > .bot-suggestions");
+      const look = row && getComputedStyle(row);
+      const buttons = [...(row?.querySelectorAll(":scope > button") ?? [])];
+      const [first, second] = buttons.map((b) => b.getBoundingClientRect());
+      const lines = [row, box, box.parentElement].flatMap((el) => (el ? [getComputedStyle(el).borderTopWidth, getComputedStyle(el).borderBottomWidth] : ["none"]));
+      return {
+        shown: look?.visibility === "visible",
+        mask: look?.maskPosition ?? null,
+        // Its mask's soft edge from the left, and how long the mask's sweep takes (the first of its transitions).
+        wipe: look ? `${look.maskImage.startsWith("linear-gradient(90deg, rgb(0, 0, 0) 40%") ? "from the left" : look.maskImage} ${look.transitionProperty.split(",")[0].replace(/^-webkit-/, "")} ${look.transitionDuration.split(",")[0]}` : null,
+        buttons: buttons.map((b) => {
+          const st = getComputedStyle(b);
+          return { words: b.textContent, icon: [...(b.querySelector("svg")?.classList ?? [])].find((c) => c !== "lucide") ?? null, quiet: st.borderTopColor === "rgba(0, 0, 0, 0)" && st.backgroundColor === "rgba(0, 0, 0, 0)" && st.color === muted };
+        }),
+        iconAtWords: first ? Math.round(buttons[0].querySelector("svg").getBoundingClientRect().left - words.left) : null,
+        apart: second ? Math.round(second.left - first.right) : null,
+        underBar: first ? Math.round(first.top - bar.bottom) : null,
+        overWords: first ? Math.round(words.top - first.bottom) : null,
+        wordsUnderBar: Math.round(words.top - bar.bottom),
+        noLine: lines.every((w) => w === "0px"),
+      };
+    });
+  // Away from it, nothing typed in: hidden, their room kept.
+  await page.locator(".bot-page .main-header").hover();
+  await page.evaluate(() => document.activeElement?.blur());
+  const rest = await until(async () => {
+    const got = await suggestionsLook();
+    return !got.shown && got.mask === "100% 0px" && got;
+  }, 3000);
+  // Pointed at: wiped in.
+  await page.locator(".bot-page .bot-instructions-box").hover();
+  const pointed = await until(async () => {
+    const got = await suggestionsLook();
+    return got.shown && got.mask === "0px 0px" && got;
+  }, 3000);
+  // Typed in, the pointer away: still shown.
+  await page.locator(".bot-page .bot-instructions-box").focus();
+  await page.locator(".bot-page .main-header").hover();
+  await sleep(250);
+  const typedIn = await suggestionsLook();
+  await page.evaluate(() => document.activeElement?.blur());
   await tab("Runs").click();
   await page.locator(".bot-page .running-row").first().waitFor({ timeout: 3000 });
   const suggestionsOnRuns = await page.locator(".bot-page .bot-suggestions").count();
   await tab("Instructions").click();
   await page.locator(".bot-page .bot-instructions-box").waitFor();
   check(
-    same(suggestions, {
-      pills: [
-        { words: "Create with session", icon: "lucide-sparkles", round: true, tall: 28 },
-        { words: "See examples", icon: "lucide-lightbulb", round: true, tall: 28 },
-      ],
-      atWords: 0,
-      apart: 8,
-      underBar: 32,
-      overWords: 12,
-      noLine: true,
-    }) && suggestionsOnRuns === 0,
-    "on its Instructions, right over its words, in their column: Create with session (Sparkles) and See examples (Lightbulb), round pills (a hairline round each, no fill, --muted, 28 tall), 8 apart, the first one's edge where the words start, 32 under the tab bar and 12 over the words, no line between; none on Runs",
-    { suggestions, suggestionsOnRuns },
+    !!rest &&
+      rest.wordsUnderBar === 48 &&
+      same(pointed && { ...pointed, wipe: undefined }, {
+        shown: true,
+        mask: "0px 0px",
+        wipe: undefined,
+        buttons: [
+          { words: "Create with AI", icon: "lucide-sparkles", quiet: true },
+          { words: "Examples", icon: "lucide-lightbulb", quiet: true },
+        ],
+        iconAtWords: 0,
+        apart: 4,
+        underBar: 24,
+        overWords: 0,
+        wordsUnderBar: 48,
+        noLine: true,
+      }) &&
+      pointed.wipe === "from the left mask-position 0.48s" &&
+      rest.wipe === "from the left mask-position 0.18s" &&
+      typedIn.shown &&
+      suggestionsOnRuns === 0,
+    "on its Instructions, right over its words, in their column: Create with AI (Sparkles) and Examples (Lightbulb), text buttons (no border or fill, --muted), 4 apart, the first icon where the words start, 24 under the tab bar, right on the words, no line between; hidden till pointed at or typed in (the words 48 under the tab bar either way), wiped in from the left (480ms; out in 180ms); none on Runs",
+    { rest, pointed, typedIn: typedIn.shown, suggestionsOnRuns },
   );
-  // See examples: a dialog (Examples), its names at its left, the first picked and the list focused, its instructions at its
+  // Examples: a dialog (Examples), its names at its left, the first picked and the list focused, its instructions at its
   // right; Down picks the next; Copy (its one button) puts it on the clipboard, never in the bot's instructions (the user's
   // call, Dec 18: "make the user copy the example"), Copied after; closed, the instructions have the focus at their end.
   const instructionsBefore = reviewers().find((r) => r.name === "Tests")?.instructions ?? "";
@@ -657,7 +685,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     window.__copied = [];
     navigator.clipboard.writeText = async (text) => void window.__copied.push(text);
   });
-  await page.locator(".bot-page .bot-suggestions > button", { hasText: "See examples" }).click();
+  await page.locator(".bot-page .bot-instructions-box").hover();
+  await page.locator(".bot-page .bot-suggestions > button", { hasText: "Examples" }).click();
   const examplesDialog = page.locator(".alert.bot-examples");
   await examplesDialog.waitFor({ timeout: 3000 });
   const examplesOpened = await examplesDialog.evaluate((d) => ({
@@ -700,12 +729,13 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     examplesOpened.title === "Examples" && examplesOpened.names.length === 8 && examplesOpened.picked === "Tests" && /^Check that every change comes with tests/.test(examplesOpened.text ?? "") &&
       same(examplesOpened.buttons, [["Copy", true]]) && examplesOpened.focused && examplesNext.picked === "Code quality" && same(examplesClicked, { picked: "Security", instructionsFocused: false }) &&
       copiedSays === "Copied" && same(copied, [examplesNext.text]) && !!pasteReady && untouched,
-    "See examples: a dialog (Examples), its 8 names at its left, the first picked, the list focused, its instructions at its right; Down picks the next; clicked, one's picked, the dialog keeping the focus; Copy puts it on the clipboard (Copied), the bot's instructions untouched; closed, they have the focus at their end, ready to paste",
+    "Examples: a dialog (Examples), its 8 names at its left, the first picked, the list focused, its instructions at its right; Down picks the next; clicked, one's picked, the dialog keeping the focus; Copy puts it on the clipboard (Copied), the bot's instructions untouched; closed, they have the focus at their end, ready to paste",
     { pasteReady, untouched, copiedSays, examplesClicked, examplesNext: examplesNext.picked, examplesOpened: { ...examplesOpened, text: examplesOpened.text?.slice(0, 40) }, copied: copied.map((c) => c.slice(0, 40)) },
   );
-  // Create with session: a session in its project, opened, its first message asking its Main agent to write them with you (its
+  // Create with AI: a session in its project, opened, its first message asking its Main agent to write them with you (its
   // name, its instructions now, set_reviewer_instructions); the agent's call saves them to the bot.
-  await page.locator(".bot-page .bot-suggestions > button", { hasText: "Create with session" }).click();
+  await page.locator(".bot-page .bot-instructions-box").hover();
+  await page.locator(".bot-page .bot-suggestions > button", { hasText: "Create with AI" }).click();
   const askedChat = () =>
     fs.readdirSync(path.join(DATA, "threads")).flatMap((f) => {
       try {
@@ -726,7 +756,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const savedLine = await until(() => page.locator(".messages:not([hidden]) .tool-call", { hasText: "Saved instructions for Tests" }).count(), 5000);
   check(
     !!sessionMade && sessionMade.projectId === "p-demo" && sessionShown === 0 && /set_reviewer_instructions/.test(firstAsk) && firstAsk.includes(instructionsBefore.trim()) && !!savedBySession && !!savedLine,
-    "Create with session: a session in its project, opened, its first message asking its Main agent to write its instructions with you (its name, its instructions now, set_reviewer_instructions); its call saves them to the bot, said in its chat",
+    "Create with AI: a session in its project, opened, its first message asking its Main agent to write its instructions with you (its name, its instructions now, set_reviewer_instructions); its call saves them to the bot, said in its chat",
     { session: sessionMade && { projectId: sessionMade.projectId, firstAsk: firstAsk.slice(0, 200) }, sessionShown, now: reviewers().find((r) => r.name === "Tests")?.instructions, savedLine },
   );
 

@@ -372,6 +372,9 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     const title = document.querySelector(".kanban .board-title");
     return window.__titleLook(document.querySelector(".kanban .title-mark"), title.firstChild);
   });
+  // The board's home icon not drawn, its room kept (its name where a task's page has its project's, after Back's arrow).
+  const markShown = await page.evaluate(() => getComputedStyle(document.querySelector(".kanban .title-mark")).visibility);
+  check(markShown === "hidden", "a board's title: no home icon, its room kept", markShown);
   await page.fill(box, "Add a footer");
   await page.press(box, "Enter");
   await page.locator(".page-title .crumb").waitFor({ timeout: 10000 });

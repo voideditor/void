@@ -532,8 +532,9 @@
 
 /*
  * A title bar's leading mark, one slot on every page so its name never moves between them (the user's call, Dec 17): a
- * board's icon (.title-mark, Kanban's BoardTitle), or on a page under it Back's arrow, in its first crumb (.crumb-arrow),
- * 16 wide where its words would start, its words 6 after it; --muted, a pixel up as the words are.
+ * board's room for it (.title-mark, Kanban's BoardTitle: its home icon there, unseen, the user's call, Dec 17, "dont put
+ * the home icon ... but keep ... the space there as if it were there"), or on a page under it Back's arrow, in its first
+ * crumb (.crumb-arrow), 16 wide where its words would start, its words 6 after it; --muted, a pixel up as the words are.
  */
 .bar.page-title > .title-mark {
   position: relative;
@@ -542,6 +543,7 @@
   /* 4 in, as words there would be; its name 6 after it, as the crumb's after its arrow (the bar's 4 gap, then its own 4 in). */
   margin: 0 -2px 0 4px;
   color: var(--muted);
+  visibility: hidden;
 }
 
 .crumb-arrow,

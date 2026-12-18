@@ -1,6 +1,6 @@
-import { Check, Copy, Lightbulb, Sparkles } from "lucide-react";
+import { Check, Copy, Lightbulb, Sparkles, type LucideIcon } from "lucide-react";
 import { Dialog } from "radix-ui";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useRef, useState, type KeyboardEvent } from "react";
 import type { RepoReviewer } from "../shared/types";
 import { BOT_EXAMPLES } from "./botExamples";
 import { makeTask } from "./boxTasks";
@@ -9,15 +9,22 @@ import { projectTarget } from "./target";
 import { DialogClose } from "./ui/DialogClose";
 import { report, showError } from "./ui/ErrorPopups";
 
+declare module "react" {
+  interface CSSProperties {
+    "--part"?: number;
+  }
+}
+
 /**
  * A bot's Instructions' suggestions (docs/design.md, A bot; the user's calls, Dec 18: "add suggestions ... like Create with
  * session and See examples ... in a good looking subtle way", then "above where the text starts ... without line between
  * with icon next to them ... the way grok build would do", then "make them only appear on hover or on active text ... fancy
- * left to right fade-in", "create with ai, examples should be text too", "transition in on active not on hover"): text
- * buttons right over its instructions' words, in their column, as Notion's Add icon and Add cover are over a page's title:
- * their icon and words in --muted, no border or fill, a background only while pointed at; shown only while the
- * instructions are active (typed in), or while their dialog's open (data-open), never just as they're pointed at, wiped in
- * from the left (panels.css). Create with AI (Sparkles, the app's mark for what an agent
+ * left to right fade-in", "create with ai, examples should be text too", "transition in on active not on hover", "each
+ * individual thing should fade in in groups not just one line"): text buttons right over its instructions' words, in their
+ * column, as Notion's Add icon and Add cover are over a page's title: their icon and words in --muted, no border or fill, a
+ * background only while pointed at; shown while the instructions are active (typed in), while they're pointed at
+ * themselves, or while their dialog's open (data-open), faded in piece by piece (Parts; panels.css), out otherwise. Create with AI (Sparkles, the
+ * app's mark for what an agent
  * does: Running's, a tool call's): a session in the bot's project, its first message asking its Main agent to write the
  * bot's instructions with you, and to save them to it once you're happy with them (set_reviewer_instructions), as Claude's
  * Create with Claude starts a chat. Examples: instructions to start from, in a dialog, to copy (BotExamples).
@@ -31,15 +38,35 @@ export function BotSuggestions({ bot, shell }: { bot: RepoReviewer; shell: Shell
   return (
     <div className="bot-suggestions" data-open={examples || undefined}>
       <button type="button" className="button ghost small" onClick={createWithSession}>
-        <Sparkles size={14} />
-        Create with AI
+        <Parts icon={Sparkles} words="Create with AI" from={0} />
       </button>
       <button type="button" className="button ghost small" onClick={() => setExamples(true)}>
-        <Lightbulb size={14} />
-        Examples
+        <Parts icon={Lightbulb} words="Examples" from={4} />
       </button>
       {examples && <BotExamples onClose={() => setExamples(false)} />}
     </div>
+  );
+}
+
+/**
+ * A suggestion's icon, then its words, each a piece of its own that fades in on its own, numbered (--part) from `from` in
+ * the order they come in, so the row comes in piece by piece, left to right (panels.css). Its words keep their spaces.
+ */
+function Parts({ icon: Icon, words, from }: { icon: LucideIcon; words: string; from: number }) {
+  return (
+    <>
+      <Icon size={14} className="bot-suggestion-part" style={{ "--part": from }} />
+      <span>
+        {words.split(" ").map((word, i) => (
+          <Fragment key={word}>
+            {i > 0 && " "}
+            <span className="bot-suggestion-part" style={{ "--part": from + 1 + i }}>
+              {word}
+            </span>
+          </Fragment>
+        ))}
+      </span>
+    </>
   );
 }
 

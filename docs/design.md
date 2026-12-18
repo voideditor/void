@@ -1270,19 +1270,25 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   suggestions ... like Create with session and See examples ... in a good looking subtle way", "immediately above where the
   text starts ... without line between with icon next to them", "make them only appear on hover or on active text and ...
   fancy left to right fade-in effect or something so it's not just abrupt", "create with ai, examples should be text
-  too", "buttons transition in on active not on hover"): Create with AI and Examples, text buttons (`.button.ghost.small`: no border or fill, their icon and words
+  too", "buttons transition in on active not on hover", "focus shows then unfocus hides", "hover directly over them should
+  show them"): Create with AI and Examples, text buttons (`.button.ghost.small`: no border or fill, their icon and words
   `--muted`, a background only as they're pointed at), 4 apart, the first one's icon where the words start (the row hung
   its padding past the column's edge: what lines up is what's seen), 24 under the tab bar and right on the words (their
   boxes touching: the words' first letters about 14 under theirs, theirs about 31 under the tab bar), so they read as
   the words' own, as Notion's Add icon and Add cover read as a title's: space groups them, more round the group than
-  within it, no line between (Refactoring UI). Shown only while the instructions are active (the caret in them: a press
-  anywhere on them puts it there; or one of these has the focus), or while Examples is open, never just as they're pointed
-  at (the user's call, Dec 18: "transition in on active not on hover"); hidden, not clickable or reached by Tab, their
-  room kept either way so the words never move (48 under the tab bar); shown, wiped in from the left: a soft edge (a mask) sweeps across them left to right as each
-  drifts 4 into place, the second 60ms after the first, 480ms, slowing as it lands (an entrance decelerates); hidden,
-  back the way they came in 180ms (an exit is quicker); at once with less motion asked for. Shown only in use suits
-  secondary actions like these, never essential ones (WCAG's visible controls; ServiceNow's guidelines); from the
-  instructions, Shift-Tab reaches them. Suggestions where a page would start empty, as starter examples are (NN/g,
+  within it, no line between (Refactoring UI). Shown while the instructions are active (the caret in them: a press
+  anywhere on them puts it there; or one of these has the focus), while they're pointed at themselves, or while Examples
+  is open; faded out otherwise, the words below pointed at included (the user's calls, Dec 18: "transition in on active
+  not on hover", then "hover directly over them should show them ... keep shown if focused or hovered ... fade-out
+  otherwise"). Faded out they're still there, so pointing at them brings them in (a press is never blind: they come in
+  as they're pointed at), and Tab reaches them; their room's kept either way so the words never move (48 under the tab
+  bar); shown, faded in piece by piece, left to right
+  (the user's calls, Dec 18: "fade in is too fast ... each individual thing should fade in in groups not just one line",
+  "no 3d no vfx"): each icon and each word fades in on its own as it drifts 4 into place, 450ms, slowing as it lands (an
+  entrance decelerates), each 70ms after the one before (Create with AI's icon and three words, then Examples' icon and
+  word): about 0.8s in all; hidden, all at once, quicker (180ms: an exit is quicker); only opacity and a translate, which
+  the compositor plays on its own (nothing laid out or painted again); at once with less motion asked for. Shown only in use suits
+  secondary actions like these, never essential ones (WCAG's visible controls; ServiceNow's guidelines). Suggestions where a page would start empty, as starter examples are (NN/g,
   Material). Create with
   AI (`Sparkles`, the app's mark for what an agent does, as Running's and a tool call's are; the user's call, Dec 18:
   "ai symbol instead of play button"; Google's research found a sparkle alone reads as AI, NN/g that it needs its words

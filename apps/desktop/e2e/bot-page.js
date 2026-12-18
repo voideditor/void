@@ -588,11 +588,13 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // ---- its Instructions' suggestions (the user's calls, Dec 18: "Create with session and See examples ... in a good looking
   // subtle way", "above where the text starts ... without line between with icon next to them ... ai symbol instead of play
   // button", "make them only appear on hover or on active text ... fancy left to right fade-in", "create with ai, examples
-  // should be text too", "transition in on active not on hover"): right over its words, in their column, text buttons (no
-  // border or fill, --muted, an icon each: Sparkles, then Lightbulb), 4 apart, the first one's icon where the words start,
-  // 24 under the tab bar, their boxes right on the words', no line between; hidden till the instructions are active (typed
-  // in), not as they're pointed at (their room kept: the words don't move), then wiped in from the left (a mask sweeping
-  // left to right, 480ms; out in 180ms); on Runs, none.
+  // should be text too", "transition in on active not on hover", "each individual thing should fade in in groups not just
+  // one line", "no 3d no vfx", "hover directly over them should show them ... keep shown if focused or hovered ... fade-out
+  // otherwise"): right over its words, in their column, text buttons (no border or fill, --muted, an icon each: Sparkles,
+  // then Lightbulb), 4 apart, the first one's icon where the words start, 24 under the tab bar, their boxes right on the
+  // words', no line between; faded out till the instructions are active (typed in) or they're pointed at themselves, not
+  // as the words below are (their room kept: the words don't move), then faded in piece by piece, each icon and word 70ms
+  // after the one before (450ms each; out all at once in 180ms); on Runs, none.
   await openBoard();
   await botRow("Tests").click();
   await tab("Instructions").click();
@@ -608,15 +610,18 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       const muted = getComputedStyle(probe).color;
       probe.remove();
       const row = box.parentElement.querySelector(":scope > .bot-suggestions");
-      const look = row && getComputedStyle(row);
       const buttons = [...(row?.querySelectorAll(":scope > button") ?? [])];
       const [first, second] = buttons.map((b) => b.getBoundingClientRect());
       const lines = [row, box, box.parentElement].flatMap((el) => (el ? [getComputedStyle(el).borderTopWidth, getComputedStyle(el).borderBottomWidth] : ["none"]));
+      const parts = [...(row?.querySelectorAll(".bot-suggestion-part") ?? [])].map((part) => Number(getComputedStyle(part).opacity));
       return {
-        shown: look?.visibility === "visible",
-        mask: look?.maskPosition ?? null,
-        // Its mask's soft edge from the left, and how long the mask's sweep takes (the first of its transitions).
-        wipe: look ? `${look.maskImage.startsWith("linear-gradient(90deg, rgb(0, 0, 0) 40%") ? "from the left" : look.maskImage} ${look.transitionProperty.split(",")[0].replace(/^-webkit-/, "")} ${look.transitionDuration.split(",")[0]}` : null,
+        shown: parts.length > 0 && parts.every((o) => o === 1),
+        // Each icon and word, how much of it shows, and when it comes in and for how long (its opacity's transition).
+        parts,
+        timing: [...(row?.querySelectorAll(".bot-suggestion-part") ?? [])].map((part) => {
+          const st = getComputedStyle(part);
+          return `${st.transitionDelay.split(",")[0]}+${st.transitionDuration.split(",")[0]}`;
+        }),
         buttons: buttons.map((b) => {
           const st = getComputedStyle(b);
           return { words: b.textContent, icon: [...(b.querySelector("svg")?.classList ?? [])].find((c) => c !== "lucide") ?? null, quiet: st.borderTopColor === "rgba(0, 0, 0, 0)" && st.backgroundColor === "rgba(0, 0, 0, 0)" && st.color === muted };
@@ -634,18 +639,23 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.evaluate(() => document.activeElement?.blur());
   const rest = await until(async () => {
     const got = await suggestionsLook();
-    return !got.shown && got.mask === "100% 0px" && got;
+    return !got.shown && got.parts.every((o) => o === 0) && got;
   }, 3000);
-  // Only pointed at: still hidden.
+  // The words below pointed at: still out.
   await page.locator(".bot-page .bot-instructions-box").hover();
   await sleep(250);
   const pointed = await suggestionsLook();
+  // Pointed at themselves: in; the pointer gone, out again.
+  await page.locator(".bot-page .bot-suggestions").hover();
+  const overThem = await until(async () => (await suggestionsLook()).shown, 3000);
+  await page.locator(".bot-page .main-header").hover();
+  const leftThem = await until(async () => (await suggestionsLook()).parts.every((o) => o === 0), 3000);
   // Typed in (pressed: the caret in it), the pointer away: wiped in.
   await page.locator(".bot-page .bot-instructions-box").click();
   await page.locator(".bot-page .main-header").hover();
   const active = await until(async () => {
     const got = await suggestionsLook();
-    return got.shown && got.mask === "0px 0px" && got;
+    return got.shown && got.parts.every((o) => o === 1) && got;
   }, 3000);
   await page.evaluate(() => document.activeElement?.blur());
   await tab("Runs").click();
@@ -657,10 +667,13 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     !!rest &&
       rest.wordsUnderBar === 48 &&
       !pointed.shown &&
-      same(active && { ...active, wipe: undefined }, {
+      pointed.parts.every((o) => o === 0) &&
+      !!overThem &&
+      !!leftThem &&
+      same(active && { ...active, timing: undefined }, {
         shown: true,
-        mask: "0px 0px",
-        wipe: undefined,
+        parts: [1, 1, 1, 1, 1, 1],
+        timing: undefined,
         buttons: [
           { words: "Create with AI", icon: "lucide-sparkles", quiet: true },
           { words: "Examples", icon: "lucide-lightbulb", quiet: true },
@@ -672,11 +685,11 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
         wordsUnderBar: 48,
         noLine: true,
       }) &&
-      active.wipe === "from the left mask-position 0.48s" &&
-      rest.wipe === "from the left mask-position 0.18s" &&
+      same(active.timing, ["0s+0.45s", "0.07s+0.45s", "0.14s+0.45s", "0.21s+0.45s", "0.28s+0.45s", "0.35s+0.45s"]) &&
+      rest.timing.every((t) => t === "0s+0.18s") &&
       suggestionsOnRuns === 0,
-    "on its Instructions, right over its words, in their column: Create with AI (Sparkles) and Examples (Lightbulb), text buttons (no border or fill, --muted), 4 apart, the first icon where the words start, 24 under the tab bar, right on the words, no line between; hidden till the instructions are typed in, not just pointed at (the words 48 under the tab bar either way), wiped in from the left (480ms; out in 180ms); none on Runs",
-    { rest, pointed: pointed.shown, active, suggestionsOnRuns },
+    "on its Instructions, right over its words, in their column: Create with AI (Sparkles) and Examples (Lightbulb), text buttons (no border or fill, --muted), 4 apart, the first icon where the words start, 24 under the tab bar, right on the words, no line between; faded out till the instructions are typed in or they're pointed at themselves, not as the words are (the words 48 under the tab bar either way), faded in piece by piece, each icon and word 70ms after the one before (450ms each; out at once in 180ms); none on Runs",
+    { rest, pointed: pointed.parts, overThem, leftThem, active, suggestionsOnRuns },
   );
   // Examples: a dialog (Examples), its names at its left, the first picked and the list focused, its instructions at its
   // right; Down picks the next; Copy (its one button) puts it on the clipboard, never in the bot's instructions (the user's

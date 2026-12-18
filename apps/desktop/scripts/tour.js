@@ -522,9 +522,9 @@ async function teamScreens() {
     await page.locator(".bot-page .bot-main .bot-instructions-box").waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-run-instructions");
-    // Go to its task: its page, the run open in its column's Running tab. Then that column as the task first opens it
-    // (Changes alone), for the screens after.
-    await page.locator(".bot-page .bot-transcript .go-to").click();
+    // Its Session crumb: its task's page, the run open in its column's Running tab. Then that column as the task first opens
+    // it (Changes alone), for the screens after.
+    await page.locator(".bot-page .bot-transcript .go-to-session").click();
     await page.locator(".side-body .running-item .run-view .message").first().waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-run-task");
@@ -567,12 +567,12 @@ async function teamScreens() {
     await page.locator(".side-body .running-item .run-view .tool-call").first().waitFor();
     await sleep(800);
     await shot("running-agent");
-    await page.locator(".side-body .sub-bar > .crumb").click();
+    await page.locator(".side-body .sub-bar > .crumb:not(.bot-crumb)").click();
     await page.locator('.side-body .running-row[data-running^="work:"]').nth(1).click();
     await page.locator(".side-body .running-item .run-terminal .xterm-rows").waitFor();
     await sleep(2500);
     await shot("running-command");
-    await page.locator(".side-body .sub-bar > .crumb").click();
+    await page.locator(".side-body .sub-bar > .crumb:not(.bot-crumb)").click();
     // Each stopped: its Stop goes with it as it's stopped, so always the first one left.
     const stops = page.locator('.side-body .running-row button[aria-label="Stop"]');
     for (let left = await stops.count(); left > 0; left = await stops.count()) {

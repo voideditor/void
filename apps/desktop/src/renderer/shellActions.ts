@@ -420,6 +420,11 @@ export function useShellActions(s: Shell) {
       void api.browserOpen(s.shownKey).then((id) => s.updatePanes((p) => chooseBrowser(p, key, id), owner), report);
     },
     newChat: (key: string) => newSideChat(s, key),
+    /** A bot's page, from a review of its in the Background tasks tab (its crumb there): ⌘← back to where it was. */
+    openBot: (botId: string) => {
+      const bot = s.state.repoReviewers.find((r) => r.id === botId);
+      if (bot) s.openFrom(botPage(bot));
+    },
   });
   useEffect(() => {
     const offs = [

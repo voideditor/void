@@ -841,7 +841,8 @@ named by its tooltip) while a background agent or command goes, here only (none 
 nothing (it's the user's), and a branch's agent waiting only on it reports to its Main agent as its turn's end would.
 Its kind's icon is under its heading's name. Nothing run at all, "Nothing has run yet" in its middle (Empty). A row
 clicked opens its page in the tab's place (A run), under a bar of its own: Background tasks (one button: its tab's icon,
-`Layers`, 14, `--muted`, 6 before its word; clicked, the list again; no Back of its own: they did the same) › its name. A task's agents (Agent 1…) aren't
+`Layers`, 14, `--muted`, 6 before its word; clicked, the list again; no Back of its own: they did the same) › its name (a
+review's, its bot's robot and name one crumb: clicked, the bot's page, ⌘← back; the user's call, Dec 18). A task's agents (Agent 1…) aren't
 here: each is a session of its own, in its tab; nor is a background agent its reply waited on: it's a call in the chat,
 whose line opens its page.
 
@@ -1243,11 +1244,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   swarm and which the bot); clicked, its Transcript opens in a column at
   the page's right, as a task's side column is beside its chat: under the title bar, its tab bar level with the page's
   (the tabs over the list alone), the split's handle between, down to the page's foot. One tab, Transcript
-  (`ScrollText`), with its ×; under it, as atop a run's page in a task's Background tasks tab, a bar: Go to Session: its title (a crumb, its
-  words cut short, `ArrowUpRight` 14 in `--muted` 4 after them), which opens the task's page with the run open in its
-  column's Background tasks tab (⌘← returns to the bot); under it another, "Go to Commit: " and its short id, the same way,
-  which opens the task's page with its column's Changes on that commit's changes (the user's call, Dec 17: "goto commit
-  should be below goto swarm; it should not be on hover"); then what that tab shows of the run (A run), its line, what it found, its
+  (`ScrollText`), with its ×; under it, as atop a run's page in a task's Background tasks tab, its breadcrumbs (the user's
+  call, Dec 18: "instead of having go to session, go to commit, it shows up as breadcrumbs"): "Session: " and its title (a
+  crumb, its words cut short), which opens the task's page with the run open in its column's Background tasks tab (⌘←
+  returns to the bot), › "Commit: " and its short id, which opens the task's page with its column's Changes on that
+  commit's changes; then what that tab shows of the run (A run), its line, what it found, its
   review chat. The list stays, the run's card picked out (`--selected`); another clicked, its Transcript instead; it stays
   as the tabs change (Instructions beside it), as a task's column does, and as the page is left and come back to (As it
   was left); its × closes it. A
@@ -1334,7 +1335,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   tells the user of it (a branch with nothing to see, its chat); a branch's agent ends with its preview's link, as its last reply is its report.
 - **A run** (`RunView.tsx`): what worked beside a chat, its page in the Background tasks tab of the column beside it (Running), only
   to read, under its bar (Background tasks › its name: a background agent's what it's for; a command's preview, in
-  `--font-mono`; a review's bot's robot and name): a background agent's (Agents: its chat, the ones its parent's turn waited
+  `--font-mono`; a review's bot's robot and name, a crumb: clicked, the bot's page): a background agent's (Agents: its chat, the ones its parent's turn waited
   on too), a background command's, or a review's. Atop it, its line, a list item's (28 tall,
   its words 8 in): for a background agent or command, its state's icon (turning while it goes; then `CircleCheck` in
   `--added`, or `CircleX` in `--removed`), how it stands (Working, Running; Done, Failed, Stopped, Exited with 1; `--muted`),

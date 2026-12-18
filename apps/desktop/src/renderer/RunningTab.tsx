@@ -43,8 +43,9 @@ interface Entry {
   /** Its kind's icon, named by its tooltip; none where the list says what it is (a bot's own Runs). */
   kind?: ReactNode;
   kindName?: string;
-  /** A review's bot's robot, before its name atop its page. */
+  /** A review's bot's robot, before its name atop its page; and the bot, whose page its name there opens. */
   bot?: ReactNode;
+  botId?: string;
   /** The group it's listed under where a list groups by its own (a bot's Runs: its task's). */
   group?: { id: string; label: string };
   stop?: () => void;
@@ -93,6 +94,7 @@ export function runEntry(run: ReviewRun, bots: readonly RepoReviewer[]): Entry {
     // Its robot's tooltip, "Bot" (the user's call, Dec 17: "it should say Bot not Reviewer").
     kindName: "Bot",
     bot: <BotIcon color={botColor(run.reviewerId, bots)} />,
+    botId: run.reviewerId,
     read: () => readRun(run),
   };
 }
@@ -236,9 +238,11 @@ export function RunningList({ entries, by, bots = false, folds, picked, onFold, 
 
 /**
  * One's page, as a task's is from its board: Background tasks (its tab's icon, `Layers`, and its name: one button, which goes back
- * to the list) › what it is, then what it did (A run).
+ * to the list) › what it is, then what it did (A run). A review's, its bot's robot and name a crumb too: clicked, the bot's page
+ * (`onOpenBot`; the user's call, Dec 18: "you should also be able to click on the bot ... bring you to the bot page").
  */
-function RunningItem({ pick, entry, cwd, onBack, onOpenFile }: { pick: Pick; entry: Entry | undefined; cwd: string | null; onBack: () => void; onOpenFile: OpenFile }) {
+function RunningItem({ pick, entry, cwd, onBack, onOpenBot, onOpenFile }: { pick: Pick; entry: Entry | undefined; cwd: string | null; onBack: () => void; onOpenBot?: ((botId: string) => void) | undefined; onOpenFile: OpenFile }) {
+  const botId = entry?.botId;
   return (
     <div className="running-item">
       <div className="bar sub-bar">
@@ -247,8 +251,17 @@ function RunningItem({ pick, entry, cwd, onBack, onOpenFile }: { pick: Pick; ent
           Background tasks
         </button>
         <ChevronRight size={14} className="crumb-sep" aria-hidden />
-        {entry?.bot}
-        <span className={clsx("bar-title", entry?.preview !== undefined && "running-command")}>{entry?.preview ?? entry?.title ?? ""}</span>
+        {botId && onOpenBot ? (
+          <button type="button" className="crumb bot-crumb" onClick={() => onOpenBot(botId)}>
+            {entry.bot}
+            <span className="bar-title">{entry.title}</span>
+          </button>
+        ) : (
+          <>
+            {entry?.bot}
+            <span className={clsx("bar-title", entry?.preview !== undefined && "running-command")}>{entry?.preview ?? entry?.title ?? ""}</span>
+          </>
+        )}
       </div>
       {pick.kind === "work" ? <WorkView key={pick.id} chat={pick.chat} id={pick.id} cwd={cwd} onOpenFile={onOpenFile} /> : <ReviewRunView key={pick.id} id={pick.id} cwd={cwd} onOpenFile={onOpenFile} />}
     </div>
@@ -260,7 +273,7 @@ function RunningItem({ pick, entry, cwd, onBack, onOpenFile }: { pick: Pick; ent
  * task's reviews (Bots), a row each, what goes first (with Stop); one clicked (`pick`), its page in the tab's place, Background
  * to the list as it was left (Kept: folded, scrolled).
  */
-export function RunningTab({ owner, runs, pick, cwd, onPick, onOpenFile }: { owner: string | null; runs: readonly ReviewRun[] | null; pick: RunningPick; cwd: string | null; onPick: (pick: RunningPick) => void; onOpenFile: OpenFile }) {
+export function RunningTab({ owner, runs, pick, cwd, onPick, onOpenBot, onOpenFile }: { owner: string | null; runs: readonly ReviewRun[] | null; pick: RunningPick; cwd: string | null; onPick: (pick: RunningPick) => void; onOpenBot: (botId: string) => void; onOpenFile: OpenFile }) {
   const state = useAppState();
   const entries = useMemo(() => (state ? entriesOf(state, owner, runs ?? []) : []), [state, owner, runs]);
   const [folds, setFolds] = useState<Folds>({});
@@ -270,7 +283,7 @@ export function RunningTab({ owner, runs, pick, cwd, onPick, onOpenFile }: { own
       ids={page ? ["list", page] : ["list"]}
       shown={page ?? "list"}
       view={(id) =>
-        id === "list" ? <RunningList by="kind" bots={runs !== null} entries={entries} folds={folds} onFold={setFolds} onPick={onPick} /> : pick && <RunningItem pick={pick} entry={entries.find((e) => e.key === id)} cwd={cwd} onBack={() => onPick(null)} onOpenFile={onOpenFile} />
+        id === "list" ? <RunningList by="kind" bots={runs !== null} entries={entries} folds={folds} onFold={setFolds} onPick={onPick} /> : pick && <RunningItem pick={pick} entry={entries.find((e) => e.key === id)} cwd={cwd} onBack={() => onPick(null)} onOpenBot={onOpenBot} onOpenFile={onOpenFile} />
       }
     />
   );

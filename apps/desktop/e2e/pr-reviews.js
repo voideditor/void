@@ -397,7 +397,7 @@ const short = (sha) => sha.slice(0, 7);
     tab: document.querySelector('.side-tab.selected[data-side-tab="running"] .label')?.textContent ?? null,
     crumb: document.querySelector(".side-body .sub-bar .crumb")?.textContent ?? null,
     title: document.querySelector(".side-body .sub-bar .bar-title")?.textContent ?? null,
-    robot: document.querySelector(".side-body .sub-bar .crumb-sep + .bot-icon + .bar-title") !== null,
+    robot: document.querySelector(".side-body .sub-bar .crumb-sep + .crumb.bot-crumb > .bot-icon + .bar-title") !== null,
     verdict: (() => {
       const v = document.querySelector(".side-body .run-view .review-verdict");
       const after = v && [...document.querySelectorAll(".side-body .run-view :is(.message, .reply)")].every((m) => m.compareDocumentPosition(v) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -416,11 +416,11 @@ const short = (sha) => sha.slice(0, 7);
   // What it did, a line each (a run's calls opened): it read the commit's changes, then its verdict (finish_review's).
   const steps = await page.locator(".side-body .run-view .tool-call-title").allInnerTexts();
   check(same(steps.slice(0, 2), ["Read the commit's changes", "Failed: It says do not ship"]), "what it did, a line each: Read the commit's changes, then its verdict (finish_review's: Failed, what it found)", steps);
-  await page.locator(".side-body .sub-bar > .crumb").click();
+  await page.locator(".side-body .sub-bar > .crumb:not(.bot-crumb)").click();
   await page.locator(pastCards).last().click();
   const second = await until(async () => (await page.locator(".side-body .sub-bar .bar-title").innerText().catch(() => "")) === listed.at(-1)?.name, 3000);
   check(!!second, "Back, then another review picked: its page in the same tab");
-  await page.locator(".side-body .sub-bar > .crumb").click();
+  await page.locator(".side-body .sub-bar > .crumb:not(.bot-crumb)").click();
 
   // ---- solo's task, with no pull request: its commit's four reviews. Idle's, with no commit: none
   await openTask("Tidy alone");

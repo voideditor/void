@@ -353,12 +353,13 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     placed,
   );
 
-  // ---- atop it, a bar (as atop a run's page in a task's Background tab): Go to its task, ArrowUpRight after it
-  const goTo = await page.evaluate(() => {
-    const go = document.querySelector(".bot-page .bot-transcript .side-body > .sub-bar > .crumb.go-to");
-    return { words: go?.textContent ?? null, arrow: !!go?.querySelector(":scope > svg.lucide-arrow-up-right"), first: !!go && go.closest(".side-body")?.firstElementChild === go.parentElement };
+  // ---- atop it, its breadcrumbs (as atop a run's page in a task's Background tab; the user's call, Dec 18): Session: its
+  // task › Commit: its short id, each a crumb, no Go to bars
+  const crumbs = await page.evaluate(() => {
+    const bar = document.querySelector(".bot-page .bot-transcript .side-body > .sub-bar.run-crumbs");
+    return bar && { words: [...bar.children].map((c) => (c.matches(".crumb-sep") ? "›" : c.textContent)), buttons: bar.querySelectorAll(":scope > button.crumb").length, first: bar.closest(".side-body")?.firstElementChild === bar, arrows: bar.querySelectorAll(".lucide-arrow-up-right").length, bars: document.querySelectorAll(".bot-page .bot-transcript .side-body > .sub-bar").length };
   });
-  check(same(goTo, { words: "Go to Session: Fix the totals", arrow: true, first: true }), "atop the Transcript, a bar: Go to Session: its task, ArrowUpRight after it", goTo);
+  check(same(crumbs, { words: ["Session: Fix the totals", "›", "Commit: f0e1d2c"], buttons: 2, first: true, arrows: 0, bars: 1 }), "atop the Transcript, its breadcrumbs: Session: its task › Commit: its short id, each a crumb (no Go to bars)", crumbs);
 
   // ---- it stays as the tabs change, as a task's column does: Instructions beside it; back on Runs, its card still picked out
   await tab("Instructions").click();
@@ -369,7 +370,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const stillPicked = await page.locator(".bot-page .running-row.selected").evaluateAll((all) => all.map((c) => c.dataset.running));
   check(kept && same(stillPicked, ["run:run-totals"]), "it stays as the tabs change: Instructions beside it, and back on Runs its card still picked out", { kept, stillPicked });
 
-  // ---- Go to: the task's page, its column on its Background tab, open on the run; Back, the bot's page, the Transcript as it was
+  // ---- its Session crumb: the task's page, its column on its Background tab, open on the run; Back, the bot's page, the Transcript as it was
   await page.locator(".bot-page .bot-transcript .go-to:not(.go-to-commit)").click();
   await page.locator('[data-pane="side"] .running-item .run-view .message').first().waitFor({ timeout: 5000 });
   const went = await page.evaluate(() => ({
@@ -378,7 +379,19 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     run: document.querySelector('[data-pane="side"] .running-item .sub-bar .bar-title')?.textContent ?? null,
     said: document.querySelector('[data-pane="side"] .running-item .run-view .message')?.textContent?.includes("Review commit f0e1d2c") ?? false,
   }));
-  check(same(went, { page: "Fix the totals", tab: "Background tasks", run: "Bot: Tests", said: true }), "Go to: the task's page, its column on its Background tasks tab, open on the run (its review chat, Bot: its bot)", went);
+  check(same(went, { page: "Fix the totals", tab: "Background tasks", run: "Bot: Tests", said: true }), "its Session crumb: the task's page, its column on its Background tasks tab, open on the run (its review chat, Bot: its bot)", went);
+  // There, its bot (its robot and name) a crumb too (the user's call, Dec 18): clicked, the bot's page; ⌘←, the task's page again.
+  const botCrumb = page.locator('[data-pane="side"] .running-item .sub-bar > button.crumb.bot-crumb');
+  const botCrumbLook = await botCrumb.evaluate((b) => ({ words: b.textContent, robot: !!b.querySelector(".bot-icon") })).catch(() => null);
+  await botCrumb.click();
+  const atBot = await until(() => page.evaluate(() => (document.querySelector(".bot-page:not([hidden]) .page-title .bar-title")?.checkVisibility() ? document.querySelector(".bot-page .page-title .bar-title").textContent : null)), 5000);
+  await goBack();
+  const backAtTask = await until(() => page.evaluate(() => (document.querySelector('[data-pane="side"] .running-item .run-view .message') ? document.querySelector(".page-title .bar-title")?.textContent ?? null : null)), 5000);
+  check(
+    same(botCrumbLook, { words: "Bot: Tests", robot: true }) && atBot === "Bot: Tests" && backAtTask === "Fix the totals",
+    "on the run's page there, its bot (its robot and name) a crumb: clicked, the bot's page; ⌘←, the task's page again, the run open",
+    { botCrumbLook, atBot, backAtTask },
+  );
   // No Back button (the crumbs and ⌘←): ⌘← with nothing focused goes back.
   await goBack();
   await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor({ timeout: 5000 });
@@ -390,7 +403,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const again = await until(async () => (await page.locator(".bot-page .bot-transcript").count()) === 0 && (await page.locator(pastCards).count()) === 2 && (await page.locator(".bot-page .running-row.selected").count()) === 0, 3000);
   check(!!again, "its ×: the Transcript closed, the list as it was, nothing picked out");
 
-  // ---- a run's Go to commit (under Go to Session atop its Transcript, its short id after it): its task's page, its column's
+  // ---- a run's Commit crumb (after its Session crumb atop its Transcript, its short id): its task's page, its column's
   // Changes on that commit's changes; ⌘← back to the bot's page, on Runs, its Transcript as it was
   await page.locator('.bot-page .running-row[data-running="run:run-receipt"]').click();
   const commitBar = page.locator(".bot-page .bot-transcript .side-body > .sub-bar > .crumb.go-to-commit");
@@ -408,8 +421,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     8000,
   );
   check(
-    same(goBars, ["Go to Session: Add the receipt", `Go to Commit: ${SHA.receipt.slice(0, 7)}`]) && same(atCommit, { page: "Add the receipt", tab: "Changes", files: ["receipt.js"] }),
-    "atop a run's Transcript, Go to Session, then under it Go to commit (its short id): its task's page, its column's Changes on that commit's changes (its one file)",
+    same(goBars, ["Session: Add the receipt", `Commit: ${SHA.receipt.slice(0, 7)}`]) && same(atCommit, { page: "Add the receipt", tab: "Changes", files: ["receipt.js"] }),
+    "atop a run's Transcript, its crumbs Session: its task › Commit: its short id; the commit's clicked: its task's page, its column's Changes on that commit's changes (its one file)",
     { goBars, atCommit },
   );
   await goBack();

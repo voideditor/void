@@ -11,7 +11,7 @@ import { useAppState } from "./queries";
 import { workIcon } from "./Running";
 import { StateIcon, standing, WorkView } from "./RunView";
 import type { RunningPick } from "./sideTabs";
-import { Stopwatch } from "./SpecView";
+import { Stopwatch } from "./Stopwatch";
 import { Tip } from "./Tip";
 import { commandPreview } from "./ToolCall";
 import { ago } from "./time";
@@ -202,7 +202,7 @@ const going = (entries: Entry[]) => entries.filter((e) => e.going).sort((a, b) =
 const ended = (entries: Entry[]) => entries.filter((e) => !e.going).sort((a, b) => (b.ended ?? b.since) - (a.ended ?? a.since));
 
 /**
- * Its groups. By kind (the user's call, Dec 17: "group by bot vs bg"): Background tasks (its chat's background agents and
+ * Its groups. By kind (the user's call, Dec 17: "group by bot vs bg"): Background (its chat's background agents and
  * commands), then, in a task's own column, Bots (its task's reviews), each shown with none in it too, what goes first in
  * each (newest first), then what's ended (the latest to end first). By its own (a bot's Runs): its tasks, each under its
  * name ("organization tells you": a bot's page lists the swarms it reviewed, never a bot's robot by a swarm's name), the one
@@ -230,7 +230,7 @@ function groupsOf(listed: Entry[], by: GroupBy, folds: Folds, bots: boolean): Gr
 type ListProps = { entries: Entry[]; by: GroupBy; bots?: boolean; folds: Folds; picked?: string | undefined; onFold: (folds: Folds) => void; onPick: (pick: Pick) => void; empty?: string };
 
 /**
- * Its groups, each folding, a row each, opening its page: the Background tab's by kind (Background tasks, then Bots, there
+ * Its groups, each folding, a row each, opening its page: the Background tab's by kind (Background, then Bots, there
  * with none in them too); a bot's Runs (BotPage) by task, the one in its Transcript `picked`, none yet `empty`.
  */
 export function RunningList({ entries, by, bots = false, folds, picked, onFold, onPick, empty = "No runs yet" }: ListProps) {

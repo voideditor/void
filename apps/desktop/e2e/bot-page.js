@@ -61,7 +61,7 @@ const thread = (id, worktreePath, title, extra = {}) =>
   );
 thread("aaaaaaaa-0000-4000-8000-000000000001", RECEIPT, "Add the receipt");
 thread("aaaaaaaa-0000-4000-8000-000000000002", TOTALS, "Fix the totals");
-// One in the backlog, with no worktree yet: a chat in the project at no worktree, as a bot's page is.
+// An older unstarted chat in the project has no worktree, like the bot's page.
 thread("aaaaaaaa-0000-4000-8000-000000000003", null, "Write the docs", { unassigned: true });
 // Two bots of demo's: Tests, with two runs (its instructions two paragraphs, as typed), and Docs, with none (its instructions
 // as an earlier version saved them, under a `# Instructions` line).
@@ -213,7 +213,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       icons: tabs.map((t) => [...t.querySelectorAll("svg")].map((s) => [...s.classList].find((c) => c.startsWith("lucide-")) ?? null)),
       picked: bot.querySelector(".main-header .main-tab-item.selected .label")?.textContent ?? null,
       adds: bot.querySelectorAll(".main-header .main-tab-add").length,
-      settings: document.querySelectorAll(".project-settings-modal").length,
+      settings: document.querySelectorAll(".page.project-settings").length,
       // No input box (its instructions' box isn't one).
       composer: bot.querySelectorAll(".composer, textarea:not(.bot-instructions-box)").length,
     };
@@ -778,10 +778,10 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     { session: sessionMade && { projectId: sessionMade.projectId, firstAsk: firstAsk.slice(0, 200) }, sessionShown, now: reviewers().find((r) => r.name === "Tests")?.instructions, savedLine },
   );
 
-  // ---- a bot made in the box (its Makes, PR reviewer): its page once it's made, its first line its name, every line kept
+  // ---- a bot made in the box (its Makes, Review bot): its page once it's made, its first line its name, every line kept
   await openBoard();
   const desc = page.locator(".kanban .composer textarea");
-  await page.locator('.kanban .composer-footer .pill[aria-label="Makes"]').click();
+  await page.locator('.kanban .composer-actions > .pill[aria-label="Makes"]').click();
   await page.locator(".select-menu .menu-item", { hasText: "Review bot" }).click();
   await page.locator(".select-menu").waitFor({ state: "detached" });
   await sleep(300);
@@ -806,8 +806,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // Even with saved reviewers, the project's settings have no reviewer list.
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click({ button: "right" });
   await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
-  const settings = page.locator(".project-settings-modal");
-  await settings.waitFor();
+  const settings = page.locator(".page.project-settings");
+  await settings.locator(".settings-page").waitFor();
   check(!(await settings.locator('.setting-label:text-is("Reviewers")').count()), "Project settings omit Reviewers even with saved bots");
   await page.keyboard.press("Escape");
   await settings.waitFor({ state: "detached" });
@@ -818,7 +818,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const afterRemoved = await boardShown("demo");
   check(!!afterRemoved && !reviewers().some((r) => r.id === made.id) && (await page.locator(".bot-page").count()) === 0 && (await botRow("Check the copy reads well").count()) === 0, "Removing an open bot returns to its board without that bot");
 
-  // ---- a bot's ⋯ where a task's is, its right-click the same: as a task's in no worktree, but for Status and Repeats
+  // The bot's ⋯ and right-click menus both omit task status and scheduling.
   const botMenu = async (name, how) => {
     const row = botRow(name);
     if (how === "⋯") {

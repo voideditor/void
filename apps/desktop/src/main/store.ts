@@ -3,9 +3,11 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/p
 import { homedir } from "node:os";
 import path from "node:path";
 import type { FileUIPart } from "ai";
+import { hasSpecTools, isSpecTask, plainChatMessage } from "../shared/newChat";
 import { callText, itemIds } from "../shared/spec";
 import { NO_PROJECT, type FolderSetting, type GitPermissions, type Thread } from "../shared/types";
 import { defaultWorktreeMode, type WorktreeMode } from "../shared/worktreeMode";
+import { asAgentChat } from "./agent/plainChatHistory";
 import { oneAtATime, serialized } from "./layout";
 
 export interface StoredProject {
@@ -13,6 +15,8 @@ export interface StoredProject {
   name: string;
   /** A repository's own checkout, or a plain folder; none for a project without one. */
   path?: string;
+  /** A folder removed in settings leaves the project's GitHub identity in place for team tasks and memories. */
+  detachedRepo?: string;
   /** Removed from the app: its chats are kept, and come back if it's added again. */
   removedAt?: number;
   /**
@@ -42,7 +46,8 @@ export interface Layout {
 }
 
 /** A thread file as older versions wrote it. */
-type Earlier = Omit<Thread, "role"> & {
+type Earlier = Omit<Thread, "role" | "mode"> & {
+  mode?: Thread["mode"] | "legacy";
   /** Subtasks were taken out: one's an agent of its task's now. */
   role?: Thread["role"] | "subtask";
   /** Spec items apart from the chat (those not started yet join it, numbered). */
@@ -53,9 +58,21 @@ type Earlier = Omit<Thread, "role"> & {
   reviewer?: boolean;
 };
 
+/** Preserve the mode a task was created in, independently of the default for new tasks. */
+function restoreMode(rest: Omit<Thread, "mode" | "role">, mode: Earlier["mode"], spec: Earlier["spec"]): Thread {
+  if (mode === "spec" || (mode === undefined && (spec?.length || hasSpecTools(rest.messages)))) return { ...rest, mode: "spec" };
+  if (mode === "chat") return { ...rest, mode };
+  const messages = rest.messages.map(plainChatMessage);
+  const chat: Thread = { ...rest, mode: "chat", messages };
+  // Existing CLI sessions cache the old system prompt. Rebuild from the saved conversation if it was numbered.
+  if (chat.agentSession && messages.some((m, i) => m !== rest.messages[i])) delete chat.agentSession;
+  return chat;
+}
+
 function current(thread: Earlier): Thread {
-  const { spec, orgId, reviewer, role, ...now } = thread;
-  let last = Math.max(0, ...itemIds(now.messages));
+  const { spec, orgId, reviewer, role, mode, ...rest } = thread;
+  const now = restoreMode(rest, mode, spec);
+  let last = spec?.length ? Math.max(0, ...itemIds(now.messages)) : 0;
   for (const item of spec?.filter((i) => !i.started) ?? []) {
     const text = callText({ name: "text", id: ++last, text: item.text });
     const files = item.files ?? [];
@@ -65,7 +82,8 @@ function current(thread: Earlier): Thread {
   // Before No project was a project: a chat in none is in it.
   now.projectId ??= NO_PROJECT;
   const part = reviewer ? "reviewer" : role;
-  return part ? { ...now, role: part === "subtask" ? "agent" : part } : now;
+  if (part) now.role = part === "subtask" ? "agent" : part;
+  return isSpecTask(now) ? now : asAgentChat(now);
 }
 
 export const isThreadId = (id: string) => /^[0-9a-f-]{36}$/.test(id);
@@ -163,8 +181,30 @@ export class Store {
     return this.versions.get(thread) ?? 0;
   }
 
+  /** Older agent tabs had no role. Once repository layout is known, migrate them in memory just like current(). */
+  restoreAgentModes(threads: Thread[], repositories: ReadonlySet<string>, branches: Layout["branches"]): Thread[] {
+    const mains = new Set<string>();
+    // The page lists open chats oldest first. Only the first in each repository worktree is its main chat.
+    return threads.map((thread) => {
+      const worktree = thread.worktreePath;
+      if (!worktree || !thread.projectId || !repositories.has(thread.projectId) || thread.archivedAt || thread.role) return thread;
+      if (!branches[worktree] && !mains.has(worktree)) {
+        mains.add(worktree);
+        return thread;
+      }
+      const chat = asAgentChat(thread);
+      if (chat !== thread) {
+        const name = `${thread.id}.json`;
+        const kept = this.kept.get(name);
+        if (kept?.thread === thread) this.keep(name, chat, kept.size, kept.mtimeMs);
+      }
+      return chat;
+    });
+  }
+
   /** Saves the thread, which is then kept as it is: not to be changed after. */
-  saveThread(thread: Thread): Promise<void> {
+  saveThread(saved: Thread): Promise<void> {
+    const thread = isSpecTask(saved) ? saved : asAgentChat(saved);
     const name = `${thread.id}.json`;
     return this.writing(name, async () => {
       const file = this.file("threads", name);

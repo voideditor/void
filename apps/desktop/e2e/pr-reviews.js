@@ -410,7 +410,7 @@ const short = (sha) => sha.slice(0, 7);
   const firstName = listed[0]?.name;
   check(
     opened.tab === "Background tasks" && opened.crumb === "Background tasks" && opened.title === firstName && /^Bot: /.test(firstName ?? "") && opened.robot && opened.verdict?.outcome === "Failed" && opened.verdict.said === "It says do not ship" && opened.verdict.text.includes("Take out what says do not ship.") && opened.verdict.after && opened.given.includes("Hold the notes") && opened.given.includes("notes.md") && !opened.given.includes("do not ship yet") && opened.calls >= 1 && opened.composer === 0,
-    "a review picked: its page in the side column's Background tasks tab (Background tasks › Bot: its bot, its robot), its review chat from its first message, then at its end its Verdict (Failed, what it found, all of it) (the commit and its files, what it read, its finish_review), nothing to type in",
+    "a review picked: its page in the side column's Background tab (Background › Bot: its bot, its robot), its review chat from its first message, then at its end its Verdict (Failed, what it found, all of it) (the commit and its files, what it read, its finish_review), nothing to type in",
     { ...opened, firstName, given: opened.given.slice(0, 160) },
   );
   // What it did, a line each (a run's calls opened): it read the commit's changes, then its verdict (finish_review's).

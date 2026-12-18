@@ -7,26 +7,20 @@ import { Avatar, ME, MORGAN } from "./app-window";
 import styles from "./memory-demo.module.css";
 import card from "./team-card.module.css";
 
-/** A shared task's chat as two teammates see it, each in their own Void: who's looking, on the left and on the right. */
 const SIDES = [ME, MORGAN] as const;
 
-/** What's in it, oldest first: a person's message (`who`), or a memory an agent saved. The first four are there from the start. */
-const ITEMS: { who?: string; text: string }[] = [
-  { who: MORGAN, text: "Ship the login fix" },
-  { text: "Use pnpm, not npm" },
-  { who: ME, text: "Fix the flaky test" },
-  { text: "Run e2e with --ci" },
-  { text: "Reset cookies first" },
-  { who: MORGAN, text: "Add a dark mode" },
+const MEMORIES = [
+  "Prices are in cents",
+  "Packages use pnpm",
+  "Dates use UTC",
+  "Tests use Playwright",
+  "Sessions last 7 days",
+  "Refunds round up",
 ];
 
-/** How many rows a window shows: what's come since pushes the rest up, as a chat does. */
 const ROWS = 4;
 
-/**
- * What arrives as it plays: the item, in whose Void first (0, the left; 1, the right), and its beat there; the next beat it
- * crosses to the other's, the one after it's there too. Alex's agent saves a memory, then Morgan sends a message.
- */
+/** Each new memory appears in one window and reaches the other two beats later. */
 const SYNCS = [
   { item: 4, from: 0, at: 1 },
   { item: 5, from: 1, at: 4 },
@@ -34,10 +28,6 @@ const SYNCS = [
 
 const BEATS = [400, 950, 1550, 2800, 3350, 3950, 5200];
 
-/**
- * Shared memory: the same chat in Alex's Void and in Morgan's, and what's new in one crossing to the other a moment later, a
- * memory one way and a message the other; gray and still till it's pointed at (alive.ts).
- */
 export default function MemoryDemo() {
   const ref = useRef<HTMLDivElement>(null);
   const { alive, beat } = useBeats(ref, BEATS);
@@ -56,12 +46,12 @@ export default function MemoryDemo() {
       className={card.card}
       data-alive={alive || undefined}
       role="img"
-      aria-label="The same chat in Alex's Void and in Morgan's: a memory Alex's agent saves shows up in Morgan's, and a message Morgan sends shows up in Alex's."
+      aria-label="New project memories sync automatically between Alex and Morgan."
     >
       <div className={styles.stack} aria-hidden="true">
         <div className={styles.sync}>
           {SIDES.map((name, side) => {
-            const scrolled = ITEMS.filter((_, item) => item >= ROWS && shown(item, side)).length;
+            const scrolled = MEMORIES.filter((_, item) => item >= ROWS && shown(item, side)).length;
             return (
               <div key={name} className={styles.pane}>
                 <div className={styles.head}>
@@ -70,9 +60,9 @@ export default function MemoryDemo() {
                 </div>
                 <div className={styles.items}>
                   <div className={styles.list} style={{ "--scrolled": scrolled } as CSSProperties}>
-                    {ITEMS.map(({ who, text }, item) => (
-                      <div key={text} className={`${styles.item} ${who ? styles.message : styles.memory}`} data-shown={(shown(item, side) && item >= scrolled) || undefined} data-fresh={fresh(item, side) || undefined}>
-                        {who ? <Avatar name={who} /> : <LuBookOpen />}
+                    {MEMORIES.map((text, item) => (
+                      <div key={text} className={styles.item} data-shown={(shown(item, side) && item >= scrolled) || undefined} data-fresh={fresh(item, side) || undefined}>
+                        <LuBookOpen />
                         <span>{text}</span>
                       </div>
                     ))}

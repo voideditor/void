@@ -57,7 +57,7 @@ function finder() {
     const where = place ? (place.matches(".menu") ? "menu" : place.className.toString().split(" ").filter((c) => !STATE.test(c)).join(".") || place.localName) : "page";
     const cls = [...el.classList].filter((c) => !STATE.test(c)).sort().join(".");
     const label = (el.getAttribute("aria-label") ?? "").replace(/\d+/g, "#");
-    // A row's controls by the row's state too (a task's ⋯ has Start in the backlog, not in progress).
+    // Include the row's state so the crawl checks actions for each task status.
     const data = [el.dataset.sideTab, el.dataset.section, el.dataset.part, el.closest("[data-status]")?.getAttribute("data-status")].map((v) => v ?? "").join(",");
     // Few words (a button's, a section's name) tell one from another of its kind; many are its content.
     const said = words(el);

@@ -95,21 +95,18 @@
   padding-right: 4px;
 }
 
-/*
- * A tab's end (TabItem): one slot, the ×'s (18: 4 from its words, 4 from the tab's edge), whatever's in it: a tab's as wide
- * with its lines as with its × alone, its size never changing as they come and go. A tab with a branch has its lines there once it has some, side by side on one line, added (--added, +) then
- * removed (--removed, −), 1.5 apart, no zero said (+4 alone, −3 alone), each two figures at most after its sign (7, 42, .3k,
- * 12k), --text-2xs, digits tabular, in the middle of a room from 2 past the slot's right (2 in from the tab's edge) into
- * its words' padding but never nearer them than 1 (23 in all), all of it theirs, one alone too (the other zero: centered):
- * in the font's own width while they fit, else its condensed width, the few longer than that shrunk to fit. Its × over them takes their place while it's
- * pointed at. All of it picks the tab, as the tab's words do.
- */
+.main-tab:has(+ .main-tab-end > .main-tab-lines) {
+  padding-right: 8px;
+}
+
+/* The counts set the width. The × shares their grid cell, so showing it never moves the tabs. */
 .main-tab-end {
   position: relative;
   display: grid;
   flex: none;
   align-items: center;
-  width: 18px;
+  min-width: 18px;
+  width: calc-size(max-content, round(up, size, 1px));
   height: 100%;
   margin-right: 4px;
   cursor: pointer;
@@ -124,27 +121,34 @@
   margin-right: 0;
 }
 
-/*
- * Only to read: the × over them takes the click (faded, they'd still be on top: a faded thing is drawn over). Their middle
- * the room's (9.5 in from the slot's right); their width (--wdth) and, the few too long, shrink (--fit) set as they're
- * measured (useFitted).
- */
-.main-tab-lines {
-  position: absolute;
-  top: 50%;
-  right: 9.5px;
-  display: flex;
-  gap: 1.5px;
+.main-tab-end > .main-tab-lines {
+  /* With the end's 4px margin, match the 10px before the tab name. */
+  padding-right: 6px;
+  gap: 4px;
   pointer-events: none;
-  font-size: var(--text-2xs);
-  font-variant-numeric: tabular-nums;
-  font-variation-settings: "wdth" var(--wdth, 60);
+  font-size: var(--text-xs);
   white-space: nowrap;
-  transform: translate(50%, -50%) scale(var(--fit, 1));
 }
 
-.main-tab-item:is(:hover, :has(:focus-visible), [data-state="open"]) .main-tab-end:has(.main-tab-close) > .main-tab-lines {
-  opacity: 0;
+/* Slide the 12px fade over the end of the counts, clearing the 18px under the ×. */
+.main-tab-lines:has(+ .main-tab-close) {
+  mask-image: linear-gradient(to left, transparent 18px, black 30px);
+  mask-size: calc(100% + 30px) 100%;
+  mask-position: left;
+}
+
+.main-tab-item:is(:hover, :has(:focus-visible), [data-state="open"]) .main-tab-lines {
+  mask-position: right;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .main-tab-lines {
+    transition: mask-position 120ms ease-out;
+  }
+
+  .main-tab-lines + .main-tab-close {
+    transition: opacity 120ms ease-out;
+  }
 }
 
 /*
@@ -604,7 +608,7 @@
  * call, Dec 17: "these runs should be tabbed out"): its state's icon where its heading's name starts (past the arrow's
  * room, 14, and its gap, 8), then its kind's, then its words; a command's preview in --font-mono, how long or how long ago,
  * and Stop while it goes.
- * One clicked: its page, under a bar of its own (Background tasks › its name).
+ * One clicked: its page, under a bar of its own (Background › its name).
  */
 .running-page > .messages-inner {
   gap: 0;

@@ -91,7 +91,7 @@ const MERGE_MESSAGE =
   "for each branch you manage, merge all the PRs into the task branch and then start a subagent to review all the changes: run all tests, check for vulnerabilities, and report whether any chats left anything unaddressed. " +
   "if there are any problems, report them in the PR and tell the user in the chat. otherwise, create a PR of the task branch into main.";
 /** A message that's the Merge branches skill's, numbered as every message is. */
-const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.test(text) && text.replace(/^\[text \d+\] /, "") === MERGE_MESSAGE;
+const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[text \d+\] /, "") === MERGE_MESSAGE;
 
 (async () => {
   const app = await electron.launch({
@@ -199,7 +199,7 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   check(fs.existsSync(path.join(BRANCH, "deps/lib.js")), "with the task's ignored files (its dependencies) copied");
   check(layout().branches?.[BRANCH] === TASK, "the app remembers whose branch it is", layout().branches);
   const branchChat = savedThreads().find((t) => t.worktreePath === BRANCH);
-  check(branchChat?.title === "Add the page" && branchChat?.messages[0]?.text === "[text 1] Write the page", "its chat is named after the title, and starts with the prompt", branchChat);
+  check(branchChat?.title === "Add the page" && ["Write the page", "[text 1] Write the page"].includes(branchChat?.messages[0]?.text), "its chat is named after the title, and starts with the prompt", branchChat);
   check(started?.link === `[Add the page](void-desktop://chat/${branchChat?.id})`, "start_agent gives its chat's link, for what the agent tells the user of it", started);
   const B = { id: branchChat?.id };
   const answered = await until(() => {
@@ -291,7 +291,7 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   );
   await page.fill(".new-chat textarea", "A side question");
   await page.press(".new-chat textarea", "Enter");
-  const side = await until(() => savedThreads().find((t) => t.messages[0]?.text === "[text 1] A side question"));
+  const side = await until(() => savedThreads().find((t) => ["A side question", "[text 1] A side question"].includes(t.messages[0]?.text)));
   check(side?.worktreePath === BRANCH, "and saved there", side?.worktreePath);
   await until(async () => saved(side).messages.length === 2 && !(await replying(side.id)), 20000);
   // Another chat on the agent's branch: the task's, its page the task's, no row of its own on the Kanban, as its agents have
@@ -359,7 +359,7 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   let after = await reportedAgain(count + 1);
   check(after.startsWith("[agent report] Add the page finished") && after.includes("> > Also add a footer"), "its turn on the message reports back", after.slice(0, 300));
   const roles = saved(B).messages.map((m) => `${m.role}:${m.text.split("\n")[0].slice(0, 30)}`);
-  check(saved(B).messages.length === 4 && /^\[text \d+\] Also add a footer$/.test(saved(B).messages[2].text) && saved(B).messages[3].role === "assistant", "the agent's chat has the message and its reply", roles);
+  check(saved(B).messages.length === 4 && /^(?:\[text \d+\] )?Also add a footer$/.test(saved(B).messages[2].text) && saved(B).messages[3].role === "assistant", "the agent's chat has the message and its reply", roles);
 
   // ---- an agent whose reply fails: its report says so; messaged again, it goes on
   count = reports().length;
@@ -437,8 +437,8 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
     await page.getByRole("menu").waitFor({ state: "detached" });
     return items;
   };
-  const menu = (await until(async () => ((items) => (items[4]?.startsWith("Merge branches") ? items : null))(await taskMenu()), 15000)) ?? (await taskMenu());
-  check(menu[0] === "Priority" && menu[1] === "Status" && menu[2] === "Repeats" && (/^Mark as (un)?read/.test(menu[3] ?? "")) && menu[4]?.startsWith("Merge branches"), "the task's menu has Priority, Status, Repeats and Mark as read or unread before Merge branches", menu);
+  const menu = (await until(async () => ((items) => (items[3]?.startsWith("Merge branches") ? items : null))(await taskMenu()), 15000)) ?? (await taskMenu());
+  check(menu[0] === "Priority" && menu[1] === "Status" && /^Mark as (un)?read/.test(menu[2] ?? "") && menu[3]?.startsWith("Merge branches"), "the task's menu has Priority, Status and Mark as read or unread before Merge branches", menu);
   // Its Merge branches sends the skill to the task's chat.
   await taskRow("Plan the work").click({ button: "right" });
   await page.getByRole("menuitem").filter({ hasText: /^Merge branches/ }).click();
@@ -479,8 +479,7 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   await page.locator(".side").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   check((await page.locator(".side").count()) === 0, "the last New tab's × closes the column");
 
-  // ---- read or unread: a task with a reply finished has Mark as unread on its menu on the Kanban, after Repeats (Mark as
-  // read while it's unread)
+  // After a reply, the read action follows Status.
   await showChat("Plan the work");
   await showKanban();
   const planRow = taskRow("Plan the work");
@@ -489,7 +488,7 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   const planMenu = (await page.getByRole("menuitem").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
   await page.keyboard.press("Escape");
   await page.getByRole("menu").waitFor({ state: "detached" });
-  check(/^Mark as (un)?read U$/.test(planMenu[3] ?? "") && planMenu.filter((entry) => /^Mark as (un)?read/.test(entry)).length === 1, "a task with a reply finished: Mark as unread on its menu, after Repeats (Mark as read while it's unread)", planMenu);
+  check(/^Mark as (un)?read U$/.test(planMenu[2] ?? "") && planMenu.filter((entry) => /^Mark as (un)?read/.test(entry)).length === 1, "a task with a reply finished has one read action after Status", planMenu);
 
   // ---- archiving a task archives its branches; restoring it brings them back
   await showKanban();

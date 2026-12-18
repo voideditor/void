@@ -87,7 +87,7 @@ const firstLine = (m) => m.text.split("\n")[0];
   await page.waitForFunction(() => document.querySelector('.kanban .new-chat button[aria-label="Worktree"]')?.textContent.includes("work"));
   const first = `${background("Quick one", "Say hi")}\n${background("Slow one", LONG)}`;
   await send(first);
-  const M = (await until(() => threads().find((t) => t.messages[0]?.text === `[text 1] ${first}`), "the task")).id;
+  const M = (await until(() => threads().find((t) => t.messages[0]?.text === first), "the task")).id;
   const child = (title) => threads().find((t) => t.role === "background" && t.title === title);
   const reports = () => saved(M).messages.filter((m) => m.role === "user" && m.text.startsWith("[agent report] "));
   /** The task once `n` reports are in, the last answered, and it's done. */
@@ -105,7 +105,7 @@ const firstLine = (m) => m.text.split("\n")[0];
   await reported(2, "both reports, answered");
   const quick = child("Quick one");
   const slow = child("Slow one");
-  check(quick?.parentId === M && slow?.parentId === M && quick.worktreePath === REPO && quick.mode === "legacy", "each a chat of its own, the task's, in its worktree", { quick: quick && { parentId: quick.parentId, worktree: quick.worktreePath } });
+  check(quick?.parentId === M && slow?.parentId === M && quick.worktreePath === REPO && quick.mode === "chat", "each a chat of its own, the task's, in its worktree", { quick: quick && { parentId: quick.parentId, worktree: quick.worktreePath } });
   const listed = (await state()).threads.map((t) => t.id);
   check(!listed.includes(quick?.id) && !listed.includes(slow?.id), "never among the state's chats (no tab, no row)", listed.length);
   check(same(reports().map(firstLine), ["[agent report] Background agent Quick one finished", "[agent report] Background agent Slow one finished"]), "each reports as its turn ends, the quick one's first", reports().map(firstLine));

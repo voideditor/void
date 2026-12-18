@@ -1,18 +1,21 @@
-import { useQuery } from "@tanstack/react-query";
-import type { UIMessage } from "ai";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import type { RemoteChat, RemoteTask, Thread } from "../shared/types";
-import { api, on } from "./api";
-import { agentTabValue, MainTabs } from "./ChatTabs";
+import { savedLog } from "../shared/specState";
+import type { OutgoingMessage, RemoteChat, RemoteTask, Thread } from "../shared/types";
+import { api, errorMessage, on } from "./api";
+import { agentTabValue, MainTabs, useSpecTranscripts } from "./ChatTabs";
 import { useChatScroll } from "./chatScroll";
+import { Composer } from "./Composer";
+import { DeclinedMessage } from "./DeclinedMessage";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
-import { queryClient } from "./queries";
+import { queryClient, useDrawnWithChanges } from "./queries";
 import { EmptyState } from "./ui/EmptyState";
-import { useErrorPopup } from "./ui/ErrorPopups";
+import { showError, useErrorPopup } from "./ui/ErrorPopups";
 import { NameIn } from "./ui/NameIn";
 import { RightClickMenus } from "./RightClickMenu";
 import { SpecView } from "./SpecView";
 import { MessageList } from "./ThreadView";
+import { UserBubble } from "./UserBubble";
 import { Remote } from "./Widget";
 
 const noop = () => {};
@@ -26,15 +29,22 @@ const asThread = (task: RemoteTask, chat: RemoteChat): Thread => ({
   title: chat.title,
   createdAt: chat.messages.at(0)?.createdAt ?? task.createdAt,
   updatedAt: task.updatedAt,
-  mode: "spec",
+  mode: chat.mode ?? "chat",
   messages: chat.messages,
 });
 
-/** Someone else's task shared with the team, read only and followed while it shows: its code is on their computer. */
-export function RemoteTaskPage({ task, crumb }: { task: RemoteTask; crumb: ReactNode }) {
-  const { data: chats, error } = useQuery({ queryKey: ["remote-task", task.id], queryFn: () => api.remoteTask(task.id) });
+function useRemoteChats(task: RemoteTask, viewer: string | undefined) {
+  const { data: chats, error } = useQuery({
+    queryKey: ["remote-task", task.id, viewer],
+    queryFn: () => api.remoteTask(task.id),
+    staleTime: 0,
+    refetchInterval: ({ state }) => state.data?.some((chat) => chat.outbox?.some((row) => row.status === "pending" || row.status === "accepted")) ? 5000 : false,
+  });
   useErrorPopup(error, "Couldn’t load this session");
+  // The message subscription has one filter per chat. Rebuild it when an agent appears or disappears.
+  const chatIds = chats?.map((chat) => chat.id).join(",");
   useEffect(() => {
+    if (chatIds === undefined) return;
     void api.watchRemoteTask(task.id).catch(noop);
     const off = on("cloud:task-changed", (id) => {
       if (id === task.id) void queryClient.invalidateQueries({ queryKey: ["remote-task", id] });
@@ -43,12 +53,27 @@ export function RemoteTaskPage({ task, crumb }: { task: RemoteTask; crumb: React
       off();
       void api.watchRemoteTask(null).catch(noop);
     };
-  }, [task.id]);
+  }, [task.id, viewer, chatIds]);
+  return chats;
+}
+
+function remoteTabs(chats: RemoteChat[], shownId: string | null) {
+  const manager = chats.find((c) => c.kind === "manager") ?? chats.at(0);
+  const agents = chats.filter((c) => c.kind === "agent");
+  const shown = chats.find((c) => c.id === shownId) ?? manager;
+  return { manager, agents, shown };
+}
+
+/** The host owns the transcript. Pending requests are private and declined requests are visible to the team. */
+export function RemoteTaskPage({ task, viewer, crumb }: { task: RemoteTask; viewer: string | undefined; crumb: ReactNode }) {
+  const chats = useRemoteChats(task, viewer);
   const [shownId, setShownId] = useState<string | null>(null);
-  const manager = chats?.find((c) => c.kind === "manager") ?? chats?.at(0);
-  const agents = chats?.filter((c) => c.kind === "agent") ?? [];
-  const shown = chats?.find((c) => c.id === shownId) ?? manager;
+  const { manager, agents, shown } = remoteTabs(chats ?? [], shownId);
   const kept = useKeptChats(shown?.id, chats ?? []);
+  const transcripts = useSpecTranscripts();
+  const spec = manager?.kind === "manager" && manager.mode === "spec";
+  const tab = spec ? "spec" : "chat";
+  const pickMain = () => setShownId(null);
   return (
     <div className="remote-task" data-title={task.title}>
       <header className="bar page-title">
@@ -57,18 +82,26 @@ export function RemoteTaskPage({ task, crumb }: { task: RemoteTask; crumb: React
       </header>
       <header className="bar main-header">
         <MainTabs
-          mode="spec"
-          view={shown && shown !== manager ? agentTabValue(shown.id) : "spec"}
-          onChange={() => setShownId(null)}
+          manager
+          mode={tab}
+          view={shown && shown !== manager ? agentTabValue(shown.id) : tab}
+          onChange={pickMain}
+          menu={spec ? transcripts.menu(manager.id, pickMain) : undefined}
           agents={agents.map((chat, i) => ({ key: chat.id, label: `Agent ${i + 1}`, onPick: () => setShownId(chat.id) }))}
         />
       </header>
       <div className="thread">
-        <ChatPlace chats={kept} id={shown?.id} focus={false} />
+        <ChatPlace chats={kept} id={shown?.id} focus={!!task.canMessage} />
         <KeptChats {...kept}>
           {(id) => {
             const chat = chats?.find((c) => c.id === id);
-            return chat && <SharedChat task={task} chat={chat} manager={chat === manager} />;
+            const showSpec = spec && chat === manager && !transcripts.shown.get(id);
+            return chat && (
+              <>
+                <SharedChat key={showSpec ? "spec" : "chat"} task={task} chat={chat} spec={showSpec} viewer={viewer} />
+                {task.canMessage && viewer && <RemoteComposer viewer={viewer} task={task} chat={chat} />}
+              </>
+            );
           }}
         </KeptChats>
         {chats?.length === 0 && <EmptyState>Nothing shared yet</EmptyState>}
@@ -77,8 +110,8 @@ export function RemoteTaskPage({ task, crumb }: { task: RemoteTask; crumb: React
   );
 }
 
-function SharedChat({ task, chat, manager }: { task: RemoteTask; chat: RemoteChat; manager: boolean }) {
-  const messages = useMemo((): UIMessage[] => chat.messages.map((m) => ({ id: m.id, role: m.role, parts: m.parts ?? [{ type: "text", text: m.text }] })), [chat]);
+function SharedChat({ task, chat, spec, viewer }: { task: RemoteTask; chat: RemoteChat; spec: boolean; viewer: string | undefined }) {
+  const messages = useMemo(() => savedLog(chat.messages), [chat.messages]);
   const { scrollRef, contentRef } = useChatScroll(true);
   return (
     <div className="messages" ref={scrollRef}>
@@ -86,14 +119,142 @@ function SharedChat({ task, chat, manager }: { task: RemoteTask; chat: RemoteCha
         {/* What's in it came from them: its visuals aren't drawn here (Widget.tsx). */}
         <Remote.Provider value>
           <div className="messages-inner" ref={contentRef}>
-            {manager ? (
+            {spec ? (
               <SpecView thread={asThread(task, chat)} messages={messages} replying={task.status === "working"} requests={[]} onAnswer={noop} onSend={nothing} readOnly />
             ) : (
-              <MessageList messages={messages} />
+              <MessageList messages={messages} spec={chat.kind === "manager" && chat.mode === "spec"} />
             )}
+            {viewer && <Outbox task={task} chat={chat} viewer={viewer} />}
           </div>
         </Remote.Provider>
       </RightClickMenus>
+    </div>
+  );
+}
+
+type RemoteProps = { task: RemoteTask; chat: RemoteChat; viewer: string };
+const statusText = { pending: "Pending", accepted: "Accepted", delivered: "Delivered" };
+type Draft = { text: string; saving?: boolean; retry?: { id: string; text: string }; error?: string };
+const emptyDraft: Draft = { text: "" };
+const draftKey = (viewer: string, chat: string) => ["remote-draft", viewer, chat];
+const prepend = (text: string, draft: string) => draft ? `${text}\n${draft}` : text;
+
+/** Realtime can remove the row before the RPC resolves. Keep its words for an idempotent retry if the response is lost. */
+type Revocation = { entry: OutgoingMessage; busy: boolean };
+
+function Outbox({ task, chat, viewer }: RemoteProps) {
+  const key = ["remote-revoking", viewer, chat.id];
+  const { data: attempts = [] } = useQuery<Revocation[]>({ queryKey: key, queryFn: skipToken });
+  const entries = chat.outbox ?? [];
+  const missing = attempts.filter(({ entry }) => !entries.some((m) => m.id === entry.id) && !chat.messages.some((m) => m.id === entry.id));
+  const revoke = async (entry: OutgoingMessage, button: HTMLButtonElement) => {
+    if (queryClient.getQueryData<Revocation[]>(key)?.some((a) => a.entry.id === entry.id && a.busy)) return;
+    const composer = button.closest(".kept-chat")?.querySelector<HTMLTextAreaElement>(".thread-composer textarea");
+    const queryKey = ["remote-task", task.id, viewer];
+    const mark = (busy: boolean | null) => queryClient.setQueryData<Revocation[]>(key, (current = []) => {
+      const rest = current.filter((a) => a.entry.id !== entry.id);
+      return busy === null ? rest : [...rest, { entry, busy }];
+    });
+    mark(true);
+    try {
+      await api.revokeTeammateMessage(entry.id);
+    } catch (err) {
+      mark(false);
+      showError("Couldn’t revoke the message", err);
+      void queryClient.invalidateQueries({ queryKey });
+      return;
+    }
+    // Read the latest draft only after confirmation. A different tab or account may now be in front.
+    queryClient.setQueryData<Draft>(draftKey(viewer, chat.id), (current = emptyDraft) => {
+      // A lost send response may have left a retry ID for the now-revoked request.
+      const { retry, error, ...draft } = current;
+      const kept = retry?.text === entry.text ? draft : current;
+      return { ...kept, text: prepend(entry.text, current.text) };
+    });
+    queryClient.setQueryData<RemoteChat[]>(queryKey, (chats) => chats?.map((c) =>
+      c.id === chat.id ? { ...c, outbox: c.outbox?.filter((m) => m.id !== entry.id) ?? [] } : c,
+    ));
+    mark(null);
+    void queryClient.invalidateQueries({ queryKey });
+    if (composer?.isConnected && (document.activeElement === button || document.activeElement === document.body)) composer.focus();
+  };
+  return [...entries, ...missing.map((a) => a.entry)].map((entry) => {
+    const attempt = attempts.find((a) => a.entry.id === entry.id);
+    const pending = entry.status === "pending";
+    const canRevoke = pending && !!task.canMessage;
+    return (
+      <div key={entry.id} className="outgoing-request" data-status={entry.status}>
+        {entry.status === "declined" ? <DeclinedMessage text={entry.text} senderName={entry.senderName} /> : (
+          <UserBubble
+            id={entry.id}
+            row={pending ? "message-row pending-request" : "message-row"}
+            hideCopy={canRevoke}
+            title={null}
+            text={entry.text}
+            sender={entry.senderName}
+            before={
+              <div className="message-edit-buttons outgoing-actions">
+                <span className="field-about" role="status">{statusText[entry.status]}</span>
+                {canRevoke && (
+                  <button type="button" className="button small" disabled={attempt?.busy} onClick={(e) => void revoke(entry, e.currentTarget)}>
+                    {attempt && !attempt.busy ? "Retry" : "Revoke"}
+                  </button>
+                )}
+              </div>
+            }
+          />
+        )}
+      </div>
+    );
+  });
+}
+
+/** Keep drafts and retry IDs across tab or page changes, scoped to this sender and chat, in this window only. */
+function RemoteComposer({ task, chat, viewer }: RemoteProps) {
+  const key = draftKey(viewer, chat.id);
+  useDrawnWithChanges(key);
+  const { data: draft = emptyDraft } = useQuery<Draft>({ queryKey: key, queryFn: skipToken });
+  const update = (edit: (current: Draft) => Draft) => void queryClient.setQueryData<Draft>(key, (current = draft) => edit(current));
+  const submit = async (text: string) => {
+    if (text.length > 16_000) {
+      update((current) => ({ ...current, error: "Messages can be up to 16,000 characters." }));
+      return;
+    }
+    const requestId = draft.retry?.text === text ? draft.retry.id : crypto.randomUUID();
+    update(() => ({ text: "", saving: true }));
+    try {
+      const id = await api.sendTeammateMessage(chat.id, text, requestId);
+      const queryKey = ["remote-task", task.id, viewer];
+      const queued: OutgoingMessage = { id, text, status: "pending" };
+      queryClient.setQueryData<RemoteChat[]>(queryKey, (chats) => chats?.map((c) => {
+        if (c.id !== chat.id || c.messages.some((m) => m.id === id) || c.outbox?.some((m) => m.id === id)) return c;
+        return { ...c, outbox: [...(c.outbox ?? []), queued] };
+      }));
+      update((current) => ({ text: current.text }));
+      void queryClient.invalidateQueries({ queryKey });
+    } catch (err) {
+      update((current) => ({ text: prepend(draft.text, current.text), error: errorMessage(err), retry: { id: requestId, text } }));
+    }
+  };
+  return (
+    <div className="thread-composer">
+      <Composer
+        draftId={chat.id}
+        placeholder={`Message ${task.creatorName}’s agent…`}
+        text={draft.text}
+        onTextChange={(text) => update((current) => ({ ...current, text }))}
+        onSubmit={submit}
+        busy={false}
+        saving={!!draft.saving}
+        error={draft.error ?? null}
+        onClearError={() => draft.error && update(({ error: _, ...current }) => current)}
+        onAttach={null}
+        onRemoveFile={noop}
+        onError={noop}
+        trailing={null}
+      >
+        <span className="field-about" role="status">{draft.saving ? "Sending…" : "The team can see accepted and declined messages."}</span>
+      </Composer>
     </div>
   );
 }

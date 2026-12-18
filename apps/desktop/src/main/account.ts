@@ -4,8 +4,8 @@ import { readdir } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { MemoryRow, TaskRow } from "./cloudRows";
-import { NO_PROJECT, type BotColor, type CodeKind, type SetupState, type Team } from "../shared/types";
+import type { Database, Device } from "./cloudRows";
+import { NO_PROJECT, type CodeKind, type SetupState, type TeammateMessages } from "../shared/types";
 import { identify, installId, onPrivacyChange, privacyMode, track, usageAsked } from "./analytics";
 import { gitHubHandlers, signOutOurCli } from "./github";
 import { appWindow, type Handlers } from "./ipc";
@@ -22,47 +22,6 @@ const backPage = (done: string) =>
 
 export type { MemoryRow, TaskRow } from "./cloudRows";
 
-type Columns<Row> = { Row: Row; Insert: Partial<Row>; Update: Partial<Row>; Relationships: [] };
-/** A table whose rows point at another's: its foreign key `Key`, from `From` to `Table`'s `To` (so a select can embed it). */
-type Pointing<Row, Key extends string, From extends string[], Table extends string, To extends string[]> = Omit<Columns<Row>, "Relationships"> & { Relationships: [{ foreignKeyName: Key; columns: From; isOneToOne: false; referencedRelation: Table; referencedColumns: To }] };
-type Rpc<Args, Returns> = { Args: Args; Returns: Returns };
-type Nothing = Record<string, never>;
-type Member = { user_id: string; display_name: string | null; github_login: string | null; role: Team["role"] };
-type Device = ReturnType<typeof device>;
-/** The tables and functions the app uses (supabase/migrations), as far as it uses them. */
-type Database = {
-  public: {
-    Tables: {
-      profiles: Columns<{ id: string; display_name: string | null; analytics_enabled: boolean }>;
-      memories: Columns<MemoryRow>;
-      memory_preferences: Columns<{ project_id: string; org_id: string; user_id: string }>;
-      devices: Columns<{ id: string; install_id: string }>;
-      // removed_at: taken off its team's list (none before supabase/migrations' team_projects).
-      projects: Columns<{ id: string; org_id: string; repo: string; name: string; removed_at?: string | null }>;
-      tasks: Pointing<TaskRow, "tasks_project", ["project_id", "org_id"], "projects", ["id", "org_id"]>;
-      task_chats: Pointing<{ id: string; task_id: string; kind: "manager" | "agent"; ordinal: number; title: string; branch: string | null }, "task_chats_task_id_fkey", ["task_id"], "tasks", ["id"]>;
-      messages: Pointing<{ id: string; chat_id: string; seq: number; role: string; parts: unknown; done: boolean; created_at: string }, "messages_chat_id_fkey", ["chat_id"], "task_chats", ["id"]>;
-      pr_bots: Columns<{ id: string; project_id: string; org_id: string; name: string; color: BotColor; system_prompt: string; enabled: boolean; created_at: string }>;
-    };
-    Views: Nothing;
-    Functions: {
-      my_orgs: Rpc<Nothing, Team[]>;
-      org_members_of: Rpc<{ org: string }, Member[]>;
-      create_team: Rpc<{ name: string }, string>;
-      invite_link: Rpc<{ org: string }, string>;
-      reset_invite: Rpc<{ org: string }, string>;
-      remove_member: Rpc<{ org: string; person: string }, undefined>;
-      leave_org: Rpc<{ org: string }, undefined>;
-      delete_org: Rpc<{ org: string }, undefined>;
-      rename_org: Rpc<{ org: string; name: string }, undefined>;
-      link_github: Rpc<Nothing, string | null>;
-      device_seen: Rpc<Device, undefined>;
-      set_task_ranks: Rpc<{ ranks: { id: string; rank: string }[] }, undefined>;
-    };
-    Enums: Nothing;
-    CompositeTypes: Nothing;
-  };
-};
 export type Cloud = SupabaseClient<Database>;
 type Account = { id: string; email: string | null };
 /** Supabase's, or for the checks (--mock-ai) a stand-in that keeps the account in a file. */
@@ -72,7 +31,8 @@ const SAID: Partial<Record<string, string>> = {
   invalid_credentials: "Wrong email or password.",
   user_already_exists: "There’s already an account with that email. Log in instead.",
   otp_expired: "That code is wrong or has expired.",
-  over_email_send_rate_limit: "Too many emails: wait a minute, then try again.",
+  over_email_send_rate_limit: "Email limit reached. Wait at least a minute before trying again. If the hourly limit is full, try later.",
+  over_request_rate_limit: "Too many sign-in requests. Wait a few minutes and try again.",
   email_address_invalid: "That isn’t an email address.",
   identity_already_exists: "That GitHub account is connected to another Void account.",
   single_identity_not_deletable: "It’s how you sign in to Void, so it can’t be disconnected.",
@@ -81,8 +41,11 @@ const SAID: Partial<Record<string, string>> = {
 const said = (code: string | undefined, message = "") => Object.assign(new Error((code && SAID[code]) || message), { code, supabase: message });
 
 /** A Supabase answer's data; its error thrown, in words a person knows if it's one of SAID's. */
-export function ok<T>(response: { data: T; error: null } | { error: { message: string; code?: string | undefined } }): T {
-  if (response.error) throw said(response.error.code, response.error.message);
+export function ok<T>(response: { data: T; error: null } | { error: { message: string; code?: string | undefined; details?: string | null }; status?: number }): T {
+  if (response.error) {
+    const { code, message, details } = response.error;
+    throw Object.assign(said(code, message), { status: response.status, details });
+  }
   return response.data;
 }
 
@@ -215,6 +178,13 @@ function supabase(dir: string, encryptor: Encryptor) {
       const u = await user();
       if (u) ok(await client.from("profiles").update({ analytics_enabled: enabled }).eq("id", u.id));
     },
+    teammateMessages: async (value?: TeammateMessages): Promise<TeammateMessages> => {
+      const u = await user();
+      if (!u) throw new Error("Sign in to change how teammates send messages.");
+      const profiles = client.from("profiles");
+      const row = value ? profiles.update({ teammate_messages: value }).eq("id", u.id).select("teammate_messages") : profiles.select("teammate_messages").eq("id", u.id);
+      return ok(await row.single()).teammate_messages === "immediate" ? "immediate" : "ask";
+    },
     /** Its login copied to the profile, where PR reviewers find whose pull requests are whose. */
     linkGitHub: async () => ((await user()) ? ok(await client.rpc("link_github")) : null),
     deviceSeen: async () => {
@@ -234,7 +204,7 @@ function supabase(dir: string, encryptor: Encryptor) {
 function standIn(dir: string, setUpBefore: boolean): Backend {
   interface Fake {
     user: Account | null;
-    profile: { analytics_enabled?: boolean };
+    profile: { analytics_enabled?: boolean; teammate_messages?: TeammateMessages };
     devices: Device[];
     pending?: { email: string; kind: CodeKind };
     known?: string[];
@@ -297,6 +267,10 @@ function standIn(dir: string, setUpBefore: boolean): Backend {
     unlinkGitHub: (keepNewest) => (keepNewest ? Promise.resolve() : edit(({ github: _gone, ...f }) => f)),
     signOut: () => edit((f) => ({ ...f, user: null })),
     analytics: (enabled) => edit((f) => ({ ...f, profile: { ...f.profile, analytics_enabled: enabled } })),
+    teammateMessages: async (value) => {
+      if (value) await edit((f) => ({ ...f, profile: { ...f.profile, teammate_messages: value } }));
+      return (await fake.read()).profile.teammate_messages ?? "ask";
+    },
     linkGitHub: async () => (await fake.read()).github ?? null,
     deviceSeen: () => edit((f) => ({ ...f, devices: [...f.devices.filter((d) => d.install !== installId()), device()] })),
     client: null,
@@ -307,6 +281,8 @@ function standIn(dir: string, setUpBefore: boolean): Backend {
 export const currentAccount = (): Promise<Account | null> => backend.current().catch(() => null);
 
 export const cloudClient = (): Cloud | null => backend.client;
+export const registerDevice = (): Promise<void> => backend.deviceSeen();
+export const teammateMessages = (value?: TeammateMessages): Promise<TeammateMessages> => backend.teammateMessages(value);
 
 export const onAccountChange = (listener: () => void): void => void (accountChanged = listener);
 

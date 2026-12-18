@@ -7,7 +7,7 @@ import { api } from "./api";
 import { useChatScroll } from "./chatScroll";
 import { CommandTerminal } from "./CommandTerminal";
 import { useShown } from "./kept";
-import { elapsed, Stopwatch } from "./SpecView";
+import { elapsed, Stopwatch } from "./Stopwatch";
 import { ChatPane, MessageList } from "./ThreadView";
 
 type OpenFile = (file: string, line: number | null) => void;

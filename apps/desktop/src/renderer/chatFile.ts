@@ -1,7 +1,8 @@
 import { isToolUIPart } from "ai";
+import { toldText } from "../shared/specState";
 import type { AgentKind, AgentThread, Attachment, Message } from "../shared/types";
 import { textDataUrl } from "./attachments";
-import { describeCall, failedCall } from "./ToolCall";
+import { describeCall, failedCall, showsToolCall } from "./ToolCall";
 
 const AGENTS: Record<AgentKind, string> = { claude: "Claude Code", codex: "Codex", opencode: "OpenCode", cursor: "Cursor", copilot: "Copilot" };
 
@@ -23,22 +24,26 @@ export function chatFile(thread: AgentThread, messages: Message[]): Attachment {
       blocks.push(m.summary ? "## Summary of the chat before this" : "## User", m.text.trim());
       continue;
     }
-    blocks.push(`## ${agent}`);
+    const reply: string[] = [];
     let calls: string[] = [];
     const end = () => {
-      if (calls.length > 0) blocks.push(calls.join("\n"));
+      if (calls.length > 0) reply.push(calls.join("\n"));
       calls = [];
     };
+    const say = (text: string | null) => {
+      if (!text?.trim()) return;
+      end();
+      reply.push(text.trim());
+    };
     for (const part of m.parts ?? [{ type: "text", text: m.text }]) {
-      if (isToolUIPart(part)) {
+      if (isToolUIPart(part) && showsToolCall(part)) {
         const line = describeCall(part, true)[1].replaceAll(`${thread.worktreePath}/`, "").replace(/\s+/g, " ").trim();
         calls.push(`- ${line.length > 300 ? `${line.slice(0, 300)}…` : line}${ending(part)}`);
-      } else if (part.type === "text" && part.text.trim()) {
-        end();
-        blocks.push(part.text.trim());
-      }
+      } else if (part.type === "text") say(part.text);
+      else if (isToolUIPart(part)) say(toldText(part));
     }
     end();
+    if (reply.length > 0) blocks.push(`## ${agent}`, ...reply);
   }
   const filename = `${thread.title.replace(/[\\/:*?"<>|]+/g, "-").trim().slice(0, 80) || "Chat"}.md`;
   return { type: "file", mediaType: "text/markdown", filename, url: textDataUrl(`${blocks.join("\n\n")}\n`, "text/markdown"), from: `${agent} chat` };

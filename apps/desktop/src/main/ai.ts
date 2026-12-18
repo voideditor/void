@@ -5,7 +5,7 @@ import { savedPart } from "../shared/compacting";
 import { PROVIDER_WANTED } from "../shared/settingsWords";
 import { forAgent, userCall, weave } from "../shared/spec";
 import { logOf, open, savedLog, specOf } from "../shared/specState";
-import type { AiSettings, ChatMode, ChatRole, ConnectMethod, Effort, Message, ModelOption, Thread } from "../shared/types";
+import type { AiSettings, ChatMode, ConnectMethod, Effort, Message, ModelOption, Thread } from "../shared/types";
 import { settingsOf } from "../shared/chatSettings";
 import { BOT_NAMING, modelChoices, NAMING, systemPrompt, type ToolContext } from "./agent";
 import { apiChunks, historyOf, howItEnded, nativeTools, NO_NATIVE, steerIn, type Produced } from "./agent/loop";
@@ -33,7 +33,7 @@ import { fakeEncryptor, safeStorageEncryptor, Secrets } from "./secrets";
 import { shellEnv } from "./shellEnv";
 import { providerSignIn } from "./providerSignIn";
 import { takeSteers } from "./steering";
-import { autoApprovedIn, defaultsOf, keepBefore, keepSettingsIn, save, saved, type SavedSettings } from "./chatSettings";
+import { autoApprovedIn, defaultsOf, keepBefore, keepSettingsIn, save, saved } from "./chatSettings";
 import type { Store } from "./store";
 
 // For automated checks: keys skip the system keychain (whose first use can prompt), and replies come from a mock model.
@@ -94,11 +94,11 @@ export function replyTo(threadId: string): void {
  * steered into the reply going, between its steps; else, if it's for the agent, a reply of its own.
  */
 export async function specSent(threadId: string, message: Message): Promise<void> {
-  const call = userCall(message.text);
+  const call = (await app().store.need(threadId)).mode === "spec" ? userCall(message.text) : null;
   const reply = going(threadId);
   if (reply) {
-    if (reply.steering) void steerIn(reply.steering, [message]);
-  } else if (forAgent(call) || call.name === "message") replyTo(threadId);
+    if (reply.steering) void steerIn(reply.steering, [message], call !== null);
+  } else if (!call || forAgent(call) || call.name === "message") replyTo(threadId);
   // A revoke taken back: a reply, if what it brings back has work left (asked for before the page has the state it's in, so
   // the page shows it started as it shows the item back).
   else if (call.name === "unrevoke" && (await workLeftOn(threadId, call.id))) replyTo(threadId);
@@ -120,7 +120,7 @@ async function settle(threadId: string, reply: Going): Promise<void> {
   const thread = await app().store.thread(threadId).catch(() => null);
   const messages = ends || !thread ? [] : thread.messages;
   const after = messages.slice(messages.map((m) => m.role).lastIndexOf("assistant") + 1);
-  const asked = reply.more === true || after.some((m) => m.role === "user" && forAgent(userCall(m.text)));
+  const asked = reply.more === true || after.some((m) => m.role === "user" && (thread?.mode === "spec" ? forAgent(userCall(m.text)) : m.app && userCall(m.text).name === "report"));
   const again = !!thread && !thread.archivedAt && (steered || (!reply.stopped && asked));
   // Only now is it over: what was sent as it replied asked for at once, so its chat never reads as idle between the two (a
   // board's row of its task would flash Ready and back).
@@ -133,26 +133,16 @@ export async function sendSteers(threadId: string): Promise<void> {
   if (!replies.has(threadId) && (await takeSteers(threadId)).length > 0) replyTo(threadId);
 }
 
-const modeOf = (mode: unknown): ChatMode => (mode === "spec" ? "spec" : "legacy");
-/** What a chat with no mode of its own (from before chats had theirs) goes by. */
-export const defaultChatMode = async (): Promise<ChatMode> => modeOf((await saved().catch(() => null))?.mode);
-const ROLES: readonly string[] = ["manager", "agent"] satisfies ChatRole[];
-/**
- * Whether new chats start in Spec mode, by who they are (Settings › Toggles), as saved: else Main agents do (or as
- * the one mode new chats all started in was saved, before each had its own), agents don't. A Reviewer default saved while
- * tasks had reviewer agents is left in the file, unread.
- */
-const startInSpecOf = ({ mode, startInSpec }: SavedSettings): Record<ChatRole, boolean> => ({ manager: startInSpec?.manager ?? (mode ? mode === "spec" : true), agent: startInSpec?.agent ?? false });
-/** Whether a new chat of `role` starts in Spec mode. */
-export const startsInSpec = async (role: ChatRole): Promise<boolean> => startInSpecOf(await saved().catch(() => ({})))[role];
+const modeOf = (mode: unknown): ChatMode => (mode === "spec" ? "spec" : "chat");
+/** Read once when a new task is made. A saved task never follows subsequent changes. */
+export const defaultChatMode = async (): Promise<ChatMode> => modeOf((await saved()).mode);
 
-/** The AI settings: each kind of chat's latest (main/chatSettings.ts), the first model's where none's picked. */
 export async function aiSettings(): Promise<AiSettings> {
   const [{ providers, models }, kept] = await Promise.all([app().providers.list(), saved()]);
   const first = { model: models.at(0)?.id ?? null, autoApprove: false };
   const latest = defaultsOf(kept, models, first);
   const own = { side: defaultsOf(kept.side ?? {}, models, latest), before: defaultsOf(kept.before ?? kept, models, first) };
-  return { providers, models, ...latest, ...own, mode: modeOf(kept.mode), startInSpec: startInSpecOf(kept) };
+  return { providers, models, ...latest, ...own, mode: modeOf(kept.mode) };
 }
 const settings = aiSettings;
 
@@ -160,7 +150,7 @@ const settings = aiSettings;
 async function modelFor(thread: Thread) {
   const ai = await settings();
   const { option, effort, fast } = settingsOf(thread, ai);
-  return { option, effort: effort ?? null, fast, mode: ai.mode, models: ai.models, efforts: ai.efforts };
+  return { option, effort: effort ?? null, fast, models: ai.models, efforts: ai.efforts };
 }
 
 const languageModel = (option: ModelOption, effort: Effort | null, fast: boolean) => app().providers.languageModel(option, effort, fast, mockAi ? mockModel : undefined);
@@ -241,10 +231,9 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
       if (!(await settings()).models.find((m) => m.id === model)?.fast) throw new Error("This model has no fast mode.");
       return andSettings(save((current) => ({ fast: { ...current.fast, [model]: on } })));
     },
-    setChatMode: (mode) => andSettings(save(() => ({ mode }))),
-    setStartInSpec: (role, on) => {
-      if (!ROLES.includes(role)) throw new Error("Unknown kind of chat.");
-      return andSettings(save((current) => ({ startInSpec: { ...current.startInSpec, [role]: on } })));
+    setChatMode: (mode) => {
+      if (!["spec", "chat"].includes(mode)) throw new Error("Unknown task mode.");
+      return andSettings(save(() => ({ mode })));
     },
     // What new tasks start with: a chat's own is its own (setChatSettings).
     setAutoApprove: (on) => andSettings(save(() => ({ autoApprove: on }))),
@@ -259,7 +248,7 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     stopReply: interrupt,
     compactChat,
     ownSystemPrompt: async () =>
-      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", spec: true, lead: null, branch: false, background: null, parent: null, instructions: null, review: null, team: await teamPrompt("<owner/repository>") }),
+      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", spec: (await defaultChatMode()) === "spec", lead: null, branch: false, background: null, parent: null, instructions: null, review: null, team: await teamPrompt("<owner/repository>") }),
   } satisfies Partial<Handlers>;
 }
 
@@ -341,7 +330,7 @@ type Turn = { thread: Thread; option: ModelOption; ctx: ToolContext; entry: Goin
 
 async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   const { store, envVars, onChange, providers } = app();
-  const { option, effort, fast, mode, ...listed } = await modelFor(thread);
+  const { option, effort, fast, ...listed } = await modelFor(thread);
   if (!option) throw new Error(PROVIDER_WANTED.toReply);
   const via = await providers.agentFor(option);
   const { id, projectId } = thread;
@@ -362,9 +351,10 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     native: via ? NO_NATIVE : await nativeTools(option, mockAi),
     plugins: {},
     notify,
-    ...(await promptContext(store, thread, { mode: thread.mode ?? mode, model: option.id })),
+    ...(await promptContext(store, thread, { model: option.id })),
     // The chat as saved, with the reply going where it took in the messages added as it ran.
     specItems: async () => {
+      if (thread.mode !== "spec") return [];
       const kept = await store.thread(id);
       return kept ? specOf(logOf(kept, going(id)?.message ?? null), true) : [];
     },
@@ -404,11 +394,11 @@ async function compactChat(id: string): Promise<Message> {
   if (replies.has(id)) throw new Error("Wait for the reply to end, then compact.");
   const thread = await app().store.thread(id);
   if (!thread) throw new Error("Chat not found.");
-  const { option, effort, fast, mode } = await modelFor(thread);
+  const { option, effort, fast } = await modelFor(thread);
   if (!option) throw new Error(PROVIDER_WANTED.toCompact);
   const via = await app().providers.agentFor(option);
   if (via) throw new Error(`${via.agent.name} keeps its own conversation's context, so there's nothing to compact here.`);
-  const system = systemPrompt(await promptContext(app().store, thread, { mode: thread.mode ?? mode, model: option.id }));
+  const system = systemPrompt(await promptContext(app().store, thread, { model: option.id }));
   const data = await compactNow({ model: await languageModel(option, effort, fast), system, history: historyOf(thread), window: await app().providers.windowOf(option) });
   const message: Message = { id: randomUUID(), role: "assistant", text: "", parts: [{ type: "data-compaction", id: randomUUID(), data }], createdAt: Date.now() };
   if (!(await update(id, (t) => void t.messages.push(message)))) throw new Error("Chat not found.");

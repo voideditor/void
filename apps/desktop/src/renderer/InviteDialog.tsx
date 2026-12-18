@@ -2,12 +2,12 @@ import { Dialog } from "radix-ui";
 import { useRef } from "react";
 import type { CloudState } from "../shared/types";
 import { ShareSettings } from "./settings/ShareSettings";
+import { useBilling } from "./settings/TeamBilling";
 import { reachLink } from "./settingsLinks";
 import { DialogClose } from "./ui/DialogClose";
 
 /**
- * Invite people… (the team switcher's): the team's settings in a dialog, as Settings › Team has them (its name, and Edit for
- * its owners; its invite link to copy, and Reset link; its members, and Leave), but Add a member (this is that); at the
+ * Invite people… (the team switcher's): the team’s name, invite link and members, plus billing for paid owners. At the
  * buttons' left, Create a new team, which shows it in Settings › Team. Escape, Done or a click outside closes it (Escape in
  * its name being typed puts the name back first); Done has the focus as it opens (Enter closes it), the link's field none
  * till it's clicked.
@@ -15,7 +15,10 @@ import { DialogClose } from "./ui/DialogClose";
 export function InviteDialog({ cloud, onClose, onNewTeam }: { cloud: CloudState; onClose: () => void; onNewTeam: () => void }) {
   const team = cloud.teams.find((t) => t.id === cloud.currentTeam);
   const done = useRef<HTMLButtonElement>(null);
+  const billing = useBilling(cloud);
   if (!team) return null;
+  const status = billing.data?.find((t) => t.id === team.id)?.status;
+  const paid = team.role === "owner" && (status === "active" || status === "attention" || status === "manual");
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
@@ -28,9 +31,11 @@ export function InviteDialog({ cloud, onClose, onNewTeam }: { cloud: CloudState;
           }}
         >
           <Dialog.Title className="alert-title">Invite people to {team.name}</Dialog.Title>
-          <Dialog.Description className="alert-description">Anyone with the invite link can join.</Dialog.Description>
+          <Dialog.Description className="alert-description">
+            Share this link to invite people.{paid && " If joining would increase the bill, the billing owner must approve the request."}
+          </Dialog.Description>
           <div className="alert-body invite-team">
-            <ShareSettings cloud={cloud} />
+            <ShareSettings cloud={cloud} billing={billing} showBilling={paid} />
           </div>
           <div className="alert-buttons">
             <button type="button" className="link alert-aside" onClick={onNewTeam} onPointerEnter={reachLink} onFocus={reachLink}>

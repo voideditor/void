@@ -24,6 +24,7 @@ export interface Run {
   head_sha: string;
   installation_id: number | null;
   status: RunStatus;
+  review_verdict: "pass" | "fail" | null;
   summary: string | null;
   comment: string | null;
   comment_url: string | null;
@@ -57,4 +58,5 @@ export interface BotMatch {
    * verified GitHub account. The bot runs only if each of them can read the repository.
    */
   readers: (string | null)[];
+  reader_ids: (number | null)[];
 }

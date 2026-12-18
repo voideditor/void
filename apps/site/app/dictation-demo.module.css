@@ -1,0 +1,71 @@
+.draft {
+  margin-top: auto;
+  text-wrap: wrap;
+}
+
+.draft svg {
+  flex: none;
+}
+
+/* Reserve the completed draft’s height so the controls stay still as words appear. */
+.text {
+  position: relative;
+  flex: 1;
+}
+
+.text span:not([data-shown], .placeholder) {
+  visibility: hidden;
+}
+
+.text [data-pending],
+.placeholder,
+.draft > svg:not(:last-child),
+[data-phase="idle"] .draft {
+  color: var(--pane-muted);
+}
+
+.placeholder {
+  position: absolute;
+  inset: 0;
+}
+
+/* The same five strokes as the voice button in the desktop composer. */
+.meter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  width: 18px;
+  height: 20px;
+}
+
+.meter i {
+  width: 2px;
+  height: 15px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.meter i:first-child,
+.meter i:last-child {
+  height: 8px;
+  animation-delay: -140ms;
+}
+
+.meter i:nth-child(3) {
+  height: 20px;
+  animation-delay: -320ms;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .meter i {
+    animation: speak 580ms ease-in-out infinite alternate;
+  }
+}
+
+@keyframes speak {
+  0% { transform: scaleY(0.42); }
+  35% { transform: scaleY(1); }
+  60% { transform: scaleY(0.64); }
+  100% { transform: scaleY(0.88); }
+}

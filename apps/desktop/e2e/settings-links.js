@@ -4,7 +4,7 @@
 // model menu's + › Add provider, Providers' Add a provider; Invite people…'s New team, Team's New team; an error popup's
 // words that say where in Settings: a signed-out coding agent's "Settings › Providers", its Sign in (its form opened). With
 // no provider: the input box's Add provider, and a reply's popup's "in Settings", Providers' list's search. No frame on the
-// way to one flashes or jumps (lib/frames.js).
+// way to one flashes or jumps (lib/frames.js). Opening a project from Settings preserves its exact position on return.
 // Usage: node e2e/settings-links.js
 const fs = require("node:fs");
 const path = require("node:path");
@@ -141,10 +141,46 @@ async function failedReply(page, text, why) {
 /** The popup's words, and which of them are a link. */
 const said = (popup) => popup.locator(".error-popup-message").evaluate((el) => ({ message: el.textContent, links: [...el.querySelectorAll("button.link")].map((b) => b.textContent) }));
 
+/** The project list can be reached from its section or by scrolling. Back and Escape keep both the scroll and the chosen section. */
+async function projectLinks(page) {
+  const settings = page.locator(".page.settings");
+  const view = settings.locator(".settings-page");
+  const project = page.locator(".page.project-settings");
+  const position = () => view.evaluate((el) => ({
+    top: el.scrollTop,
+    section: el.querySelector('.settings-section[data-state="active"]').dataset.section,
+  }));
+  await page.locator(".sidebar-bottom .row-main", { hasText: /^Settings$/ }).click();
+  await settings.locator(".settings-nav-item", { hasText: /^Project settings$/ }).click();
+  await settings.locator('[data-section="project-settings"][data-state="active"]').waitFor();
+  for (const [name, exit] of [["shop", "Back"], ["blog", "Escape"]]) {
+    if (exit === "Escape") {
+      // A few lines up from the end, with the links still visible. Reopening the selected section would lose this offset.
+      await view.evaluate((el) => { el.scrollTop -= 57; });
+      await settings.locator('[data-section="project-settings"][data-state="inactive"]').waitFor();
+    }
+    const before = await position();
+    const link = settings.locator('[data-section="project-settings"]').getByRole("button", { name, exact: true });
+    await follow(page, "Project settings › " + name, link);
+    const title = await project.locator(".project-settings-title").textContent();
+    check(title === name && (await settings.count()) === 1, name + " has its own page over the existing Settings page", title);
+    if (exit === "Back") await project.locator(".page-back").click();
+    else await page.keyboard.press("Escape");
+    await project.waitFor({ state: "detached", timeout: 5000 });
+    await settings.waitFor({ timeout: 5000 });
+    const after = await position();
+    check(before.top > 0 && before.top === after.top && before.section === after.section,
+      exit + " returns to the exact position and selected section in Settings", { before, after });
+  }
+  await settings.locator(".page-back").click();
+  await settingsShut(page);
+}
+
 /** With a provider, and in a team: the model menu's Add provider, Invite people…'s New team, a signed-out agent's popup. */
 async function connected(world, options) {
   const { app, page, errors } = await launch(world, options);
   await page.locator(".team-switcher").waitFor({ timeout: 20000 });
+  await projectLinks(page);
   await openChat(page);
 
   // ---- a coding agent signed out: its reply's popup says where to sign in again, those words a link there
@@ -188,7 +224,7 @@ async function connected(world, options) {
   await litAt(page, "the popup's Settings › Providers", { text: "Sign in", section: "providers", chosen: "Providers" });
   const out = await newTeam.evaluate((el) => ({ lit: el.hasAttribute("data-linked"), animations: el.getAnimations().length }));
   check(wasLit === true && !out.lit && out.animations === 0, "the light moved: New team, lit as the link was followed, out at once", { wasLit, ...out });
-  check((await page.locator('.page.settings form[aria-label="Connect Claude Code"]').count()) === 1, "Claude Code's form, open, its Sign in the button lit");
+  check((await page.locator('.page.settings form[aria-label="Connect Claude Code"] .button.primary[data-linked]').count()) === 1, "Claude Code's form opens with its primary Sign in button lit");
   check((await popup.count()) === 1, "the popup stays, for Retry once signed in");
   await litFor(page, "the popup's Settings › Providers");
   await page.locator(".page-back").click();

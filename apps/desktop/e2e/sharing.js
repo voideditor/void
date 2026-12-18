@@ -78,7 +78,7 @@ for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "in
 }
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "chat" }));
 fs.writeFileSync(path.join(DATA, "team.json"), JSON.stringify({ current: ACME }));
 const at = Date.now() - 600_000;
 const said = (messageId, role, words) => ({ id: messageId, role, text: words, createdAt: at });
@@ -86,8 +86,8 @@ const ownFile = path.join(DATA, "threads", `${OWN}.json`);
 fs.writeFileSync(
   ownFile,
   JSON.stringify({
-    id: OWN, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Make a dark mode toggle", createdAt: at, updatedAt: at, readAt: at, mode: "legacy", visibility: "shared",
-    messages: [said("own-1", "user", "[text 1] Make a dark mode toggle"), said("own-2", "assistant", "On it."), said("own-3", "user", "[text 2] Make it follow the system's theme"), said("own-4", "assistant", "Done.")],
+    id: OWN, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Make a dark mode toggle", createdAt: at, updatedAt: at, readAt: at, mode: "chat", visibility: "shared",
+    messages: [said("own-1", "user", "Make a dark mode toggle"), said("own-2", "assistant", "On it."), said("own-3", "user", "Make it follow the system's theme"), said("own-4", "assistant", "Done.")],
   }),
 );
 const here = () => JSON.parse(fs.readFileSync(ownFile, "utf8")).messages;
@@ -152,7 +152,7 @@ const here = () => JSON.parse(fs.readFileSync(ownFile, "utf8")).messages;
 
   // ---- killed while a reply's coming: started again, it's taken down, and what's said next takes its place
   await open(page);
-  await type(page, `[text 3] Give the toggle ${"an icon and ".repeat(60)}a label`);
+  await type(page, `Give the toggle ${"an icon and ".repeat(60)}a label`);
   // The reply's row, after the message it's to: its place is the chat's length here.
   const coming = () => inCloud(OWN).some((m) => m.startsWith(`${here().length} `) && m.endsWith("(going)"));
   check(await within(coming), "a reply coming is in the cloud as it comes", inCloud(OWN));
@@ -161,13 +161,13 @@ const here = () => JSON.parse(fs.readFileSync(ownFile, "utf8")).messages;
   check(here().at(-1)?.role === "user", "killed, the app kept none of the reply", shown());
   ({ app, page } = await launch());
   await open(page);
-  check(await ask(page, "[text 4] Make it remember the choice"), "started again, a message sent gets its reply");
+  check(await ask(page, "Make it remember the choice"), "started again, a message sent gets its reply");
   check(await within(sent), "the chat in the cloud as it is here: the reply cut off taken down, the message sent after it in its place", { cloud: inCloud(OWN), here: shown() });
   check(shareErrors().length === 0, "no sharing errors", shareErrors());
 
   // ---- a chat the cloud won't take: said once, not on every round; sent once it will
   cloud.refusing.messages = "The cloud is full.";
-  check(await ask(page, "[text 5] Add a keyboard shortcut for it"), "a message sent while the cloud won't take the chat's messages gets its reply");
+  check(await ask(page, "Add a keyboard shortcut for it"), "a message sent while the cloud won't take the chat's messages gets its reply");
   await rounds(app, 3);
   check(same(shareErrors(), ["couldn't share a task: The cloud is full."]), "the cloud refusing it on every round, it's said once", shareErrors());
   delete cloud.refusing.messages;

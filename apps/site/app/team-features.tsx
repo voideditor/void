@@ -1,12 +1,10 @@
 import AutonomyDemo from "./autonomy-demo";
+import DictationDemo from "./dictation-demo";
 import MemoryDemo from "./memory-demo";
+import MessageIllustration from "./message-illustration";
 import ReviewDemo from "./review-demo";
 import styles from "./team-features.module.css";
 
-/**
- * Intelligent review spans the page above Autonomy controls and Shared memory.
- * On narrow screens the two cards stack in reading order.
- */
 export default function TeamFeatures() {
   return (
     <>
@@ -20,14 +18,24 @@ export default function TeamFeatures() {
       <div className="feature" id="team-features">
         <div className={styles.columns}>
           <section className={styles.column}>
-            <h2>Autonomy controls</h2>
+            <h2>Levels of autonomy</h2>
             <p className="feature-line">Pick your level of autonomy, from manual review to automatically merging every change.</p>
             <AutonomyDemo />
           </section>
           <section className={styles.column}>
-            <h2>Shared memory</h2>
-            <p className="feature-line">Sync memories and chat messages across your team.</p>
+            <h2>Memories</h2>
+            <p className="feature-line">Memories are automatically created for you and sync across your team.</p>
             <MemoryDemo />
+          </section>
+          <section className={styles.column} id="teammate-messages">
+            <h2>Message from anywhere</h2>
+            <p className="feature-line">View and message the agents that your teammates are running.</p>
+            <MessageIllustration />
+          </section>
+          <section className={styles.column} id="voice-dictation">
+            <h2>Voice dictation</h2>
+            <p className="feature-line">Dictate tasks and replies on Apple silicon Macs running macOS 26 or later.</p>
+            <DictationDemo />
           </section>
         </div>
       </div>

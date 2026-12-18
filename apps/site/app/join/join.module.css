@@ -1,4 +1,4 @@
-/* An invite's page (join/[token]/page.tsx): one narrow column in the middle of what's between the site's header and footer, in
+/* An invite's page (join/[token]/page.tsx): one column in the middle of what's between the site's header and footer, in
    the site's colors, its buttons the hero's (.button). */
 .page {
   display: grid;
@@ -6,14 +6,27 @@
   padding: 48px var(--inset);
 }
 
-.column {
+.column,
+.confirmation {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.column {
   width: min(100%, 360px);
 }
 
+.confirmation {
+  width: fit-content;
+}
+
+.confirmation .links {
+  justify-content: center;
+}
+
 .title {
+  overflow-wrap: anywhere;
   margin: 0;
   font-size: 30px;
   font-weight: 400;

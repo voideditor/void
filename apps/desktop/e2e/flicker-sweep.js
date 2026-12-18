@@ -5,8 +5,8 @@
 // project's name stays until its row takes its place; a task archived from its row's menu on the Kanban goes with
 // the menu; a chat
 // sent from the Kanban's box shows at once, whole, its reply started, nothing between; a
-// reply streaming in keeps the chat at its bottom in every frame; an answered question leaves the
-// sequence over the input box at once; the changes and a file open colored, the files' tree drawn, from their first frame, each tab
+// reply streaming in keeps the chat at its bottom in every frame; questions scroll with the chat and
+// disappear as soon as they're answered; the changes and a file open colored, the files' tree drawn, from their first frame, each tab
 // straight from the one before; a file opened replaces the last one at once.
 // Usage: node e2e/flicker-sweep.js
 const { _electron: electron } = require("playwright-core");
@@ -290,7 +290,7 @@ const RECORDER = `(() => {
   }
 
   // ---- sending from the Kanban's box, a worktree picked in it (the Kanban staying): the chat shows with its reply started, its
-  // spinner staying put
+  // Thinking line staying put
   await page.click(".kanban .composer-footer .pill[aria-label=Worktree]");
   await page.locator('[role=option]:has-text("feature")').click();
   await page.fill(".new-chat .composer textarea", "Make the first page");
@@ -298,13 +298,12 @@ const RECORDER = `(() => {
     const log = await watch(
       () => {
         const thread = document.querySelector(".thread");
-        const spinner = document.querySelector(".thread .reply-pending");
+        const activity = document.querySelector(".thread .messages:not([hidden]) .reply-pending");
         return {
           page: !!document.querySelector(".new-chat"),
           thread: !!thread,
           stop: !!document.querySelector('.thread-composer button[aria-label="Stop"]'),
-          // Its middle: it turns, so its box's edges move.
-          spinner: spinner ? Math.round(spinner.getBoundingClientRect().top + spinner.getBoundingClientRect().height / 2) : null,
+          thinking: activity ? Math.round(activity.getBoundingClientRect().top) : null,
           text: !!document.querySelector(".thread .reply .markdown"),
         };
       },
@@ -312,15 +311,15 @@ const RECORDER = `(() => {
       2500,
     );
     const shown = values(log).filter((v) => v.thread);
-    const spinners = [...new Set(shown.map((v) => v.spinner).filter((y) => y !== null))];
+    const positions = new Set(shown.map((v) => v.thinking).filter((y) => y !== null));
     // The page, then the chat, at once, as it's made: one at a time, never none (nothing drawn between them), and never
     // the page again.
     const one = (v) => [v.page, v.thread].filter(Boolean).length === 1;
     const which = values(log).map((v) => (v.page ? "page" : "chat"));
     const order = which.filter((w, i) => w !== which[i - 1]).join(" ");
     check(values(log).every(one) && order === "page chat", "a chat sent from the Kanban's box shows the chat at once, nothing between", values(log).map((v) => ({ page: v.page, thread: v.thread })));
-    check(shown.length > 0 && shown[0].stop && shown[0].spinner !== null, "a chat sent from the Kanban's box shows with its reply started", shown.slice(0, 3));
-    check(spinners.length === 1 && shown.some((v) => v.text), "its spinner stays put until the reply's text takes its place", values(log));
+    check(shown.length > 0 && shown[0].stop && shown[0].thinking !== null, "a chat sent from the Kanban's box shows with its reply started", shown.slice(0, 3));
+    check(positions.size === 1 && shown.some((v) => v.text) && shown.every((v) => v.text === (v.thinking === null)), "Thinking stays put until the reply's text takes its place", values(log));
   }
   await replied();
 
@@ -349,21 +348,38 @@ const RECORDER = `(() => {
   const questions = { questions: [{ question: "Which database should we use?", header: "Database", options: [{ label: "Postgres" }, { label: "SQLite" }] }] };
   await page.fill(".thread-composer textarea", `/tool ask_user_options ${JSON.stringify(questions)}`);
   await page.press(".thread-composer textarea", "Enter");
-  await page.locator(".asks .question-option").first().waitFor({ timeout: 15000 });
-  await page.locator('.asks .question-option:has-text("SQLite")').click();
+  const question = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child");
+  const sqlite = question.locator(".question-option", { hasText: "SQLite" });
+  await sqlite.waitFor({ timeout: 15000 });
+  await sqlite.click();
+  const scrolled = await question.evaluate(async (card) => {
+    const pane = card.closest(".messages");
+    const composer = card.closest(".thread").querySelector(".thread-composer");
+    const top = composer.getBoundingClientRect().top;
+    const bottom = pane.getBoundingClientRect().bottom;
+    const visible = card.getBoundingClientRect().bottom <= bottom;
+    pane.scrollTop = 0;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const away = card.getBoundingClientRect().top >= bottom;
+    const fixed = composer.getBoundingClientRect().top === top;
+    pane.scrollTop = pane.scrollHeight;
+    return { visible, away, fixed };
+  });
+  check(scrolled.visible && scrolled.away && scrolled.fixed, "the question scrolls out of view with the chat while the input stays put", scrolled);
+  check(await question.getByRole("button", { name: "Submit" }).isEnabled(), "the answer is still selected on return");
   {
     const log = await watch(
       () => ({
-        asked: !!document.querySelector(".asks-dock:not([hidden]) .asks"),
+        asked: !!document.querySelector(".messages:not([hidden]) .messages-inner > .asks"),
         line: [...document.querySelectorAll(".thread .tool-call .tool-call-title")].some((t) => t.textContent.includes("Which database")),
       }),
-      () => page.click('.asks button:text-is("Submit")'),
+      () => question.getByRole("button", { name: "Submit" }).click(),
       2500,
     );
     const seen = values(log);
     check(
       seen.length === 2 && seen[0].asked && !seen[1].asked && seen.every((v) => v.line),
-      "an answered question leaves the sequence over the input box at once, for good; its call's line there all along",
+      "an answered question leaves the chat at once, for good; its call's line there all along",
       seen,
     );
   }

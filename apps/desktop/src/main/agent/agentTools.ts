@@ -3,19 +3,20 @@ import { z } from "zod";
 import { chatLink } from "../../shared/chatLinks";
 import { inheritedSettings } from "../../shared/chatSettings";
 import type { Message, Thread, Worktree } from "../../shared/types";
-import { interrupt, isBusy, isGoing, replyTo, startsInSpec } from "../ai";
+import { interrupt, isBusy, isGoing, replyTo } from "../ai";
 import { track } from "../analytics";
 import { noteBackgroundChat } from "../backgroundChats";
 import { backgroundWorktree } from "../backgroundWorktrees";
 import { emit } from "../ipc";
 import { createWorktree } from "../git";
 import { serialized } from "../layout";
-import { branchName, userMessage } from "../messages";
+import { appMessage, branchName } from "../messages";
 import { origin } from "../origin";
 import { listed, runReviewers, writeInstructions } from "../reviewAsks";
 import type { Store } from "../store";
 import { childrenOf, describe, familyOf, findChild, killTree, parentOf, saysText, stoppedBy, stoppedEarly, tabNamesOf, waitFor } from "./agents";
 import { tool, type TaskLead, type ToolContext } from "./context";
+import { plainChatHistory } from "./plainChatHistory";
 import { deliver } from "./reports";
 
 /** The tools agents talk to each other with (docs/design.md, Agents): a parent's to its children, a child's to its parent. */
@@ -24,12 +25,29 @@ const AGENT = z.string().describe("Its id, its title, or its tab's name (Agent 1
 const FORK = z.boolean().optional().describe("It starts as a copy of this chat, then the prompt, so it knows all you do (else only its prompt)");
 const TITLE = z.string().describe('What it does, in a few words, e.g. "Add the settings page": its name');
 /** The spec's items handed to it, read back from the call by the page (shared/specState.ts): in progress while it works. */
-const ITEMS = z.array(z.number().int().positive()).optional().describe("The spec's items it's for, by their numbers (none, in a chat with no spec): they show in progress, as its, while it works");
+const ITEMS = z.array(z.number().int().positive()).optional().describe("The spec's items this hands it, by their numbers. They show in progress while it works.");
 
-/** Its first messages: its prompt; forked, a copy of its parent's chat first (its tool calls too), so it knows all its parent does. */
+/** Message ids are unique across shared chats. A fork copies the conversation, never its parent's undo history or checkpoints. */
+function forkMessages(messages: Message[]): Message[] {
+  const ids = new Map<string, string>();
+  const idOf = (id: string) => {
+    const copy = ids.get(id) ?? randomUUID();
+    ids.set(id, copy);
+    return copy;
+  };
+  return messages.map(({ edit: _, checkpoint: _checkpoint, ...original }) => {
+    const message = structuredClone(original);
+    message.id = idOf(message.id);
+    for (const part of message.parts ?? []) if (part.type === "steering-message") part.id = idOf(part.id);
+    return message;
+  });
+}
+
+/** Agents work in Chat. A fork keeps its parent's history, including tool calls, without numbering the agent's messages. */
 function firstMessages(parent: Thread, prompt: string, fork: boolean | undefined, now: number): Message[] {
-  const copied = fork ? structuredClone(parent.messages) : [];
-  return [...copied, userMessage(prompt, [], now, copied)];
+  const copied = fork ? forkMessages(parent.messages) : [];
+  const history = parent.mode === "spec" ? plainChatHistory(copied) : copied;
+  return [...history, appMessage(prompt, [], now, { mode: "chat", messages: history })];
 }
 
 /** A child's title: its first line, cut short; refused if another of the parent's has it, so each can be named. */
@@ -73,7 +91,7 @@ export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
         prompt: z.string().describe("Everything it needs to do it, a preview to start if there's something to see (start_preview); it can't see this chat unless you fork it"),
         fork: FORK,
         model: z.string().optional().describe(`Its model, if not this chat's (${lead.model}): one of ${ctx.chatModels.map((m) => m.id).join(", ")}`),
-        items: ITEMS,
+        ...(ctx.spec && { items: ITEMS }),
       }),
       execute: async ({ title, prompt, fork, model }) => {
         const me = await store.need(ctx.threadId);
@@ -81,8 +99,7 @@ export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
         const on = modelFrom(ctx, model, lead.model);
         const worktree = await branchOf(store, repo, task, name);
         const now = Date.now();
-        const mode = (await startsInSpec("agent")) ? "spec" : "legacy";
-        const thread: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, on), mode, role: "agent", parentId: me.id, owed: true, ...(await origin(lead)), messages: firstMessages(me, prompt, fork, now) };
+        const thread: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, on), mode: "chat", role: "agent", parentId: me.id, owed: true, ...(await origin(lead)), messages: firstMessages(me, prompt, fork, now) };
         await store.saveThread(thread);
         track("branch_started");
         emit("state:changed");
@@ -108,7 +125,7 @@ export function backgroundTools(ctx: ToolContext, store: Store) {
         worktree: z.enum(["here", "new"]).optional().describe("Where it works: here (the default), in your worktree; or new, a git worktree of its own off your last commit, whose branch you merge"),
         read_only: z.boolean().optional().describe("It only reads and searches (files, the web, the user's chats), changing nothing: for research and reviews"),
         wait: z.boolean().optional().describe("Your turn waits for its report, this call's result: only for a quick answer you can't go on without"),
-        items: ITEMS,
+        ...(ctx.spec && { items: ITEMS }),
       }),
       execute: async (input, { toolCallId, abortSignal }) => {
         const me = await store.need(ctx.threadId);
@@ -119,7 +136,7 @@ export function backgroundTools(ctx: ToolContext, store: Store) {
         const made = input.worktree === "new" && ctx.cwd ? await backgroundWorktree(id, ctx.cwd, name) : null;
         const now = Date.now();
         const place = made ? { worktreePath: made.path, worktreeLabel: made.label } : { worktreePath: ctx.cwd, worktreeLabel: ctx.worktreeLabel };
-        const thread: Thread = { id, projectId: me.projectId, ...place, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, model), mode: "legacy", role: "background", parentId: me.id, owed: true, ...(await origin(me)), startCall: toolCallId, ...(input.read_only && { readOnly: true as const }), ...(input.wait && { waited: true as const }), messages: firstMessages(me, input.prompt, input.fork, now) };
+        const thread: Thread = { id, projectId: me.projectId, ...place, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, model), mode: "chat", role: "background", parentId: me.id, owed: true, ...(await origin(me)), startCall: toolCallId, ...(input.read_only && { readOnly: true as const }), ...(input.wait && { waited: true as const }), messages: firstMessages(me, input.prompt, input.fork, now) };
         await store.saveThread(thread);
         noteBackgroundChat(id, me.id);
         emit("state:changed");
@@ -138,7 +155,7 @@ export function parentTools(ctx: ToolContext, store: Store) {
     message_agent: tool({
       description:
         "Message one of your agents or background agents: to steer it, answer what it asked you, ask more of it, or have it try again. If it's working, it takes it in at its next tool call; if not, it starts its turn, even if it was stopped. Its report comes to you once that turn ends.",
-      inputSchema: z.object({ agent: AGENT, message: z.string(), items: ITEMS.describe("The spec's items this hands it, by their numbers, if it hands it any: they show in progress, as its, while it works") }),
+      inputSchema: z.object({ agent: AGENT, message: z.string(), ...(ctx.spec && { items: ITEMS }) }),
       execute: async ({ agent, message }) => {
         const me = await store.need(ctx.threadId);
         const child = await findChild(store, me, agent);

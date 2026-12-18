@@ -1,0 +1,131 @@
+.actions,
+.request {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The request and the answer share the same space, keeping the composer still through the click. */
+.incoming {
+  display: grid;
+  gap: 10px;
+  transition: opacity 300ms ease, translate 350ms ease-out;
+}
+
+[data-phase="idle"] .incoming {
+  opacity: 0;
+  translate: 0 10px;
+  transition: none;
+}
+
+.message {
+  justify-self: end;
+  color: var(--pane-muted);
+  transition: color 220ms ease;
+}
+
+.incoming[data-accepted] .message {
+  color: var(--pane-text);
+}
+
+.actions,
+.reply {
+  grid-area: 2 / 1;
+  align-self: start;
+  transition: opacity 220ms ease;
+}
+
+.actions {
+  justify-self: end;
+  width: min(284px, 100%);
+  font-size: 12px;
+  color: var(--pane-muted);
+}
+
+.incoming[data-accepted] .actions,
+[data-phase]:not([data-phase="reply"]) .reply {
+  opacity: 0;
+}
+
+.request {
+  margin-right: auto;
+}
+
+.request::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f59a3c;
+}
+
+.decline,
+.accept {
+  padding: 2px 9px;
+  border-radius: 6px;
+}
+
+.decline {
+  color: var(--pane-text);
+  box-shadow: inset 0 0 0 1px #363330;
+}
+
+.accept {
+  position: relative;
+  background: var(--pane-text);
+  color: #191817;
+  transition: scale 110ms ease, background 110ms ease;
+}
+
+[data-phase="click"] .accept {
+  scale: 0.94;
+  background: #c7c4c0;
+}
+
+.target {
+  position: absolute;
+  left: 64%;
+  top: 65%;
+}
+
+.composer {
+  justify-content: space-between;
+  margin-top: 14px;
+  color: var(--pane-muted);
+}
+
+.composer svg {
+  width: 20px;
+  height: 20px;
+  padding: 2px;
+  border: 1.5px solid;
+  border-radius: 50%;
+}
+
+@container (max-width: 390px) {
+  .actions,
+  .request {
+    gap: 5px;
+  }
+
+  .decline,
+  .accept {
+    padding-inline: 6px;
+  }
+}
+
+@container (max-width: 300px) {
+  .actions > svg {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .incoming,
+  .message,
+  .actions,
+  .reply,
+  .accept {
+    transition: none;
+  }
+}

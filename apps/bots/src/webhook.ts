@@ -1,5 +1,6 @@
 import { SendMessageBatchCommand, SQSClient } from "@aws-sdk/client-sqs";
 import type { APIGatewayProxyStructuredResultV2 as Response, LambdaFunctionURLEvent } from "aws-lambda";
+import { readableBots } from "./eligibility";
 import { installationGitHub, type GitHub } from "./github";
 import { env, errorText, log } from "./log";
 import { checkName } from "./prompt";
@@ -7,7 +8,6 @@ import { normalizeRepo } from "./repo";
 import { gitHubAppSecret } from "./secrets";
 import { verifySignature } from "./signature";
 import { supabaseStore, type Store } from "./supabase";
-import type { BotMatch } from "./types";
 
 /**
  * The void-swarm GitHub App's webhook (a Lambda function URL): a pull request opened, reopened, pushed to or made ready gets a
@@ -18,18 +18,6 @@ import type { BotMatch } from "./types";
 
 /** The pull request actions that get reviews. A draft waits till it's ready for review. */
 const ACTIONS = new Set(["opened", "reopened", "synchronize", "ready_for_review"]);
-
-/** A person's permissions on a repository, as GitHub gives them, that read it: all but none. */
-const READ = new Set(["read", "triage", "write", "maintain", "admin"]);
-
-/**
- * The spend limits: the most runs there are of the account charged in a day, and of a pull request (in a project) in an hour,
- * by when they were queued. A bot that would go over either gets no run.
- */
-export const LIMITS = {
-  account: { runs: 40, hours: 24 },
-  pull: { runs: 16, hours: 1 },
-} as const;
 
 /** What of a pull_request event the webhook reads. */
 interface PullRequestEvent {
@@ -77,13 +65,13 @@ export async function handle(event: LambdaFunctionURLEvent, deps: WebhookDeps): 
   // GitHub as the app's installation on the repository, got once it's needed.
   let installation: ReturnType<WebhookDeps["github"]> | undefined;
   const github = () => (installation ??= deps.github(installationId, repo));
-  // Who may run a bot, then how many runs are left, before anything's written: a bot that doesn't run leaves no run and no check.
+  // The database admits each run under its queue limits in the insert transaction.
+  // Only runs actually admitted can get checks and messages.
   const where = { repo, pr: pr.number };
   const readable = await readableBots(matches, github, where);
   if (!readable.length) return reply(200, { queued: 0 });
-  const bots = await withinLimits(readable, deps.store, where);
   await deps.store.addRuns(
-    bots.map((bot) => ({ bot_id: bot.bot_id, project_id: bot.project_id, charged_to: bot.charged_to, repo, pr_number: pr.number, pr_title: pr.title, head_sha: pr.head.sha, installation_id: installationId })),
+    readable.map((bot) => ({ bot_id: bot.bot_id, project_id: bot.project_id, charged_to: bot.charged_to, repo, pr_number: pr.number, pr_title: pr.title, head_sha: pr.head.sha, installation_id: installationId })),
   );
   // Its new runs, and any of its bots' from an earlier delivery of this event that never reached the queue (GitHub sends a failed
   // one again only when asked to): counted against the limits when they were added.
@@ -104,67 +92,6 @@ export async function handle(event: LambdaFunctionURLEvent, deps: WebhookDeps): 
   if (runs.length) await deps.enqueue(runs.map((run) => run.id));
   log("queued", { repo, pr: pr.number, sha: pr.head.sha, runs: runs.length });
   return reply(200, { queued: runs.length });
-}
-
-/**
- * The bots whose people can all read the repository: each of a bot's readers (its project's creator, its last editor) has a
- * verified GitHub account whose permission on the repository is read or more. A bot with none, with one who has no verified
- * account, or with one whose permission is none, unknown to GitHub (404) or couldn't be had, is left out. Each login's asked
- * about once.
- */
-async function readableBots(bots: BotMatch[], github: () => Promise<Pick<GitHub, "permission">>, where: { repo: string; pr: number }): Promise<BotMatch[]> {
-  const answers = new Map<string, Promise<boolean>>();
-  const reads = (login: string): Promise<boolean> => {
-    // GitHub's logins are the same whatever their case.
-    const key = login.toLowerCase();
-    let answer = answers.get(key);
-    if (!answer) {
-      answer = (async () => READ.has(await (await github()).permission(where.repo, login)))().catch((error) => {
-        log("couldn’t check a reader’s access", { ...where, login, error: errorText(error) });
-        return false;
-      });
-      answers.set(key, answer);
-    }
-    return answer;
-  };
-  const read = await Promise.all(
-    bots.map(async (bot) => {
-      const readers: unknown[] = Array.isArray(bot.readers) ? bot.readers : [];
-      const logins = readers.filter((login): login is string => typeof login === "string" && login !== "");
-      if (!readers.length || logins.length < readers.length) return false;
-      return (await Promise.all(logins.map(reads))).every(Boolean);
-    }),
-  );
-  return bots.filter((bot, i) => {
-    if (!read[i]) log("no run for a bot: its people can’t all read the repository", { ...where, bot: bot.bot_id, project: bot.project_id, readers: bot.readers });
-    return read[i];
-  });
-}
-
-/**
- * Of these bots, in order, the ones the limits (LIMITS) leave a run for: while the account charged has runs left of its day's,
- * and the pull request in the bot's project of its hour's, counting the runs queued already.
- */
-async function withinLimits(bots: BotMatch[], store: Store, where: { repo: string; pr: number }): Promise<BotMatch[]> {
-  const since = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
-  // What's left of each account's runs, and of the pull request's in each project.
-  const left = async (keys: string[], limit: number, count: (key: string) => Promise<number>) =>
-    new Map(await Promise.all([...new Set(keys)].map(async (key) => [key, limit - (await count(key))] as const)));
-  const [accounts, pulls] = await Promise.all([
-    left(bots.map((bot) => bot.charged_to), LIMITS.account.runs, (account) => store.countRuns({ charged_to: account }, since(LIMITS.account.hours))),
-    left(bots.map((bot) => bot.project_id), LIMITS.pull.runs, (project) => store.countRuns({ project_id: project, pr_number: where.pr }, since(LIMITS.pull.hours))),
-  ]);
-  return bots.filter((bot) => {
-    const account = accounts.get(bot.charged_to)!;
-    const pull = pulls.get(bot.project_id)!;
-    if (account <= 0 || pull <= 0) {
-      log("no run for a bot: over a limit", { ...where, bot: bot.bot_id, project: bot.project_id, limit: account <= 0 ? "account" : "pull" });
-      return false;
-    }
-    accounts.set(bot.charged_to, account - 1);
-    pulls.set(bot.project_id, pull - 1);
-    return true;
-  });
 }
 
 let sqs: SQSClient | undefined;

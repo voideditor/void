@@ -12,6 +12,7 @@ const API = "https://api.github.com";
 export interface PullRequest extends PullRequestShown {
   state: "open" | "closed";
   draft?: boolean;
+  user: { login: string; id: number };
   html_url: string;
   head: { ref: string; sha: string };
 }
@@ -31,7 +32,7 @@ export interface GitHub {
    * A GitHub account's permission on the repository, as GitHub gives it: admin, write, read or none (none for one with no access
    * to a private repository). An account GitHub doesn't know is an error (404).
    */
-  permission(repo: string, login: string): Promise<string>;
+  permission(repo: string, login: string, githubId: number): Promise<string>;
   /** Starts a bot's check on the commit, in progress till its run's done; its id. */
   startCheck(repo: string, name: string, headSha: string, runId: string): Promise<number>;
   finishCheck(repo: string, checkId: number, conclusion: Conclusion, title: string, summary: string): Promise<void>;
@@ -97,8 +98,10 @@ export function gitHub(token: string, request: typeof fetch = fetch): GitHub {
         return diffFromFiles(files);
       }
     },
-    async permission(repo, login) {
-      return (await json<{ permission: string }>("GET", `${repoPath(repo)}/collaborators/${encodeURIComponent(login)}/permission`)).permission;
+    async permission(repo, login, githubId) {
+      const access = await json<{ permission: string; user?: { id: number } }>("GET", `${repoPath(repo)}/collaborators/${encodeURIComponent(login)}/permission`);
+      // A GitHub login can change hands. Match its permanent ID as well.
+      return access.user?.id === githubId ? access.permission : "none";
     },
     async startCheck(repo, name, headSha, runId) {
       const check = await json<{ id: number }>("POST", `${repoPath(repo)}/check-runs`, { name, head_sha: headSha, status: "in_progress", started_at: new Date().toISOString(), external_id: runId });

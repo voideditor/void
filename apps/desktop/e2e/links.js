@@ -347,7 +347,7 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   // The reply to this message, right after it: not the one before it, which may be saved later.
   const system = await until(() => {
     const { messages } = saved(A);
-    const asked = messages.findLastIndex((m) => m.role === "user" && /^\[text \d+\] \/system$/.test(m.text));
+    const asked = messages.findLastIndex((m) => m.role === "user" && /^(?:\[text \d+\] )?\/system$/.test(m.text));
     const reply = asked >= 0 ? messages[asked + 1] : undefined;
     return reply?.role === "assistant" && reply.text;
   }, 15000);

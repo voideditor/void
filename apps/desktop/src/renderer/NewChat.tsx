@@ -36,11 +36,9 @@ const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
   recurring: { label: "Repeats", icon: <RotateCw size={14} />, tip: "Runs on a schedule" },
 };
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
-/** What the board's right-click menu's New › calls each: what it makes. */
-const NEW: Record<Kind, string> = { run: "Session", reviewer: "Review bot", recurring: "Repeats" };
 
 /** New ›'s entries (docs/design.md, The board): what the box makes, in Makes' order, each with Makes' icon; one picked, `pick` told which. */
-export const newEntries = (pick: (kind: Kind) => void): MenuEntry[] => Object.keys(KIND).filter(isKind).map((kind) => ({ label: NEW[kind], icon: KIND[kind].icon, run: () => pick(kind) }));
+export const newEntries = (pick: (kind: Kind) => void): MenuEntry[] => Object.keys(KIND).filter(isKind).map((kind) => ({ label: KIND[kind].label, icon: KIND[kind].icon, run: () => pick(kind) }));
 
 /** What a box is asked (askBox): what it makes. */
 type Ask = { kind: Kind };
@@ -90,10 +88,7 @@ const PRIORITY_OPTIONS = [
 ];
 
 /** What the box sends: what it makes, its name (blank, the model names it), priority, where it starts (its Status) and who sees it. */
-export type NewTask = { title: string; priority?: Priority; status?: WorkState; visibility: Visibility } & (
-  | { kind: "run" | "backlog" | "reviewer" }
-  | { kind: "recurring"; schedule: Schedule }
-);
+export type NewTask = { title: string; priority?: Priority; status?: WorkState; visibility: Visibility } & ({ kind: "run" | "reviewer" } | { kind: "recurring"; schedule: Schedule });
 
 type Fields = { title: string; priority: Priority | undefined; status: WorkState; kind: Kind };
 const NO_FIELDS: Fields = { title: "", priority: undefined, status: "in_progress", kind: "run" };
@@ -156,7 +151,7 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
   };
 }
 
-/** The task type stays available beside the model. More options shows the optional title and priority. */
+/** The task type stays inside the box beside dictation and Send. More options shows the optional title and priority. */
 export function NewChat({ shell: { state, view, justMeFor }, box: { target, send, files }, actions }: { shell: Shell; box: Box; actions: ShellActions }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -167,7 +162,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   const [picked, setSchedule] = useState<Schedule | null>(null);
   const schedule = picked ?? newSchedule();
   const box = useEditor(target, send?.text ?? null, () => setError(null));
-  const making = box.fields.kind;
+  const making = isKind(box.fields.kind) ? box.fields.kind : NO_FIELDS.kind;
   /**
    * Another place picked for it (a worktree; a project, on every project's board, the board staying; on No project's, that
    * project's board instead): what's typed goes with it.
@@ -179,7 +174,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   // A project made or added from its picker: its page at once, then its board, with what's in the box.
   const here: Box = { target, send: null, files };
   const add = (path: string) => (onNoProject ? actions.askNewProject({ add: path }, here) : void addProject(path).then((id) => id && move(projectTarget(id))));
-  /** Makes it as `how` says, then the box is as it was. Just me is for the one task: sent, it's off again. */
+  /** Just me applies to one task and resets when the task is sent. */
   const submit = (how: Kind) => async (typed: string) => {
     setBusy(true);
     setError(null);
@@ -193,9 +188,9 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
     if (how === "run") shut();
     const { title, priority, status } = box.fields;
     const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }), ...(status !== "in_progress" && { status }) } as const;
-    const made = (kind: Kind, t: typeof task): NewTask => (kind === "recurring" ? { ...t, kind, schedule } : { ...t, kind });
+    const made: NewTask = how === "recurring" ? { ...task, kind: how, schedule } : { ...task, kind: how };
     try {
-      await actions.makeTask({ target, send, files }, target, typed, made(how, task));
+      await actions.makeTask({ target, send, files }, target, typed, made);
       if (how !== "run") shut();
       if (justMe.on) setIncognito(justMe.on, false);
       box.clear();
@@ -212,6 +207,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
       <AgentChats target={target} onContinue={actions.attachAgentChat} />
       <div className="new-chat-box" ref={box.area}>
         <Composer
+          draftId={draftKey(target)}
           placeholder={HINT[making]}
           // ⌘→ with nothing in it: the page Back left, again.
           busy={busy}
@@ -227,10 +223,10 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
           head={box.shown && <input className="composer-title" aria-label="Name" value={box.fields.title} placeholder="Name" onChange={(e) => box.change({ title: e.target.value })} />}
           props={box.shown && <TaskOptions fields={box.fields} onChange={box.change} me={state.cloud.me?.name} justMe={justMe.pill} />}
           beside={!box.shown && justMe.pill}
+          kindPicker={<KindPicker kind={making} status={box.fields.status} onChange={(kind) => box.change({ kind })} />}
           trailing={
             <div className="composer-settings">
               {making === "recurring" && <SchedulePill schedule={schedule} onChange={setSchedule} />}
-              <KindPicker kind={making} status={box.fields.status} onChange={(kind) => box.change({ kind })} />
               <ModelPicker onChange={setDefaultModel} onOpenSettings={actions.openApiKeys} />
               <PermissionPicker />
             </div>

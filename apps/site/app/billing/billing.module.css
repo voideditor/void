@@ -1,0 +1,12 @@
+.name {
+  margin: 8px 0 0;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.plan {
+  display: grid;
+  gap: 10px;
+}

@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 import type * as Chat from "./chat";
-import { chatTitle, givenOf, namedAfter, savedFiles, userMessage } from "../shared/newChat";
+import { chatTitle, givenOf, isAgentTab, namedAfter, savedFiles, userMessage } from "../shared/newChat";
 import { newSettings } from "../shared/chatSettings";
-import { NO_PROJECT, type AiSettings, type AppState, type CreateThreadInput, type Thread } from "../shared/types";
+import { NO_PROJECT, type AiSettings, type AppState, type ChatMode, type CreateThreadInput, type Thread } from "../shared/types";
 
 /**
  * The chats being made (a task sent, its worktree being made; an agent or a side chat added): each shown at once, whole, as
@@ -82,7 +82,7 @@ type Origin = Pick<Thread, "creator" | "deviceId">;
  * its worktree, if it's to have one of its own, yet to be made. Thrown, as there, for what it can't be: nothing typed, or an
  * item that isn't there.
  */
-export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: string; messageId: string }, origin: Origin | undefined): Thread {
+export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: string; messageId: string; mode: ChatMode }, origin: Origin | undefined): Thread {
   const files = savedFiles(input.files);
   const text = input.text.trim();
   if (!text && files.length === 0) throw new Error("Message is empty.");
@@ -91,16 +91,19 @@ export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: 
   const project = state.projects.find((p) => p.id === projectId);
   const { currentTeam } = state.cloud;
   const now = Date.now();
-  const message = userMessage({ id: input.messageId, typed: text, files, createdAt: now }, []);
+  const worktree = project?.worktrees.find((w) => w.path === input.worktreePath);
+  const mode = project?.git && worktree && isAgentTab(state.threads, worktree.path, worktree.task) ? "chat" : input.mode;
+  const message = userMessage({ id: input.messageId, typed: text, files, createdAt: now }, [], mode);
   return {
     id: input.id,
     projectId,
     worktreePath: input.worktreePath,
-    worktreeLabel: project?.worktrees.find((w) => w.path === input.worktreePath)?.label ?? "",
+    worktreeLabel: worktree?.label ?? "",
     title: chatTitle(given, namedAfter(text, files)),
     createdAt: now,
     updatedAt: now,
-    ...givenOf(input, !!project, input.worktreePath === null && input.start === false),
+    ...givenOf(input, !!project),
+    mode,
     ...origin,
     ...(currentTeam && { teamId: currentTeam }),
     messages: [given ? { ...message, title: given } : message],
@@ -110,10 +113,10 @@ export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: 
 
 /**
  * A task's new agent, as the main process will save it (main/threads.ts saveAgent): a plain chat beside its own, `manager`,
- * Agent N among the task's agents (its branches' too), its origin's, in Spec mode if new agents start in it (`spec`), with the
+ * Agent N among the task's agents (its branches' too), its origin's, in Chat mode, with the
  * latest settings a task's chats start with (`ai`'s). Shown in the task's worktree till its own branch is made.
  */
-export function agentBeingMade(state: AppState, manager: Thread, id: string, { origin, spec, ai }: { origin: Origin | undefined; spec: boolean; ai: AiSettings | undefined }): Thread {
+export function agentBeingMade(state: AppState, manager: Thread, id: string, { origin, ai }: { origin: Origin | undefined; ai: AiSettings | undefined }): Thread {
   const { projectId, worktreePath, worktreeLabel } = manager;
   const branches = new Set(state.projects.find((p) => p.id === projectId)?.worktrees.filter((w) => w.task === worktreePath).map((w) => w.path));
   const ofTask = (t: Thread) => (worktreePath === null ? t.taskId === manager.id : t.worktreePath === worktreePath || (t.worktreePath !== null && branches.has(t.worktreePath)));
@@ -130,7 +133,7 @@ export function agentBeingMade(state: AppState, manager: Thread, id: string, { o
     createdAt: now,
     updatedAt: now,
     ...(ai && newSettings(ai, "main")),
-    mode: spec ? "spec" : "legacy",
+    mode: "chat",
     role: "agent",
     ...origin,
     ...(teamId && { teamId }),
@@ -158,7 +161,7 @@ export function sideChatBeingMade(state: AppState, chat: Thread, id: string, { o
     createdAt: now,
     updatedAt: now,
     ...(ai && newSettings(ai, "side")),
-    mode: "legacy",
+    mode: "chat",
     role: "side",
     sideOf: chat.id,
     ...origin,

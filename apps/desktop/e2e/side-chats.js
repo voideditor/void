@@ -269,7 +269,7 @@ function installRecorder() {
   const low = ai.models.find((m) => m.id === ai.side.model)?.efforts.includes("low") ? "low" : undefined;
   const latest = (chat) => chat.model === ai.side.model && chat.effort === low && chat.autoApprove === ai.side.autoApprove;
   check(
-    !!chat1 && chat1.role === "side" && chat1.sideOf === MANAGER.id && chat1.worktreePath === TASK && latest(chat1) && chat1.title === "Side Chat 1" && chat1.mode === "legacy",
+    !!chat1 && chat1.role === "side" && chat1.sideOf === MANAGER.id && chat1.worktreePath === TASK && latest(chat1) && chat1.title === "Side Chat 1" && chat1.mode === "chat",
     "saved as a chat: a side chat beside the Main agent's, in its worktree, with a side chat's latest settings, Side Chat 1",
     chat1 && { role: chat1.role, sideOf: chat1.sideOf, worktreePath: chat1.worktreePath, model: chat1.model, effort: chat1.effort, autoApprove: chat1.autoApprove, latest: ai.side, title: chat1.title, mode: chat1.mode },
   );

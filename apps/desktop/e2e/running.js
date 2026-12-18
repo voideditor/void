@@ -54,7 +54,7 @@ const CHAT = randomUUID();
 const at = Date.now() - 60_000;
 fs.writeFileSync(
   path.join(DATA, "threads", `${CHAT}.json`),
-  JSON.stringify({ id: CHAT, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Work", mode: "legacy", createdAt: at, updatedAt: at, readAt: at, messages: [] }),
+  JSON.stringify({ id: CHAT, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Work", mode: "chat", createdAt: at, updatedAt: at, readAt: at, messages: [] }),
 );
 const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHAT}.json`), "utf8"));
 const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
@@ -119,7 +119,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
       now?.[0]?.key === `work:${agent}` && now[0].label === "Look around" && now[0].preview === null &&
       now[1]?.key === `work:${command}` && now[1].label === "Running command" && now[1].preview?.startsWith("for i in $(seq 1 20)") && /mono|Menlo|monospace/i.test(now[1].mono ?? "") &&
       now.every((c) => c.stop && /^\d+s$/.test(c.time ?? "") && c.height === 36) && now[1].top - now[0].bottom === 0 && (await page.locator('.side-body .running-part[data-part="Bots"] > .kanban-heading .kanban-count').innerText()) === "0",
-    "its Background tab, Background tasks (by kind: its agents and commands): a row each, as a board's (36 tall, touching), the newest first, what each is (a command's preview in mono), how long, and Stop; Bots there with none, saying 0",
+    "the Background tab lists agents and commands in adjacent 36px rows, newest first, with a monospace command preview, duration and Stop. The empty Bots group shows 0.",
     now,
   );
   // Its heading: its name, how many, its caret turned down (open).
@@ -171,7 +171,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   }, terminal);
   check(
     !!output && page1.crumb === "Background tasks" && page1.title?.startsWith("for i in") && page1.back && page1.head.includes("Running") && !page1.head.includes("Stop") && page1.buttons === 0 && JSON.stringify(page1.tabs) === JSON.stringify(["Background tasks"]) && page1.rows === 14 && Math.abs(page1.tall ?? 99) <= 2 && (page1.room ?? 0) > 100,
-    "its card clicked: its page in the Background tasks tab (Back, Background tasks › the command), Running (no Stop), then its terminal: its output as it prints it, its box 14 rows tall at most (21 lines here), the page not grown",
+    "its card clicked: its page in the Background tab (Back, Background › the command), Running (no Stop), then its terminal: its output as it prints it, its box 14 rows tall at most (21 lines here), the page not grown",
     { output: output && output.slice(-120), ...page1 },
   );
   // Back, to the list.
@@ -227,7 +227,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   await page.locator(`.side-body .running-row[data-running="work:${agent}"]`).click();
   await page.locator(".side-body .sub-bar > .crumb").click();
   const kept = await page.evaluate(() => [...document.querySelectorAll(".side-body .running-part > .kanban-heading")].map((h) => h.getAttribute("aria-expanded")));
-  check(JSON.stringify(kept) === JSON.stringify(["true", "true"]), "how the list was left (Background tasks and Bots open) stays as a page is opened and its crumb takes it back", kept);
+  check(JSON.stringify(kept) === JSON.stringify(["true", "true"]), "how the list was left (Background and Bots open) stays as a page is opened and its crumb takes it back", kept);
 
   // ---- the New tab offers Running; one open already, it shows, and the new tab goes
   await page.click('.side-tabs button[aria-label="New tab"]');

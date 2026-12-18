@@ -43,7 +43,7 @@ const ID = "aaaaaaaa-0000-4000-8000-000000000001";
 fs.writeFileSync(path.join(DATA, "threads", `${ID}.json`), JSON.stringify({ id: ID, projectId: "p-shop", worktreePath: WT, worktreeLabel: "checkout", title: "Add checkout", createdAt: at, updatedAt: at, readAt: at, messages: [] }));
 // Another task, not started (Unassigned, Start), and a third with a long title.
 const THIRD = "aaaaaaaa-0000-4000-8000-000000000003";
-fs.writeFileSync(path.join(DATA, "threads", `${THIRD}.json`), JSON.stringify({ id: THIRD, projectId: "p-shop", worktreePath: null, title: "Plan the launch", createdAt: at + 2, updatedAt: at + 2, readAt: at + 2, unassigned: true, messages: [{ id: "u3", role: "user", text: "Plan the launch", createdAt: at + 2 }] }));
+fs.writeFileSync(path.join(DATA, "threads", `${THIRD}.json`), JSON.stringify({ id: THIRD, projectId: "p-shop", worktreePath: null, title: "Plan the launch", createdAt: at + 2, updatedAt: at + 2, readAt: at + 2, unassigned: true, visibility: "shared", messages: [{ id: "u3", role: "user", text: "Plan the launch", createdAt: at + 2 }] }));
 const FOURTH = "aaaaaaaa-0000-4000-8000-000000000004";
 fs.writeFileSync(path.join(DATA, "threads", `${FOURTH}.json`), JSON.stringify({ id: FOURTH, projectId: "p-shop", worktreePath: null, title: "A much longer title for a task, one that has to be cut short where the columns start", createdAt: at + 3, updatedAt: at + 4000, readAt: at + 4000, messages: [{ id: "u4", role: "user", text: "Go", createdAt: at + 3 }, { id: "a4", role: "assistant", text: "Done.", createdAt: at + 4000, finished: true }] }));
 // One waiting on a review (its agent's own words), and one made by Ada (her avatar).
@@ -118,29 +118,36 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOPROJ}.json`), JSON.stringify({ 
   // Just me; on All projects, each row as on its own board.
   const sharing = async (name) => {
     await open(name);
-    const icons = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".kanban .task-row")].map((r) => [r.dataset.title, r.querySelector(".task-share-icon")?.getAttribute("aria-label") ?? null])));
+    const labels = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".kanban .task-row")].map((r) => {
+      const icon = r.querySelector(".task-share-icon");
+      return [r.dataset.title, icon?.getAttribute("aria-label") ?? r.getAttribute("aria-description")];
+    })));
     let more = null;
     if (name !== "All") {
       await page.locator(".kanban .board-more").click();
       more = await page.locator(".menu .menu-item > .label").allTextContents();
       await page.keyboard.press("Escape");
     }
-    return { icons, more };
+    return { labels, more };
   };
   const shop = await sharing("shop");
   const docs = await sharing("docs");
   const all = await sharing("All");
   check(
-    Object.values(shop.icons).every((i) => i !== null) && JSON.stringify(shop.more) === JSON.stringify(["Project settings", "Just me"]),
+    shop.labels["Plan the launch"] === "Shared with team" && shop.labels["Add checkout"] === "Just me" && Object.values(shop.labels).every(Boolean) && JSON.stringify(shop.more) === JSON.stringify(["Project settings", "Just me"]),
     "a project on GitHub: each row says who sees it; its ⋯, Project settings and Just me",
     shop,
   );
   check(
-    JSON.stringify(docs.icons) === JSON.stringify({ "Index the docs": null }) && JSON.stringify(docs.more) === JSON.stringify(["Project settings", "Just me"]),
+    JSON.stringify(docs.labels) === JSON.stringify({ "Index the docs": null }) && JSON.stringify(docs.more) === JSON.stringify(["Project settings", "Just me"]),
     "a project not on GitHub: its row says nothing (never shared); its ⋯, Project settings and Just me, as every board's",
     docs,
   );
-  check(all.icons["Index the docs"] === null && typeof all.icons["Add checkout"] === "string", "on All projects, the same: only a GitHub project's rows say who sees them", all.icons);
+  check(
+    all.labels["Index the docs"] === null && all.labels["Add checkout"] === "Just me" && all.labels["Plan the launch"] === "Shared with team",
+    "All projects preserves private and team indicators for GitHub projects and leaves local projects unmarked",
+    all.labels,
+  );
   await open("No project");
   const noneHead = await header();
   check(noneHead.tools && noneHead.e && noneHead.seen.length === 0, "No project's board has the filter too (Filter by creator)", noneHead);

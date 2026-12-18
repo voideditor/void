@@ -16,8 +16,8 @@ export default async function Home() {
       <header className="hero">
         <Sky />
         <div className="copy">
-          <h1>Start coding with swarms.</h1>
-          <p className="tagline">An open source tool that brings the power of swarms to your coding team.</p>
+          <h1>An IDE for teams of humans and agents.</h1>
+          <p className="tagline">Void is an open source IDE that brings the power of swarms and team memory to your coding team.</p>
           <Downloads stars={stars} />
         </div>
       </header>
@@ -33,7 +33,7 @@ export default async function Home() {
           </div>
         </section>
         <section className="feature" id="swarm-driven-development">
-          <h2>Rapid-fire development</h2>
+          <h2>Swarm-driven development</h2>
           <p className="feature-line">
             Swarm managers create subagents and background tasks on your behalf, and they only elevate the things that matter.
           </p>
@@ -65,7 +65,7 @@ export default async function Home() {
         </section>
         <TeamFeatures />
         <section className="closing">
-          <h2>Start coding with swarms.</h2>
+          <h2>Get started with Void</h2>
           <div className="closing-actions">
             <DownloadButton className="button primary" />
             <GitHubButton label="GitHub" stars={null} />

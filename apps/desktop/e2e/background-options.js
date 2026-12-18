@@ -39,7 +39,7 @@ async function until(fn, what, timeout = 20000) {
 // ---- a scratch repository, and a worktree of it where the task is; commands run without asking
 fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [path.join(DATA, "threads"), MAIN, BIN, HOME]) fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "legacy" }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "chat" }));
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 fs.writeFileSync(path.join(HOME, ".gitconfig"), "[user]\n\tname = t\n\temail = t@example.com\n");
 const env = { ...process.env, HOME };
@@ -78,7 +78,7 @@ const listed = () => git(MAIN, "worktree", "list", "--porcelain").split("\n").fl
   await page.getByRole("option", { name: "work", exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.kanban .new-chat button[aria-label="Worktree"]')?.textContent.includes("work"));
   await send("Say hi");
-  const M = (await until(() => threads().find((t) => t.messages[0]?.text === "[text 1] Say hi"), "the task")).id;
+  const M = (await until(() => threads().find((t) => t.messages[0]?.text === "Say hi"), "the task")).id;
   await until(async () => saved(M).messages.length >= 2 && !(await replying(M)), "its first reply");
   /** Sends `text`, then, once its turn's over, the call to `name` in it: its output, or its error. */
   // The call, done, in the turn this message started: not always the last message, as an agent's report that came meanwhile
@@ -98,6 +98,7 @@ const listed = () => git(MAIN, "worktree", "list", "--porcelain").split("\n").fl
   // its branch and its commit; this worktree hasn't it
   let r = await ask(tool("start_background_agent", { title: "Add a file", prompt: tool("bash", { command: "printf 'from bg' > bg.txt && git add bg.txt && git commit -qm 'Add bg'" }), worktree: "new", wait: true }), "start_background_agent");
   const adder = threads().find((t) => t.role === "background" && t.title === "Add a file");
+  check(adder?.mode === "chat" && adder.messages[0].text.startsWith("/tool bash "), "a background agent starts in Chat with a plain prompt");
   const made = adder?.worktreePath ?? "";
   const branch = adder?.worktreeLabel ?? "";
   check(r.out?.report?.includes(`- Branch: ${branch} (1 commit your branch doesn't have, 0 uncommitted files)`) && r.out.id === adder?.id, "worktree new: its report gives its branch, and the commit on it", r);

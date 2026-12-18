@@ -9,6 +9,7 @@ import { saidNo } from "../shared/saidNo";
 import type { Approval, RequestAnswer, WorkItem } from "../shared/types";
 import { Markdown } from "./Markdown";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
+import { BotIcon } from "./stateIcons";
 import "./ToolCall.css";
 
 export type Part = ToolUIPart | DynamicToolUIPart;
@@ -21,6 +22,10 @@ const isString = (value: unknown): value is string => typeof value === "string";
 const str = (value: unknown) => (isString(value) ? value : "");
 export const inputOf = (part: Part): Input => (isRecord(part.input) ? part.input : {});
 export const running = (part: Part) => part.state === "input-streaming" || part.state === "input-available";
+// Keep bookkeeping in the log for the spec and board. A tell_user call shows only its message.
+const QUIET_TOOLS = new Set(["item_status", "list_items", "set_task_status", "user_git_preferences", "user_git_permissions", "tell_user"]);
+export const showsToolCall = (part: Part) => !QUIET_TOOLS.has(getToolName(part));
+
 /** The first of `keys` the input has: the app's and other agents' tools name the same thing differently. */
 const pick = (i: Input, keys: string) => str(keys.split(" ").map((key) => i[key]).find((value) => value !== undefined && value !== null));
 const clip = (text: string, max = 40) => {
@@ -48,6 +53,7 @@ function programOf(command: string): string {
 const VERBS = {
   Run: ["Running", "Ran"], Start: ["Starting", "Started"], Read: ["Reading", "Read"], Write: ["Writing", "Wrote"], Edit: ["Editing", "Edited"],
   Delete: ["Deleting", "Deleted"], "Search for": ["Searching for", "Searched for"], "Search the web": ["Searching the web", "Searched the web"],
+  Search: ["Searching", "Searched"], "Scrape for": ["Scraping for", "Scraped for"],
   "Look for": ["Looking for", "Looked for"], List: ["Listing", "Listed"], Open: ["Opening", "Opened"], "Go to": ["Going to", "Went to"],
   Click: ["Clicking", "Clicked"], "Type into": ["Typing into", "Typed into"], Take: ["Taking", "Took"], Check: ["Checking", "Checked"],
   Stop: ["Stopping", "Stopped"], "Wait for": ["Waiting for", "Waited for"], Message: ["Messaging", "Messaged"], Update: ["Updating", "Updated"],
@@ -93,15 +99,11 @@ const questions: Describe = (i) => {
 /** Whose chats a call lists or searches, in words: everyone's (none said), the user's, the team's, or a teammate's. */
 const WHOSE: Partial<Record<string, string>> = { me: "your ", you: "your ", others: "the team's " };
 const whose = (i: Input) => (str(i.who).trim() ? (WHOSE[str(i.who).trim().toLowerCase()] ?? `${str(i.who).trim()}'s `) : "");
-/** The chats listed: whose, in what project, about what; an earlier version's, by its query. */
+/** Only whose chats in the line. Keep filters in the full description. */
 const chatsListed: Describe = (i) => {
   if (str(i.query)) return step(MessagesSquare, "Look for", `chats about ${clip(str(i.query))}`, `chats about ${str(i.query)}`);
   const what = `${whose(i)}chats${str(i.project) && ` in ${str(i.project)}`}${str(i.title) && ` about ${str(i.title)}`}`;
-  return step(MessagesSquare, "List", clip(what, 60), what);
-};
-const itemStatus: Describe = (i) => {
-  const done = i.status === "done" || i.status === "irrelevant";
-  return named(done ? CircleCheck : LoaderCircle, `Item ${typeof i.id === "number" ? i.id : str(i.id)} ${done ? "done" : "in progress"}`);
+  return step(MessagesSquare, "Read", clip(`${whose(i)}chats`, 60), what);
 };
 /** A preview it started: by its title; to allow, with the command its server runs. */
 const preview: Describe = (i) => {
@@ -145,10 +147,9 @@ const TOOLS: [string, Describe][] = [
   ["ask_user_options ask_user", questions],
   ["ask_user_text wait_for_user", (i) => named(Hourglass, `Waiting for you: ${str(i.awaiting)}`)],
   ["ask_user_env_var request_env_var", (i) => named(KeyRound, `Asked for ${str(i.name)}`)],
-  ["item_status", itemStatus],
   ["show_widget", () => named(Shapes, "Visual")],
   // Its background commands and agents (an earlier version's names too: task_output, task_stop).
-  ["check_background task_output", on(Timer, "Check", field("id"), short)],
+  ["check_background task_output", (i) => step(Timer, "Check", "terminal", str(i.id))],
   ["stop_background task_stop", on(Timer, "Stop", field("id"), short)],
   ["run_in_terminal", (i) => step(SquareTerminal, "Run", `${programOf(command(i))} in the terminal`, `${command(i)} in the terminal`)],
   ["read_terminal", () => step(SquareTerminal, "Read", "the terminal")],
@@ -165,34 +166,32 @@ const TOOLS: [string, Describe][] = [
   ["browser_type", (i) => (isString(i.ref) ? step(Type, "Type into", short(i.ref), i.ref) : step(Type, "Type", `"${clip(str(i.text))}"`, `"${str(i.text)}"`))],
   ["browser_select", (i) => step(ListChecks, "Set", `${str(i.ref)} to ${short(listed(i.value))}`, `${str(i.ref)} to ${listed(i.value)}`)],
   ["browser_wait", (i) => step(Hourglass, "Wait for", waitedFor(i))],
-  ["browser_find", on(Search, "Look for", field("query"), clip)],
-  ["browser_eval", (i) => step(Braces, "Run", "JavaScript in the page", str(i.code))],
+  ["browser_find", on(Search, "Scrape for", field("query"), (query) => query && `<${clip(query)}>`)],
+  ["browser_eval", (i) => step(Braces, "Run", "JavaScript on the page", str(i.code))],
   ["browser_network", (i) => step(Network, "Read", isString(i.request) ? "a response" : "the network requests")],
   ["browser_upload", (i) => step(Upload, "Upload", clip(filesOf(i).map(baseName).join(", ")), `${filesOf(i).join(", ")} to the page`)],
-  ["browser_close", () => step(X, "Close", "the tab")],
+  ["browser_close", () => step(X, "Close", "tab")],
   ["browser_screenshot", () => step(Camera, "Take", "a screenshot")],
-  ["browser_console", () => step(ScrollText, "Read", "the console")],
+  ["browser_console", () => step(ScrollText, "Read", "the browser console")],
   ["read_lints", () => step(ScrollText, "Check", "for errors")],
   ["list_chats", chatsListed],
   ["list_memories", () => step(BookOpen, "List", "project memories")],
   ["read_memory", () => step(BookOpen, "Read", "a project memory")],
   ["read_chat", () => step(MessagesSquare, "Read", "a chat")],
-  ["search_chats", (i) => step(MessagesSquare, "Search for", `"${clip(str(i.query))}" in ${whose(i)}chats`, `"${str(i.query)}" in ${whose(i)}chats`)],
+  ["search_chats", (i) => step(MessagesSquare, "Search", clip(`${whose(i)}chats`, 60), `for "${str(i.query)}" in ${whose(i)}chats`)],
   // An earlier version's team tools: list_chats, search_chats and read_chat read the team's chats now.
   ["list_team_tasks", () => step(Users, "List", "the team's sessions")], ["read_team_chat", () => step(Users, "Read", "a team chat")], ["search_team_chats", (i) => step(Users, "Look for", `team chats about ${clip(str(i.query))}`, `team chats about ${str(i.query)}`)],
   // A task's agents (an earlier version's names too: start_branch, list_branches, wait_for_branches, message_branch).
   ["start_agent start_branch", (i) => named(GitBranch, `Agent: ${str(i.title)}`)],
-  // Its reviewers (agent/agentTools.ts), with their magnifier, as their runs have it.
+  // Look up reviewers with the magnifier. Run them with the same bot icon as on the board.
   ["list_reviewers", () => step(Search, "Check", "on the review bots")],
   ["set_reviewer_instructions", (i) => named(FilePen, `Saved instructions for ${str(i.reviewer)}`)],
-  ["run_reviewers", (i) => step(Search, "Run", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? clip(listed(i.reviewers)) : "the review bots", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? listed(i.reviewers) : "the review bots")],
-  // Shipping the task's work (agent/shipping.ts): what the user lets it do, a step proposed for their yes; where it was on the
-  // board, in older chats (set_task_status, gone since Dec 18: only the user moves a task).
-  ["user_git_permissions", () => step(GitBranch, "Check", "your GitHub instructions")],
+  ["run_reviewers", (i) => step(BotIcon, "Run", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? clip(listed(i.reviewers)) : "the review bots", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? listed(i.reviewers) : "the review bots")],
+  // Proposals that ask the user before shipping the task's work; where it was on the board, in older chats (set_task_status,
+  // gone since Dec 18: only the user moves a task).
   ["propose_push", () => named(ArrowUp, "Proposed a push")],
   ["propose_create_pr", (i) => named(GitPullRequestArrow, `Proposed a PR: ${str(i.title)}`)],
   ["propose_merge_pr", () => named(GitMerge, "Proposed a merge")],
-  ["set_task_status", (i) => (str(i.status) === "done" ? named(CircleCheck, "Marked done") : named(Circle, "Marked in progress"))],
   // A reviewer's verdict, with its magnifier (as its runs have it).
   ["finish_review", (i) => (str(i.verdict) === "pass" ? named(SearchCheck, `Passed: ${str(i.summary)}`) : named(SearchX, `Failed: ${str(i.summary)}`))],
   ["start_preview", preview],
@@ -202,7 +201,7 @@ const TOOLS: [string, Describe][] = [
   ["stop_agent", on(X, "Stop", field("agent"), clip)],
   ["kill_agent", on(X, "Close", field("agent"), clip)],
   // A child's to its parent (an earlier version's message_manager too), and the recap its report opens with.
-  ["message_parent message_manager", (i) => step(MessagesSquare, "Message", "its parent", `its parent: ${str(i.message)}`)],
+  ["message_parent message_manager", (i) => step(MessagesSquare, "Message", "parent agent", `its parent: ${str(i.message)}`)],
   ["wrap_up", (i) => named(ListChecks, `Recap: ${str(i.recap)}`)],
   ["update_plan", () => step(ListTodo, "Update", "the plan")],
 ];
@@ -236,7 +235,7 @@ const chevron = <ChevronRight size={12} className="tool-call-chevron" />;
 
 /**
  * Tool calls in a row, as one quiet line, "Ran tools" (a single call, its own); opened, a line each. One waiting for the user
- * is a line as any: what it asks is over the input box (Asks).
+ * keeps its line in the reply. Its question or approval appears separately (Asks).
  */
 export function ToolGroup({ calls, opened = false }: { calls: Part[]; opened?: boolean | undefined }) {
   const [open, setOpen] = useState(opened);

@@ -1,5 +1,5 @@
 /*
- * Spec mode (docs/design.md, A spec's messages): a chat, each of the user's messages with its followups folded under it,
+ * Spec mode (docs/design.md, A spec's messages): a chat, each of the user's messages with its followups under it,
  * spaced as a chat's are.
  */
 .spec-view,
@@ -9,8 +9,7 @@
   gap: 12px;
 }
 
-/* Each item but the last 50 drawn only near where it's scrolled, its box out as far as its followups' line's --hover goes,
-   as a chat's replies are (styles.css, .messages-inner > .reply). */
+/* As in Chat, draw older items as they come into view. */
 .spec-view > .spec-item {
   contain-intrinsic-block-size: auto 60px;
   margin: -1px -6px;
@@ -28,35 +27,17 @@
   opacity: var(--dimmed);
 }
 
-/* A full-width bubble, with its state, Edit and Copy together on the left. Keep the row the same height when editing. */
+/* The same bubble and hover controls as Chat. Put the mark beside the bubble's grid area
+   without including it in the measured width of the message or its edit box. */
 .spec-message {
-  display: grid;
-  grid-template: "message message message message" auto "mark edit copy ." var(--control-sm) / auto auto auto 1fr;
-  align-items: center;
-  row-gap: 4px;
-}
-
-/* Read-only items have no Edit button, so Copy sits immediately after the state. */
-.spec-message > :is(.message-edit, .message-copy) {
-  margin-left: 4px;
-}
-
-.spec-message > .message {
-  grid-area: message;
-  max-width: none;
-}
-
-/* While it's edited: its action and Cancel alone in its row, at its left, over its state (hidden). */
-.spec-message:has(> .message.editing) > .spec-mark {
-  visibility: hidden;
-}
-
-.spec-message > .message-edit-buttons {
-  grid-area: mark;
+  position: relative;
 }
 
 .spec-mark {
-  grid-area: mark;
+  position: absolute;
+  grid-area: message;
+  right: calc(100% + 8px);
+  align-self: center;
   color: var(--faint);
 }
 
@@ -70,7 +51,6 @@
 
 /* Waiting on the user: an orange dot centered in the same 14px as the other marks. */
 .spec-dot {
-  justify-self: start;
   padding: 2px;
 }
 
@@ -83,13 +63,10 @@
   background: var(--busy);
 }
 
-/*
- * A message's followups: its line (a call's, `.tool-call-head`), then, opened, a line each along a thin rule (ToolCall.css, as
- * an opened run of calls). Closed, there all the same, laid out at its width, but taking no room and out of reach (inert).
- */
-.spec-followups[data-state="closed"] > .spec-followups-body {
-  height: 0;
-  overflow: hidden;
+.spec-followups {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 /* A followup: its icon, then its words, in --muted as a call's line is; the user's in --text, theirs, the icon too. */
@@ -129,44 +106,6 @@
   white-space: normal;
 }
 
-/*
- * Under the spec while its agent works (docs/design.md, Working): its plan in its box; then a line, the Braille cube under the
- * plan's icons and the words under its words (12 in, past the box's 1px line).
- */
-.working {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.working > .todo-list {
-  margin: 0 0 6px;
-}
-
-.working-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
+.spec-view > .todo-list {
   margin: 0;
-  padding: 0 13px;
-  color: var(--muted);
-  font-size: var(--text-md);
-  line-height: var(--leading-md);
 }
-
-/* The cube, 13.5 wide, centered in the 14 of the plan's icons over it, so the words start under the plan's. */
-.working-line > .void-braille {
-  margin: 0 0.25px;
-}
-
-.working-what {
-  min-width: 0;
-}
-
-.working-time {
-  flex: none;
-  color: var(--faint);
-  font-variant-numeric: tabular-nums;
-}
-

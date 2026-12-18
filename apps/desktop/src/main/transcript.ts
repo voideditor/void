@@ -43,7 +43,11 @@ export function linesOf(message: Message, { user = "User", resultChars = RESULT_
   // An agent's report (a branch's agent's to its Main agent, a subagent's to its chat), a command's output: the app's, as
   // it says, not the user's.
   if (message.role === "user" && fromApp(userCall(message.text))) return [message.text];
-  if (message.role === "user" || !message.parts) return [`${message.role === "user" ? user : "Assistant"}: ${message.text}`];
+  if (message.role === "user") {
+    const person = message.inboxId ? oneLine(message.sender?.name ?? "Teammate", 120) : user;
+    return [`${message.app ? "Void" : person}: ${message.text}`];
+  }
+  if (!message.parts) return [`Assistant: ${message.text}`];
   const lines = message.parts.flatMap((part) => {
     if (part.type === "text") return part.text.trim() ? [`Assistant: ${part.text}`] : [];
     // Only one made: a reply still being written may hold one going (Compacting).

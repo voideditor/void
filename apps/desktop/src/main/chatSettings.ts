@@ -1,15 +1,20 @@
 import type { SettingsChange, SettingsKind } from "../shared/chatSettings";
-import type { ChatDefaults, ChatMode, ChatRole, Effort, ModelOption } from "../shared/types";
+import type { ChatDefaults, ChatMode, Effort, MemorySettings, ModelOption } from "../shared/types";
 import { serialized } from "./layout";
 import { readJson, writeJson } from "./store";
 
 // The chats' settings file (chat-settings.json, in the app's folder): the latest picked for each kind of chat, which a new
 // one starts with (shared/chatSettings.ts): a task's chats' at its top, a side chat's in `side`; the app's from before each
-// chat had its own (`before`); and how chats work (`mode`, `startInSpec`).
+// chat had its own (`before`); and the new task mode (`mode`).
 
 /** A kind's latest, as saved: `fast`, the models whose fast mode is on. */
 type Saved = { model?: string; autoApprove?: boolean; efforts?: Record<string, Effort>; fast?: Record<string, boolean> };
-export type SavedSettings = Saved & { side?: Saved; before?: Saved; mode?: ChatMode; startInSpec?: Partial<Record<ChatRole, boolean>> };
+export type SavedSettings = Saved & {
+  side?: Saved;
+  before?: Saved;
+  mode?: ChatMode;
+  memories?: { defaults?: MemorySettings; projects?: Record<string, MemorySettings> };
+};
 
 let file = "";
 /** Where they're kept: set as the app starts. */

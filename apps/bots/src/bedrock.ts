@@ -6,7 +6,7 @@ export type Converse = (input: ConverseCommandInput) => Promise<ConverseCommandO
 
 /** Converse, on Bedrock in this region; a request gives up after 8 minutes, before the worker's 10 run out, so its run can say why. */
 export function bedrockConverse(region?: string): Converse {
-  const client = new BedrockRuntimeClient({ region, requestHandler: { requestTimeout: 8 * 60_000 } });
+  const client = new BedrockRuntimeClient({ region, maxAttempts: 1, requestHandler: { requestTimeout: 8 * 60_000 } });
   return (input) => client.send(new ConverseCommand(input));
 }
 

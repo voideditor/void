@@ -172,7 +172,7 @@ export default function SpecDemo() {
     },
   });
 
-  // A sent item: from where it was in the input box, up into its place; its number, state and chevron show as it gets there.
+  // A sent item: from where it was in the input box, up into its place; its state and chevron show as it gets there.
   const sent = frame.items.length;
   useLayoutEffect(() => {
     const win = windowRef.current;
@@ -181,7 +181,7 @@ export default function SpecDemo() {
     const item = win?.querySelectorAll<HTMLElement>(".aw-spec .aw-item")[sent - 1];
     const text = item?.querySelector<HTMLElement>(".aw-text");
     if (!win || !start || !item || !text) return;
-    rise(win, start, text, item.querySelectorAll(".aw-id, .aw-state, .aw-chevron"));
+    rise(win, start, text, item.querySelectorAll(".aw-state, .aw-chevron"));
   }, [sent]);
 
   // The pointer: in from the window's foot to item 3's first answer, a click, and off down to the right.
@@ -204,7 +204,7 @@ export default function SpecDemo() {
   const reviewing = frame.reviews !== "none";
   return (
     <>
-      <div ref={windowRef} className={`aw${live ? " live" : ""}`} role="img" aria-label="Void: a task's spec sent item by item, its Swarm Manager's agents at all of them at once, finishing them out of order, its PR reviewers passing its last commit">
+      <div ref={windowRef} className={`aw${live ? " live" : ""}`} role="img" aria-label="Void in Spec mode. The Swarm Manager’s agents work on several items at once and finish them out of order. PR reviewers approve the final commit.">
         <Sidebar projects={["desktop"]} board={null} />
         <TitleBar project="desktop" title="Auth Improvements" />
 
@@ -223,7 +223,7 @@ export default function SpecDemo() {
           </div>
           <div className="aw-spec">
             {frame.items.map(({ state, more }, i) => (
-              <Item key={i} n={i + 1} state={state} text={ITEMS[i] ?? ""}>
+              <Item key={i} state={state} text={ITEMS[i] ?? ""}>
                 {i === 2 && (
                   <More open={more}>
                     <div className="aw-ask">
@@ -354,12 +354,11 @@ function RunsPart({ label, count, children }: { label: string; count: number; ch
   );
 }
 
-function Item({ n, state, text, children }: { n: number; state: ItemState; text: string; children?: ReactNode }) {
+function Item({ state, text, children }: { state: ItemState; text: string; children?: ReactNode }) {
   const icon = { done: <LuCheck />, working: <Spinner />, asking: <span className="aw-dot" /> }[state];
   return (
     <div className={`aw-item ${state}`}>
       <div className="aw-line">
-        <span className="aw-id">{n}</span>
         <span key={state} className="aw-state">
           {icon}
         </span>

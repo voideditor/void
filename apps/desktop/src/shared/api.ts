@@ -1,14 +1,22 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
 import type { SettingsChange } from "./chatSettings";
-import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, ChatRole, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, GitPermissions, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, Skill, SkillId, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
+import type { DictationUpdate } from "./dictation";
+import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, GitPermissions, GitScope, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, Skill, SkillId, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { WorkState } from "./kanban";
+import type { BillingTeam, MemorySettings, TeamLimit } from "./teams";
 import type { WorktreeMode } from "./worktreeMode";
+import type { OutgoingMessage, TeammateMessages } from "./types";
+
+/** The ID of the message the page is already showing, and whether the chat's branch was merged. */
+type SendOptions = { id?: string | undefined; pastMerge?: boolean };
 
 /**
  * What the page can ask of the main process, as `window.api` (renderer/api.ts). Main implements each in a handler of the same
  * name (main/ipc.ts). A call that answers with the state gets only the threads the page doesn't have yet (`StateDelta`).
  */
 export interface Api {
+  startDictation: (id: string) => Promise<void>;
+  stopDictation: (id: string, cancel: boolean) => Promise<void>;
   getState: () => Promise<AppState>;
   suggestProjects: () => Promise<Suggestion[]>;
   /** A folder the user picks (the system's picker); null, none (canceled). */
@@ -24,8 +32,8 @@ export interface Api {
   intoBranches: (projectId: string) => Promise<{ branches: string[]; repoDefault: string | null }>;
   /** Where its pull requests go, merged: `branch`, or null for its repository's default. */
   setMergeInto: (projectId: string, branch: string | null) => Promise<AppState>;
-  /** One of a project's GitHub instructions picked (what its tasks' Main agents may do with their work), the rest kept. */
-  setGitPermissions: (projectId: string, change: Partial<GitPermissions>) => Promise<AppState>;
+  /** Update the scoped team's GitHub instructions or, without a scope, the local project's instructions. */
+  setGitPermissions: (projectId: string, change: Partial<GitPermissions>, scope?: GitScope) => Promise<AppState>;
   /**
    * A team's project not on this computer, set up here (main/teamProjects.ts): its repository cloned, or a folder of it chosen
    * (at `path`, or asked for). `projectId`: the project here (null, none chosen, or `error`: the folder isn't its checkout).
@@ -40,21 +48,16 @@ export interface Api {
   createThread: (input: CreateThreadInput) => Promise<{ state: AppState; threadId: string }>;
   /** Who a chat made now is made by, and on which computer (main/origin.ts): the page shows one being made as it'll be saved. */
   chatOrigin: () => Promise<Pick<Thread, "creator" | "deviceId">>;
-  /** Starts a backlog task as a task of its own: in a new worktree of its own (in a repository), its agent at work. */
+  /** Starts a previously unstarted task saved by an older version. */
   startThread: (threadId: string) => Promise<AppState>;
   setThreadVisibility: (threadId: string, visibility: Visibility) => Promise<AppState>;
   setPriority: (threadId: string, priority: Priority | null) => Promise<AppState>;
-  /**
-   * A task moved by its Status, any to any (shared/kanban.ts moveTo): Backlog or Todo (one started, shelved: its work kept),
-   * In progress (one not started, started as Run starts it), or Done.
-   */
+  /** Sets the task's status. Moving an unstarted task to In progress also starts it. */
   setStatus: (threadId: string, status: WorkState) => Promise<AppState>;
   /** A chat shown: its task's agents finishing before now aren't new to you (its row's blue dot gone). */
   setSeen: (threadId: string) => Promise<AppState>;
   /** Mark as unread: a task's chats (`threadIds`, all of them) as if never shown, its agents' last finish new to you again. */
   setUnseen: (threadIds: string[]) => Promise<AppState>;
-  /** A chat about to be written to, its task's pull request merged: its task goes on on a new branch (main/taskLife.ts). */
-  goOnPastMerge: (threadId: string) => Promise<AppState>;
   /** Where tasks are on their boards, as they were dragged (by a chat's id, or a shared task's): theirs here, and the team's in the cloud. */
   setTaskRanks: (ranks: { id: string; rank: string }[]) => Promise<AppState>;
   /** Made now and again on its schedule: its task, made now, too. */
@@ -79,6 +82,9 @@ export interface Api {
   /** A new invite link: the old one stops working. */
   resetInvite: (teamId: string) => Promise<string>;
   teamMembers: (teamId: string) => Promise<TeamMember[]>;
+  billingTeams: () => Promise<BillingTeam[]>;
+  openTeamBilling: (teamId: string, action: "checkout" | "portal" | "handoff") => Promise<void>;
+  reviewTeamRequest: (teamId: string, action: "approve" | "decline", userId: string, seats: number) => Promise<void>;
   removeMember: (teamId: string, userId: string) => Promise<void>;
   leaveTeam: (teamId: string) => Promise<void>;
   /** Its owners': the team gone for everyone, with its members, link, projects and shared tasks; not the account's only one. */
@@ -86,14 +92,23 @@ export interface Api {
   renameTeam: (teamId: string, name: string) => Promise<void>;
   /** A shared task's chats as they are now. */
   remoteTask: (taskId: string) => Promise<RemoteChat[]>;
+  sendTeammateMessage: (chatId: string, text: string, requestId: string) => Promise<string>;
+  revokeTeammateMessage: (id: string) => Promise<void>;
+  declinedMessages: (chatId: string, conversation: string) => Promise<OutgoingMessage[]>;
+  respondTeammateMessage: (id: string, accept: boolean) => Promise<void>;
+  getTeammateMessages: () => Promise<TeammateMessages>;
+  setTeammateMessages: (value: TeammateMessages) => Promise<TeammateMessages>;
   /** Follows the shared task shown (null: none), its changes sent as "cloud:task-changed". */
   watchRemoteTask: (taskId: string | null) => Promise<void>;
+  /** Null scope selects the app defaults. A project's settings include only its overrides. */
+  getMemorySettings: (scope: MemoryScope | null) => Promise<MemorySettings>;
+  setMemorySettings: (scope: MemoryScope | null, settings: MemorySettings) => Promise<MemorySettings>;
   viewMemories: (scope: MemoryScope) => Promise<void>;
   /** The project's PR reviewers, the team's: none outside a GitHub repository, or signed out. */
   bots: (projectId: string) => Promise<PrBot[]>;
   deleteBot: (botId: string) => Promise<void>;
-  /** With files (as data URLs), the text can be empty. */
-  sendMessage: (threadId: string, text: string, files?: FileUIPart[], messageId?: string) => Promise<AppState>;
+  /** With files (as data URLs), the text can be empty. After a merge, start a new branch only if the send is allowed. */
+  sendMessage: (threadId: string, text: string, files?: FileUIPart[], options?: SendOptions) => Promise<AppState>;
   renameThread: (threadId: string, title: string) => Promise<AppState>;
   archiveThread: (threadId: string, archived: boolean) => Promise<AppState>;
   /** A PR reviewer from words alone (the board's task box): one that runs here, whatever `runs` asks (the cloud's off for now). */
@@ -122,8 +137,6 @@ export interface Api {
    * which a new chat of its kind starts with (shared/chatSettings.ts).
    */
   setChatSettings: (threadId: string, change: SettingsChange) => Promise<AppState>;
-  /** The chat's own mode from now on; new chats start in the one picked last (setChatMode). */
-  setThreadMode: (threadId: string, mode: ChatMode) => Promise<AppState>;
   deleteThread: (threadId: string) => Promise<AppState>;
   /** A task's Main agent (`managerId`, its own chat) replaced: by the agent picked (its conversation moved in, its chat deleted), or, null, a new one. */
   replaceManager: (managerId: string, agentId: string | null) => Promise<AppState>;
@@ -182,13 +195,11 @@ export interface Api {
   /** Turns a model's fast mode on or off (`ModelOption.fast`). */
   setFast: (model: string, on: boolean) => Promise<AiSettings>;
   setChatMode: (mode: ChatMode) => Promise<AiSettings>;
-  /** Whether new chats of `role` (Main agents or agents) start in Spec mode. */
-  setStartInSpec: (role: ChatRole, on: boolean) => Promise<AiSettings>;
   /**
    * Spec mode: an item, more text on one, or an action ("[text 3] …", "[revoke 3]", "[done 3]"); the agent gets it as soon as it
    * can. A chat's message while its reply goes: one of its steers (`Thread.steers`), till the reply takes it in.
    */
-  sendSpec: (threadId: string, text: string, files: FileUIPart[], messageId?: string) => Promise<AppState>;
+  sendSpec: (threadId: string, text: string, files: FileUIPart[], options?: SendOptions) => Promise<AppState>;
   /** A steer taken back, unless the reply's taken it in meanwhile: it (`steer`, to put back in the input box), or null. */
   unsteer: (threadId: string, id: string) => Promise<{ state: AppState; steer: Steer | null }>;
   /** The chat's steers put in the order of `ids`. */
@@ -259,6 +270,8 @@ export interface Api {
   appVersion: () => Promise<string>;
   /** The window has drawn what it first shows (main.tsx): show it. */
   windowDrawn: () => Promise<void>;
+  /** The app is listening for billing links, once loading and sign-in have finished. */
+  settingsReady: (ready: boolean) => Promise<void>;
   /** Starts the worktree's shell if need be: what it shows so far, up to output chunk `seq`. */
   terminalOpen: (cwd: string) => Promise<{ screen: string; seq: number }>;
   terminalInput: (cwd: string, data: string) => Promise<void>;
@@ -329,6 +342,7 @@ export interface Api {
 
 /** What the main process tells the page unasked, by channel: each event's arguments. */
 export interface Events {
+  "dictation:update": [id: string, update: DictationUpdate];
   /** The state changed (a reply started or ended, say): fetch it again. */
   "state:changed": [];
   /** null once the reply's ended and been saved. */
@@ -337,6 +351,7 @@ export interface Events {
   "worktree:changed": [worktreePath: string];
   /** A notification about a chat was clicked. */
   "chat:open": [threadId: string];
+  "chat:review": [requestId: string];
   /** A chat was saved with a message to reply to: reply in it. */
   "chat:reply": [threadId: string];
   /** A chat was saved with a message of the app's that starts no reply (a command's output): show it. */
@@ -354,6 +369,7 @@ export interface Events {
   "panel:show": [panel: "terminal", threadId: string];
   /** Settings… from the menu (⌘,). */
   "settings:open": [];
+  "settings:billing": [];
   /** A keyboard shortcut; `inBrowser` if the browser pane's page had focus. */
   "app:command": [command: AppCommand, inBrowser: boolean];
   /** The one-time code to enter on GitHub's page, while signing in. */
@@ -364,6 +380,7 @@ export interface Events {
   "provider:sign-in-data": [data: string];
   "plugins:changed": [];
   "cloud:task-changed": [taskId: string];
+  "cloud:team-limit": [limit: TeamLimit];
   /** A PR reviewer's run started or ended, or a bot changed. */
   "cloud:bots-changed": [];
   /** The window's drag area was pressed (a bar's empty room: the press drags the window and never reaches the page). */
@@ -373,6 +390,7 @@ export interface Events {
 /** What the preload script gives the page (`window.bridge`): calls by name (from which page), and events. */
 export interface Bridge {
   platform: string;
+  dictation: boolean;
   /** The home folder, shown as ~ in a path. */
   home: string;
   /** Where a file given to the page (dropped, say) is on disk; "" for one that isn't (made in the page, dragged from a page). */

@@ -16,11 +16,10 @@ import { usePlayback } from "./walkthrough";
 type Point = { x: number; y: number };
 type Kind = "spec" | "bot" | "task";
 
-/** What a ship picks up: a spec's item (its number), a PR reviewer (its color), a task (who made it), or a bot running a check. */
+/** What a ship picks up: a spec item, a PR reviewer (its color), a task (who made it), or a bot running a check. */
 interface Item {
   kind: Kind;
   text: string;
-  n?: number;
   person?: string;
   color?: BotColor;
   check?: boolean;
@@ -287,12 +286,11 @@ function ShipArt() {
   );
 }
 
-/** What a ship picks up, as the app draws it: a spec's item (its number, a check), a PR reviewer (its robot), a task (who made it). */
+/** What a ship picks up, as the app draws it: a spec item with a check, a PR reviewer (its robot), a task (who made it). */
 function ItemArt({ item }: { item: Item }) {
   if (item.kind === "spec")
     return (
       <>
-        <span className="item-n">{item.n}</span>
         <LuCheck />
         <span>{item.text}</span>
       </>
@@ -484,8 +482,8 @@ const TREE: Scene = {
       to: "n1",
       at: 0,
       items: [
-        { kind: "spec", n: 1, text: "Magic link sign-in" },
-        { kind: "spec", n: 2, text: "Clear cookies when it expires" },
+        { kind: "spec", text: "Magic link sign-in" },
+        { kind: "spec", text: "Clear cookies when it expires" },
       ],
     },
     {
@@ -534,7 +532,7 @@ const CLUSTER: Scene = {
   ],
   flights: [
     { id: "a", from: "home", to: "a", at: 0 },
-    { id: "b", from: "home", to: "b", at: 600, items: [{ kind: "spec", n: 3, text: "Keep tokens in the keychain" }] },
+    { id: "b", from: "home", to: "b", at: 600, items: [{ kind: "spec", text: "Keep tokens in the keychain" }] },
     { id: "c", from: "a", to: "c", after: "a", delay: 900, items: [{ kind: "bot", text: "Code quality", color: "blue" }] },
     { id: "d", from: "c", to: "d", after: "c", delay: 500 },
     { id: "e", from: "c", to: "e", after: "c", delay: 1200, items: [{ kind: "task", text: "Dark mode for settings", person: ME }] },
@@ -555,7 +553,7 @@ const RING: Scene = {
     { id: "w", x: 200, y: 210, r: 25 },
   ],
   flights: [
-    { id: "e", from: "home", to: "e", at: 0, items: [{ kind: "spec", n: 4, text: "Retry webhooks with backoff" }] },
+    { id: "e", from: "home", to: "e", at: 0, items: [{ kind: "spec", text: "Retry webhooks with backoff" }] },
     { id: "se", from: "home", to: "se", at: 1500 },
     { id: "sw", from: "home", to: "sw", at: 2700, items: [{ kind: "bot", text: "Code quality", color: "blue" }] },
     { id: "w", from: "home", to: "w", at: 4700 },

@@ -1,14 +1,8 @@
-/*
- * Shared memory (memory-demo.tsx): two of the app's windows side by side, Alex's and Morgan's, the same chat in each; between
- * them, where what's new in one crosses to the other, a wire at its row with a light running along it. In the app's dark
- * colors (app-window.css, .aw); the people as the app draws them (Avatar).
- */
+/* A light moves between the two memory lists when a new memory syncs. */
 .sync {
   --pane: #191817;
   --pane-line: #2b2926;
-  --pane-text: #efede9;
   --pane-muted: #a19b93;
-  --bubble: #2a2826;
   --head: 37px;
   --pad: 10px;
   --row-height: 30px;
@@ -45,7 +39,7 @@
   font-size: 12px;
 }
 
-/* Its chat, four rows of it: what comes after them pushes the rest up, as a chat does, the oldest fading out as it goes. */
+/* Keep the four most recent memories in view. */
 .items {
   height: calc(2 * var(--pad) + 4 * var(--row-height) + 3 * var(--row-gap));
   padding: var(--pad);
@@ -70,7 +64,8 @@
   min-width: 0;
   padding: 0 9px;
   border-radius: 8px;
-  color: var(--pane-text);
+  color: #d9d5cf;
+  box-shadow: inset 0 0 0 1px var(--pane-line);
   font-size: 12px;
   opacity: 0;
   translate: 0 6px;
@@ -88,19 +83,7 @@
   white-space: nowrap;
 }
 
-/* A person's message: their circle, in a bubble. */
-.message {
-  padding-left: 5px;
-  background: var(--bubble);
-}
-
-/* A memory an agent saved: a book, in an outline. */
-.memory {
-  box-shadow: inset 0 0 0 1px var(--pane-line);
-  color: #d9d5cf;
-}
-
-.memory svg {
+.item svg {
   flex: none;
   width: 14px;
   height: 14px;

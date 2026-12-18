@@ -1,3 +1,4 @@
 {
-  "framework": "nextjs"
+  "framework": "nextjs",
+  "crons": [{ "path": "/api/billing/reconcile", "schedule": "*/5 * * * *" }]
 }

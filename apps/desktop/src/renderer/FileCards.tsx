@@ -207,6 +207,8 @@ const targets = new Set<Target>();
  * one last typed in; else the first on the page.
  */
 function targetNow(): Target | null {
+  // A folder dropped onto either settings page never belongs to the chat behind it.
+  if (document.querySelector(".page.settings, .page.project-settings")) return null;
   const shown = [...targets].filter((t) => t.element.isConnected && t.element.checkVisibility());
   const focused = shown.find((t) => t.element.contains(document.activeElement));
   if (focused) return focused;

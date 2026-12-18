@@ -11,6 +11,7 @@ import type { SetupState } from "../shared/types";
 import { api, on, platform } from "./api";
 import { App } from "./App";
 import { ConfirmProvider } from "./ConfirmDialog";
+import { TeamLimitDialog } from "./TeamLimitDialog";
 import { ConnectGitHubProvider } from "./ConnectGitHub";
 import { onGettingStarted } from "./gettingStarted";
 import { installTextUndo } from "./textUndo";
@@ -148,6 +149,7 @@ createRoot(document.getElementById("root") ?? document.body).render(
           <ConfirmProvider>
             <ConnectGitHubProvider>
               <Boot />
+              <TeamLimitDialog />
               <ErrorPopups />
             </ConnectGitHubProvider>
           </ConfirmProvider>

@@ -23,7 +23,8 @@ function record(box, text) {
         draft: box.value,
         spinner: !!box.closest(".composer").querySelector(".send .spin"),
         steer: !!sent[0]?.closest(".steer"),
-        working: !!sent[0]?.closest(".spec-item")?.querySelector(".spec-mark.spin"),
+        specMark: !!sent[0]?.closest(".spec-item")?.querySelector(".spec-mark.spin"),
+        activity: !!log.querySelector(".reply-pending"),
       };
       // A resize observer scrolls the pane before paint. Check the result once that frame has been drawn.
       requestAnimationFrame(() => {
@@ -64,10 +65,11 @@ function record(box, text) {
     await input.press("Enter");
     const first = await watch.evaluate((w) => w.first);
     check(
-      first.count === 1 && first.visible && first.draft === "" && !first.spinner && first.steer === (kind === "Steer") && first.working === (kind === "Spec"),
+      first.count === 1 && first.visible && first.draft === "" && !first.spinner && first.steer === (kind === "Steer") && first.specMark === (kind === "Spec"),
       `${kind}: one visible message and an empty input on the first frame, no spinner on Send`, first,
     );
 
+    if (kind === "Spec") check(!first.activity, "Spec shows the item's mark alone while saving", first);
     const args = await held.evaluate((gate) => gate.args);
     if (!args) throw new Error(`${kind}: the save never reached ${method}`);
     if (fail || kind === "Spec") {
@@ -90,7 +92,7 @@ function record(box, text) {
       const counts = await watch.evaluate((w) => w.stop());
       const saved = await page.evaluate(({ id, text }) => window.api.getState().then((state) =>
         state.threads.find((t) => t.id === id).messages.filter((m) => m.role === "user" && m.text.endsWith(text)).length
-      ), { id: world.ids.checkout, text });
+      ), { id: kind === "Spec" ? world.ids.spec : world.ids.checkout, text });
       check(counts.length === 1 && counts[0] === 1 && saved === 1, `${kind}: one message throughout and one saved`, { counts, saved });
     };
   }
@@ -107,8 +109,8 @@ function record(box, text) {
   await chat();
   await steer();
 
-  await page.locator('.thread-composer .pill[aria-label="Mode"]').click();
-  await page.locator(".select-menu .menu-item", { hasText: "Spec view" }).click();
+  await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
+  await page.locator('.kanban .task-row[data-title="Fix totals"]').click();
   await page.locator(".messages:not([hidden]) .spec-view").waitFor();
   const item = "Check the tax (quiet)";
   const spec = await send("Spec", item);

@@ -35,7 +35,10 @@ export async function add(input: Omit<Recurring, "id" | "nextAt">): Promise<stri
   const words = input.text.trim();
   if (!words) throw new Error("A repeating session needs a project, words and how often.");
   const id = randomUUID();
-  await change((all) => [...all, { ...input, title: input.title.trim() || words.replace(/\n[\s\S]*/, "").slice(0, 80), text: words, id, from: Date.now(), nextAt: 0 }]);
+  const task = { ...input, title: input.title.trim() || words.replace(/\n[\s\S]*/, "").slice(0, 80), text: words, id, from: Date.now(), nextAt: 0 };
+  // The first send is the user's. A rejected send must leave neither a task nor a schedule behind.
+  await make(task);
+  await change((all) => [...all, { ...task, nextAt: nextRun(task, Date.now()) }]);
   return id;
 }
 

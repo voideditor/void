@@ -7,7 +7,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:downloads": "node --import tsx --test tests/download-*.test.ts",
+    "test:billing": "node --import tsx --test tests/billing.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
@@ -19,6 +21,7 @@
     "react-dom": "^19.2.5",
     "react-icons": "^5.5.0",
     "remark-gfm": "4.0.1",
+    "stripe": "23.4.0",
     "ua-parser-js": "1.0.42"
   },
   "devDependencies": {
@@ -26,6 +29,7 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@types/ua-parser-js": "^0.7.39",
+    "tsx": "4.23.15",
     "typescript": "^5.7.2"
   }
 }

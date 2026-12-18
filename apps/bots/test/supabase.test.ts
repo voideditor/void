@@ -3,43 +3,33 @@ import { test } from "node:test";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseStore } from "../src/supabase";
 
-/** The store on a Supabase that answers each request with this count of rows (PostgREST's Content-Range), or none; and what it was asked. */
-function counting(count: number | null) {
-  const asked: { method: string; url: URL; prefer: string | null }[] = [];
+function responding(value: unknown, status = 200) {
+  const asked: { method: string; url: URL; body: Record<string, unknown> }[] = [];
   const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-    asked.push({ method: init?.method ?? "GET", url: new URL(String(input)), prefer: new Headers(init?.headers).get("prefer") });
-    return new Response(null, { status: 200, headers: count === null ? {} : { "content-range": `*/${count}` } });
+    asked.push({ method: init?.method ?? "GET", url: new URL(String(input)), body: JSON.parse(init?.body as string) });
+    return Response.json(value, { status });
   }) as typeof globalThis.fetch;
   const client = createClient("https://project.supabase.co", "service-role-key", { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, global: { fetch } });
   return { store: supabaseStore(async () => client), asked };
 }
 
-test("runs are counted, not read, by the account charged or a project's pull request, since a time", async () => {
-  const { store, asked } = counting(39);
-  assert.equal(await store.countRuns({ charged_to: "ada-account" }, "2026-12-08T10:00:00.000Z"), 39);
-  assert.equal(await store.countRuns({ project_id: "project-1", pr_number: 12 }, "2026-12-09T09:00:00.000Z"), 39);
-  const [account, pull] = asked;
-  assert.deepEqual([account.method, account.url.pathname], ["HEAD", "/rest/v1/pr_bot_runs"]);
-  assert.match(account.prefer ?? "", /count=exact/);
-  assert.deepEqual(
-    [...account.url.searchParams],
-    [
-      ["select", "id"],
-      ["charged_to", "eq.ada-account"],
-      ["queued_at", "gt.2026-12-08T10:00:00.000Z"],
-    ],
-  );
-  assert.deepEqual(
-    [...pull.url.searchParams],
-    [
-      ["select", "id"],
-      ["project_id", "eq.project-1"],
-      ["pr_number", "eq.12"],
-      ["queued_at", "gt.2026-12-09T09:00:00.000Z"],
-    ],
-  );
+test("a worker claims the run with a single conditional update", async () => {
+  const { store, asked } = responding([]);
+  const cutoff = "2026-12-08T10:00:00.000Z";
+  assert.equal(await store.claimRun("run-id", "model", cutoff), null);
+  assert.equal(asked.length, 1);
+  const [{ method, url, body }] = asked;
+  assert.deepEqual([method, url.pathname], ["PATCH", "/rest/v1/pr_bot_runs"]);
+  assert.deepEqual([body.status, body.model], ["running", "model"]);
+  assert.equal(url.searchParams.get("id"), "eq.run-id");
+  assert.equal(url.searchParams.get("or"), `(status.eq.queued,and(status.eq.running,started_at.lt.${cutoff}))`);
 });
 
-test("runs Supabase doesn't count are an error, not none", async () => {
-  await assert.rejects(counting(null).store.countRuns({ charged_to: "ada-account" }, "2026-12-08T10:00:00.000Z"), /Supabase: the runs weren’t counted/);
+test("only an explicit reservation permits a paid request", async () => {
+  const { store, asked } = responding(true);
+  assert.equal(await store.reserveCall("run-id"), true);
+  const [{ method, url, body }] = asked;
+  assert.deepEqual([method, url.pathname, body], ["POST", "/rest/v1/rpc/reserve_pr_review_call", { run_id: "run-id" }]);
+  for (const result of [false, null, "true", {}]) assert.equal(await responding(result).store.reserveCall("run-id"), false);
+  await assert.rejects(responding({ message: "unknown" }, 403).store.reserveCall("run-id"), /Supabase: unknown/);
 });

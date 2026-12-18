@@ -1,32 +1,36 @@
 "use client";
 
 import Link from "next/link";
-import { REPO } from "../lib/github";
-import { clicked, useDownload } from "./downloads";
+import CommunityLink from "./community-link";
+import { DownloadButton } from "./downloads";
 import Stardust from "./mark";
 
-/**
- * The site's footer, on every page (layout.tsx): the Void cube (mark.tsx), which turns to stardust, dissolves into a galaxy
- * and back two seconds after it's come into view, and when pressed; the site's links, in two; and the copyright, very small, at the bottom right.
- */
 export default function SiteFooter() {
-  const download = useDownload();
   return (
     <footer className="site-footer">
       <div className="site-column">
         <div className="site-footer-main">
-          <Stardust />
+          <div className="site-footer-brand">
+            <Stardust />
+            <p className="site-footer-legal">© Glass Devtools, Inc.</p>
+          </div>
           <nav className="site-footer-nav" aria-label="Footer">
             <div>
               <h2>Product</h2>
               <ul>
                 <li>
-                  <a href={download.href} onClick={download.onClick}>
-                    Download
-                  </a>
+                  <DownloadButton placement="footer" className="site-footer-download" />
+                </li>
+                <li>
+                  <Link href="/pricing">Pricing</Link>
                 </li>
                 <li>
                   <Link href="/enterprise">Enterprise</Link>
+                </li>
+                <li>
+                  <a href="https://legacy.voideditor.com" target="_blank" rel="noopener noreferrer">
+                    Legacy
+                  </a>
                 </li>
               </ul>
             </div>
@@ -37,9 +41,10 @@ export default function SiteFooter() {
                   <Link href="/blogs">Blog</Link>
                 </li>
                 <li>
-                  <a href={REPO} target="_blank" rel="noopener noreferrer" onClick={() => clicked("github_clicked")}>
-                    GitHub
-                  </a>
+                  <CommunityLink name="GitHub" />
+                </li>
+                <li>
+                  <CommunityLink name="Discord" />
                 </li>
                 <li>
                   <Link href="/enterprise#contact">Contact</Link>
@@ -48,7 +53,6 @@ export default function SiteFooter() {
             </div>
           </nav>
         </div>
-        <p className="site-footer-legal">© Glass Devtools, Inc.</p>
       </div>
     </footer>
   );

@@ -46,7 +46,7 @@ fs.mkdirSync(HOME, { recursive: true });
 fs.mkdirSync(path.join(MAIN, "src"), { recursive: true });
 fs.mkdirSync(path.join(DATA, "threads"), { recursive: true });
 // Its chats show as conversations (Chat), not specs.
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "chat" }));
 fs.mkdirSync(BIN, { recursive: true });
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
@@ -147,7 +147,7 @@ const mutedNow = (page) => page.evaluate(() => {
     await page.press(".composer textarea", "Enter");
     if (!threadId) {
       // Sent as a chat's messages are: a question.
-      const created = await until(() => threads().find((t) => t.messages[0]?.text === `[text 1] ${text}`), "the new chat");
+      const created = await until(() => threads().find((t) => t.messages[0]?.text === text), "the new chat");
       threadId = created.id;
     }
     if (answer) {
@@ -287,6 +287,7 @@ const mutedNow = (page) => page.evaluate(() => {
   const preview = await reply.locator(".tool-call-preview").first().textContent().catch(() => null);
   check((await toolTitle(reply)) === "Running command" && preview === "sleep 4; echo bg-done", "shown as Running command, then a short preview of it", { title: await toolTitle(reply), preview });
   ({ reply } = await ask(tool("check_background", { id: "bg-1", wait_seconds: 10 })));
+  check((await toolTitle(reply)) === "Checked terminal", "check_background names the terminal without its internal ID", await toolTitle(reply));
   const taskText = await replyText(reply);
   check(taskText.includes("bg-done") && taskText.includes('"running":false'), "check_background waits for it and shows its output", taskText);
   await page.waitForTimeout(1000);
@@ -407,6 +408,7 @@ const mutedNow = (page) => page.evaluate(() => {
   ({ reply } = await ask(tool("browser_snapshot", {})));
   check((await replyText(reply)).includes("Hi Ada"), "browser_type and browser_click work the page", await replyText(reply));
   ({ reply } = await ask(tool("browser_console", {})));
+  check((await toolTitle(reply)) === "Read the browser console", "browser_console names the browser", await toolTitle(reply));
   check((await replyText(reply)).includes("page loaded") && (await replyText(reply)).includes("clicked Ada"), "browser_console has the page's logs", await replyText(reply));
   ({ saved, reply } = await ask(tool("browser_screenshot", {})));
   const shot = saved.parts.find((p) => p.type === "tool-browser_screenshot");

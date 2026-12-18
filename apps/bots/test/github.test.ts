@@ -103,14 +103,15 @@ test("a check's title and summary, and a comment, are posted neutralized, and st
 
 test("a person's permission on the repository, as GitHub gives it; a login it doesn't know is a 404", async () => {
   const { request, asked } = fakeFetch({
-    "GET /repos/acme/app/collaborators/ada/permission": () => json({ permission: "write", role_name: "maintain", user: { login: "ada" } }),
+    "GET /repos/acme/app/collaborators/ada/permission": () => json({ permission: "write", role_name: "maintain", user: { login: "ada", id: 4242 } }),
     "GET /repos/acme/app/collaborators/eve/permission": () => json({ permission: "none", role_name: "none", user: { login: "eve" } }),
   });
   const github = gitHub("tok", request);
-  assert.equal(await github.permission("github.com/acme/app", "ada"), "write");
-  assert.equal(await github.permission("github.com/acme/app", "eve"), "none");
-  await assert.rejects(github.permission("github.com/acme/app", "no/such user"), (error: unknown) => error instanceof GitHubError && error.status === 404);
-  assert.equal(asked[2].route, "GET /repos/acme/app/collaborators/no%2Fsuch%20user/permission");
+  assert.equal(await github.permission("github.com/acme/app", "ada", 4242), "write");
+  assert.equal(await github.permission("github.com/acme/app", "ada", 4243), "none");
+  assert.equal(await github.permission("github.com/acme/app", "eve", 4242), "none");
+  await assert.rejects(github.permission("github.com/acme/app", "no/such user", 4242), (error: unknown) => error instanceof GitHubError && error.status === 404);
+  assert.equal(asked[3].route, "GET /repos/acme/app/collaborators/no%2Fsuch%20user/permission");
 });
 
 test("an installation's token is for the pull request's repository only", async (t) => {

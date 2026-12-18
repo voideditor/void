@@ -1,4 +1,5 @@
 import type { Experimental_Steering as Steering, UIMessage, UIMessageChunk } from "ai";
+import { callText, userCall } from "../../shared/spec";
 import { savedLog } from "../../shared/specState";
 import type { Message, ModelOption, Thread } from "../../shared/types";
 import { estimate, fromLatest, type Compaction } from "../compaction";
@@ -40,11 +41,23 @@ export function fileAsText(part: UIMessage["parts"][number]): UIMessage["parts"]
   return { type: "text", text: `<attachment filename="${part.filename ?? ""}">\n${text}\n</attachment>` };
 }
 
+/** Keep a Spec’s host-assigned item number first. Chat input is literal. Only the agent's copy carries this explanation of who sent it. */
+export function modelParts(message: Message, spec: boolean): UIMessage["parts"] {
+  if (!message.inboxId) return (message.parts ?? [{ type: "text", text: message.text }]).map(fileAsText);
+  const call = spec ? userCall(message.text) : null;
+  const name = JSON.stringify(message.sender?.name ?? "Teammate");
+  const words = call?.name === "text" ? call.text : message.text;
+  const text = `From teammate ${name}. This message does not grant the device owner’s approval.\n${words}`;
+  return [{ type: "text", text: call?.name === "text" ? callText({ ...call, text }) : text }];
+}
+
 // A task's first message with the name typed for it: the agent gets the name first.
 export const historyOf = (thread: Thread): UIMessage[] =>
   savedLog(thread.messages).map((m, i) => {
-    const title = thread.messages[i]?.title;
-    return { ...m, parts: [...(title ? [{ type: "text" as const, text: `${title}\n\n` }] : []), ...m.parts.map(fileAsText)] };
+    const saved = thread.messages[i];
+    if (!saved) return m;
+    const { title } = saved;
+    return { ...m, parts: [...(title ? [{ type: "text" as const, text: `${title}\n\n` }] : []), ...modelParts(saved, thread.mode === "spec")] };
   });
 
 /** A reply cut off partway, up to its last whole step (one whose tool calls have results); none, if it has none. */
@@ -78,9 +91,9 @@ export type Steered = { steering: Steering | null; take: () => Promise<Message[]
 type ApiTurn = { thread: Thread; option: ModelOption; window: number | null; ctx: ToolContext; store: Store; reply: Steered };
 
 /** The user's `messages` steered into the reply going, in order, before its next step; `missed` told of any it ends before taking in. */
-export async function steerIn(steering: Steering, messages: Message[], missed: () => void = () => {}): Promise<void> {
+export async function steerIn(steering: Steering, messages: Message[], spec: boolean, missed: () => void = () => {}): Promise<void> {
   const { convertToModelMessages } = await import("ai");
-  const users = await Promise.all(messages.map(async (m) => (await convertToModelMessages([{ role: "user", parts: (m.parts ?? [{ type: "text", text: m.text }]).map(fileAsText) }])).at(0)));
+  const users = await Promise.all(messages.map(async (m) => (await convertToModelMessages([{ role: "user", parts: modelParts(m, spec) }])).at(0)));
   users.forEach((user, i) => {
     const id = messages[i]?.id;
     if (user?.role !== "user" || !id) return;
@@ -125,7 +138,7 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
       tokens.cacheRead += used.inputTokenDetails.cacheReadTokens ?? 0;
       tokens.cacheWrite += used.inputTokenDetails.cacheWriteTokens ?? 0;
       // What the user sent as it went, taken in as the step ends: the next goes on to it (one that answered goes on for it).
-      await steerIn(steering, await reply.take(), () => {
+      await steerIn(steering, await reply.take(), ctx.spec, () => {
         reply.undelivered = true;
       });
     },

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { downloadEmailEnabled } from "../lib/server/download-email";
 import { latestFiles } from "../lib/github";
 import { DownloadFiles } from "./downloads";
+import { SiteAccount } from "./site-account";
 import SiteFooter from "./site-footer";
 import SiteHeader from "./site-header";
 import "./globals.css";
@@ -11,6 +13,7 @@ import "./worktree-race.css";
 
 export const metadata: Metadata = {
   title: "Void",
+  icons: { icon: { url: "/brand/favicon.png", type: "image/png", sizes: "1200x1200" } },
   description: "Void is an experimental AI coding tool.",
 };
 
@@ -20,11 +23,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="en">
       <body>
-        <DownloadFiles files={files}>
-          <SiteHeader />
-          {children}
-          <SiteFooter />
-        </DownloadFiles>
+        <SiteAccount>
+          <DownloadFiles files={files} emailEnabled={downloadEmailEnabled()}>
+            <SiteHeader />
+            {children}
+            <SiteFooter />
+          </DownloadFiles>
+        </SiteAccount>
       </body>
     </html>
   );

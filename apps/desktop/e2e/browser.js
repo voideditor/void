@@ -145,7 +145,7 @@ const server = http.createServer((req, res) => {
     const before = threadId ? threads().find((t) => t.id === threadId).messages.length : 0;
     await page.fill(".composer textarea", text);
     await page.press(".composer textarea", "Enter");
-    if (!threadId) threadId = (await until(() => threads().find((t) => t.messages[0]?.text === `[text 1] ${text}`), "the new chat")).id;
+    if (!threadId) threadId = (await until(() => threads().find((t) => [text, `[text 1] ${text}`].includes(t.messages[0]?.text)), "the new chat")).id;
     let asked = null;
     if (answer) {
       await page.locator('.asks button:text-is("Allow")').last().waitFor({ timeout: 15000 });
@@ -245,10 +245,10 @@ const server = http.createServer((req, res) => {
   check(r.error?.includes("still there after 1 s"), "and says when what's to go doesn't", r.error);
 
   // ---- JavaScript
-  ({ out } = await call("browser_eval", { code: "await new Promise((r) => setTimeout(r, 20)); document.title" }));
-  check(out?.value === "Lab", "browser_eval runs JavaScript, top-level await too, and gives its value", out);
+  r = await call("browser_eval", { code: "await new Promise((r) => setTimeout(r, 20)); document.title" });
+  check(r.title === "Ran JavaScript on the page" && r.out?.value === "Lab", "browser_eval runs JavaScript, top-level await too, and gives its value", r);
   r = await call("browser_eval", { code: "throw new Error('boom')" });
-  check(r.error?.includes("boom") && r.title === "Run JavaScript in the page", "and the page's error, if it throws", r);
+  check(r.error?.includes("boom") && r.title === "Run JavaScript on the page", "and the page's error, if it throws", r);
 
   // ---- network
   await call("browser_click", { ref: await ref("Fetch") });
@@ -293,8 +293,8 @@ const server = http.createServer((req, res) => {
   check(out?.pages === 3 && out.text.length === 40000 && out.elements.length === 500 && out.elements[150]?.startsWith("[e151] button"), "a long page comes in pages of 40,000 characters and 500 elements", out && { pages: out.pages, text: out.text.length, elements: out.elements.length });
   ({ out } = await call("browser_snapshot", { page: 3 }));
   check(out?.page === 3 && out.elements.at(-1) === '[e1200] button "Button 1200"', "page 3 has the rest", out?.elements?.at(-1));
-  ({ out } = await call("browser_find", { query: "Button 1199" }));
-  check(JSON.stringify(out?.found) === JSON.stringify(['[e1199] button "Button 1199"']), "browser_find finds one among them", out);
+  r = await call("browser_find", { query: "Button 1199" });
+  check(r.title === "Scraped for <Button 1199>" && JSON.stringify(r.out?.found) === JSON.stringify(['[e1199] button "Button 1199"']), "browser_find finds one among them", r);
 
   // ---- close
   await calls(["browser_open", { url: `${site}/` }]);
@@ -302,7 +302,7 @@ const server = http.createServer((req, res) => {
   const before = await page.locator(".side-tabs .side-tab .label").allInnerTexts();
   r = await call("browser_close");
   await until(async () => (await page.locator(".side-tabs .side-tab").count()) === before.length - 1, "the tab to close");
-  check(r.title === "Closed the tab" && r.out?.tabs?.length === 1 && r.out.tabs[0].title === "Long", "browser_close closes the tab, beside the chat too", { before, after: await page.locator(".side-tabs .side-tab .label").allInnerTexts(), out: r.out });
+  check(r.title === "Closed tab" && r.out?.tabs?.length === 1 && r.out.tabs[0].title === "Long", "browser_close closes the tab, beside the chat too", { before, after: await page.locator(".side-tabs .side-tab .label").allInnerTexts(), out: r.out });
 
   // ---- Settings › Plugins: Chrome DevTools and Playwright, for the user's own Chrome, run on this computer
   doing = "Plugins";

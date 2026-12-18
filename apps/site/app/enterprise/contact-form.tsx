@@ -27,8 +27,8 @@ export default function ContactForm() {
     setError(null);
     try {
       const { error } = await supabase().rpc("send_enterprise_inquiry", { name, email, role, reason });
-      // The function's own checks say what's wrong (22023); anything else, it's tried again.
-      if (error) setError(error.code === "22023" ? error.message : FAILED);
+      // Show the function’s validation, payload and rate limit messages.
+      if (error) setError(["22023", "PT413", "PT429"].includes(error.code) ? error.message : FAILED);
       else setSent(true);
     } catch {
       setError(FAILED);

@@ -20,7 +20,22 @@ your `node_modules`, `.env` and build caches, in a fraction of the time and disk
 | [`packages/cow-worktree`](packages/cow-worktree) | The core, in Python: `create_worktree()`, the `cow-worktree` CLI, a Claude Code hook adapter, tests and benchmarks. Its [README](packages/cow-worktree/README.md) explains how it works and its caveats. |
 | [`apps/site`](apps/site) | void-dispatch.com (Next.js): the app's screenshots and its download. |
 | [`apps/website`](apps/website) | Demo site (Vite, React, TypeScript) that replays measured benchmark runs as a race against `git worktree add`. |
-| [`apps/desktop`](apps/desktop) | Electron app (React renderer): a sidebar of projects, each with a folder (a git repository) or none, and their folders' worktrees; a worktree's chats are tabs over the chat, with the chats Claude Code, Codex, OpenCode, Cursor and Copilot had in it (to read). A chat started on "New worktree" creates one with `cow-worktree`. A chat in a project without a folder has no folder: no files, commands or terminal. No project is a project as any other, its own repository in the app's data folder; any task, a backlog one's too, gets more agents from its +. The project picker suggests repos you've used with Claude Code, Codex or OpenCode. Chats reply through the Vercel AI SDK from any provider in [models.dev](https://models.dev)'s catalog, connected as OpenCode connects them: an API key, or for Amazon Bedrock an AWS profile (SSO included) or access keys, for Google Vertex AI Google Cloud credentials, for Azure the Azure CLI's Entra ID; keys in the environment, Ollama, LM Studio and vLLM running locally, and any OpenAI-compatible API work too. Secrets are encrypted with Electron `safeStorage`. The model works as an agent in the chat's worktree: it reads and edits files, runs shell commands and background tasks, uses the terminal (`node-pty` + xterm.js) and browser panels beside the chat, starts subagents, and reads your other chats. Commands and file changes ask first, unless Settings says not to. A Changes panel shows a worktree's uncommitted diff (`react-diff-view`). Projects and chats are saved as JSON in the OS app-data folder (`~/Library/Application Support/dispatch` on macOS). |
+| [`apps/desktop`](apps/desktop) | Electron app (React renderer): a sidebar of projects, each with a folder (a git repository) or none, and their folders' worktrees; a worktree's chats are tabs over the chat, with the chats Claude Code, Codex, OpenCode, Cursor and Copilot had in it (to read). A chat started on "New worktree" creates one with `cow-worktree`. A chat in a project without a folder has no folder: no files, commands or terminal. No project is a project as any other, its own repository in the app's data folder; any task gets more agents from its +. The project picker suggests repos you've used with Claude Code, Codex or OpenCode. Chats reply through the Vercel AI SDK from any provider in [models.dev](https://models.dev)'s catalog, connected as OpenCode connects them: an API key, or for Amazon Bedrock an AWS profile (SSO included) or access keys, for Google Vertex AI Google Cloud credentials, for Azure the Azure CLI's Entra ID; keys in the environment, Ollama, LM Studio and vLLM running locally, and any OpenAI-compatible API work too. Secrets are encrypted with Electron `safeStorage`. The model works as an agent in the chat's worktree: it reads and edits files, runs shell commands and background tasks, uses the terminal (`node-pty` + xterm.js) and browser panels beside the chat, starts subagents, and reads your other chats. Commands and file changes ask first, unless Settings says not to. A Changes panel shows a worktree's uncommitted diff (`react-diff-view`). Projects and chats are saved as JSON in the OS app-data folder (`~/Library/Application Support/dispatch` on macOS). |
+
+## Dictation
+
+On Apple silicon Macs running macOS 26 or later, click the waveform beside Send or press **⌥V** or **⌃⇧D**
+to dictate a task, chat reply or spec item. The latest word appears in gray while the recognizer revises it.
+Click Send to stop and send immediately, including the gray word. Click the waveform again or press Enter to
+let dictation finish and keep the text for editing. Press Escape to restore the original text and selection.
+
+Void asks for microphone access on first use. macOS may need to download its speech model for your system language.
+Apple’s SpeechAnalyzer runs on your Mac. Void doesn’t store or upload the audio. Dictated text follows the same
+draft, sending and sharing rules as typed text. If access was denied, enable Void under System Settings › Privacy &
+Security › Microphone and reopen the app.
+
+Building the helper from source or packaging the Mac app requires the macOS 26 SDK or later.
+Run `node apps/desktop/e2e/dictation.js` after building for the simulated microphone checks.
 
 ## How a spec works
 
@@ -32,11 +47,10 @@ your `node_modules`, `.env` and build caches, in a fraction of the time and disk
 ## What Void keeps about its users
 
 Two places: usage data in PostHog (project 786865, US Cloud), and accounts in Supabase (the `void` project, in the
-VoidScript organization), with what people share with their org (and, from the site, enterprise inquiries: Enterprise
-inquiries, below). Nothing a person types, no file's name or contents, no
-path and no project, repository, branch or chat name goes to either, except for project memories (below) and a task they share with their org (its eye
-open, as new tasks start): its title, branch, pull request and chats go to Supabase, for their org to read (Sharing,
-below); its chats include what its agents did (tool calls, their output cut short), so they can quote code. A project's
+VoidScript organization), with what people share with their team and enterprise inquiries from the site. Supabase
+stores project memories, shared sessions and requests to message a teammate’s chat, including pending and declined
+requests. A shared session’s title, branch, pull request and chats are visible to the team. Chats include what the
+agents did (tool calls with their output cut short), so they can quote code. See [Sharing](#sharing-supabase). A project's
 PR reviewers send each pull request's diff to Claude on Amazon Bedrock, as void-swarm, and keep what they said, which can
 quote it too, but not the diff (PR Reviewers, below). Model keys and MCP servers' settings stay on the computer, encrypted
 with Electron's `safeStorage`.
@@ -73,6 +87,8 @@ app's file it downloads, when it's one) and `github_clicked`. Each of the site's
 (down to the city and postal code), looked up from their IP, which PostHog hasn't kept since December 12, 2026 (the
 project discards IPs); events from before then still have it.
 
+See [Database security and usage limits](docs/database-security.md) for quotas, retry behavior, and the review budget.
+
 ### Accounts (Supabase)
 
 The desktop app asks everyone to sign in before it opens (getting started, `apps/desktop/src/renderer/welcome/Welcome.tsx`):
@@ -107,6 +123,7 @@ read and change only their own rows, and only the columns the migration grants.
 | `email` | The account's email, as Supabase Auth has it (kept by a trigger, not written by the app) |
 | `github_login`, `github_id` | The GitHub account linked by Connect GitHub (asked for where the app uses GitHub, or Settings › Account › GitHub: its Supabase Auth identity), copied there by `link_github()`; PR reviewers go by it |
 | `analytics_enabled` | Whether the person shares analytics: Settings › Toggles › Analytics |
+| `teammate_messages` | How to handle messages to this account’s shared chats across all teams and devices (`ask` by default, or `immediate`) |
 | `created_at`, `updated_at` | |
 
 `devices`, one per computer each person signs in on (added, or seen again, by `device_seen()` as the app opens):
@@ -121,46 +138,81 @@ read and change only their own rows, and only the columns the migration grants.
 
 ### Sharing (Supabase)
 
-Everyone has an org of their own, made with their account; Settings › Share with friends gives its invite link
-(`https://void-dispatch.com/join/<token>`, the site's join page), which joins whoever opens it to that org. The sidebar's
-org switcher picks the org whose shared tasks the Kanban shows, and where tasks shared from then on go. The tables are
-made by [`supabase/migrations/20261209000000_orgs_tasks_bots.sql`](supabase/migrations/20261209000000_orgs_tasks_bots.sql);
-row level security lets an org's members read its rows, and only a task's creator change it:
+Each account starts with a team. Use **Settings › Team** or **Invite people…** in the sidebar’s team switcher
+to copy the invite link (`https://void-dispatch.com/join/<token>`). Private sessions stay off the team.
+
+Open a teammate’s shared session from the board or sidebar, choose **Main agent** or an agent tab and send up to
+16,000 characters of text. The message goes to that chat on the computer running the session. If that computer
+is offline, the request waits until the owner has Void open and signed in there. Your own sessions on another
+computer remain read-only. For legacy drafts, the owner needs to start the task before teammates can message it.
+
+**Settings › Toggles › Teammate messages** applies to all your teams and devices.
+
+- **Ask** is the default. An orange dot marks the task and chat on the session’s computer. Each request waits at
+  the end of its chat. **Accept** sends it to the agent. **Decline** leaves the message visible to everyone in
+  the shared chat with a **Declined** label. The agent never receives it. Use **Chat requests** in the sidebar
+  to cycle through chats with pending requests across teams.
+- **Accept** lets teammates start a turn or steer a running agent without your review. Earlier requests
+  still need a decision. The agent uses your model and the chat’s permissions on your computer. With **Full access**,
+  a teammate’s prompt can cause the agent to edit files or run commands without asking you.
+
+Only the sender and session owner can see a pending request. The owner can copy the text. While it’s pending, the
+sender can **Revoke** it to move the text to the top of their draft in that chat. This clears the request text
+on the server. There’s no editing in place. If the owner already accepted or declined the message, that decision
+stands. Hover over a sender’s initials to see their full name. **Delivered** means the computer saved the message
+or queued it for the running agent. A [team send](docs/team-billing.md#free-team-sync) counts when the server
+saves the request, including requests later declined or revoked.
+
+The sidebar’s team switcher chooses which sessions to show and where to share new ones. The app saves that choice
+in `team.json` in its data folder. Apply the Supabase migrations in order through
+[chat request revocation](supabase/migrations/20261218094131_chat_request_revoke.sql). The session owner’s app
+writes the transcript. Teammates submit requests through `send_chat_message` and withdraw them through
+`revoke_chat_message`. Requests made before that migration retain their original visibility on decline.
 
 | Table | What |
 |---|---|
-| `orgs`, `org_members`, `org_invites` | Each org, its members (owner or member), and its invite link's token |
-| `projects` | A repository an org works on (`github.com/owner/name`), made as a task there is first shared or a PR reviewer made |
-| `tasks`, `task_chats`, `messages` | A shared task (its title, state on the Kanban, branch, pull request, and the computer it's on), its Spec Manager and Agent chats, and their messages (tool output cut short, files left out), written as they change, a reply as it comes; crossing a task's eye takes them down |
+| `orgs`, `org_members`, `org_invites` | Each team, its members (owner or member) and its invite link’s token |
+| `projects` | A repository a team works on (`github.com/owner/name`), added when someone first shares a session or creates a PR reviewer |
+| `tasks`, `task_chats` | The shared session, its computer (`device_id`) and its chats. Each chat has a `conversation_id` so a reset can invalidate earlier requests. |
+| `chat_inbox` | The request text, sender, owner, team, destination chat, conversation and device, delivery preference at send time and status. |
+| `messages` | Shared transcript with tool output shortened and files omitted. `sender_id` identifies the person who sent a message, `inbox_id` links a teammate’s message to its request and `is_app` marks app-generated messages. Older and signed-out messages may have no recorded sender. |
 | `pr_bots`, `pr_bot_runs` | A project's PR reviewers (name, color, system prompt, who last changed it), and each one's verdict on a pull request's commit (summary, comment, tokens used); not the diff, though a comment can quote it |
-
-The app keeps the org picked in `org.json` in its data folder (`apps/desktop/src/main/cloud.ts`).
 
 ### Project memories
 
-Open **⋯ → Project settings** on a team project's board or sidebar row. **View memories** opens the folder containing
-`Project memories.txt` in your file manager. The file lists each memory, its author and its last update.
-Anyone with access to the project in that org can read those memories. The same repository in another
-org has a separate collection. Void refreshes the file from Supabase and overwrites local edits.
+In **Settings → Toggles**, **Automatic memories** defaults to **Save** and **Memory model** defaults to
+**Session model** (the shared task’s model). These defaults apply on this device.
+In **Project settings → Memories**, you can override either choice for your account on this team project. Choose
+**Use global** to follow that default again. **Don’t save** stops future extraction on this device wherever
+that setting applies. You, your teammates and project agents can still read existing memories.
 
-**Automatic memories** starts off for each person and project. Turn it on to let your configured model
-extract a reusable fact when you finish a shared task. This can use model quota. Void sends recent user
-discussion and the visible outcome of the main task, including completed Spec items, plus that task's earlier memory when applicable.
-It skips private tasks, tool output, attachments and side chats. Keep secrets out of shared tasks.
+You or the Main agent can mark the **whole shared task** Done. Void then waits for a successful final reply,
+all agents to finish and any pending questions to be resolved. Finishing a reply or an individual Spec
+item alone won’t trigger extraction. After the task syncs, one background model call can create or revise
+up to five distinct memories. This uses model quota even if the model finds nothing worth saving.
 
-Each task can contribute one memory. Void skips duplicate names or identical content. A later completion
-can revise the same task's memory on the same topic. Removing a task from the shared board by unsharing
-or archiving it removes its memory too. Turning
-automatic creation off leaves existing memories available to the team.
+The model receives recent user discussion and the visible outcome of the main task, including completed
+Spec items, plus earlier memories from that task when applicable. Void skips private tasks, tool output,
+attachments and side chats. Keep secrets out of shared tasks. Void skips duplicate names and identical
+content. A later completion can revise a matching topic from the same task or add a new one.
+Unsharing or archiving the task removes its memories from the team project.
 
-Project agents get a short index of recent names and authors. They can use `list_memories` and
-`read_memory` to read more. Void omits memory tool inputs and outputs from shared transcripts.
-Ordinary messages may still quote memories.
+On a team project’s board or sidebar row, open **⋯ → Project settings → Memories → View memories**.
+This opens the folder containing `Project memories.txt` in your file manager. The file lists each memory,
+its author and its last update. Void refreshes it from Supabase and overwrites local edits. The same
+repository in another team has a separate collection.
+
+Project agents get a short index of recent names and authors. Their memory tools are read-only.
+They can use `list_memories` and `read_memory` to read more. Only the background extractor writes memories.
+Void omits memory tool inputs and outputs from shared transcripts. Ordinary messages may still quote memories.
 
 The [schema migration](supabase/migrations/20261217075158_project_memories.sql) adds `memories` to
-Supabase Realtime and stores individual opt-ins in `memory_preferences`. The
-[write policies](supabase/migrations/20261217080946_automatic_project_memories.sql) require opt-in and
-a shared task belonging to the author. The desktop app syncs project memories on first use, then
+Supabase Realtime. The [write policies](supabase/migrations/20261217080946_automatic_project_memories.sql)
+require a shared task belonging to the author and a `memory_preferences` row for that account and project.
+Void creates the row on first eligible use. Apply the
+[multiple memories migration](supabase/migrations/20261218102647_multiple_project_memories.sql)
+before releasing the desktop update so a single task can contribute several topics.
+The desktop app syncs project memories on first use, then
 refreshes them on changes and reconnects. Local files live under the app's data folder in
 `memories/<account>/<org>/<project>/`. Void clears active copies when you switch teams or sign out.
 
@@ -175,7 +227,7 @@ The site's enterprise page (`https://void-dispatch.com/enterprise`, `apps/site/a
 name, a work email, a role, and why they're interested, if they say. Each one sent is a row in `enterprise_inquiries`, made by
 [`supabase/migrations/20261211000000_enterprise_inquiries.sql`](supabase/migrations/20261211000000_enterprise_inquiries.sql).
 Anyone can add one, signed in or not, but only through `send_enterprise_inquiry()`, which trims what's sent, keeps the email
-in lowercase, adds nothing for the same email again within the minute, and takes no more than 60 in 10 minutes; nobody reads
+in lowercase, adds nothing for the same email again within the minute, and takes at most 60 in 10 minutes and 250 per UTC day. Nobody reads
 them through the Data API. They're read in Supabase's dashboard (Table Editor › `enterprise_inquiries`).
 
 ### PR Reviewers (AWS)
@@ -183,7 +235,7 @@ them through the Data API. They're read in Supabase's dashboard (Table Editor �
 A project's PR reviewers review the pull requests its org's members open there, as the void-swarm GitHub App: GitHub's
 webhook reaches a Lambda function URL, which queues a run of each bot (SQS); a worker asks Claude on Amazon Bedrock with the
 bot's prompt and the pull request's diff, then sets the bot's check on the commit and, on a fail, comments (`[red-bot]: …`).
-Nothing but the run is kept. A pull request's author counts as a member only by the GitHub account linked to their Void
+The database also keeps a separate reservation ledger for rate limits. A pull request's author counts as a member only by the GitHub account linked to their Void
 account (signed in to GitHub through Supabase Auth, never what the app says it is), and a bot runs only where its project's
 creator and its last editor can both read the repository on GitHub; each account has a daily limit of runs. The stack is
 [`apps/bots`](apps/bots) (CDK), in us-east-1; its README says how it's deployed and set up.

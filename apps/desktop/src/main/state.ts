@@ -3,23 +3,24 @@ import path from "node:path";
 import type { FileUIPart } from "ai";
 import { isHiddenChat, type AppState, type Message, type Project, type Thread, type WorkItem, type Worktree } from "../shared/types";
 import { backgroundWork, owing } from "./agent/agents";
-import { defaultChatMode, interrupt, isGoing, replyingThreads, replyStarts, replyTo, specSent } from "./ai";
+import { interrupt, isGoing, replyingThreads, replyStarts, replyTo, specSent } from "./ai";
 import { runningSubagents } from "./backgroundChats";
 import { isBackgroundWorktree } from "./backgroundWorktrees";
 import { cloudState, remoteTasks } from "./cloud";
-import { repoOf } from "./cloudSync";
+import { teammateRequests } from "./chatInbox";
+import { projectRepo } from "./cloudSync";
 import { store } from "./data";
 import { archivedFrom, worktreesOf } from "./git";
 import { forgetPullRequests } from "./github";
 import { emit, stateAnswer } from "./ipc";
 import { arrange, inPlaces, serialized } from "./layout";
-import { userMessage } from "./messages";
+import { appMessage } from "./messages";
 import * as recurring from "./recurring";
 import * as repoReviewers from "./repoReviewers";
 import { pendingRequests } from "./requests";
 import * as reviewRuns from "./reviewRuns";
-import { gitPermissionsOf } from "./gitPermissions";
-import { defaultBranchOf } from "./status";
+import { gitInstructions } from "./gitPermissions";
+import { branchFor } from "./status";
 import { addSteer, steerOf } from "./steering";
 import type { Layout, StoredProject } from "./store";
 import { stopTasksOf, workOf } from "./tasks";
@@ -96,18 +97,19 @@ export async function ownWorktrees(): Promise<(worktreePath: string) => boolean>
  * its worktrees in their saved order (anything new on top) and that order kept in `layout`.
  */
 async function shownProject({ project, name, remote }: Listed, threads: Thread[], layout: Layout, own: (worktreePath: string) => boolean): Promise<Project> {
+  const instructions = await gitInstructions(project);
   const [{ git, branch, worktrees, archived }, defaultBranch, repo] = await Promise.all([
     projectWorktrees(project, threads, layout),
-    project.path ? defaultBranchOf(project.path) : null,
-    project.path ? repoOf(project.path) : null,
+    project.path ? branchFor(project.path, instructions.mergeInto) : null,
+    projectRepo(project),
   ]);
   for (const w of worktrees) if (!w.isMain && own(w.path)) w.own = true;
   worktrees.sort((a, b) => a.label.localeCompare(b.label));
   const arranged = arrange(worktrees, (w) => w.path, layout.worktrees[project.id]);
   layout.worktrees[project.id] = arranged.order;
-  const { teams, ...shown } = project;
+  const { teams, detachedRepo, mergeInto, gitPermissions, ...shown } = project;
   // Archived ones keep their place in the order, for when they're back.
-  const listed = { ...shown, name, path: project.path ?? null, git, defaultBranch, gitPermissions: gitPermissionsOf(project), branch, repo: remote ?? repo, worktrees: arranged.items.filter((w) => !archived(w)), archived: arranged.items.filter(archived) };
+  const listed = { ...shown, name, path: project.path ?? null, git, defaultBranch, ...instructions, branch, repo: remote ?? repo, worktrees: arranged.items.filter((w) => !archived(w)), archived: arranged.items.filter(archived) };
   return remote === null ? listed : { ...listed, remote: true };
 }
 
@@ -139,7 +141,7 @@ export function loadState(): Promise<AppState> {
     const [recurrings, reviewers, runs, background] = await Promise.all([recurring.list(), repoReviewers.list(), reviewRuns.list(), backgroundWork(store)]);
     return stateAnswer({
       projects,
-      threads,
+      threads: store.restoreAgentModes(threads, new Set(projects.filter((p) => p.git).map((p) => p.id)), layout.branches),
       agentTabs: layout.agentTabs,
       replying: replyingThreads(),
       replyingSince: replyStarts(),
@@ -149,6 +151,7 @@ export function loadState(): Promise<AppState> {
       requests: pendingRequests(),
       cloud: cloudState(),
       remoteTasks: remoteTasks(),
+      teammateRequests: teammateRequests(),
       recurring: inShown(recurrings),
       // Those that ran in the cloud (made before it was off) are kept, but out of the app for now: it shows its own. So are
       // those saved from a task's reviewer agent, from while tasks had those (`when`).
@@ -199,10 +202,10 @@ export function stopChat(threadId: string): void {
  * to, if the reply's ended meanwhile. False for what's sent as any message is (Spec mode, or no reply going). The app's words
  * (`app`) stay the app's (Message.app).
  */
-export async function steered(threadId: string, value: string, files: FileUIPart[], options: { id?: string; app?: true }): Promise<boolean> {
-  if (!isGoing(threadId) || ((await store.need(threadId)).mode ?? (await defaultChatMode())) === "spec") return false;
+export async function steered(threadId: string, value: string, files: FileUIPart[], options: Pick<Message, "sender" | "app"> & { id?: string }): Promise<boolean> {
+  if (!isGoing(threadId) || (await store.need(threadId)).mode === "spec") return false;
   const steer = steerOf(value, files, options.id);
-  if (!(await addSteer(threadId, options.app ? { ...steer, app: true } : steer, () => isGoing(threadId)))) replyTo(threadId);
+  if (!(await addSteer(threadId, { ...steer, ...options }, () => isGoing(threadId)))) replyTo(threadId);
   stateChanged();
   return true;
 }
@@ -214,7 +217,7 @@ export async function say(threadId: string, text: string): Promise<void> {
     .update(threadId, (thread) => {
       const now = Date.now();
       // The app's words, not the user's (Message.app).
-      const message: Message = { ...userMessage(text, [], now, thread.messages), app: true };
+      const message = appMessage(text, [], now, thread);
       thread.messages.push(message);
       thread.updatedAt = now;
       return message;

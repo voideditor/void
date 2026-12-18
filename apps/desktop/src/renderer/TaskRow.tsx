@@ -1,9 +1,9 @@
 import { ArrowUp, History, LoaderCircle } from "lucide-react";
 import { type MouseEvent, type ReactNode } from "react";
+import type { BoardGroup, TaskStatus } from "../shared/kanban";
 import type { Priority, Project, PullRequestSummary, Recurring, RemoteTask, Thread } from "../shared/types";
 import type { Drag } from "./boardOrder";
 import { readChangesOf } from "./changesFirst";
-import type { GroupId, Status } from "./boardStatus";
 import type { Statuses } from "./Kanban";
 import { LineCounts } from "./LineCounts";
 import { linesOf } from "./taskTabs";
@@ -13,7 +13,7 @@ import { priorityMenu } from "./priorityMenu";
 import { PullRequestIcon } from "./PullRequestIcon";
 import { readPr, useReadMenu } from "./queries";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
-import { RowPeople } from "./RowPeople";
+import { RowPerson, RowShare } from "./RowPeople";
 import { ActivityDot, StateIcon, type Activity } from "./stateIcons";
 import { useNow } from "./clock";
 import { NameIn } from "./ui/NameIn";
@@ -25,12 +25,12 @@ export type RowPr = Pick<PullRequestSummary, "number" | "title" | "url" | "state
 export type RowEvent = { kind: "push"; at: number } | { kind: "pr"; at: number; pr: RowPr };
 
 /**
- * A task of this computer's (its main agent's chat, which it opens), or one shared with the team from elsewhere (only to
- * read). `status`, its own; `group`, where it shows (groupOf; Archived, archived). `shared` null: a task never shared.
+ * A local task opens its main chat unless a chat needs attention (`attentionId`). A remote task opens the shared view.
+ * `status`, its own; `group`, where it shows (boardGroupOf). `shared` null: a task never shared.
  * `unread`: its agents finished since it was last shown. `history`: its pushes and pull requests, newest first.
  */
-export type Row = { key: string; title: string; group: GroupId; status: Status; repeats: Recurring | null; at: number; since: number; person: string | null; shared: boolean | null; priority: Priority | undefined; rank: string | null; place: string | null; unread: boolean; history: RowEvent[] } & (
-  | { kind: "local"; chat: Thread; worktreePath: string | null }
+export type Row = { key: string; title: string; group: BoardGroup; status: TaskStatus; repeats: Recurring | null; at: number; since: number; person: string | null; shared: boolean | null; priority: Priority | undefined; rank: string | null; place: string | null; unread: boolean; history: RowEvent[] } & (
+  | { kind: "local"; chat: Thread; worktreePath: string | null; attentionId: string | undefined }
   | { kind: "remote"; task: RemoteTask }
 );
 
@@ -96,9 +96,10 @@ interface TaskRowProps {
 }
 
 /**
- * A task's dot under its heading's icon (in progress, alone; else over its group's icon), its title under its heading's name.
- * Its pull requests sit as far right as the rest allows. Then its uncommitted lines, priority, who sees it, who
- * made it and when it last changed. While it's pointed at, its ⋯ covers the time at the right end.
+ * A task's dot under its heading's icon (in progress, alone; else over its group's icon), its title under its heading's name,
+ * its uncommitted lines and who sees it (Just me) right after. Line counts end at the same edge with or without history.
+ * Then its pull requests, priority, who made it and when it last changed. The ⋯ covers the time on hover, leaving Just me
+ * visible. No Run (the user's call, Dec 18).
  */
 export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, onOpenPr, onOpenChanges, lines }: TaskRowProps) {
   const line = (
@@ -107,6 +108,7 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
       ref={drag?.setActivatorNodeRef}
       className="list-item task-row"
       role="button"
+      aria-description={row.shared ? "Shared with team" : undefined}
       tabIndex={0}
       data-title={row.title}
       data-key={row.key}
@@ -132,15 +134,17 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
       </span>
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
+        {lines}
+        <RowShare shared={row.shared} />
         {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
-      <RowHistory row={row} onOpen={onOpenPr} onChanges={onOpenChanges} />
-      <span className="task-lines">{lines}</span>
+      <span className="task-history">
+        <RowHistory row={row} onOpen={onOpenPr} onChanges={onOpenChanges} />
+      </span>
       <RowPriority row={row} />
-      <RowPeople shared={row.shared} person={row.person} />
+      <RowPerson person={row.person} />
       <RowTime at={row.at} />
-      {/* At the row's right end, over its last cell while it's pointed at, its menu lined up with its right edge. */}
       {menu && (
         <span className="row-buttons task-more">
           <MoreMenu entries={menu} align="end" />
@@ -154,16 +158,17 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
 /**
  * Where a task's status goes, on its board row and its sidebar row alike: In progress, its dot alone (what its agents are
  * doing); Done and Canceled, their icon alone (the user's call, Dec 18: "done and canceled shouldnt show status dot just the
- * icon"); else (Backlog, Todo, Repeats) its group's icon, its dot over it while there's something to see.
+ * icon"); else (Backlog, Todo, Repeats) its group's icon, its dot over it while there's something to see. A teammate's
+ * request waiting on it shows on any task, its dot alone, without moving its row.
  */
 export function RowState({ row }: { row: Row }) {
-  if (row.group === "in_progress") return <ActivityDot activity={activityOf(row)} />;
+  if (row.group === "in_progress" || (row.kind === "local" && row.attentionId)) return <ActivityDot activity={activityOf(row)} />;
   const iconOnly = row.group === "done" || row.group === "canceled";
   return <StateIcon state={row.group} activity={iconOnly ? null : activityOf(row)} />;
 }
 
 /** A started task's activity, by the dot in its icon: its agents at work, one asking you, or done since you last looked. */
-export function activityOf(row: Row): Activity | null {
+function activityOf(row: Row): Activity | null {
   if (row.status === "working") return "running";
   if (row.status === "needs_you") return "asking";
   return row.unread ? "new" : null;
@@ -187,7 +192,7 @@ function RowHistory({ row, onOpen, onChanges }: { row: Row; onOpen: (url: string
   const { menu, entry, loading } = useReadMenu();
   const { history } = row;
   const [newest] = history;
-  if (!newest) return <span className="task-prs" />;
+  if (!newest) return null;
   const entries: MenuEntry[] = history.map((event) => {
     if (event.kind === "push") return { id: `push ${event.at}`, label: "Pushed", icon: <EventIcon event={event} />, detail: since(event.at), run: onChanges };
     const { url, number, title } = event.pr;
@@ -201,11 +206,7 @@ function RowHistory({ row, onOpen, onChanges }: { row: Row; onOpen: (url: string
       {newest.kind === "push" ? <History size={14} className="history-icon" /> : <EventIcon event={newest} />}
     </button>
   );
-  return (
-    <span className="task-prs">
-      <Dropdown entries={entries} {...menu} trigger={button} align="end" />
-    </span>
-  );
+  return <Dropdown entries={entries} {...menu} trigger={button} align="end" />;
 }
 
 /** Its priority, once it has one: a button its menu opens from (none on a task shared from elsewhere: it's not its to set). */

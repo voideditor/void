@@ -10,15 +10,17 @@ function replace(name, exported) {
 
 const tasks = new Map();
 const memory = { name: "Project rendering", content: "Rendering happens in the desktop process for offline access." };
+const second = { name: "Theme", content: "The desktop theme follows the operating system." };
+const notes = (...memories) => JSON.stringify({ memories });
 const user = (text, extra = {}) => ({ id: randomUUID(), role: "user", text, ...extra });
 const answer = (extra = {}) => ({ id: randomUUID(), role: "assistant", text: memory.content, finished: true, ...extra });
 
 function task(extra = {}) {
   const root = {
     id: randomUUID(), visibility: "shared", teamId: "team", projectId: "project", creator: { id: "me" }, model: "picked",
-    messages: [user("[text 1] Why is rendering local?"), answer()], ...extra,
+    mode: "chat", messages: [user("Why is rendering local?"), answer()], ...extra,
   };
-  const state = { root, rows: [], saved: [], calls: [], result: () => JSON.stringify(memory) };
+  const state = { root, rows: [], saved: [], calls: [], result: () => notes(memory) };
   tasks.set(root.id, state);
   return state;
 }
@@ -35,31 +37,60 @@ replace("ai", {
 replace("memories", {
   automaticMemories: async (id) => {
     const t = tasks.get(id);
-    return { rows: t.rows, save: async (name, content, prior) => t.saved.push({ name, content, prior }) };
+    return { rows: t.rows, stillEnabled: async () => true, save: async (name, content, prior) => t.saved.push({ name, content, prior }) };
   },
 });
 const { rememberCompletedTask } = require("../dist/main/memoryExtraction");
 const share = (t, status = "done") => rememberCompletedTask(t.root, status, "me");
 async function complete(t) {
   await share(t, "working");
+  t.root.doneAt = Date.now();
   await share(t);
 }
 
 test("only a newly completed shared root is eligible, including manual Done once idle", async () => {
-  const archived = task();
+  const archived = task({ doneAt: 40 });
   await share(archived);
   await share(archived);
   assert.equal(archived.calls.length, 0);
   const t = task();
   for (const status of ["working", "ready", "in_pr", "needs_you"]) await share(t, status);
   assert.equal(t.calls.length, 0);
-  t.root.doneAt = 40;
+  await share(t);
+  assert.equal(t.calls.length, 0);
+  t.root.doneAt = Date.now();
   for (const status of ["working", "needs_you", "ready", "in_pr"]) await share(t, status);
   assert.equal(t.calls.length, 0);
   await Promise.all([share(t), share(t)]);
   assert.deepEqual(t.saved, [{ ...memory, prior: undefined }]);
   assert.equal(t.calls.length, 1);
   assert.equal(t.calls[0].model, "picked");
+});
+
+test("Done before the first upload still runs once, even across repeated polls and Done clicks", async () => {
+  const t = task({ doneAt: Date.now() });
+  await share(t);
+  await share(t);
+  await complete(t);
+  assert.equal(t.calls.length, 1);
+  assert.equal(t.saved.length, 1);
+});
+
+test("one call can yield several independent memories, capped at five", async () => {
+  const t = task();
+  const topics = Array.from({ length: 6 }, (_, i) => ({ name: "Topic " + i, content: "Fact " + i }));
+  t.result = () => notes(...topics);
+  await complete(t);
+  assert.equal(t.calls.length, 1);
+  assert.deepEqual(t.saved, topics.slice(0, 5).map((row) => ({ ...row, prior: undefined })));
+});
+
+test("invalid, sensitive and repeated suggestions cannot poison the rest of a batch", async () => {
+  const t = task();
+  t.result = () => notes(memory, { name: "secret value", content: "local-only-value" }, null,
+    { name: "PROJECT  rendering", content: "Other" }, second);
+  await complete(t);
+  assert.deepEqual(t.saved, [memory, second].map((row) => ({ ...row, prior: undefined })));
 });
 
 test("no provider call for ineligible, private, opted-out, or simulated tasks", async () => {
@@ -69,7 +100,7 @@ test("no provider call for ineligible, private, opted-out, or simulated tasks", 
     { unassigned: true }, { messages: [user("My request"), answer({ finished: false })] },
     { messages: [user("Original"), answer(), user("Keep going")] },
     { messages: [user("Don't remember this discussion."), answer()] },
-    { messages: [user("[text 1] Original"), user("[revoke 1]"), answer()] },
+    { mode: "spec", messages: [user("[text 1] Original"), user("[revoke 1]"), answer()] },
     { messages: [user("Save"), answer({ parts: [{ type: "tool-add_memory", state: "output-error" }] }), answer()] },
     { messages: [user("Update"), answer({ parts: [{ type: "dynamic-tool", toolName: "update_memory" }] }), answer()] },
   ]) {
@@ -91,15 +122,26 @@ test("only shared user text and the answer reach extraction", async () => {
   const t = task({
     messages: [
       user("[terminal] dropped"), user("[agent report] dropped"), user("dropped", { app: true }),
-      user("dropped", { summary: true }), user("[text 1] dropped"), user("[revoke 1]"),
-      user("[text 2] Why local?\nPassword: dropped\nlocal-only-value\n~~~\ndropped\n~~~\n$ dropped"),
+      user("dropped", { summary: true }),
+      user("Why local?\nPassword: dropped\nlocal-only-value\n~~~\ndropped\n~~~\n$ dropped"),
       answer({ parts: [{ type: "text", text: "dropped" }, { type: "tool-shell", toolCallId: "shell", output: "dropped" }, { type: "reasoning", text: "dropped" }, { type: "text", text: memory.content }] }),
       { role: "assistant", parts: [{ type: "data-compaction", data: "dropped" }] },
     ],
   });
   t.rows = [{ name: "Other memory", content: "dropped", mine: false }];
   await complete(t);
-  assert.deepEqual(t.calls[0].prompt, { requests: ["Why local?"], outcome: memory.content, prior: null });
+  assert.deepEqual(t.calls[0].prompt, { requests: ["Why local?"], outcome: memory.content, prior: [] });
+});
+
+test("Chat treats bracketed text literally even when an old Spec tool appears in its history", async () => {
+  const requests = ["[text 1] Example", "[revoke 1]", "[keep going]"];
+  const historical = { type: "tool-tell_user", toolCallId: randomUUID(), state: "output-available", input: { id: 1, text: "dropped" } };
+  const t = task({ messages: [...requests.map((text) => user(text)), answer({ parts: [historical, { type: "text", text: memory.content }] })] });
+  await complete(t);
+  assert.deepEqual(t.calls[0].prompt, { requests, outcome: memory.content, prior: [] });
+  const pending = task({ messages: [user("Question"), answer(), user("[done 1]")] });
+  await complete(pending);
+  assert.equal(pending.calls.length, 0);
 });
 
 test("only a successful trailing Done mark preserves the preceding answer", async () => {
@@ -108,7 +150,7 @@ test("only a successful trailing Done mark preserves the preceding answer", asyn
   for (const tool of [mark, { ...mark, type: "dynamic-tool", toolName: "set_task_status" }]) {
     const t = withTool(tool);
     await complete(t);
-    assert.deepEqual(t.calls[0].prompt, { requests: ["Why local?"], outcome: memory.content, prior: null });
+    assert.deepEqual(t.calls[0].prompt, { requests: ["Why local?"], outcome: memory.content, prior: [] });
   }
   for (const tool of [{ ...mark, state: "output-error" }, { ...mark, state: "input-available" }, { ...mark, input: { status: "in_progress" } }, { ...mark, type: "tool-shell" }]) {
     const t = withTool(tool);
@@ -139,8 +181,10 @@ test("Spec mode extracts confirmed notes for explicit and inferred Done items", 
       ] }),
     ],
   });
+  await share(t, "ready");
+  assert.equal(t.calls.length, 0);
   await complete(t);
-  assert.deepEqual(t.calls[0].prompt, { requests: ["Why local?", "No network?"], outcome: memory.content + "\n\nRendering works offline.", prior: null });
+  assert.deepEqual(t.calls[0].prompt, { requests: ["Why local?", "No network?"], outcome: memory.content + "\n\nRendering works offline.", prior: [] });
   assert.equal(t.saved.length, 1);
   const hidden = task({ mode: "spec", messages: [user("[text 1] Question"), answer({ parts: [done(1), { type: "text", text: "dropped" }] })] });
   await complete(hidden);
@@ -169,8 +213,21 @@ test("an update can only consolidate its original automatic memory for its autho
   assert.equal(t.saved.length, 1);
 });
 
+test("a new completion can revise its own topic and add another, without copying or duplicating notes", async () => {
+  const t = task();
+  const saved = { mine: true, createdBy: "me", origin: "automatic", sourceTaskId: t.root.id };
+  const old = { ...memory, content: "Old details" };
+  const other = { name: "Language", content: "English" };
+  t.rows = [{ ...saved, ...other }, { ...saved, ...old }, { name: "Unrelated", content: "Not in the prompt", mine: false }];
+  t.result = () => notes({ ...memory, name: "PROJECT  RENDERING" }, second, { name: "Appearance", content: second.content },
+    { name: "Unrelated", content: "Other author's topic" }, other);
+  await complete(t);
+  assert.deepEqual(t.calls[0].prompt.prior, [other, old]);
+  assert.deepEqual(t.saved, [{ ...memory, prior: t.rows[1] }, { ...second, prior: undefined }]);
+});
+
 test("empty, malformed or sensitive outputs and revoked access cannot publish", async () => {
-  for (const result of ["{}", "bad", '{"name":"Topic","content":"local-only-value"}', '{"name":"Topic","content":"token=dropped"}']) {
+  for (const result of ["{}", "bad", notes(), notes({ name: "Topic", content: "local-only-value" }), notes({ name: "Topic", content: "token=dropped" })]) {
     const t = task();
     t.result = () => result;
     await complete(t);
@@ -179,10 +236,17 @@ test("empty, malformed or sensitive outputs and revoked access cannot publish", 
   const t = task();
   t.result = () => {
     t.root = { ...t.root, visibility: "private" };
-    return JSON.stringify(memory);
+    return notes(memory, second);
   };
   await complete(t);
   assert.deepEqual(t.saved, []);
+  const reopened = task();
+  reopened.result = () => {
+    reopened.root = { ...reopened.root, doneAt: undefined };
+    return notes(memory, second);
+  };
+  await complete(reopened);
+  assert.deepEqual(reopened.saved, []);
 });
 
 test("a provider failure does not block sync, retry every poll or stop the next task", async (context) => {

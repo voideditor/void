@@ -1,5 +1,4 @@
-/* Shared memory and Auto-push side by side, the page's column wide; their titles, lines and cards level with each other (a
-   subgrid of the three rows). One under the other on a narrow screen. */
+/* Each pair shares three tracks so its titles, descriptions and demos line up. */
 .columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -12,7 +11,11 @@
   grid-row: span 3;
   grid-template-rows: subgrid;
   justify-items: center;
-  align-items: start;
+  scroll-margin-top: calc(var(--bar) + 24px);
+}
+
+.column:nth-child(n + 3) {
+  margin-top: 96px;
 }
 
 .column h2 {

@@ -1,9 +1,8 @@
 // A task's swarm (docs/design.md, A task): its Main agent's tab, and + for an agent, a plain chat on a branch of its own
 // off the task's (a worktree of its own; no spec), its tab there at once, no page swapped in meanwhile and nothing frozen,
 // nothing over its input box and its × taking its branch away; no reviewer agents (start_reviewer is no tool of the Main agent's), nothing on an
-// agent's tab makes it one. + on every task: a backlog one's agent linked to its chat, in
-// its row, deleted with it, and on a branch of its own once it's started. A backlog task's
-// Start: a task of its own, in its own worktree (never put in another's swarm: no subtasks). The sidebar's Projects: every
+// agent's tab makes it one. Saved unstarted tasks can have agents linked to their chat. Deleting the task deletes
+// its agents. Run gives the task its own worktree and each agent a separate branch. The sidebar's Projects: every
 // project's tasks on one board. A board's name typed in place: no box, picked out to type over. No project: a project as
 // any other, its own repository, a task sent there in a worktree, with +.
 // Usage: node e2e/swarm.js (WORKTREE_MODE=git: the same, its worktrees made by git, as Settings' Git default has them)
@@ -168,7 +167,7 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
   const linesRead = await until(async () => (await page.locator(".main-header .main-tab-item", { hasText: "Agent 1" }).locator(".main-tab-lines").count()) === 1, 15000);
   const floatSeen = await page.evaluate(() => (window.__floatWatch.disconnect(), window.__floatSeen));
   check(linesRead && floatSeen.commits > 0 && floatSeen.floating === 0, "nothing over its input box throughout, till its branch's status is read (its tab's lines)", { linesRead, ...floatSeen });
-  check(!!agent && agent.mode === "legacy" && !fs.existsSync(path.join(DATA, "specs", agent.id)), "a plain chat, with no spec of its own", agent && { mode: agent.mode });
+  check(!!agent && agent.mode === "chat" && !fs.existsSync(path.join(DATA, "specs", agent.id)), "a plain chat, with no spec of its own", agent && { mode: agent.mode });
   await page.locator(".messages:not([hidden])").waitFor();
   check((await page.locator(".messages:not([hidden]) .spec-note").count()) === 0, "its chat has no spec at its top (the Main agent's has)");
 
@@ -207,8 +206,7 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
   await sleep(500);
   check(!!answered && !saved().some((t) => t.role === "reviewer") && same(await tabs(), ["Main agent"]), "start_reviewer, asked for: no such tool, no reviewer agent made, no tab", { tabs: await tabs(), last: JSON.stringify(byId(MANAGER.id)?.messages.at(-1) ?? "").slice(0, 300) });
 
-  // ---- + on every task, a backlog one's too (no worktree yet): an agent linked to its chat, its tab; on the board, still one
-  // row; Delete… takes its agent along
+  // + links an agent to an unstarted task's chat. The board keeps one row and Delete removes both.
   const plus = page.locator('.main-header button[aria-label="New agent"]');
   /** On the board: `title`'s row opened, and its +. */
   const addAgent = async (title) => {
@@ -222,7 +220,7 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
   const noted = await until(() => saved().find((t) => t.taskId === NOTE.id));
   check(
     !!noted && noted.role === "agent" && noted.worktreePath === null && noted.projectId === "p-demo" && same(await tabs(), ["Main agent", "Agent 1"]),
-    "a backlog task's + (no worktree yet): an agent linked to its chat, its tab Agent 1, shown",
+    "adding an agent to a saved unstarted task links it to the task's chat and opens Agent 1",
     { noted: noted && { role: noted.role, worktreePath: noted.worktreePath }, tabs: await tabs() },
   );
   await page.locator(".page-title .crumb").click();
@@ -233,7 +231,7 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
   await page.getByRole("menuitem", { name: "Delete…" }).click();
   await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
   check(!!(await until(() => !byId(NOTE.id) && !byId(noted?.id))), "Delete…, on its row: the task and its agent, both gone", { task: !!byId(NOTE.id), agent: !!byId(noted?.id) });
-  // The receipt's, before it's started: Start takes it along.
+  // Give the receipt task an agent before running it.
   await addAgent(RECEIPT.title);
   const receiptAgent = await until(() => saved().find((t) => t.taskId === RECEIPT.id));
 
@@ -253,11 +251,11 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
   await page.locator(".page-title .crumb").click();
   await startByStatus("Show a receipt on the checkout page");
   const receipt = await until(() => !byId(RECEIPT.id)?.unassigned && byId(RECEIPT.id), 15000);
-  check(!!receipt && !receipt.role && !!receipt.worktreePath && receipt.worktreePath !== TASK, "Start: the receipt, though it's like the checkout, a task of its own, its own worktree", receipt && { role: receipt.role, worktreePath: receipt.worktreePath });
+  check(!!receipt && !receipt.role && !!receipt.worktreePath && receipt.worktreePath !== TASK, "Run gives the receipt task a separate worktree from the checkout", receipt && { role: receipt.role, worktreePath: receipt.worktreePath });
   const went = await until(() => !!receipt && branches()[byId(receiptAgent?.id)?.worktreePath] === receipt.worktreePath && byId(receiptAgent.id), 15000);
   check(
     !!went && !went.taskId && went.worktreePath !== receipt.worktreePath && fs.existsSync(went.worktreePath),
-    "and its agent, made in the backlog, goes with it, on a branch of its own off its worktree",
+    "the agent added before the task started gets its own branch off the task's worktree",
     went && { worktreePath: went.worktreePath, taskId: went.taskId },
   );
   await startByStatus("Write the privacy policy");

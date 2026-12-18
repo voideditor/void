@@ -47,7 +47,7 @@ const chat = (title, extra) =>
 chat("Talk", {});
 // Its agent asked for a review of item 1: a field to reply on, under it.
 const review = { type: "tool-ask_user_text", toolCallId: "call-review", state: "output-available", input: { id: 1, awaiting: "Review the page", message: "Does it read right?" }, output: { shown: true } };
-chat("Plan", { mode: "spec", createdAt: at + 1, messages: [{ id: randomUUID(), role: "user", text: "[1] Write the page", createdAt: at + 1 }, { id: randomUUID(), role: "assistant", text: "", parts: [review], createdAt: at + 2, finished: true }] });
+chat("Plan", { mode: "spec", worktreePath: MAIN, worktreeLabel: "main", createdAt: at + 1, messages: [{ id: randomUUID(), role: "user", text: "[1] Write the page", createdAt: at + 1 }, { id: randomUUID(), role: "assistant", text: "", parts: [review], createdAt: at + 2, finished: true }] });
 
 const LONG = "Make each row in the sidebar say what its chat is waiting on, and how long it has waited, ".repeat(5).trim();
 const TALL = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join("\n");
@@ -204,9 +204,8 @@ const fits = (m) => Math.abs(m.has - m.wants) <= 1 && (m.capped || m.hidden <= 1
   await through("the Kanban's input box, the window made narrower and wider", fresh, windows);
   await page.fill(fresh, "");
 
-  // ---- the field to reply on under what a spec's agent asked: in Plan, Talk's task's agent, on its tab
-  await openTask("Talk");
-  await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
+  // ---- the reply field under a question on the separate Spec task
+  await openTask("Plan");
   const add = ".messages:not([hidden]) .spec-item .reply-field";
   await page.locator(add).waitFor();
   await page.fill(add, LONG);

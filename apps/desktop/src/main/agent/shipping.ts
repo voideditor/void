@@ -11,7 +11,7 @@ import { tool, type TaskLead, type ToolContext } from "./context";
 
 /**
  * A Main agent's say over its task's work (docs/design.md, GitHub instructions): what the user lets it do with it
- * (user_git_permissions: commit, push, open its pull request and merge it, each of its own accord or asked first); a step it
+ * (user_git_preferences: commit, push, open its pull request and merge it, each of its own accord or asked first); a step it
  * proposes (propose_push, propose_create_pr, propose_merge_pr: a card over the input box, waited on), taken by itself once
  * the user says yes (where its task is on the board is the user's alone). What it's told of these: agent/index.ts. Its
  * commands are held to the user's word (gate): a step they want asked first runs only once they've said yes to it.
@@ -42,7 +42,7 @@ const branchOf = (task: string) => read(task, "symbolic-ref", "--short", "HEAD")
 const originOf = (task: string) => read(task, "remote", "get-url", "--push", "--all", "origin");
 
 /** Where the task's work stands: its branch, the branch its pull request goes into, what's not committed or pushed, its pull request, its agents' branches not merged in. */
-async function standing({ repo, task }: TaskLead, store: Store) {
+async function standing({ repo, task, teamId }: TaskLead, store: Store) {
   const [branch, preferred, status, unpushed, origin, layout] = await Promise.all([
     branchOf(task),
     defaultBranchOf(repo),
@@ -56,7 +56,7 @@ async function standing({ repo, task }: TaskLead, store: Store) {
   const open = prs?.find((p) => p.state === "OPEN");
   const pr = open ?? prs?.[0];
   const base = open?.baseRefName ?? preferred;
-  const since = await baseOf(task, base);
+  const since = await baseOf(task, base, undefined, teamId);
   const commits = since ? await read(task, "rev-list", "--count", `${since}..HEAD`) : "0";
   const agents = await Promise.all(
     Object.entries(layout.branches)
@@ -92,7 +92,7 @@ type Proposed = { step: GitStep; card: Omit<Proposal, "kind" | "step">; no: stri
 /** The step proposed, as the user lets it be taken: not at all (`no`, why), of its own accord, or on the card's yes. */
 async function propose(ctx: ToolContext & { lead: TaskLead }, toolCallId: string, at: Standing, { step, card, no }: Proposed) {
   const how = await skillText(SKILLS[step]);
-  const left = leaves(await gitPermissions(ctx.lead.projectId))[step];
+  const left = leaves(await gitPermissions(ctx.lead.projectId, ctx.lead.teamId))[step];
   if (no !== null || left === "no") return { approved: false, note: no ?? NEVER[step] };
   if (left === "yes") return { approved: true, note: YOURS, how };
   yeses.delete(ctx.threadId);
@@ -130,12 +130,12 @@ export function shippingTools(context: ToolContext, store: Store, lead: TaskLead
   const ctx = { ...context, lead };
   const here = (): Promise<Standing> => standing(lead, store);
   return {
-    user_git_permissions: tool({
+    user_git_preferences: tool({
       description:
         "What the user lets you do with this task's work, as their GitHub instructions in this project's settings say now: commit it, push it, open its pull request and merge it, each yes (take it yourself, when it's due), ask first (propose it, then take it once they say yes) or no (never). And where the work stands: its branch, the branch its pull request goes into, its commits, files not committed, commits not pushed, its pull request, your agents' branches not merged into it yet.",
       inputSchema: z.object({}),
       execute: async () => {
-        const permissions = await gitPermissions(lead.projectId);
+        const permissions = await gitPermissions(lead.projectId, lead.teamId);
         const steps = leaves(permissions);
         // The push URL is private. It can contain credentials.
         const { origin, ...work } = await here();
@@ -149,7 +149,7 @@ export function shippingTools(context: ToolContext, store: Store, lead: TaskLead
     }),
     propose_push: tool({
       description:
-        "Propose pushing this task's branch, when it's ready to push and the user's GitHub instructions say to ask first (user_git_permissions). It shows them a card over their input box, Push or Not now, and waits for their answer. Once they say yes, push it yourself with git, then and there: it runs without asking them again. Not now: don't push, or propose it again, unless they ask or the work changes.",
+        "Propose pushing this task's branch, when it's ready to push and the user's GitHub instructions say to ask first (user_git_preferences). It shows them a card over their input box, Push or Not now, and waits for their answer. Once they say yes, push it yourself with git, then and there: it runs without asking them again. Not now: don't push, or propose it again, unless they ask or the work changes.",
       inputSchema: z.object({ summary: SUMMARY }),
       execute: async ({ summary }, { toolCallId }) => {
         const at = await here();
@@ -159,7 +159,7 @@ export function shippingTools(context: ToolContext, store: Store, lead: TaskLead
     }),
     propose_create_pr: tool({
       description:
-        "Propose opening this task's pull request, when its work is ready for one (its agents' work merged in, its project checks passing) and the user's GitHub instructions say to ask first (user_git_permissions). It shows them a card over their input box with the title and description you give, Create PR or Not now, and waits for their answer. Once they say yes, push the branch and open it yourself with gh, into the branch the result names, with the exact title and description returned (including Void credit). Not now: don't open it, or propose it again, unless they ask or the work changes.",
+        "Propose opening this task's pull request, when its work is ready for one (its agents' work merged in, its project checks passing) and the user's GitHub instructions say to ask first (user_git_preferences). It shows them a card over their input box with the title and description you give, Create PR or Not now, and waits for their answer. Once they say yes, push the branch and open it yourself with gh, into the branch the result names, with the exact title and description returned (including Void credit). Not now: don't open it, or propose it again, unless they ask or the work changes.",
       inputSchema: z.object({ title: z.string().describe("The pull request's title"), description: z.string().describe("Its description, in Markdown, as you'll open it") }),
       execute: async ({ title, description }, { toolCallId }) => {
         const at = await here();
@@ -170,7 +170,7 @@ export function shippingTools(context: ToolContext, store: Store, lead: TaskLead
     }),
     propose_merge_pr: tool({
       description:
-        "Propose merging this task's open pull request, when it's ready to merge (its checks green) and the user's GitHub instructions say to ask first (user_git_permissions). It shows them a card over their input box, Merge PR or Not now, and waits for their answer. Once they say yes, merge it yourself with gh, then and there. Not now: don't merge it, or propose it again, unless they ask or the work changes.",
+        "Propose merging this task's open pull request, when it's ready to merge (its checks green) and the user's GitHub instructions say to ask first (user_git_preferences). It shows them a card over their input box, Merge PR or Not now, and waits for their answer. Once they say yes, merge it yourself with gh, then and there. Not now: don't merge it, or propose it again, unless they ask or the work changes.",
       inputSchema: z.object({ summary: SUMMARY }),
       execute: async ({ summary }, { toolCallId }) => {
         const at = await here();
@@ -266,7 +266,7 @@ async function redeem(ctx: ToolContext, lead: TaskLead, yes: Approval, step: Git
   const current = await stillMatches(lead, yes);
   if (ctx.signal.aborted || yeses.get(ctx.threadId) !== yes) throw new Error(ASK_FIRST[step]);
   yeses.delete(ctx.threadId);
-  if (!current) throw new Error("The branch, remote or pull request changed or couldn't be verified. Check user_git_permissions and propose again.");
+  if (!current) throw new Error("The branch, remote or pull request changed or couldn't be verified. Check user_git_preferences and propose again.");
   if (step === "push" && yes.step !== "push") yeses.set(ctx.threadId, { ...yes, push: false });
 }
 
@@ -298,7 +298,7 @@ export async function gate(ctx: ToolContext, tool: string, command: string): Pro
     if ((ctx.branch || ctx.background || ctx.review) && steps.some((s) => s !== "commit")) throw new Error(AGENTS_DONT);
     return "ask";
   }
-  const left = leaves(await gitPermissions(ctx.lead.projectId));
+  const left = leaves(await gitPermissions(ctx.lead.projectId, ctx.lead.teamId));
   for (const step of steps) {
     if (left[step] === "no") throw new Error(step === "commit" ? NO_COMMITS : NEVER[step]);
   }

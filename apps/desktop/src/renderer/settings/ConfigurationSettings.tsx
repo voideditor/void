@@ -1,10 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import type { SearchEngine, Theme } from "../../shared/types";
+import type { SearchEngine, TeammateMessages, Theme } from "../../shared/types";
 import { api } from "../api";
 import { Picker } from "../Picker";
 import { useAppUpdate, useDrawnWithChanges } from "../queries";
-import { Tip } from "../Tip";
 import { showError } from "../ui/ErrorPopups";
 import { Setting } from "./ProjectSettings";
 import "./Settings.css";
@@ -21,25 +20,25 @@ export function useSetting<T>(key: string, get: () => Promise<T>, set: (value: T
   return { value, change };
 }
 
-function PickerSetting<T extends string>({ label, options, byDefault, get, set }: { label: string; options: { value: T; label: string }[]; byDefault: T; get: () => Promise<T>; set: (value: T) => Promise<T> }) {
+function PickerSetting<T extends string>({ label, options, get, set }: { label: string; options: { value: T; label: string }[]; get: () => Promise<T>; set: (value: T) => Promise<T> }) {
   const { value, change } = useSetting(label, get, set);
   if (!value) return null;
   const pick = (next: string) => {
     const picked = options.find((option) => option.value === next);
     if (picked) change(picked.value);
   };
-  return <Setting label={label}><Picker label={label} value={value} options={options} onChange={pick} align="end" byDefault={byDefault} /></Setting>;
+  return <Setting label={label}><Picker label={label} value={value} options={options} onChange={pick} align="end" /></Setting>;
 }
 
 const THEMES: { value: Theme; label: string }[] = [{ value: "system", label: "System" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }];
 const ENGINES: { value: SearchEngine; label: string }[] = [{ value: "google", label: "Google" }, { value: "duckduckgo", label: "DuckDuckGo" }, { value: "bing", label: "Bing" }];
 
 // Dark till one's picked (main/appearance.ts); Google (main/browser.ts).
-export const AppearanceSettings = () => <PickerSetting label="Theme" options={THEMES} byDefault="dark" get={api.getTheme} set={api.setTheme} />;
-export const BrowserSettings = () => <PickerSetting label="Search engine" options={ENGINES} byDefault="google" get={api.getSearchEngine} set={api.setSearchEngine} />;
+export const AppearanceSettings = () => <PickerSetting label="Theme" options={THEMES} get={api.getTheme} set={api.setTheme} />;
+export const BrowserSettings = () => <PickerSetting label="Search engine" options={ENGINES} get={api.getSearchEngine} set={api.setSearchEngine} />;
 
-/** One of an on-or-off setting's two: its words, saying what it does, the value it sets, and whether it's the one it has at first. */
-type Choice = { label: string; value: boolean; byDefault?: true };
+/** One of an on-or-off setting's two: its label and the value it sets. */
+type Choice = { label: string; value: boolean };
 
 /**
  * Something on or off, as a dropdown of the two, each by what it does (docs/design.md, On or off): its row's label what
@@ -47,29 +46,63 @@ type Choice = { label: string; value: boolean; byDefault?: true };
  */
 function ChoiceSetting({ label, tip, query, choices, get, set }: { label: string; tip?: string; query: string; choices: [Choice, Choice]; get: () => Promise<boolean>; set: (value: boolean) => Promise<boolean> }) {
   const { value, change } = useSetting(query, get, set);
-  const words = <span>{label}</span>;
   const options = choices.map((choice) => ({ label: choice.label, value: String(choice.value) }));
-  const first = choices.find((choice) => choice.byDefault);
   return (
-    <div className="setting setting-choice">
-      {tip ? <Tip label={tip}>{words}</Tip> : words}
-      <Picker label={label} value={value === undefined ? "" : String(value)} options={options} onChange={(next) => change(next === "true")} align="end" byDefault={first && String(first.value)} />
-    </div>
+    <Setting label={label} tip={tip} className="setting-choice">
+      <Picker label={label} value={value === undefined ? "" : String(value)} options={options} onChange={(next) => change(next === "true")} align="end" />
+    </Setting>
   );
 }
 
 /** Whether the app sends usage data (main/analytics.ts; Don’t share, its privacy mode): Share at first. */
 export const PrivacySettings = () => (
-  <ChoiceSetting label="Analytics" query="privacy-mode" choices={[{ label: "Share", value: false, byDefault: true }, { label: "Don’t share", value: true }]} get={api.getPrivacyMode} set={api.setPrivacyMode} />
+  <ChoiceSetting label="Analytics" query="privacy-mode" choices={[{ label: "Share", value: false }, { label: "Don’t share", value: true }]} get={api.getPrivacyMode} set={api.setPrivacyMode} />
 );
+
+export const teammateSettingsQuery = (account: string | undefined) =>
+  queryOptions({ queryKey: ["teammate-messages", account], queryFn: api.getTeammateMessages, gcTime: account ? Infinity : 0, staleTime: 0 });
+
+/** One choice for this account across all teams. Refresh when Settings opens in case another device changed it. */
+export function TeammateSettings({ account }: { account: string | undefined }) {
+  const label = "Teammate messages";
+  const client = useQueryClient();
+  const query = teammateSettingsQuery(account);
+  const { data, isError } = useQuery(query);
+  const [saving, setSaving] = useState<TeammateMessages>();
+  const change = async (next: TeammateMessages) => {
+    setSaving(next);
+    try {
+      await client.cancelQueries({ queryKey: query.queryKey });
+      client.setQueryData(query.queryKey, await api.setTeammateMessages(next));
+    } catch (err) {
+      showError("Couldn’t save the change", err);
+      await client.invalidateQueries(query);
+    } finally {
+      setSaving(undefined);
+    }
+  };
+  return (
+    <Setting label={label} tip="Should we ask to receive messages from teammates?" className="setting-choice">
+      <Picker
+        label={label}
+        value={saving ?? data ?? ""}
+        disabled={!data || !!saving}
+        placeholder={isError ? "Unavailable" : ""}
+        options={[{ value: "ask", label: "Ask" }, { value: "immediate", label: "Accept" }]}
+        onChange={(next) => void change(next === "immediate" ? "immediate" : "ask")}
+        align="end"
+      />
+    </Setting>
+  );
+}
 
 /** Whether a PR review is canceled once its commit's branch has a newer one (main/prReviews.ts): Cancel at first. */
 export const ReviewSettings = () => (
   <ChoiceSetting
     label="Interrupt review bots"
-    tip="Cancel when a newer commit lands"
+    tip="Should we cancel old review bots?"
     query="cancel-stale-reviews"
-    choices={[{ label: "Cancel", value: true, byDefault: true }, { label: "Don’t cancel", value: false }]}
+    choices={[{ label: "Cancel", value: true }, { label: "Don’t cancel", value: false }]}
     get={api.getCancelStaleReviews}
     set={api.setCancelStaleReviews}
   />
@@ -77,7 +110,7 @@ export const ReviewSettings = () => (
 
 /** Whether the computer's kept awake while an agent's at work (main/caffeinate.ts): Caffeinate at first. */
 export const CaffeinateSettings = () => (
-  <ChoiceSetting label="While agents are running" query="caffeinate" choices={[{ label: "Caffeinate", value: true, byDefault: true }, { label: "Don’t caffeinate", value: false }]} get={api.getCaffeinate} set={api.setCaffeinate} />
+  <ChoiceSetting label="While agents are running" query="caffeinate" choices={[{ label: "Caffeinate", value: true }, { label: "Don’t caffeinate", value: false }]} get={api.getCaffeinate} set={api.setCaffeinate} />
 );
 
 export function UpdateSettings() {

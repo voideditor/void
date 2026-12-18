@@ -61,8 +61,9 @@ const MANAGER = chat(1, "Build the checkout page", { worktreePath: TASK, worktre
 const WORKED = chat(2, "Agent 1", { worktreePath: TASK, worktreeLabel: "checkout", role: "agent", messages: [{ id: "m-2", role: "user", text: "[text 1] Style it", createdAt: at }, { id: "r-2", role: "assistant", text: "Styled.", createdAt: at }] });
 // A task's reviewer agent from while tasks had those: kept as it was, shown nowhere.
 const REVIEWER = chat(3, "Reviewer", { worktreePath: TASK, worktreeLabel: "checkout", role: "reviewer", messages: [] });
-const BACKLOG = chat(4, "Show a receipt on the checkout page", { unassigned: true });
-for (const t of [MANAGER, WORKED, REVIEWER, BACKLOG]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
+const UNSTARTED = chat(4, "Show a receipt on the checkout page", { unassigned: true });
+const FINISHED = chat(5, "Check totals", { doneAt: at + 5 });
+for (const t of [MANAGER, WORKED, REVIEWER, UNSTARTED, FINISHED]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
 fs.mkdirSync(path.join(DATA, "specs", REVIEWER.id), { recursive: true });
 fs.writeFileSync(path.join(DATA, "specs", REVIEWER.id, "spec.md"), "Check that nothing logs a secret.\n");
 const saved = () => savedChats(DATA);
@@ -120,6 +121,17 @@ const byId = (id) => saved().find((t) => t.id === id);
     await row("Build the checkout page").click();
     await page.locator(".page-title .crumb").waitFor();
   };
+  const runAndReturn = async (title, boardName = "demo") => {
+    await page.fill(".kanban .composer textarea", title);
+    await page.press(".kanban .composer textarea", "Enter");
+    const back = page.locator(".page-title .crumb").first();
+    await back.waitFor({ timeout: 20000 });
+    const task = await until(() => saved().find((t) => t.title === title && (t.worktreePath || t.projectId === "no-project")), 20000);
+    await back.click();
+    await page.locator(".kanban .board-title", { hasText: boardName }).waitFor();
+    await row(title).waitFor();
+    return task;
+  };
 
   // ---- The sidebar and the board
   await board("demo");
@@ -127,6 +139,9 @@ const byId = (id) => saved().find((t) => t.id === id);
   check(projectRow.marks === 0 && projectRow.label === "demo", "1. Projects in the sidebar: their names alone, no letter on a square", projectRow);
   const sizes = { row: (await style(".kanban .task-row", "fontSize")).fontSize, title: (await style(".kanban .board-title", "fontSize", "fontWeight")) };
   check(sizes.row === "13px" && sizes.title.fontSize === "13px", "2. Smaller text: the board's rows and its title 13px", sizes);
+  const doneHeading = page.locator('.kanban-group[data-group="done"] > .kanban-heading');
+  await doneHeading.click();
+  await row(FINISHED.title).waitFor();
   await page.locator(".kanban-heading").first().hover();
   const looks = await page.evaluate(() => {
     const r = document.querySelector(".kanban .task-row");
@@ -134,8 +149,9 @@ const byId = (id) => saved().find((t) => t.id === id);
       // A row with no priority (these checks' tasks have none): nothing where its priority goes.
       noPriority: r?.querySelector(".task-priority")?.childElementCount === 0,
       // A task's state is its row's, in its first column: in progress, its dot (a faint one with nothing new); else its group's
-      // icon, under its heading's (the user's call, Dec 17: icons on both). Never an icon by its title.
-      onRows: document.querySelectorAll(".kanban .task-row .task-title svg").length,
+      // icon, under its heading's (the user's call, Dec 17: icons on both). No icon by its title but Just me's, right after its
+      // change counts.
+      onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-share-icon")).length,
       states: document.querySelectorAll(".kanban .task-row > .task-state").length,
       rows: document.querySelectorAll(".kanban .task-row").length,
       onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !h.querySelector(".state-icon")),
@@ -152,7 +168,7 @@ const byId = (id) => saved().find((t) => t.id === id);
       looks.headings.length > 1 &&
       looks.headings[0] !== "rgba(0, 0, 0, 0)" &&
       looks.headings.slice(1).every((bg) => bg === "rgba(0, 0, 0, 0)"),
-    "3. The board: a row's priority only once it has one (none, nothing there); its state its first column's (in progress, its dot; else its group's icon), no icon by its title nor on a heading (its arrow there); only the hovered heading is highlighted",
+    "3. Rows show priority only when set and keep state icons in the first column. Only the hovered heading is highlighted",
     looks,
   );
   // The board's groups top to bottom, no icon on any heading, its arrow in the icon's place (its rows have theirs: the user's
@@ -161,14 +177,14 @@ const byId = (id) => saved().find((t) => t.id === id);
     [...document.querySelectorAll(".kanban-heading")].map((h) => [h.querySelector(".label")?.textContent, h.closest(".kanban-group")?.dataset.group, h.querySelectorAll(".state-icon").length]),
   );
   const GROUPS = { Done: "done", "In progress": "in_progress", Bots: "bots", Repeats: "recurring", Todo: "todo", Backlog: "backlog", Canceled: "canceled" };
-  // Light or dark: every row's icon but Done's the one shade, --muted (Backlog's and Canceled's, Repeats' too); Done the
+  // Light or dark: every row's icon but Done's the one shade, --muted; Done the
   // check, --added (green). An In progress row's dot: one asking you
   // --busy (orange), one new to you --unread (blue), one at work the void's static on --faint.
   const COLOR = {
-    todo: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     in_progress: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     bots: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     recurring: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
+    todo: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     backlog: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     canceled: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     done: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
@@ -196,6 +212,14 @@ const byId = (id) => saved().find((t) => t.id === id);
     "45. The board's groups and Bots top to bottom, no icon on a heading (its arrow there): Done, In progress, Bots, Repeats, Todo, Backlog, Canceled (Bots and Repeats under In progress); each row its group's icon in its color (Done's green), an In progress one its dot in its color (asking you orange, new to you blue), a Backlog, Todo or Repeats one's over its icon, none in Done or Canceled",
     { statuses, rowIcons, dots },
   );
+  await doneHeading.click();
+  await row(MANAGER.title).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Status" }).click();
+  const statusMenu = page.locator(".menu", { has: page.locator(".menu-item", { hasText: "In progress" }) });
+  await statusMenu.waitFor();
+  const moves = await statusMenu.locator(".menu-item").evaluateAll((items) => items.map((item) => [item.querySelector(".label")?.textContent, item.querySelector(".menu-key")?.textContent]));
+  check(same(moves, [["Backlog", "0"], ["Todo", "1"], ["In progress", "2"], ["Done", "3"], ["Canceled", "4"]]), "Status: Backlog, Todo, In progress, Done and Canceled, Linear's keys 0 to 4 by them", moves);
+  for (let i = 0; i < 2 && (await page.locator(".menu").count()) > 0; i++) await page.keyboard.press("Escape");
   // A row with none: its priority's menu from its right-click menu's Priority.
   await page.locator(".kanban .task-row").first().click({ button: "right" });
   await page.getByRole("menuitem", { name: "Priority" }).click();
@@ -265,17 +289,17 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".app.incognito").waitFor({ timeout: 5000 }).catch(() => {});
   const tinted = { page: (await style(".kanban", "backgroundColor")).backgroundColor, sidebar: (await style(".sidebar", "backgroundColor")).backgroundColor };
   check(tinted.page !== plain.page && tinted.sidebar !== plain.sidebar, "6. Just me tints the whole window, the sidebar too", { plain, tinted });
-  await page.fill(".kanban .composer textarea", "Tidy the footer");
-  await page.press(".kanban .composer textarea", "Enter");
-  const tidy = await until(() => saved().find((t) => t.messages?.[0]?.text?.includes("Tidy the footer")));
-  // Sent (a Session: its page opens): Just me off again; back on its board, its row there.
+  const tidy = await runAndReturn("Tidy the footer");
+  // Sent: Just me off again, and its row on the board.
   await page.locator(".app.incognito").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-  await board("demo");
-  const tidyTitle = byId(tidy?.id)?.title ?? "Tidy the footer";
-  await row(tidyTitle).waitFor({ timeout: 5000 }).catch(() => {});
   const after = (await style(".kanban", "backgroundColor")).backgroundColor;
-  check(!!tidy && tidy.visibility === "private" && after === plain.page, "7. Sent in Just me: that task alone not shared, Just me off again", { visibility: tidy?.visibility, after });
-  check((await row(tidyTitle).locator('.task-share-icon[aria-label="Just me"]').count()) === 1 && (await row("Build the checkout page").locator('.task-share-icon[aria-label="Shared with team"]').count()) === 1, "8. Each row says who sees it, at its right: the team, or just you");
+  const group = await row("Tidy the footer").evaluate((r) => r.closest(".kanban-group").dataset.group);
+  check(!!tidy?.worktreePath && tidy.visibility === "private" && !tidy.unassigned && group === "in_progress" && after === plain.page, "7. Enter starts a private task in In progress, then turns Just me off", { visibility: tidy?.visibility, group, after });
+  check(
+    (await row("Tidy the footer").locator('.task-title > .task-share-icon[aria-label="Just me"] svg.lucide-user').count()) === 1 &&
+      (await row("Build the checkout page").evaluate((r) => r.getAttribute("aria-description") === "Shared with team" && !r.querySelector(".task-share-icon"))),
+    "8. Private tasks show one person. Shared tasks have an accessible description and no icon",
+  );
   const text = await words();
   check(!/Read a note/.test(text) && (await page.locator(".task-why").count()) === 0, "9. No “Read a note” on a row");
   check(!/\borgs?\b/i.test(text), "10. No “org” on the board (team, everywhere)", text.match(/.{0,30}\borgs?\b.{0,30}/i)?.[0]);
@@ -300,7 +324,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   const desc = page.locator(".kanban .composer textarea");
   const toggle = page.locator(".kanban .composer-options > .composer-more");
   const props = page.locator(".kanban .composer-props");
-  const makePicker = page.locator('.kanban .composer-footer [aria-label="Makes"]');
+  const makePicker = page.locator('.kanban .composer-box .composer-actions > [aria-label="Makes"]');
   const optionsState = async () => ({
     label: await toggle.getAttribute("aria-label"),
     expanded: await toggle.getAttribute("aria-expanded"),
@@ -357,12 +381,12 @@ const byId = (id) => saved().find((t) => t.id === id);
   });
   await page.keyboard.press("Escape");
   await page.locator(".select-menu").waitFor({ state: "detached" });
-  const byModel = await makePicker.evaluate((picker) => {
+  const byAction = await makePicker.evaluate((picker) => {
     const makes = picker.getBoundingClientRect();
-    const model = picker.parentElement.querySelector('[aria-label="Model"]').getBoundingClientRect();
-    return { gap: Math.round(model.left - makes.right), level: Math.round(makes.top - model.top) };
+    const next = picker.parentElement.querySelector(".dictation, .send").getBoundingClientRect();
+    return { gap: next.left - makes.right, level: makes.top + makes.height / 2 - (next.top + next.height / 2) };
   });
-  check(byModel.gap >= 0 && byModel.gap <= 10 && Math.abs(byModel.level) <= 2, "46. Start is immediately left of the model picker", byModel);
+  check(byAction.gap === 2 && Math.abs(byAction.level) <= 0.5, "46. Session sits 2px left of dictation or Send, centered with it inside the box", byAction);
   // Opened out, the description is the box's whole width, as the title is: its scrollbar at the box's right.
   const wide = await page.evaluate(() => {
     const r = (q) => document.querySelector(q).getBoundingClientRect();
@@ -485,12 +509,12 @@ const byId = (id) => saved().find((t) => t.id === id);
     "47. Its arrows open and fold the box smoothly. Typing in it opened out, and Just me, resize the description at once.",
     eases,
   );
-  // Both layers must start on the same frame in the same row.
+  // Both layers must start on the same frame in the task's title bar.
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.evaluate(() => {
     window.titleFades = [];
     document.addEventListener("animationstart", (event) => {
-      if (!event.target.matches(".page-title > .bar-title > .name-in")) return;
+      if (!event.target.matches(".page-title .bar-title > .name-in") || event.target.textContent !== "Footer links tidy") return;
       const title = event.target.parentElement;
       window.titleFades = [...title.children].map((layer) => {
         const animation = layer.getAnimations()[0];
@@ -502,8 +526,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.press(".kanban .composer textarea", "Enter");
   const tidied = await until(() => saved().find((t) => t.messages?.[0]?.text?.includes("Tidy the footer links")), 8000);
   const renamed = await until(() => byId(tidied?.id)?.title === "Footer links tidy" && byId(tidied.id), 15000);
-  // Its page's title (a Session's page opens as it's sent), as its row's on the board would.
-  const label = page.locator(".page-title > .bar-title");
+  const label = page.locator(".page-title .bar-title");
   const settled = await until(async () => (await label.count()) === 1 && label.evaluate((el) => el.textContent === "Footer links tidy" && !el.matches(".name-crossfade")), 5000);
   const fades = await page.evaluate(() => window.titleFades);
   const [oldTitle, newTitle] = fades;
@@ -513,8 +536,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     "43. The first line fades out as the generated title fades in",
     { title: byId(tidied?.id)?.title, fades },
   );
-  await board("demo");
-  await page.fill(".kanban .composer textarea", "");
+  await page.locator(".page-title .crumb").click();
+  await row("Footer links tidy").waitFor();
 
   // ---- No Run on a backlog row (the user's call, Dec 18: "just dont have that"); started by its Status's In progress, a
   // task of its own (no subtasks, no row under another)
@@ -530,7 +553,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 12 });
   await inProgress.click();
   await page.locator(".menu").first().waitFor({ state: "detached" });
-  const started = await until(() => !byId(BACKLOG.id)?.unassigned && byId(BACKLOG.id), 15000);
+  const started = await until(() => !byId(UNSTARTED.id)?.unassigned && byId(UNSTARTED.id), 15000);
   const own = await until(async () => (await row("Show a receipt on the checkout page").count()) === 1 && (await page.locator('.kanban-group[data-group="backlog"] .task-row[data-title="Show a receipt on the checkout page"]').count()) === 0, 5000);
   const rowsLook = await page.evaluate(() => ({ subs: document.querySelectorAll(".kanban .task-row.sub").length, branches: [...document.querySelectorAll(".kanban .task-row")].filter((r) => getComputedStyle(r, "::after").content !== "none").length }));
   check(
@@ -542,10 +565,11 @@ const byId = (id) => saved().find((t) => t.id === id);
   // ---- The project's settings
   await page.locator(".board-more").click();
   await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
-  await page.locator(".project-settings-modal").waitFor();
-  const repo = await page.locator(".project-settings-modal .setting-label").allInnerTexts();
+  const projectSettings = page.locator(".page.project-settings");
+  await projectSettings.locator(".project-settings-title").waitFor();
+  const repo = await projectSettings.locator(".settings-page .setting-label").allInnerTexts();
   // Each pill's chevron in its middle, as its icon is (Merge into's main ⌄)
-  const chevrons = await page.locator(".project-settings-modal .pill").evaluateAll((pills) =>
+  const chevrons = await projectSettings.locator(".settings-page .pill").evaluateAll((pills) =>
     pills.flatMap((p) => {
       const arrow = p.querySelector(".pill-chevron svg, svg.pill-chevron");
       if (!arrow) return [];
@@ -553,13 +577,14 @@ const byId = (id) => saved().find((t) => t.id === id);
       return [Math.round(Math.abs(a.top + a.height / 2 - (b.top + b.height / 2)) * 10) / 10];
     }),
   );
-  const soon = await page.locator('.project-settings-modal [data-setting="Memories"], .project-settings-modal [data-setting="Skills"]').allInnerTexts();
+  const soon = await projectSettings.locator('[data-setting="Memories"], [data-setting="Skills"]').allInnerTexts();
   check(
-    same(repo, ["Name", "Folder", "Merge into", "Commits", "Push", "Pull requests", "Create PR", "Merge PR"]) && soon.length === 0 && (await page.locator(".page.settings").count()) === 0 && chevrons.length > 0 && chevrons.every((off) => off < 0.6),
-    "16. Project settings show Name, Folder, Merge into and the GitHub permissions for this repository, with centered picker chevrons",
+    same(repo, ["Name", "Folder", "Commits", "Push", "Pull requests", "Create PR", "Merge PR", "Merge into"]) && soon.length === 0 && (await page.locator(".page.settings").count()) === 0 && chevrons.length > 0 && chevrons.every((off) => off < 0.6),
+    "16. Project settings show Name and Folder, then the GitHub instructions ending with Merge into, with centered picker chevrons",
     { repo, soon, chevrons },
   );
-  await page.keyboard.press("Escape");
+  await projectSettings.locator(".page-back").click();
+  await projectSettings.waitFor({ state: "detached" });
 
   // ---- Renaming in place
   await page.locator(".kanban .board-title").dblclick();
@@ -607,17 +632,9 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   // Every project's board has the box too: a task sent there goes in the project its picker has, at first the one a message
   // was last sent in (demo's, here).
-  // Sent (a Session: its page opens), every project's board again.
-  const allBoard = async () => {
-    await page.locator(".sidebar-head-label").click();
-    await page.waitForFunction(() => document.querySelector(".sidebar-head-label")?.getAttribute("aria-pressed") === "true" && !!document.querySelector(".kanban .composer textarea"));
-  };
-  await page.fill(".kanban .composer textarea", "Email the checkout page receipt");
-  await page.press(".kanban .composer textarea", "Enter");
-  const emailed = await until(() => saved().find((t) => t.messages?.[0]?.text?.includes("Email the checkout page receipt")), 15000);
-  await allBoard();
+  const emailed = await runAndReturn("Email the checkout page receipt", "All projects");
   check(
-    !!emailed && emailed.projectId === "p-demo",
+    !!emailed?.worktreePath && emailed.projectId === "p-demo" && !emailed.unassigned,
     "44. Every project's board has the task box; a task sent there goes in its project (at first the one last written to)",
     emailed && { projectId: emailed.projectId, unassigned: emailed.unassigned },
   );
@@ -626,10 +643,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   const allMenu = await menu();
   await page.locator(".menu .menu-item", { hasText: "Just me" }).click();
   const justMeOn = { pill: await until(async () => (await page.locator(".kanban .composer .just-me").count()) === 1, 3000), tinted: (await page.locator(".kanban.incognito").count()) === 1 };
-  await page.fill(".kanban .composer textarea", "Draft the refund email");
-  await page.press(".kanban .composer textarea", "Enter");
-  const drafted = await until(() => saved().find((t) => t.messages?.[0]?.text?.includes("Draft the refund email")), 15000);
-  await allBoard();
+  const drafted = await runAndReturn("Draft the refund email", "All projects");
   const offAgain = await until(async () => (await page.locator(".kanban .composer .just-me").count()) === 0, 3000);
   check(
     same(allMenu, ["Settings", "Just me"]) && !!justMeOn.pill && justMeOn.tinted && drafted?.projectId === "p-demo" && drafted?.visibility === "private" && !!offAgain,
@@ -651,10 +665,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await projectPill.click();
   const projectChoices = await menu();
   await page.locator(".menu .menu-item", { hasText: "site" }).click();
-  await page.fill(".kanban .composer textarea", "Email the checkout page receipt again");
-  await page.press(".kanban .composer textarea", "Enter");
-  const toSite = await until(() => saved().find((t) => t.messages?.[0]?.text?.includes("Email the checkout page receipt again")), 15000);
-  await allBoard();
+  const toSite = await runAndReturn("Email the checkout page receipt again", "All projects");
   const stays = { board: await page.locator(".sidebar-head-label").getAttribute("aria-pressed"), pill: (await projectPill.textContent()).trim() };
   check(
     pills.indexOf("Project") === pills.indexOf("Worktree") + 1 && first === "demo" && JSON.stringify(projectChoices) === JSON.stringify(["demo", "site", "No project", "New project"]) && toSite?.projectId === "p-site" && stays.board === "true" && stays.pill === "site",
@@ -663,10 +674,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   await projectPill.click();
   await page.locator(".menu .menu-item", { hasText: "No project" }).click();
-  await page.fill(".kanban .composer textarea", "Email the checkout page receipt once more");
-  await page.press(".kanban .composer textarea", "Enter");
-  const toNone = await until(() => saved().find((t) => t.messages?.[0]?.text?.includes("Email the checkout page receipt once more")), 15000);
-  await allBoard();
+  const toNone = await runAndReturn("Email the checkout page receipt once more", "All projects");
   check(!!toNone && toNone.projectId === "no-project" && (await projectPill.textContent()).trim() === "No project", "56. No project picked: what's sent goes in No project, a project as any other", toNone && { projectId: toNone.projectId });
   const noneRow = row(byId(toNone?.id)?.title ?? "Email the checkout page receipt once more");
   const nonePlace = await until(async () => (await noneRow.count()) === 1 && (await noneRow.locator(".task-place").textContent())?.trim(), 5000);
@@ -710,10 +718,21 @@ const byId = (id) => saved().find((t) => t.id === id);
   const high = await until(async () => (await page.locator('.page-title .task-facts .priority-icon[data-priority="high"]').count()) === 1, 3000);
   // Who made it shows where it's known (an account's name): these checks have none.
   check(facts.right !== null && facts.right < 40 && facts.priority && !facts.status && !!high, "51. A task's title bar, at its right: its priority (changed from its menu, as on its row) and who made it; no status", { ...facts, high });
-  const crumb = await style(".page-title .crumb", "fontSize", "borderTopLeftRadius");
   await page.locator(".page-title .crumb").hover();
-  const crumbHover = (await style(".page-title .crumb", "backgroundColor")).backgroundColor;
-  check(crumb.fontSize === sizes.title.fontSize && crumb.borderTopLeftRadius !== "0px" && crumbHover !== "rgba(0, 0, 0, 0)", "20. Its project's name as big as on its board, a rounded background pointed at (Linear's breadcrumb)", { crumb, crumbHover });
+  const crumb = await page.locator(".page-title .crumb").evaluate((el) => {
+    const css = getComputedStyle(el);
+    const end = el.getBoundingClientRect().right - (css.backgroundClip === "padding-box" ? parseFloat(css.borderRightWidth) : 0);
+    // The SVG box includes empty space. Measure to the round cap of the chevron's stroke.
+    const path = el.nextElementSibling.querySelector("path");
+    const stroke = parseFloat(getComputedStyle(path).strokeWidth) * path.getScreenCTM().a;
+    const inkLeft = path.getBoundingClientRect().left - stroke / 2;
+    return { fontSize: css.fontSize, radius: css.borderTopLeftRadius, fill: css.backgroundColor, gap: inkLeft - end };
+  });
+  check(
+    crumb.fontSize === sizes.title.fontSize && crumb.radius !== "0px" && crumb.fill !== "rgba(0, 0, 0, 0)" && Math.abs(crumb.gap - 4) < 0.1,
+    "20. Back and the project name share a rounded hover background ending 4px before the visible chevron",
+    crumb,
+  );
   const inTask = await page.evaluate(() => {
     const marked = [...document.querySelectorAll(".tree .row.selected")];
     return {

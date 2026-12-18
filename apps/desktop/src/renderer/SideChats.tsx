@@ -136,19 +136,17 @@ function SideChat({ chat, state, actions }: { chat: Thread; state: AppState; act
   return (
     <ThreadView
       thread={chat}
-      mode={chat.mode ?? "legacy"}
       requests={requests}
       work={state.work[chat.id] ?? noWork}
       onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { kind: "work", chat: chat.id, id }))}
       onOpenRunning={() => actions.openBesideChat(chat.id, (p) => openRunning(p, null))}
-      since={state.replyingSince[chat.id]}
       going={state.replying.includes(chat.id)}
       working={agentsAtWork(state, chat.id)}
       onAnswer={answer}
       onRun={actions.runCommand}
       onOpenFile={actions.openFile}
-      onSend={(text, files, id) => updateState(() => api.sendMessage(chat.id, text, files, id))}
-      onSendSpec={(text, files, id) => updateState(() => api.sendSpec(chat.id, text, files, id))}
+      onSend={(text, files, id) => updateState(() => api.sendMessage(chat.id, text, files, { id }))}
+      onSendSpec={(text, files, id) => updateState(() => api.sendSpec(chat.id, text, files, { id }))}
       onSettingsChange={(change) => changeSettings(chat.id, change)}
       onOpenSettings={actions.openApiKeys}
 

@@ -3,7 +3,7 @@ import { stripVTControlCharacters } from "node:util";
 import { replyingThreads, specSent, type ReplyOutcome } from "../ai";
 import * as data from "../data";
 import { emit } from "../ipc";
-import { userMessage } from "../messages";
+import { appMessage } from "../messages";
 import type { CommandEnded } from "../tasks";
 import type { CommandRan } from "../terminal";
 
@@ -51,7 +51,7 @@ async function post(chat: string, text: string, wake: boolean, force = false): P
   const sent = await data.store
     .update(chat, (saved) => {
       const now = Date.now();
-      const message = userMessage(text, [], now, saved.messages);
+      const message = appMessage(text, [], now, saved);
       saved.messages.push(message);
       saved.updatedAt = now;
       return message;

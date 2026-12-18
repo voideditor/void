@@ -37,23 +37,26 @@ interface UserBubbleProps {
   /** Its message's, as saved. */
   id: string;
   title: string | null;
+  sender?: string | undefined;
   text: string;
   /** Sent with it: atop it, inside its bubble, as cards (Attachments); while it's edited, atop its edit box. */
   files?: FileUIPart[] | undefined;
-  /** Its row's class, where it isn't a chat's (Spec view's `spec-message`), and what else is in it there (its state, under it before its pencil). */
+  /** Spec mode adds the `spec-message` class and a status mark beside the bubble. */
   row?: string;
   before?: ReactNode;
+  /** An outgoing request uses the whole action row for its status and Revoke. */
+  hideCopy?: boolean;
 }
 
 /** The user's message (MessageText), its files atop it in its bubble, Copy under it; where it can be edited (Editing), as EditableBubble. */
-export function UserBubble({ id, title, text, files = [], row = "message-row", before }: UserBubbleProps) {
+export function UserBubble({ id, title, text, files = [], row = "message-row", before, sender, hideCopy }: UserBubbleProps) {
   const editing = useContext(EditingContext);
   if (editing?.can(id)) return <EditableBubble editing={editing} id={id} title={title} text={text} files={files} row={row} before={before} />;
   return (
     <div className={row}>
       {before}
-      <MessageText title={title} text={text} files={files} />
-      <MessageCopy title={title} text={text} />
+      <MessageText title={title} text={text} files={files} sender={sender} />
+      {!hideCopy && <MessageCopy title={title} text={text} />}
     </div>
   );
 }
@@ -64,7 +67,7 @@ function MessageCopy({ title, text }: { title: string | null; text: string }) {
 }
 
 /**
- * Hover shows Copy and Edit on the right in Chat view, or Edit and Copy beside the status in Spec view.
+ * Hover shows Copy and Edit below the bubble at its right.
  * Edit opens the bubble in place with its files and the action and Cancel underneath. Undo edit follows a saved edit.
  */
 function EditableBubble({ editing, id, title, text, files, row, before }: UserBubbleProps & { editing: Editing; files: FileUIPart[]; row: string }) {

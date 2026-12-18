@@ -5,7 +5,7 @@ import path from "node:path";
 import type { ToolSet, UIMessage, UIMessageChunk } from "ai";
 import type { Message, ModelOption, Thread } from "../../shared/types";
 import { createTools, systemPrompt, type ToolContext } from "../agent";
-import { fileAsText, type Produced, type Steered } from "../agent/loop";
+import { modelParts, type Produced, type Steered } from "../agent/loop";
 import { NO_IMAGE } from "../agent/stream";
 import type { AgentModelOf, ProviderModel } from "../providers";
 import { shellEnv } from "../shellEnv";
@@ -31,7 +31,7 @@ type OutputPart = Extract<ModelOutput, { type: "content" }>["value"][number];
  */
 type ChatAgent = AgentModelOf & Pick<AgentTurn, "effort" | "fast" | "learned" | "env">;
 /** `steers`: a chat's turn's steering, which takes in what the user sent as it went (steering.ts); none for a subagent's. */
-type AgentReply = Omit<AgentTurn, "mcp" | "emit" | "model" | "steerable"> & ChatAgent & { tools: ToolSet; write: (chunk: UIMessageChunk) => void; steers?: Steered };
+type AgentReply = Omit<AgentTurn, "mcp" | "emit" | "model" | "steerable"> & ChatAgent & { spec: boolean; tools: ToolSet; write: (chunk: UIMessageChunk) => void; steers?: Steered };
 
 /** A tool's description: its own, or (one made from the chat's context) what it gives with none. */
 function describe(tool: AppTool): string {
@@ -114,7 +114,7 @@ async function mcpTools(tools: ToolSet, at: { write: (chunk: UIMessageChunk) => 
 }
 
 /** One of the agent's turns, written as chunks: its conversation's session, to go on with. */
-async function agentReply({ agent, found, tools, write, steers, ...turn }: AgentReply): Promise<{ session: string | null }> {
+async function agentReply({ agent, found, tools, write, steers, spec, ...turn }: AgentReply): Promise<{ session: string | null }> {
   let session = turn.session;
   let text: string | null = null;
   const closeText = () => {
@@ -131,7 +131,7 @@ async function agentReply({ agent, found, tools, write, steers, ...turn }: Agent
     // Stopped, what's waiting is sent as the reply ends (ai.ts settle).
     if (!take || !steers || turn.signal.aborted) return;
     for (const message of await steers.take()) {
-      if (!(await take(wordsOf(message)).catch(() => false))) {
+      if (!(await take(wordsOf(message, spec)).catch(() => false))) {
         steers.undelivered = true;
         continue;
       }
@@ -238,7 +238,8 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
         const done = await agentReply({
           ...chat,
           session,
-          prompt: thread.messages.at(-1)?.role === "assistant" ? "Go on from where you stopped." : agentPrompt(thread, session !== null),
+          spec: ctx.spec,
+          prompt: agentPrompt(thread, session !== null),
           system: systemPrompt(ctx),
           cwd: ctx.cwd ?? noFolder(),
           tools,
@@ -275,19 +276,22 @@ function replyWords(part: UIMessage["parts"][number]): string[] {
   return "toolCallId" in part ? [`[${part.type.replace(/^tool-/, "")}]`] : [];
 }
 
-const wordsOf = (message: Message) =>
-  (message.parts ?? [{ type: "text" as const, text: message.text }])
-    .map(fileAsText)
+const wordsOf = (message: Message, spec: boolean) =>
+  modelParts(message, spec)
     .flatMap(partWords)
     .filter(Boolean)
     .join("\n\n");
 
 /** An agent's turn's prompt: the user's messages since its last reply; with a new conversation, the chat so far quoted before them. */
 function agentPrompt(thread: Thread, goingOn: boolean): string {
+  const spec = thread.mode === "spec";
   const lastReply = thread.messages.map((m) => m.role).lastIndexOf("assistant");
-  const now = thread.messages.slice(lastReply + 1).flatMap((m) => (m.role === "user" ? [wordsOf(m)] : [])).join("\n\n");
+  // A resumed turn can also start a new CLI session, for example after migrating a numbered Chat.
+  const now = thread.messages.at(-1)?.role === "assistant"
+    ? "Go on from where you stopped."
+    : thread.messages.slice(lastReply + 1).flatMap((m) => (m.role === "user" ? [wordsOf(m, spec)] : [])).join("\n\n");
   const before = thread.messages.slice(0, lastReply + 1);
   if (goingOn || before.length === 0) return now;
-  const said = before.map((m) => (m.role === "user" ? `User: ${wordsOf(m)}` : `You: ${(m.parts ?? []).flatMap(replyWords).join("\n") || m.text}`));
+  const said = before.map((m) => (m.role === "user" ? `User: ${wordsOf(m, spec)}` : `You: ${(m.parts ?? []).flatMap(replyWords).join("\n") || m.text}`));
   return `<conversation-so-far>\n${said.join("\n\n")}\n</conversation-so-far>\n\n${now}`;
 }

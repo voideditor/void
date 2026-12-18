@@ -3,7 +3,7 @@ import path from "node:path";
 import matter from "gray-matter";
 import { cache } from "react";
 
-export const siteUrl = "https://void-dispatch.com";
+export { siteUrl } from "./site-url";
 
 export type BlogPost = {
   slug: string;

@@ -1,12 +1,13 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { NO_PROJECT } from "../shared/types";
+import { NO_PROJECT, type GitPermissions } from "../shared/types";
 import { ok } from "./account";
-import { projectRow, repoOf, type Session } from "./cloudSync";
+import { projectRepo, projectRow, repoOf, type Session } from "./cloudSync";
 import { store } from "./data";
+import { resolveGitPermissions } from "./gitPermissions";
 import { projectRoot } from "./git";
 import { cloneRepo } from "./github";
-import { serialized } from "./layout";
+import { oneAtATime, serialized } from "./layout";
 import type { StoredProject } from "./store";
 
 // Projects per team (docs/design.md, The sidebar): a team's projects are one list its members share, the cloud's
@@ -21,6 +22,7 @@ export interface TeamProject {
   repo: string;
   name: string;
   removed_at: string | null;
+  git?: { defaults: Partial<GitPermissions> };
 }
 
 /** A project of the team shown's list: by its name in the list; one not on this computer, its repository (`remote`). */
@@ -34,17 +36,28 @@ export interface Listed {
 let rows: TeamProject[] = [];
 
 export const teamProjects = (): TeamProject[] => rows;
-export const keepTeamProjects = (kept: TeamProject[]): void => void (rows = kept);
+/** Keep only the five shared permissions from earlier cloud caches, including when starting offline. */
+export function keepTeamProjects(kept: TeamProject[]): void {
+  rows = kept.map(({ git, ...project }) => ({ ...project, git: { defaults: resolveGitPermissions(git?.defaults ?? {}) } }));
+}
 const onList = (row: TeamProject) => row.removed_at === null;
 const NOT_REACHED = "Can’t reach Void’s servers right now, so the team’s list can’t be changed.";
 
-/** Read again: every team's of the account's, so whose lists a project's on (or was taken off) is known. */
-export async function readTeamProjects({ client, teams }: Session): Promise<void> {
-  const ids = teams.map((t) => t.id);
-  // All its columns: removed_at isn't there till supabase/migrations' team_projects is (and nothing's taken off till then).
-  const read = ids.length > 0 ? ok(await client.from("projects").select("*").in("org_id", ids)) : [];
-  rows = read.map((r) => ({ id: r.id, org_id: r.org_id, repo: r.repo, name: r.name, removed_at: r.removed_at ?? null }));
-}
+/** The project subscription carries all shared permissions. */
+const reading = oneAtATime();
+export const readTeamProjects = ({ client, teams }: Session): Promise<void> =>
+  reading(async () => {
+    const ids = teams.map((t) => t.id);
+    if (!ids.length) {
+      rows = [];
+      return;
+    }
+    const projects = ok(await client.from("projects").select("*").in("org_id", ids));
+    rows = projects.map((r) => ({
+      id: r.id, org_id: r.org_id, repo: r.repo, name: r.name, removed_at: r.removed_at ?? null,
+      git: { defaults: r.git_project_settings },
+    }));
+  });
 
 /** Each team's repositories on its list, to the project here of each (its first), else to the list's. */
 export function listedRepos(team: string, here: { project: StoredProject; repo: string }[]): Map<string, string> {
@@ -105,7 +118,7 @@ export async function listedIn(team: string, stored: StoredProject[]): Promise<L
   const here = new Set<string>();
   const listed: Listed[] = [];
   for (const project of stored) {
-    const repo = project.id === NO_PROJECT || !project.path ? null : await repoOf(project.path);
+    const repo = project.id === NO_PROJECT ? null : await projectRepo(project);
     const row = repo === null ? undefined : ofTeam.find((r) => r.repo === repo);
     if (!isOn(project, team, row) || (repo !== null && here.has(repo))) continue;
     if (repo !== null) here.add(repo);
@@ -118,7 +131,7 @@ export async function listedIn(team: string, stored: StoredProject[]): Promise<L
 /** The list's row for a project here (by its repository) or not on this computer (by its own id). */
 export async function rowOf(team: string, projectId: string): Promise<{ row: TeamProject | undefined; stored: StoredProject | undefined }> {
   const stored = (await store.projects()).find((p) => p.id === projectId && !p.removedAt);
-  const repo = stored?.path ? await repoOf(stored.path) : null;
+  const repo = stored ? await projectRepo(stored) : null;
   const row = rows.find((r) => r.org_id === team && onList(r) && (stored ? r.repo === repo : r.id === projectId));
   return { row, stored };
 }
@@ -180,7 +193,7 @@ export async function renameInTeam(s: Session | null, team: string, projectId: s
 /** `folder`'s checkout of the repository (its main one's folder); null, not one. */
 async function checkoutOf(folder: string, repo: string): Promise<string | null> {
   const root = await projectRoot(folder);
-  return (await repoOf(root)) === repo ? root : null;
+  return (await repoOf(root, true)) === repo ? root : null;
 }
 
 /** The repository cloned into the folder new projects go in (one there already of it, as it is). */
@@ -210,10 +223,16 @@ export async function setUpHere(s: Session | null, team: string, id: string, fol
     const project = projects.find((p) => p.id === projectId);
     if (project) {
       delete project.removedAt;
-      project.path = where;
+      attachFolder(project, where);
     } else projects.push({ id: projectId, name: row.name, path: where, teams: [] });
     await store.saveProjects(projects);
   });
   await joinTeam(s, team, projectId);
   return { projectId };
+}
+
+/** The connected checkout replaces any remembered repository from a previous folder. */
+export function attachFolder(project: StoredProject, root: string): void {
+  delete project.detachedRepo;
+  project.path = root;
 }

@@ -10,7 +10,7 @@ const itemId = z.number().int().positive().describe("The number of the spec item
 
 /** What's said about an item shows under it and nowhere else: an error naming the items there are, unless it's one. */
 async function known(ctx: ToolContext, input: object): Promise<void> {
-  if (!("id" in input) || typeof input.id !== "number") return;
+  if (!ctx.spec || !("id" in input) || typeof input.id !== "number") return;
   const ids = (await ctx.specItems()).flatMap((item) => (item.id === null ? [] : [item.id]));
   if (!ids.includes(input.id)) throw new Error(`There's no item ${input.id}. The spec's items are ${ids.join(", ") || "none yet"}.`);
 }

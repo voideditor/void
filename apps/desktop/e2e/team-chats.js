@@ -12,6 +12,7 @@ const { fakeCloud } = require("./fakes/cloud");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { pickSpecView, checkNoSpecMenu } = require("./lib/specMenu");
 const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "team-chats");
 const HOME = path.join(WORK, "home");
@@ -67,12 +68,13 @@ const CHATS = {
   secret: chat(48, TASKS.secret, "manager", 0, "Secret dark mode"),
 };
 let m = 0;
-const message = (c, role, parts, hours) => ({ id: `m-${++m}`, chat_id: c.id, seq: 0, role, parts, done: true, created_at: ago(hours) });
+const message = (c, role, parts, hours, sender_id = null) => ({ id: `m-${++m}`, chat_id: c.id, seq: 0, role, parts, sender_id, is_app: role === "app", done: true, created_at: ago(hours) });
 const MESSAGES = [
-  message(CHATS.dark, "user", text("[text 1] Add a dark mode toggle to Settings, saved per user"), 24),
+  message(CHATS.dark, "user", [{ type: "text", voidMode: "spec", text: "Add a dark mode toggle to Settings, saved per user" }], 24, SAM),
   message(CHATS.dark, "assistant", text("I'll put a toggle in Settings and a theme provider behind it."), 23),
-  message(CHATS.darkAgent, "user", text("Wire the toggle to a ThemeProvider"), 3),
+  message(CHATS.darkAgent, "user", text("Wire the toggle to a ThemeProvider"), 3, PRIYA),
   message(CHATS.darkAgent, "assistant", [...text("Added the ThemeProvider."), { type: "tool-edit_file", toolCallId: "c1", state: "output-available", input: { path: "src/theme.tsx" }, output: "ok" }], 2),
+  message(CHATS.darkAgent, "app", text("[text 2] Run the scheduled review"), 1),
   message(CHATS.login, "user", text("[text 1] Make the login page use the new logo"), 30),
   message(CHATS.tokens, "user", text("[text 1] Move the colors into CSS variables in tokens.css"), 50),
   message(CHATS.pricing, "user", text("[text 1] Add a pricing page with three plans"), 300),
@@ -126,15 +128,15 @@ for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "in
 }
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "chat" }));
 fs.writeFileSync(path.join(DATA, "team.json"), JSON.stringify({ current: ACME }));
 // The user's own task here, on the same thing as Sam's: shared with the team, so it's in the cloud too, and never listed.
 const at = Date.now() - 600_000;
 fs.writeFileSync(
   path.join(DATA, "threads", `${OWN}.json`),
   JSON.stringify({
-    id: OWN, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Make a dark mode toggle", createdAt: at, updatedAt: at, readAt: at, mode: "legacy", visibility: "shared",
-    messages: [{ id: "own-1", role: "user", text: "[text 1] Make a dark mode toggle", createdAt: at }, { id: "own-2", role: "assistant", text: "On it.", createdAt: at }],
+    id: OWN, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Make a dark mode toggle", createdAt: at, updatedAt: at, readAt: at, mode: "chat", visibility: "shared",
+    messages: [{ id: "own-1", role: "user", text: "Make a dark mode toggle", createdAt: at }, { id: "own-2", role: "assistant", text: "On it.", createdAt: at }],
   }),
 );
 const threads = () =>
@@ -214,6 +216,26 @@ const threads = () =>
   await showKanban();
   await page.locator('.kanban .task-row[data-title="Add dark mode"]').waitFor({ timeout: 20000 });
   check(true, "signed in to the stand-in cloud: Sam's shared task is on the board");
+  // The Main agent’s menu on someone else's Spec task works from an agent tab too. Both views are read-only.
+  await page.locator('.kanban .task-row[data-title="Add dark mode"]').click();
+  const shared = page.locator('.remote-task[data-title="Add dark mode"]');
+  const specItem = shared.locator(".messages:not([hidden]) .spec-item");
+  await specItem.waitFor();
+  const agentTab = shared.getByRole("tab", { name: "Agent 1", exact: true });
+  await agentTab.click();
+  await shared.locator(".message", { hasText: "Wire the toggle" }).waitFor();
+  await checkNoSpecMenu(page, agentTab);
+  await pickSpecView(page, "View hidden chat");
+  await shared.locator(".reply", { hasText: "theme provider behind it" }).waitFor();
+  check(!(await specItem.isVisible()) && (await shared.locator(".thread-composer").count()) === 0, "the shared Main agent transcript has no composer or switch");
+  await pickSpecView(page, "Back to spec view");
+  await specItem.waitFor();
+  check((await shared.locator(".thread-composer").count()) === 0, "the shared Spec returns with its items and no composer");
+  await showKanban();
+  await page.locator('.kanban .task-row[data-title="Login page"]').click();
+  await page.locator(".remote-task .message", { hasText: "Make the login page" }).waitFor();
+  await checkNoSpecMenu(page, page.getByRole("tab", { name: "Main agent", exact: true }));
+
   // The user's own task here is shared once the app's up (its chat's messages too), as teammates see it.
   await until(() => cloud.db.tasks.some((t) => t.id === OWN) && cloud.db.messages.some((row) => row.chat_id === OWN && JSON.stringify(row.parts).includes("dark mode")), "the user's own task in the cloud");
   check(cloud.db.tasks.find((t) => t.id === OWN)?.org_id === ACME, "the user's own task is shared with the team picked, Acme");
@@ -239,7 +261,7 @@ const threads = () =>
   const agent = got.output?.chats?.[1];
   check(agent?.kind === "agent" && agent.task === "Add dark mode" && agent.asked === undefined, "an agent's chat says its task", agent);
   check(got.output?.chats?.[2]?.by === "you" && got.output?.chats?.[3]?.pullRequest === "https://github.com/acme/demo/pull/12" && same(got.output?.teams, ["Acme"]), "the user's own from another computer says you; one in a PR, its link; the teams read", got.output?.chats?.slice(2, 4));
-  check(got.line === "Listed chats", "its line in the chat: Listed chats", got.line);
+  check(got.line === "Read chats", "its line in the chat: Read chats", got.line);
   check((await page.locator(".asks").count()) === 0, "read only: no approval asked");
 
   // ---- its filters
@@ -249,10 +271,10 @@ const threads = () =>
     return out;
   };
   got = await filtered({ who: "sam" }, ["Add dark mode", "Theme switch", "Pricing page"], "by who: a teammate's first name");
-  check(got.line === "Listed sam's chats", "its line names them", got.line);
+  check(got.line === "Read sam's chats", "its line names them", got.line);
   await filtered({ who: "you" }, ["Login page"], "who: you, the user's own (here, and from another computer)");
   got = await filtered({ who: "others", project: "acme/demo" }, ["Add dark mode", "Theme switch", "Theme tokens"], "who: others, the team's alone; by project, its repository");
-  check(got.line === "Listed the team's chats in acme/demo", "its line says so", got.line);
+  check(got.line === "Read the team's chats", "the line names the team and leaves the project in the input", got.line);
   await filtered({ project: "site" }, ["Pricing page"], "by project, its name");
   await filtered({ status: ["in_pr", "ready"] }, ["Login page", "Theme tokens"], "by status");
   await filtered({ kind: ["agent"] }, ["Theme switch"], "by kind: agents' chats");
@@ -274,13 +296,15 @@ const threads = () =>
   check(same(hitTitles(got.output), ["Add dark mode"]), "search_chats: Acme's chats saying it, not this one (which does too), a deleted task's, or another team's", got.output ?? got.error);
   const hit = got.output?.hits?.[0];
   check(hit?.by === "Sam Rivera" && hit.kind === "task" && hit.on === "another computer" && hit.snippet.includes("Add a dark mode toggle to Settings") && typeof hit.through === "string", "each hit: whose, where, the words around them, and the message to read through", hit);
-  check(got.line === 'Searched for "dark mode" in chats', "its line in the chat", got.line);
+  check(got.line === "Searched chats", "its line in the chat", got.line);
   got = await call("search_chats", { query: "ThemeProvider" });
   check(same(hitTitles(got.output), ["Theme switch"]) && got.output.hits[0].task === "Add dark mode", "an agent's chat searched too", got.output ?? got.error);
   got = await call("search_chats", { query: "theme.tsx" });
   check(same(hitTitles(got.output), ["Theme switch"]), "and what its tool calls were given", got.output ?? got.error);
   got = await call("search_chats", { query: "dark mode", teams: "all" });
   check(same(hitTitles(got.output), ["Billing page", "Add dark mode"]), "every team the user's in, when asked (newest first)", got.output ?? got.error);
+  got = await call("search_chats", { query: "dark mode", who: "me" });
+  check(got.line === "Searched your chats", "the line names whose chats without quoting the query", got.line);
   got = await call("search_chats", { query: "dark mode", who: "Priya" });
   check(got.output?.count === 0, "by who: none of Priya's (her dark mode one's deleted)", got.output ?? got.error);
   got = await call("search_chats", { query: "dark mode", kind: ["agent"] });
@@ -289,19 +313,20 @@ const threads = () =>
   // ---- read_chat: a teammate's chat, every message, its tool calls with what came of them; paged; through a hit
   got = await call("read_chat", { id: CHATS.dark.id });
   check(
-    got.output?.transcript === "Sam Rivera: [text 1] Add a dark mode toggle to Settings, saved per user\n\nAssistant: I'll put a toggle in Settings and a theme provider behind it." && got.output.by === "Sam Rivera" && got.output.on === "another computer" && got.output.team === "Acme",
+    got.output?.transcript === "Sam Rivera: Add a dark mode toggle to Settings, saved per user\n\nAssistant: I'll put a toggle in Settings and a theme provider behind it." && got.output.by === "Sam Rivera" && got.output.on === "another computer" && got.output.team === "Acme",
     "read_chat: a teammate's chat, its messages, the user's words as theirs, by name; whose, where, its team",
     got.output ?? got.error,
   );
   check(got.line === "Read a chat", "its line in the chat", got.line);
   got = await call("read_chat", { id: CHATS.darkAgent.id });
+  check(got.output?.by === "Sam Rivera" && got.output.transcript.includes("Priya Shah: Wire the toggle") && got.output.transcript.includes("Void: [text 2] Run the scheduled review"), "the task creator, teammate and app each keep their own attribution", got.output ?? got.error);
   check(got.output?.transcript.includes('Assistant: Added the ThemeProvider.\n[edit_file {"path":"src/theme.tsx"}] → ok') && got.output.task === "Add dark mode", "an agent's chat: its tool calls, a line each, with what came of them", got.output ?? got.error);
   got = await call("read_chat", { id: CHATS.dark.id, limit: 1 });
   const newest = got.output;
   got = await call("read_chat", { id: CHATS.dark.id, before: newest?.earlier });
   check(newest?.transcript.startsWith("Assistant:") && typeof newest.earlier === "string" && got.output?.transcript.startsWith("Sam Rivera:") && got.output.earlier === undefined, "paged: the newest first, earlier to go back from", { newest, older: got.output });
   got = await call("read_chat", { id: CHATS.dark.id, through: hit?.through });
-  check(got.output?.transcript.startsWith("Sam Rivera: [text 1] Add a dark mode") && !got.output.transcript.includes("theme provider"), "through a search's hit: up to it, and it", got.output ?? got.error);
+  check(got.output?.transcript.startsWith("Sam Rivera: Add a dark mode") && !got.output.transcript.includes("theme provider"), "through a search's hit: up to it, and it", got.output ?? got.error);
   got = await call("read_chat", { id: CHATS.billing.id });
   check(got.output?.team === "Side project", "another of the user's teams' chats, by its id", got.output ?? got.error);
   for (const [id, what] of [[CHATS.secret.id, "never a team's the user isn't in"], [CHATS.deleted.id, "nor a deleted task's"], ["chat-1", "an id that isn't one: the same, in words"]]) {
@@ -314,7 +339,7 @@ const threads = () =>
   ({ reply } = await ask([tool("list_chats", { who: "others", project: "acme/demo" }), tool("search_chats", { query: "dark mode", who: "others" }), tool("read_chat", { id: CHATS.dark.id })].join("\n")));
   await reply.locator(".tool-group-head").click();
   const lines = await reply.locator(".tool-group-body .tool-call-title").allTextContents();
-  check(same(lines, ["Listed the team's chats in acme/demo", "Searched for \"dark mode\" in the team's chats", "Read a chat"]), "in a row, Ran tools; opened, a line each", lines);
+  check(same(lines, ["Read the team's chats", "Searched the team's chats", "Read a chat"]), "in a row, Ran tools; opened, a line each", lines);
   await reply.locator(".tool-group-head").scrollIntoViewIfNeeded();
   await shot("team-calls");
 

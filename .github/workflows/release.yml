@@ -60,7 +60,7 @@ jobs:
       matrix:
         include:
           - name: mac
-            runs-on: macos-15
+            runs-on: macos-26
             files: |
               apps/desktop/release/Void-*.dmg
               apps/desktop/release/Void-*.zip

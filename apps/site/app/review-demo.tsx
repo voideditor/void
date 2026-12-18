@@ -25,7 +25,7 @@ export default function ReviewDemo() {
   const ref = useRef<HTMLDivElement>(null);
   const { alive, beat } = useBeats(ref, BEATS);
   const passed = reviewers.map((_, i) => beat >= 2 + i);
-  const joined = passed.every(Boolean);
+  const joined = passed.some(Boolean);
   const ready = beat >= 5;
   return (
     <div
@@ -35,7 +35,7 @@ export default function ReviewDemo() {
       role="img"
       aria-label="Three reviewer agents check commit f87db24, Stabilize orbits at high speeds. Code quality, UI quality and Flash pass in turn, and the change is ready to merge."
     >
-      <div className={styles.diagram} aria-hidden="true">
+      <div className={styles.diagram} data-joined={joined || undefined} aria-hidden="true">
         <div className={styles.commit}>
           <div className={styles.details}>
             <LuGitCommitHorizontal size={20} />
@@ -63,7 +63,7 @@ export default function ReviewDemo() {
           })}
         </div>
         <Branches lit={passed} trunk={joined} join />
-        <div className={styles.merge} data-on={ready || undefined} data-joined={joined || undefined}>
+        <div className={styles.merge} data-on={ready || undefined}>
           <LuGitMerge />
           <span>Ready</span>
         </div>
@@ -74,16 +74,15 @@ export default function ReviewDemo() {
 
 /**
  * The lines from the commit out to the three reviewers (or, `join`, from them on to the merge): gray; over each, lit once it's
- * carried something (`lit`), and over where they're one, lit as they start (`trunk`; on to the merge, once all have passed).
+ * carried something (`lit`), and over where they're one, lit as they start (`trunk`; on to the merge, when the first reviewer passes).
  */
 function Branches({ lit, trunk, join = false }: { lit: boolean[]; trunk: boolean; join?: boolean }) {
+  const paths = ["C84 60 76 1 124 1 H160", "H160", "C84 60 76 119 124 119 H160"];
   return (
     <svg className={join ? `${styles.branches} ${styles.join}` : styles.branches} viewBox="0 0 160 120" preserveAspectRatio="none" fill="none">
-      {["C84 60 76 1 124 1 H160", "H160", "C84 60 76 119 124 119 H160"].map((rest, i) => (
-        <g key={rest}>
-          <path d={`M0 60 H36 ${rest}`} vectorEffect="non-scaling-stroke" />
-          <path className={styles.lit} d={`M36 60 ${rest}`} vectorEffect="non-scaling-stroke" data-on={lit[i] || undefined} />
-        </g>
+      <path d={`M0 60 H36 ${paths.map((rest) => `M36 60 ${rest}`).join(" ")}`} vectorEffect="non-scaling-stroke" />
+      {paths.map((rest, i) => (
+        <path key={rest} className={styles.lit} d={`M36 60 ${rest}`} vectorEffect="non-scaling-stroke" data-on={lit[i] || undefined} />
       ))}
       <path className={styles.lit} d="M0 60 H36" vectorEffect="non-scaling-stroke" data-on={trunk || undefined} />
     </svg>

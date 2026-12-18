@@ -44,7 +44,7 @@ async function until(fn, timeout = 15000) {
 fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [DATA, BIN, MAIN, OUT]) fs.mkdirSync(dir, { recursive: true });
 // Its chats show as conversations (Chat), not specs.
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "chat" }));
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 fs.writeFileSync(path.join(MAIN, "README.md"), "# Demo\n");
@@ -219,7 +219,7 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
   const file = message?.parts?.[0];
   check(
     first?.worktreePath === REPO &&
-      message?.text === "[text 1] finish the refactor" &&
+      message?.text === "finish the refactor" &&
       message.parts.length === 2 &&
       file.type === "file" &&
       file.mediaType === "text/markdown" &&
@@ -227,7 +227,7 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
       file.url.startsWith("data:text/markdown;base64,") &&
       file.from === "Claude Code chat" &&
       message.parts[1].type === "text" &&
-      message.parts[1].text === "[text 1] finish the refactor",
+      message.parts[1].text === "finish the refactor",
     "saved with the chat: the file as a data URL (and where it came from), then the text, as the AI SDK sends them",
     message && { ...message, parts: message.parts?.map((p) => ({ ...p, url: p.url?.slice(0, 40) })) },
   );
@@ -279,8 +279,8 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
   await page.waitForFunction(() => document.querySelector(".messages-inner > .reply")?.textContent.includes("Provider"), null, { timeout: 20000 });
   const second = threads()[1];
   check(
-    second?.title === "Refactor the API" && second.messages[0].text === "[text 1]" && JSON.stringify(second.messages[0].parts.map((p) => p.type)) === JSON.stringify(["file", "text"]),
-    "sent with no text: named after the file, the file in the message with no words, numbered as every message is",
+    second?.title === "Refactor the API" && second.messages[0].text === "" && JSON.stringify(second.messages[0].parts.map((p) => p.type)) === JSON.stringify(["file"]),
+    "sent with no text: named after the file, with just the file in the message",
     second && { title: second.title, text: second.messages[0].text, parts: second.messages[0].parts.map((p) => p.type) },
   );
   check(

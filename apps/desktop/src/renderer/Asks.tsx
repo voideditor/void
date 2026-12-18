@@ -378,7 +378,7 @@ export function waitingAsk(log: UIMessage[], replying: boolean, items: Item[]): 
   return [{ kind: "text", key: waiting.key, about: "Waiting for you", what: waiting.what }];
 }
 
-/** In Chat view, every ask the chat waits on, over its input box (docs/design.md, Asks); none, nothing. */
+/** Approvals, secrets and proposals stay above Chat's input box (docs/design.md, Asks). */
 export function AsksDock({ asks, hidden }: { asks: Ask[]; hidden?: boolean | undefined }) {
   return asks.length > 0 && <div className="asks-dock" hidden={hidden}><Asks asks={asks} /></div>;
 }

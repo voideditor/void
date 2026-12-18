@@ -1,9 +1,11 @@
 import clsx from "clsx";
 import { LoaderCircle, Plus, Search, SearchCheck, SearchSlash, SearchX, X, type LucideIcon } from "lucide-react";
 import { Tabs } from "radix-ui";
-import { useLayoutEffect, useRef, type HTMLAttributes, type MouseEvent, type ReactNode, type Ref } from "react";
+import { useRef, useState, type HTMLAttributes, type MouseEvent, type ReactNode, type Ref } from "react";
 import type { AgentThread, Review } from "../shared/types";
+import { LineCounts } from "./LineCounts";
 import { RightClickMenu, type MenuEntry } from "./RightClickMenu";
+import { ActivityDot } from "./stateIcons";
 import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
 import { Tip } from "./Tip";
 import { Keys } from "./ui/Keys";
@@ -16,13 +18,28 @@ export const agentKey = (thread: AgentThread) => `${thread.agent}:${thread.id}`;
 /** The chat's mode, as its tab in the header shows it: a conversation (Chat), or a spec. */
 type MainView = "chat" | "spec";
 
+/** A Spec task's transcript is a local display choice. Never change its stored mode or its agents' views. */
+export function useSpecTranscripts() {
+  // Missing until first opened. Keep a visited pane mounted on return so it remembers scroll and pending answers.
+  const [shown, setShown] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+  const menu = (id: string, pickMain: () => void): MenuEntry[] => [{
+    label: shown.get(id) ? "Back to spec view" : "View hidden chat",
+    run: () => {
+      setShown((old) => new Map(old).set(id, !old.get(id)));
+      pickMain();
+    },
+  }];
+  return { shown, menu };
+}
+
 /** A task's agent, as its tab in the task's header: picked, it shows the agent's chat; its × deletes its branch, asking first. */
 export interface AgentTab {
   /** Its branch's worktree. */
   key: string;
   label: string;
+  asking?: boolean;
   onPick: () => void;
-  /** None on someone else's task, which is only read. */
+  /** Only the owner can close an agent on a shared task. */
   onClose?: (() => void) | undefined;
   menu?: MenuEntry[] | undefined;
   /** Its branch's lines since it left its base, committed or not (its Changes tab's All): at its end, while there are any. */
@@ -50,7 +67,7 @@ export function reviewerIcon(review: Review | undefined) {
  * Across the chat's header: the chat's tab, for its mode (Main agent, whatever its mode, over a chat of the app's: `manager`);
  * over a task (docs/design.md, A task), its agents' tabs, then + for another (⌘T).
  */
-export function MainTabs({ mode, view, manager = false, menu, lines, read, onChange, onClose, agents = [], onAddAgent }: {
+export function MainTabs({ mode, view, manager = false, asking = false, menu, lines, read, onChange, onClose, agents = [], onAddAgent }: {
   mode: MainView;
   /** The chat's own lines (its branch's, AgentTab's), on its tab. */
   lines?: Lines | undefined;
@@ -59,8 +76,9 @@ export function MainTabs({ mode, view, manager = false, menu, lines, read, onCha
   /** The tab shown: the chat's, or an agent's (`agentTabValue`). */
   view: string;
   manager?: boolean;
+  asking?: boolean;
   menu?: MenuEntry[] | undefined;
-  onChange: (view: MainView) => void;
+  onChange: () => void;
   /** Its own tab's × (a task's Main agent's: archive the task, asked first). */
   onClose?: (() => void) | undefined;
   agents?: AgentTab[] | undefined;
@@ -70,14 +88,14 @@ export function MainTabs({ mode, view, manager = false, menu, lines, read, onCha
   const scrollbar = useTabScrollbar(list);
   useShownTabInView(list, view);
   const tabs: (AgentTab & { value: string })[] = [
-    { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Main agent", onPick: () => onChange(mode), menu, lines, read, ...(onClose && { onClose }) },
+    { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Main agent", asking, onPick: onChange, menu, lines, read, ...(onClose && { onClose }) },
     ...agents.map((agent) => ({ ...agent, value: agentTabValue(agent.key) })),
   ];
   return (
     <Tabs.Root className="main-tabs" value={view} activationMode="manual" onValueChange={(value) => tabs.find((t) => t.value === value)?.onPick()}>
-      <Tabs.List ref={list} className="main-tab-list" aria-label="The chat, as a spec or a conversation, or its agents" {...scrollbar.events}>
-        {tabs.map(({ key, value, label, onPick, onClose, menu: entries, lines: counts, read: reach }) => {
-          const tab = <TabItem key={key} value={value} label={label} selected={value === view} onPick={onPick} onClose={onClose} lines={counts} onPointerEnter={reach} onFocus={reach} />;
+      <Tabs.List ref={list} className="main-tab-list" aria-label="Task chats" {...scrollbar.events}>
+        {tabs.map(({ key, value, label, asking: pending, onPick, onClose, menu: entries, lines: counts, read: reach }) => {
+          const tab = <TabItem key={key} value={value} label={label} icon={pending && <ActivityDot activity="asking" tab />} selected={value === view} onPick={onPick} onClose={onClose} lines={counts} onPointerEnter={reach} onFocus={reach} />;
           return entries ? <RightClickMenu key={key} entries={entries}>{tab}</RightClickMenu> : tab;
         })}
         {onAddAgent && (
@@ -105,49 +123,10 @@ interface TabItemProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 /**
- * A count in two figures at most, rounded, never cut short, so a tab's two fit side by side in its end: 7, 42; hundreds
- * .1k to .9k; 1k to 99k; .1M to .9M; 1M.
- */
-export function few(n: number): string {
-  if (n < 100) return String(n);
-  if (n < 950) return `.${Math.round(n / 100)}k`;
-  if (n < 99_500) return `${Math.round(n / 1000)}k`;
-  if (n < 950_000) return `.${Math.round(n / 100_000)}M`;
-  return `${Math.round(n / 1_000_000)}M`;
-}
-
-/**
  * Picked as it's clicked, not as it's pressed (as a Radix tab is). In a right-click menu, it's its trigger: what that gives it
  * goes on its box. A bot's page's tabs are these too (BotPage).
  */
-/** How wide a tab's lines may be (CSS pixels): its ×'s slot (18), 2 of its margin and its words' padding but 1 (23), never more. */
-const LINES_ROOM = 23;
-
-/**
- * Its lines fitted to the ×'s slot, never widening the tab, and as big as the room lets them be: in the font's own width
- * while they fit in it, else its condensed width, else (the rare few too long even so, +12k −12k) shrunk till they fit;
- * whatever's said (one alone too) in the middle of all the room. Measured as they change, before they're drawn.
- */
-function useFitted(counts: { added: number; removed: number } | null) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const [added, removed] = [counts?.added ?? 0, counts?.removed ?? 0];
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    // As wide as they are unshrunk, to the fraction of a pixel.
-    const width = () => el.getBoundingClientRect().width;
-    el.style.setProperty("--fit", "1");
-    el.style.setProperty("--wdth", "100");
-    if (width() > LINES_ROOM) el.style.setProperty("--wdth", "60");
-    el.style.setProperty("--fit", String(Math.min(1, LINES_ROOM / Math.max(1, width()))));
-  }, [added, removed]);
-  return ref;
-}
-
 export function TabItem({ value, label, icon, selected, onPick, onClose, lines, ...trigger }: TabItemProps) {
-  // Its branch's lines, once it has some: no zero said (+4 alone, −3 alone).
-  const counts = lines && lines.added + lines.removed > 0 ? lines : null;
-  const fitted = useFitted(counts);
   // Clicked anywhere but its ×, the tab's picked, as its words are.
   const pick = (e: MouseEvent) => {
     if (!(e.target instanceof Element && e.target.closest(".main-tab-close"))) onPick();
@@ -160,12 +139,7 @@ export function TabItem({ value, label, icon, selected, onPick, onClose, lines, 
       </Tabs.Trigger>
       {(onClose || lines) && (
         <span className="main-tab-end" role="presentation" onClick={pick}>
-          {counts && (
-            <span ref={fitted} className="main-tab-lines" role="img" aria-label={`${counts.added} lines added, ${counts.removed} removed`}>
-              {counts.added > 0 && <span className="added">+{few(counts.added)}</span>}
-              {counts.removed > 0 && <span className="removed">−{few(counts.removed)}</span>}
-            </span>
-          )}
+          {lines && <LineCounts className="main-tab-lines" lines={lines} />}
           {onClose && <button type="button" className="main-tab-close" aria-label={`Close ${label}`} onClick={onClose}><X size={12} /></button>}
         </span>
       )}

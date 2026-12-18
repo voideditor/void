@@ -1,6 +1,7 @@
 import { shell } from "electron";
-import { isHiddenChat, type MemoryScope, type ProjectMemory, type Thread } from "../shared/types";
+import { isHiddenChat, type MemoryScope, type MemorySettings, type ProjectMemory, type Thread } from "../shared/types";
 import { ok } from "./account";
+import { save as saveSettings, saved, type SavedSettings } from "./chatSettings";
 import { cloudSession } from "./cloud";
 import { store } from "./data";
 import type { Handlers } from "./ipc";
@@ -79,28 +80,63 @@ async function save(project: MemoryProject, { text, previous, source }: Change):
   if (!ok(result)) throw new Error(CONFLICT);
 }
 
-async function enabled(project: MemoryProject): Promise<boolean> {
+/** The server requires a write grant for this account and project. Create it only when extraction is enabled here. */
+async function optIn(project: MemoryProject): Promise<void> {
   check(project);
   const { session, team, id } = project;
   const pref = ok(await session.client.from("memory_preferences").select("project_id")
     .eq("project_id", id).eq("org_id", team).eq("user_id", session.me.id).maybeSingle());
   check(project);
-  return !!pref;
-}
-
-/**
- * Automatic memories are always on (the user's call, Dec 17: no toggle): the preference the server checks before an automatic
- * write is set the first time one's due, for this user and project.
- */
-async function optIn(project: MemoryProject): Promise<void> {
-  if (await enabled(project)) return;
-  const { session, team, id } = project;
+  if (pref) return;
   const result = await session.client.from("memory_preferences").insert({ org_id: team, project_id: id, user_id: session.me.id });
   if (result.error?.code !== "23505") ok(result);
   check(project);
 }
 
+/** Use the shared project id so attaching or detaching a folder keeps this account's overrides. */
+const keyOf = ({ session, team, id }: MemoryProject) => [session.me.id, team, id].join("/");
+const defaults = ({ memories }: SavedSettings) => ({ enabled: true, model: null, ...memories?.defaults });
+const overrides = ({ memories }: SavedSettings, project: MemoryProject) => memories?.projects?.[keyOf(project)] ?? {};
+
+async function preferences(project: MemoryProject) {
+  const settings = await saved();
+  check(project);
+  return { ...defaults(settings), ...overrides(settings, project) };
+}
+
+async function setMemorySettings(scope: MemoryScope | null, value: MemorySettings): Promise<MemorySettings> {
+  const project = scope && await resolve(scope);
+  const { enabled, model } = value;
+  if (enabled !== undefined && typeof enabled !== "boolean") throw new Error("Invalid memory setting.");
+  if (model != null) {
+    const current = await saved();
+    const previous = project ? overrides(current, project) : defaults(current);
+    if (previous.model !== model) {
+      const { aiSettings } = await import("./ai.js");
+      if (!(await aiSettings()).models.some((m) => m.id === model)) throw new Error("Unknown memory model.");
+    }
+  }
+  const next = { ...(enabled !== undefined && { enabled }), ...(model !== undefined && { model }) };
+  await saveSettings(({ memories }) => {
+    if (!project) return { memories: { ...memories, defaults: next } };
+    check(project);
+    const projects = { ...memories?.projects };
+    if (enabled === undefined && model === undefined) delete projects[keyOf(project)];
+    else projects[keyOf(project)] = next;
+    return { memories: { ...memories, projects } };
+  });
+  return project ? next : defaults({ memories: { defaults: next } });
+}
+
 export const memoryHandlers = {
+  getMemorySettings: async (scope) => {
+    const project = scope && await resolve(scope);
+    const settings = await saved();
+    if (!project) return defaults(settings);
+    check(project);
+    return overrides(settings, project);
+  },
+  setMemorySettings,
   viewMemories: async (scope) => {
     const project = await resolve(scope);
     const folder = await viewMemoryFolder(project);
@@ -117,14 +153,22 @@ export async function memoriesForThread(threadId: string) {
 /** Re-check the task and team after the model returns. RLS also checks the source and preference at write time. */
 export async function automaticMemories(threadId: string) {
   const project = await forThread(threadId, "automatic");
+  const { enabled, model } = await preferences(project);
+  if (!enabled) return null;
   await optIn(project);
   const rows = await read(project);
+  const stillEnabled = async () => {
+    const current = await preferences(project);
+    return current.enabled && current.model === model;
+  };
   return {
     rows,
+    model,
+    stillEnabled,
     save: async (name: string, content: string, previous?: ProjectMemory) => {
       const current = await forThread(threadId, "automatic");
       check(project);
-      if (current.id !== project.id) return;
+      if (current.id !== project.id || !await stillEnabled()) return;
       if (previous && (!previous.mine || previous.origin !== "automatic" || previous.sourceTaskId !== threadId)) return;
       await save(project, { source: threadId, text: { name, content }, ...(previous && { previous }) });
     },

@@ -1,7 +1,5 @@
-// list_chats as the boards have it (docs/design.md, The Main agent's chat history): each task's group on its project's
-// board (`board`: Backlog, Todo, In progress, Done…), and a project removed from the app on no board, so its chats left out
-// (as an archived one's) unless the archived are asked for, then said "removed". The user's backlog was counted as 4 where
-// their board had 1 (Dec 17): two not started were in removed projects (one of the same name), one in No project.
+// list_chats reports each task's board group. Saved unstarted tasks appear in the Backlog and remain searchable by
+// unassigned status. Removed projects are excluded unless archived chats are requested and then marked as removed.
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world, with a removed project named as a live one.
 // Usage: node e2e/list-chats-board.js
 const fs = require("node:fs");
@@ -58,22 +56,22 @@ const saved = (id) => JSON.parse(fs.readFileSync(path.join(world.DATA, "threads"
   // By title: the world's tasks were all last active at once, so their order (most recently active first) is a tie.
   const rows = (out) => (out?.chats ?? []).map((c) => ({ title: c.title, project: c.project, status: c.status, board: c.board, ...(c.archived && { archived: true }) })).sort((a, b) => a.title.localeCompare(b.title));
 
-  // ---- not started: those on the boards' Backlog and Todo, as their boards have them; none of a removed project's
+  // Saved unstarted tasks are in the Backlog (not started).
   let out = await list({ status: ["unassigned"], kind: ["task"] });
   check(
     JSON.stringify(rows(out)) ===
       JSON.stringify([
         { title: "Add a receipt page", project: "shop", status: "unassigned", board: "Backlog" },
-        { title: "Write the docs", project: "shop", status: "unassigned", board: "Todo" },
+        { title: "Write the docs", project: "shop", status: "unassigned", board: "Backlog" },
       ]),
-    "not started: the board's Backlog and Todo, each its group, none of a removed project's",
+    "saved unstarted tasks appear in the Backlog and exclude the removed project",
     rows(out),
   );
 
   // ---- with the archived: a removed project's too, said so
   out = await list({ status: ["unassigned"], kind: ["task"], include_archived: true });
   const old = rows(out).find((r) => r.title === "An idea from the old shop");
-  check(JSON.stringify(old) === JSON.stringify({ title: "An idea from the old shop", project: "shop (removed)", status: "unassigned", board: "Backlog", archived: true }), "with the archived: a removed project's, its name said removed, archived", rows(out));
+  check(JSON.stringify(old) === JSON.stringify({ title: "An idea from the old shop", project: "shop (removed)", status: "unassigned", board: "Backlog", archived: true }), "including archived chats identifies the removed project and its unstarted task", rows(out));
 
   // ---- every task its group: Done, In progress
   out = await list({ kind: ["task"], title: "Set up the repo" });

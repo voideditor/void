@@ -5,8 +5,10 @@ import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
 import { useBackKeys } from "./backKeys";
 import { showSaved } from "./chat";
+import { openChatRequest } from "./ChatRequests";
 import { makeTask } from "./boxTasks";
 import { WHY } from "./ConnectGitHub";
+import { dictationShortcut } from "./Dictation";
 import { whenSettingsRead } from "./SettingsModal";
 import { closeFileTab } from "./fileDrafts";
 import { startDeleting } from "./making";
@@ -136,14 +138,21 @@ function projectActions(s: Shell) {
     /** A bot renamed in its row on the board: at once, then saved. */
     renameBot: (id: string, name: string) =>
       void updateState(() => api.renameRepoReviewer(id, name), (st) => ({ ...st, repoReviewers: st.repoReviewers.map((r) => (r.id === id ? { ...r, name } : r)) })).catch(report),
-    openProjectSettings: (projectId: string) => s.setProjectSettingsFor(projectId),
+    openProjectSettings: (projectId: string) => {
+      // A sidebar shortcut to a different project returns to its board. Preserve a task already open in this one.
+      if (!s.settingsOpen && s.at?.projectId !== projectId) s.startNew(projectTarget(projectId));
+      s.setProjectSettingsFor(projectId);
+    },
     openSettings: () => whenSettingsRead(() => s.setSettingsOpen(true)),
     // Add provider (the model menu's, the input box's): Settings › Providers, its Add a provider lit (with none connected, its
     // list's search).
     openApiKeys: () => s.settingsAt({ to: "add-provider" }),
     openShare: () => s.setInviting(true),
+    openChatRequests: () => void openChatRequest(s).catch(report),
+    reviewRequest: (id: string) => void openChatRequest(s, id).catch(report),
     /** Invite people…'s New team: Settings › Team, its New team lit. */
     openNewTeam: () => s.settingsAt({ to: "new-team" }),
+    openBilling: () => s.settingsAt({ to: "team-billing" }),
     newTask: s.newTask,
     newTaskIn: s.newTaskIn,
     // Settings' (its Closed chats, Worktrees and Projects).
@@ -373,13 +382,14 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
 
 // Typing with nothing to type into focused (the page, or a button, like a sidebar row's) types into the chat's input box.
 function typeIntoChat(event: KeyboardEvent) {
+  dictationShortcut(event);
   if ([event.defaultPrevented, event.isComposing, event.metaKey, event.ctrlKey, event.altKey, event.key.length !== 1].some(Boolean)) return;
   const focused = document.activeElement;
   const onButton = focused instanceof HTMLButtonElement || focused instanceof HTMLAnchorElement;
   if (focused && focused !== document.body && !onButton) return;
   // A button takes Space as a click; menus, dialogs and lists take keys of their own.
   if (onButton && (event.key === " " || focused.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="tree"]'))) return;
-  const box = document.querySelector<HTMLTextAreaElement>(".conversation .composer textarea, .kanban .composer textarea");
+  const box = document.querySelector<HTMLTextAreaElement>(".conversation .composer textarea, .kanban .composer textarea, .remote-task .composer textarea");
   // Focused as the key goes down, the box gets the character.
   if (box && !box.disabled) box.focus();
 }
@@ -440,9 +450,11 @@ export function useShellActions(s: Shell) {
       on("browser:opened", (threadId, id) => actions.openBesideChat(threadId, (p) => openBrowser(p, id))),
       on("browser:closed", (id) => actions.closeBrowser(id)),
       on("chat:open", (threadId) => actions.openChat(threadId)),
+      on("chat:review", (id) => actions.reviewRequest(id)),
       on("chat:reply", (threadId) => void import("./chat").then((chat) => chat.replyToSaved(threadId)).catch(report)),
       on("chat:saved", (threadId) => void import("./chat").then((chat) => chat.showSaved(threadId)).catch(report)),
       on("settings:open", () => actions.openSettings()),
+      on("settings:billing", () => actions.openBilling()),
       on("app:command", (command, inBrowser) => actions.command(command, inBrowser)),
       listen("pointerdown", noteArea, true),
       listen("focusin", noteArea, true),
@@ -458,10 +470,12 @@ export function useShellActions(s: Shell) {
       listen("void:open-link", ({ detail }) => (detail.outside ? void api.openExternal(detail.url).catch(report) : actions.openUrl(detail.url))),
       listen("void:open-chat", ({ detail }) => actions.openChat(detail)),
     ];
+    void api.settingsReady(true);
     void queryClient.invalidateQueries({ queryKey: stateKey });
     // Read as the window opens (again after signing in), for the chats it makes.
     void queryClient.prefetchQuery(chatOriginQuery);
     return () => {
+      void api.settingsReady(false);
       for (const off of offs) off();
     };
   }, [actions]);

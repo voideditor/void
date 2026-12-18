@@ -4,6 +4,7 @@ import type { Bridge } from "../shared/types";
 // Every call goes to the main process's handler of its name (main/ipc.ts); renderer/api.ts types them.
 const bridge: Bridge = {
   platform: process.platform,
+  dictation: process.argv.includes("--void-dictation"),
   home: (process.platform === "win32" ? process.env.USERPROFILE : process.env.HOME) ?? "",
   pathOf: (file) => webUtils.getPathForFile(file),
   invoke: (method, args, page) => ipcRenderer.invoke(method, args, page),

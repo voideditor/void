@@ -1,7 +1,5 @@
-// The agent's tools for the user, each a step of the sequence over the input box (Asks), never in the chat: ask_user_options
-// (questions with options, a step each, and an answer of one's own), ask_user_env_var (a secret typed into a hidden field,
-// set for commands and hidden from the agent), a command to allow, and ask_user_text (what the reply ended waiting for); and while a chat waits on the user, why, in orange, at its task's title's end on the project's Kanban
-// (the task under Needs you), and a notification saying the same.
+// Questions appear at the end of the chat. Secrets and command approvals stay above the input box.
+// While the chat waits for an answer, its task shows Needs you and the notification says what it needs.
 // The mock model calls a tool for "/tool <name> <json>".
 // Usage: node e2e/asks.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -125,6 +123,12 @@ const saved = (t) => JSON.parse(threadFile(t));
   const send = async (text) => {
     await page.fill(".thread-composer textarea", text);
     await page.press(".thread-composer textarea", "Enter");
+    // Wait for this send to reach the app so replyDone can't see the previous reply.
+    await page.waitForFunction(async (text) => {
+      const id = document.querySelector(".thread[data-chat]")?.getAttribute("data-chat");
+      const thread = (await window.api.getState()).threads.find((t) => t.id === id);
+      return thread?.messages.findLast((m) => m.role === "user")?.text === text;
+    }, text, { timeout: 5000 });
   };
   const replyDone = (t) => until(async () => !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), t.id)) && saved(t).messages.at(-1)?.role === "assistant", 15000);
   // While a chat waits on the user, its task's row on the project's Kanban says why, in orange at its title's end, the task
@@ -166,7 +170,9 @@ const saved = (t) => JSON.parse(threadFile(t));
     ],
   };
   await send(`/tool ask_user_options ${JSON.stringify(questions)}`);
-  const asks = page.locator(".asks-dock:not([hidden]) .asks");
+  const transcript = page.locator(".messages:not([hidden]) .messages-inner");
+  const asks = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child");
+  const dock = page.locator(".asks-dock:not([hidden]) .asks");
   await asks.locator(".question-option").first().waitFor({ timeout: 8000 });
   /** The step shown: its question, its options (radios or checkboxes), Something else the last of them; the steps along the top; how far along. */
   const step = () =>
@@ -184,7 +190,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   check(
     JSON.stringify(first) ===
       JSON.stringify({ steps: ["Database*", "Scope"], title: "Which database should we use?", radios: 3, checkboxes: 0, options: ["Postgres What production runs", "SQLite No server to run"], other: "Something else…", count: "1 of 2", buttons: ["Next", "Skip"] }),
-    "the questions are steps of the sequence over the input box, by their labels: the first shown, a radio button per option, and Something else one more, the last",
+    "the questions appear in steps at the end of the chat, with a radio button per option and Something else last",
     first,
   );
   // Something else, a bullet as the options are: its radio in their column, what's typed in it where their words are, no
@@ -224,7 +230,8 @@ const saved = (t) => JSON.parse(threadFile(t));
     "its buttons on the card's own background, no gray strip, at its left under its words, its main one first; how far along at its right",
     foot,
   );
-  check((await page.locator(".messages .asks, .messages .question-option").count()) === 0, "nothing of them in the chat: its call is a line");
+  check((await dock.count()) === 0 && (await transcript.locator(".asks").count()) === 1, "only one question card, in the chat");
+  check((await transcript.locator(".reply-pending").count()) === 0, "the cube stays hidden while waiting for an answer");
   const next = asks.getByRole("button", { name: "Next" });
   check(await next.isDisabled(), "Next waits until the question has an answer");
   const asking = await notified();
@@ -290,22 +297,22 @@ const saved = (t) => JSON.parse(threadFile(t));
 
   // ---- ask_user_env_var: a hidden field; the agent's commands get it, the agent never sees it
   await send(`/tool ask_user_env_var ${JSON.stringify({ name: "DEMO_TOKEN", reason: "The tests call the demo API with it." })}`);
-  await asks.locator(".secret-input").waitFor({ timeout: 8000 });
-  check((await asks.locator(".asks-title").innerText()) === "The tests call the demo API with it.", "the agent's reason shows");
-  check((await asks.locator(".secret-input").getAttribute("type")) === "password" && (await asks.locator(".secret-input").getAttribute("placeholder")) === "DEMO_TOKEN", "in a hidden field named for the variable");
+  await dock.locator(".secret-input").waitFor({ timeout: 8000 });
+  check((await dock.locator(".asks-title").innerText()) === "The tests call the demo API with it.", "the agent's reason shows");
+  check((await dock.locator(".secret-input").getAttribute("type")) === "password" && (await dock.locator(".secret-input").getAttribute("placeholder")) === "DEMO_TOKEN", "in a hidden field named for the variable");
   check((await page.locator(".messages .tool-call-title", { hasText: "Asked for DEMO_TOKEN" }).count()) === 1, "the call's line in the chat says what it asked for");
   const token = await notified();
   check(token === "Enter DEMO_TOKEN · Plan the API", "a notification says it waits for DEMO_TOKEN", token);
-  const save = asks.getByRole("button", { name: "Save" });
+  const save = dock.getByRole("button", { name: "Save" });
   check(await save.isDisabled(), "Save waits for a value");
-  const card = await asks.evaluate((el) => ({
+  const card = await dock.evaluate((el) => ({
     buttons: [...el.querySelectorAll(".asks-foot button")].map((b) => b.textContent),
     note: el.querySelector(".secret-note")?.textContent,
     reply: el.querySelector(".reply-field") !== null,
   }));
   check(JSON.stringify(card) === JSON.stringify({ buttons: ["Save", "Skip"], note: "Encrypted on your computer. The AI never sees this key.", reply: false }), "Save and Skip, its main one first", card);
   await shot("light-secret");
-  await asks.locator(".secret-input").fill(SECRET);
+  await dock.locator(".secret-input").fill(SECRET);
   await save.click();
   await replyDone(A);
   check(saved(A).messages.at(-1).text.includes('"value":{"name":"DEMO_TOKEN","set":true}'), "the agent hears it's set", saved(A).messages.at(-1).text);
@@ -314,11 +321,11 @@ const saved = (t) => JSON.parse(threadFile(t));
   check(!threadFile(A).includes(SECRET), "and isn't in the chat");
 
   await send('/tool bash {"command":"echo token=$DEMO_TOKEN"}');
-  await asks.getByRole("button", { name: "Allow", exact: true }).waitFor({ timeout: 8000 });
+  await dock.getByRole("button", { name: "Allow", exact: true }).waitFor({ timeout: 8000 });
   const command = await notified();
   check(command === "Allow a command: echo token=$DEMO_TOKEN · Plan the API", "so does a command waiting to be allowed", command);
-  check((await asks.locator(".asks-title").innerText()) === "Run echo token=$DEMO_TOKEN" && (await asks.locator(".asks-foot button").allTextContents()).join() === "Allow,Deny", "all of what it runs, then Allow and Deny");
-  await asks.getByRole("button", { name: "Allow", exact: true }).click();
+  check((await dock.locator(".asks-title").innerText()) === "Run echo token=$DEMO_TOKEN" && (await dock.locator(".asks-foot button").allTextContents()).join() === "Allow,Deny", "all of what it runs, then Allow and Deny");
+  await dock.getByRole("button", { name: "Allow", exact: true }).click();
   await replyDone(A);
   const ran = saved(A).messages.at(-1).text;
   check(ran.includes("token=[DEMO_TOKEN]") && !ran.includes(SECRET), "commands have it, and its value is hidden from their output", ran);
@@ -330,18 +337,18 @@ const saved = (t) => JSON.parse(threadFile(t));
 
   // Skipped: the call ends with no key, the agent's told, and nothing's kept.
   await send(`/tool ask_user_env_var ${JSON.stringify({ name: "OTHER_TOKEN", reason: "The other API needs it." })}`);
-  await asks.locator(".secret-input").waitFor({ timeout: 8000 });
-  await asks.getByRole("button", { name: "Skip" }).click();
+  await dock.locator(".secret-input").waitFor({ timeout: 8000 });
+  await dock.getByRole("button", { name: "Skip" }).click();
   await replyDone(A);
   const skipped = saved(A).messages.flatMap((m) => m.parts ?? []).find((p) => p.type === "tool-ask_user_env_var" && p.input?.name === "OTHER_TOKEN");
   check(skipped?.state === "output-error" && skipped.errorText === "The user didn't give OTHER_TOKEN.", "Skip ends the call: the user didn't give it", skipped);
-  check((await asks.count()) === 0 && !JSON.parse(fs.readFileSync(path.join(DATA, "env-vars.json"), "utf8"))["p-demo"]?.OTHER_TOKEN, "the sequence is gone, and nothing's kept");
+  check((await dock.count()) === 0 && !JSON.parse(fs.readFileSync(path.join(DATA, "env-vars.json"), "utf8"))["p-demo"]?.OTHER_TOKEN, "the sequence is gone, and nothing's kept");
 
   // Said no to (the secret skipped, a command denied), a call's line is a call's as any, not red, opening to what the agent
   // was told; one that failed (a file that isn't there, read) is red.
   await send('/tool bash {"command":"rm -rf dist"}');
-  await asks.getByRole("button", { name: "Deny" }).waitFor({ timeout: 8000 });
-  await asks.getByRole("button", { name: "Deny" }).click();
+  await dock.getByRole("button", { name: "Deny" }).waitFor({ timeout: 8000 });
+  await dock.getByRole("button", { name: "Deny" }).click();
   await replyDone(A);
   await send('/tool read_file {"path":"missing.txt"}');
   await replyDone(A);
@@ -374,14 +381,16 @@ const saved = (t) => JSON.parse(threadFile(t));
   await projectRow.hover();
   await projectRow.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: /^Project settings/ }).click();
-  await page.locator('[data-setting="Env variables"] .setting-list').waitFor();
-  check((await page.locator('[data-setting="Env variables"] .setting-list li').allInnerTexts()).map((t) => t.trim()).join() === "DEMO_TOKEN", "the project's settings list it by name");
+  const projectSettings = page.locator(".page.project-settings");
+  const variables = projectSettings.locator('[data-setting="Env variables"] .setting-list');
+  await variables.waitFor();
+  check((await variables.locator("li").allInnerTexts()).map((t) => t.trim()).join() === "DEMO_TOKEN", "the project's settings list it by name");
   await shot("light-env-settings");
-  await page.click('button[aria-label="Remove DEMO_TOKEN"]');
-  await until(async () => (await page.locator('[data-setting="Env variables"] .setting-list').count()) === 0);
+  await variables.getByRole("button", { name: "Remove DEMO_TOKEN" }).click();
+  await variables.waitFor({ state: "detached" });
   check(!JSON.parse(fs.readFileSync(path.join(DATA, "env-vars.json"), "utf8"))["p-demo"]?.DEMO_TOKEN, "and Remove takes it away");
   await page.keyboard.press("Escape");
-  await until(async () => (await page.locator(".project-settings-modal").count()) === 0);
+  await projectSettings.waitFor({ state: "detached" });
 
   // ---- ask_user_text: the reply ends, and a notification says what the chat waits for
   await clearNotes();
@@ -391,7 +400,8 @@ const saved = (t) => JSON.parse(threadFile(t));
   check(last.parts.some((p) => p.type === "tool-ask_user_text") && !last.parts.some((p) => p.type === "text"), "the reply ends with it: nothing comes after", last.parts.map((p) => p.type));
   check((await page.locator(".messages .tool-call-title", { hasText: "Waiting for you: Review the plan" }).count()) === 1, "its call's line says what it waits for");
   const waiting = await asks.evaluate((el) => ({ about: el.querySelector(".asks-about")?.textContent, title: el.querySelector(".asks-title")?.textContent, field: el.querySelector(".reply-field, input") !== null }));
-  check(JSON.stringify(waiting) === JSON.stringify({ about: "Waiting for you", title: "Review the plan", field: false }), "and so does the sequence: Waiting for you, its words, no field (the input box answers it)", waiting);
+  check(JSON.stringify(waiting) === JSON.stringify({ about: "Waiting for you", title: "Review the plan", field: false }) && (await dock.count()) === 0, "the chat ends with Waiting for you and the question, answered in the input box", waiting);
+  check((await transcript.locator(".reply-pending").count()) === 0, "a text question that ended the turn has no live activity");
   const review = await notified();
   check(review === "Review the plan · Plan the API", "and so does a notification", review);
 

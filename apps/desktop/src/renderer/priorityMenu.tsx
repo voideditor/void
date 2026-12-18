@@ -1,4 +1,4 @@
-import { NO_PROJECT, PRIORITIES, type AppState, type Priority, type Recurring, type RepoReviewer, type Schedule, type Thread } from "../shared/types";
+import { PRIORITIES, type Priority, type Recurring, type RepoReviewer, type Thread } from "../shared/types";
 import { api } from "./api";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { removeRecurring, updateState } from "./queries";
@@ -40,29 +40,20 @@ export const priorityMenu = (chat: Thread): MenuEntry[] => priorityEntries(chat.
 /** A bot's, as a task's is (its row on the board). */
 export const botPriorityMenu = (bot: RepoReviewer): MenuEntry[] => priorityEntries(bot.priority ?? null, (p) => setBotPriority(bot.id, p));
 
-/** Repeating on `schedule`, at once: its recurring task's schedule changed, or one made for it (a placeholder till it's saved). */
-function repeating(s: AppState, chat: Thread, schedule: Schedule): AppState {
-  if (s.recurring.some((r) => r.id === chat.recurringId)) return { ...s, recurring: s.recurring.map((r) => (r.id === chat.recurringId ? { ...r, ...schedule } : r)) };
-  const id = `repeat-${chat.id}`;
-  const made = { id, projectId: chat.projectId ?? NO_PROJECT, title: chat.title, text: chat.title, visibility: chat.visibility ?? "shared", ...schedule, nextAt: Date.now() };
-  return { ...s, recurring: [...s.recurring, made], threads: s.threads.map((t) => (t.id === chat.id ? { ...t, recurringId: id } : t)) };
-}
-
-/**
- * Any task's Repeats, as its row's menu has it: its schedule's fields (Schedule: Never, Hourly, Daily, Weekly, then its days
- * and time, and when it's next asked), changed on Save: on a task that doesn't repeat, it does from then on, in Recurring,
- * asked at its schedule's next time; Never, a task as any then, out of Recurring into its own group. Moved, its row flashes.
- */
-export const repeatMenu = (chat: Thread, repeats: Recurring | null): MenuEntry[] => [
+/** Edit an existing schedule or choose Never to stop it and keep the task. */
+export const repeatMenu = (threadId: string, repeats: Recurring): MenuEntry[] => [
   {
     id: "schedule",
     panel: (
       <ScheduleDraft
         schedule={repeats}
         onSave={(schedule) => {
-          watchMove(chat.id);
-          if (schedule) void updateState(() => api.repeatTask(chat.id, schedule), (s) => repeating(s, chat, schedule)).catch((err: unknown) => showError("Couldn’t change when the session repeats", err));
-          else if (repeats) removeRecurring(repeats.id);
+          watchMove(threadId);
+          if (!schedule) return removeRecurring(repeats.id);
+          void updateState(
+            () => api.repeatTask(threadId, schedule),
+            (s) => ({ ...s, recurring: s.recurring.map((r) => (r.id === repeats.id ? { ...r, ...schedule } : r)) }),
+          ).catch((err: unknown) => showError("Couldn’t change when the session repeats", err));
         }}
       />
     ),

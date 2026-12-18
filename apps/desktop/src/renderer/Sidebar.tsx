@@ -4,7 +4,7 @@ import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } 
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, ChevronRight, ChevronsUpDown, Download, LoaderCircle, Plus, Settings } from "lucide-react";
+import { ArrowUpRight, ChevronRight, ChevronsUpDown, Download, LoaderCircle, MessagesSquare, Plus, Settings } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { NO_PROJECT, type AppState, type CloudState, type Project, type Thread } from "../shared/types";
@@ -26,13 +26,10 @@ import type { ShellActions } from "./shellActions";
 import { RowState, type Row as TaskRowData } from "./TaskRow";
 import { Tip } from "./Tip";
 
-type SidebarActions = Pick<ShellActions, "openKanban" | "removeProject" | "openSettings" | "openShare" | "newTask" | "newTaskIn" | "askNewProject" | "nameProject" | "openPendingProject" | "openProjectSettings" | "openAll"> & BoardActions;
+type SidebarActions = Pick<ShellActions, "openKanban" | "removeProject" | "openSettings" | "openShare" | "openChatRequests" | "newTask" | "newTaskIn" | "askNewProject" | "nameProject" | "openPendingProject" | "openProjectSettings" | "openAll"> & BoardActions;
 
 // The same object each time (DRAG's too): dnd-kit's sensors are made from them, and new ones would draw every row again.
 const VERTICAL = [restrictToVerticalAxis];
-
-/** New project's menu, and whether it's open (from its +, or from elsewhere: double-clicking under the projects). */
-type NewProject = { menu: ReturnType<typeof useNewProjectMenu>; open: boolean; setOpen: (open: boolean) => void };
 
 /**
  * The projects (dragged into order), No project, the projects being made (`pending`) and the one being named (`naming`), and
@@ -44,8 +41,8 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Sc
   const { state, shown, thread, current, pending, pendingShown, naming, actions } = props;
   // Opened out: by its arrow, or as one of its tasks is opened from a board (openProjects.ts).
   const opened = useOpenProjects();
-  const [open, setOpen] = useState(false);
-  const project: NewProject = { menu: useNewProjectMenu(actions.askNewProject), open, setOpen };
+  const { teammateRequests } = state;
+  const newProjectMenu = useNewProjectMenu(actions.askNewProject);
   const [renaming, setRenaming] = useState<string | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, DRAG));
   const projectIds = useMemo(() => state.projects.map((p) => p.id), [state.projects]);
@@ -62,11 +59,11 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Sc
         {/* + New (the user's call, Dec 17: "[[create new icon]] New session -> change to just [[+ icon]] New"). */}
         <Row icon={<Plus size={14} />} label="New" end={<span className="row-keys">⌘N</span>} onClick={actions.newTask} />
       </div>
-      <ProjectsHead all={shown?.kind === "all"} onAll={actions.openAll} project={project} />
+      <ProjectsHead all={shown?.kind === "all"} onAll={actions.openAll} menu={newProjectMenu} />
       <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={VERTICAL} onDragEnd={onDragEnd}>
         {/* A row's own menu wins over this one: the innermost does. */}
-        <RightClickMenu entries={[{ label: "New project", submenu: project.menu.entries }]} onOpenChange={project.menu.onOpenChange}>
-          <div className="tree" onDoubleClick={(e) => e.target === e.currentTarget && project.setOpen(true)}>
+        <RightClickMenu entries={[{ label: "New project", submenu: newProjectMenu.entries }]} onOpenChange={newProjectMenu.onOpenChange}>
+          <div className="tree">
             <div className="tree-projects">
               <SortableContext items={projectIds} strategy={verticalListSortingStrategy}>
                 {state.projects.map((p) => {
@@ -98,6 +95,9 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Sc
         </RightClickMenu>
       </DndContext>
       <div className="sidebar-bottom">
+        {teammateRequests.length > 0 && (
+          <Row icon={<MessagesSquare size={14} />} label="Chat requests" end={<span className="count" role="status">{teammateRequests.length}</span>} onClick={actions.openChatRequests} />
+        )}
         <UpdateButton />
         <Row icon={<Settings size={14} />} label="Settings" onClick={actions.openSettings} onPointerEnter={() => void readSettings()} onFocus={() => void readSettings()} />
       </div>
@@ -105,22 +105,17 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Sc
   );
 });
 
-function ProjectsHead({ all, onAll, project }: { all: boolean; onAll: () => void; project: NewProject }) {
+function ProjectsHead({ all, onAll, menu }: { all: boolean; onAll: () => void; menu: ReturnType<typeof useNewProjectMenu> }) {
   return (
     <div className="sidebar-head">
       {/* Clicked, All projects: no tooltip, it says so itself. */}
       <button type="button" className="sidebar-head-label" aria-pressed={all} onClick={onAll}>
         Projects
       </button>
-      {/* New project's menu: from its +, or opened from elsewhere (double-clicking under the projects). */}
       <Dropdown
         align="end"
-        entries={project.menu.entries}
-        open={project.open}
-        onOpenChange={(open) => {
-          project.setOpen(open);
-          project.menu.onOpenChange(open);
-        }}
+        entries={menu.entries}
+        onOpenChange={menu.onOpenChange}
         trigger={
           <div>
             <button type="button" className="icon-button small" aria-label="New project">

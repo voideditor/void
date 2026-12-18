@@ -4,8 +4,8 @@ import { emit } from "./ipc";
 // Automated runs keep the window hidden and show no notifications, unless a check asks for them.
 const quiet = process.argv.includes("--hidden") && !process.env.VOID_NOTIFICATIONS;
 
-/** Tells the user, while they're in another app, that a chat waits on them: clicked, the window comes up on that chat. */
-export function notifyWaiting(win: BrowserWindow | null, threadId: string, chat: string, what: string): void {
+/** A notification opens the waiting chat, or the exact request awaiting a decision. */
+export function notifyWaiting(win: BrowserWindow | null, target: string | { requestId: string }, chat: string, what: string): void {
   if (quiet || !win || win.isDestroyed() || win.isFocused() || !Notification.isSupported()) return;
   const notification = new Notification({ title: chat, body: what });
   notification.on("click", () => {
@@ -13,7 +13,8 @@ export function notifyWaiting(win: BrowserWindow | null, threadId: string, chat:
     if (win.isMinimized()) win.restore();
     win.show();
     win.focus();
-    emit("chat:open", threadId);
+    if (typeof target === "string") emit("chat:open", target);
+    else emit("chat:review", target.requestId);
   });
   notification.show();
 }

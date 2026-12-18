@@ -3,7 +3,8 @@ import { ArrowLeft, ChevronRight, LoaderCircle } from "lucide-react";
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef, type Layout } from "react-resizable-panels";
-import type { AppState, ChatMode, Thread, UserRequest, WorkItem } from "../shared/types";
+import { isSpecTask } from "../shared/newChat";
+import type { AppState, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { ImageViewer, useImageViewerOpen, useWindowDrops } from "./FileCards";
@@ -19,12 +20,12 @@ import { Kanban, TaskFacts, type Scope } from "./Kanban";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { NewChat } from "./NewChat";
 import { PopupBoundary } from "./popups";
-import { answer, changeSettings, editThread, renameProject, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus } from "./queries";
+import { answer, changeSettings, renameProject, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus } from "./queries";
 import { RemoteTaskPage } from "./RemoteTask";
+import { ChatRequests } from "./ChatRequests";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
 import { InviteDialog } from "./InviteDialog";
-import { SettingsModal } from "./SettingsModal";
-import { ProjectSettingsModal } from "./settings/ProjectSettings";
+import { ProjectSettingsPage, SettingsModal } from "./SettingsModal";
 import { SetUp } from "./SetUp";
 import { useTeamsRead } from "./settings/ShareSettings";
 import { useShell, type Box, type Shell as ShellModel, type View } from "./shell";
@@ -153,12 +154,7 @@ function BoardBox({ scope, box, shell, actions }: PageProps & ChatProps & { scop
   return <NewChat key={box.send?.id} shell={shell} box={box} actions={actions} />;
 }
 
-/**
- * A page's crumbs, before its title (docs/design.md, Project › title): All projects, if it was opened from there (All
- * projects the last board shown), to it as it was left; then its project's name, to its board; a chevron after each. The
- * first has Back's arrow before its words, where its board has its icon (.title-mark), so they stay put: going there is
- * going back (⌘← too, which also goes back to a page a link on this one came from). The tabs' row stays tabs alone.
- */
+/** The arrow and first board name share a button. Each name opens its own board. */
 function Crumb({ shell: { back, allBoard, setView, showBoard } }: { shell: ShellModel }) {
   const arrow = <ArrowLeft size={16} className="crumb-arrow" aria-hidden />;
   return (
@@ -185,7 +181,7 @@ function Crumb({ shell: { back, allBoard, setView, showBoard } }: { shell: Shell
 
 function RemotePage({ shell, taskId }: PageProps & { taskId: string }) {
   const remote = shell.state.remoteTasks.find((t) => t.id === taskId);
-  if (remote) return <RemoteTaskPage task={remote} crumb={<Crumb shell={shell} />} />;
+  if (remote) return <RemoteTaskPage task={remote} viewer={shell.state.cloud.me?.id} crumb={<Crumb shell={shell} />} />;
   return (
     <div className="remote-task">
       <EmptyState>No longer shared</EmptyState>
@@ -305,61 +301,40 @@ function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel
   );
 }
 
-/** A task's tab's lines before its branch's are read: none, its slot kept from the first frame (TabItem). */
-/** The header's chat (over a task with one of its agents shown, the task's own: its Main agent), and the mode it shows. */
-function headerOf({ thread, taskRoot, agentChats, agentThread, aiSettings }: ShellModel) {
-  const shownAgent = agentChats?.find((a) => a.chat.id === thread?.id);
-  const chat = shownAgent ? taskRoot : thread;
-  // Another agent's chat is a chat, only.
-  const foreign = !chat && !!agentThread;
-  const mode: ChatMode = chat?.mode ?? (foreign ? "legacy" : (aiSettings?.mode ?? "legacy"));
-  return { shownAgent, chat, foreign, mode };
-}
-
-/**
- * The chat's tab, Main agent over a chat of the app's, for its mode (switched under its input box: ModeSwitch).
- * Over a task, its agents' tabs, + for another.
- */
+/** Selecting the main tab returns to the task's own chat. Its mode was fixed when the task was created. */
 function TaskTabs({ shell, actions }: PageProps) {
-  const { shownAgent, chat, foreign, mode } = headerOf(shell);
-  // Each tab's branch's lines (its Changes tab's All), at its end.
+  const { thread, taskRoot: chat, agentChats, agentThread } = shell;
+  const shownAgent = agentChats?.find((a) => a.chat.id === thread?.id);
+  const spec = chat && isSpecTask(chat);
+  const tab = spec ? "spec" : "chat";
+  const pickMain = () => { if (chat && shownAgent) shell.pickThread(chat.id); };
   const statuses = useProjectStatus(shell.task?.projectId ?? null);
-  const tab = mode === "spec" ? "spec" : "chat";
-  /** Its own mode, shown at once, then saved; new chats keep starting in the app's (chat, unless it's changed there). */
-  const show = (manager: Thread, picked: ChatMode) => {
-    if (shownAgent) shell.pickThread(manager.id);
-    if ((manager.mode ?? shell.aiSettings?.mode ?? "legacy") !== picked) editThread(manager.id, () => api.setThreadMode(manager.id, picked), (t) => ({ ...t, mode: picked }));
-  };
   return (
     <MainTabs
-      manager={!foreign}
+      manager={!!chat || !agentThread}
+      asking={shell.state.teammateRequests.some((request) => request.chatId === chat?.id)}
       mode={tab}
       view={shownAgent ? agentTabValue(shownAgent.key) : tab}
       // A task's page (its agents' + there): its slot from the first frame, its worktree made or not yet.
       lines={shell.agentChats ? linesOf(shell.task ? statuses?.[shell.task.worktreePath] : undefined) : undefined}
       {...(chat && { read: () => readChangesOf(chat.projectId, chat.worktreePath) })}
-      onChange={(picked) => chat && show(chat, picked === "spec" ? "spec" : "legacy")}
-      {...(shell.taskRoot && { onClose: actions.closeManager })}
+      onChange={pickMain}
+      menu={spec ? shell.transcripts.menu(chat.id, pickMain) : undefined}
+      {...(chat && { onClose: actions.closeManager })}
       {...(shell.agentChats && { agents: agentTabs(shell, actions, statuses), onAddAgent: shell.addAgent })}
     />
   );
 }
 
 function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept">) {
-  const { state, thread, aiSettings } = shell;
+  const { state, thread } = shell;
   // The same array while they're the same: its messages don't draw again for each change elsewhere.
   const requests = useMemo(() => {
     const mine = state.requests.filter((r) => r.threadId === thread?.id);
     return mine.length > 0 ? mine : noRequests;
   }, [state.requests, thread?.id]);
-  // A backlog task starts as it's written to: its worktree first, then what was sent. One whose pull request merged goes on
-  // on a new branch first (taskLife.ts).
-  const sendTo = (chat: Thread, request: () => Promise<AppState>) =>
-    updateState(async () => {
-      if (chat.unassigned) await api.startThread(chat.id);
-      if (pastMerge(state, chat)) await api.goOnPastMerge(chat.id);
-      return request();
-    });
+  const incoming = state.teammateRequests.filter((r) => r.chatId === thread?.id);
+  const shared = shell.taskRoot?.visibility === "shared" && !!state.cloud.me;
   return (
     <KeptChats {...kept}>
       {(id) => {
@@ -370,22 +345,21 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
             <Suspense fallback={null}>
               <ThreadView
                 thread={chat}
-                mode={chat.mode ?? aiSettings?.mode ?? "legacy"}
+                transcript={shell.transcripts.shown.get(id)}
                 requests={shown ? requests : noRequests}
+                pendingMessages={shown && (shared || incoming.length > 0) && <ChatRequests chat={chat} requests={incoming} shell={shell} />}
                 work={state.work[chat.id] ?? noWork}
                 onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { kind: "work", chat: chat.id, id }))}
                 onOpenRunning={() => actions.openBesideChat(chat.id, (p) => openRunning(p, null))}
-                since={state.replyingSince[chat.id]}
                 going={state.replying.includes(chat.id)}
                 working={agentsAtWork(state, chat.id)}
                 onAnswer={answer}
                 onRun={chat.worktreePath !== null ? actions.runCommand : undefined}
                 onOpenFile={actions.openFile}
-                onSend={(text, files, id) => sendTo(chat, () => api.sendMessage(chat.id, text, files, id))}
-                onSendSpec={(text, files, id) => sendTo(chat, () => api.sendSpec(chat.id, text, files, id))}
+                onSend={(text, files, id) => updateState(() => api.sendMessage(chat.id, text, files, { id, pastMerge: pastMerge(state, chat) }))}
+                onSendSpec={(text, files, id) => updateState(() => api.sendSpec(chat.id, text, files, { id, pastMerge: pastMerge(state, chat) }))}
                 onSettingsChange={(change) => changeSettings(chat.id, change)}
                 onOpenSettings={actions.openApiKeys}
-                onModeChange={(mode) => editThread(chat.id, () => api.setThreadMode(chat.id, mode), (t) => ({ ...t, mode }))}
                 restore={restoreOf(state, chat)}
               />
             </Suspense>
@@ -404,11 +378,13 @@ function Dialogs({ shell, actions }: PageProps) {
       <SettingsModal open={shell.settingsOpen} onOpenChange={shell.setSettingsOpen} section={shell.settingsSection} onSectionChange={shell.setSettingsSection} state={state} actions={actions} />
       {shell.inviting && <InviteDialog cloud={state.cloud} onClose={() => shell.setInviting(false)} onNewTeam={actions.openNewTeam} />}
       {project && (
-        <ProjectSettingsModal
+        <ProjectSettingsPage
+          key={project.id}
+          cloud={state.cloud}
           project={project}
           onClose={() => shell.setProjectSettingsFor(null)}
           onRename={(name) => renameProject(project.id, name)}
-          onSetFolder={(path) => (project.remote ? setUpFolder(project.id) : setProjectFolder(project.id, path))}
+          onSetFolder={(path) => (project.remote ? setUpFolder(project.id, path ?? undefined) : setProjectFolder(project.id, path))}
         />
       )}
     </>

@@ -24,9 +24,12 @@ const failing: Converse = async () => {
 };
 
 function setUp(run: Partial<Run> = {}, { converse = reviewing({ verdict: "pass", summary: "Tested.", comment: "Good." }), pr = {} as Partial<PullRequest>, enabled = true } = {}) {
-  const { store, runs, updates } = fakeStore([], [bot("bot-red", "red", "Tests", enabled)]);
+  const { store, runs, updates } = fakeStore([{
+    bot_id: "bot-red", project_id: "project-1", name: "Tests", color: "red", charged_to: "ada",
+    readers: ["ada", "ada"], reader_ids: [4242, 4242],
+  }], [bot("bot-red", "red", "Tests", enabled)]);
   runs.push(newRun({ id: "run-1", bot_id: "bot-red", check_run_id: 1001, ...run }));
-  const { github, done } = fakeGitHub(pr);
+  const { github, done } = fakeGitHub(pr, { ada: "admin" });
   const deps: WorkerDeps = { store, github: async () => github, converse, modelId: "global.anthropic.claude-sonnet-5-5" };
   return { deps, run: runs[0], updates, done };
 }
@@ -133,4 +136,71 @@ test("a run that's gone (its bot deleted) is let be", async () => {
   const { deps, updates } = setUp();
   await runReview("run-404", 1, deps);
   assert.deepEqual(updates, []);
+});
+
+test("concurrent deliveries spend only one call and finish once", async () => {
+  const { deps, done } = setUp();
+  let calls = 0;
+  deps.store.reserveCall = async () => !!++calls;
+  await Promise.all([runReview("run-1", 1, deps), runReview("run-1", 1, deps)]);
+  assert.equal(calls, 1);
+  assert.equal(done.finished.length, 1);
+});
+
+test("a denied reservation skips the check without spending or retrying", async () => {
+  const { deps, done, run } = setUp({}, { converse: failing });
+  deps.store.reserveCall = async () => false;
+  await runReview("run-1", 1, deps);
+  assert.equal(run.status, "skipped");
+  assert.match(done.finished[0].summary, /review limit/);
+  assert.equal(run.attempt, 0);
+});
+
+test("every request needs a reservation, including a correction turn", async () => {
+  const { deps, done, run } = setUp();
+  let calls = 0;
+  let reservations = 0;
+  deps.store.reserveCall = async () => ++reservations === 1;
+  deps.converse = async (input) => {
+    calls++;
+    return reviewing({ verdict: "maybe" })(input);
+  };
+  await runReview("run-1", 1, deps);
+  assert.equal(run.status, "skipped");
+  assert.match(done.finished[0].summary, /review limit/);
+  assert.deepEqual([reservations, calls], [2, 1]);
+});
+
+test("an unknown budget or revoked access does not reach Bedrock", async () => {
+  const { deps, run } = setUp({}, { converse: failing });
+  deps.store.reserveCall = async () => { throw new Error("unknown budget"); };
+  await assert.rejects(runReview("run-1", 1, deps), /unknown budget/);
+  deps.store.botsFor = async () => [];
+  await runReview("run-1", 2, deps);
+  assert.equal(run.status, "skipped");
+  assert.match(run.summary!, /verified access/);
+});
+
+test("an oversized request is skipped before any reservation", async () => {
+  const { deps, run } = setUp();
+  const app = await deps.github(null, run.repo);
+  app.diff = async () => "漢".repeat(120_000);
+  deps.store.reserveCall = async () => { throw new Error("unexpected reservation"); };
+  await runReview("run-1", 1, deps);
+  assert.equal(run.status, "skipped");
+  assert.match(run.summary!, /too large/);
+});
+
+test("a retry after a GitHub failure reuses the stored verdict", async () => {
+  const { deps, run, done } = setUp();
+  const app = await deps.github(null, run.repo);
+  const finish = app.finishCheck;
+  app.finishCheck = async () => { throw new Error("GitHub offline"); };
+  await assert.rejects(runReview(run.id, 1, deps), /GitHub offline/);
+  app.finishCheck = finish;
+  deps.converse = failing;
+  deps.store.reserveCall = async () => { throw new Error("unexpected reservation"); };
+  await runReview(run.id, 2, deps);
+  assert.equal(run.status, "passed");
+  assert.equal(done.finished[0].title, "Tested.");
 });

@@ -2,18 +2,55 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { REPO } from "../lib/github";
-import { clicked, useDownload } from "./downloads";
+import { FiMenu, FiX } from "react-icons/fi";
+import AccountMenu from "./account-menu";
+import styles from "./account-menu.module.css";
+import CommunityLink from "./community-link";
+import { DownloadButton } from "./downloads";
+import { useAccount } from "./site-account";
+import { useHeaderMenu } from "./use-header-menu";
+
+const pages = [
+  { href: "/pricing", label: "Pricing" },
+  { href: "/enterprise", label: "Enterprise" },
+  { href: "/blogs", label: "Blog" },
+];
+
+function PageLinks({ close }: { close?: () => void }) {
+  const path = usePathname();
+  return pages.map(({ href, label }) => (
+    <Link key={href} href={href} onClick={close}
+      aria-current={path === href || path.startsWith(`${href}/`) ? "page" : undefined}>
+      {label}
+    </Link>
+  ));
+}
+
+function MobileMenu() {
+  const { open, setOpen, root, trigger } = useHeaderMenu(true);
+  const Icon = open ? FiX : FiMenu;
+  return (
+    <div ref={root} className="site-mobile-menu">
+      <button type="button" ref={trigger} aria-label={open ? "Close menu" : "Open menu"}
+        aria-expanded={open} aria-controls={open ? "mobile-pages" : undefined} onClick={() => setOpen(!open)}>
+        <Icon aria-hidden="true" />
+      </button>
+      {open && (
+        <div className={`${styles.panel} ${styles.pages}`} id="mobile-pages">
+          <PageLinks close={() => setOpen(false)} />
+        </div>
+      )}
+    </div>
+  );
+}
 
 /**
- * The site's header, on every page (layout.tsx), held at the top as the page scrolls, across the whole window: the cube and Void, home, as
- * voideditor.com has them; Enterprise, GitHub and Blog; and Download, the site's primary button, for the visitor's platform
- * (downloads.tsx), but not on a phone, which has no app.
+ * The header stays at the top of every page (layout.tsx). The cube and Void link home. Pricing, Enterprise and Blog
+ * move into a menu on narrow screens. The device determines whether to show Download or Send email at any width.
  */
 export default function SiteHeader() {
   const path = usePathname();
-  const download = useDownload();
-  const currentPage = (href: string) => (path === href || path.startsWith(`${href}/`)) ? "page" : undefined;
+  const account = useAccount();
   return (
     <header className="site-header">
       <nav className="site-header-row" aria-label="Main">
@@ -22,19 +59,17 @@ export default function SiteHeader() {
           <span>Void</span>
         </Link>
         <div className="site-header-links">
-          <Link className="site-header-link" href="/enterprise" aria-current={currentPage("/enterprise")}>
-            Enterprise
-          </Link>
-          <a className="site-header-link site-header-github" href={REPO} target="_blank" rel="noopener noreferrer" onClick={() => clicked("github_clicked")}>
-            GitHub
-          </a>
-          <Link className="site-header-link" href="/blogs" aria-current={currentPage("/blogs")}>
-            Blog
-          </Link>
+          <PageLinks />
         </div>
-        <a className="button primary" href={download.href} onClick={download.onClick}>
-          Download
-        </a>
+        <div className="site-header-actions">
+          <div className="site-header-social">
+            <CommunityLink name="GitHub" iconOnly />
+            <CommunityLink name="Discord" iconOnly />
+          </div>
+          <DownloadButton placement="header" className="button primary" />
+          {account?.user && <AccountMenu key={path + account.user.id} user={account.user} />}
+          <MobileMenu key={path} />
+        </div>
       </nav>
     </header>
   );

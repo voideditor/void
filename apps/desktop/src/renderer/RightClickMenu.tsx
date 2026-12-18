@@ -338,11 +338,11 @@ export function MenuOn({ entries, children }: { entries: () => MenuEntry[]; chil
  * A menu from `trigger`, or opened from elsewhere (`open`), lined up with its `align` edge. `picker`: a pill's list, as
  * Picker's is (6 under it, at least as wide, the focus back on it once one's picked).
  */
-export function Dropdown({ entries, open, onOpenChange, trigger, align, picker = false }: { entries: MenuEntry[]; open?: boolean; onOpenChange?: (open: boolean) => void; trigger: ReactElement; align: Align; picker?: boolean }) {
+export function Dropdown({ entries, open, onOpenChange, trigger, align, picker = false, disabled = false }: { entries: MenuEntry[]; disabled?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; trigger: ReactElement; align: Align; picker?: boolean }) {
   const menu = useMenu(entries, DropdownMenu, picker);
   return (
     <DropdownMenu.Root open={open} onOpenChange={onOpenChange}>
-      <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
+      <DropdownMenu.Trigger asChild disabled={disabled}>{trigger}</DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownContent align={align} sideOffset={picker ? 6 : 4} {...menu.content} className={clsx(menu.content.className, picker && "pill-menu")}>
           {menu.items}
@@ -356,10 +356,11 @@ export function Dropdown({ entries, open, onOpenChange, trigger, align, picker =
  * A pill whose list is a menu, for a picker one of whose entries leads to more (the task box's project picker: New project's
  * menu, beside it): looks as Picker's does, `text` the one picked (its entry `checked`), its menu lined up as Picker's is.
  */
-export function PillMenu({ label, icon, text, entries, open, onOpenChange, align = "start" }: { label: string; icon: ReactNode; text: string; entries: MenuEntry[]; open?: boolean; onOpenChange?: (open: boolean) => void; align?: Align }) {
+export function PillMenu({ label, icon, text, entries, open, onOpenChange, align = "start", disabled = false }: { label: string; icon: ReactNode; text: string; entries: MenuEntry[]; disabled?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; align?: Align }) {
   return (
     <Dropdown
       picker
+      disabled={disabled}
       align={align}
       entries={entries}
       {...(open !== undefined && { open })}

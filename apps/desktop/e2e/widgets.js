@@ -1,7 +1,7 @@
 // Visuals an agent draws (its show_widget tool), in the built app, hidden, driven through the mock model (--mock-ai): in a
 // chat, inline in the reply, as tall as what's in it, in the app's colors, its scripts run; kept apart from the app (no
 // window.api, no reaching the page around it, no fetches); a link in one opens as the app's do (beside the chat; ⌘-clicked,
-// outside). In a spec, in the followups of the item it names, measured though they're closed: nothing waits on the user.
+// outside). In a spec, inline with the followups of the item it names: nothing waits on the user.
 // Usage: node e2e/widgets.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -18,6 +18,7 @@ const HOME = path.join(WORK, "home");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const REPO = path.join(WORK, "demo");
+const PLAN = path.join(WORK, "plan");
 const OUT = path.join(TMP, "shots");
 
 let failures = 0;
@@ -40,11 +41,11 @@ async function until(fn, ms = 10000) {
 fs.rmSync(WORK, { recursive: true, force: true });
 fs.mkdirSync(HOME, { recursive: true });
 for (const dir of [path.join(DATA, "threads"), REPO, BIN, OUT]) fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy", autoApprove: true }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "chat", autoApprove: true }));
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 fs.writeFileSync(path.join(REPO, "README.md"), "# Demo\n");
-for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"]]) execFileSync("git", args, { cwd: REPO, env });
+for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"], ["worktree", "add", "-q", "-b", "plan", PLAN]]) execFileSync("git", args, { cwd: REPO, env });
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 const at = Date.now() - 60_000;
@@ -55,9 +56,9 @@ const thread = (id, title, mode, messages, extra = {}) =>
   );
 const CHAT = "aaaaaaaa-0000-4000-8000-000000000001";
 const SPEC = "bbbbbbbb-0000-4000-8000-000000000002";
-thread(CHAT, "Draw it", "legacy", [{ id: "c-1", role: "user", text: "[text 1] Draw it", createdAt: at }, { id: "c-2", role: "assistant", text: "Ok.", parts: [{ type: "text", text: "Ok." }], createdAt: at + 1 }]);
-// Draw it's task's agent, after it: a tab over its chat.
-thread(SPEC, "Plan", "spec", [{ id: "s-1", role: "user", text: "[text 1] Plan the store", createdAt: at + 2 }, { id: "s-2", role: "assistant", text: "", parts: [{ type: "tool-item_status", toolCallId: "t-1", state: "output-available", input: { id: 1, status: "done" }, output: "Shown to the user." }], createdAt: at + 3, finished: true }], { createdAt: at + 1 });
+thread(CHAT, "Draw it", "chat", [{ id: "c-1", role: "user", text: "Draw it", createdAt: at }, { id: "c-2", role: "assistant", text: "Ok.", parts: [{ type: "text", text: "Ok." }], createdAt: at + 1 }]);
+// The Spec task has its own worktree and board row.
+thread(SPEC, "Plan", "spec", [{ id: "s-1", role: "user", text: "[text 1] Plan the store", createdAt: at + 2 }, { id: "s-2", role: "assistant", text: "", parts: [{ type: "tool-item_status", toolCallId: "t-1", state: "output-available", input: { id: 1, status: "done" }, output: "Shown to the user." }], createdAt: at + 3, finished: true }], { worktreePath: PLAN, worktreeLabel: "plan", createdAt: at + 1 });
 const saved = (id) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${id}.json`), "utf8"));
 const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
 
@@ -83,14 +84,13 @@ const BOX = '<div id="box" style="height:140px;background:var(--accent);color:va
     await until(() => replying(id), 3000);
     await until(async () => !(await replying(id)), 20000);
   };
-  /** Opens Draw it's task from the project's Kanban: the project's row in the sidebar, then the task's row. */
-  const openTask = async () => {
+  const openTask = async (title) => {
     await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
-    await page.locator('.kanban .task-row[data-title="Draw it"]').click();
-    await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Draw it");
+    await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
+    await page.waitForFunction((title) => document.querySelector(".page-title .bar-title")?.textContent === title, title);
   };
   await page.waitForSelector(".sidebar");
-  await openTask();
+  await openTask("Draw it");
   await page.locator(".messages:not([hidden]) .thread-composer, .thread-composer textarea").first().waitFor();
 
   // ---- in a chat: inline in the reply, as tall as what's in it, in the app's colors, its script run
@@ -144,9 +144,8 @@ const BOX = '<div id="box" style="height:140px;background:var(--accent);color:va
   );
 
   // ---- in a spec: under the item it names, after what was said about it, as the agent's reply; it waits on no one (no card,
-  // nothing to mark done). Plan, Draw it's task's agent, on its tab.
-  await openTask();
-  await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
+  // nothing to mark done).
+  await openTask("Plan");
   await page.locator(".messages:not([hidden]) .spec-view > .spec-item").first().waitFor({ timeout: 10000 });
   await send(SPEC, `[text 1] ${tool("show_widget", { id: 1, html: '<svg id="chart" style="display:block" width="200" height="60"><rect width="120" height="60" fill="var(--busy)"/></svg>' })}`);
   const item = page.locator(".messages:not([hidden]) .spec-view > .spec-item").first();
@@ -160,16 +159,15 @@ const BOX = '<div id="box" style="height:140px;background:var(--accent);color:va
     "in a spec, in the followups of the item it names, after what was said about it: nothing waits on the user",
     { under, lines },
   );
-  // Closed, it's measured all the same (as tall as what's in it), so its followups open to it whole, at once.
+  // The visual is already visible at its measured height, with no disclosure button to press.
   await until(async () => (await visual.evaluate((el) => el.getBoundingClientRect().height)) > 0, 5000);
-  const closed = await visual.evaluate((el) => ({ height: Math.round(el.getBoundingClientRect().height), shown: Math.round(el.closest(".spec-followups-body").getBoundingClientRect().height) }));
-  await item.locator(".spec-followups > .tool-call-head").click();
-  const opened = await visual.evaluate((el) => ({ height: Math.round(el.getBoundingClientRect().height), shown: Math.round(el.closest(".spec-followups-body").getBoundingClientRect().height) }));
-  check(
-    closed.height === 60 && closed.shown === 0 && opened.height === 60 && opened.shown > 60,
-    "closed, its followups take no room, the visual in them measured (60 tall); opened, it shows at once, as tall",
-    { closed, opened },
-  );
+  const inline = await visual.evaluate((el) => {
+    const followups = el.closest(".spec-followups");
+    const box = el.getBoundingClientRect();
+    const list = followups.getBoundingClientRect();
+    return { height: Math.round(box.height), inside: list.top <= box.top && list.bottom >= box.bottom, toggle: !!followups.querySelector(".tool-call-head") };
+  });
+  check(inline.height === 60 && inline.inside && !inline.toggle && await visual.isVisible(), "the visual appears inline at its full height without a toggle", inline);
   await shot("spec");
 
   // But the fetch the visual was refused, above.

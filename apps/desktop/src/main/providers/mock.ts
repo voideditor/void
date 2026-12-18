@@ -16,7 +16,7 @@ import type { ProviderModel } from "./connections";
  */
 
 /** What it was sent. */
-type MockCall = { prompt: Prompt; providerOptions?: unknown; reasoning?: unknown; maxOutputTokens?: number | undefined; tools?: { name: string }[] | undefined };
+type MockCall = { prompt: Prompt; tools?: { name: string }[] | undefined; providerOptions?: unknown; reasoning?: unknown; maxOutputTokens?: number | undefined };
 /** Its answer: words, `delay` ms before they start and `gap` ms between them; or a tool's call (`delay` ms before it, 100 if none). */
 type Answer = { say: string; delay: number; gap: number } | { tool: string; input: string; delay?: number };
 
@@ -67,6 +67,12 @@ export async function mockModel(option: ModelOption): Promise<ProviderModel> {
   });
 }
 
+/** Only Spec sends item numbers. A bracketed prefix in Chat is part of the user's words. */
+function userWords(call: MockCall, text: string): string {
+  if (!call.tools?.some((tool) => tool.name === "item_status")) return text;
+  return text.replace(/^\[(?:text \d+|response(?: \d+| "[^"]*")?|add to \d+|question|\d+)\] ?/, "");
+}
+
 /** What it answers: a command's words, a tool's call, the last call's result, or the message quoted. Throws as a provider fails. */
 function answerTo(option: ModelOption, call: MockCall): Answer {
   const { prompt } = call;
@@ -75,8 +81,7 @@ function answerTo(option: ModelOption, call: MockCall): Answer {
   const turn = prompt.slice(prompt.map((m) => m.role).lastIndexOf("user"));
   const first = turn.at(0);
   const said = first?.role === "user" ? promptText(first) : "";
-  // Its words, past a spec item's number (as earlier versions numbered them too).
-  const spoken = said.replace(/^\[(?:text \d+|response(?: \d+| "[^"]*")?|add to \d+|question|\d+)\] ?/, "");
+  const spoken = userWords(call, said);
   if (spoken.trim() === "fail") throw new Error("The mock request failed.");
   if (spoken.trim() === "fail long") throw new Error(`Failed after 3 attempts. Last error: Cannot connect to API: getaddrinfo ENOTFOUND ${"bedrock-runtime.us-east-1.amazonaws.com/".repeat(6)}`);
   if (spoken.trim() === "fail signed out") throw new Error(`${signInAgain("Claude Code")} (Not logged in · Please run /login)`);
@@ -156,7 +161,7 @@ function mockSummary(prompt: Prompt, said: string, compacted: boolean): string {
     return /^(?:You MUST summarize|Update the existing checkpoint|The previous response did not)/.test(text) ? [] : [text];
   });
   const notes = [...(compacted ? ["- Updated from the checkpoint before"] : []), ...(/\n\n(?:You MUST summarize|Update the existing checkpoint)/.test(said) ? ["- Sent as text"] : [])];
-  return ["## Objective", `- ${asks[0]?.slice(0, 60) ?? "(none)"}`, "", "## Important Context", `- Asked: ${asks.map((a) => a.replace(/^\[\w+(?: \d+)?\] /, "").slice(0, 40)).join(" | ")}`, ...notes].join("\n");
+  return ["## Objective", `- ${asks[0]?.slice(0, 60) ?? "(none)"}`, "", "## Important Context", `- Asked: ${asks.map((a) => a.slice(0, 40)).join(" | ")}`, ...notes].join("\n");
 }
 
 /** Refuses a request with images in it, as Bedrock does for a model that takes none; else says how many were left out. */

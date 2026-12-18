@@ -1,4 +1,4 @@
-// A task's tabs start at the left edge of the header under its breadcrumbs. Mode is picked in the composer.
+// A task's tabs start at the left edge of the header under its breadcrumbs. A Spec task can also show its conversation.
 // The side panel has its own tabs, which can be dragged. The mock model supplies replies (--mock-ai).
 // Usage: node e2e/header-tabs.js
 const { _electron: electron } = require("playwright-core");
@@ -8,6 +8,7 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { pickSpecView, checkNoSpecMenu } = require("./lib/specMenu");
 const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "header-tabs");
 const DATA = path.join(WORK, "data");
@@ -39,8 +40,8 @@ git(REPO, "add", ".");
 git(REPO, "commit", "-qm", "init");
 // And a project from before projects had folders, with a chat: a task of its own, with no agents.
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }, { id: "p-notes", name: "notes" }]));
-// New tasks start in Chat mode here (they start in Spec at first): its chat's a conversation, switched to a spec below.
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ startInSpec: { manager: false } }));
+// Start a Spec task and switch between its items and its transcript.
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "spec" }));
 fs.mkdirSync(path.join(DATA, "threads"), { recursive: true });
 const NOTE = { id: "aaaaaaaa-0000-4000-8000-000000000001", projectId: "p-notes", worktreePath: null, worktreeLabel: "", title: "Jot it down", createdAt: 1, updatedAt: 1, messages: [{ id: "m-1", role: "user", text: "Jot it down", createdAt: 1 }] };
 fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(NOTE));
@@ -51,7 +52,7 @@ const readJson = (file) => {
     return null;
   }
 };
-/** The task's chat's mode (the one it starts, in demo), as saved; the app's, which new chats start in (none saved: Spec). */
+/** The task's chat's mode (the one it starts, in demo), as saved, and the default for new tasks. */
 const chatMode = () =>
   fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => readJson(path.join("threads", f))).find((t) => t?.projectId === "p-demo")?.mode;
 const appMode = () => readJson("chat-settings.json")?.mode;
@@ -93,9 +94,6 @@ const appMode = () => readJson("chat-settings.json")?.mode;
       ),
     );
   const headerIs = (tabs) => until(async () => same(await header(), tabs));
-  /** What the chat's one tab shows, as its mode has it: "spec", or "chat" (the conversation). */
-  const view = () => page.locator(".main-header .main-tab").first().getAttribute("data-view");
-  const menuItems = () => page.locator(".menu .menu-item").allTextContents();
   /** Drags `from` to where `to` is, a few pixels past its middle, as a hand would. */
   const drag = async (from, to) => {
     const a = await from.boundingBox();
@@ -120,7 +118,7 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   await page.waitForSelector(".messages:not([hidden]) .message", { timeout: 20000 });
   // Shown at once, as it's made; saved once its worktree's made.
   await until(async () => chatMode() !== undefined, 20000);
-  check(same(await header(), ["Main agent*×"]) && chatMode() === "legacy" && appMode() === undefined, "the chat's a conversation (chat mode, as set here), what it was asked its first message, with Main agent (no Tests tab)", {
+  check(same(await header(), ["Main agent*×"]) && chatMode() === "spec" && appMode() === "spec", "a new Spec task starts on its Main agent tab", {
     header: await header(),
     chat: chatMode(),
     app: appMode(),
@@ -156,68 +154,35 @@ const appMode = () => readJson("chat-settings.json")?.mode;
     placed,
   );
 
-  // Neither the header's open space nor the Main agent tab has a context menu.
+  // Only the Main agent tab of a Spec task opens a menu for its transcript.
   const newAgent = await page.locator('.main-header button[aria-label="New agent"]').boundingBox();
   await page.mouse.click(newAgent.x + newAgent.width + 120, newAgent.y + newAgent.height / 2, { button: "right" });
   await page.waitForTimeout(200);
   const elsewhere = await page.locator(".menu .menu-item").count();
   await page.keyboard.press("Escape");
   check(elsewhere === 0, "right-clicking the header's space: no menu", { elsewhere });
-  await page.locator(".main-tab", { hasText: "Main agent" }).click({ button: "right" });
-  await page.waitForTimeout(200);
-  check((await menuItems()).length === 0, "right-clicking Main agent: no menu (its mode's under its input box)", await menuItems());
-  await page.keyboard.press("Escape");
-  // Its mode, under its input box at its left: a pill of the one it's in, its icon and name, Chat view; clicked, its list,
-  // Chat view and Spec view, each its icon and name, Chat view picked; Spec view picked, the chat a spec.
-  const modePill = page.locator('.thread-composer .pill[aria-label="Mode"]:visible');
-  const pill = () => modePill.evaluate((el) => ({ text: el.innerText.trim(), icon: el.querySelector(":scope > svg")?.outerHTML ?? null, left: el.parentElement.matches(".composer-options") }));
-  /** Its list, opened: each mode's name, whether it's picked, and its icon. */
-  const modeList = async () => {
-    await modePill.click();
-    await page.locator(".select-menu").waitFor();
-    return page.locator(".select-menu .menu-item").evaluateAll((els) => els.map((el) => ({ name: el.innerText.trim(), picked: el.dataset.state === "checked", icon: el.querySelector(":scope > svg")?.outerHTML ?? null })));
-  };
-  /** Mode `name` ("Chat view" or "Spec view") picked from its list, opened if it isn't. */
-  const pickMode = async (name) => {
-    if ((await page.locator(".select-menu").count()) === 0) await modePill.click();
-    await page.locator(".select-menu .menu-item", { hasText: name }).click();
-    await page.locator(".select-menu").waitFor({ state: "detached" });
-  };
-  const atFirst = await pill();
-  const modes = await modeList();
+  const main = page.getByRole("tab", { name: "Main agent", exact: true });
+  const switchView = page.locator(".thread-composer .composer-options > .pill:visible");
+  const spec = page.locator(".messages:not([hidden]) .spec-item");
+  const transcript = page.locator(".messages:not([hidden]) .messages-inner > .user-message");
+  check((await switchView.count()) === 0 && (await spec.count()) === 1, "a Spec task starts with its first item and no composer switch");
+  await pickSpecView(page, "View hidden chat");
+  await transcript.first().waitFor();
   check(
-    atFirst.text === "Chat view" && atFirst.left && same(modes.map((m) => [m.name, m.picked]), [["Chat view", true], ["Spec view", false]]) && modes.every((m) => m.icon) && modes[0].icon !== modes[1].icon && atFirst.icon === modes[0].icon && (await page.locator(".select-menu .menu-check").count()) === 0,
-    "under its input box, at its left: a pill of the mode it's in, its icon and name, Chat view; clicked, its list, Chat view and Spec view, each its icon, Chat view picked by its background",
-    { pill: atFirst, modes },
+    (await spec.count()) === 0 && (await switchView.count()) === 0 && same(await header(), ["Main agent*×"]) && chatMode() === "spec" && appMode() === "spec",
+    "Main agent’s menu shows the transcript on the same tab and keeps the task and default modes",
+    { header: await header(), chat: chatMode(), app: appMode() },
   );
-  await pickMode("Spec view");
-  await until(async () => (await view()) === "spec" && chatMode() === "spec");
-  check(
-    same(await header(), ["Main agent*×"]) && (await view()) === "spec" && chatMode() === "spec" && appMode() === undefined && (await page.locator(".messages:not([hidden]) .spec-item").count()) === 1 && (await page.locator(".main-tab-close").count()) === 1,
-    "Spec view makes the chat a spec, its one tab still Main agent, showing it so, its × the task's archive; not new chats' (they start in chat mode)",
-    { header: await header(), view: await view(), chat: chatMode(), app: appMode() },
-  );
-  const inSpec = await pill();
-  check(inSpec.text === "Spec view" && inSpec.icon === modes[1].icon, "its pill then: Spec view, its icon", inSpec);
-  // The one it's in, picked again: still so.
-  await pickMode("Spec view");
-  await page.waitForTimeout(400);
-  check((await pill()).text === "Spec view" && (await view()) === "spec" && chatMode() === "spec", "Spec view picked again: still Spec view", { pill: await pill(), view: await view() });
-  // A key typed with the focus back on its pill picks nothing (no mode by its first letter): it goes to the input box.
-  const focused = await modePill.evaluate((el) => el === document.activeElement);
+  await pickSpecView(page, "Back to spec view");
+  await spec.first().waitFor();
+  check(same(await header(), ["Main agent*×"]) && (await transcript.count()) === 0, "Back to spec view restores the items on Main agent");
+  // Typing while the tab is focused sends the character to the input box.
+  await main.focus();
   await page.keyboard.type("c");
-  await page.waitForTimeout(400);
   const replyBox = page.locator(".thread-composer textarea:visible");
   const typed = await replyBox.inputValue();
-  check(focused && typed === "c" && (await pill()).text === "Spec view" && (await view()) === "spec" && chatMode() === "spec", "a key typed then, its pill focused, picks nothing: it goes to the input box", { focused, typed, pill: await pill(), chat: chatMode() });
+  check(typed === "c" && (await spec.count()) === 1, "a key typed on the Main agent tab goes to the input box without changing the view", typed);
   await replyBox.fill("");
-  await pickMode("Chat view");
-  await until(async () => (await view()) === "chat" && chatMode() === "legacy");
-  check(
-    same(await header(), ["Main agent*×"]) && (await view()) === "chat" && chatMode() === "legacy" && (await page.locator(".messages:not([hidden]) .message").count()) > 0,
-    "Chat view makes it a conversation again, its messages shown",
-    { header: await header(), view: await view(), chat: chatMode() },
-  );
 
   // ---- the column's +: the task tabs' own (a small icon button, Plus 14): as big, its icon as big, the same gray behind it
   // pointed at. The task's column starts hidden: opened by its button, on a new tab, and the + here.
@@ -277,18 +242,15 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   const tabTop = () => page.locator(".main-header .main-tab-item").first().evaluate((el) => Math.round(el.getBoundingClientRect().top * 10) / 10);
   const topBefore = await tabTop();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(720, 860));
-  // In a narrow chat: nothing over its mode's pill, its name whole (the model's pill beside it is cut short instead).
-  const pillClear = await until(() =>
-    page.evaluate(() => {
-      const pill = [...document.querySelectorAll('.thread-composer .pill[aria-label="Mode"]')].find((el) => el.offsetParent);
-      const label = pill?.querySelector(".pill-label");
-      const b = pill?.getBoundingClientRect();
-      return !!label && label.scrollWidth <= label.clientWidth && [0.1, 0.5, 0.9].every((x) => pill.contains(document.elementFromPoint(b.left + b.width * x, b.top + b.height / 2)));
-    }),
-  3000);
-  check(!!pillClear, "in a narrow chat, nothing over its mode's pill, its name whole: the model's pill beside it is cut short instead");
+  // Its menu remains reachable on a narrow screen.
+  await pickSpecView(page, "View hidden chat");
+  await transcript.first().waitFor();
+  await pickSpecView(page, "Back to spec view");
+  await spec.first().waitFor();
   for (let i = 0; i < 8; i++) await page.locator('.main-header button[aria-label="New agent"]').click();
   await until(async () => (await page.locator(".main-header .main-tab-item").count()) >= 9, 5000);
+  await checkNoSpecMenu(page, page.locator('.main-header .main-tab[data-state="active"]'));
+  check((await switchView.count()) === 0, "a newly added agent opens in Chat without a view switch");
   const overflow = await page.evaluate(() => {
     const list = document.querySelector(".main-tab-list");
     const page = document.scrollingElement;

@@ -1,10 +1,10 @@
 import type { FileUIPart, UIMessage } from "ai";
-import type { TaskStatus, WorkState } from "./kanban";
+import type { WorkState } from "./kanban";
 import type { ReviewRun } from "./reviewRuns";
-import type { CloudState } from "./teams";
+import type { CloudState, RemoteTask, TeammateRequest } from "./teams";
 import type { WorkItem } from "./work";
-import type { GitPermissions, Proposal } from "./shipping";
-export type { GitAsk, GitPermissions, GitStep, Proposal } from "./shipping";
+import type { GitPermissions, GitScope, Proposal } from "./shipping";
+export type { GitAsk, GitPermissions, GitScope, GitStep, Proposal } from "./shipping";
 
 /** The calls the page makes, the events it hears, and the bridge between (shared/api.ts). */
 export type { Api, Bridge, Events } from "./api";
@@ -13,7 +13,7 @@ export type { ReviewRun } from "./reviewRuns";
 /** A chat's background agents and commands, and what one did (shared/work.ts). */
 export type { WorkItem, WorkLog } from "./work";
 /** The account's teams, their members, and the one picked (shared/teams.ts). */
-export type { CloudState, MemoryScope, ProjectMemory, Team, TeamMember } from "./teams";
+export type { CloudState, MemoryScope, MemorySettings, OutgoingMessage, ProjectMemory, RemoteChat, RemoteTask, Team, TeamMember, TeammateMessages, TeammateRequest } from "./teams";
 
 export interface Worktree {
   path: string;
@@ -102,6 +102,8 @@ export interface Project {
   mergeInto?: string;
   /** What its tasks' Main agents may do with their work (its settings' GitHub instructions), each as picked or as at first. */
   gitPermissions: GitPermissions;
+  /** The team project and account for shared GitHub instructions. */
+  gitScope?: GitScope;
   /**
    * The branch its own checkout's on, which a new worktree's comes off (git.ts createWorktree): the box's Worktree picker names
    * a new one by it. Its folder's name in a plain folder or on a detached HEAD, as a worktree's label is; null without a folder
@@ -131,6 +133,10 @@ export interface Project {
 export interface Message {
   id: string;
   role: "user" | "assistant";
+  /** The person who sent this message, captured at send time. Absent when signed out, automated or unknown. */
+  sender?: { id: string; name: string };
+  /** A teammate's message, delivered by this inbox entry. Its text and sender stay together. */
+  inboxId?: string;
   /** Its text, without a reply's tool calls or the files sent with it. */
   text: string;
   /** A task's first message: the name typed for the task with it, shown atop it and sent to the agent with it. */
@@ -166,6 +172,9 @@ export interface Message {
  */
 export interface Steer {
   id: string;
+  /** Capture the sender when queued, even if another account is active when the agent takes it in. */
+  sender?: NonNullable<Message["sender"]>;
+  inboxId?: string;
   text: string;
   files?: FileUIPart[];
   /** The app's words (Message.app), steered in as the user's are: its message is the app's too. */
@@ -173,12 +182,8 @@ export interface Steer {
   createdAt: number;
 }
 
-/**
- * How chats show: legacy, as a conversation; spec, as the user's numbered items (each message
- * "[text 3] …", and more text, "[revoke 3]" or "[done 3]" on one), each with what the agent showed
- * them about it. The same chat, either way.
- */
-export type ChatMode = "legacy" | "spec";
+/** Chosen at task creation. A Spec task can also display its conversation without changing its mode. */
+export type ChatMode = "chat" | "spec";
 
 /** A newer version of the app, found among its GitHub releases. */
 export interface AppUpdate {
@@ -295,6 +300,8 @@ export type AppCommand = "next-chat" | "previous-chat" | "toggle-terminal" | "to
 
 export interface Thread {
   id: string;
+  /** A replacement Main agent keeps the chat's id. A queued prompt belongs to just one conversation. */
+  conversationId?: string;
   /** null: not in a project. */
   projectId: string | null;
   /** null: no folder, outside a project or in one without a folder. Such a chat can't read files or run commands. */
@@ -320,29 +327,26 @@ export interface Thread {
    * each had its own, going by the app's settings as they were then (AiSettings.before), till one of its own is picked.
    */
   autoApprove?: boolean;
-  /** How it shows and works: a conversation (Chat) or a spec, its own; unset (from before chats had their own), the app's. */
+  /** Fixed when the task is created. Older chats without a mode are normalized on read. */
   mode?: ChatMode;
-  /** Added to its project's Kanban with ⌘Enter, not started: no worktree and no reply yet, until it's started (Unassigned). */
+  /** Saved by an older version before the task was started. No worktree or reply until the user starts it. */
   unassigned?: true;
   /** In the Kanban's Todo, not its Backlog: one not started, or one started and moved back (`shelved`), by its Status. */
   todo?: true;
   /**
-   * Started, and moved back to the Backlog (or Todo, `todo`) by its Status: its worktree, chats and work kept as they are;
-   * moved on again (In progress, Run, or written to), it's in progress as it was.
+   * Started, and put in the Backlog (or Todo, `todo`) by its Status: its worktree, chats and work kept as they are, at work
+   * all the same; written to, it stays there: only its Status moves it (the user's call, Dec 18).
    */
   shelved?: true;
-  /** When it was marked done (the Kanban's Done): only ever yours to mark; written to again, it's not done any more. */
+  /** When it was marked done (the Kanban's Done): only ever yours to mark (its Status); written to, it stays done. */
   doneAt?: number;
-  /**
-   * When it was marked canceled (the Kanban's Canceled, Linear's: closed, not done): only ever yours to mark; written to
-   * again, it's in progress again, as a done one is.
-   */
+  /** When it was marked canceled (the Kanban's Canceled, Linear's: closed, not done): only ever yours to mark (its Status). */
   canceledAt?: number;
   /** When its agent last finished a reply: a task's newer than when it was last seen has its row's blue dot. */
   finishedAt?: number;
   /** When it was last shown (any chat of its task's, on this computer): its task's agents finishing after that are new to you. */
   seenAt?: number;
-  /** When it was started, a task that waited in the Backlog first (its place on the board from then); unset, when it was made. */
+  /** Used for board order when an older task was started after it was created. */
   startedAt?: number;
   /** How soon it's wanted; unset, no priority. */
   priority?: Priority;
@@ -363,6 +367,8 @@ export interface Thread {
   deviceId?: string;
   /** The team it was made in (an agent's, its task's): shown only while that team is, and shared with it (cloud.ts). */
   teamId?: string;
+  /** Human sends awaiting the team's usage check. Only IDs leave a private chat. Cleared after acknowledgment. */
+  pendingTeamSends?: { id: string; at: number; reserved?: true }[];
   /** An agent of a task with no worktree: that task's own chat's ID (one with a worktree, its worktree says whose it is). */
   taskId?: string;
   /**
@@ -488,24 +494,6 @@ export interface RepoReviewer {
 export type Review = { state: "running" | "none" | "canceled" } | { state: "passed"; summary: string } | { state: "failed"; summary: string; critique?: string };
 
 
-/** A task shared with the team picked by someone else (or by this account on another computer): only to read. */
-export interface RemoteTask {
-  id: string;
-  /** The project here with its repository, whose Kanban shows it; null with none. */
-  projectId: string | null;
-  repo: string;
-  title: string;
-  status: TaskStatus;
-  creatorName: string;
-  prNumber: number | null;
-  prUrl: string | null;
-  /** When it was made (its place on the board, not dragged yet), and when it last changed (what its row says). */
-  createdAt: number;
-  updatedAt: number;
-  /** Where it is on its board, as the team dragged it (Thread's rank); null, not dragged yet. */
-  rank: string | null;
-}
-
 /** A PR reviewer's color: its robot's, its badges', and its comments' tag ("[red-bot]: …"), one bot to a color in a project. */
 export const BOT_COLORS = ["red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"] as const;
 export type BotColor = (typeof BOT_COLORS)[number];
@@ -519,15 +507,6 @@ export interface PrBot {
   enabled: boolean;
 }
 
-/** One of a shared task's chats, as the team's cloud has it now. */
-export interface RemoteChat {
-  id: string;
-  kind: "manager" | "agent";
-  ordinal: number;
-  title: string;
-  messages: Message[];
-}
-
 /** How a new project's made: its folder and a private repository on the user's GitHub; or its folder only (local). */
 export type NewProjectKind = "github" | "local";
 
@@ -535,6 +514,7 @@ export type NewProjectKind = "github" | "local";
 export type Visibility = "shared" | "private";
 
 export interface AppState {
+  teammateRequests: TeammateRequest[];
   /** In sidebar order, as are each project's worktrees. */
   projects: Project[];
   /** Oldest first. */
@@ -617,10 +597,6 @@ export interface CreateThreadInput {
   autoApprove?: boolean;
   /** Files sent with the message, as data URLs; with one, the text can be empty. */
   files?: FileUIPart[];
-  /** The message is the first item of a spec, which the agent then works on (spec mode). */
-  spec?: boolean;
-  /** false: added to the Kanban's Unassigned, its worktree and first reply waiting until it's started (startThread). */
-  start?: boolean;
   /** Shared with the team, or kept on this Mac: the eye by the input box, as it was when it was sent. */
   visibility?: Visibility;
   /** Its name; else its message's first line. */
@@ -726,14 +702,9 @@ export interface AiSettings extends ChatDefaults {
   side: ChatDefaults;
   /** The app's as they were before each chat had its own settings: what a chat from then goes by till one's picked for it. */
   before: ChatDefaults;
-  /** How chats work: a chat with no mode of its own (from before chats had theirs) goes by it. */
+  /** The global default for new tasks only. */
   mode: ChatMode;
-  /** Whether a new chat starts in Spec mode, by who it is (Settings › Toggles): at first, Main agents do. */
-  startInSpec: Record<ChatRole, boolean>;
 }
-
-/** Who a new chat is, for the mode it starts in: a task's own (its Main agent), or one of its agents. */
-export type ChatRole = "manager" | "agent";
 
 /** Something a plugin's server needs given before it's added: a key, or part of its address or command. */
 export interface PluginInput {

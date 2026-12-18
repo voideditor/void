@@ -56,12 +56,6 @@ body > main {
   flex: 1 0 auto;
 }
 
-@media (max-width: 600px) {
-  :root {
-    --bar: 56px;
-  }
-}
-
 .site-column {
   width: 100%;
   max-width: calc(var(--column) + 2 * var(--inset));
@@ -69,9 +63,8 @@ body > main {
   padding: 0 var(--inset);
 }
 
-/* ---- The site's header (site-header.tsx), on the page's black, a line at its foot, across the whole window (not held to the
-   page's column), its contents the page's inset from the window's sides: the lockup at the left; Enterprise, GitHub and Blog in
-   the center, each a button the header's full height, lit while hovered or while its page is open; then Download. */
+/* ---- The site's header (site-header.tsx) spans the window with a line along its bottom edge. The lockup and account controls
+   sit at the page insets. Pricing, Enterprise and Blog stay centered and highlight on hover or while their page is open. */
 .site-header {
   position: sticky;
   top: 0;
@@ -82,7 +75,7 @@ body > main {
 
 .site-header-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
   height: var(--bar);
   padding: 0 var(--inset);
@@ -90,7 +83,11 @@ body > main {
 
 .site-header-links {
   display: flex;
-  align-self: stretch;
+  align-items: center;
+}
+
+.site-mobile-menu {
+  display: none;
 }
 
 /* The cube and Void, as voideditor.com has them: its cube picture (brand/cube.png, its logo_cube_noshadow.png) 24 by 27, Void
@@ -116,13 +113,14 @@ body > main {
   height: 27px;
 }
 
-/* The entire link gets the hover or current-page background. */
-.site-header-link {
+/* Match Download's height and keep the labels centered in their original space. */
+.site-header-links a {
   display: flex;
   align-items: center;
-  align-self: stretch;
-  margin-bottom: 1px;
-  padding: 0 20px;
+  height: 36px;
+  margin-inline: 6px;
+  padding: 0 14px;
+  border-radius: 8px;
   color: var(--text);
   font-size: 16px;
   font-weight: 500;
@@ -130,52 +128,101 @@ body > main {
   transition: background-color 0.15s;
 }
 
-.site-header-link:is(:hover, :focus-visible) {
+.site-header-links a:is(:hover, :focus-visible) {
   background: #161618;
 }
 
-.site-header-link[aria-current] {
+.site-header-links a[aria-current] {
   background: #1d1d20;
 }
 
-/* Download: the site's primary button, a size smaller than the page's */
-.site-header .button {
+.site-header-actions {
+  display: flex;
+  align-items: center;
   justify-self: end;
+  gap: 16px;
+}
+
+.site-header-social {
+  display: flex;
+  gap: 8px;
+}
+
+.site-header-social a {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  color: var(--lead);
+  font-size: 20px;
+}
+
+.site-header-social a:is(:hover, :focus-visible) {
+  background: #1d1d20;
+  color: var(--text);
+}
+
+/* The platform action uses the smaller header button. */
+.site-header .button {
   height: 36px;
   padding: 0 14px;
+  white-space: nowrap;
   border-radius: 8px;
   font-size: 15px;
 }
 
-/* ---- The site's footer (site-footer.tsx), with no lines in it: the cube as stardust at the left, the links at the right, and
-   the copyright very small at the bottom right. */
+/* ---- Shared footer (site-footer.tsx) */
 .site-footer {
-  margin-top: 128px;
+  position: relative;
+  isolation: isolate;
+  margin-top: clamp(72px, 9vw, 128px);
 }
 
-/* Its column 64 in from the window's sides, as its links are from its top, while the window's narrower than the site's
-   column; wider, the column as the rest of the site has it */
+/* A little of the cube’s grain along the bottom edge, clear of the links above. */
+.site-footer::before {
+  content: "";
+  position: absolute;
+  inset: 50% 0 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url(/footer-grain.svg);
+  opacity: 0.27;
+  mask-image: radial-gradient(ellipse 82% 100% at 50% 100%, #000, rgb(0 0 0 / 0.35) 55%, transparent);
+}
+
 .site-footer .site-column {
-  --inset: 64px;
+  --inset: clamp(24px, 5vw, 64px);
 }
 
 .site-footer-main {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 48px;
-  padding: 64px 0;
+  gap: 32px;
+  padding: 48px 0;
 }
 
-/* The cube is 70 across and 81 tall in the middle of its 100 square: its left edge at the column's, its top level
-   with the links' */
-.site-footer .mark {
-  margin: -10px 0 -10px -15px;
+/* Keep the cube centered on the columns, with a small caption just beneath it. */
+.site-footer-brand {
+  position: relative;
+}
+
+.site-footer-legal {
+  position: absolute;
+  top: 100%;
+  width: 100%;
+  margin: 0;
+  color: var(--faint);
+  font-size: 9px;
+  line-height: 14px;
+  text-align: center;
+  white-space: nowrap;
 }
 
 .site-footer-nav {
   display: flex;
-  gap: 96px;
+  gap: clamp(56px, 10vw, 144px);
 }
 
 .site-footer-nav h2 {
@@ -194,7 +241,18 @@ body > main {
   list-style: none;
 }
 
-.site-footer a {
+button.site-footer-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.site-footer-nav :is(a, button) {
   color: var(--muted);
   font-size: 14px;
   line-height: 20px;
@@ -202,65 +260,77 @@ body > main {
   transition: color 0.15s;
 }
 
-.site-footer a:hover {
+.site-footer-nav :is(a, button):is(:hover, :focus-visible) {
   color: var(--text);
 }
 
-/* The copyright: very small and faint, at the bottom right */
-.site-footer-legal {
-  margin: 0;
-  padding: 0 0 24px;
-  color: var(--faint);
-  font-size: 11px;
-  line-height: 16px;
-  text-align: right;
-}
-
-/* A phone: the header without Download (a phone has no app); the footer's cube over its links, and all of the
-   footer centered */
-@media (max-width: 600px) {
-  .site-lockup {
-    padding-right: 10px;
+@media (max-width: 740px) {
+  :root {
+    --bar: 72px;
   }
 
-  .site-header-link {
-    padding-inline: 10px;
+  .site-header-row {
+    display: flex;
   }
 
-  .site-header .button {
+  .site-header-links {
     display: none;
   }
 
-  .site-footer {
-    margin-top: 96px;
-    text-align: center;
+  .site-mobile-menu {
+    position: relative;
+    display: flex;
   }
 
-  .site-footer .site-column {
-    --inset: inherit;
+  .site-header-actions {
+    gap: 8px;
   }
 
-  .site-footer-main {
-    flex-direction: column;
-    align-items: center;
-    gap: 40px;
-    padding: 48px 0;
+  .site-header-social a,
+  .site-mobile-menu button {
+    width: 44px;
+    height: 44px;
+    font-size: 24px;
   }
 
-  .site-footer .mark {
-    margin: -10px 0 -10px;
+  .site-mobile-menu button {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
   }
 
-  .site-footer-nav {
-    gap: 64px;
+  .site-mobile-menu button:is(:hover, :focus-visible, [aria-expanded="true"]) {
+    background: #1d1d20;
   }
 
-  .site-footer-legal {
-    text-align: center;
+  .site-header .button {
+    padding-inline: 10px;
+  }
+
+  .site-lockup {
+    padding-right: 10px;
   }
 }
 
-/* Use the cube alone on narrow phones to keep the links centered. */
+/* On phones the cube sits above the two link columns. */
+@media (max-width: 600px) {
+  .site-footer-main {
+    flex-direction: column;
+    gap: 44px;
+    padding: 32px 0 48px;
+  }
+
+  .site-footer-nav {
+    gap: 80px;
+  }
+}
+
+/* Make room for the device action, community links, account and menu on narrow phones. */
 @media (max-width: 480px) {
   .site-header-row {
     --inset: 14px;
@@ -268,6 +338,31 @@ body > main {
 
   .site-lockup span {
     display: none;
+  }
+
+  .site-header-social {
+    gap: 4px;
+  }
+
+  .site-header-social a {
+    width: 32px;
+    font-size: 20px;
+  }
+}
+
+@media (max-width: 360px) {
+  .site-header-row {
+    --inset: 8px;
+  }
+
+  .site-header-actions {
+    gap: 4px;
+  }
+
+  .site-header .button {
+    gap: 4px;
+    padding-inline: 6px;
+    font-size: 14px;
   }
 }
 
@@ -387,6 +482,10 @@ h1 {
   text-decoration: none;
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s;
+}
+
+button.button {
+  font-family: inherit;
 }
 
 .button:hover {
@@ -518,8 +617,7 @@ h1 {
   width: min(1040px, 100%);
 }
 
-/* At the foot of the page, over the footer: the hero's words again, and Download and View on GitHub side by side (one under
-   the other on a phone), as the enterprise page's buttons are. */
+/* The closing invitation and its Download and GitHub buttons stack on phones. */
 .closing {
   display: flex;
   flex-direction: column;

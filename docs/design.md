@@ -473,14 +473,17 @@ A task on its project's board, as Linear has one and Claude's list: a row 36 tal
 group's heading, every row's columns the same, 10 apart, each cell in its own column on the one line. First its dot, under
 its heading's icon (a box as wide as a row button, its center where the heading's icon's is), only while there's something
 to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, gray, the void's static; asking you, `--busy` (it
-wins over at work); done since you last looked, `--unread`; none once you've seen it. Never its group's icon: that's its
-heading's alone. Pointed at (or its menu open), its ⋯ is at the row's right end, over its time (its time hidden the
+wins over at work); done since you last looked, `--unread`; none once you've seen it. That's an In progress task's (its dot
+alone, no icon); any other has its group's icon there, Backlog's, Todo's and Repeats' with the same dot over it while
+there's something to see (6 across, in the middle of its ring: a task at work in Backlog still says so), Done's and
+Canceled's their icon alone, never a dot (the user's calls, Dec 18: "everything should overlay both (dot and symbol) ...
+except for inprogress", "done and canceled shouldnt show status dot just the icon"; `RowState`, the sidebar's rows' too).
+No icon on a group's heading. Pointed at (or its menu open), its ⋯ is at the row's right end, over its time (its time hidden the
 while), its menu from its right edge (Hover buttons): no room
 of its own. Then its title, where its heading's name is, taking the room, and the room of every cell after it with nothing in it
 (no history, no lines, no priority…), up to the first that shows something: only what shows cuts it short, never an empty
-cell. A task not started (Backlog, Todo) has Run right after its title while it's pointed at (`Play`, 14; its tooltip
-"Run"; no room kept for it else), which starts it: it goes to In progress (one started before and moved back, to In
-progress again, as it was). Nothing else after its title (no tags: no pull request's number, no "Every day"), but on
+cell. No Run on a row (the user's call, Dec 18: "remove the overlayed playbutton ... just dont have that"): a task not
+started starts as a message is sent to it (staying where it is) or as its Status moves it to In progress. Nothing after its title (no tags: no pull request's number, no "Every day"), but on
 every project's board its project's name, plain (`--text-sm`, `--faint`), at its title column's right end so every row's
 line up there (such a title keeps to its own column). Then, as far right as the rest lets them, its history (24, a row button), once it has
 one: its newest's icon alone, no words, no tooltip (its name, "See history", for screen readers; pointed at, the row button's `--selected`) (after a push, lucide's `History`, a clock's, not the green button's `ArrowUp`, which would read as a button that
@@ -499,8 +502,8 @@ out); with none, or someone else's task's, nothing there (its right-click menu's
 the team, `Users`, or just them, `User`), right before who made it (20, their Avatar alone, their name its tooltip), and when
 it last changed (32, at its right, 12 in from the row's end, `--text-sm` in `--faint`: "now", "5m", "3h", "2d", counted
 again every 20 s as time goes, so it never stays "now" with nothing else changing: `useNow`): its chats' last change. Its
-buttons (Run,
-See history, its priority, its ⋯) show the pointing hand and the row the arrow, so a click on one reads apart from a click on
+buttons (See history,
+its priority, its ⋯) show the pointing hand and the row the arrow, so a click on one reads apart from a click on
 the row, which opens the task. A bot's row (Bots)
 has the same columns, empty where it has nothing. Every row is a task of its own: none is ever under another's, nor has a
 branch to it. Its background (`--hover`, `--radius-md`) is 1 in from its top and
@@ -842,7 +845,7 @@ nothing (it's the user's), and a branch's agent waiting only on it reports to it
 Its kind's icon is under its heading's name. Nothing run at all, "Nothing has run yet" in its middle (Empty). A row
 clicked opens its page in the tab's place (A run), under a bar of its own: Background tasks (one button: its tab's icon,
 `Layers`, 14, `--muted`, 6 before its word; clicked, the list again; no Back of its own: they did the same) › its name (a
-review's, its bot's robot and name one crumb: clicked, the bot's page, ⌘← back; the user's call, Dec 18). A task's agents (Agent 1…) aren't
+review's, its bot's robot and name one crumb: clicked, the bot's page on its Runs, ⌘← back; the user's calls, Dec 18). A task's agents (Agent 1…) aren't
 here: each is a session of its own, in its tab; nor is a background agent its reply waited on: it's a call in the chat,
 whose line opens its page.
 
@@ -966,8 +969,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   which opens it out: its tasks under it, one flat list, all of In progress first, then the rest by their group as the
   board orders them, Done and Canceled (folded there) last; no archived ones (Settings has them); each a sidebar row, as Claude and ChatGPT list chats (the user's
   call, Dec 17): its title from the row's start, where its project's name starts, nothing before it; at its right end, in
-  its ⋯'s box (24, 4 from the row's end), its status: its dot while it's In progress (Board, a row's dot: none, nothing) or
-  else its group's icon (`.row-end`, `.row-mark`); the ⋯ in its place while it's pointed at (on a right-click too), short: first Edit in project
+  its ⋯'s box (24, 4 from the row's end), its status, as its board row's (`RowState`): its dot alone while it's In progress
+  (Board, a row's dot: none, nothing), else its group's icon, Backlog's, Todo's and Repeats' with its dot over it, Done's
+  and Canceled's alone (`.row-end`, `.row-mark`); the ⋯ in its place while it's pointed at (on a right-click too), short: first Edit in project
   board (`ArrowUpRight` before it, E): its board, the task's row there scrolled to and flashing, as a moved row does (its
   group opened if it was folded, let through the board's filter); then Mark as unread (as on its board), Rename, Archive
   (wherever it can be archived) and Delete…; a teammate's, none; nothing that only its board shows (Priority, Status,
@@ -1001,7 +1005,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   call, Dec 17, after a day with a faint dot there); any other its group's State
   icon (Todo's ring, Backlog's dashed one, Done's check, Canceled's x, Repeats' cycle); a bot its robot; their titles a
   level past its name (22). Its groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those
-  marked done (its Status; In progress takes one back, and so does writing to it); In progress, every started task, its
+  marked done (its Status; In progress takes one back); In progress, every started task, its
   icon's dot saying what its agents are doing, its history a button (its newest's icon alone, no tooltip: its pushes and pull requests); right under
   it Bots, then Repeats (the user's calls, Dec 17: "bots immediately below in progress", "recurring immediately below
   bots"); Todo, those moved there;
@@ -1009,19 +1013,21 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   every task's menu, recurring ones' too, as Linear's, its keys by them: 0 Backlog, 1 Todo, 2 In progress, 3 Done,
   4 Canceled, each with its group's icon, the one it's in picked out (a recurring one in Repeats, In progress).
   Any task goes to any of them: one started, moved to Backlog or Todo, is shelved there (`shelved`: its worktree, chats
-  and work kept as they are; Run there, In progress, or writing to it, and it's in progress as it was); one not started,
-  moved to In progress, starts as Run starts it; Done and Canceled mark it so (`doneAt`, `canceledAt`: its worktree and
-  work kept; writing to it, it's in progress again). Out of that line: Repeats (under Bots), the tasks asked again on a
-  schedule (in progress: one moved to Done, Canceled, Backlog or Todo shows there till it's next asked, and comes back);
+  and work kept as they are; its Status's In progress, and it's in progress as it was); one not started, moved to In
+  progress, starts there (a message sent to it starts it too, where it is: shelved there); Done and Canceled mark it so
+  (`doneAt`, `canceledAt`: its worktree and work kept). Written to, run or at work, a task stays where its Status put it
+  (the user's call, Dec 18: "running it doesnt automatically bring it to in progress", "running agents shouldnt
+  automatically bring them anywhere"). Out of that line: Repeats (under Bots), the tasks asked again on a schedule (in
+  progress: one moved to Done, Canceled, Backlog or Todo stays there, asked again all the same);
   Canceled, last, those marked so (Linear's: closed, not done). Done and Canceled are folded at first; a folded group opens
-  as something's added to it, so it shows there: a row new on the board or come from another group (its Status picked, Run,
+  as something's added to it, so it shows there: a row new on the board or come from another group (its Status picked,
   a teammate's moved), a bot made; not as a board's first shown, nor for a teammate's task first synced in (the user's call,
   Dec 17: "if something gets added to a category ... it should always do this"). The sidebar's lists go in the board's
   order (In progress, Repeats, Todo, Backlog, then Done and Canceled). An archived
   task (its menu's Archive: its worktree archived, the app's, or its own chat closed) isn't on the board, nor in the
   sidebar: Settings has them, to restore or delete (Archived worktrees, Closed chats); one shown (from a link) opens only to
-  read, a bar in its input box's place (its icon, Archived, and Restore, its task's worktree back, or its own chat). A task moves on its own only from Backlog (or Todo) to In progress, as
-  it's started; Done and Canceled are only ever yours to mark. Its state as it's worked out and shared with the team (`TaskStatus`:
+  read, a bar in its input box's place (its icon, Archived, and Restore, its task's worktree back, or its own chat). A task never moves on its own: only its Status
+  moves it (yours, or a teammate's on theirs). Its state as it's worked out and shared with the team (`TaskStatus`:
   working, needs you, ready, in PR, backlog, done) stays the same; Todo, Done and shelved are this computer's. A recurring task is a task as any other (its row a task's: its
   priority, dragged into order, opened, its whole menu), asked its words again in its chat on its schedule, in
   Repeats; its menu's Repeats, after its Status, is its schedule (Schedule: Never, Hourly, Daily, Weekly, then its
@@ -1054,9 +1060,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   turned in once it's out: `Minimize2`; their tooltip "Expand", then "Collapse") open it out or fold it, eased, the cursor
   staying in the description; never off. Nothing else opens it out: not + New, New session, New review bot or New ›.
   The box grows up or folds over 200ms (`ease`). Opened out, its Name field appears above the description (`--text-lg` 600,
-  placeholder "Name"), along its bottom its Priority and who's making it (You, your Avatar; only to read), in the box's pills' color (faded
+  placeholder "Name"), along its bottom its Status, its Priority and who's making it (You, your Avatar; only to read), in the box's pills' color (faded
   ones were too dim: the user's call, Dec 17), and Send stays
-  at the bottom right; the description uses the full width of the box and is at least a few lines tall. Priority shows its
+  at the bottom right; the description uses the full width of the box and is at least a few lines tall. Status (Linear's,
+  the user's call, Dec 18: "when expanded let the user choose the linear status") shows its group's icon and name,
+  starting at In progress; its menu is a row's Status menu's (Backlog, Todo, In progress, Done, Canceled, keys 0 to 4). The
+  session made starts there, at work all the same; a repeating one's task too. Priority shows its
   icon and name, starting at No priority; its menu uses Linear's keys from 0 for none through 1 for urgent to 4 for low.
   A Name typed overrides automatic naming. When left blank, the first line stands in until the default model supplies a title
   of two to six words. In the board row and task header, the first line and the new title crossfade in the same spot over
@@ -1066,8 +1075,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   task type (Makes), then the model picker, then permissions. These controls move together to the next line if space runs out. Session
   (`Play`) is the default. The other choices are Review bot (`BotIcon`) and Repeats (`RotateCw`), those three alone: no
   Backlog (the user's call, Dec 17; a task still goes to Backlog by its Status). ⌘↩ creates a review bot of what's typed,
-  whatever's picked. The menu shows ↩ by the selection and ⌘↩ by Review bot. The respective tooltips read "Adds to In
-  progress", "Reviews new PRs" and "Runs on a schedule". A review bot uses the title or first line as its name and
+  whatever's picked. The menu shows ↩ by the selection and ⌘↩ by Review bot. The respective tooltips read "Adds to"
+  and the Status picked ("Adds to In progress" at first), "Reviews new PRs" and "Runs on a schedule". A review bot uses the title or first line as its name and
   the description as its instructions, and the box's model (its pill), with that model's effort and fast mode, as its own. Repeats shows its schedule just before the task type, initially every day at
   the current time. Both run on this computer.
   Just me is available from the board's ⋯ or by right-clicking the board. While enabled, its pill (`User`, "Just me", × to turn it off) sits by Send,
@@ -1156,9 +1165,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   magnifier its icon, each one's verdict, then what each that failed found), which starts its turn (or its turn waits for
   them, run_reviewers' `wait`); it fixes what fails and runs them again. Once all asked in its chat is done (shipped as the
   user wants it, nothing open or waiting on them) and it's sure every reviewer would pass the work as it is (running those
-  its changes could touch, skipping one only when they can't), it marks the task done (set_task_status: Done on the board,
-  ready to archive; the user's next message has it In progress again, as set_task_status in_progress does). Done comes
-  from that or the user's Status menu alone, never from a pull request merged. Its pull request merged, once none of its
+  its changes could touch, skipping one only when they can't), it says so; where its task is on the board is the user's
+  alone, no tool of its moves it (set_task_status, gone: the user's call, Dec 18; older chats still show its "Marked done").
+  Done comes from the user's Status menu alone, never from a pull request merged. Its pull request merged, once none of its
   chats is at work, the task goes on past it (Task row: a task goes on as long as it's written to).
 - **A task**: what a task's row opens, in the board's place, the sidebar as it was. Its title bar (`.page-title`, 40 tall
   over its line, 8 taller than the tab bar under it): its project › its title (`--text-md`, 500), and at its right its
@@ -1228,29 +1237,32 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   version put atop them not shown), typed in at once, nothing to click to edit, pressed anywhere in its tab typing in it at their end (the text
   cursor over all of it), and saved as they're typed (a rest of half a second, the box left, or the page: nothing asked,
   no Save), what's typed kept as typed while it's typed in (what's saved is trimmed: a line just begun never cut as it
-  saves; the user's call, Dec 17); under it, 8 down, its robot (14) and "Runs when
-  sessions finish. Reviews changes based on your instructions." (`--muted`, `--text-sm`, centered under the box; the user's
-  calls, Dec 17: "should be centered horizontally", "Checks changes -> Reviews changes"), then, 8 after its words, its model
-  (the model picker every box has, `ModelPicker`, `BotModel`: the model its reviews reply with, and that model's effort and
-  fast mode, saved as they're picked; a bot is made with your default chat model, the box's, and one made before bots had
-  their own replies with your default too and shows it; on Instructions alone, the user's call, Dec 18: "at the bottom near
-  the description only on the instructions page"; the
-  user's call, Dec 17: as a chat it looked like a message, and the Main agent only starts it, never talks to it); no
-  input box. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is): the sessions it
+  saves; the user's call, Dec 17); under it, 12 down, centered under the box, its model, a row of its own (the model
+  picker every box has, `ModelPicker`, `BotModel`: the model its reviews reply with, and that model's effort and fast mode,
+  saved as they're picked; a bot is made with your default chat model, the box's, and one made before bots had their own
+  replies with your default too and shows it; on Instructions alone, the user's calls, Dec 18: "at the bottom near the
+  description only on the instructions page", then "one row right above 'runs when session finishes'"), and 4 under it
+  its robot (14) and "Runs when sessions finish. Reviews changes based on your instructions." (`--muted`, `--text-sm`,
+  centered; the user's calls, Dec 17: "should be centered horizontally", "Checks changes -> Reviews changes"; as a chat it
+  looked like a message, and the Main agent only starts it, never talks to it); no input box. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is): the sessions it
   reviewed, each a group under its name, "Session: " before it (as the Background tasks tab's groups are: Caret, name, count; open at first), the one
   with the latest run first, and under each a row a review of its commits, newest first, a level in from its heading: its
-  verdict's icon where its heading's name starts, "Commit: " and the commit's short id past it, then its subject (`.list-detail`), then how it came out (the user's
+  verdict's icon where its heading's name starts, "Commit: " and the commit's short id past it, no subject (the user's call,
+  Dec 18: "leave out the commit description just the commit and Passed:/Failed:"), then how it came out (the user's
   call, Dec 18: "each row says Passed or Failed and what it found"): its verdict's word and, where it gave one, what it found
-  ("Failed: Nothing tests the rounding"), in its verdict's color (Passed --added, Failed --removed, the rest --muted), when (the
-  user's call, Dec 17: "the a1234 thing is first and the description is the commit text"), no button of its own; no robot by them (the page is the bot's: organization says which is the
+  ("Failed: Nothing tests the rounding"); a pass's word alone, "Passed" (the user's call, Dec 18: "instead of saying
+  Passed: .... in the desc just say Passed"), in --added (the user's call, Dec 18: "and maybe in green if appropriate",
+  after "dont color text green" for its whole sentence); a fail's in --removed, the rest as any detail; when, no button of
+  its own; no robot by them (the page is the bot's: organization says which is the
   swarm and which the bot); clicked, its Transcript opens in a column at
   the page's right, as a task's side column is beside its chat: under the title bar, its tab bar level with the page's
   (the tabs over the list alone), the split's handle between, down to the page's foot. One tab, Transcript
   (`ScrollText`), with its ×; under it, as atop a run's page in a task's Background tasks tab, its breadcrumbs (the user's
   call, Dec 18: "instead of having go to session, go to commit, it shows up as breadcrumbs"): "Session: " and its title (a
   crumb, its words cut short; each crumb with `ArrowUpRight` 14 in `--muted` 4 after its words, a link's: the user's
-  call, Dec 18, "write a link icon to their right"), which opens the task's page with the run open in its column's Background tasks tab (⌘←
-  returns to the bot), › "Commit: " and its short id, which opens the task's page with its column's Changes on that
+  call, Dec 18, "write a link icon to their right"), which opens the task's page with its column's Background tasks tab
+  open on its list, not on the run (the user's call, Dec 18: "it should have Background tasks tab open not to the bot
+  though"; ⌘← returns to the bot), › "Commit: " and its short id, which opens the task's page with its column's Changes on that
   commit's changes; then what that tab shows of the run (A run), its line, what it found, its
   review chat. The list stays, the run's card picked out (`--selected`); another clicked, its Transcript instead; it stays
   as the tabs change (Instructions beside it), as a task's column does, and as the page is left and come back to (As it
@@ -1338,7 +1350,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   tells the user of it (a branch with nothing to see, its chat); a branch's agent ends with its preview's link, as its last reply is its report.
 - **A run** (`RunView.tsx`): what worked beside a chat, its page in the Background tasks tab of the column beside it (Running), only
   to read, under its bar (Background tasks › its name: a background agent's what it's for; a command's preview, in
-  `--font-mono`; a review's bot's robot and name, a crumb: clicked, the bot's page): a background agent's (Agents: its chat, the ones its parent's turn waited
+  `--font-mono`; a review's bot's robot and name, a crumb: clicked, the bot's page, on its Runs): a background agent's (Agents: its chat, the ones its parent's turn waited
   on too), a background command's, or a review's. Atop it, its line, a list item's (28 tall,
   its words 8 in): for a background agent or command, its state's icon (turning while it goes; then `CircleCheck` in
   `--added`, or `CircleX` in `--removed`), how it stands (Working, Running; Done, Failed, Stopped, Exited with 1; `--muted`),

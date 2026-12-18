@@ -16,7 +16,7 @@ import type { ProviderModel } from "./connections";
  */
 
 /** What it was sent. */
-type MockCall = { prompt: Prompt; providerOptions?: unknown; reasoning?: unknown; maxOutputTokens?: number | undefined };
+type MockCall = { prompt: Prompt; providerOptions?: unknown; reasoning?: unknown; maxOutputTokens?: number | undefined; tools?: { name: string }[] | undefined };
 /** Its answer: words, `delay` ms before they start and `gap` ms between them; or a tool's call (`delay` ms before it, 100 if none). */
 type Answer = { say: string; delay: number; gap: number } | { tool: string; input: string; delay?: number };
 
@@ -37,6 +37,8 @@ const COMMANDS = new Map<string, [number, (call: MockCall) => string]>([
   // The messages it was sent marked to be cached (caching.ts), each its role, place and how long it's kept, if not 5 minutes: "system 0 1h · user 3 1h".
   ["/cache", [50, ({ prompt }) => prompt.flatMap((m, i) => { const mark = m.providerOptions?.anthropic?.cacheControl; return mark ? [`${m.role} ${i}${kept(mark)}`] : []; }).join(" · ") || "none"]],
   ["/reasoning", [100, ({ reasoning }) => JSON.stringify(reasoning ?? null)]],
+  // The tools it was given, by name.
+  ["/tools", [50, ({ tools }) => (tools ?? []).map((t) => t.name).join(" ") || "none"]],
 ]);
 
 export async function mockModel(option: ModelOption): Promise<ProviderModel> {

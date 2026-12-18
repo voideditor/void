@@ -90,7 +90,7 @@ async function addBacklog(s: Shell, box: Box, input: CreateThreadInput) {
 /** What a box makes: on every project's board, in the project picked in it (or none). */
 export async function makeTask(s: Shell, box: Box, target: Target, sent: { text: string; task: NewTask }): Promise<void> {
   const { text, task } = sent;
-  const made = { title: task.title, visibility: task.visibility, ...some("priority", task.priority) };
+  const made = { title: task.title, visibility: task.visibility, ...some("priority", task.priority), ...some("status", task.status) };
   // Its settings as the box shows them: the latest a task's chats start with (shared/chatSettings.ts).
   const input = { ...target, text, files: box.files, spec: s.aiSettings?.startInSpec.manager ?? true, ...made, ...(s.aiSettings && newSettings(s.aiSettings, "main")) };
   // A PR reviewer or a recurring task: a project's.

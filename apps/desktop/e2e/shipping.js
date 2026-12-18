@@ -3,8 +3,8 @@
 // Main agent's told it ships, and reads what it may do (user_git_permissions). A push it's to ask first is refused till
 // it's proposed: propose_push's card over the input box (Push, Not now), Not now its no; Push its yes, and its push then
 // runs unasked once (Ask permissions). An agent's push is refused (its Main agent ships). propose_create_pr's
-// card shows the pull request as it'll be opened, Create PR its yes (GitHub connected first: the fake gh is). Done comes
-// from set_task_status (the board's Done), and the user's next message has it in progress again. Driven through the built
+// card shows the pull request as it'll be opened, Create PR its yes (GitHub connected first: the fake gh is). Where its task
+// is on the board is the user's alone: no tool of its agent's moves it, nor the user's next message. Driven through the built
 // app, hidden, with --mock-ai: a message's "/tool name {json}" lines are the model's calls; a fake gh answers, logging each.
 // Usage: node e2e/shipping.js
 const { _electron: electron } = require("playwright-core");
@@ -197,7 +197,11 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   await page.locator(".messages:not([hidden]):visible").waitFor();
   await turn(ROOT, "/system");
   const told = chat(ROOT).messages.at(-1).text;
-  check(/Shipping this task's work is yours/.test(told) && /propose_create_pr/.test(told) && /set_task_status done/.test(told) && /list_reviewers/.test(told) && /run_reviewers/.test(told), "its Main agent's told it ships the task's work, proposes what's asked first, runs its reviewers and marks it done", told.slice(0, 400));
+  check(
+    /Shipping this task's work is yours/.test(told) && /propose_create_pr/.test(told) && !/set_task_status/.test(told) && /list_reviewers/.test(told) && /run_reviewers/.test(told),
+    "its Main agent's told it ships the task's work, proposes what's asked first and runs its reviewers; nothing of moving its task on the board",
+    told.slice(0, 400),
+  );
   await turn(ROOT, tool("user_git_permissions", {}));
   const permissions = callOf(ROOT, "user_git_permissions")?.output;
   check(
@@ -374,9 +378,14 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   await until(async () => !(await replying(ROOT)));
   check(gitHubCommands().length === 2 && JSON.stringify(gitHubCommands()[1]) === JSON.stringify(["pr", "merge", "11", "--squash"]) && /propose_push/.test(callOf(ROOT, "bash")?.error ?? ""), "only the approved PR was merged, no push left on its card", gitHubCommands());
 
-  // ---- set_task_status done: Done on the board; the user's next message, in progress again
-  await turn(ROOT, tool("set_task_status", { status: "done" }));
-  check(typeof chat(ROOT).doneAt === "number", "set_task_status done: the task marked done", { doneAt: chat(ROOT).doneAt });
+  // ---- where its task is on the board, the user's alone (the user's call, Dec 18): its agent has no tool to move it;
+  // marked Done by its Status, the user's next message leaves it in Done
+  await turn(ROOT, "/tools");
+  const offered = chat(ROOT).messages.at(-1).text.split(" ");
+  check(offered.includes("propose_create_pr") && !offered.includes("set_task_status"), "its agent has no tool to move its task on the board", offered);
+  await page.evaluate((id) => window.api.setStatus(id, "done"), ROOT);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
+  check(typeof chat(ROOT).doneAt === "number", "marked Done by its Status", { doneAt: chat(ROOT).doneAt });
   await page.locator(".page-title .crumb").click();
   const done = page.locator('.kanban-group[data-group="done"]');
   await done.waitFor({ timeout: 8000 });
@@ -387,7 +396,7 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
   await page.locator(".messages:not([hidden]):visible").waitFor();
   await turn(ROOT, "One more thing");
-  check(chat(ROOT).doneAt === undefined, "written to again: in progress", { doneAt: chat(ROOT).doneAt });
+  check(typeof chat(ROOT).doneAt === "number", "written to again: still in Done", { doneAt: chat(ROOT).doneAt });
 
   check(logs.length === 0, "no page errors", logs);
   await app.close();

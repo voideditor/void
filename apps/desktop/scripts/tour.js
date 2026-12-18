@@ -394,7 +394,7 @@ async function teamScreens() {
   await sleep(800);
   // The project's home, its Kanban: its tasks, and the input box to start another.
   await shot("kanban");
-  // A task's row pointed at: its ⋯ in its dot's place, Run after a title not started; then two picked (⌘-clicked), to drag together.
+  // A task's row pointed at: its ⋯ at its right end (no Run on a row); then two picked (⌘-clicked), to drag together.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("kanban-"))) {
     await page.locator(".kanban .task-row").first().hover();
     await sleep(300);
@@ -522,10 +522,10 @@ async function teamScreens() {
     await page.locator(".bot-page .bot-main .bot-instructions-box").waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-run-instructions");
-    // Its Session crumb: its task's page, the run open in its column's Running tab. Then that column as the task first opens
-    // it (Changes alone), for the screens after.
+    // Its Session crumb: its task's page, its column's Background tasks tab on its list (not on the run). Then that column as
+    // the task first opens it (Changes alone), for the screens after.
     await page.locator(".bot-page .bot-transcript .go-to-session").click();
-    await page.locator(".side-body .running-item .run-view .message").first().waitFor();
+    await page.locator(".side-body .running-row").first().waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-run-task");
     await page.click('.side-tabs button[aria-label="New tab"]');

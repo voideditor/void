@@ -26,7 +26,7 @@ import { allowWaiting } from "./requests";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, steered, stopChat } from "./state";
 import { reorder, takeBack } from "./steering";
 import { isThreadId, type StoredProject } from "./store";
-import { goOnPastMerge, written } from "./taskLife";
+import { goOnPastMerge } from "./taskLife";
 
 /** A message's text and files (data URLs only): with a file, the text can be empty. */
 function message(value: string, given: FileUIPart[] = []) {
@@ -130,14 +130,11 @@ async function nameByModel(threadId: string, was: string, text: string): Promise
 /** A recurring task, due: its task asked its words again, as the user would; with none (the first time, or it's gone), made. */
 export async function makeRecurring(r: Recurring): Promise<void> {
   const [task] = (await store.threads()).filter((t) => t.recurringId === r.id && !t.archivedAt).sort((a, b) => b.createdAt - a.createdAt);
-  // Asked again, it's in progress again (in Recurring): one its Status put in Done, Backlog or Todo meanwhile comes back.
-  if (task) {
-    await written(task.id);
-    return say(task.id, r.text);
-  }
+  // Asked again, where its Status put it (Repeats, or Done, Backlog or Todo meanwhile): nothing moves it (the user's call, Dec 18).
+  if (task) return say(task.id, r.text);
   // A task of its own: its Main agent's mode.
   const spec = await startsInSpec("manager");
-  const threadId = await createThread({ projectId: r.projectId, worktreePath: null, text: r.text, title: r.title, visibility: r.visibility, spec, recurringId: r.id, ...(r.priority && { priority: r.priority }) });
+  const threadId = await createThread({ projectId: r.projectId, worktreePath: null, text: r.text, title: r.title, visibility: r.visibility, spec, recurringId: r.id, ...(r.priority && { priority: r.priority }), ...(r.status && { status: r.status }) });
   if (!spec) replyTo(threadId);
   stateChanged();
 }
@@ -249,22 +246,22 @@ async function dropUnusedBranch(thread: Thread): Promise<void> {
 }
 
 /**
- * A backlog task, started (Run, Send, a message sent to it, or its Status moved to In progress): in a worktree of its own
- * (in a repository), a task as any. One started already and moved back (shelved in the Backlog or Todo): in progress
- * again, as it was.
+ * A backlog task, started (a message sent to it, or its Status moved to In progress): in a worktree of its own (in a
+ * repository), a task as any. Sent to, it stays where its Status put it (Backlog or Todo, shelved there at work, or Done or
+ * Canceled; the user's call, Dec 18: "running it doesnt automatically bring it to in progress"); its Status moved to In
+ * progress (`to`), in progress. One started already: only moved, if it's to be.
  */
-async function start(threadId: string) {
+async function start(threadId: string, to?: "in_progress") {
   const thread = await store.need(threadId);
-  if (!thread.unassigned) return change(threadId, (t) => moveTo(t, "in_progress", Date.now()));
+  if (!thread.unassigned) return to ? change(threadId, (t) => moveTo(t, to, Date.now())) : loadState();
   const project = await liveProject(thread.projectId);
   const worktree = project?.path ? await newWorktree(project.path, thread.title) : null;
   const now = Date.now();
   await store.update(threadId, (t) => {
     Object.assign(t, placeOf(worktree), { updatedAt: now, startedAt: now });
     delete t.unassigned;
-    delete t.todo;
-    delete t.doneAt;
-    delete t.canceledAt;
+    if (to) moveTo(t, to, now);
+    else if (!t.doneAt && !t.canceledAt) t.shelved = true;
   });
   // Its agents, made while it waited, go with it: each on a branch of its own off its worktree, as its + makes them now.
   await makingAgents(async () => {
@@ -290,7 +287,7 @@ export const threadHandlers = {
     const { creator, deviceId } = await origin();
     return { ...(creator && { creator }), ...(deviceId && { deviceId }) };
   },
-  startThread: start,
+  startThread: (threadId) => start(threadId),
   // A task's +, any task's: a plain chat beside its own, with the latest settings, on a branch of its own (the page shows it at once).
   // `task`, its worktree; a task with none (no project's, a folder's that isn't a repository's, a backlog one's), its own
   // chat's ID, which its agents link to.
@@ -312,8 +309,6 @@ export const threadHandlers = {
   },
   sendMessage: async (threadId, value, attached, given) => {
     const { withFiles } = await send(threadId, value, attached, newId(given, "message"));
-    // Written to, its task's not done any more: after, so nothing it sends waits on it.
-    void written(threadId).then(stateChanged, () => {});
     track("message_sent", { mode: "chat", kind: "message", with_files: withFiles });
     return loadState();
   },
@@ -322,12 +317,10 @@ export const threadHandlers = {
   sendSpec: async (threadId, value, attached, given) => {
     const id = newId(given, "message");
     if (await steered(threadId, value, attached, { id })) {
-      void written(threadId).then(stateChanged, () => {});
       track("message_sent", { mode: "chat", kind: "message", with_files: attached.length > 0 });
       return loadState();
     }
     const { message: sent, items, mode, withFiles } = await send(threadId, value, attached, id);
-    void written(threadId).then(stateChanged, () => {});
     // Its reply asked for first: the page has it going as it has the message (chat.ts's waiting reply).
     await specSent(threadId, sent);
     const spec = (mode ?? (await defaultChatMode())) === "spec";
@@ -347,10 +340,10 @@ export const threadHandlers = {
   },
   setThreadVisibility: (threadId, visibility) => change(threadId, (thread) => void (thread.visibility = visibility)),
   setPriority: (threadId, priority) => change(threadId, (thread) => (priority ? void (thread.priority = priority) : delete thread.priority)),
-  // Its Status, any to any: one not started moved to In progress is started besides, as Run starts it.
+  // Its Status, any to any: one not started moved to In progress is started besides, as a message sent to it starts it.
   setStatus: async (threadId, status) => {
     const { unassigned } = await store.need(threadId);
-    if (status === "in_progress" && unassigned) return start(threadId);
+    if (status === "in_progress" && unassigned) return start(threadId, status);
     return change(threadId, (thread) => moveTo(thread, status, Date.now()));
   },
   setSeen: (threadId) => change(threadId, (thread) => void (thread.seenAt = Date.now())),

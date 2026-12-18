@@ -41,14 +41,15 @@ const DOTTED: ReadonlySet<BoardState> = new Set(["in_progress", "recurring"]);
 /**
  * A board state's icon: on a row where its status goes (a task's not in progress: its group's; a bot's, Bots'), as the
  * sidebar's rows have it, under its heading's arrow, and in a Status menu; never on a heading (the user's calls, Dec 17:
- * its arrow in the icon's place).
+ * its arrow in the icon's place). A row's at work, asking or new to you: its dot over it (`activity`, in its ring's place
+ * for one with a dot; the user's call, Dec 18: "everything should overlay both (dot and symbol)").
  */
-export function StateIcon({ state }: { state: BoardState }) {
+export function StateIcon({ state, activity = null }: { state: BoardState; activity?: Activity | null }) {
   const Icon = ICONS[state];
   return (
     <span className="state-icon" data-state={state} role="img" aria-label={NAMES[state]}>
       <Icon size={14} />
-      {DOTTED.has(state) && <span className="state-icon-dot" />}
+      {activity ? <ActivityDot activity={activity} /> : DOTTED.has(state) && <span className="state-icon-dot" />}
     </span>
   );
 }

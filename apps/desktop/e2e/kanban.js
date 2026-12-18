@@ -155,12 +155,12 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     docs && { unassigned: docs.unassigned, worktreePath: docs.worktreePath, visibility: docs.visibility, creator: docs.creator, deviceId: docs.deviceId, mode: docs.mode },
   );
   check((await groupOf("Write the docs")) === "backlog" && (await page.locator(".kanban").count()) === 1, "it's in the Backlog, the board still shown", await groupOf("Write the docs"));
-  const runButtons = await row("Write the docs").locator('button[aria-label="Run"]').count();
+  // No Run on its row, pointed at or not (the user's call, Dec 18): a message sent to it starts it, or its Status.
+  const runsBefore = await row("Write the docs").locator('[aria-label="Run"], svg.lucide-play').count();
   await row("Write the docs").hover();
-  await row("Write the docs").locator(".task-run").hover();
-  const runTip = await page.locator(".tooltip").first().innerText({ timeout: 3000 }).catch(() => null);
+  const runsHovered = await row("Write the docs").locator('[aria-label="Run"], svg.lucide-play').count();
   await page.mouse.move(700, 60);
-  check(runButtons === 1 && runTip === "Run", "its row has Run (shown on hover), its tooltip Run", { runButtons, runTip });
+  check(runsBefore === 0 && runsHovered === 0, "its row has no Run, pointed at or not", { runsBefore, runsHovered });
   check(!(await page.evaluate(() => window.api.getState())).replying.includes(docs?.id), "and nothing's working on it yet");
 
   // ---- Just me, from the board's ⋯ (with Project settings): a person by its name and the window tinted; the next task made isn't
@@ -232,7 +232,6 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       avatar: r.querySelector(".task-person .avatar")?.textContent ?? null,
       height: Math.round(r.getBoundingClientRect().height),
       buttons: getComputedStyle(r.querySelector(".row-buttons")).visibility,
-      step: getComputedStyle(r.querySelector(".task-title .task-run")).display,
       heading: group.querySelector(".kanban-heading .label").textContent,
       count: group.querySelector(".kanban-count").textContent,
     };
@@ -246,14 +245,11 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       rowLook.avatar === "S" &&
       rowLook.height === 36 &&
       rowLook.buttons === "hidden" &&
-      rowLook.step === "none" &&
       rowLook.heading === "Backlog" &&
       rowLook.count === "2",
-    "a row: a level in from its heading (its arrow alone, no icon), its state (Backlog's icon) where its group's name starts, its title past it, its pull requests, its lines, its priority, who sees it, who made it (their face), when; Start and ⋯ only on hover; under Backlog, with its count",
+    "a row: a level in from its heading (its arrow alone, no icon), its state (Backlog's icon) where its group's name starts, its title past it, its pull requests, its lines, its priority, who sees it, who made it (their face), when; ⋯ only on hover; under Backlog, with its count",
     rowLook,
   );
-  await row("Write the docs").hover();
-  check((await row("Write the docs").getByRole("button", { name: "Run" }).isVisible()) === true, "hovered, a backlog task's row shows Run");
 
   // ---- dragged into order: not dragged yet, newest first; one dragged (the board ranked, as it showed), it stays where it's
   // let go, the click it ends in opening nothing; ⌘-clicked, two are picked and dragged together; Esc lets them go
@@ -269,17 +265,12 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     await page.mouse.down();
     await page.mouse.move(a.x + 10, a.y + a.height / 2 + (b.y > a.y ? 8 : -8), { steps: 3 });
     await page.mouse.move(a.x + 10, b.y + b.height / 2, { steps: 12 });
-    // Mid-drag (its card over the board, drawn with the board's drag): no Start shows, on the row passed over nor on the one
-    // held (its card, under the pointer).
     await page.locator(".drag-stack").waitFor({ timeout: 5000 }).catch(() => {});
-    runs.push(await page.evaluate(() => [...document.querySelectorAll(".kanban .task-run, .drag-stack .task-run")].filter((b) => getComputedStyle(b).display !== "none").length));
     await page.mouse.up();
     // Let go: dnd-kit takes every click for 50 ms after a drag (a listener it drops on a timer of its own), and the drop's saved.
     await sleep(300);
   };
-  const runs = [];
   await drag("Write the docs", "Tidy the README");
-  check(runs[0] === 0, "while a task's dragged over others, no row shows its Start, the one held neither", runs);
   await until(async () => JSON.stringify(await backlog()) === JSON.stringify(["Write the docs", "Tidy the README", "Private chore"]), 5000).catch(() => {});
   const once = { order: await backlog(), ranks: ranked("Write the docs", "Tidy the README", "Private chore"), board: await page.locator(".kanban").count() };
   check(
@@ -339,9 +330,16 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   );
   check(JSON.stringify(await backlog()) === JSON.stringify(five) && (await page.locator(".drag-stack").count()) === 0, "Esc while dragging: nothing moved, the stack gone", await backlog());
 
-  // ---- Start: its worktree's made and its agent starts; it leaves the Backlog
-  await row("Write the docs").hover();
-  await row("Write the docs").getByRole("button", { name: "Run" }).click();
+  // ---- its Status's In progress: its worktree's made and its agent starts; it leaves the Backlog
+  await row("Write the docs").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Status" }).hover();
+  // Into the submenu as a hand goes (a jump straight there closes it, as Radix reads it).
+  const inProgress = page.locator(".menu .menu-item", { hasText: "In progress" }).last();
+  await inProgress.waitFor();
+  const statusAt = await inProgress.boundingBox();
+  await page.mouse.move(statusAt.x + statusAt.width / 2, statusAt.y + statusAt.height / 2, { steps: 12 });
+  await inProgress.click();
+  await page.locator(".menu").first().waitFor({ state: "detached" });
   const started = await until(() => {
     const t = savedTitled("Write the docs");
     return t && !t.unassigned && t.worktreePath ? t : null;
@@ -353,6 +351,25 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   check(moved === "in_progress", "and it leaves the Backlog, In progress", moved);
   await until(async () => savedTitled("Write the docs")?.messages.some((m) => m.role === "assistant"), 20000);
   check(!!savedTitled("Write the docs")?.messages.some((m) => m.role === "assistant"), "its agent replies to its spec");
+
+  // ---- a message sent to a backlog task not started: it starts (its worktree made) and stays in the Backlog (only its
+  // Status moves it: the user's call, Dec 18)
+  await row("Tidy the README").click();
+  await page.locator(".thread-composer textarea").first().waitFor({ timeout: 5000 });
+  await page.fill(".thread-composer textarea", "Start with the install steps");
+  await page.press(".thread-composer textarea", "Enter");
+  const begun = await until(() => {
+    const t = savedTitled("Tidy the README");
+    return t && !t.unassigned && t.worktreePath && t.shelved === true ? t : null;
+  }, 10000);
+  await page.locator(".page-title .crumb").click();
+  await row("Tidy the README").waitFor({ timeout: 5000 });
+  const kept = await until(async () => (await groupOf("Tidy the README")) === "backlog" && "backlog", 5000);
+  check(
+    !!begun && fs.existsSync(begun.worktreePath) && kept === "backlog",
+    "a message sent to a backlog task not started: it starts (its worktree made), still in the Backlog",
+    { begun: begun && { worktreePath: begun.worktreePath, shelved: begun.shelved }, kept },
+  );
 
   // ---- Enter: a task started and opened, as a task: its project › its title, Main agent, +
   // Where the board has its icon and its name, to the pixel, and the name's font: its page's crumb has the same (its name

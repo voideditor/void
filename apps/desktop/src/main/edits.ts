@@ -7,8 +7,7 @@ import { interrupt, replyTo, sendSteers } from "./ai";
 import { changedSince, checkpoint, restore } from "./checkpoints";
 import { store } from "./data";
 import { emit, type Handlers } from "./ipc";
-import { loadState, stateChanged } from "./state";
-import { written } from "./taskLife";
+import { loadState } from "./state";
 
 /**
  * Editing the user's message (docs/design.md, Editing a message), in Chat view and Spec view alike: the chat rewound to before it
@@ -66,7 +65,6 @@ export const editHandlers: Pick<Handlers, "editChanged" | "editMessage" | "undoE
       saved.messages = [...saved.messages.slice(0, at), message];
       saved.updatedAt = message.createdAt;
     });
-    void written(threadId).then(stateChanged, () => {});
     replyTo(threadId);
     return loadState();
   },

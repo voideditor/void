@@ -11,16 +11,15 @@ import { showError } from "./ui/ErrorPopups";
 /**
  * A task's state (its TaskStatus, shared/kanban.ts: worked out, and shared with the team): while it's in progress, Running
  * (working), an agent's at work on it; Needs feedback (needs_you), one asks you; Ready (ready), its agents all done; In PR
- * (in_pr), its pull request open; Done (done), marked so (its Main agent's set_task_status, or your Status menu). Backlog,
- * not started. Its row says it with a dot (TaskRow).
+ * (in_pr), its pull request open; Done (done), marked so (by you, its Status: nothing else moves it). Backlog, not
+ * started. Its row says it with a dot (TaskRow).
  */
 export type Status = "working" | "needs_you" | "ready" | "in_pr" | "backlog" | "done";
 export const STATUS: Record<TaskStatus, Status> = { needs_you: "needs_you", working: "working", ready: "ready", in_pr: "in_pr", unassigned: "backlog", done: "done" };
 
 /**
- * The board's groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those marked so (by
- * its Main agent, set_task_status, once all asked in it is finished; or by you, its Status), back In progress as it's
- * written to; In progress; then Bots (BoardBots: its review bots) and Recurring, those asked again on a schedule (in
+ * The board's groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those you marked
+ * so (its Status; only you move a task, running it or its agents never do: the user's call, Dec 18); In progress; then Bots (BoardBots: its review bots) and Recurring, those asked again on a schedule (in
  * progress), right under it (the user's calls, Dec 17: "bots immediately below in progress", "recurring immediately below
  * bots"); Todo; Backlog; Canceled, those you marked so (Linear's: closed, not done). Done and Canceled folded at first, as
  * Linear folds what's finished; a folded group opens as something's added to it (useOpenAdded). An archived task isn't on
@@ -94,6 +93,9 @@ function setStatus(chat: Thread, to: WorkState) {
 
 /** The Status menu's places, Linear's keys by them (0 to 4, Canceled's 4), the same for every task. */
 const PLACES = [["backlog", "Backlog"], ["todo", "Todo"], ["in_progress", "In progress"], ["done", "Done"], ["canceled", "Canceled"]] as const;
+
+/** The same places, as the box's Status picks one for a new session (NewChat.tsx, opened out): each its icon and key. */
+export const STATUS_OPTIONS = PLACES.map(([value, label], i) => ({ value, label, icon: <StateIcon state={value} />, keys: String(i) }));
 
 /**
  * A task's Status, the same for every task, as Linear's (its keys 0 to 4): Backlog, Todo, In progress, Done, Canceled, each

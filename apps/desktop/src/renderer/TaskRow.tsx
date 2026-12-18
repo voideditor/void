@@ -1,4 +1,4 @@
-import { ArrowUp, History, LoaderCircle, Play } from "lucide-react";
+import { ArrowUp, History, LoaderCircle } from "lucide-react";
 import { type MouseEvent, type ReactNode } from "react";
 import type { Priority, Project, PullRequestSummary, Recurring, RemoteTask, Thread } from "../shared/types";
 import type { Drag } from "./boardOrder";
@@ -11,12 +11,11 @@ import { NameInput } from "./NameInput";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu } from "./priorityMenu";
 import { PullRequestIcon } from "./PullRequestIcon";
-import { readPr, startTask, useReadMenu } from "./queries";
+import { readPr, useReadMenu } from "./queries";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { RowPeople } from "./RowPeople";
 import { ActivityDot, StateIcon, type Activity } from "./stateIcons";
 import { useNow } from "./clock";
-import { Tip } from "./Tip";
 import { NameIn } from "./ui/NameIn";
 
 /** A pull request a task made (its branch's, its earlier branches', its agents'), as its row lists it. */
@@ -97,7 +96,7 @@ interface TaskRowProps {
 }
 
 /**
- * A task's dot under its heading's icon, its title under its heading's name, Run just after it on one not started.
+ * A task's dot under its heading's icon (in progress, alone; else over its group's icon), its title under its heading's name.
  * Its pull requests sit as far right as the rest allows. Then its uncommitted lines, priority, who sees it, who
  * made it and when it last changed. While it's pointed at, its ⋯ covers the time at the right end.
  */
@@ -127,11 +126,12 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
         onOpen();
       }}
     >
-      {/* Where its status goes, as a sidebar row's: in progress, its dot (what its agents are doing); else its group's icon. */}
-      <span className="task-state">{row.group === "in_progress" ? <ActivityDot activity={activityOf(row)} /> : <StateIcon state={row.group} />}</span>
+      {/* Where its status goes, as a sidebar row's (RowState). */}
+      <span className="task-state">
+        <RowState row={row} />
+      </span>
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
-        {!renaming && <RunButton row={row} />}
         {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
@@ -151,6 +151,17 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
   return menu ? <RightClickMenu entries={menu}>{line}</RightClickMenu> : line;
 }
 
+/**
+ * Where a task's status goes, on its board row and its sidebar row alike: In progress, its dot alone (what its agents are
+ * doing); Done and Canceled, their icon alone (the user's call, Dec 18: "done and canceled shouldnt show status dot just the
+ * icon"); else (Backlog, Todo, Repeats) its group's icon, its dot over it while there's something to see.
+ */
+export function RowState({ row }: { row: Row }) {
+  if (row.group === "in_progress") return <ActivityDot activity={activityOf(row)} />;
+  const iconOnly = row.group === "done" || row.group === "canceled";
+  return <StateIcon state={row.group} activity={iconOnly ? null : activityOf(row)} />;
+}
+
 /** A started task's activity, by the dot in its icon: its agents at work, one asking you, or done since you last looked. */
 export function activityOf(row: Row): Activity | null {
   if (row.status === "working") return "running";
@@ -162,19 +173,6 @@ export function activityOf(row: Row): Activity | null {
 function RowTime({ at }: { at: number }) {
   const now = useNow();
   return <span className="task-time">{since(at, now)}</span>;
-}
-
-/** A task not started (Backlog, Todo): Run, right after its title while it's pointed at, which starts it. */
-function RunButton({ row }: { row: Row }) {
-  if (row.kind !== "local" || (row.group !== "backlog" && row.group !== "todo")) return null;
-  const { chat } = row;
-  return (
-    <Tip label="Run">
-      <button type="button" className="row-button task-run" aria-label="Run" onClick={() => startTask(chat)}>
-        <Play size={14} />
-      </button>
-    </Tip>
-  );
 }
 
 /** A push's icon (the green button's), or a pull request's in its state's color. */

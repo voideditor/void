@@ -50,7 +50,7 @@ type Part = NonNullable<Message["parts"]>[number];
 const toolName = (part: Part) => part.type === "dynamic-tool" ? part.toolName : part.type.replace(/^tool-/, "");
 const specCall = (part: Part) => /^(?:tell_user|item_status)$/.test(toolName(part));
 
-/** A manager may mark the task Done just after giving the final answer. */
+/** A manager may have marked the task Done just after giving the final answer (older chats: that tool's gone since Dec 18). */
 function markedDone(part: Part): boolean {
   return toolName(part) === "set_task_status" && "state" in part && part.state === "output-available" && fieldsOf(part.input).status === "done";
 }

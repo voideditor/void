@@ -156,12 +156,13 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       const r = box.getBoundingClientRect();
       const main = box.closest(".bot-main").getBoundingClientRect();
       const look = getComputedStyle(box);
-      const note = document.querySelector(".bot-page .bot-instructions-note")?.getBoundingClientRect();
+      // Its foot (its model's picker, then its note) in the same column as its words.
+      const foot = document.querySelector(".bot-page .bot-instructions-foot")?.getBoundingClientRect();
       const [left, right] = [r.left - main.left, main.right - r.right];
       const fills =
         look.borderTopWidth === "0px" && look.backgroundColor === "rgba(0, 0, 0, 0)" && look.outlineStyle === "none" &&
-        Math.abs(left - right) <= 1 && left >= 24 && r.width <= 720.5 && r.height > main.height * 0.6 && !!note && Math.abs(note.left - r.left) <= 0.5;
-      // Its note's own words (its model's picker after them aside).
+        Math.abs(left - right) <= 1 && left >= 24 && r.width <= 720.5 && r.height > main.height * 0.6 && !!foot && Math.abs(foot.left - r.left) <= 0.5 && Math.abs(foot.width - r.width) <= 0.5;
+      // Its note's own words.
       const noteWords = [...(document.querySelector(".bot-page .bot-instructions-note")?.childNodes ?? [])].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join("").trim();
       return { text: box.value, note: noteWords || null, robot: !!document.querySelector(".bot-page .bot-instructions-note svg"), fills };
     });
@@ -245,9 +246,19 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   });
   check(Math.abs(noteCentered) <= 1, "under its Instructions, its robot and words centered under the box", noteCentered);
 
-  // ---- its model at its Instructions' foot, in its note (the model picker every box has; the user's call, Dec 18): one made
-  // before bots had their own shows your default chat model (its reviews reply with it); one picked, its own, saved
-  const modelPill = page.locator('.bot-page .bot-instructions-note button[aria-label="Model"]');
+  // ---- its model at its Instructions' foot (the model picker every box has; the user's call, Dec 18), a row of its own right
+  // above its note, centered under the box (the user's call, Dec 18: "one row right above 'runs when session finishes'"): one
+  // made before bots had their own shows your default chat model (its reviews reply with it); one picked, its own, saved
+  const modelRow = await page.evaluate(() => {
+    const foot = document.querySelector(".bot-page .bot-instructions-foot");
+    const pill = foot?.querySelector('button[aria-label="Model"]')?.getBoundingClientRect();
+    const row = foot?.firstElementChild?.getBoundingClientRect();
+    const note = document.querySelector(".bot-page .bot-instructions-note").getBoundingClientRect();
+    const box = document.querySelector(".bot-page .bot-instructions-box").getBoundingClientRect();
+    return pill && { above: Math.round((note.top - row.bottom) * 10) / 10, centered: Math.abs((pill.left + pill.right) / 2 - (box.left + box.right) / 2) <= 1, inNote: !!document.querySelector('.bot-page .bot-instructions-note button[aria-label="Model"]') };
+  });
+  check(same(modelRow, { above: 4, centered: true, inNote: false }), "its model's picker: a row of its own right above its note (4 over it), centered under the box", modelRow);
+  const modelPill = page.locator('.bot-page .bot-instructions-foot button[aria-label="Model"]');
   const unsetSays = (await modelPill.textContent())?.trim();
   await modelPill.click();
   const choice = page.locator('.model-menu [role="menuitemradio"]').nth(1);
@@ -298,22 +309,22 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
 
   // ---- Runs: as the Background tab lists what ran (RunningList): Running now (none), then Past, open, its own runs alone,
   // newest first, a row each (36 tall): its verdict under its heading's arrow (no icon on the heading, no room before them),
-  // the commit's short id under its heading's name, then its subject, when (no button of its own: Go to commit is atop its
-  // Transcript)
+  // the commit's short id under its heading's name, then how it came out (no subject; a pass its word alone, green), when (no
+  // button of its own: Go to commit is atop its Transcript)
   await tab("Runs").click();
   const pastCards = ".bot-page .running-part .running-row";
   await page.locator(pastCards).first().waitFor({ timeout: 3000 });
   const listed = await page.locator(pastCards).evaluateAll((all) =>
-    all.map((c) => ({ run: c.dataset.running, verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, robot: !!c.querySelector(".running-kind .bot-icon"), group: c.closest(".running-part")?.dataset.part, commit: c.querySelector(".label")?.textContent, subject: c.querySelector(".list-detail:not(.running-result)")?.textContent, result: c.querySelector(".running-result")?.textContent, when: c.querySelector(".list-time")?.textContent, tall: Math.round(c.getBoundingClientRect().height), under: Math.round(c.querySelector(".reviewer-icon").getBoundingClientRect().left - c.closest(".running-part").querySelector(".kanban-heading .label").getBoundingClientRect().left), titleUnder: Math.round(c.querySelector(".label").getBoundingClientRect().left - c.closest(".running-part").querySelector(".kanban-heading .label").getBoundingClientRect().left), buttons: c.querySelectorAll("button").length })),
+    all.map((c) => ({ run: c.dataset.running, verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, robot: !!c.querySelector(".running-kind .bot-icon"), group: c.closest(".running-part")?.dataset.part, commit: c.querySelector(".label")?.textContent, subject: c.querySelector(".list-detail:not(.running-result)")?.textContent ?? null, result: c.querySelector(".running-result")?.textContent, green: (() => { const probe = document.createElement("span"); probe.style.color = "var(--added)"; document.body.append(probe); const added = getComputedStyle(probe).color; probe.remove(); return getComputedStyle(c.querySelector(".running-result")).color === added; })(), when: c.querySelector(".list-time")?.textContent, tall: Math.round(c.getBoundingClientRect().height), under: Math.round(c.querySelector(".reviewer-icon").getBoundingClientRect().left - c.closest(".running-part").querySelector(".kanban-heading .label").getBoundingClientRect().left), titleUnder: Math.round(c.querySelector(".label").getBoundingClientRect().left - c.closest(".running-part").querySelector(".kanban-heading .label").getBoundingClientRect().left), buttons: c.querySelectorAll("button").length })),
   );
   const parts = await page.locator(".bot-page .running-part > .kanban-heading").evaluateAll((all) => all.map((f) => [f.closest(".running-part")?.dataset.part, f.getAttribute("aria-expanded")]));
   const runsPicked = await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent();
   check(
     same(listed.map(({ when: _, ...r }) => r), [
-      { run: "run:run-totals", verdict: "failed", robot: false, group: "Session: Fix the totals", commit: "Commit: f0e1d2c", subject: "Round totals to cents", result: "Failed: Nothing tests the rounding", tall: 36, under: 0, titleUnder: 22, buttons: 0 },
-      { run: "run:run-receipt", verdict: "passed", robot: false, group: "Session: Add the receipt", commit: `Commit: ${SHA.receipt.slice(0, 7)}`, subject: "Add the receipt page", result: "Passed: Its page has a test", tall: 36, under: 0, titleUnder: 22, buttons: 0 },
+      { run: "run:run-totals", verdict: "failed", robot: false, group: "Session: Fix the totals", commit: "Commit: f0e1d2c", subject: null, result: "Failed: Nothing tests the rounding", green: false, tall: 36, under: 0, titleUnder: 22, buttons: 0 },
+      { run: "run:run-receipt", verdict: "passed", robot: false, group: "Session: Add the receipt", commit: `Commit: ${SHA.receipt.slice(0, 7)}`, subject: null, result: "Passed", green: true, tall: 36, under: 0, titleUnder: 22, buttons: 0 },
     ]) && listed.every((r) => / ago$/.test(r.when ?? "")) && same(parts, [["Session: Fix the totals", "true"], ["Session: Add the receipt", "true"]]) && runsPicked === "Runs",
-    "Runs (picked): its sessions, each under its name (open, Session: before it), the latest run's first; under each, a row a review of its commits (36 tall): a level in from its heading: its verdict where its heading's name starts, its commit's short id past it, then its subject, how it came out (Passed or Failed and what it found), when, no button; no robot by a swarm's name",
+    "Runs (picked): its sessions, each under its name (open, Session: before it), the latest run's first; under each, a row a review of its commits (36 tall): a level in from its heading: its verdict where its heading's name starts, its commit's short id past it, then how it came out (Passed alone, in green, or Failed and what it found; no subject), when, no button; no robot by a swarm's name",
     { listed, parts, runsPicked },
   );
 
@@ -376,27 +387,39 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const stillPicked = await page.locator(".bot-page .running-row.selected").evaluateAll((all) => all.map((c) => c.dataset.running));
   check(kept && same(stillPicked, ["run:run-totals"]), "it stays as the tabs change: Instructions beside it, and back on Runs its card still picked out", { kept, stillPicked });
 
-  // ---- its Session crumb: the task's page, its column on its Background tab, open on the run; Back, the bot's page, the Transcript as it was
+  // ---- its Session crumb: the task's page, its column on its Background tasks tab, on its list, not on the run (the user's
+  // call, Dec 18: "it should have Background tasks tab open not to the bot though"); Back, the bot's page, the Transcript as it was
   await page.locator(".bot-page .bot-transcript .go-to:not(.go-to-commit)").click();
-  await page.locator('[data-pane="side"] .running-item .run-view .message').first().waitFor({ timeout: 5000 });
+  const listRow = page.locator('[data-pane="side"] .running-row[data-running="run:run-totals"]');
+  await listRow.waitFor({ timeout: 5000 });
   const went = await page.evaluate(() => ({
     page: document.querySelector(".page-title .bar-title")?.textContent ?? null,
     tab: document.querySelector('[data-pane="side"] .side-tab.selected .label')?.textContent ?? null,
+    run: document.querySelector('[data-pane="side"] .running-item') !== null,
+    listed: document.querySelectorAll('[data-pane="side"] .running-row[data-running="run:run-totals"]').length,
+  }));
+  check(same(went, { page: "Fix the totals", tab: "Background tasks", run: false, listed: 1 }), "its Session crumb: the task's page, its column on its Background tasks tab, on its list (the review's row there), not on the run", went);
+  // The review's row there clicked: its run's page, its review chat (Bot: its bot).
+  await listRow.click();
+  await page.locator('[data-pane="side"] .running-item .run-view .message').first().waitFor({ timeout: 5000 });
+  const runOpened = await page.evaluate(() => ({
     run: document.querySelector('[data-pane="side"] .running-item .sub-bar .bar-title')?.textContent ?? null,
     said: document.querySelector('[data-pane="side"] .running-item .run-view .message')?.textContent?.includes("Review commit f0e1d2c") ?? false,
   }));
-  check(same(went, { page: "Fix the totals", tab: "Background tasks", run: "Bot: Tests", said: true }), "its Session crumb: the task's page, its column on its Background tasks tab, open on the run (its review chat, Bot: its bot)", went);
-  // There, its bot (its robot and name) a crumb too (the user's call, Dec 18): clicked, the bot's page; ⌘←, the task's page again.
+  check(same(runOpened, { run: "Bot: Tests", said: true }), "the review's row there clicked: its run's page, its review chat (Bot: its bot)", runOpened);
+  // There, its bot (its robot and name) a crumb too (the user's call, Dec 18): clicked, the bot's page on its Runs (the user's
+  // call, Dec 18: "it should link u to Runs not instructions tab"); ⌘←, the task's page again.
   const botCrumb = page.locator('[data-pane="side"] .running-item .sub-bar > button.crumb.bot-crumb');
   const botCrumbLook = await botCrumb.evaluate((b) => ({ words: b.textContent, robot: !!b.querySelector(".bot-icon") })).catch(() => null);
   await botCrumb.click();
   const atBot = await until(() => page.evaluate(() => (document.querySelector(".bot-page:not([hidden]) .page-title .bar-title")?.checkVisibility() ? document.querySelector(".bot-page .page-title .bar-title").textContent : null)), 5000);
+  const botTab = await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent().catch(() => null);
   await goBack();
   const backAtTask = await until(() => page.evaluate(() => (document.querySelector('[data-pane="side"] .running-item .run-view .message') ? document.querySelector(".page-title .bar-title")?.textContent ?? null : null)), 5000);
   check(
-    same(botCrumbLook, { words: "Bot: Tests", robot: true }) && atBot === "Bot: Tests" && backAtTask === "Fix the totals",
-    "on the run's page there, its bot (its robot and name) a crumb: clicked, the bot's page; ⌘←, the task's page again, the run open",
-    { botCrumbLook, atBot, backAtTask },
+    same(botCrumbLook, { words: "Bot: Tests", robot: true }) && atBot === "Bot: Tests" && botTab === "Runs" && backAtTask === "Fix the totals",
+    "on the run's page there, its bot (its robot and name) a crumb: clicked, the bot's page on its Runs; ⌘←, the task's page again, the run open",
+    { botCrumbLook, atBot, botTab, backAtTask },
   );
   // No Back button (the crumbs and ⌘←): ⌘← with nothing focused goes back.
   await goBack();

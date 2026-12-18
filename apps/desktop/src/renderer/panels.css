@@ -661,7 +661,8 @@
 
 /*
  * A bot's Runs: after a review's commit, how it came out (the user's call, Dec 18: "each row says Passed or Failed and what
- * it found"), in its verdict's color, as its Verdict says it: Passed --added, Failed --removed, the rest --muted.
+ * it found"), in its verdict's color, as its Verdict says it: a pass, its word alone, --added (the user's call, Dec 18: "just
+ * say Passed ... and maybe in green if appropriate", after "dont color text green" for its whole sentence); a fail --removed.
  */
 .running-row > .running-result[data-verdict="passed"] {
   color: var(--added);
@@ -798,7 +799,7 @@
 }
 
 .bot-instructions-box,
-.bot-instructions-note {
+.bot-instructions-foot {
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
@@ -819,9 +820,17 @@
 }
 
 /*
- * Its robot and words, --muted, centered under the box (the user's call, Dec 17: "should be centered horizontally"), then its
- * model's picker (BotModel), 8 after them.
+ * Under the box, centered (the user's call, Dec 17: "should be centered horizontally"): its model's picker (BotModel), a row
+ * of its own right above what it does (the user's call, Dec 18: "one row right above 'runs when session finishes'"), 4 over
+ * it; then its robot and words, --muted.
  */
+.bot-instructions-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
 .bot-instructions-note {
   display: flex;
   align-items: center;
@@ -829,10 +838,6 @@
   gap: 6px;
   color: var(--muted);
   font-size: var(--text-sm);
-}
-
-.bot-instructions-note > .pill {
-  margin-left: 2px;
 }
 
 /* Under its title bar, beside a run's Transcript as a chat is beside its column: its tab bar, then its tab. */

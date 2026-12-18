@@ -185,7 +185,8 @@ const TOOLS: [string, Describe][] = [
   // Its reviewers (agent/agentTools.ts), with their magnifier, as their runs have it.
   ["list_reviewers", () => step(Search, "Check", "on the review bots")],
   ["run_reviewers", (i) => step(Search, "Run", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? clip(listed(i.reviewers)) : "the review bots", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? listed(i.reviewers) : "the review bots")],
-  // Shipping the task's work (agent/shipping.ts): what the user lets it do, a step proposed for their yes, where it is on the board.
+  // Shipping the task's work (agent/shipping.ts): what the user lets it do, a step proposed for their yes; where it was on the
+  // board, in older chats (set_task_status, gone since Dec 18: only the user moves a task).
   ["user_git_permissions", () => step(GitBranch, "Check", "your GitHub instructions")],
   ["propose_push", () => named(ArrowUp, "Proposed a push")],
   ["propose_create_pr", (i) => named(GitPullRequestArrow, `Proposed a PR: ${str(i.title)}`)],

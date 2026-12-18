@@ -81,7 +81,7 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
           <Transcript
             run={picked.run}
             task={picked.chat ? picked.title : null}
-            onGo={() => picked.chat && besideTask(picked.chat.id, (p) => openRunning(p, { kind: "run", id: picked.run.id }))}
+            onGo={() => picked.chat && besideTask(picked.chat.id, (p) => openRunning(p, null))}
             onCommit={() => picked.chat && goToCommit(picked.chat.id, picked.run)}
             onClose={() => setOpen(null)}
             onOpenFile={(file, line) => picked.chat && besideTask(picked.chat.id, (p) => openFile(p, file, line))}
@@ -100,8 +100,9 @@ const SAVE_AFTER = 500;
 
 /**
  * What it checks (docs/design.md, A bot): its instructions, a box filling its page, typed in at once (nothing to click to
- * edit), saved as they're typed (a rest, or the box left, or the page); under it, what it does, and its model (BotModel; the
- * user's call, Dec 18: "at the bottom near the description only on the instructions page").
+ * edit), saved as they're typed (a rest, or the box left, or the page); under it its model (BotModel; the user's calls, Dec 18:
+ * "at the bottom near the description only on the instructions page", then "one row right above 'runs when session
+ * finishes'"), then what it does.
  */
 function Instructions({ bot, onOpenSettings }: { bot: RepoReviewer; onOpenSettings: () => void }) {
   // What's typed, as typed, while it's typed in (what's saved is trimmed: a line just begun would go as it saves, the user's
@@ -144,10 +145,12 @@ function Instructions({ bot, onOpenSettings }: { bot: RepoReviewer; onOpenSettin
   return (
     <div className="bot-instructions" onMouseDown={typeAtEnd}>
       <textarea ref={box} className="bot-instructions-box" aria-label="Instructions" placeholder={PLACEHOLDER} value={typed ?? asTyped(bot.instructions)} spellCheck={false} onChange={(e) => change(e.target.value)} onBlur={leave} />
-      <div className="bot-instructions-note">
-        <BotIcon color={undefined} size={14} />
-        Runs when sessions finish. Reviews changes based on your instructions.
+      <div className="bot-instructions-foot">
         <BotModel bot={bot} onOpenSettings={onOpenSettings} />
+        <div className="bot-instructions-note">
+          <BotIcon color={undefined} size={14} />
+          Runs when sessions finish. Reviews changes based on your instructions.
+        </div>
       </div>
     </div>
   );
@@ -219,24 +222,30 @@ type BotRun = ReturnType<typeof runsOf>[number];
 
 const VERDICT_WORD: Record<Review["state"], string> = { running: "Reviewing", passed: "Passed", failed: "Failed", canceled: "Canceled", none: "No verdict" };
 
-/** How a review came out, on its row: its verdict's word, then what it found (its summary), where it gave one. */
-const resultOf = (review: Review) => ({ verdict: review.state, text: "summary" in review && review.summary ? `${VERDICT_WORD[review.state]}: ${review.summary}` : VERDICT_WORD[review.state] });
+/**
+ * How a review came out, on its row: its verdict's word, then what it found (its summary), where it gave one; a pass's, its
+ * word alone (the user's call, Dec 18: "instead of saying Passed: .... in the desc just say Passed").
+ */
+const resultOf = (review: Review) => {
+  const word = VERDICT_WORD[review.state];
+  return { verdict: review.state, text: review.state !== "passed" && "summary" in review && review.summary ? `${word}: ${review.summary}` : word };
+};
 
 /**
  * The tasks a bot reviewed (RunningList, by their own group): each swarm under its name, its rows this bot's reviews of its
- * commits (the verdict's icon, the commit's short id, then its subject, faded, when),
+ * commits (the verdict's icon, the commit's short id, then how it came out, when: no subject),
  * no robot by them: the page is the bot's (the user's call, Dec 17: never a bot's robot by a swarm's name). The one whose
  * Transcript is open picked out; one clicked, its Transcript open (BotPage). None yet: Empty.
  */
 function Runs({ runs, bots, picked, onPick }: { runs: BotRun[]; bots: RepoReviewer[]; picked: string | undefined; onPick: (id: string) => void }) {
-  // Its robot's in the page's title, not again by each run: a run is a commit of its task's, under the task's name; the
-  // commit by its short id first, its subject after (the user's call, Dec 17: "the a1234 thing is first and the description
-  // is the commit text").
+  // Its robot's in the page's title, not again by each run: a run is a commit of its task's, under the task's name, by its
+  // short id alone, no subject (the user's call, Dec 18: "leave out the commit description just the commit and
+  // Passed:/Failed:").
   const entries = useMemo(() => runs.map(({ run, title }) => {
-    const { bot: _bot, kind: _kind, kindName: _name, ...entry } = runEntry(run, bots);
-    // "Commit: " before its id, as "Bot: " and "Swarm: " before theirs (the user's call, Dec 17); after its subject, how it
-    // came out (the user's call, Dec 18: "each row says Passed or Failed and what it found").
-    return { ...entry, title: `Commit: ${run.commit.sha.slice(0, 7)}`, detail: run.commit.subject, result: resultOf(run.review), group: { id: run.task, label: `Session: ${title}` } };
+    const { bot: _bot, kind: _kind, kindName: _name, detail: _detail, ...entry } = runEntry(run, bots);
+    // "Commit: " before its id, as "Bot: " and "Swarm: " before theirs (the user's call, Dec 17); then how it came out (the
+    // user's call, Dec 18: "each row says Passed or Failed and what it found").
+    return { ...entry, title: `Commit: ${run.commit.sha.slice(0, 7)}`, result: resultOf(run.review), group: { id: run.task, label: `Session: ${title}` } };
   }), [runs, bots]);
   const [folds, setFolds] = useState<Folds>({});
   return <RunningList by="own" entries={entries} folds={folds} picked={picked && `run:${picked}`} onFold={setFolds} onPick={(pick) => onPick(pick.id)} />;
@@ -246,8 +255,9 @@ function Runs({ runs, bots, picked, onPick }: { runs: BotRun[]; bots: RepoReview
  * A run's Transcript, in the column at the page's right as a task's side column is (its tab, its ×, the split's handle). Atop
  * it, as atop a run's page in a task's Background tasks tab, its breadcrumbs (the user's call, Dec 18: "instead of having go to
  * session, go to commit, it shows up as breadcrumbs"): Session: its task (`task`, its title; none for a task that's gone), its
- * page with the run open in its column's Background tasks tab; › Commit: its short id, its page with its column's Changes on
- * that commit; each with `ArrowUpRight` after it, a link's (the user's call, Dec 18: "write a link icon to their right").
+ * page with its column's Background tasks tab open on its list, not on this run (the user's call, Dec 18: "it should have
+ * Background tasks tab open not to the bot though"); › Commit: its short id, its page with its column's Changes on that
+ * commit; each with `ArrowUpRight` after it, a link's (the user's call, Dec 18: "write a link icon to their right").
  * Then what that tab shows of it (A run).
  */
 function Transcript({ run, task, onGo, onCommit, onClose, onOpenFile }: { run: ReviewRun; task: string | null; onGo: () => void; onCommit: () => void; onClose: () => void; onOpenFile: (file: string, line: number | null) => void }) {

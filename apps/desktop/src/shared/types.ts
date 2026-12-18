@@ -1,5 +1,5 @@
 import type { FileUIPart, UIMessage } from "ai";
-import type { TaskStatus } from "./kanban";
+import type { TaskStatus, WorkState } from "./kanban";
 import type { ReviewRun } from "./reviewRuns";
 import type { CloudState } from "./teams";
 import type { WorkItem } from "./work";
@@ -431,6 +431,8 @@ export interface Recurring extends Schedule {
   title: string;
   text: string;
   priority?: Priority;
+  /** Where its task starts on its board, made (the box's Status); In progress (Repeats) if not given. */
+  status?: WorkState;
   visibility: Visibility;
   /** When it's next asked (ms since the epoch). */
   nextAt: number;
@@ -624,6 +626,8 @@ export interface CreateThreadInput {
   /** Its name; else its message's first line. */
   title?: string;
   priority?: Priority;
+  /** Where it starts on its board (the box's Status, opened out): In progress if not given. */
+  status?: WorkState;
   /** The recurring task making it. */
   recurringId?: string;
 }

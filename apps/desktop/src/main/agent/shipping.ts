@@ -1,10 +1,8 @@
 import { z } from "zod";
-import { moveTo } from "../../shared/kanban";
 import type { GitAsk, GitPermissions, GitStep, Proposal, SkillId } from "../../shared/types";
 import { git } from "../git";
 import { branchPullRequests } from "../github";
 import { gitPermissions } from "../gitPermissions";
-import { emit } from "../ipc";
 import { skillText } from "../skills";
 import { baseOf, defaultBranchOf } from "../status";
 import type { Store } from "../store";
@@ -15,7 +13,7 @@ import { tool, type TaskLead, type ToolContext } from "./context";
  * A Main agent's say over its task's work (docs/design.md, GitHub instructions): what the user lets it do with it
  * (user_git_permissions: commit, push, open its pull request and merge it, each of its own accord or asked first); a step it
  * proposes (propose_push, propose_create_pr, propose_merge_pr: a card over the input box, waited on), taken by itself once
- * the user says yes; and where its task is on the board (set_task_status). What it's told of these: agent/index.ts. Its
+ * the user says yes (where its task is on the board is the user's alone). What it's told of these: agent/index.ts. Its
  * commands are held to the user's word (gate): a step they want asked first runs only once they've said yes to it.
  */
 
@@ -179,16 +177,6 @@ export function shippingTools(context: ToolContext, store: Store, lead: TaskLead
         const pr = at.pull_request?.state === "open" ? at.pull_request : null;
         const card = { title: `Merge PR #${pr?.number ?? 0} into ${at.base ?? "the default branch"}`, description: summary };
         return { ...(await propose(ctx, toolCallId, at, { step: "merge_pr", card, no: pr ? null : "This task's branch has no open pull request to merge." })), pull_request: pr };
-      },
-    }),
-    set_task_status: tool({
-      description:
-        "Move this task on the user's board: done once everything asked in this chat is finished (shipped as they want it, nothing left open or waiting on them) and you're sure the project's PR reviewers would pass the work as it is; in_progress if there's more to do after all. Done, it's ready for them to archive; their next message moves it back to in progress by itself.",
-      inputSchema: z.object({ status: z.enum(["in_progress", "done"]) }),
-      execute: async ({ status }) => {
-        await store.update(ctx.threadId, (t) => moveTo(t, status, Date.now()));
-        emit("state:changed");
-        return { status };
       },
     }),
   };

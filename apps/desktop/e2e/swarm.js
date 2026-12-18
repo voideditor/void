@@ -237,11 +237,21 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
   await addAgent(RECEIPT.title);
   const receiptAgent = await until(() => saved().find((t) => t.taskId === RECEIPT.id));
 
-  // ---- Start, on the board: a task of its own, its own worktree, even one like the checkout's (no subtasks: nothing's put in
-  // another's swarm, nor shown under another's row)
+  // ---- Started on the board (its Status's In progress; no Run on a row, the user's call, Dec 18): a task of its own, its
+  // own worktree, even one like the checkout's (no subtasks: nothing's put in another's swarm, nor shown under another's row)
+  const startByStatus = async (title) => {
+    await row(title).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Status" }).hover();
+    // Into the submenu as a hand goes (a jump straight there closes it, as Radix reads it).
+    const item = page.locator(".menu .menu-item", { hasText: "In progress" }).last();
+    await item.waitFor();
+    const at = await item.boundingBox();
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 12 });
+    await item.click();
+    await page.locator(".menu").first().waitFor({ state: "detached" });
+  };
   await page.locator(".page-title .crumb").click();
-  await row("Show a receipt on the checkout page").hover();
-  await row("Show a receipt on the checkout page").getByRole("button", { name: "Run" }).click();
+  await startByStatus("Show a receipt on the checkout page");
   const receipt = await until(() => !byId(RECEIPT.id)?.unassigned && byId(RECEIPT.id), 15000);
   check(!!receipt && !receipt.role && !!receipt.worktreePath && receipt.worktreePath !== TASK, "Start: the receipt, though it's like the checkout, a task of its own, its own worktree", receipt && { role: receipt.role, worktreePath: receipt.worktreePath });
   const went = await until(() => !!receipt && branches()[byId(receiptAgent?.id)?.worktreePath] === receipt.worktreePath && byId(receiptAgent.id), 15000);
@@ -250,8 +260,7 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
     "and its agent, made in the backlog, goes with it, on a branch of its own off its worktree",
     went && { worktreePath: went.worktreePath, taskId: went.taskId },
   );
-  await row("Write the privacy policy").hover();
-  await row("Write the privacy policy").getByRole("button", { name: "Run" }).click();
+  await startByStatus("Write the privacy policy");
   const own = await until(() => !byId(POLICY.id)?.unassigned && byId(POLICY.id), 15000);
   check(!!own && !own.role && own.worktreePath && own.worktreePath !== TASK, "and one like no other: a task of its own too", own && { role: own.role, worktreePath: own.worktreePath });
   const rowsLook = await page.evaluate(() => ({ subs: document.querySelectorAll(".kanban .task-row.sub").length, branches: [...document.querySelectorAll(".kanban .task-row")].filter((r) => getComputedStyle(r, "::after").content !== "none").length }));

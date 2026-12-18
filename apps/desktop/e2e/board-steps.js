@@ -198,24 +198,12 @@ const reviewers = () => {
     { states, under },
   );
 
-  // ---- a backlog task's Run, right after its title, on hover (▶; no room kept for it else); its tooltip “Run”
-  const sendButton = row("Write the docs").locator('.task-title [aria-label="Run"]');
-  const sendHidden = await sendButton.evaluate((b) => getComputedStyle(b).display);
+  // ---- no Run on any row (the user's call, Dec 18: "remove the overlayed playbutton ... just dont have that"): a backlog
+  // task's row pointed at has no ▶; a message sent to it starts it, or its Status
   await row("Write the docs").hover();
-  const send = {
-    hidden: sendHidden,
-    shown: await sendButton.evaluate((b) => getComputedStyle(b).display),
-    // The pointing hand on it, the arrow on its row: a click on it isn't a click on the row.
-    cursors: await sendButton.evaluate((b) => [getComputedStyle(b).cursor, getComputedStyle(b.closest(".task-row")).cursor]),
-    afterTitle: await sendButton.evaluate((b) => {
-      const label = b.closest(".task-title").querySelector(":scope > .label").getBoundingClientRect();
-      const box = b.getBoundingClientRect();
-      return box.left > label.right && box.left - label.right <= 8.5;
-    }),
-    tip: await tipOf(sendButton),
-    play: await sendButton.evaluate((b) => !!b.querySelector("svg.lucide-play")),
-  };
-  check(same(send, { hidden: "none", shown: "grid", cursors: ["pointer", "default"], afterTitle: true, tip: "Run", play: true }), "a backlog task's Run (▶): right after its title, shown on hover (no room kept for it else), the pointing hand on it (the row the arrow), its tooltip “Run”", send);
+  // On rows (the box's Session pill has ▶, what it makes).
+  const runs = await page.locator('.kanban .task-row [aria-label="Run"], .kanban .task-row svg.lucide-play').count();
+  check(runs === 0, "no Run (▶) on any row, a backlog one's pointed at", runs);
   await page.mouse.move(0, 0);
 
   // ---- its history: its newest's icon alone (its branch's open pull request; a merged one's, on one whose newest is that),
@@ -260,7 +248,7 @@ const reviewers = () => {
   const countsTip = await page.getByRole("tooltip").count();
   await page.mouse.move(0, 0);
   check(countsTip === 0, "pointed at, +3 −0 has no tooltip (it says what it is)", countsTip);
-  check((await page.locator('.kanban button[aria-label="Start"]:not(.task-run), .kanban .task-step, .kanban .pr-step').count()) === 0, "no next step's Start (a backlog row's ▶ alone), no next step's column anywhere");
+  check((await page.locator('.kanban button[aria-label="Start"], .kanban .task-step, .kanban .pr-step').count()) === 0, "no next step's Start, no next step's column anywhere");
 
   // ---- a pull request picked in See history: its page opened, its pull request in a tab beside its chat
   await row("Ship the login").locator(".row-pr").click();
@@ -425,7 +413,6 @@ const reviewers = () => {
   };
   await moveBy("Write the docs", "Todo");
   const inTodo = await until(async () => (await statusOf("Write the docs")).group === "todo" && thread("Write the docs")?.todo === true, 3000);
-  const todoSend = await row("Write the docs").locator('.task-title [aria-label="Run"]').count();
   await moveBy("Write the docs", "Backlog");
   const backAgain = await until(async () => (await statusOf("Write the docs")).group === "backlog" && !thread("Write the docs")?.todo, 3000);
   await moveBy("Tidy the logs", "Done");
@@ -436,9 +423,9 @@ const reviewers = () => {
   await moveBy("Tidy the logs", "In progress");
   const undone = await until(async () => (await statusOf("Tidy the logs")).group === "in_progress" && !thread("Tidy the logs")?.doneAt, 3000);
   check(
-    !!inTodo && todoSend === 1 && !!backAgain && !!marked && openedOnAdd && doneGroup === "done" && !!undone,
-    "Todo and Done by a row's Status: a task not started to Todo (its Run still there) and back; a started one to Done (folded at first, opened as it's added to, its row there) and back to In progress",
-    { inTodo: !!inTodo, todoSend, backAgain: !!backAgain, marked: !!marked, openedOnAdd, doneGroup, undone: !!undone },
+    !!inTodo && !!backAgain && !!marked && openedOnAdd && doneGroup === "done" && !!undone,
+    "Todo and Done by a row's Status: a task not started to Todo and back; a started one to Done (folded at first, opened as it's added to, its row there) and back to In progress",
+    { inTodo: !!inTodo, backAgain: !!backAgain, marked: !!marked, openedOnAdd, doneGroup, undone: !!undone },
   );
   // Canceled by its Status (4, Linear's): in Canceled, folded at first, its heading's icon a ring with an x; marked so
   // (canceledAt), its worktree kept; back to In progress, not canceled any more.
@@ -458,8 +445,9 @@ const reviewers = () => {
     { canceled: !!canceled, canceledShown, canceledIcon, canceledGroup, uncanceled: !!uncanceled },
   );
   // The same Status on every task, Linear's keys by them: 0 Backlog, 1 Todo, 2 In progress, 3 Done, 4 Canceled, the one
-  // it's in picked out. A started one moved to Backlog is shelved there, its worktree kept; Run brings it back to In
-  // progress, as it was. A key picks one, as a click does.
+  // it's in picked out. A started one moved to Backlog is shelved there, its worktree kept; written to, it stays there (only
+  // its Status moves it: the user's call, Dec 18), its dot over its Backlog icon while there's something to see; its Status
+  // brings it back to In progress, as it was. A key picks one, as a click does.
   const statusEntries = async (title) => {
     await row(title).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Status" }).hover();
@@ -476,8 +464,34 @@ const reviewers = () => {
   const place = thread("Tidy the logs")?.worktreePath;
   await moveBy("Tidy the logs", "Backlog");
   const shelved = await until(async () => (await statusOf("Tidy the logs")).group === "backlog" && thread("Tidy the logs")?.shelved === true && !thread("Tidy the logs")?.unassigned && thread("Tidy the logs")?.worktreePath === place, 3000);
-  await row("Tidy the logs").hover();
-  await row("Tidy the logs").locator(".task-run").click();
+  const said = thread("Tidy the logs")?.messages.length ?? 0;
+  await row("Tidy the logs").click();
+  await page.locator(".thread-composer textarea").waitFor({ timeout: 5000 });
+  await page.fill(".thread-composer textarea", "Tidy the old logs too");
+  await page.press(".thread-composer textarea", "Enter");
+  // Its reply in: the message and the reply saved.
+  await until(() => {
+    const messages = thread("Tidy the logs")?.messages ?? [];
+    return messages.length >= said + 2 && messages.at(-1).role === "assistant";
+  }, 10000);
+  await page.locator(".page-title .crumb").click();
+  await row("Tidy the logs").waitFor({ timeout: 5000 });
+  const stayed = await until(async () => (await statusOf("Tidy the logs")).group === "backlog" && thread("Tidy the logs")?.shelved === true && thread("Tidy the logs")?.worktreePath === place, 3000);
+  // Its last reply new to you again (its menu's Mark as unread): its blue dot over its Backlog icon, in its ring, 6 across.
+  await row("Tidy the logs").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Mark as unread" }).click();
+  const over = await until(
+    () =>
+      row("Tidy the logs").evaluate((r) => {
+        const icon = r.querySelector(".task-state > .state-icon[data-state='backlog']");
+        const dot = icon?.querySelector(":scope > .activity-dot");
+        if (!dot) return false;
+        const [a, b] = [icon.getBoundingClientRect(), dot.getBoundingClientRect()];
+        return { activity: dot.dataset.activity, ring: !!icon.querySelector("svg.lucide-circle-dashed"), size: Math.round(b.width), centered: Math.abs(a.left + a.width / 2 - (b.left + b.width / 2)) <= 0.5 && Math.abs(a.top + a.height / 2 - (b.top + b.height / 2)) <= 0.5 };
+      }),
+    3000,
+  );
+  await moveBy("Tidy the logs", "In progress");
   const resumed = await until(async () => (await statusOf("Tidy the logs")).group === "in_progress" && !thread("Tidy the logs")?.shelved && thread("Tidy the logs")?.worktreePath === place, 3000);
   await row("Write the docs").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Status" }).hover();
@@ -488,9 +502,10 @@ const reviewers = () => {
   await moveBy("Write the docs", "Backlog");
   const names = ["0 Backlog", "1 Todo", "2 In progress", "3 Done", "4 Canceled"];
   check(
-    same(notStarted, names.map((n) => (n === "0 Backlog" ? `${n} ✓` : n))) && same(startedOne, names.map((n) => (n === "2 In progress" ? `${n} ✓` : n))) && !!shelved && !!resumed && !!keyed,
-    "every task's Status the same, keys 0 to 4 (Backlog, Todo, In progress, Done, Canceled; archiving's not one), its own picked out; a started one to Backlog, shelved (its worktree kept), Run back to In progress; 1 picks Todo",
-    { notStarted, startedOne, shelved: !!shelved, resumed: !!resumed, keyed: !!keyed, place },
+    same(notStarted, names.map((n) => (n === "0 Backlog" ? `${n} ✓` : n))) && same(startedOne, names.map((n) => (n === "2 In progress" ? `${n} ✓` : n))) && !!shelved && !!stayed &&
+      same(over, { activity: "new", ring: true, size: 6, centered: true }) && !!resumed && !!keyed,
+    "every task's Status the same, keys 0 to 4 (Backlog, Todo, In progress, Done, Canceled; archiving's not one), its own picked out; a started one to Backlog, shelved (its worktree kept); written to, still in Backlog, its dot over its dashed ring (6 across, centered); its Status back to In progress; 1 picks Todo",
+    { notStarted, startedOne, shelved: !!shelved, stayed: !!stayed, over, resumed: !!resumed, keyed: !!keyed, place },
   );
 
   // ---- archived (its menu's Archive): off the board, no Archived group (Settings has it, to restore); a link to it, its page

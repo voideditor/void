@@ -1,4 +1,5 @@
 import type { FileUIPart } from "ai";
+import { placedAt } from "./kanban";
 import { sentText } from "./spec";
 import type { Attachment, CreateThreadInput, Message, Thread } from "./types";
 
@@ -34,8 +35,15 @@ export function userMessage(sent: { id: string; typed: string; files: FileUIPart
 /** A model ID a chat can keep (main/ai.ts isModel). */
 const isModel = (id: unknown): id is string => typeof id === "string" && id.length > 0 && id.length < 300;
 
-/** What a new chat has only if it's given it: its model, its place in the backlog, its team (a project's), priority and recurring task. */
-export const givenOf = (input: CreateThreadInput, inProject: boolean, backlog: boolean): Pick<Thread, "model" | "effort" | "fast" | "autoApprove" | "mode" | "unassigned" | "visibility" | "priority" | "recurringId"> => ({
+/**
+ * What a new chat has only if it's given it: its model, its place in the backlog, its team (a project's), priority, where
+ * it starts on its board (its Status) and recurring task.
+ */
+export const givenOf = (
+  input: CreateThreadInput,
+  inProject: boolean,
+  backlog: boolean,
+): Pick<Thread, "model" | "effort" | "fast" | "autoApprove" | "mode" | "unassigned" | "visibility" | "priority" | "recurringId" | "doneAt" | "canceledAt" | "todo" | "shelved"> => ({
   ...(isModel(input.model) && { model: input.model }),
   ...(input.effort && { effort: input.effort }),
   ...(input.fast && { fast: true }),
@@ -44,5 +52,6 @@ export const givenOf = (input: CreateThreadInput, inProject: boolean, backlog: b
   ...(backlog && { unassigned: true }),
   ...(inProject && input.visibility && { visibility: input.visibility }),
   ...(input.priority && { priority: input.priority }),
+  ...(input.status && placedAt(input.status, Date.now(), backlog)),
   ...(input.recurringId ? { recurringId: input.recurringId } : {}),
 });

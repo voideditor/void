@@ -167,9 +167,9 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const projectMenu = ["New", "Project settings", "Just me"];
   check(same(boardEntries, projectMenu) && (await menu.locator(".menu-separator").count()) === 1, "Right-clicking the board offers New, then Project settings and Just me", boardEntries);
   await page.getByRole("menuitem", { name: "Project settings" }).click();
-  const settings = page.locator(".project-settings-modal");
+  const settings = page.locator(".page.project-settings");
   await settings.waitFor();
-  check((await settings.locator(".modal-title").innerText()) === "shop", "The board opens its own project's settings");
+  check((await settings.locator(".project-settings-title").innerText()) === "shop", "The board opens its own project's settings");
   await settings.getByRole("button", { name: "Close" }).click();
   await settings.waitFor({ state: "detached" });
   await boardMenu();
@@ -323,15 +323,11 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   );
   await shot("project-menu");
   await page.keyboard.press("s");
-  await page.locator(".project-settings-modal").waitFor();
-  await rows("after s");
-  check((await page.locator(".project-settings-modal .modal-title").textContent()) === "shop", "S opens Project settings in a modal");
-  await page.keyboard.press("Escape");
-  await page.locator(".project-settings-modal").waitFor({ state: "detached" });
-  check(
-    (await page.locator(".kanban").count()) === 0 && (await page.locator(".page-title .bar-title").textContent()) === "Plan the store",
-    "choosing from a project's ⋯ doesn't also click the project (which would open its Kanban): the task's page is still shown",
-  );
+  await settings.waitFor();
+  check((await settings.locator(".project-settings-title").innerText()) === "shop" && !(await page.locator(".page.settings").count()), "S opens the project's settings page from the sidebar");
+  await settings.locator(".page-back").click();
+  await settings.waitFor({ state: "detached" });
+  check((await page.locator(".page-title .bar-title").innerText()) === "Plan the store", "Back from the same project's settings preserves the open task");
 
   // ---- R renames in place: a project in the sidebar; a task's chat, as its row's named, on the Kanban
   await rightClickMenu(project("shop"));
@@ -606,7 +602,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const noProject = await boxNow();
   check(same(noProject, { out: false, makes: "Swarm", text: "", focused: true }), "New › Swarm on No project's board: Swarm selected, extra options hidden, description focused", noProject);
 
-  // All projects opens the app's settings instead of a single project's modal.
+  // All projects opens the app's settings instead of a single project's settings page.
   await page.locator(".sidebar-head-label").click();
   await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "All projects");
   const allMenu = await boardMenu();

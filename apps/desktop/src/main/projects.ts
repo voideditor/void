@@ -1,17 +1,20 @@
 import { dialog } from "electron";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
+import { stat } from "node:fs/promises";
 import path from "node:path";
 import { NO_PROJECT, type AppState, type FolderSetting, type Thread, type Worktree } from "../shared/types";
 import { track } from "./analytics";
 import { findAgentThreads, readAgentThread } from "./chats";
 import { ciConfigs } from "./ci";
 import { cloudSession, cloudState, projectsChanged } from "./cloud";
+import { projectRepo, repoOf } from "./cloudSync";
 import { store } from "./data";
 import { fileContents, findFiles, listFiles, saveFile } from "./files";
 import { archivedFrom, archiveFolder, deleteWorktree, listWorktrees, moveWorktree, projectRoot, worktreesOf } from "./git";
 import { createProjectRepo, pullRequest, repoName, repoPullRequests } from "./github";
 import { gitChange } from "./gitPermissions";
+import { saveTeamGit } from "./gitSettings";
 import { appWindow, type Handlers } from "./ipc";
 import { inPlaces, serialized } from "./layout";
 import { forgetTask } from "./prReviews";
@@ -20,7 +23,7 @@ import { editLayout, loadState, oneLine, ownWorktrees, projectOf, shownWorktrees
 import { branchCommits, defaultBranchOf, intoBranches, isCommit, projectStatus, reviewDiff } from "./status";
 import type { Layout, StoredProject } from "./store";
 import { suggestProjects } from "./suggestions";
-import { joinTeam, leaveTeam, listedIn, renameInTeam, setUpHere } from "./teamProjects";
+import { attachFolder, joinTeam, leaveTeam, listedIn, renameInTeam, setUpHere } from "./teamProjects";
 import { closeTerminal } from "./terminal";
 
 /** `dir`, or a folder the user picks; null if they cancel. */
@@ -32,23 +35,29 @@ async function folderFor(dir?: string): Promise<string | null> {
   return choice.canceled ? null : (choice.filePaths[0] ?? null);
 }
 
+/** A dropped path, unlike a native folder pick, can point to a file or a folder that no longer exists. */
+async function projectFolder(dir?: string): Promise<string | null> {
+  if (!dir) return folderFor();
+  const directory = path.isAbsolute(dir) && await stat(dir).then((info) => info.isDirectory(), () => false);
+  if (!directory) throw new Error("Choose an existing folder.");
+  return dir;
+}
+
 /** Where new worktrees or projects go: a folder the user picks, or (null) the default one again. */
 async function chooseFolder(dir: string | null | undefined, current: () => Promise<FolderSetting>, save: (folder: string | null) => Promise<FolderSetting>): Promise<FolderSetting> {
   if (dir === null) return save(null);
-  const folder = await folderFor(dir);
-  if (!folder) return current();
-  if (!path.isAbsolute(folder)) throw new Error("That isn’t a folder.");
-  return save(folder);
+  const folder = await projectFolder(dir);
+  return folder ? save(folder) : current();
 }
 
-/** Changes a project (or one removed, too: `removed`), saved one change at a time; then the state. */
-const changeProject = (id: string, change: (project: StoredProject) => void, removed = false): Promise<AppState> =>
+
+const changeProject = (id: string, change: (project: StoredProject) => void | Promise<void>, removed = false): Promise<AppState> =>
   stated(
     serialized(async () => {
       const projects = await store.projects();
       const project = projects.find((p) => p.id === id && (removed || !p.removedAt));
       if (!project) throw new Error("Project not found.");
-      change(project);
+      await change(project);
       await store.saveProjects(projects);
     }),
   );
@@ -234,11 +243,14 @@ export const projectHandlers = {
     if (!folder) return { state: await loadState(), projectId: null };
     const root = await projectRoot(folder);
     const projects = await store.projects();
-    let project = projects.find((p) => p.path === root);
-    if (!project || project.removedAt) {
-      // Added again, it has the reviewers it had; new, none.
-      if (project) delete project.removedAt;
-      else projects.push((project = { id: randomUUID(), name: path.basename(root), path: root }));
+    const repo = await repoOf(root, true);
+    let project = projects.find((p) => p.path === root) ?? projects.find((p) => p.detachedRepo === repo);
+    if (!project?.path || project.removedAt) {
+      // Reopening a disconnected repository through Add project also keeps its settings and chats.
+      if (project) {
+        delete project.removedAt;
+        attachFolder(project, root);
+      } else projects.push((project = { id: randomUUID(), name: path.basename(root), path: root }));
       await store.saveProjects(projects);
       track("project_added", { how: "existing_folder" });
     }
@@ -269,20 +281,19 @@ export const projectHandlers = {
     const repo = await projectPath(projectId);
     return repo ? intoBranches(repo) : { branches: [], repoDefault: null };
   },
-  setMergeInto: (projectId, branch) =>
-    changeProject(projectId, (project) => {
-      if (branch) project.mergeInto = oneLine(branch);
-      else delete project.mergeInto;
-    }),
-  // One of its AI GitHub instructions picked (main/gitPermissions.ts): kept on it, the rest as they were.
-  setGitPermissions: (projectId, change) => {
+  setMergeInto: (projectId, branch) => changeProject(projectId, (project) => {
+    if (branch) project.mergeInto = oneLine(branch);
+    else delete project.mergeInto;
+  }),
+  setGitPermissions: (projectId, change, scope) => {
     const kept = gitChange(change);
+    if (scope) return saveTeamGit(projectId, scope, kept);
     return changeProject(projectId, (project) => void (project.gitPermissions = { ...project.gitPermissions, ...kept }));
   },
   setUpProject: async (projectId, how, dir) => {
     const team = shownTeam();
     if (!team) throw new Error("Project not found.");
-    const folder = how === "folder" ? await folderFor(dir) : null;
+    const folder = how === "folder" ? await projectFolder(dir) : null;
     if (how === "folder" && !folder) return { state: await loadState(), projectId: null };
     const done = await setUpHere(cloudSession(), team, projectId, folder);
     if ("error" in done) return { state: await loadState(), projectId: null, error: done.error };
@@ -291,13 +302,23 @@ export const projectHandlers = {
     return { state: await loadState(), projectId: done.projectId };
   },
   setProjectFolder: async (projectId, dir) => {
-    if (dir === null) return { state: await changeProject(projectId, (project) => delete project.path) };
-    const folder = await folderFor(dir);
+    if (dir === null) {
+      const state = await changeProject(projectId, async (project) => {
+        const repo = await projectRepo(project);
+        if (repo) project.detachedRepo = repo;
+        delete project.path;
+      });
+      return { state };
+    }
+    const folder = await projectFolder(dir);
     if (!folder) return { state: await loadState() };
     const root = await projectRoot(folder);
     const other = (await store.projects()).find((p) => p.path === root && p.id !== projectId && !p.removedAt);
     if (other) return { state: await loadState(), error: `That folder is already ${other.name}’s.` };
-    return { state: await changeProject(projectId, (project) => void (project.path = root)) };
+    await repoOf(root, true);
+    const state = await changeProject(projectId, (project) => attachFolder(project, root));
+    await projectsChanged();
+    return { state };
   },
   // Any project but No project while it has tasks (its sidebar menu's Remove… is off then too). While a team shows, out of
   // that team (off its list, for everyone in it), No project from every team.

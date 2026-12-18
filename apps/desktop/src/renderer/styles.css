@@ -501,6 +501,7 @@ svg {
   display: flex;
   align-items: center;
   height: 34px;
+  margin: 0;
   padding-left: calc(8px + 20px + 9px);
   color: var(--muted);
 }

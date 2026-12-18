@@ -139,6 +139,9 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
     await page.locator(".page.settings .settings-nav-item", { hasText: new RegExp(`^${name}$`) }).click();
     await until(async () => (await active.getAttribute("data-section")) === id, 3000);
   };
+  await openSection("Project settings", "project-settings");
+  check((await active.getByRole("button", { name: "No project", exact: true }).isVisible()) && !(await dialog.count()),
+    "Signed out of GitHub, Settings links to No project without asking for sign-in");
   await openSection("New projects", "projects");
   const row = (label) => active.locator(".setting", { has: page.locator(`.setting-label:text-is("${label}")`) });
   const shown = async () => ({
@@ -158,6 +161,36 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
     before,
   );
   await shot("settings");
+
+  // Both destination pickers accept an actual folder drop and leave the draft behind Settings alone.
+  const cdp = await page.context().newCDPSession(page);
+  const dropInto = async (picker, file) => {
+    const { x, y, width, height } = await picker.boundingBox();
+    const data = { items: [], files: [file], dragOperationsMask: 1 };
+    for (const type of ["dragEnter", "dragOver", "drop"]) await cdp.send("Input.dispatchDragEvent", { type, x: x + width / 2, y: y + height / 2, data });
+  };
+  await dropInto(row("Project folder").locator(".folder-setting"), __filename);
+  const error = page.locator('.error-popup[data-state="open"]', { hasText: "Choose an existing folder." });
+  await error.waitFor({ timeout: 5000 });
+  check((await shown()).path === before.path && !(await page.locator(".composer .file-card").count()), "A dropped file leaves the folder and the chat unchanged");
+  await error.locator(".error-popup-close").click();
+  for (const label of ["Project folder", "Worktree folder"]) {
+    const picker = row(label).locator(".folder-setting");
+    const original = await picker.locator(".folder-path").textContent();
+    const layout = await picker.evaluate((el) => {
+      const name = el.querySelector(".folder-name").getBoundingClientRect();
+      const path = el.querySelector(".folder-path").getBoundingClientRect();
+      return el.offsetHeight === 60 && name.x === path.x && name.bottom <= path.top;
+    });
+    await dropInto(picker, DATA);
+    const reset = row(label).getByRole("button", { name: "Reset" });
+    await reset.waitFor({ timeout: 5000 });
+    check(layout && (await picker.locator(".folder-path").textContent()) === DATA, label + " stacks name and path, and accepts a new folder by drop");
+    await reset.click();
+    await reset.waitFor({ state: "detached", timeout: 5000 });
+    check((await picker.locator(".folder-path").textContent()) === original, label + " resets after a drop");
+  }
+  await cdp.detach();
   await app.evaluate(({ dialog }, dir) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
   }, CHOSEN);

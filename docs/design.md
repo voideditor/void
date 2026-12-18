@@ -237,11 +237,11 @@ pointed at, and clicking anywhere on it toggles it.
 
 In Settings, something on or off is never a switch: it's a dropdown of the two (`Picker`, a pill), each in words saying what it does
 (Caffeinate or Don’t caffeinate, Share or Don’t share, Ask or Full access), the one it is in the pill; and so is a choice
-of a few (Worktree mode: Fast copy or Git), its list saying Default by the one a setting has at first (Menu). Settings'
+of a few (Worktree mode offers Void's version or Git's default). Settings'
 are words alone, no icon in the pill or its list (the views, Chat view or Spec view, without the icons a chat's own has). In a setting's row it's at the row's right, its list lined up
 with its right, and the row's label says what it's about (While agents are running, Analytics), as long as it is
-(`.setting-choice`). A row there only while the one over it is on (a project's AI GitHub instructions' Push, under Commits) has its
-label 16 in (`.setting-sub`).
+(`.setting-choice`). A dependent row (Push under Commits, for example) has its label 16 in (`.setting-sub`).
+When its parent setting is off, the row stays in place at 40% opacity and its picker is disabled.
 
 ### Schedule — `ScheduleFields`, `SchedulePill`, `.schedule`
 
@@ -532,6 +532,12 @@ taken for your own face; while one's picked, their face first, the others faded 
 A page whose content is on its way, quietly: in its middle, `LoaderCircle` (14, spinning) in `--faint`, shown only once it's
 taken 0.4s (most don't), fading in over 0.3s; no words, and nothing else on the page or its tab says it's loading.
 
+### Internal tool calls
+
+Chat and Spec view omit item lookups, item and task status updates, and GitHub permission checks from tool activity.
+The spec and board still reflect those changes. `tell_user` shows just the message. Only visible calls count toward
+a group or supply the current activity label.
+
 ### Caret — `Caret`
 
 What folds has a caret (`ui/Caret.tsx`): a chevron 12 wide in `--muted` (every chevron's gray, a folder's icon's and a
@@ -555,18 +561,15 @@ no Compacting. In Spec view, only a message's followups fold, as a run of tool c
 
 ### Section label — `.section-label`
 
-Over a group of rows, naming it: in the words' own size and weight (`--text-md`, regular, on its line, `--leading-md`, so
-what's under it stays on whole pixels), in `--text`, as dark as they are, 8 in, as the rows it names are; among a modal's
-rows (a project's AI GitHub instructions), at their labels' left as they are (0 in), 8 under the row before it. Never
-smaller or heavier than what's around it: no 11px 500 label anywhere in the app.
+A label names a group within a section, such as Added under Plugins. It uses the same text as its rows
+(`--text-md`, regular, `--leading-md`, `--text`) and the same 8px left inset.
 
 ### Divider — `.divider`
 
-A page's part's name, over it (Settings' sections, and only those: a group within one, as the Plugins section's Added,
-is named by a section label): a row 36 tall, its words at the left,
-`--text-sm` 500 in `--text` (as dark as the rows it names), then 12 after them a line, 1px `--border`, through the row's
-middle on to the right. `.divider.middle`, a word between two ways to do something (the Welcome screen's "or"): its word in
-`--muted`, in the middle, and from either side to 12 short of it a line.
+Settings section headings, including **AI GitHub instructions** in Project settings, use a 36px row.
+The heading starts at the left edge in `--text-md`, regular, in `--text`. A centered 1px line in `--border`
+starts 12px after the heading and runs to the right edge. `.divider.middle` centers a word such as “or” on
+the Welcome screen in `--muted` with a line on either side, 12px from the text.
 
 ### Count — `.count`
 
@@ -592,9 +595,7 @@ says so (Error popup, "Couldn’t open the preview").
 
 Radix's menus, selects and context menus, and cmdk's lists: on `--input`, outlined, `--radius-md`, `--shadow-md`, 4 in
 (the model menu and its Effort levels: no shadow, their outline only). Its items (`.menu-item`) are list items with
-`--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too), as Keys draws it. A setting's
-dropdown (Settings) says Default there instead, by the option the setting has at first (`.menu-default`, as a key's words
-are), as Chrome's and macOS's lists mark theirs; its pill never does. Every menu, select and list
+`--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too), as Keys draws it. Every menu, select and list
 alike: the item pointed at (or come to by the keys) on `--hover`; the one picked, or on, on `--selected`, darker, never
 a check; and as wide as what's in it, never narrowed to what opened it; longer than 420, or than the room there is
 (Radix's available height), it scrolls inside its border, never past the window's edge nor over most of the window: a list
@@ -735,11 +736,11 @@ its board has its box again.
 
 ### Page — `.page`
 
-Settings fills the window. Its upper-right × and Back both return to an unsaved sign-in if one needs attention.
-Escape steps back from a provider form to the list before closing Settings. At
-the left, where the sidebar is, as wide and on `--sidebar`, a column of what's in it as list items: Back (its arrow, 14,
-in `--muted`) at the top, 12 over the rest. Beside it, what's chosen. Both start under the title bar's
-height, and only that moves the window.
+Settings and Project settings fill the window. The header above the content has Back on the left
+(14px arrow in `--muted`) and × on the right, each inset 14px. The space between them moves the window.
+The sidebar lists the sections below its title bar. The header stays visible as the content scrolls.
+Back and × return to an unsaved sign-in if one needs attention. Escape steps back from a provider form
+to the list before closing Settings.
 
 ### Braille cube — `VoidBraille`, `.void-braille`
 
@@ -1005,19 +1006,33 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   closed, once, within a minute of it opening). ⌘W on a task's page closes the tab in front as its × does, asking first,
   its dialog as the ×'s (an agent's; the Swarm Manager's, Close Swarm Manager?); on a page with no tab, it
   goes back, as ⌘← does.
-- **Project settings** (`ProjectSettingsModal`) opens from the board or sidebar project via ⋯ or right-click.
-  The header shows the project name and an always-visible ×. Click the ×, press Escape or click outside to close.
-  It shows Name, Folder, Merge into for a Git repository, and Env variables when the project has any. Merge into
-  sets the target for new pull requests and the comparison branch for task changes and reviews. The menu lists
+- **Project settings** (`ProjectSettingsPage`) uses the same full-window layout and section navigation as Settings.
+  The project name heads General. Back, × and Escape return to the same section and scroll position in Settings
+  when opened there. From the board or sidebar project menu, they return to that project's current view or board.
+  A column of 14px icons in `--faint` sits at the far right, after each setting’s controls.
+  Each icon’s tooltip and accessible name say **Syncs across the team**
+  (`UsersRound`) or **Only you** (`UserRound`). These icons are informational.
+  Name shows the project name and Edit, as for teams. Enter or clicking away saves it. Escape cancels.
+  A team project’s name is shared. Other projects’ names, the folder and environment variables are local.
+  Folder uses the full width beside the label in a 60px panel with the name above the path. When empty, click
+  the dashed panel to pick a folder or drag one onto it. The border turns to the accent color during a drag.
+  Removing the folder keeps the project's AI GitHub instructions, team association and saved merge target.
+  Env variables appear when the project has any. Merge into shows the saved branch or Repository default
+  until a Git repository is attached. Then its menu sets the target for new pull requests and the comparison
+  branch for task changes and reviews. The menu lists
   the repository default first, then branches available locally or on origin, excluding branches in other worktrees.
   Picking the default clears the override. If the selected branch disappears, Void uses the repository default until
   that branch is available again.
-  On team projects, **View memories** opens the synced folder and **Automatic memories** toggles
-  creation for this user and project. It defaults to off.
-  **AI GitHub instructions** apply to this project. Commits defaults to Make commits. Don’t commit hides Push
-  and Pull requests and leaves the work uncommitted. Make PRs enables Create and Merge. Push, Create, and Merge
-  each default to Ask first and can be set to run without asking. The initial PR preference follows whether
-  the user has previously opened a pull request on GitHub.
+  On team projects, **Memories** follows General. **View memories** opens the team’s synced folder.
+  **Automatic memories** has a right-aligned picker that applies only to this account and project.
+  Its choices are Create automatically and Don’t create automatically (the default).
+  On team projects, owners edit the shared **AI GitHub instructions** and members can read them.
+  Other projects keep their GitHub instructions locally. **Merge into** is always local and can be
+  changed by any member with a repository attached and commits enabled.
+  Commits and Pull requests start on for every project, including projects without GitHub connected.
+  Don’t commit disables all subsequent rows and keeps their values visible.
+  Don’t make PRs disables only Create and Merge. Push, Create and Merge offer Ask first and Without asking.
+  Merge into comes last. With a Git folder and commits enabled it works even when pull requests are off.
 - **Review bots** (`main/repoReviewers.ts`, `main/prReviews.ts`): a project's own reviewers, each with
   a name and what it checks, its instructions, each made in the box (its Makes, Review bot): a new project has none,
   however it's made (new, an added folder, No project). Earlier versions gave each three (Code quality, UI quality and
@@ -1056,7 +1071,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   first it proposes (propose_push, propose_create_pr, propose_merge_pr) whenever the work's at that step, before it ends its
   turn rather than only asking in its reply: a card over the input box (Asks) that its turn waits on (the task Needs you
   meanwhile); a yes, and it takes the step itself, as its result says (the Push, Create PR and Merge PR skills, Settings ›
-  Skills); Not now, and it neither takes it nor proposes it again unless asked or the work changes. user_git_permissions
+  Skills); Not now, and it neither takes it nor proposes it again unless asked or the work changes. user_git_preferences
   says what the user lets it do (each step yes, ask first or no) and where the work stands (its branch, its Merge into,
   its commits, what's not committed or pushed, its pull request, its agents' branches not merged in). Held to it, not only
   told: a task's chat's commands that push (`git push`), open a pull request (`gh pr create`) or merge one (`gh pr merge`),
@@ -1289,7 +1304,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   down and 24 apart, each part under a section label, 4 apart: In your other apps, the servers set up there, each an option
   (checked), the apps it's in and its command or address as its detail; and Popular, the curated ones' first six, as the
   Plugins page lists them; Continue (primary, large) last, 32 down, at the left.
-- **Settings**: a page; its sections down its column as list items, Account first, New projects last (Project settings opens in its own dialog). Beside them, every section, one under the other, 24 apart (32 under the last), in a column at most 640 wide in
+- **Setting explanations** use a small `Info` icon (14px, `--faint`) 6px to the right of the setting name.
+  Hovering or focusing the icon reveals its tooltip. The label and selected value have no help tooltip.
+- **Settings**: a page; its sections down its column as list items, Account first, New projects last.
+  Just above New projects, Project settings lists each project in sidebar order. Each row has a folder, its name
+  and a right chevron. The whole row opens that project's settings page. Beside the navigation, every section, one under the other, 24 apart (32 under the last), in a column at most 640 wide in
   the middle, each as tall as what's in it: its name in a divider, then its rows, undivided; each setting a row 36 tall:
   its name (104 wide; 150 where the names are longer, as in Providers and New projects), then its control. A section
   chosen is scrolled to 24 down, just under the page's top fade. Its sections' list follows the page: the one across the
@@ -1301,21 +1320,22 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   red: "Void unlinks your GitHub account, and signs out the GitHub CLI if Void signed it in."; it does just that, never
   signing out one signed in before), or Not connected with Connect (Connect GitHub, straight to its steps). No GitHub
   Access (void-swarm's repositories): that was for review bots in the cloud, out of the app for now. New projects has no
-  GitHub of its own: Project folder and Worktree folder (each its folder, Reset once another's chosen, and Choose
-  folder…), then Worktree mode, a dropdown at the row's right (On or off), of
-  how every new worktree (a task's, a branch's, a review's) is made: Fast copy, by the copy-on-write
-  tool, the repository's ignored files (node_modules…) cloned in, picked at first; or Git, by
-  git alone, without them (slower). On Windows the other way round (`defaultWorktreeMode`), its clones file by file and
-  so far slower than git: Git, picked at first, and Slower copy.
-  Providers: each connected one's name, how it's signed in and its trash (`Trash2`, an icon button, "Remove" its tooltip),
-  which asks first ("Remove OpenAI?", "Its models won’t be offered till it’s connected again.", Remove in red); then, at
-  the left under them, Add a provider (a button with its words, as the page's others are; gone while one's being added), which opens the list
+  GitHub of its own. Project folder and Worktree folder use the same 60px panels as Project settings. Each
+  shows an 18px folder icon with the name over the path. Click the panel to choose a folder or drop one onto
+  it. A custom folder has Reset beside it. Worktree mode follows, a dropdown at the row's right (On or off), of
+  how each task, branch or review gets its worktree. “Void's version (fast)” uses copy-on-write to include
+  ignored files such as node_modules. “Git's default (slow)” leaves them out. On Windows, Void copies file by file,
+  so the speed labels switch places. The faster mode starts selected (`defaultWorktreeMode`).
+  Providers that require an API key include “API” in their names throughout Settings and the model picker
+  (OpenAI API, Anthropic API). Each connected provider shows its name, how it's signed in and its trash (`Trash2`, an icon button, "Remove" its tooltip),
+  which asks first ("Remove OpenAI API?", "Its models won’t be offered till it’s connected again.", Remove in red); then, at
+  the left under them, Add a provider (a secondary button, hidden while adding one), which opens the list
   to pick one from (the coding agents first, under no heading, Claude Code's and Codex's names each with Recommended
   after them, a Count; then Popular, then All providers; its search's ×, as Escape, goes back; with none connected, the
   list's always there), then the one
   picked's ways of signing in (its back button, as Escape, goes back to the list, what was typed dropped; Connect, a
-  button with its words as a plugin's is, alone, at the left under what it takes: no + while one's being added, where it'd read as Add
-  provider). A coding agent's (Claude Code, Codex, an ACP agent) is Sign in in its place, no words over it: connected at
+  primary button, alone, at the left under what it takes: no + while one's being added, where it'd read as Add
+  provider). A coding agent's (Claude Code, Codex, an ACP agent) uses a primary Sign in button in its place, no words over it: connected at
   once if it's signed in on this computer, else once its own sign-in's done, which the app runs as the user would (Claude
   Code's `claude auth login`, Codex's app-server sign-in, an ACP agent's `authenticate`), its page in the browser; meanwhile
   a Waiting line (Connecting, then Waiting for your browser) and Cancel (a ghost button) where Sign in was. One that signs in
@@ -1327,7 +1347,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Full access, the input box's picker's two), the view each kind of new chat starts in, picked as a chat's is
   (`ModeChoice`, by name alone: Chat view or Spec view): Swarm Manager default (Spec view at first; where the one mode new chats
   all started in was saved, as that was) and Agent default (Chat view at first); a chat's own (`ModeSwitch`) changes it
-  after. Then Interrupt review bots, Cancel (at first) or Don’t cancel, its label's tooltip "Cancel when a newer commit
+  after. Then Interrupt review bots, Cancel (at first) or Don’t cancel, its info icon’s tooltip "Cancel when a newer commit
   lands" (review bots). Then While agents are running, Caffeinate (at first) or Don’t caffeinate: caffeinating, the
   computer doesn't sleep on its own while an agent's at work (its reply going and not waiting on the user, or a background
   agent of its), as `caffeinate` keeps a Mac awake; its screen still sleeps (`main/caffeinate.ts`). Then Theme, Search
@@ -1487,14 +1507,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   until when (`list_chats`), what was said and run in them (`search_chats`), and a chat's messages with its tool calls,
   paged (`read_chat`); of the team the task is shared with, unless it asks for every team the user's in; never the chat
   itself, nor a team the user isn't in. They ask no one: their calls are lines as any other's, `MessagesSquare` their
-  icon (Listed the team's chats in …, Searched for "…" in chats, Read a chat). Before it first changes
+  icon (Read the team's chats, Searched your chats, Read a chat). Before it first changes
   anything for a task in a repository on GitHub, it checks that no teammate is on it already (Settings › Skills' Check
   for overlap, the user's to change): the same thing, it asks first (its question's card: go ahead, or stop); only
   related, a line, and it goes on; nothing, it says nothing of it.
 - **The sidebar's top and bottom**: at its top, the team switcher and New task (`SquarePen`); at
-  its bottom, Settings, the update button, while there's one, over it. New project (Projects' +) opens a menu (as
-  right-clicking or double-clicking under the projects does): Existing GitHub Repo (E), New GitHub Repo (N); then, under a
-  line, Existing folder (O: the system's folder picker, any folder, a repository or not) and New folder (F: made in the
+  its bottom, Settings, the update button, while there's one, over it. Open New project with the + by Projects or
+  by right-clicking under the projects. Double-clicking empty space does nothing. The menu lists Existing GitHub Repo (E)
+  and New GitHub Repo (N), then, under a line, Existing folder (O, the system's picker for any folder) and New folder (F, made in the
   projects' folder, no repository on GitHub). Existing GitHub Repo lists, in the menu's place, the repositories suggested
   (the input box's project picker's, `Folder` their icons), then Choose folder… (`FolderPlus`, the system's folder
   picker), which it opens at once when none are suggested. New GitHub Repo and New folder then name it, in a row under the projects; named, its row

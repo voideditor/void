@@ -3,8 +3,8 @@ import type { TaskStatus } from "./kanban";
 import type { ReviewRun } from "./reviewRuns";
 import type { CloudState } from "./teams";
 import type { WorkItem } from "./work";
-import type { GitPermissions, Proposal } from "./shipping";
-export type { GitAsk, GitPermissions, GitStep, Proposal } from "./shipping";
+import type { GitPermissions, GitScope, Proposal } from "./shipping";
+export type { GitAsk, GitPermissions, GitScope, GitStep, Proposal } from "./shipping";
 
 /** The calls the page makes, the events it hears, and the bridge between (shared/api.ts). */
 export type { Api, Bridge, Events } from "./api";
@@ -102,6 +102,8 @@ export interface Project {
   mergeInto?: string;
   /** What its tasks' Swarm Managers may do with their work (its settings' AI GitHub instructions), each as picked or as at first. */
   gitPermissions: GitPermissions;
+  /** The team project and account for shared GitHub instructions. */
+  gitScope?: GitScope;
   /**
    * The branch its own checkout's on, which a new worktree's comes off (git.ts createWorktree): the box's Worktree picker names
    * a new one by it. Its folder's name in a plain folder or on a detached HEAD, as a worktree's label is; null without a folder

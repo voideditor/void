@@ -308,7 +308,7 @@
 }
 
 /*
- * What a ship picks up, as the app draws it (a spec's item, its number and a check; a PR reviewer, its robot; a task, its
+ * What a ship picks up, as the app draws it (a spec item with a check; a PR reviewer, its robot; a task, its
  * title and who made it), big enough to read: shown over its ship's way, then dropping straight into it.
  */
 .item {
@@ -361,11 +361,6 @@
 
 @keyframes check-spin {
   to { rotate: 1turn; }
-}
-
-.item-n {
-  color: #8a857e;
-  font-variant-numeric: tabular-nums;
 }
 
 .item .aw-avatar {

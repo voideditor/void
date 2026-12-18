@@ -259,14 +259,6 @@ export async function branchPullRequests(repo: string, branch: string): Promise<
   return all?.flatMap(({ isCrossRepository, ...pr }) => (isCrossRepository || pr.headRefName !== branch ? [] : [pr])).sort((a, b) => b.createdAt - a.createdAt) ?? null;
 }
 
-/** Whether the GitHub CLI's account has ever opened a pull request, anywhere on GitHub; null if it can't be told (no CLI, signed out, offline). */
-export async function hasPullRequests(): Promise<boolean | null> {
-  const login = (await ghBinary()) === "gh" ? null : await ghUser();
-  if (!login) return null;
-  const count = await gh(["api", "-X", "GET", "search/issues", "-f", `q=is:pr author:${login}`, "-f", "per_page=1", "--jq", ".total_count"], { timeout: 10_000 }).then((out) => Number(out.trim()), () => NaN);
-  return Number.isFinite(count) ? count > 0 : null;
-}
-
 /** One may have been opened or merged, say by an agent. */
 export function forgetPullRequests(): void {
   listed.clear();

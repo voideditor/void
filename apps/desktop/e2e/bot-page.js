@@ -183,7 +183,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       icons: tabs.map((t) => [...t.querySelectorAll("svg")].map((s) => [...s.classList].find((c) => c.startsWith("lucide-")) ?? null)),
       picked: bot.querySelector(".main-header .main-tab-item.selected .label")?.textContent ?? null,
       adds: bot.querySelectorAll(".main-header .main-tab-add").length,
-      settings: document.querySelectorAll(".project-settings-modal").length,
+      settings: document.querySelectorAll(".page.project-settings").length,
       composer: bot.querySelectorAll(".composer, textarea").length,
     };
   });
@@ -425,8 +425,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // Even with saved reviewers, the project's settings have no reviewer list.
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click({ button: "right" });
   await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
-  const settings = page.locator(".project-settings-modal");
-  await settings.waitFor();
+  const settings = page.locator(".page.project-settings");
+  await settings.locator(".settings-page").waitFor();
   check(!(await settings.locator('.setting-label:text-is("Reviewers")').count()), "Project settings omit Reviewers even with saved bots");
   await page.keyboard.press("Escape");
   await settings.waitFor({ state: "detached" });

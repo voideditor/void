@@ -7,6 +7,7 @@ import { exec } from "./children";
 import { store } from "./data";
 import { rememberCompletedTask } from "./memoryExtraction";
 import { pendingRequests } from "./requests";
+import type { StoredProject } from "./store";
 
 // This computer's shared tasks, sent to their teams as they change (cloud.ts follows the team's): each task, its chats and their
 // messages, only what's changed since it was last sent.
@@ -66,7 +67,8 @@ const branch = (chat: Thread) => chat.worktreeLabel || null;
 export const isSent = (taskId: string) => sentTasks.has(taskId);
 
 /** As the cloud names it: github.com/owner/name, lowercase. */
-export function repoOf(folder: string): Promise<string | null> {
+export function repoOf(folder: string, refresh = false): Promise<string | null> {
+  if (refresh) repos.delete(folder);
   const found =
     repos.get(folder) ??
     exec("git", ["remote", "get-url", "origin"], { cwd: folder }).then(({ stdout }) => {
@@ -77,11 +79,15 @@ export function repoOf(folder: string): Promise<string | null> {
   return found;
 }
 
+/** Disconnecting a local checkout must not take the project's shared tasks off the team. */
+export const projectRepo = (project: StoredProject): Promise<string | null> =>
+  project.path ? repoOf(project.path) : Promise.resolve(project.detachedRepo ?? null);
+
 /** The projects here with a repository on GitHub. */
 export async function gitHubProjects() {
   const found = [];
   for (const project of await store.projects()) {
-    const repo = project.path && !project.removedAt ? await repoOf(project.path) : null;
+    const repo = project.removedAt ? null : await projectRepo(project);
     if (repo) found.push({ project, repo });
   }
   return found;

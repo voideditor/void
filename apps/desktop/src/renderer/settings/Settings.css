@@ -1,15 +1,102 @@
-:is(.project-folder-setting, .folder-setting) {
-  display: flex;
+.setting.project-folder-row {
+  height: auto;
+  padding: 6px 0;
+}
+
+.project-folder-setting,
+.project-folder-drop {
+  display: grid;
   flex: 1;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-content: center;
+  align-items: center;
+  min-width: 0;
+  height: 60px;
+  padding: 0 8px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  text-align: left;
+}
+
+:is(.project-folder-setting, .project-folder-drop) > svg {
+  grid-row: 1 / 3;
+  color: var(--muted);
+}
+
+.project-folder-row :is(.folder-name, .folder-path) {
+  grid-column: 2;
+}
+
+.project-folder-setting > .icon-button {
+  grid-area: 1 / 3 / 3;
+}
+
+.project-folder-drop {
+  border-style: dashed;
+}
+
+/* A drag stays on the panel while it crosses the icon or either line. Keep the cut path’s tooltip otherwise. */
+.project-folder-drop > *,
+.folder-setting.dropping > * {
+  pointer-events: none;
+}
+
+:is(.project-folder-drop, .folder-setting):is(:hover, .dropping) {
+  background: var(--hover);
+}
+
+:is(.project-folder-drop, .folder-setting).dropping {
+  border-color: var(--accent);
+}
+
+.project-settings .setting-label {
+  min-width: max-content;
+}
+
+.setting-choice > .setting-label,
+.setting-label:has(.setting-info) {
+  width: auto;
+}
+
+.setting-label:has(.setting-info) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  overflow: visible;
+}
+
+.setting-info,
+.setting-scope {
+  display: inline-flex;
+  flex: none;
+  color: var(--faint);
+}
+
+.setting-info:is(:hover, :focus-visible) {
+  color: var(--text);
+}
+
+/* The variables list starts 6px above its label. Center the icon on the first variable. */
+.list-setting > .setting-scope {
+  margin-top: -6px;
+  height: var(--control-md);
+  align-items: center;
+}
+
+.git-readonly {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.saved-merge-target {
+  display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
-}
-
-/* A pixel down, on the middle of the name's lowercase letters: the words can't go up instead, off the row's label and inputs. */
-:is(.project-folder-setting, .folder-setting) > :is(svg, .icon-button) {
-  position: relative;
-  top: 1px;
+  margin-left: auto;
+  color: var(--muted);
 }
 
 .folder-name {
@@ -28,7 +115,17 @@
   min-width: 0;
   overflow-y: auto;
   --settings-side: max(32px, calc((100% - 640px) / 2));
-  padding: 0 calc(var(--settings-side) - var(--scrollbar-size)) 32px var(--settings-side);
+  /* Split an odd spare pixel between the margins without putting the column on half pixels. */
+  padding: 0 calc(round(up, var(--settings-side), 1px) - var(--scrollbar-size)) 32px round(down, var(--settings-side), 1px);
+}
+
+.project-settings-link > svg:last-child {
+  margin-left: auto;
+}
+
+.project-settings-title > .label {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .settings-section + .settings-section {
@@ -45,10 +142,6 @@
 .setting-label {
   flex: none;
   width: 104px;
-}
-
-.memory-toggle {
-  margin-left: auto;
 }
 
 /* A picker that's a setting's value: at the row's right, as a button is (its menu lined up with its right). */
@@ -180,14 +273,7 @@
   gap: 16px;
 }
 
-/* A group's section label among a modal's rows (a project's AI GitHub instructions): at their labels' left, as they're 0 in,
-   8 under the row before it. */
-.modal-body > .section-label {
-  margin-top: 8px;
-  padding: 0;
-}
-
-/* One there only while the one over it is on (AI GitHub instructions' Push under Commits): its label 16 in. */
+/* A dependent setting (Push under Commits): its label 16 in. */
 .setting-sub {
   padding-left: 16px;
 }
@@ -270,7 +356,7 @@
   font-size: var(--text-sm);
 }
 
-/* A team's name typed over in place (its Edit's), as every name is (docs/design.md): its text where its words were, no box or
+/* A team or project's name typed over in place (its Edit's), as every name is (docs/design.md): its text where its words were, no box or
    background. */
 .setting > .setting-rename {
   padding: 0;

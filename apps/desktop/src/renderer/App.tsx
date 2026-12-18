@@ -23,8 +23,7 @@ import { answer, editThread, renameProject, setProjectFolder, setUpFolder, updat
 import { RemoteTaskPage } from "./RemoteTask";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
 import { InviteDialog } from "./InviteDialog";
-import { SettingsModal } from "./SettingsModal";
-import { ProjectSettingsModal } from "./settings/ProjectSettings";
+import { ProjectSettingsPage, SettingsModal } from "./SettingsModal";
 import { SetUp } from "./SetUp";
 import { useTeamsRead } from "./settings/ShareSettings";
 import { useShell, type Box, type Shell as ShellModel, type View } from "./shell";
@@ -400,11 +399,13 @@ function Dialogs({ shell, actions }: PageProps) {
       <SettingsModal open={shell.settingsOpen} onOpenChange={shell.setSettingsOpen} section={shell.settingsSection} onSectionChange={shell.setSettingsSection} state={state} actions={actions} />
       {shell.inviting && <InviteDialog cloud={state.cloud} onClose={() => shell.setInviting(false)} onNewTeam={actions.openNewTeam} />}
       {project && (
-        <ProjectSettingsModal
+        <ProjectSettingsPage
+          key={project.id}
+          cloud={state.cloud}
           project={project}
           onClose={() => shell.setProjectSettingsFor(null)}
           onRename={(name) => renameProject(project.id, name)}
-          onSetFolder={(path) => (project.remote ? setUpFolder(project.id) : setProjectFolder(project.id, path))}
+          onSetFolder={(path) => (project.remote ? setUpFolder(project.id, path ?? undefined) : setProjectFolder(project.id, path))}
         />
       )}
     </>

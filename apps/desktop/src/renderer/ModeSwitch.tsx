@@ -15,12 +15,11 @@ const isMode = (value: string): value is ChatMode => Object.hasOwn(MODES, value)
 /**
  * Chat view or Spec view, a pill of the one picked, its icon and name, its list both (docs/design.md, Pill), as the task
  * box's Makes is: a chat's mode (ModeSwitch); or, by their names alone (`words`), the one a kind of new chat starts in
- * (Settings › Toggles, its list lined up with the pill's right, `align`, as the pill's at the row's right, and saying
- * Default by the one it has at first, `byDefault`).
+ * (Settings › Toggles, its list lined up with the pill's right, `align`, as the pill's at the row's right).
  */
-export function ModeChoice({ label, spec, onChange, align = "start", words = false, byDefault }: { label: string; spec: boolean; onChange: (mode: ChatMode) => void; align?: "start" | "end" | undefined; words?: boolean; byDefault?: ChatMode | undefined }) {
+export function ModeChoice({ label, spec, onChange, align = "start", words = false }: { label: string; spec: boolean; onChange: (mode: ChatMode) => void; align?: "start" | "end" | undefined; words?: boolean }) {
   const mode = spec ? "spec" : "legacy";
-  return <Picker label={label} icon={words ? null : MODES[mode].icon} value={mode} options={words ? WORDS : OPTIONS} onChange={(value) => isMode(value) && onChange(value)} align={align} byDefault={byDefault} />;
+  return <Picker label={label} icon={words ? null : MODES[mode].icon} value={mode} options={words ? WORDS : OPTIONS} onChange={(value) => isMode(value) && onChange(value)} align={align} />;
 }
 
 /**

@@ -1,15 +1,15 @@
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CloudState, Team } from "../../shared/types";
 import { api } from "../api";
 import { useConfirm, type Confirmation } from "../ConfirmDialog";
-import { NameInput, useOwnEscape } from "../NameInput";
+import { useOwnEscape } from "../NameInput";
 import { showError } from "../ui/ErrorPopups";
 import { Avatar } from "../ui/Avatar";
 import { CopyField } from "../ui/CopyField";
 import { stateKey } from "../queries";
-import { Setting } from "./ProjectSettings";
+import { NameSetting, Setting } from "./ProjectSettings";
 import "./Settings.css";
 
 // Settings is only ever open signed in: no teams means Void's servers weren't reached (offline, or the checks' stand-in).
@@ -136,35 +136,17 @@ function TeamSettings({ team, me, deletable }: { team: Team; me: string | undefi
  * (Delete).
  */
 function TeamName({ team, children }: { team: Team; children?: ReactNode }) {
-  const [editing, setEditing] = useState(false);
   // What it was renamed to, till the team's name is that (this is keyed to it) or renaming it failed.
   const [saved, setSaved] = useState<string | null>(null);
   const name = saved ?? team.name;
-  const done = (next: string | null) => {
-    setEditing(false);
-    if (!next) return;
+  const rename = (next: string) => {
     setSaved(next);
     void api.renameTeam(team.id, next).catch((err: unknown) => {
       setSaved(null);
       showError("Couldn’t rename the team", err);
     });
   };
-  return (
-    <Setting label="Name">
-      {editing ? (
-        <NameInput className="setting-rename" label="Team name" value={name} onDone={done} />
-      ) : (
-        <>
-          <span className="setting-value">{name}</span>
-          <button type="button" className="button ghost" onClick={() => setEditing(true)}>
-            <Pencil size={14} />
-            Edit
-          </button>
-        </>
-      )}
-      {children}
-    </Setting>
-  );
+  return <NameSetting name={name} label="Team name" onRename={rename}>{children}</NameSetting>;
 }
 
 /**

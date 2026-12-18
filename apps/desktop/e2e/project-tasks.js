@@ -126,6 +126,25 @@ const launch = async () => {
     "opened (its arrow pointing down): ten of its tasks, In progress first (a dot or none), then to do (their icon), and See more",
     { first, turned },
   );
+
+  // ---- the empty project takes one more row when expanded, its message aligned with task names
+  const empty = page.locator(".tree .group", { has: page.locator('.row-main > .label:text-is("No project")') });
+  const toggle = empty.getByRole("button", { name: "Tasks", exact: true });
+  const closed = await empty.evaluate((group) => group.getBoundingClientRect().height);
+  await toggle.click();
+  const none = await empty.locator(".project-tasks-none").evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return {
+      height: el.getBoundingClientRect().height, margin: getComputedStyle(el).margin,
+      group: el.closest(".group").getBoundingClientRect().height,
+      left: range.getBoundingClientRect().left, taskLeft: document.querySelector(".project-tasks .row .label").getBoundingClientRect().left,
+    };
+  });
+  check(none.height === 34 && none.group - closed === 34 && none.margin === "0px" && none.left === none.taskLeft,
+    "No tasks takes exactly one sidebar row, with no extra margins and the same left edge as task titles", none);
+  await toggle.click();
+
   await page.locator(".project-tasks .see-more").click();
   const second = await listed();
   check(second.length === 20 && same(second.slice(10, 12), ["todo To do 8", "backlog Backlog 1"]) && (await seeMore()) === 1, "See more: ten more, the backlog after the rest to do", second.slice(8, 20));

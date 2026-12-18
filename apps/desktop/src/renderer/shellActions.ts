@@ -136,7 +136,11 @@ function projectActions(s: Shell) {
     /** A bot renamed in its row on the board: at once, then saved. */
     renameBot: (id: string, name: string) =>
       void updateState(() => api.renameRepoReviewer(id, name), (st) => ({ ...st, repoReviewers: st.repoReviewers.map((r) => (r.id === id ? { ...r, name } : r)) })).catch(report),
-    openProjectSettings: (projectId: string) => s.setProjectSettingsFor(projectId),
+    openProjectSettings: (projectId: string) => {
+      // A sidebar shortcut to a different project returns to its board. Preserve a task already open in this one.
+      if (!s.settingsOpen && s.at?.projectId !== projectId) s.startNew(projectTarget(projectId));
+      s.setProjectSettingsFor(projectId);
+    },
     openSettings: () => whenSettingsRead(() => s.setSettingsOpen(true)),
     // Add provider (the model menu's, the input box's): Settings › Providers, its Add a provider lit (with none connected, its
     // list's search).

@@ -203,7 +203,7 @@ function modelsOf(p: CatalogProvider, kept: (modelId: string) => boolean = () =>
 }
 
 const api = (p: CatalogProvider, how: string, settings: Made["settings"], extra: Partial<Pick<Made, "npm" | "models">> = {}): Connected => ({
-  status: { id: p.id, name: p.name, how },
+  status: { id: p.id, name: providerName(p), how },
   settings,
   ...extra,
   models: extra.models ?? modelsOf(p),
@@ -378,6 +378,9 @@ const KINDS: Partial<Record<string, Kind>> = {
   "azure-cognitive-services": azureKind,
 };
 export const kindOf = (id: string) => own(KINDS, id) ?? KEYED;
+
+/** Distinguish key-only providers from coding agents and clouds with their own sign-in. */
+export const providerName = (p: CatalogProvider) => kindOf(p.id) === KEYED && !/\bAPI$/i.test(p.name) ? `${p.name} API` : p.name;
 
 const compatible = (provider: string, modelId: string): Entry => ({ option: { id: `${provider}/${modelId}`, provider, label: modelId, efforts: [] }, modelId, npm: "@ai-sdk/openai-compatible" });
 

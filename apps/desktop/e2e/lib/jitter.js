@@ -120,12 +120,13 @@ async function sweep(part, names, only = []) {
   // A screen's `here`, a function and its argument, as page.waitForFunction takes them.
   const screen = (name, enter, [here, arg], roots, extra = {}) => ({ name, enter, here: () => page.evaluate(here, arg), roots, deny: DENY, ...extra });
   const settings = async (section) => {
+    if (await page.locator(".page.project-settings").isVisible()) await page.keyboard.press("Escape");
     if ((await page.locator(".page.settings").count()) === 0) await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
-    await page.locator(".settings-nav .settings-nav-item", { hasText: new RegExp(`^${section}$`) }).click();
+    await page.locator(".page.settings .settings-nav-item", { hasText: new RegExp(`^${section}$`) }).click();
     await page.waitForFunction((s) => document.querySelector(".settings-nav-item[aria-current]")?.textContent === s, section);
     await sleep(500);
   };
-  const SECTIONS = { account: "Account", share: "Team", providers: "Providers", plugins: "Plugins", configurations: "Toggles", skills: "Skills", archived: "Closed chats", worktrees: "Archived worktrees", projects: "New projects" };
+  const SECTIONS = { account: "Account", share: "Team", providers: "Providers", plugins: "Plugins", configurations: "Toggles", skills: "Skills", archived: "Closed chats", worktrees: "Archived worktrees", "project-settings": "Project settings", projects: "New projects" };
 
   const SCREENS = [
     // The sidebar, over a board.
@@ -159,7 +160,7 @@ async function sweep(part, names, only = []) {
     // Settings, each section.
     // Settings, each section. A theme picked: the system recolors the window a frame or two after its name shows (it's main's).
     ...Object.entries(SECTIONS).map(([id, label]) =>
-      screen(`Settings › ${label}`, () => settings(label), [(id) => !!document.querySelector(`.page.settings [data-section="${id}"]`) && document.querySelector(".settings-nav-item[aria-current]")?.textContent === document.querySelector(`.page.settings [data-section="${id}"]`)?.getAttribute("aria-label"), id], [`.page.settings [data-section="${id}"]`, ".page.settings .settings-nav", ".page.settings > .bar, .page.settings .page-back"], { slow: { Theme: true }, group: "Settings", ...(id === "plugins" && { deny: PLUGINS_DENY }), ...(id === "share" && { teams: true }) }),
+      screen(`Settings › ${label}`, () => settings(label), [(id) => !document.querySelector(".page.project-settings") && !!document.querySelector(`.page.settings [data-section="${id}"]`) && document.querySelector(".settings-nav-item[aria-current]")?.textContent === document.querySelector(`.page.settings [data-section="${id}"]`)?.getAttribute("aria-label"), id], [`.page.settings [data-section="${id}"]`, ".page.settings .settings-nav", ".page.settings > .bar, .page.settings .page-back"], { slow: { Theme: true }, group: "Settings", ...(id === "plugins" && { deny: PLUGINS_DENY }), ...(id === "share" && { teams: true }) }),
     ),
     // The first run's Welcome screen (on a data folder with nothing in it): its account step, signing up and logging in, a
     // password forgotten; nothing's sent (the account's calls are stubbed), Google's sign-in isn't started.

@@ -13,7 +13,7 @@
 .button:not(.primary, .danger):hover:not(:disabled, [aria-disabled="true"]),
 .icon-button:hover,
 .option:hover,
-.pill:is(:hover, [data-state="open"]),
+.pill:is(:hover, [data-state="open"]):not(:disabled),
 .bar:is(.page-title, .sub-bar) > .crumb:hover,
 .running-fold:hover,
 .facepile:is(:hover, [data-state="open"]),
@@ -139,6 +139,7 @@
    a changed file's chevron or buttons while they are. */
 .button:disabled,
 .button[aria-disabled="true"],
+.setting[aria-disabled="true"],
 .page-back[aria-disabled="true"],
 .changed-file-toggle[data-disabled] .changed-file-chevron,
 .changed-file-header .row-button:disabled {
@@ -914,8 +915,7 @@
 /*
  * List items: every list's rows (the files' tree, Changes' files, Settings' lists, other agents' chats, the New tab's
  * choices) are these, as the sidebar's and a menu's are: 28 tall (large 32), an icon in --muted 8 before the words; pointed
- * at, --hover; the one shown, --selected. Back, at a page's top, is one too, 12 over what's under it (10, and its column's
- * 2), as are a Settings section's row and a pull request to pick.
+ * at, --hover; the one shown, --selected. Back in a settings header, its section links and a pull request to pick use these too.
  */
 .list-item,
 .page-back,
@@ -1681,10 +1681,8 @@
 }
 
 
-/* An entry's key: pressed while the menu is open, it chooses it. Or, where a setting's picked (Settings), Default by the
-   option it has at first, as a key is. */
-.menu-key,
-.menu-default {
+/* An entry's key chooses it while the menu is open. */
+.menu-key {
   margin-left: auto;
   padding-left: 20px;
   color: var(--faint);
@@ -2086,8 +2084,7 @@ body[style*="pointer-events: none"]::before {
 
 /*
  * A page (Settings): the whole window, in place of the app, nothing dimmed. At the left, where the sidebar is, as wide and
- * in its color, a column of what's in it, Back at its top where New task is; beside it, what's chosen. Both start under
- * the title bar's height, and only that moves the window.
+ * in its color, a column of sections. The title bar above the content holds Back and Close.
  */
 .page {
   position: fixed;
@@ -2125,11 +2122,11 @@ body[style*="pointer-events: none"]::before {
 .page-main > .titlebar {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  padding-right: 14px;
+  justify-content: space-between;
+  padding: 0 14px;
 }
 
-.titlebar .dialog-close {
+.titlebar :is(.page-back, .dialog-close) {
   -webkit-app-region: no-drag;
 }
 
@@ -2138,10 +2135,6 @@ body[style*="pointer-events: none"]::before {
   flex: 1;
   flex-direction: column;
   min-width: 0;
-}
-
-.page-back {
-  margin-bottom: 10px;
 }
 
 /*
@@ -2220,36 +2213,4 @@ body[style*="pointer-events: none"]::before {
 
 .menu-button[data-disabled] {
   opacity: 0.4;
-}
-
-/* On or off, changed where it is: Radix's Switch (a setting's). */
-.switch {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  width: 32px;
-  height: 18px;
-  border-radius: var(--radius-full);
-  background: var(--selected);
-}
-
-.switch[data-state="checked"] {
-  background: var(--accent);
-}
-
-.switch-thumb {
-  display: block;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
-  transform: translateX(2px);
-  transition: transform 0.15s;
-}
-
-.switch-thumb[data-state="checked"] {
-  background: var(--on-accent);
-  transform: translateX(16px);
 }

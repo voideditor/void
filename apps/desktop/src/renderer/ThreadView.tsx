@@ -27,7 +27,7 @@ import { RightClickMenus } from "./RightClickMenu";
 import { Running, useWorkLinks } from "./Running";
 import { SpecView, Working } from "./SpecView";
 import { useSteers, withSent } from "./Steers";
-import { inputOf, isRecord, isTodo, running, TodoList, ToolGroup, WorkLinks, type OnAnswer, type Part, type Reply } from "./ToolCall";
+import { inputOf, isRecord, isTodo, running, showsToolCall, TodoList, ToolGroup, WorkLinks, type OnAnswer, type Part, type Reply } from "./ToolCall";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { EditingContext, UserBubble } from "./UserBubble";
 import { Widget } from "./Widget";
@@ -206,7 +206,7 @@ function useChatAsks({ thread, messages, replying, requests, onAnswer, reply }: 
 function isThinking(reply: UIMessage | undefined): boolean {
   const last = reply?.parts.at(-1);
   if (last?.type === "data-compaction" && compactionShown(last.data) === "compacting") return false;
-  return !(last?.type === "text" && last.text) && !(last && isToolUIPart(last) && running(last));
+  return !(last?.type === "text" && last.text) && !(last && isToolUIPart(last) && running(last) && showsToolCall(last));
 }
 
 interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "onRun"> {
@@ -356,13 +356,12 @@ function partShown(part: UIMessage["parts"][number], i: number, pinned: string |
   if (!isToolUIPart(part)) {
     return part.type === "text" && part.text && <Markdown key={`text-${i}`} text={part.text} onRun={onRun} />;
   }
-  const name = getToolName(part);
   const told = toldText(part);
-  if (name === "tell_user" ? !told : part.toolCallId === pinned) return null;
   if (told) return <Markdown key={`told-${i}`} text={told} onRun={onRun} />;
+  if (!showsToolCall(part) || part.toolCallId === pinned) return null;
   const { html } = inputOf(part);
   // A visual the agent drew, once it's all there (while it's written, its call's line).
-  if (name === "show_widget" && typeof html === "string" && part.state !== "input-streaming" && part.state !== "output-error") return <Widget key={part.toolCallId} html={html} />;
+  if (getToolName(part) === "show_widget" && typeof html === "string" && part.state !== "input-streaming" && part.state !== "output-error") return <Widget key={part.toolCallId} html={html} />;
   return isTodo(part) ? <TodoList key={part.toolCallId} part={part} /> : IN_GROUP;
 }
 

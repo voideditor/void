@@ -361,8 +361,8 @@ export const setUpProject = (projectId: string, how: "clone" | "folder"): Promis
   );
 
 /** Its settings' Add folder…, for a team's project not on this computer: set up by the folder chosen; why it can't be, if it can't. */
-export const setUpFolder = (projectId: string): Promise<string | undefined> =>
-  api.setUpProject(projectId, "folder").then(({ state, error }) => {
+export const setUpFolder = (projectId: string, path?: string): Promise<string | undefined> =>
+  api.setUpProject(projectId, "folder", path).then(({ state, error }) => {
     queryClient.setQueryData(stateKey, state);
     return error;
   }, errorMessage);

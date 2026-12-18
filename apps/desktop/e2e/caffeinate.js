@@ -128,16 +128,12 @@ async function launch() {
   check((await page.evaluate(() => window.api.getCaffeinate())) === true && saved() === null, "on at first, nothing saved");
   let caffeinate = await openToggles();
   const labels = await page.locator('.settings-page [data-section="configurations"] .setting > span:first-child').allInnerTexts();
-  const listed = await (async () => {
-    await page.locator(`.page.settings button.pill[aria-label="${LABEL}"]`).click();
-    const options = await page.locator('[role="option"] .label').allInnerTexts();
-    const marked = await page.locator('[role="option"]:has(.menu-default) .label').allInnerTexts();
-    await page.keyboard.press("Escape");
-    return { options, marked };
-  })();
+  await page.locator(`.page.settings button.pill[aria-label="${LABEL}"]`).click();
+  const listed = await page.getByRole("option").allInnerTexts();
+  await page.keyboard.press("Escape");
   check(
-    (await caffeinate.shown()) === ON && JSON.stringify(listed) === JSON.stringify({ options: [ON, OFF], marked: [ON] }) && labels.indexOf(LABEL) === labels.indexOf("Interrupt review bots") + 1,
-    `Settings › Toggles › ${LABEL}: a dropdown at ${ON}, its list ${ON} (Default) and ${OFF}, its row right after Interrupt review bots`,
+    (await caffeinate.shown()) === ON && JSON.stringify(listed) === JSON.stringify([ON, OFF]) && labels.indexOf(LABEL) === labels.indexOf("Interrupt review bots") + 1,
+    `Settings › Toggles › ${LABEL}: a dropdown at ${ON}, its list ${ON} and ${OFF}, its row right after Interrupt review bots`,
     { labels, listed },
   );
   await closeSettings();

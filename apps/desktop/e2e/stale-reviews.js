@@ -4,7 +4,7 @@
 // removed, what it read kept, and each reviewer's that hadn't begun is canceled, never started (no chat), the Swarm Manager
 // told so (its reviewers' report: each canceled, a newer commit came); the newer one's reviewed instead. Its task's
 // Background tab lists every canceled run (a slashed magnifier) under Past, and opened, why. Settings › Toggles' dropdown
-// (its label's tooltip saying what it does) sets it to Don’t cancel: then every commit's asked, those under the newest too.
+// (its help icon's tooltip saying what it does) sets it to Don’t cancel: then every commit's asked, those under the newest too.
 // The mock reviews a commit whose changes say "review slowly" a minute late, so it's going when the newer one comes. A fake
 // gh says no branch has a pull request; nothing reaches GitHub. Driven through the built app, hidden, with --mock-ai.
 // Usage: node e2e/stale-reviews.js
@@ -179,7 +179,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
     runs().map((r) => [r.reviewer, r.commit.subject, r.review.state]),
   );
 
-  // ---- Settings › Toggles: its dropdown, at Cancel, its label's tooltip saying what it does; at Don’t cancel, every
+  // ---- Settings › Toggles: its dropdown, at Cancel, its help icon's tooltip saying what it does; at Don’t cancel, every
   // commit's asked, and reviewed
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".page.settings").waitFor();
@@ -195,13 +195,15 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   };
   await until(async () => (await shown()) === "Cancel", 5000);
   check((await shown()) === "Cancel", "Settings › Toggles › Interrupt review bots: a dropdown, at Cancel");
-  const labels = await page.locator('.settings-page [data-section="configurations"] .setting > span:first-child').allInnerTexts();
+  const labels = await page.locator('.settings-page [data-section="configurations"] .setting > .setting-label').allInnerTexts();
   check(labels.indexOf("Interrupt review bots") === labels.indexOf("Agent default") + 1, "its row right after Agent default", labels);
   await page.mouse.move(4, 300);
-  await row.locator("span", { hasText: "Interrupt review bots" }).first().hover();
+  const info = row.getByRole("img", { name: "About Interrupt review bots", exact: true });
+  await info.hover();
   const tip = page.getByRole("tooltip").filter({ hasText: TOOLTIP });
   await tip.waitFor({ timeout: 5000 }).catch(() => {});
-  check((await tip.count()) > 0 && (await tip.first().textContent()) === TOOLTIP, `pointed at, its label's tooltip: "${TOOLTIP}"`);
+  check((await tip.count()) === 1 && (await tip.textContent()) === TOOLTIP && (await info.getAttribute("aria-describedby")) === (await tip.getAttribute("id")),
+    `The help icon shows "${TOOLTIP}" on hover`);
   await shot("settings");
   await pick("Don’t cancel");
   // The page shows it a frame or so after it's saved; a loaded Mac, longer.

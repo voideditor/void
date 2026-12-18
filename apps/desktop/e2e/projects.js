@@ -112,17 +112,17 @@ const threads = () =>
   /** A project's row in the sidebar (the No project row too), by its name: not a task's, in a project's list opened out. */
   const projectRow = (name) => page.locator(".tree .row:not(.project-tasks .row)", { has: page.locator(`.row-main .label:text-is("${name}")`) });
   const selected = (name) => projectRow(name).evaluate((el) => el.classList.contains("selected"));
-  /** Project settings open in a modal from the project's ⋯ menu. */
-  const repoModal = page.locator(".project-settings-modal");
+  /** The project's ⋯ menu opens its settings page. */
+  const projectPage = page.locator(".page.project-settings");
   const projectSettings = async (name) => {
     await projectRow(name).hover();
     await projectRow(name).getByRole("button", { name: "More" }).click();
     await page.getByRole("menuitem", { name: /^Project settings/ }).click();
-    await repoModal.waitFor({ timeout: 5000 });
+    await projectPage.waitFor({ timeout: 5000 });
   };
-  const closeRepoModal = async () => {
+  const closeProjectPage = async () => {
     await page.keyboard.press("Escape");
-    await repoModal.waitFor({ state: "detached" });
+    await projectPage.waitFor({ state: "detached" });
   };
   const projectNames = () => page.locator(".tree .row:not(.project-tasks .row) .label").allTextContents();
   /** The Kanban shown's tasks' rows, by title, as they're listed. */
@@ -205,13 +205,12 @@ const threads = () =>
   );
   const saved = readJson("projects.json").find((p) => p.name === "Research");
 
-  // ---- double-clicking the space around the projects (over them or under them, the list in its middle) does what New project
-  // does: how it's made, then its name
+  // ---- double-click a project to rename it. Empty space has no double-click action.
   const spot = (where) =>
     page.locator(".tree").evaluate((tree, where) => {
       const box = tree.getBoundingClientRect();
       const groups = [...tree.querySelector(".tree-projects").children].map((g) => g.getBoundingClientRect());
-      const y = where === "over" ? (box.top + groups[0].top) / 2 : where === "under" ? (groups.at(-1).bottom + box.bottom) / 2 : (groups[0].bottom + groups[1].top) / 2;
+      const y = where === "under" ? (groups.at(-1).bottom + box.bottom) / 2 : (groups[0].bottom + groups[1].top) / 2;
       return { x: box.left + box.width / 2, y };
     }, where);
   // A project double-clicked: its name typed in place (Escape keeps it as it was).
@@ -237,26 +236,30 @@ const threads = () =>
   // (The projects start right under their heading, whose + is New project: there's no space over them.)
   const under = await spot("under");
   await page.mouse.dblclick(under.x, under.y);
-  await page.getByRole("menuitem", { name: "New folder" }).click({ timeout: 5000 });
-  await nameInput.waitFor({ timeout: 5000 });
-  await page.waitForFunction(() => document.activeElement?.matches(".tree .row-input"));
-  check(same(await inList(), ["demo", "Research", "No project", "My Notes", "…"]), "double-clicking the space under them opens New project's menu; New folder starts a new one there, as New project does", await inList());
-  await shot("double-click-naming");
+  check(!(await page.getByRole("menuitem").count()) && !(await nameInput.count()), "double-clicking below the projects does nothing");
+  await page.mouse.click(under.x, under.y, { button: "right" });
+  await page.getByRole("menuitem", { name: "New project" }).waitFor({ timeout: 5000 });
+  check(await page.getByRole("menuitem", { name: "New project" }).isVisible(), "right-clicking below the projects still offers New project");
   await page.keyboard.press("Escape");
-  await nameInput.waitFor({ state: "detached" });
+  await page.locator(".menu").waitFor({ state: "detached" });
 
   // ---- its settings, from ⋯; nothing pops up over a project on hover
+  await projectRow("Research").locator(".row-main").click();
+  await kanbanOf("Research");
   await projectRow("demo").hover();
   await sleep(1000);
   check((await page.locator("[data-radix-popper-content-wrapper]").count()) === 0, "hovering a project shows nothing beside it");
   await projectSettings("demo");
-  check((await repoModal.locator(".modal-title").textContent()) === "demo" && (await settings.count()) === 0, "Project settings opens its own modal from the ⋯ menu", await repoModal.locator(".modal-title").textContent());
+  check((await projectPage.locator(".project-settings-title").textContent()) === "demo" && (await settings.count()) === 0, "The ⋯ menu opens the selected project’s settings page", await projectPage.locator(".project-settings-title").textContent());
   check(
-    (await repoModal.locator(".project-folder-setting .folder-name").textContent()) === "demo-repo" &&
-      (await repoModal.locator(".project-folder-setting .folder-path").textContent()) === MAIN,
+    (await projectPage.locator(".project-folder-setting .folder-name").textContent()) === "demo-repo" &&
+      (await projectPage.locator(".project-folder-setting .folder-path").textContent()) === MAIN,
     "its folder, by name and path",
   );
-  await closeRepoModal();
+  await projectPage.locator(".page-back").click();
+  await projectPage.waitFor({ state: "detached" });
+  await kanbanOf("demo");
+  check(await selected("demo"), "Back from demo’s settings opens its board, even when Research was open before");
   await projectRow("Research").hover();
   const buttons = await projectRow("Research").evaluate((row) => ({
     labels: [...row.querySelectorAll(".row-buttons button")].map((e) => e.getAttribute("aria-label")),
@@ -265,22 +268,42 @@ const threads = () =>
   }));
   check(same(buttons.labels, ["More"]) && buttons.atRight <= 4, "its buttons: just ⋯ (its settings in it), at its right (the row, clicked, opens its Kanban)", buttons);
   await projectSettings("Research");
-  check((await repoModal.locator(".modal-title").textContent()) === "Research", "Project settings shows the project name", await repoModal.locator(".modal-title").textContent());
-  check(
-    (await repoModal.locator("input").inputValue()) === "Research" && (await repoModal.getByRole("button", { name: "Add folder…" }).isVisible()),
-    "showing its name, and its folder, none, to add",
-  );
+  check((await projectPage.locator(".project-settings-title").textContent()) === "Research", "Project settings shows the project name", await projectPage.locator(".project-settings-title").textContent());
+  const edit = projectPage.getByRole("button", { name: "Edit", exact: true });
+  const name = projectPage.getByRole("textbox", { name: "Project name" });
+  const research = projectPage.locator(".setting-value", { hasText: "Research" });
+  const add = projectPage.getByRole("button", { name: "Add folder…" });
+  const remove = projectPage.getByRole("button", { name: "Remove folder" });
+  check((await research.isVisible()) && (await edit.isVisible()) && !(await name.count()), "the project name is read-only until Edit");
+  check((await add.boundingBox()).height > (await edit.boundingBox()).height, "Add folder is a larger drop target");
   await shot("project-settings");
-  await closeRepoModal();
-  // The app's Settings page lists only app sections.
+  await edit.click();
+  check((await name.inputValue()) === "Research", "Edit starts with the current project name");
+  await name.fill("Discard this");
+  await name.press("Escape");
+  await edit.waitFor({ timeout: 3000 });
+  check((await research.isVisible()) && !(await name.count()), "Escape cancels renaming and leaves Project settings open");
+  await closeProjectPage();
+  // The app's Settings page links to every project, including No project and those without a folder.
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await settings.waitFor();
   const nav = await page.locator(".settings-nav-item").evaluateAll((items) => items.map((el) => `${el.textContent}${el.querySelector("svg") ? " +icon" : ""}`));
   check(
-    same(nav, ["Account", "Team", "Providers", "Plugins", "Toggles", "Skills", "Closed chats", "Archived worktrees", "New projects"]),
-    "The app's Settings sidebar shows only app sections and no icons",
+    same(nav, ["Account", "Team", "Providers", "Plugins", "Toggles", "Skills", "Closed chats", "Archived worktrees", "Project settings", "New projects"]),
+    "The app's Settings sidebar lists Project settings before New projects, with no icons",
     nav,
   );
+  await settings.locator(".settings-nav-item", { hasText: /^Project settings$/ }).click();
+  const links = active.locator("button[data-project-id]");
+  const projects = await links.evaluateAll((buttons) => buttons.map((b) => [b.dataset.projectId, b.getAttribute("aria-label"), b.innerText.trim()]));
+  const expected = await page.evaluate(() => window.api.getState().then((s) => s.projects.map((p) => [p.id, p.name, p.name])));
+  check((await activeSection()) === "Project settings" && same(projects, expected), "Settings links to every project by name in sidebar order", { projects, expected });
+  await active.getByRole("button", { name: "No project", exact: true }).click();
+  await projectPage.waitFor();
+  check((await projectPage.locator(".project-settings-title").textContent()) === "No project", "No project has its own settings page");
+  await projectPage.locator(".dialog-close").click();
+  await projectPage.waitFor({ state: "detached" });
+  check((await settings.isVisible()) && (await activeSection()) === "Project settings", "Close returns to the project links in Settings");
   await closeSettings();
 
   // ---- no project to pick: a Kanban's box starts a task in its project; a worktree picked in it, the Kanban stays, the box set
@@ -371,16 +394,16 @@ const threads = () =>
 
   // ---- giving it a folder later: its chats from before stay, its Kanban's tasks
   await projectSettings("Research");
-  await pickFolder(path.join(OTHER, "README.md").replace("/README.md", ""));
-  await repoModal.getByRole("button", { name: "Add folder…" }).click();
-  await repoModal.locator(".project-folder-setting").waitFor();
-  const name = repoModal.locator("input");
-  await name.fill("Launch");
+  await pickFolder(OTHER);
+  await add.click();
+  await remove.waitFor();
+  await edit.click();
+  await name.fill("  Launch  ");
   await name.press("Enter");
   await projectRow("Launch").waitFor();
   check(same(await projectNames(), ["demo", "Launch", "No project", "My Notes"]), "renaming it in its settings renames it in the sidebar", await projectNames());
   check(readJson("projects.json").find((p) => p.id === saved.id)?.path === OTHER, "and its folder is saved");
-  await closeRepoModal();
+  await closeProjectPage();
   check((await titled("plan the launch").then(() => true, () => false)) && (await shown()).back === "Launch", "its chat from before is still open, in it", await shown());
   await projectRow("Launch").locator(".row-main").click();
   await kanbanOf("Launch");
@@ -393,9 +416,23 @@ const threads = () =>
   check(await titled("plan the launch").then(() => true, () => false), "clicking its row shows it again");
   await projectRow("Launch").hover();
   await projectSettings("Launch");
+  const launch = () => readJson("projects.json").find((p) => p.id === saved.id);
+  const push = projectPage.locator('button.pill[aria-label="Push"]');
+  const commits = projectPage.locator('button.pill[aria-label="Commits"]');
+  await push.click();
+  await page.getByRole("option", { name: "Without asking", exact: true }).click();
+  await remove.click();
+  await add.waitFor();
+  check((await push.textContent()) === "Without asking" && launch().gitPermissions?.push === "allow", "unlinking keeps the project's GitHub instructions visible and saved");
+  const mergeInto = projectPage.locator(".setting", { has: page.locator('.setting-label:text-is("Merge into")') });
+  check((await mergeInto.textContent()).includes("Repository default") && !(await mergeInto.locator("button").count()), "without a checkout the merge target stays visible without a branch picker");
+  await commits.click();
+  await page.getByRole("option", { name: "Don’t commit", exact: true }).click();
+  await projectPage.locator('button.pill[aria-label="Push"]:disabled').waitFor({ timeout: 3000 });
+  check((await push.textContent()) === "Without asking" && (await mergeInto.isVisible()) && (await mergeInto.textContent()).includes("Repository default"),
+    "turning commits off with no folder keeps the disabled Push choice and the merge target visible");
   await pickFolder(MAIN);
-  await repoModal.getByRole("button", { name: "Remove folder" }).click();
-  await repoModal.getByRole("button", { name: "Add folder…" }).click();
+  await add.click();
   // Said in a popup (docs/design.md, Error popup): what failed, and why.
   const taken = page.locator('.error-popup[data-state="open"]', { has: page.locator(".error-popup-title", { hasText: "Couldn’t use that folder" }) });
   await taken.waitFor({ timeout: 5000 }).catch(() => {});
@@ -404,8 +441,36 @@ const threads = () =>
   // Its × closes it (Escape would too, before the settings under it).
   await taken.locator(".error-popup-close").click();
   await page.locator(".error-popup").waitFor({ state: "detached", timeout: 3000 });
-  await closeRepoModal();
-  check(!("path" in readJson("projects.json").find((p) => p.id === saved.id)), "× took its folder away");
+  check(!("path" in launch()) && launch().gitPermissions?.commits === false, "changes to GitHub instructions are saved without a folder");
+
+  // Real paths through Electron's file bridge, with the picker still set to the wrong folder.
+  const cdp = await page.context().newCDPSession(page);
+  const drop = async (...files) => {
+    const { x, y, width, height } = await add.boundingBox();
+    const data = { items: [], files, dragOperationsMask: 1 };
+    for (const type of ["dragEnter", "dragOver", "drop"]) await cdp.send("Input.dispatchDragEvent", { type, x: x + width / 2, y: y + height / 2, data });
+  };
+  await drop(path.join(OTHER, "README.md"));
+  const invalid = await taken.locator(".error-popup-message").textContent({ timeout: 5000 });
+  check(invalid === "Choose an existing folder." && (await add.isVisible()) && !launch().path, "dropping a file reports an error and leaves the folder empty", invalid);
+  check(!(await page.locator(".composer .file-card").count()), "a drop in settings doesn't attach a file to the chat behind it");
+  await taken.locator(".error-popup-close").click();
+  await page.locator(".error-popup").waitFor({ state: "detached", timeout: 3000 });
+  await drop(MAIN, OTHER);
+  const many = await taken.locator(".error-popup-message").textContent({ timeout: 5000 });
+  check(many === "Drop one folder at a time." && !launch().path, "multiple folders leave the project unchanged", many);
+  await taken.locator(".error-popup-close").click();
+  await page.locator(".error-popup").waitFor({ state: "detached", timeout: 3000 });
+  await drop(OTHER);
+  await remove.waitFor({ timeout: 5000 });
+  await cdp.detach();
+  const branch = mergeInto.getByRole("button", { name: "Merge into" });
+  check(launch().path === OTHER && (await commits.textContent()) === "Don’t commit" && (await branch.isVisible()) && (await branch.isDisabled()),
+    "dropping a folder keeps commits off and Merge into visible but disabled");
+  await remove.click();
+  await add.waitFor();
+  await closeProjectPage();
+  check(!("path" in launch()), "× took its folder away");
 
   // ---- removing a project without a folder asks first too
   await projectRow("Launch").click({ button: "right" });
@@ -538,6 +603,10 @@ const threads = () =>
   const back = { page: await page.locator(".kanban .new-chat").count(), typed: await page.locator(".new-chat .composer textarea").inputValue().catch(() => null) };
   check(gone === `${EMPTY} isn’t there any more.` && back.page === 1, "a new task in a project whose folder is gone says so, in a popup, back on its Kanban", { gone, back });
   if (gone !== null) await said.locator(".error-popup-close").click();
+  await projectSettings("sketches");
+  await add.waitFor({ timeout: 5000 });
+  check((await add.isVisible()) && (await commits.isVisible()), "a project whose folder disappeared from disk accepts a replacement and keeps its instructions");
+  await closeProjectPage();
   // What it said is in the console too, as what goes wrong is: that, and nothing else.
   logs.splice(logged, logs.length - logged, ...logs.slice(logged).filter((l) => !l.includes(`${EMPTY} isn’t there any more.`)));
 

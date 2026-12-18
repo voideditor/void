@@ -374,14 +374,16 @@ const saved = (t) => JSON.parse(threadFile(t));
   await projectRow.hover();
   await projectRow.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: /^Project settings/ }).click();
-  await page.locator('[data-setting="Env variables"] .setting-list').waitFor();
-  check((await page.locator('[data-setting="Env variables"] .setting-list li').allInnerTexts()).map((t) => t.trim()).join() === "DEMO_TOKEN", "the project's settings list it by name");
+  const projectSettings = page.locator(".page.project-settings");
+  const variables = projectSettings.locator('[data-setting="Env variables"] .setting-list');
+  await variables.waitFor();
+  check((await variables.locator("li").allInnerTexts()).map((t) => t.trim()).join() === "DEMO_TOKEN", "the project's settings list it by name");
   await shot("light-env-settings");
-  await page.click('button[aria-label="Remove DEMO_TOKEN"]');
-  await until(async () => (await page.locator('[data-setting="Env variables"] .setting-list').count()) === 0);
+  await variables.getByRole("button", { name: "Remove DEMO_TOKEN" }).click();
+  await variables.waitFor({ state: "detached" });
   check(!JSON.parse(fs.readFileSync(path.join(DATA, "env-vars.json"), "utf8"))["p-demo"]?.DEMO_TOKEN, "and Remove takes it away");
   await page.keyboard.press("Escape");
-  await until(async () => (await page.locator(".project-settings-modal").count()) === 0);
+  await projectSettings.waitFor({ state: "detached" });
 
   // ---- ask_user_text: the reply ends, and a notification says what the chat waits for
   await clearNotes();

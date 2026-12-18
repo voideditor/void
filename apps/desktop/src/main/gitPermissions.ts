@@ -1,15 +1,12 @@
-import type { GitAsk, GitPermissions } from "../shared/types";
+import { DEFAULT_GIT_PERMISSIONS } from "../shared/shipping";
+import { NO_PROJECT, type GitAsk, type GitPermissions, type Project } from "../shared/types";
+import { cloudState } from "./cloud";
+import { projectRepo } from "./cloudSync";
 import { store } from "./data";
-import { hasPullRequests } from "./github";
-import { emit } from "./ipc";
 import type { StoredProject } from "./store";
+import { teamProjects } from "./teamProjects";
 
-/**
- * What a project's tasks' Swarm Managers may do with their work (docs/design.md, A project's settings: AI GitHub
- * instructions), kept on the project (`gitPermissions`): each one the user's picked, the rest as at first. At first they
- * commit, and ask before each step that leaves this Mac (a push, a pull request opened, one merged); they make pull requests
- * if the user's GitHub has one of theirs (where that can't be told, they don't).
- */
+type Instructions = Pick<Project, "gitScope" | "gitPermissions" | "mergeInto">;
 
 const isAsk = (value: unknown): value is GitAsk => value === "allow" || value === "ask";
 const isOn = (value: unknown): value is boolean => typeof value === "boolean";
@@ -25,38 +22,35 @@ export function gitChange(change: Partial<GitPermissions>): Partial<GitPermissio
   return Object.fromEntries(entries);
 }
 
-/**
- * Whether their GitHub has a pull request of theirs: asked once a run of the app. Answered yes, the page's told, as a
- * project's instructions that weren't picked read from it.
- */
-let made: Promise<boolean> | null = null;
-let answered: boolean | null = null;
-const madePullRequests = (): Promise<boolean> =>
-  (made ??= hasPullRequests().then(
-    (found) => {
-      answered = found === true;
-      if (answered) emit("state:changed");
-      return answered;
-    },
-    () => (answered = false),
-  ));
-
-const permissions = (saved: Partial<GitPermissions>, prs: boolean): GitPermissions => ({
-  commits: isOn(saved.commits) ? saved.commits : true,
-  push: isAsk(saved.push) ? saved.push : "ask",
-  prs: isOn(saved.prs) ? saved.prs : prs,
-  create: isAsk(saved.create) ? saved.create : "ask",
-  merge: isAsk(saved.merge) ? saved.merge : "ask",
+export const resolveGitPermissions = (saved: Partial<GitPermissions>): GitPermissions => ({
+  commits: isOn(saved.commits) ? saved.commits : DEFAULT_GIT_PERMISSIONS.commits,
+  push: isAsk(saved.push) ? saved.push : DEFAULT_GIT_PERMISSIONS.push,
+  prs: isOn(saved.prs) ? saved.prs : DEFAULT_GIT_PERMISSIONS.prs,
+  create: isAsk(saved.create) ? saved.create : DEFAULT_GIT_PERMISSIONS.create,
+  merge: isAsk(saved.merge) ? saved.merge : DEFAULT_GIT_PERMISSIONS.merge,
 });
 
-/** A project's, as they are now, never waiting on GitHub (the page's state, a worktree's status): till it's answered, no pull requests. */
-export function gitPermissionsOf(project: StoredProject | undefined): GitPermissions {
-  void madePullRequests();
-  return permissions(project?.gitPermissions ?? {}, answered === true);
+/** GitHub permissions follow the task's team. The merge target always belongs to the local project. */
+export async function gitInstructions(project: StoredProject | undefined, teamId?: string): Promise<Instructions> {
+  const { me, currentTeam } = cloudState();
+  const team = teamId ?? currentTeam;
+  const local = project?.mergeInto ? { mergeInto: project.mergeInto } : {};
+  if (project && project.id !== NO_PROJECT && team && me) {
+    const repo = await projectRepo(project);
+    const row = teamProjects().find((r) => r.org_id === team && !r.removed_at && (repo ? r.repo === repo : r.id === project.id));
+    if (row) {
+      return {
+        ...local,
+        gitScope: { projectId: row.id, teamId: team, userId: me.id },
+        gitPermissions: resolveGitPermissions(row.git?.defaults ?? {}),
+      };
+    }
+  }
+  return { ...local, gitPermissions: resolveGitPermissions(project?.gitPermissions ?? {}) };
 }
 
-/** A project's, its pull requests' default waited for (a Swarm Manager's tools act on them). */
-export async function gitPermissions(projectId: string): Promise<GitPermissions> {
-  const saved = (await store.projects()).find((p) => p.id === projectId)?.gitPermissions ?? {};
-  return permissions(saved, isOn(saved.prs) || (await madePullRequests()));
+/** A Swarm Manager follows the same instructions as the project's settings. */
+export async function gitPermissions(projectId: string, teamId?: string): Promise<GitPermissions> {
+  const project = (await store.projects()).find((p) => p.id === projectId && !p.removedAt);
+  return (await gitInstructions(project, teamId)).gitPermissions;
 }

@@ -121,11 +121,11 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
    * agent (Mid, Unknown) by that row, then its tab over the chat.
    */
   const open = async (title) => {
-    const tab = { Long: "Swarm Manager", Mid: "Agent 1", Unknown: "Agent 2", "Slow (slow compaction)": "Agent 3", Ahead: "Agent 4", "Ahead slow (slow compaction)": "Agent 5", "Ahead stopped (slow compaction)": "Agent 6", Chatty: "Agent 7", "Chatty past": "Agent 8" }[title];
+    const tab = { Long: "Main agent", Mid: "Agent 1", Unknown: "Agent 2", "Slow (slow compaction)": "Agent 3", Ahead: "Agent 4", "Ahead slow (slow compaction)": "Agent 5", "Ahead stopped (slow compaction)": "Agent 6", Chatty: "Agent 7", "Chatty past": "Agent 8" }[title];
     await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
     await page.locator('.kanban .task-row[data-title="Long"]').click();
     await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Long");
-    if (tab !== "Swarm Manager") await page.locator(".main-header .main-tab", { hasText: tab }).click();
+    if (tab !== "Main agent") await page.locator(".main-header .main-tab", { hasText: tab }).click();
     await page.locator(".main-header .main-tab-item.selected", { hasText: tab }).waitFor();
     await page.locator(".thread-composer textarea").waitFor();
   };

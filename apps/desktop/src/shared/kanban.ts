@@ -23,7 +23,7 @@ function specWaits(thread: Thread, replying: boolean): boolean {
 
 /**
  * A task's status, from all its chats (its first one, its own, first): Unassigned until it's started; then Needs you while any
- * waits on the user, Working while any replies or has subagents at work, else Done once it's marked so (its Swarm Manager's
+ * waits on the user, Working while any replies or has subagents at work, else Done once it's marked so (its Main agent's
  * set_task_status, or the user's Status menu; never by its pull request, merged or not), In PR while its pull request's open,
  * and Ready.
  */
@@ -34,7 +34,7 @@ export function taskStatus(
   if (chats[0]?.unassigned) return "unassigned";
   if (chats.some((t) => requests.some((r) => r.threadId === t.id) || (!t.archivedAt && awaiting(t)) || specWaits(t, replying.has(t.id)))) return "needs_you";
   if (chats.some((t) => replying.has(t.id) || (subagents[t.id] ?? 0) > 0)) return "working";
-  // Marked on its own chat (its Swarm Manager's: its first with no role), as its row is.
+  // Marked on its own chat (its Main agent's: its first with no role), as its row is.
   if ((chats.find((t) => !t.role) ?? chats[0])?.doneAt !== undefined) return "done";
   return merge === "pr-open" ? "in_pr" : "ready";
 }

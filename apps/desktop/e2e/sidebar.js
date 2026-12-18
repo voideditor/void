@@ -256,10 +256,10 @@ const savedThreads = () => savedChats(DATA);
       [keyCode, modifiers],
     );
   /**
-   * The chat shown is the task's on its tab `label` (its own chat's, Swarm Manager; an agent's, Agent 1…), not a new chat: the
+   * The chat shown is the task's on its tab `label` (its own chat's, Main agent; an agent's, Agent 1…), not a new chat: the
    * page is the task's, and that tab is the one selected over its chat.
    */
-  const shows = (task, label = "Swarm Manager") =>
+  const shows = (task, label = "Main agent") =>
     page
       .waitForFunction(
         ([task, label]) =>
@@ -270,7 +270,7 @@ const savedThreads = () => savedChats(DATA);
         { timeout: 5000 },
       )
       .then(() => true, () => false);
-  /** The shown task's chats' tabs over its chat, in order, the shown one starred: its own chat's (Swarm Manager), then its agents'. */
+  /** The shown task's chats' tabs over its chat, in order, the shown one starred: its own chat's (Main agent), then its agents'. */
   const chatTabs = () =>
     page.evaluate(() =>
       [...document.querySelectorAll(".main-header .main-tab-item")]
@@ -284,11 +284,11 @@ const savedThreads = () => savedChats(DATA);
   };
   /** Picks the shown task's tab `label`, over its chat. */
   const pickTab = (label) => page.locator(".main-header .main-tab", { hasText: exact(label) }).click();
-  /** Shows shop's task's tab `label`: its row on the Kanban clicked (its own chat, Swarm Manager), then, for an agent's, that tab picked. */
-  const showTab = async (task, label = "Swarm Manager") => {
+  /** Shows shop's task's tab `label`: its row on the Kanban clicked (its own chat, Main agent), then, for an agent's, that tab picked. */
+  const showTab = async (task, label = "Main agent") => {
     await openTask(task);
     await shows(task);
-    if (label !== "Swarm Manager") await pickTab(label);
+    if (label !== "Main agent") await pickTab(label);
     await shows(task, label);
   };
   /** On the project's Kanban, the worktree picked in its box's Worktree picker: the box then starts a chat there. */
@@ -338,7 +338,7 @@ const savedThreads = () => savedChats(DATA);
   await loginRow.waitFor({ timeout: 15000 });
   await longRow.waitFor({ timeout: 15000 });
   const docsTask = await longRow.evaluate((el) => ({ group: el.closest(".kanban-group").dataset.group, status: el.dataset.status ?? null }));
-  check(same(docsTask, { group: "in_progress", status: "ready" }), "merged into main, the docs' task stays In progress, Ready (Done is marked, by its Swarm Manager or you: never by a merge)", docsTask);
+  check(same(docsTask, { group: "in_progress", status: "ready" }), "merged into main, the docs' task stays In progress, Ready (Done is marked, by its Main agent or you: never by a merge)", docsTask);
   const headings = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban .kanban-group > .kanban-heading")].map((h) => ({
       name: h.querySelector(".label")?.textContent,
@@ -349,8 +349,8 @@ const savedThreads = () => savedChats(DATA);
     })),
   );
   check(
-    headings.some((h) => h.name === "In progress") && !headings.some((h) => h.name === "Done") && headings.every((h) => h.caret && !h.icon && h.count === h.rows) && (await page.locator(".kanban-bots").count()) === 0,
-    "the board's groups' headings: each its caret at its left, then its name and count, no icon (its rows have theirs); no PR Reviewers",
+    headings.some((h) => h.name === "In progress") && !headings.some((h) => h.name === "Done") && headings.every((h) => h.caret && h.icon && h.count === h.rows) && (await page.locator(".kanban-bots").count()) === 0,
+    "the board's groups' headings: each its caret at its left, then its icon, name and count; no PR Reviewers",
     headings,
   );
   check((await page.locator(".sidebar .tree :is(.line-counts, .pr-step)").count()) === 0, "the sidebar's project rows show no line counts or next steps (a board's rows do: board-steps.js)");
@@ -657,7 +657,7 @@ const savedThreads = () => savedChats(DATA);
   const planRows = (await kanbanTasks()).filter((t) => ["Plan the shop", "Pick a theme", "Set up payments"].includes(t));
   await taskRow("Plan the shop").click();
   check(
-    same(planRows, ["Plan the shop"]) && (await shows("Plan the shop")) && (await tabsAre(["Swarm Manager *", "Agent 1", "Agent 2"])),
+    same(planRows, ["Plan the shop"]) && (await shows("Plan the shop")) && (await tabsAre(["Main agent *", "Agent 1", "Agent 2"])),
     "a task's row opens its first chat, its other chats with no rows of their own: they're its page's tabs",
     { planRows, tabs: await chatTabs() },
   );
@@ -666,8 +666,8 @@ const savedThreads = () => savedChats(DATA);
 
   // ---- Claude's shortcuts for chats: ⇧⌘] / ⇧⌘[ and ⌃Tab go through the task's tabs, around; ⌘N is New task:
   // the shown project's board, its box focused (where the box's Worktree picker starts one in a worktree)
-  // Plan the shop's chats, as its tabs: its own (Swarm Manager), then its agents', oldest first (Pick a theme, Set up payments).
-  const chatOrder = ["Swarm Manager", "Agent 1", "Agent 2"];
+  // Plan the shop's chats, as its tabs: its own (Main agent), then its agents', oldest first (Pick a theme, Set up payments).
+  const chatOrder = ["Main agent", "Agent 1", "Agent 2"];
   await showTab("Plan the shop");
   await shortcut("]", "meta", "shift");
   const second = await shows("Plan the shop", chatOrder[1]);
@@ -764,7 +764,7 @@ const savedThreads = () => savedChats(DATA);
   const backToSecond = await sideOf();
   check(
     JSON.stringify(otherChat) === '{"panes":[],"pressed":"false"}' && JSON.stringify(backToFirst) === '{"panes":["terminal"],"pressed":"true"}' && JSON.stringify(backToSecond) === '{"panes":["ci"],"pressed":"true"}',
-    "each of the task's tabs has its own: its agent's hidden, with no tabs, though its Swarm Manager's is open; switching between them shows each one's as it was left there",
+    "each of the task's tabs has its own: its agent's hidden, with no tabs, though its Main agent's is open; switching between them shows each one's as it was left there",
     { otherChat, backToFirst, backToSecond },
   );
   check(JSON.stringify(otherTask) === '{"panes":["changes"],"pressed":"true"}', "another task's column is its own: not this one's terminal, but its own changes (its branch has some: they open beside it)", otherTask);
@@ -848,8 +848,8 @@ const savedThreads = () => savedChats(DATA);
     .then(() => true, () => false);
   await page.waitForTimeout(300);
   check(
-    closeAsked === "Close Swarm Manager?" && wentBack && JSON.parse(fs.readFileSync(threadFile("Outline a talk"), "utf8")).archivedAt === undefined && (await kanbanTasks()).includes("Outline a talk"),
-    "⌘W on a chat's page is its tab's ×: it asks first (Close Swarm Manager?); let be, nothing's closed: Back, its row's still there",
+    closeAsked === "Close Main agent?" && wentBack && JSON.parse(fs.readFileSync(threadFile("Outline a talk"), "utf8")).archivedAt === undefined && (await kanbanTasks()).includes("Outline a talk"),
+    "⌘W on a chat's page is its tab's ×: it asks first (Close Main agent?); let be, nothing's closed: Back, its row's still there",
     { closeAsked, wentBack, tasks: await kanbanTasks() },
   );
   await shortcut("W", "meta");
@@ -898,10 +898,10 @@ const savedThreads = () => savedChats(DATA);
   // The agent's chat, closed, reopened from Settings › Closed chats: its tab again, in its place (the older, Agent 1).
   await showTab("Plan the shop");
   await closeChat("Pick a theme");
-  check(await tabsAre(["Swarm Manager *", "Agent 1"]), "closed, an agent's chat is no tab of its task's: its other agent's is Agent 1 now", await chatTabs());
+  check(await tabsAre(["Main agent *", "Agent 1"]), "closed, an agent's chat is no tab of its task's: its other agent's is Agent 1 now", await chatTabs());
   await reopenFromSettings("Pick a theme");
   await showTab("Plan the shop");
-  check(await tabsAre(["Swarm Manager *", "Agent 1", "Agent 2"]), "reopened, it has its tab again, in its place", await chatTabs());
+  check(await tabsAre(["Main agent *", "Agent 1", "Agent 2"]), "reopened, it has its tab again, in its place", await chatTabs());
   await page.hover('.panel-toggles button[aria-label="Side panel"]');
   const keysTip = page.getByRole("tooltip").filter({ hasText: "Side panel" });
   await keysTip.waitFor({ timeout: 5000 });
@@ -929,7 +929,7 @@ const savedThreads = () => savedChats(DATA);
   await page.locator(".side").waitFor({ state: "detached" });
 
   // ---- a task's row clicked: its page, nothing over its input box (its branch has work of its own and no pull request: what
-  // ships it is its Swarm Manager's); its branch's changes beside it (a branch with changes opens with them)
+  // ships it is its Main agent's); its branch's changes beside it (a branch with changes opens with them)
   const loginBefore = JSON.stringify(savedThreads().filter((t) => t.worktreeLabel === "login-feature").map((t) => t.messages.length));
   await openKanban("shop");
   await loginRow.click();
@@ -1056,12 +1056,12 @@ const savedThreads = () => savedChats(DATA);
   check(chatAsk.title === "Delete Agent 1?" && chatAsk.detail === "Deletes its chat. Can’t be undone.", "deleting an agent's tab asks first, in the app, by its tab's name", chatAsk);
   await page.keyboard.press("Escape");
   await alert.waitFor({ state: "detached" });
-  check(fs.existsSync(threadFile("Fix login bug")) && JSON.stringify(await chatTabs()) === JSON.stringify(["Swarm Manager", "Agent 1 *"]), "Escape keeps it", await chatTabs());
+  check(fs.existsSync(threadFile("Fix login bug")) && JSON.stringify(await chatTabs()) === JSON.stringify(["Main agent", "Agent 1 *"]), "Escape keeps it", await chatTabs());
   await closeAgent.click();
   await alert.getByRole("button", { name: "Delete" }).click();
   await closeAgent.waitFor({ state: "detached", timeout: 5000 });
   check(!fs.existsSync(threadFile("Fix login bug")), "Delete deletes it");
-  check((await shows("Add login")) && (await tabsAre(["Swarm Manager *"])), "and shows the worktree's other chat, its task's own", await chatTabs());
+  check((await shows("Add login")) && (await tabsAre(["Main agent *"])), "and shows the worktree's other chat, its task's own", await chatTabs());
 
   await blogRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();

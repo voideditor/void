@@ -76,10 +76,25 @@
   white-space: nowrap;
 }
 
+/* Its title, a link to it on GitHub: pointed at, underlined, the hand over it, its words' color as it was (as a link's). */
+.pr-title-link {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pr-title-link:hover {
+  text-decoration: underline;
+}
+
+/* View on GitHub, right after its title's last word, on its line's middle. */
 .pr-github {
+  display: inline-grid;
+  place-items: center;
   width: var(--control-sm);
   height: var(--control-sm);
-  margin-left: auto;
+  margin-left: 4px;
+  vertical-align: -5px;
 }
 
 .pr-tab-content {

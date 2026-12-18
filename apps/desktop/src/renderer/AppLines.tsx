@@ -19,7 +19,7 @@ function iconOf(line: string): LucideIcon {
 const shownName = (name: string) => (name === "Reviewers" ? "Review bots" : name);
 
 /**
- * An agent's report (main/agent/reports.ts: a branch's agent's to its Swarm Manager, a background agent's or command's to its
+ * An agent's report (main/agent/reports.ts: a branch's agent's to its Main agent, a background agent's or command's to its
  * chat), the app's, not the user's: a line, its icon (an agent's, Sparkles; a command's, its terminal; its reviewers' verdicts,
  * their magnifier: reviewAsks.ts), a branch's agent named as its tab is (Agent 1…) and how its turn ended, which opens to the rest.
  */

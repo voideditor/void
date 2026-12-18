@@ -10,7 +10,7 @@ import * as repoReviewers from "./repoReviewers";
 import * as reviewRuns from "./reviewRuns";
 
 /**
- * The Swarm Manager's run_reviewers asks. Keep the exact PR reviewer IDs and commits queued for each request so a
+ * The Main agent's run_reviewers asks. Keep the exact PR reviewer IDs and commits queued for each request so a
  * rename, a new commit, or another request in the meantime can't substitute a different verdict. A waiting caller
  * gets the results directly. Otherwise the manager gets one report when all the requested runs finish.
  */
@@ -65,7 +65,7 @@ async function standing(ask: Ask): Promise<{ over: boolean; verdicts: Verdict[] 
 const SAID: Record<Review["state"], string> = { passed: "passed", failed: "failed", none: "gave no verdict", canceled: "was canceled: a newer commit came", running: "is still reviewing" };
 const quoted = (text: string) => text.trim().replace(/^/gm, "> ");
 
-/** The verdicts as the Swarm Manager's told them: each one's, then what each that failed found. */
+/** The verdicts as the Main agent's told them: each one's, then what each that failed found. */
 function said(verdicts: Verdict[]) {
   return verdicts.map(({ name, review, commit }) => ({ name, ...(commit && { commit }), verdict: SAID[review.state], ...("summary" in review && { summary: review.summary }), ...(review.state === "failed" && review.critique && { found: review.critique }) }));
 }

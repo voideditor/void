@@ -102,7 +102,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     void agentTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
   });
   startPrReviews();
-  // A project reviewer's verdict: the reviews a Swarm Manager asked may all be in.
+  // A project reviewer's verdict: the reviews a Main agent asked may all be in.
   onVerdict(() => void lookAtReviewAsks());
   watchAsks();
   void sendLeftOver().catch((err: unknown) => console.error("Couldn't send what waited to be steered in:", err));

@@ -1,7 +1,7 @@
 // Interrupt review bots at Cancel (docs/design.md, Review bots; main/prReviews.ts), as the app starts: only a branch's newest
-// commit is asked (its Swarm Manager's run_reviewers), and reviewed; those under it, never asked, have no run. Once its branch
+// commit is asked (its Main agent's run_reviewers), and reviewed; those under it, never asked, have no run. Once its branch
 // gets a newer commit (one on top of its own, or its own amended), a review of it going is stopped and canceled, its worktree
-// removed, what it read kept, and each reviewer's that hadn't begun is canceled, never started (no chat), the Swarm Manager
+// removed, what it read kept, and each reviewer's that hadn't begun is canceled, never started (no chat), the Main agent
 // told so (its reviewers' report: each canceled, a newer commit came); the newer one's reviewed instead. Its task's
 // Background tab lists every canceled run (a slashed magnifier) under Past, and opened, why. Settings › Toggles' dropdown
 // (its label's tooltip saying what it does) sets it to Don’t cancel: then every commit's asked, those under the newest too.
@@ -123,11 +123,11 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
     const now = await looks();
     await until(async () => (await looks()) >= now + 2, 20000);
   };
-  /** The task's own chat, its Swarm Manager's: its ID, once it's there. */
+  /** The task's own chat, its Main agent's: its ID, once it's there. */
   const managerOf = () => until(async () => (await state()).threads.find((t) => t.worktreePath === TASK && !t.role && !t.reviewRun)?.id, 10000);
   /** Its reports of its reviewers' verdicts so far: a run_reviewers ask's, once they're all in (or canceled). */
   const reportsOf = (id) => (thread(id)?.messages ?? []).filter((m) => m.role === "user" && m.text.startsWith("[agent report] Review bots finished")).map((m) => m.text);
-  // Its project's reviewers review nothing unasked: a task's Swarm Manager asks them (run_reviewers), here the mock's own call.
+  // Its project's reviewers review nothing unasked: a task's Main agent asks them (run_reviewers), here the mock's own call.
   let asked = 0;
   const askReviews = async () => {
     const id = await managerOf();
@@ -250,11 +250,11 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   }, 20000);
   const took = Date.now() - madeAt;
   check(!!canceled && took < 15000, "a newer commit on its branch: the reviews going of the one under it stop, canceled (not left the minute the review takes)", { took, runs: runsOf(draft).map((r) => [r.reviewer, r.review]) });
-  // Its Swarm Manager told, once they're all in (the third's never begun): each canceled, a newer commit came.
+  // Its Main agent told, once they're all in (the third's never begun): each canceled, a newer commit came.
   const draftReport = reportsOf(await managerOf())[2];
   check(
     draftReport === ["[agent report] Review bots finished", "", ...["Code quality", "UI quality", "Flash"].map((name) => `- ${name} was canceled: a newer commit came`)].join("\n"),
-    "and its Swarm Manager's told, together: each of its reviewers canceled, a newer commit came",
+    "and its Main agent's told, together: each of its reviewers canceled, a newer commit came",
     draftReport,
   );
   const removed = await until(() => whereDrafts.every(({ where, branch }) => !fs.existsSync(where) && !git(REPO, "worktree", "list", "--porcelain").includes(where) && git(REPO, "branch", "--list", branch) === ""), 15000);

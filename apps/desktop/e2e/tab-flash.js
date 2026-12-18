@@ -131,15 +131,15 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
   });
 
   const LONG = "Write the long description of every product in the store's catalog";
-  // Each chat by what shows it: an agent's, its tab over the task's chat; the task's own (Swarm Manager), its row on the Kanban
+  // Each chat by what shows it: an agent's, its tab over the task's chat; the task's own (Main agent), its row on the Kanban
   // (gone to first, by the project's row).
-  const clicks = [["Fix the cart", "Agent 1"], [LONG, "Agent 2"], ["Plan the store", "Swarm Manager"], [LONG, "Agent 2"], ["Fix the cart", "Agent 1"]];
+  const clicks = [["Fix the cart", "Agent 1"], [LONG, "Agent 2"], ["Plan the store", "Main agent"], [LONG, "Agent 2"], ["Fix the cart", "Agent 1"]];
   for (const [i, [title, tab]] of clicks.entries()) {
-    if (tab === "Swarm Manager") {
+    if (tab === "Main agent") {
       await projectRow.locator(".row-main").click();
       await taskRow(title).waitFor();
     }
-    const target = tab === "Swarm Manager" ? taskRow(title) : page.locator(".main-header .main-tab", { hasText: tab });
+    const target = tab === "Main agent" ? taskRow(title) : page.locator(".main-header .main-tab", { hasText: tab });
     const box = await target.boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await sleep(300);
@@ -162,13 +162,13 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
     const ups = frames.findIndex((f) => f.mark === "up");
     check(
       shown.length > 0 && shown.every(right) && frames.slice(0, ups).every((f) => !f.state),
-      `clicking "${title}" (${i + 1}, ${tab === "Swarm Manager" ? "its task's row on the Kanban" : `its tab, ${tab}`}) shows it at its bottom from the first frame (pressing alone changes nothing)`,
+      `clicking "${title}" (${i + 1}, ${tab === "Main agent" ? "its task's row on the Kanban" : `its tab, ${tab}`}) shows it at its bottom from the first frame (pressing alone changes nothing)`,
       frames.map((f) => (f.mark ? `-- ${f.mark}` : `${Math.round(f.t - frames[0].t)}ms ${f.state}`)),
     );
   }
 
   // Leave three different positions. Check after the resize observers have seen the tab return, as well as on its first frame.
-  const positions = [["Agent 1", 403], ["Agent 2", 0], ["Swarm Manager", 987]];
+  const positions = [["Agent 1", 403], ["Agent 2", 0], ["Main agent", 987]];
   const pickTab = async (label) => {
     await page.locator(".main-header .main-tab", { hasText: label }).click();
     await page.locator(".main-header .main-tab-item.selected", { hasText: label }).waitFor();

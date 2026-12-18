@@ -9,6 +9,7 @@ import { api } from "./api";
 import { BoardBots } from "./BoardBots";
 import { FOLDED, GROUPS, groupOf, STATUS, statusMenu, type GroupId } from "./boardStatus";
 import { byOrder, Group, useBoardOrder, type Drag } from "./boardOrder";
+import { StateIcon } from "./stateIcons";
 import { useOpenIn } from "./fileMenu";
 import { setIncognito, useIncognito } from "./incognito";
 import { NameInput } from "./NameInput";
@@ -56,7 +57,7 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses) {
     }),
   ];
   return groups.map(({ chats, worktreePath }) => {
-    // Its swarm manager: its first chat with no role.
+    // Its main agent: its first chat with no role.
     const chat = chats.find((t) => !t.role) ?? chats[0];
     return {
       chat,
@@ -305,6 +306,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
                 key={id}
                 id={id}
                 label={label}
+                icon={<StateIcon state={id} />}
                 rows={inGroup}
                 folded={folded.has(id)}
                 order={order}

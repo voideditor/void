@@ -1,6 +1,6 @@
 // The board's task box, filters, order and priorities (docs/design.md, The Kanban): rows not dragged yet newest first in each
 // group, a row's priority changed from its icon (kept, not moving it: dragging orders rows); the title bar's filters (who
-// sees a task, who made it). A line more (Shift+Enter) or its arrows open it out: the title, priority and who's making it. The task picker is always available, including
+// sees a task, who made it). Its arrows (and they alone: a line more is only a line) open it out: the title, priority and who's making it. The task picker is always available, including
 // Recurring, which runs a task now and again on its schedule.
 // Usage: node e2e/task-box.js
 const { _electron: electron } = require("playwright-core");
@@ -225,11 +225,13 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const folded = { props: await props.count(), toggle: await toggle.getAttribute("aria-label") };
   await page.press(box, "Shift+Enter");
   await page.keyboard.type("Keep them short.");
+  const stillFolded = { props: await props.count(), toggle: await toggle.getAttribute("aria-label") };
+  await toggle.click();
   await props.waitFor({ timeout: 3000 });
   check(
-    same(folded, { props: 0, toggle: "Expand" }) && (await page.inputValue(box)) === "Write the release notes\nKeep them short." && (await makes.innerText()).trim() === "Swarm",
-    "one line, folded (its arrows say Expand); Shift+Enter adds a line and opens it out, Swarm still picked",
-    folded,
+    same(folded, { props: 0, toggle: "Expand" }) && same(stillFolded, folded) && (await page.inputValue(box)) === "Write the release notes\nKeep them short." && (await makes.innerText()).trim() === "Swarm",
+    "one line, folded (its arrows say Expand); Shift+Enter adds a line, the box still folded (Andrew's way: its arrows alone open it); its arrows open it out, Swarm still picked",
+    { folded, stillFolded },
   );
   // Settled, as its easing ends.
   await page.locator(".kanban .composer-box").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {}))));
@@ -305,9 +307,17 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   );
   await toggle.click();
   await props.waitFor({ timeout: 3000 });
+  const titleEmpty = (await title.inputValue()) === "";
   await title.press("Backspace");
+  await sleep(300);
+  const stillOut = (await toggle.getAttribute("aria-expanded")) === "true" && (await props.count()) === 1;
+  await toggle.click();
   await props.waitFor({ state: "detached", timeout: 3000 });
-  check((await title.count()) === 0 && (await toggle.getAttribute("aria-expanded")) === "false", "the title starts empty again, and Backspace in the box fully empty folds it");
+  check(
+    titleEmpty && stillOut && (await title.count()) === 0 && (await toggle.getAttribute("aria-expanded")) === "false",
+    "the title starts empty again; Backspace in the box fully empty leaves it out (its arrows alone fold it: Andrew's way), and they fold it",
+    { titleEmpty, stillOut },
+  );
   await toggle.click();
   await props.waitFor({ timeout: 3000 });
   // Toggle twice while closing. Once both animations settle, the fields should be fully visible again.

@@ -69,7 +69,7 @@ function taskAt(project: Project | undefined, place: Target | null): Task | null
 }
 
 /**
- * A chat's task's own chat: an agent's of a task with no worktree, the one it links to; in a repository, its swarm manager
+ * A chat's task's own chat: an agent's of a task with no worktree, the one it links to; in a repository, its main agent
  * (its first with no role).
  */
 export function taskRootOf(state: AppState, chat: Thread): Thread {

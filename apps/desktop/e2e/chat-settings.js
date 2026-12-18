@@ -1,6 +1,6 @@
 // Each chat's settings its own (docs/design.md, A chat's settings; shared/chatSettings.ts): its model, effort, fast mode and
 // Full access, picked for it, change for it alone, and are its kind's latest, which a new chat of its kind starts with: a side
-// chat's (at first a task's, but Low), or a task's chats' (a Swarm Manager's, an agent's, the task box's and Settings' too).
+// chat's (at first a task's, but Low), or a task's chats' (a Main agent's, an agent's, the task box's and Settings' too).
 // A chat from before each had its own goes by the app's settings as they were then. Driven through the built app, hidden,
 // --mock-ai, on lib/world.js's world (its chats all from before each had its own, Full access on).
 // Usage: node e2e/chat-settings.js

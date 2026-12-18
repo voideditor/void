@@ -10,7 +10,7 @@ import { showError } from "./ui/ErrorPopups";
 /**
  * A task's state (its TaskStatus, shared/kanban.ts: worked out, and shared with the team): while it's in progress, Running
  * (working), an agent's at work on it; Needs feedback (needs_you), one asks you; Ready (ready), its agents all done; In PR
- * (in_pr), its pull request open; Done (done), marked so (its Swarm Manager's set_task_status, or your Status menu). Backlog,
+ * (in_pr), its pull request open; Done (done), marked so (its Main agent's set_task_status, or your Status menu). Backlog,
  * not started. Its row says it with a dot (TaskRow).
  */
 export type Status = "working" | "needs_you" | "ready" | "in_pr" | "backlog" | "done";
@@ -18,7 +18,7 @@ export const STATUS: Record<TaskStatus, Status> = { needs_you: "needs_you", work
 
 /**
  * The board's groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those marked so (by
- * its Swarm Manager, set_task_status, once all asked in it is finished; or by you, its Status), back In progress as it's
+ * its Main agent, set_task_status, once all asked in it is finished; or by you, its Status), back In progress as it's
  * written to; In progress; Todo; Backlog. Then those out of that line: Recurring, those asked again on a schedule (in
  * progress); Canceled, those you marked so (Linear's: closed, not done); then Bots (BoardBots: its review bots). Done and
  * Canceled folded at first, as Linear folds what's finished. An archived task isn't on it: Settings has those (Archived
@@ -32,7 +32,7 @@ export const groupOf = (status: Status, chat?: Thread, repeats = false): GroupId
 
 /**
  * A project's archived tasks (on no board, nor in the sidebar: an archived one shown marks its project's row there): its
- * worktrees archived, a task's (not an agent's branch), each its swarm manager's chat; and its tasks' own chats closed,
+ * worktrees archived, a task's (not an agent's branch), each its main agent's chat; and its tasks' own chats closed,
  * those with no worktree (in a repository) or any (elsewhere).
  */
 export function archivedOf(state: AppState, project: Project) {

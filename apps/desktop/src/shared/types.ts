@@ -100,7 +100,7 @@ export interface Project {
   defaultBranch: string | null;
   /** The branch picked in its settings for its pull requests to go into (Merge into); none, its repository's default. */
   mergeInto?: string;
-  /** What its tasks' Swarm Managers may do with their work (its settings' GitHub instructions), each as picked or as at first. */
+  /** What its tasks' Main agents may do with their work (its settings' GitHub instructions), each as picked or as at first. */
   gitPermissions: GitPermissions;
   /**
    * The branch its own checkout's on, which a new worktree's comes off (git.ts createWorktree): the box's Worktree picker names
@@ -366,7 +366,7 @@ export interface Thread {
   /** An agent of a task with no worktree: that task's own chat's ID (one with a worktree, its worktree says whose it is). */
   taskId?: string;
   /**
-   * The chat that started it (docs/design.md, Agents): the Swarm Manager, for an agent it started (start_agent) or one + made;
+   * The chat that started it (docs/design.md, Agents): the Main agent, for an agent it started (start_agent) or one + made;
    * any chat, for a background agent (start_background_agent). Its reports and messages go there.
    */
   parentId?: string;
@@ -384,7 +384,7 @@ export interface Thread {
   waited?: true;
   /** Its conversation in the coding agent its replies last came from (Claude Code, Codex, an ACP agent), which the next goes on with. */
   agentSession?: { agent: string; id: string };
-  /** What it is in its task (unset: the task's own chat, its swarm manager, or a chat of its own). */
+  /** What it is in its task (unset: the task's own chat, its main agent, or a chat of its own). */
   role?: Role;
   /** A side chat's (role "side"): the chat it was made beside, whose column it's a tab of and whose worktree it works in. */
   sideOf?: string;
@@ -392,7 +392,7 @@ export interface Thread {
   review?: Review;
   /** A PR reviewer's review chat (main/prReviews.ts): its run (ReviewRun's id). Never in the state's threads: its run's page shows it (the Background tab's, a bot's Runs'). */
   reviewRun?: string;
-  /** Visible Swarm Manager chat for this review's permission requests. */
+  /** Visible Main agent chat for this review's permission requests. */
   reviewFor?: string;
   messages: Message[];
   /** What the user sent while its reply went, in order, not taken in yet (Steer). */
@@ -708,7 +708,7 @@ export interface ChatDefaults {
 
 /**
  * What the page may know about the AI settings: never the keys themselves. Its own ChatDefaults: the latest picked for a
- * task's chats (its Swarm Manager's, its agents'), the task box's and Settings' too, which a new one starts with.
+ * task's chats (its Main agent's, its agents'), the task box's and Settings' too, which a new one starts with.
  */
 export interface AiSettings extends ChatDefaults {
   /** Where replies can come from: providers connected in Settings, found in the environment, or running on this computer. */
@@ -721,11 +721,11 @@ export interface AiSettings extends ChatDefaults {
   before: ChatDefaults;
   /** How chats work: a chat with no mode of its own (from before chats had theirs) goes by it. */
   mode: ChatMode;
-  /** Whether a new chat starts in Spec mode, by who it is (Settings › Toggles): at first, Swarm Managers do. */
+  /** Whether a new chat starts in Spec mode, by who it is (Settings › Toggles): at first, Main agents do. */
   startInSpec: Record<ChatRole, boolean>;
 }
 
-/** Who a new chat is, for the mode it starts in: a task's own (its Swarm Manager), or one of its agents. */
+/** Who a new chat is, for the mode it starts in: a task's own (its Main agent), or one of its agents. */
 export type ChatRole = "manager" | "agent";
 
 /** Something a plugin's server needs given before it's added: a key, or part of its address or command. */

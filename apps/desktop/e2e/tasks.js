@@ -3,7 +3,7 @@
 // (list_agents) and messages them (message_agent); each turn of an agent's that it began ends with its report in the task's
 // chat ("[agent report] …", a line of the app's: how it ended, its recap, its final message), which starts its turn: none for
 // one the user began in the agent's tab;
-// nothing floats over the task's input box, nor its agent's (what ships its work is its Swarm Manager's); the task's Merge
+// nothing floats over the task's input box, nor its agent's (what ships its work is its Main agent's); the task's Merge
 // branches sends its chat the Merge branches skill, with its branch filled in.
 // The column beside the chat, a task's with changes, starts on them alone; it ends on a New tab, whose × closes the column.
 // The mock model calls a tool for "/tool <name> <json>" and answers "/system" with its system prompt.
@@ -136,13 +136,13 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   };
   /** The task shown, by its name (its chat's): its page's title, its agents' tabs' too. */
   const shownChat = () => page.locator(".page-title .bar-title").innerText({ timeout: 2000 }).catch(() => null);
-  // The task's tab shown: its chat's (Swarm Manager), or its agent's (Agent 1), which has no row of its own.
+  // The task's tab shown: its chat's (Main agent), or its agent's (Agent 1), which has no row of its own.
   const shownTab = () => page.locator(".main-header .main-tab-item.selected .label").innerText({ timeout: 2000 }).catch(() => null);
-  /** A task, from the Kanban: its row there, clicked, shows its chat (Swarm Manager). */
+  /** A task, from the Kanban: its row there, clicked, shows its chat (Main agent). */
   const showChat = async (title) => {
     await showKanban();
     await taskRow(title).click();
-    await until(async () => (await shownChat()) === title && (await shownTab()) === "Swarm Manager");
+    await until(async () => (await shownChat()) === title && (await shownTab()) === "Main agent");
   };
   const openAgent = async () => {
     await showChat("Plan the work");
@@ -208,7 +208,7 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   }, 20000);
   check(answered, "its agent replies to the prompt, once", saved(B).messages.map((m) => [m.role, m.text.slice(0, 60)]));
 
-  // ---- its report: its turn over, a message in the task's chat from the app, which starts the Swarm Manager's turn
+  // ---- its report: its turn over, a message in the task's chat from the app, which starts the Main agent's turn
   const reports = () => saved(T).messages.filter((m) => m.role === "user" && m.text.startsWith("[agent report] "));
   const reported = await until(async () => {
     const m = saved(T).messages;
@@ -218,10 +218,10 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   const said = reported ? reported.report : "";
   check(
     said.startsWith("[agent report] Add the page finished\n") && said.includes(`- Chat: [Add the page](void-desktop://chat/${branchChat?.id})`) && said.includes(`- Branch: ${branch} (0 commits your branch doesn't have, 0 uncommitted files)`) && said.includes("Its final message:\n\n> ") && said.includes("> > Write the page"),
-    "its turn over, its report goes to the Swarm Manager: how it ended, its chat's link, its branch, its final message quoted",
+    "its turn over, its report goes to the Main agent: how it ended, its chat's link, its branch, its final message quoted",
     said,
   );
-  check(reported && reported.after === 2 && reported.reply.includes("> [agent report] Add the page finished"), "which starts the Swarm Manager's turn, once", saved(T).messages.slice(-3).map((m) => [m.role, m.text.slice(0, 60)]));
+  check(reported && reported.after === 2 && reported.reply.includes("> [agent report] Add the page finished"), "which starts the Main agent's turn, once", saved(T).messages.slice(-3).map((m) => [m.role, m.text.slice(0, 60)]));
   const fold = page.locator(".messages:not([hidden]) .agent-report");
   await fold.first().waitFor({ timeout: 5000 }).catch(() => {});
   const foldLines = await fold.locator(".tool-call-title").allTextContents();
@@ -347,7 +347,7 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
 
   // ---- message_agent: its turn on the message, its report after; meanwhile, nothing of the agent over the task's input box:
   // an agent is a session of its own, in its tab (Running lists only the chat's background agents and commands)
-  /** The Swarm Manager once `n` reports are in, the last answered, and it's done: the last. */
+  /** The Main agent once `n` reports are in, the last answered, and it's done: the last. */
   const reportedAgain = async (n) => (await until(async () => reports().length === n && saved(T).messages.at(-1).role === "assistant" && !(await replying(T.id)) && reports().at(-1).text, 40000)) || "";
   let count = reports().length;
   const asking = ask(T, tool("message_agent", { agent: branch, message: "Also add a footer" }), 60000);
@@ -377,16 +377,16 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   message = await ask(B, "/system");
   check(!message.text.includes("This chat is a task") && !message.text.includes("start_agent"), "an agent's chat isn't told of start_agent", message.text.slice(-400));
   check(
-    message.text.includes("a git worktree its Swarm Manager (the agent that leads the task, your parent) made for you") && message.text.includes("When you end a turn your parent began, your report goes to it: end each turn with wrap_up") && message.text.includes("message it (message_parent)"),
-    "an agent is told where it works, that its report (wrap_up's recap, its final message) goes to its Swarm Manager, and that it can message it",
+    message.text.includes("a git worktree its Main agent (the agent that leads the task, your parent) made for you") && message.text.includes("When you end a turn your parent began, your report goes to it: end each turn with wrap_up") && message.text.includes("message it (message_parent)"),
+    "an agent is told where it works, that its report (wrap_up's recap, its final message) goes to its Main agent, and that it can message it",
     message.text.slice(-1400),
   );
   await page.waitForTimeout(1500);
-  check(reports().length === count, "a turn the user began in the agent's tab sends the Swarm Manager no report", reports().map((m) => m.text.split("\n")[0]));
+  check(reports().length === count, "a turn the user began in the agent's tab sends the Main agent no report", reports().map((m) => m.text.split("\n")[0]));
 
   // ---- Merge branches: once the branch has work the task hasn't, its row's menu's Merge branches on the board (the board's
   // rows show no next step of their own, nor does the task's page: nothing over its input box, what ships its work being its
-  // Swarm Manager's)
+  // Main agent's)
   await showKanban();
   fs.writeFileSync(path.join(BRANCH, "page.html"), "<h1>Page</h1>\n");
   git(BRANCH, "add", ".");
@@ -408,14 +408,14 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   const sideBefore = await halves();
   await showKanban();
   await taskRow("Plan the work").click();
-  await until(async () => (await shownChat()) === "Plan the work" && (await shownTab()) === "Swarm Manager", 15000);
+  await until(async () => (await shownChat()) === "Plan the work" && (await shownTab()) === "Main agent", 15000);
   await page.locator(`.thread[data-chat="${T.id}"] .thread-composer textarea`).waitFor({ timeout: 15000 });
   await sleep(500);
-  check((await shownChat()) === "Plan the work" && (await shownTab()) === "Swarm Manager", "clicking it opens the task, as clicking its row does", { chat: await shownChat(), tab: await shownTab() });
+  check((await shownChat()) === "Plan the work" && (await shownTab()) === "Main agent", "clicking it opens the task, as clicking its row does", { chat: await shownChat(), tab: await shownTab() });
   check(savedThreads().reduce((n, t) => n + t.messages.length, 0) === messagesBefore, "clicking it sends nothing");
   /** What floats over the input box shown (Resume alone, where a reply's stopped with work left). */
   const floating = () => page.locator(".thread:not([hidden]) .composer-suggestion > *").evaluateAll((all) => all.map((el) => el.dataset.kind ?? el.className));
-  check((await floating()).length === 0, "nothing over its input box: its branch's work is its Swarm Manager's to ship", await floating());
+  check((await floating()).length === 0, "nothing over its input box: its branch's work is its Main agent's to ship", await floating());
   const sideAfter = await halves();
   check(
     JSON.stringify(sideAfter) === JSON.stringify(sideBefore) && JSON.stringify(sideAfter) === JSON.stringify([["Changes*"]]),
@@ -423,7 +423,7 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
     { sideBefore, sideAfter },
   );
   await shot("merge-suggestion");
-  // Its branch's tab: nothing over its input box either (its agent commits on its branch; the Swarm Manager merges it in).
+  // Its branch's tab: nothing over its input box either (its agent commits on its branch; the Main agent merges it in).
   await openAgent();
   await page.locator(`.thread[data-chat="${B.id}"] .thread-composer textarea`).waitFor({ timeout: 15000 });
   check((await floating()).length === 0, "in the branch, nothing over its input box either", await floating());

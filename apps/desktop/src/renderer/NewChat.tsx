@@ -1,5 +1,5 @@
 import { CircleDashed, CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Play, Plus, RotateCw, User, X } from "lucide-react";
-import { useEffect, useEffectEvent, useState, type ReactNode, type KeyboardEvent } from "react";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, type Schedule, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage, platform } from "./api";
@@ -22,7 +22,6 @@ import type { ShellActions } from "./shellActions";
 import { projectTarget, type Target } from "./target";
 import { Tip } from "./Tip";
 import { Avatar } from "./ui/Avatar";
-import { Keys } from "./ui/Keys";
 
 const NEW_WORKTREE = "__new_worktree__";
 
@@ -97,10 +96,6 @@ const NO_FIELDS: Fields = { title: "", priority: undefined, kind: "run" };
 
 export const firstLine = (text: string) => text.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
 
-/** The box's own fields, its description and title: not a picker's search, whose keys come up through the box (a portal). */
-const ownField = (target: EventTarget) => target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && target.matches(".composer-title"));
-const lines = (text: string) => text.split("\n").length;
-
 /** The board keeps its draft by project and worktree. Showing the optional fields is independent of the draft. */
 function useEditor(target: Target, send: string | null, onMoved: () => void) {
   const key = send === null ? draftKey(target) : null;
@@ -121,7 +116,7 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
   }
   const area = useEasing(open, closing, () => setClosing(false));
   const focus = () => area.current?.querySelector("textarea")?.focus();
-  /** Opened out by the user (its arrows, ⇧↩, a line typed or pasted): eased. */
+  /** Opened out by the user (its arrows, and only they: Andrew's way, the user's call, Dec 17): eased. */
   const openOut = () => {
     setClosing(false);
     setOpen(true);
@@ -157,23 +152,8 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
       else openOut();
       focus();
     },
-    /** Typed in: a line more (⇧↩, or pasted) opens it out; out, it stays out as it's typed in (folded by its arrows, till a line's added). */
-    type: (typed: string) => {
-      if (!open && lines(typed) > lines(text)) openOut();
-      write(typed);
-    },
-    /** With nothing typed, no title either: folded, ⇧↩ opens it out, putting no blank line in; out, ⌫ in its description or title folds it. */
-    keyDown: (e: KeyboardEvent<HTMLDivElement>) => {
-      if (text || fields.title || !ownField(e.target)) return;
-      if (!open && e.key === "Enter" && e.shiftKey) {
-        e.preventDefault();
-        openOut();
-      } else if (open && e.key === "Backspace") {
-        e.preventDefault();
-        fold();
-        focus();
-      }
-    },
+    /** Typed in: a line more (⇧↩, or pasted) is a line more, nothing else; it opens out by its arrows alone (the user's call, Dec 17: Andrew's way). */
+    type: write,
   };
 }
 
@@ -225,7 +205,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   return (
     <div className="new-chat">
       <AgentChats target={target} onContinue={actions.attachAgentChat} />
-      <div className="new-chat-box" ref={box.area} onKeyDownCapture={box.keyDown}>
+      <div className="new-chat-box" ref={box.area}>
         <Composer
           placeholder={HINT[making]}
           // ⌘→ with nothing in it: the page Back left, again.
@@ -265,11 +245,12 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
 
 /**
  * Its arrows, at its bottom left under it (`Maximize2`, turned in once it's out: `Minimize2`): open it out or fold it, eased;
- * the cursor stays in the description. Never off: folded with lines in it, it stays folded till a line's added.
+ * the cursor stays in the description. The only way it opens out or folds (lines typed or pasted don't: Andrew's way, the
+ * user's call, Dec 17); never off.
  */
 function Expander({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   return (
-    <Tip label={open ? "Collapse" : <>Expand<Keys keys="⇧↩" className="tip-keys" /></>}>
+    <Tip label={open ? "Collapse" : "Expand"}>
       <button type="button" className="icon-button composer-more" aria-label={open ? "Collapse" : "Expand"} aria-expanded={open} onMouseDown={(e) => e.preventDefault()} onClick={onToggle}>
         {open ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
       </button>

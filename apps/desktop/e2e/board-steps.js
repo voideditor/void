@@ -2,7 +2,7 @@
 // left (a backlog one's Start, on hover; a started one's dot alone: blue till it's seen), its history (See history: a
 // menu, newest first; opened beside its chat), its uncommitted lines; written to once its pull request merged, a task goes
 // on on a new branch off the default branch, its earlier one's pull request still its; a task opened, its changes beside
-// it and nothing over its input box (what ships its work is its Swarm Manager's); and Bots, its PR reviewers, one
+// it and nothing over its input box (what ships its work is its Main agent's); and Bots, its PR reviewers, one
 // made in the box (its Makes, PR reviewer), its page opened (bot-page.js has the rest of it), then a bot there, in a task's
 // columns: shared, who made it; clicked, its page. And the app's dark until a theme's picked.
 // Usage: node e2e/board-steps.js
@@ -172,10 +172,11 @@ const reviewers = () => {
   );
 
   // ---- a started task's state: its dot alone (in progress, no group icon: the sidebar's rows' way), blue while its agents
-  // finished since it was last shown, 8 across (Claude's), under its heading's name's start (no icon on a heading); none on
-  // one seen; no icons by any title
+  // finished since it was last shown, 8 across (Claude's), under its heading's icon; on one seen, a faint dot; no icons by
+  // any title
   const states = { receipt: await statusOf("Add the receipt"), totals: await statusOf("Fix the totals") };
   const under = await row("Add the receipt").evaluate((r) => {
+    const icon = r.closest(".kanban-group").querySelector(".kanban-heading .state-icon").getBoundingClientRect();
     const mine = r.querySelector(".task-state .activity-dot");
     const dot = mine.getBoundingClientRect();
     const [title, name] = [r.querySelector(".task-title .label").getBoundingClientRect(), r.closest(".kanban-group").querySelector(".kanban-heading .label").getBoundingClientRect()];
@@ -185,7 +186,7 @@ const reviewers = () => {
     const blue = getComputedStyle(probe).color;
     probe.remove();
     return {
-      centered: Math.abs(name.left + 7 - (dot.left + dot.width / 2)) <= 0.5,
+      centered: Math.abs(icon.left + icon.width / 2 - (dot.left + dot.width / 2)) <= 0.5,
       alone: r.querySelectorAll(".task-state > :not(.row-buttons)").length === 1 && !r.querySelector(".task-state > :not(.row-buttons) svg"),
       size: Math.round(dot.width),
       titleIn: Math.round(title.left - name.left),
@@ -193,8 +194,8 @@ const reviewers = () => {
     };
   });
   check(
-    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, alone: true, size: 8, titleIn: 22, blue: true }),
-    "a task done since it was last shown: its dot alone (no ring, no group icon), blue, 8 across, under its heading's name's start, its title past it; one seen, no dot; no icons by titles",
+    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, alone: true, size: 8, titleIn: 0, blue: true }),
+    "a task done since it was last shown: its dot alone (no ring, no group icon), blue, 8 across, under its heading's icon, its title where its heading's name is; one seen, no dot of its doing; no icons by titles",
     { states, under },
   );
 
@@ -252,7 +253,7 @@ const reviewers = () => {
   });
   check(
     inPrWork.text === "+3−0" && inPrWork.label === "Changes: 3 lines added, 0 removed" && inPrWork.atEnd === 0,
-    "a task's lines, what's not committed yet: the Swarm Manager's (+3, its commit not counted) or its agent's (+2), whichever's more, in its column, at its right end",
+    "a task's lines, what's not committed yet: the Main agent's (+3, its commit not counted) or its agent's (+2), whichever's more, in its column, at its right end",
     inPrWork,
   );
   await row("Fix the totals").locator(".task-lines > .line-counts").hover();
@@ -314,7 +315,7 @@ const reviewers = () => {
   check(popups.length === 0, "no error said on the way", popups);
 
   // ---- a ready task (its agent done, its branch's commit its own): its column opened, Changes in front, its lines all told
-  // over everything; nothing over its input box (what ships its work is its Swarm Manager's), nothing in its header for it
+  // over everything; nothing over its input box (what ships its work is its Main agent's), nothing in its header for it
   await row("Add the receipt").click();
   await page.locator(".page-title .bar-title", { hasText: "Add the receipt" }).waitFor({ timeout: 5000 });
   await page.locator(".thread-composer textarea").first().waitFor({ timeout: 5000 });
@@ -330,7 +331,7 @@ const reviewers = () => {
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
 
-  // ---- each of a task's tabs says what its worktree hasn't committed yet at its end (the Swarm Manager's: its 3 lines, its
+  // ---- each of a task's tabs says what its worktree hasn't committed yet at its end (the Main agent's: its 3 lines, its
   // commit not counted; Agent 1's: its 2), where its × is: pointed at, the × takes their place, the tab neither growing nor
   // shrinking
   await row("Fix the totals").click();
@@ -357,19 +358,19 @@ const reviewers = () => {
   const hoverWidth = (await agentTab.boundingBox()).width;
   await page.mouse.move(0, 0);
   check(
-    same(tabLines, [["Swarm Manager", "+3", null, 18], ["Agent 1", "+2", null, 18]]) && sideBySide && same(hovered, { lines: "0", close: "1" }) && Math.abs(hoverWidth - restWidth) < 0.5,
+    same(tabLines, [["Main agent", "+3", null, 18], ["Agent 1", "+2", null, 18]]) && sideBySide && same(hovered, { lines: "0", close: "1" }) && Math.abs(hoverWidth - restWidth) < 0.5,
     "each tab's lines not committed at its end, on one line, no zero said (+3, +2, no −0), in the ×'s slot (18: the tab as wide as with its × alone), clear of its words; pointed at, its × in their place, the tab as wide",
     { tabLines, sideBySide, hovered, restWidth, hoverWidth },
   );
-  // Agent 1 shown, then the Swarm Manager again by its words (its counts' room is its ×'s: pointed at, the × is there).
+  // Agent 1 shown, then the Main agent again by its words (its counts' room is its ×'s: pointed at, the × is there).
   await agentTab.locator(".main-tab").click();
   await until(async () => (await page.locator(".main-tab-item.selected .label").textContent()) === "Agent 1", 3000);
-  await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).locator(".main-tab .label").click();
-  const pickedByWords = await until(async () => (await page.locator(".main-tab-item.selected .label").textContent()) === "Swarm Manager", 3000);
+  await page.locator(".main-tab-item", { hasText: "Main agent" }).locator(".main-tab .label").click();
+  const pickedByWords = await until(async () => (await page.locator(".main-tab-item.selected .label").textContent()) === "Main agent", 3000);
   check(!!pickedByWords, "a tab's words, clicked, pick it", await page.locator(".main-tab-item.selected .label").textContent());
-  // The Swarm Manager's ×: asked first as a tab's × is, its red Replace a menu of the agents (Agent 1 here); Cancel keeps it.
-  await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).hover();
-  await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).locator(".main-tab-close").click();
+  // The Main agent's ×: asked first as a tab's × is, its red Replace a menu of the agents (Agent 1 here); Cancel keeps it.
+  await page.locator(".main-tab-item", { hasText: "Main agent" }).hover();
+  await page.locator(".main-tab-item", { hasText: "Main agent" }).locator(".main-tab-close").click();
   const closeAsk = page.getByRole("alertdialog");
   await closeAsk.waitFor({ timeout: 3000 });
   await closeAsk.getByRole("button", { name: "Replace" }).hover();
@@ -379,8 +380,8 @@ const reviewers = () => {
   if (await closeAsk.isVisible()) await closeAsk.getByRole("button", { name: "Cancel" }).click();
   await closeAsk.waitFor({ state: "detached" });
   check(
-    asked.title === "Close Swarm Manager?" && same(asked.offered, ["Agent 1"]) && (await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).count()) === 1,
-    "the Swarm Manager's ×: Close Swarm Manager?, its Replace a menu of its agents (Agent 1); Cancel keeps it",
+    asked.title === "Close Main agent?" && same(asked.offered, ["Agent 1"]) && (await page.locator(".main-tab-item", { hasText: "Main agent" }).count()) === 1,
+    "the Main agent's ×: Close Main agent?, its Replace a menu of its agents (Agent 1); Cancel keeps it",
     asked,
   );
   await page.locator(".page-title .crumb").click();
@@ -581,7 +582,7 @@ const reviewers = () => {
     { made, itsPage, bot },
   );
   const withOne = await botsGroup();
-  check(/lucide-bot|bot-icon/.test(withOne?.icon ?? "") && !withOne.headingIcon && withOne?.count === "1" && withOne.buttons === 0 && withOne.last, "Bots, once there's one: its count (no icon on its heading), its row our robot's head, no +, last of all", withOne);
+  check(/lucide-bot|bot-icon/.test(withOne?.icon ?? "") && withOne.headingIcon && withOne?.count === "1" && withOne.buttons === 0 && withOne.last, "Bots, once there's one: our robot's head by its name, its count, its row our robot's head too, no +, last of all", withOne);
   // Clicked, its page, not its project's settings.
   await page.locator(".bot-row").click();
   const botOpened = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Bot: Check every change has a test", 5000);

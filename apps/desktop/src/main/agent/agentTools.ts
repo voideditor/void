@@ -61,7 +61,7 @@ export async function branchOf(store: Store, repo: string, task: string, title: 
   return worktree;
 }
 
-/** A task's Swarm Manager's: its agents (each on a branch of its own: a worktree of the task's as it was then, uncommitted changes too), and its reviewers. */
+/** A task's Main agent's: its agents (each on a branch of its own: a worktree of the task's as it was then, uncommitted changes too), and its reviewers. */
 export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
   const { repo, task } = lead;
   return {
@@ -228,7 +228,7 @@ export function childTools(ctx: ToolContext, store: Store) {
   };
 }
 
-/** The project's PR reviewer bots, run by this task's Swarm Manager. */
+/** The project's PR reviewer bots, run by this task's Main agent. */
 function reviewerTools(ctx: ToolContext, lead: TaskLead) {
   return {
     list_reviewers: tool({

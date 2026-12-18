@@ -1,4 +1,4 @@
-// list_chats as the boards have it (docs/design.md, The Swarm Manager's chat history): each task's group on its project's
+// list_chats as the boards have it (docs/design.md, The Main agent's chat history): each task's group on its project's
 // board (`board`: Backlog, Todo, In progress, Done…), and a project removed from the app on no board, so its chats left out
 // (as an archived one's) unless the archived are asked for, then said "removed". The user's backlog was counted as 4 where
 // their board had 1 (Dec 17): two not started were in removed projects (one of the same name), one in No project.

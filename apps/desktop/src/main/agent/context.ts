@@ -15,7 +15,7 @@ export interface PromptContext {
   /** Spec mode: the user reads only what the tools show under each item. */
   spec: boolean;
   lead: TaskLead | null;
-  /** One of a task's agents, on a branch of its own: its Swarm Manager reads its report. */
+  /** One of a task's agents, on a branch of its own: its Main agent reads its report. */
   branch: boolean;
   /** A background agent's (a chat with no tab, its parent's helper): whether it only reads, and its own worktree's branch (null: its parent's worktree). */
   background: { readOnly: boolean; branch: string | null } | null;
@@ -63,7 +63,7 @@ export interface ToolContext extends PromptContext {
 /** A model a chat can be put on: its id and its name. */
 export type ModelChoice = { id: string; label: string };
 
-/** The task a swarm manager leads: its worktree, in its project's repository, and the model its branches' chats get. */
+/** The task a main agent leads: its worktree, in its project's repository, and the model its branches' chats get. */
 export interface TaskLead {
   repo: string;
   task: string;

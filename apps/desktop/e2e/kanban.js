@@ -2,7 +2,7 @@
 // from the top and the new task's input box kept at the bottom, no tabs and no column beside it. Enter starts a task and
 // opens it; ⌘Enter adds it to the board (its Backlog), whose rows have Start on hover. Tasks are shared with the team unless
 // made in Just me, which tints the window and shows a person by its name till the next task's sent; each row says who sees it
-// task's row. A task (docs/design.md, A task): its project › its title over Swarm Manager, its agents' tabs (each a branch of its own, in a new worktree: + or ⌘T adds one, × deletes it after
+// task's row. A task (docs/design.md, A task): its project › its title over Main agent, its agents' tabs (each a branch of its own, in a new worktree: + or ⌘T adds one, × deletes it after
 // asking), each tab with a column beside it of its own. The sidebar has New task at its top, Projects (with + for a new one) a
 // row each, Settings at its bottom.
 // Usage: node e2e/kanban.js [shots-prefix]
@@ -145,7 +145,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await row("Write the docs").waitFor({ timeout: 5000 }).catch(() => {});
   check(
     !!docs && docs.unassigned === true && docs.worktreePath === null && docs.visibility === "shared" && docs.creator?.name === "someone" && typeof docs.deviceId === "string" && docs.mode === "spec",
-    "⌘Enter adds it, not started: no worktree, shared, its creator and computer on it, in Spec mode (as Swarm Managers start at first)",
+    "⌘Enter adds it, not started: no worktree, shared, its creator and computer on it, in Spec mode (as Main agents start at first)",
     docs && { unassigned: docs.unassigned, worktreePath: docs.worktreePath, visibility: docs.visibility, creator: docs.creator, deviceId: docs.deviceId, mode: docs.mode },
   );
   check((await groupOf("Write the docs")) === "backlog" && (await page.locator(".kanban").count()) === 1 && (await page.inputValue(box)) === "", "it's in the Backlog, the board still shown, the box empty", await groupOf("Write the docs"));
@@ -217,7 +217,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       columns: [...r.children].map((c) => c.getAttribute("class")),
       under: Math.round(r.querySelector(".task-title > .label").getBoundingClientRect().left - group.querySelector(".kanban-heading .label").getBoundingClientRect().left),
       icon: r.querySelector(".task-state > .state-icon")?.dataset.state ?? null,
-      iconUnder: Math.round((r.querySelector(".task-state > .state-icon")?.getBoundingClientRect().left ?? -99) - group.querySelector(".kanban-heading .label").getBoundingClientRect().left),
+      iconUnder: Math.round((r.querySelector(".task-state > .state-icon")?.getBoundingClientRect().left ?? -99) - group.querySelector(".kanban-heading .state-icon").getBoundingClientRect().left),
       headingIcons: group.querySelectorAll(".kanban-heading .state-icon").length,
       avatar: r.querySelector(".task-person .avatar")?.textContent ?? null,
       height: Math.round(r.getBoundingClientRect().height),
@@ -229,17 +229,17 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   });
   check(
     JSON.stringify(rowLook.columns) === JSON.stringify(["task-state", "task-title", "task-prs", "task-lines", "task-priority", "task-share", "task-person", "task-time", "row-buttons task-more"]) &&
-      rowLook.under === 22 &&
+      rowLook.under === 0 &&
       rowLook.icon === "backlog" &&
       rowLook.iconUnder === 0 &&
-      rowLook.headingIcons === 0 &&
+      rowLook.headingIcons === 1 &&
       rowLook.avatar === "S" &&
       rowLook.height === 36 &&
       rowLook.buttons === "hidden" &&
       rowLook.step === "none" &&
       rowLook.heading === "Backlog" &&
       rowLook.count === "2",
-    "a row: its state (Backlog's icon, under its group's name; none on the heading), its title past it, its pull requests, its lines, its priority, who sees it, who made it (their face), when; Start and ⋯ only on hover; under Backlog, with its count",
+    "a row: its state (Backlog's icon, under its group's heading's), its title where its group's name is, its pull requests, its lines, its priority, who sees it, who made it (their face), when; Start and ⋯ only on hover; under Backlog, with its count",
     rowLook,
   );
   await row("Write the docs").hover();
@@ -350,7 +350,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await until(async () => savedTitled("Write the docs")?.messages.some((m) => m.role === "assistant"), 20000);
   check(!!savedTitled("Write the docs")?.messages.some((m) => m.role === "assistant"), "its agent replies to its spec");
 
-  // ---- Enter: a task started and opened, as a task: its project › its title, Swarm Manager, +
+  // ---- Enter: a task started and opened, as a task: its project › its title, Main agent, +
   // Where the board has its icon and its name, to the pixel, and the name's font: its page's crumb has the same (its name
   // never moves, nor changes).
   const looks = () => {
@@ -381,8 +381,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator('.main-header button[aria-label="New agent"]').waitFor({ timeout: 10000 });
   check(!!footer?.worktreePath && !footer.unassigned && footer.visibility === "shared", "Enter starts it in a worktree of its own, shared", footer && { worktreePath: footer.worktreePath, visibility: footer.visibility });
   check(
-    JSON.stringify(await tabs()) === JSON.stringify(["Swarm Manager"]) && (await shownTab()) === "Swarm Manager" && (await page.locator('button[aria-label="New agent"]').count()) === 1,
-    "and opens it: its project › its title, Swarm Manager (shown), +",
+    JSON.stringify(await tabs()) === JSON.stringify(["Main agent"]) && (await shownTab()) === "Main agent" && (await page.locator('button[aria-label="New agent"]').count()) === 1,
+    "and opens it: its project › its title, Main agent (shown), +",
     { tabs: await tabs(), shown: await shownTab() },
   );
   // Back's arrow in its first crumb, where its board has its icon, so its name's where the board has it; none under it (opened
@@ -474,7 +474,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   // ⌘W's command, as its shortcut sends it (the main process takes the keys before the page; a check's keys don't reach it):
   // its tab's ×, asking first (Escape: nothing closed, still on the task).
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send("app:command", "close-tab", false)));
-  const viaClose = (await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null)) === "Close Swarm Manager?";
+  const viaClose = (await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null)) === "Close Main agent?";
   await page.keyboard.press("Escape");
   await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   const stayed = (await page.locator(".page-title .bar-title").textContent().catch(() => null)) === "Plan the work";
@@ -519,27 +519,27 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     agent && { worktreePath: agent.worktreePath, task: layout().branches[agent.worktreePath], role: agent.role, mode: agent.mode },
   );
   await until(async () => (await shownTab()) === "Agent 1");
-  check(JSON.stringify(await tabs()) === JSON.stringify(["Swarm Manager", "Agent 1"]) && (await shownTab()) === "Agent 1", "its tab, Agent 1, shows, after Swarm Manager", { tabs: await tabs(), shown: await shownTab() });
-  await page.locator(".main-tab", { hasText: "Swarm Manager" }).click();
-  await until(async () => (await shownTab()) === "Swarm Manager");
-  check((await shownTab()) === "Swarm Manager", "Swarm Manager shows the task's chat again");
-  // Each tab's column its own (docs/design.md, The side column): opened over the Swarm Manager, the agent's is its own,
-  // hidden (as it starts); back on the Swarm Manager, its own open as it was left.
+  check(JSON.stringify(await tabs()) === JSON.stringify(["Main agent", "Agent 1"]) && (await shownTab()) === "Agent 1", "its tab, Agent 1, shows, after Main agent", { tabs: await tabs(), shown: await shownTab() });
+  await page.locator(".main-tab", { hasText: "Main agent" }).click();
+  await until(async () => (await shownTab()) === "Main agent");
+  check((await shownTab()) === "Main agent", "Main agent shows the task's chat again");
+  // Each tab's column its own (docs/design.md, The side column): opened over the Main agent, the agent's is its own,
+  // hidden (as it starts); back on the Main agent, its own open as it was left.
   await page.locator('button[aria-label="Side panel"]').click();
   await until(async () => (await side()).shown);
   await page.locator(".main-tab", { hasText: "Agent 1" }).click();
   await until(async () => (await shownTab()) === "Agent 1");
   await page.waitForTimeout(200);
   const agentColumn = await side();
-  await page.locator(".main-tab", { hasText: "Swarm Manager" }).click();
-  await until(async () => (await shownTab()) === "Swarm Manager");
+  await page.locator(".main-tab", { hasText: "Main agent" }).click();
+  await until(async () => (await shownTab()) === "Main agent");
   await page.waitForTimeout(200);
   const managerColumn = await side();
   await page.locator('button[aria-label="Side panel"]').click();
   await until(async () => !(await side()).shown);
   check(
     JSON.stringify(agentColumn) === JSON.stringify({ shown: false, tabs: 0, pressed: "false" }) && JSON.stringify(managerColumn) === JSON.stringify({ shown: true, tabs: 1, pressed: "true" }),
-    "each tab's column its own: opened over the Swarm Manager, the agent's hidden (as it starts); back on the Swarm Manager, its own open as it was left",
+    "each tab's column its own: opened over the Main agent, the agent's hidden (as it starts); back on the Main agent, its own open as it was left",
     { agentColumn, managerColumn },
   );
   await page.locator(".main-tab", { hasText: "Agent 1" }).click();
@@ -551,10 +551,10 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   // Its mark in the layout goes after its chat (main/projects.ts, forget).
   await until(() => !(agent.worktreePath in layout().branches), 5000);
   check(gone && fs.existsSync(TASK) && !fs.existsSync(agent.worktreePath) && !(agent.worktreePath in layout().branches), "× deletes its chat and its branch, once asked; the task's worktree stays", { task: fs.existsSync(TASK), branch: fs.existsSync(agent.worktreePath) });
-  await until(async () => (await shownTab()) === "Swarm Manager");
-  check(JSON.stringify(await tabs()) === JSON.stringify(["Swarm Manager"]) && (await shownTab()) === "Swarm Manager", "and the task's Swarm Manager shows", { tabs: await tabs(), shown: await shownTab() });
+  await until(async () => (await shownTab()) === "Main agent");
+  check(JSON.stringify(await tabs()) === JSON.stringify(["Main agent"]) && (await shownTab()) === "Main agent", "and the task's Main agent shows", { tabs: await tabs(), shown: await shownTab() });
 
-  // ---- the chat's tab: one, Swarm Manager whichever its mode; the pill under its input box, Chat view or Spec view, which it shows
+  // ---- the chat's tab: one, Main agent whichever its mode; the pill under its input box, Chat view or Spec view, which it shows
   const chatView = () => page.locator('.main-header .main-tab:is([data-view="chat"], [data-view="spec"])').getAttribute("data-view");
   /** Mode `name` ("Chat" or "Spec") picked from the pill's list (picked already, it stays). */
   const pickMode = async (name) => {
@@ -565,13 +565,13 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await pickMode("Chat");
   await until(async () => (await chatView()) === "chat");
   check(
-    JSON.stringify(await tabs()) === JSON.stringify(["Swarm Manager"]) && (await chatView()) === "chat" && (await page.locator(".messages:not([hidden]) .spec").count()) === 0,
-    "its pill, Chat view: its one tab shows the conversation, its name still Swarm Manager",
+    JSON.stringify(await tabs()) === JSON.stringify(["Main agent"]) && (await chatView()) === "chat" && (await page.locator(".messages:not([hidden]) .spec").count()) === 0,
+    "its pill, Chat view: its one tab shows the conversation, its name still Main agent",
     { tabs: await tabs(), view: await chatView() },
   );
   await pickMode("Spec");
   await until(async () => (await chatView()) === "spec");
-  check(JSON.stringify(await tabs()) === JSON.stringify(["Swarm Manager"]) && (await chatView()) === "spec", "and Spec view, back: the spec, its name the same", { tabs: await tabs(), view: await chatView() });
+  check(JSON.stringify(await tabs()) === JSON.stringify(["Main agent"]) && (await chatView()) === "spec", "and Spec view, back: the spec, its name the same", { tabs: await tabs(), view: await chatView() });
 
   // ---- back on the board: the task from before tasks could be shared says just you (it isn't shared)
   await page.locator(".page-title .crumb").click();

@@ -3,7 +3,7 @@
 // user's files; nothing outside the file's folder is served); a dev server the app runs on a free port (PORT), asked first, opened beside the chat;
 // a reply's link to it, with the preview's icon, opening it beside the chat; its server stopped, then started again by its link
 // (on whatever port is free then), also after the app restarts; made again under its title, the same link; a server that never
-// serves on PORT, or stops, told to the agent; a link to a preview this computer doesn't have; the Swarm Manager told to start
+// serves on PORT, or stops, told to the agent; a link to a preview this computer doesn't have; the Main agent told to start
 // agents wherever it can and link their previews, which list_agents and their reports give; its chat archived, its server stopped.
 // Usage: node e2e/previews.js
 const { _electron: electron } = require("playwright-core");
@@ -123,14 +123,14 @@ const saved = (id) => threads().find((t) => t.id === id);
   const shownAddress = () => page.locator(".side .browser-view .browser-address").inputValue().catch(() => "");
   const previewLinks = () => page.locator(".messages:not([hidden]) .reply .chat-link:has(svg.lucide-app-window)");
 
-  // ---- the Swarm Manager is told to start branches wherever it can, and to link their previews
+  // ---- the Main agent is told to start branches wherever it can, and to link their previews
   let { reply } = await ask("/system");
   check(
     reply.text.includes("start them wherever you can") && reply.text.includes("so does a single change that's more than quick") && reply.text.includes("(void-desktop://chat/…/preview/…)") && reply.text.includes("link that preview instead") && reply.text.includes("start_preview"),
-    "the Swarm Manager hands work to branches wherever it can, and links a branch's preview (its chat › its preview) instead of its chat",
+    "the Main agent hands work to branches wherever it can, and links a branch's preview (its chat › its preview) instead of its chat",
     reply.text.slice(-2400),
   );
-  check(reply.text.includes("When your work has something the user can look at") && !reply.text.includes("You're one of a task's agents"), "any agent starts a preview of what there is to see; the Swarm Manager isn't told it's a branch's agent");
+  check(reply.text.includes("When your work has something the user can look at") && !reply.text.includes("You're one of a task's agents"), "any agent starts a preview of what there is to see; the Main agent isn't told it's a branch's agent");
 
   // ---- a page of its own: kept in the app's folder, served over http (a file:// page could read any file), opened beside the chat
   const titleOf = (tab) => page.evaluate((tab) => window.api.browserState(tab).then((s) => s.title), tab);
@@ -223,11 +223,11 @@ const saved = (id) => threads().find((t) => t.id === id);
   check(popup.includes("Couldn’t open the preview"), "a link to a preview this computer doesn't have says so", popup);
   await page.keyboard.press("Escape");
 
-  // ---- a task's agent's preview: list_agents gives its link, beside its chat's. Each turn of the agent's that the Swarm Manager
+  // ---- a task's agent's preview: list_agents gives its link, beside its chat's. Each turn of the agent's that the Main agent
   // began reports back, which the test waits for before going on.
   const outputOf = (message, name) => message.parts.findLast((p) => p.type === `tool-${name}`)?.output;
   const reportsIn = () => saved(threadId).messages.filter((m) => m.role === "user" && m.text.startsWith("[agent report]")).length;
-  /** The Swarm Manager once `n` reports are in, answered, and it's done. */
+  /** The Main agent once `n` reports are in, answered, and it's done. */
   const reported = (n) => until(async () => reportsIn() >= n && saved(threadId).messages.at(-1).role === "assistant" && !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), threadId)), "its agent's report, answered", 40000);
   let reports = reportsIn();
   const started = (await ask(tool("start_agent", { title: "Add pricing", prompt: tool("start_preview", { title: "Pricing", html: "<h1>Pricing</h1>" }) }))).reply;
@@ -244,16 +244,16 @@ const saved = (id) => threads().find((t) => t.id === id);
   await ask(`Pricing's up: ${listed?.previews?.[0]?.link}`);
   const crumb = previewLinks().last();
   const parts = await crumb.evaluate((el) => ({ text: el.textContent, icons: [...el.querySelectorAll("svg")].map((svg) => [...svg.classList].find((c) => c.startsWith("lucide-") && c !== "lucide")) }));
-  check(parts.text === "Agent 1Pricing" && JSON.stringify(parts.icons) === JSON.stringify(["lucide-chevron-right", "lucide-app-window"]), "a branch's preview, linked from the Swarm Manager's chat: one link, its agent named as its tab is › the preview, no bot icon", parts);
+  check(parts.text === "Agent 1Pricing" && JSON.stringify(parts.icons) === JSON.stringify(["lucide-chevron-right", "lucide-app-window"]), "a branch's preview, linked from the Main agent's chat: one link, its agent named as its tab is › the preview, no bot icon", parts);
   const sep = await crumb.evaluate((el) => ({ sep: getComputedStyle(el.querySelector(".preview-link-sep")).color, words: getComputedStyle(el).color }));
   check(sep.sep === sep.words, "its › in its words' color, not dimmed", sep);
   const line = await crumb.evaluate((el) => ({ decoration: getComputedStyle(el).textDecorationLine, line: getComputedStyle(el).backgroundImage, size: getComputedStyle(el).backgroundSize }));
   check(line.decoration === "none" && line.line.startsWith("linear-gradient") && line.size === "100% 1px", "it reads as one link: one line under all of it, icons and chevron too, not the words' own underline", line);
   const shownTab = () => page.locator(".main-header .main-tab-item.selected .label").textContent().catch(() => "");
   await crumb.click();
-  await until(async () => /^http:\/\/localhost:\d+\/[0-9a-f-]{36}\/$/.test(await shownAddress()), "the preview beside the Swarm Manager's chat", 10000);
+  await until(async () => /^http:\/\/localhost:\d+\/[0-9a-f-]{36}\/$/.test(await shownAddress()), "the preview beside the Main agent's chat", 10000);
   const revealed = { tab: await shownTab(), address: await shownAddress() };
-  check(revealed.tab === "Swarm Manager" && revealed.address.includes(`/${/preview\/([0-9a-f-]{36})/.exec(listed?.previews?.[0]?.link ?? "")?.[1]}/`), "clicked, it opens in the Swarm Manager's own column, in front, the user staying where they are (no switching to the agent)", revealed);
+  check(revealed.tab === "Main agent" && revealed.address.includes(`/${/preview\/([0-9a-f-]{36})/.exec(listed?.previews?.[0]?.link ?? "")?.[1]}/`), "clicked, it opens in the Main agent's own column, in front, the user staying where they are (no switching to the agent)", revealed);
   await ask(tool("message_agent", { agent: listed?.branch, message: tool("start_preview", { title: "Slow page", command: "node slow.js" }) }));
   const asked = await until(() => page.evaluate((chat) => window.api.getState().then((s) => s.requests.find((q) => q.threadId === chat)?.id ?? null), branchChat?.id), "the branch's agent to ask to run its server");
   await page.evaluate((id) => window.api.answerRequest(id, true), asked);
@@ -264,13 +264,13 @@ const saved = (id) => threads().find((t) => t.id === id);
   // Its report quotes its system prompt, which the mock would quote back word by word for minutes: in, its reply to it going
   // (not just asked of the page: a stop then is no stop), then stopped.
   await until(() => reportsIn() > reports, "its report on its system prompt");
-  await until(() => page.evaluate((id) => window.api.getState().then((s) => s.replyingSince[id] !== undefined), threadId), "the Swarm Manager's reply to it going");
+  await until(() => page.evaluate((id) => window.api.getState().then((s) => s.replyingSince[id] !== undefined), threadId), "the Main agent's reply to it going");
   await page.evaluate((id) => window.api.stopReply(id), threadId);
-  await until(async () => !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), threadId)), "the Swarm Manager's reply stopped");
+  await until(async () => !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), threadId)), "the Main agent's reply stopped");
   const told = saved(branchChat?.id)?.messages.at(-1)?.text ?? "";
-  check(told.includes("You're one of a task's agents, on a branch of your own") && told.includes("end each turn with wrap_up") && told.includes("your preview's link") && !told.includes("start_agent"), "an agent is told its report (its recap, its final message) goes to the Swarm Manager, its preview's link in it", told.slice(-1600));
+  check(told.includes("You're one of a task's agents, on a branch of your own") && told.includes("end each turn with wrap_up") && told.includes("your preview's link") && !told.includes("start_agent"), "an agent is told its report (its recap, its final message) goes to the Main agent, its preview's link in it", told.slice(-1600));
 
-  // ---- the Swarm Manager reads its agent's chat, as Claude's agents read their other sessions: the newest messages, each the
+  // ---- the Main agent reads its agent's chat, as Claude's agents read their other sessions: the newest messages, each the
   // words and the tool calls, a line each, paged back; and finds it by what was run in it
   r = await call("read_chat", { id: branchChat?.id, limit: 2 });
   const newest = r.out;
@@ -317,8 +317,8 @@ const saved = (id) => threads().find((t) => t.id === id);
   const meanwhile = { address: await shownAddress(), spinning: await spinning(), empty: await page.locator(".side:visible .browser-view .empty-state").count() };
   await until(async () => (await spinning()) === 0 && (await served(await shownAddress())).includes("Slow"), "its page, once its server serves", 20000);
   check(
-    opened < 1000 && meanwhile.spinning === 1 && meanwhile.empty === 0 && (await tabNow()) === "Swarm Manager",
-    "a link to a stopped server: at once its tab in the Swarm Manager's column, where the user stays, loading (its address, Reload turning) till the page comes",
+    opened < 1000 && meanwhile.spinning === 1 && meanwhile.empty === 0 && (await tabNow()) === "Main agent",
+    "a link to a stopped server: at once its tab in the Main agent's column, where the user stays, loading (its address, Reload turning) till the page comes",
     { opened, meanwhile, tab: await tabNow() },
   );
 

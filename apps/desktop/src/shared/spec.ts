@@ -3,7 +3,7 @@ import type { UIMessage } from "ai";
 /**
  * What the user sends the agent, as its message's text: "[text 3] …" is item 3 (or more about it, if there is one), "[revoke 3]",
  * "[unrevoke 3]", "[done 3]" and "[undone 3]" act on it, "[keep going]" goes on once stopped. The app's own: "[agent report] …",
- * an agent's report to the chat that set it working (agent/reports.ts), a branch's agent's to its Swarm Manager as it ends a
+ * an agent's report to the chat that set it working (agent/reports.ts), a branch's agent's to its Main agent as it ends a
  * turn, a subagent's in the background to its chat as it ends; "[terminal] …", what a command the user ran from a reply
  * printed, which starts no turn; no item. Earlier versions' are read as
  * these: "[3] …", "[add to 3] …" and "[response 3] …" as "[text 3] …"; from before every message was numbered, a message with

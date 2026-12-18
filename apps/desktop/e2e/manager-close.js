@@ -1,6 +1,6 @@
-// A task's Swarm Manager closed by its tab's × (docs/design.md, Dialog), asked first: with agents, its red Replace a menu of
-// them as it's pointed at, the one picked taking over (its conversation the Swarm Manager's, its own chat and tab gone, the
-// task's own chat's ID and title as they were); with none, Start new: a new Swarm Manager, its chat empty. The app runs
+// A task's Main agent closed by its tab's × (docs/design.md, Dialog), asked first: with agents, its red Replace a menu of
+// them as it's pointed at, the one picked taking over (its conversation the Main agent's, its own chat and tab gone, the
+// task's own chat's ID and title as they were); with none, Start new: a new Main agent, its chat empty. The app runs
 // hidden with --mock-ai and scratch data.
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -82,9 +82,9 @@ const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
   await page.locator(".tree .row-main", { hasText: "shop" }).click();
   await page.locator('.kanban .task-row[data-title="Fix totals"]').click();
   const tabs = () => page.locator(".main-header .main-tab-item .label").allInnerTexts();
-  await until(async () => same(await tabs(), ["Swarm Manager", "Agent 1", "Agent 2"]));
+  await until(async () => same(await tabs(), ["Main agent", "Agent 1", "Agent 2"]));
   const close = async () => {
-    const manager = page.locator(".main-header .main-tab-item", { hasText: "Swarm Manager" });
+    const manager = page.locator(".main-header .main-tab-item", { hasText: "Main agent" });
     await manager.hover();
     await manager.locator(".main-tab-close").click();
     const ask = page.getByRole("alertdialog");
@@ -100,40 +100,40 @@ const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
   await menu.waitFor({ timeout: 3000 });
   const offered = await menu.locator(".menu-item").allInnerTexts();
   check(
-    same(asked, { title: "Close Swarm Manager?", detail: "Deletes its chat. The agent you pick takes over." }) && same(offered, ["Agent 1", "Agent 2"]),
-    "the Swarm Manager's ×: Close Swarm Manager?, its red Replace a menu of its agents, pointed at",
+    same(asked, { title: "Close Main agent?", detail: "Deletes its chat. The agent you pick takes over." }) && same(offered, ["Agent 1", "Agent 2"]),
+    "the Main agent's ×: Close Main agent?, its red Replace a menu of its agents, pointed at",
     { asked, offered },
   );
   await menu.locator(".menu-item", { hasText: "Agent 1" }).click();
-  const taken = await until(async () => same(await tabs(), ["Swarm Manager", "Agent 1"]) && words(MANAGER.id).includes("Agent one's word"));
+  const taken = await until(async () => same(await tabs(), ["Main agent", "Agent 1"]) && words(MANAGER.id).includes("Agent one's word"));
   const after = { tabs: await tabs(), manager: words(MANAGER.id), agentGone: saved(AGENT1.id) === null, title: saved(MANAGER.id)?.title, role: saved(MANAGER.id)?.role ?? null };
   check(
     !!taken && after.agentGone && after.title === "Fix totals" && after.role === null && !after.manager.includes("The manager's word"),
-    "Agent 1 picked: its conversation the Swarm Manager's (the task's own chat, its title as it was), its own chat and tab gone",
+    "Agent 1 picked: its conversation the Main agent's (the task's own chat, its title as it was), its own chat and tab gone",
     after,
   );
   const handed = { manager: checkpoints(MANAGER.id), agent: checkpoints(AGENT1.id) };
-  check(same(handed, { manager: [CHECKPOINT[AGENT1.id]], agent: [] }), "its checkpoints the Swarm Manager's, its own gone with its conversation", handed);
+  check(same(handed, { manager: [CHECKPOINT[AGENT1.id]], agent: [] }), "its checkpoints the Main agent's, its own gone with its conversation", handed);
   const shown = await until(() => page.locator(".thread:not([hidden]) .messages").innerText().then((t) => t.includes("Agent one's word")), 5000);
-  check(!!shown, "and the Swarm Manager's chat shows it at once");
+  check(!!shown, "and the Main agent's chat shows it at once");
 
   // ---- the last agent: picked the same way, no agents left
   ask = await close();
   await ask.getByRole("button", { name: "Replace" }).hover();
   await page.locator(".menu.alert-menu .menu-item", { hasText: "Agent 1" }).click();
   // Its own chat deleted once it's handed over (the page may show the handover a moment before).
-  const alone = await until(async () => same(await tabs(), ["Swarm Manager"]) && words(MANAGER.id).includes("Agent two's word") && saved(AGENT2.id) === null);
-  check(!!alone, "the last agent picked: the Swarm Manager alone, its conversation that agent's", { tabs: await tabs(), manager: words(MANAGER.id) });
+  const alone = await until(async () => same(await tabs(), ["Main agent"]) && words(MANAGER.id).includes("Agent two's word") && saved(AGENT2.id) === null);
+  check(!!alone, "the last agent picked: the Main agent alone, its conversation that agent's", { tabs: await tabs(), manager: words(MANAGER.id) });
   check(same(checkpoints(MANAGER.id), [CHECKPOINT[AGENT2.id]]) && checkpoints(AGENT2.id).length === 0, "and its checkpoints too", { manager: checkpoints(MANAGER.id), agent: checkpoints(AGENT2.id) });
 
-  // ---- with none: Start new, no menu; a new Swarm Manager, its chat empty
+  // ---- with none: Start new, no menu; a new Main agent, its chat empty
   ask = await close();
   const none = { detail: await ask.locator(".alert-description").textContent(), replace: await ask.getByRole("button", { name: "Replace" }).count() };
   await ask.getByRole("button", { name: "Start new" }).click();
   const fresh = await until(() => words(MANAGER.id).length === 0);
   check(
     none.detail === "Deletes its chat and starts a new one. Can’t be undone." && none.replace === 0 && !!fresh && saved(MANAGER.id)?.title === "Fix totals",
-    "no agents: Start new (no menu) empties the Swarm Manager's chat, the task as it was",
+    "no agents: Start new (no menu) empties the Main agent's chat, the task as it was",
     { ...none, manager: words(MANAGER.id) },
   );
   check(checkpoints(MANAGER.id).length === 0, "its checkpoints gone with its conversation", checkpoints(MANAGER.id));

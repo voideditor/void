@@ -12,7 +12,7 @@ import { createFlags, creditedBody, plainCommands, previewBody } from "./gitComm
 import { tool, type TaskLead, type ToolContext } from "./context";
 
 /**
- * A Swarm Manager's say over its task's work (docs/design.md, GitHub instructions): what the user lets it do with it
+ * A Main agent's say over its task's work (docs/design.md, GitHub instructions): what the user lets it do with it
  * (user_git_permissions: commit, push, open its pull request and merge it, each of its own accord or asked first); a step it
  * proposes (propose_push, propose_create_pr, propose_merge_pr: a card over the input box, waited on), taken by itself once
  * the user says yes; and where its task is on the board (set_task_status). What it's told of these: agent/index.ts. Its
@@ -200,7 +200,7 @@ const ASK_FIRST: Record<GitStep, string> = {
   merge_pr: "The user's GitHub instructions say to ask before you merge a pull request: propose it first (propose_merge_pr), and merge it once they say yes.",
 };
 const NO_COMMITS = "The user's GitHub instructions say you don't commit this task's work: leave it uncommitted (bring your agents' work in with git merge --squash, without committing).";
-const AGENTS_DONT = "Pushing and pull requests are your Swarm Manager's: when your work's ready, say so in your report (or message_parent).";
+const AGENTS_DONT = "Pushing and pull requests are your Main agent's: when your work's ready, say so in your report (or message_parent).";
 
 /** The commands subject to GitHub instructions, including commands with global options and shell wrappers. */
 const GIT = String.raw`\bgit(?:\.exe)?(?:\s+(?:-[cC]\s*(?:"[^"]*"|'[^']*'|[^'"\s]\S*)|--[\w.-]+(?:=\S+)?|-(?![cC])[\w.-]+))*\s+`;

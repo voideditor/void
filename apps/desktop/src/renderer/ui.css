@@ -220,7 +220,6 @@
 .secret-input,
 .reply-field,
 .skill-editor,
-.bot-instructions-box,
 .pr-comment-editor textarea,
 .pr-choose-input {
   border: 1px solid var(--border);
@@ -245,7 +244,6 @@
 .input:focus,
 .secret-input:focus,
 .reply-field:focus,
-.bot-instructions-box:focus,
 .pr-comment-editor textarea:focus,
 .pr-choose-input:focus {
   border-color: var(--accent);
@@ -569,6 +567,17 @@
   border-radius: var(--radius-sm);
   font-weight: var(--weight-medium);
   cursor: pointer;
+}
+
+/*
+ * The title bar's crumbs (Back's arrow and its project's name, a page's way back): a generous box to point at, 8 over and
+ * under its words, 10 beside them (the user's call, Dec 17: "more generous larger hitbox"), its words just where they were
+ * (as much out each side as it grew), the chevron after it too.
+ */
+.bar.page-title > .crumb {
+  margin-right: -4px;
+  margin-left: -6px;
+  padding: 8px 10px;
 }
 
 .crumb-sep {

@@ -1,12 +1,12 @@
 // review bots here (docs/design.md, Review bots; main/prReviews.ts, main/reviewAsks.ts): a new project has none, however
 // it's made, and earlier versions' three defaults are gone where they're still as made (one changed stays). Three made for
 // demo (Code quality, UI quality, Flash): with Interrupt review bots at Don’t cancel (as it's saved here; stale-reviews.js
-// has it at Cancel), every commit in a task, once its Swarm Manager asks (run_reviewers, which answers at once), gets one
+// has it at Cancel), every commit in a task, once its Main agent asks (run_reviewers, which answers at once), gets one
 // review per reviewer, a pull request or not, made before the reviewer was or after (one added later reviews nothing till
 // it's asked): its chats' commits, an agent's branch's too (as its task's), each reviewed in a worktree of its own checked
 // out at that commit, removed once it's done, its chat told the commit and the files it changed (not its diff: it reads that,
 // commit_diff). They take turns in one queue, newest commits first, two at once; their verdicts on its newest come to the
-// Swarm Manager together once they're all in, a message of the app's ("[agent report] Review bots finished": each one's, then
+// Main agent together once they're all in, a message of the app's ("[agent report] Review bots finished": each one's, then
 // what each that failed found). No reviewer reviews a commit twice: not once it's merged into another branch, nor once its
 // task's deleted. Each is a run on its task, listed in its Background tab with its verdict (the mock fails a commit whose
 // changes say "do not ship"), and opens to what it found and its review chat. A fake gh says feature's pull request is open
@@ -139,13 +139,13 @@ const short = (sha) => sha.slice(0, 7);
     const now = await looks();
     await until(async () => (await looks()) >= now + 2, 20000);
   };
-  /** A task's own chat, its Swarm Manager's: its ID, once it's there. */
+  /** A task's own chat, its Main agent's: its ID, once it's there. */
   const managerOf = (worktree) => until(async () => (await state()).threads.find((t) => t.worktreePath === worktree && !t.role && !t.reviewRun)?.id, 10000);
   /** Its reports of its reviewers' verdicts so far: a run_reviewers ask's, once they're all in. */
   const reportsOf = (id) => (thread(id)?.messages ?? []).filter((m) => m.role === "user" && m.text.startsWith("[agent report] Review bots finished")).map((m) => m.text);
   /** What its run_reviewers calls gave back, as its replies have them. */
   const ranIn = (id) => (thread(id)?.messages ?? []).flatMap((m) => m.parts ?? []).filter((p) => p.type === "tool-run_reviewers" || (p.type === "dynamic-tool" && p.toolName === "run_reviewers")).map((p) => p.output);
-  // Its project's reviewers review nothing unasked: a task's Swarm Manager asks them (run_reviewers), here the mock's own call.
+  // Its project's reviewers review nothing unasked: a task's Main agent asks them (run_reviewers), here the mock's own call.
   const asked = new Map();
   const askReviews = async (worktree) => {
     const id = await managerOf(worktree);
@@ -205,12 +205,12 @@ const short = (sha) => sha.slice(0, 7);
     "a commit made before its reviewers were: reviewed by each of them, once they are (its run: reviewer, commit, verdict)",
     beforeRuns,
   );
-  // run_reviewers answers at once, who's reviewing; their verdicts come to the Swarm Manager together once they're all in.
+  // run_reviewers answers at once, who's reviewing; their verdicts come to the Main agent together once they're all in.
   const manager = await managerOf(TASK);
   const firstReport = await until(() => reportsOf(manager)[0], 20000);
   check(
     same(ranIn(manager)[0]?.reviewing, REVIEWERS) && !("verdicts" in (ranIn(manager)[0] ?? {})) && firstReport === ["[agent report] Review bots finished", "", ...REVIEWERS.map((name) => `- ${name} passed: It does what the spec asks`)].join("\n"),
-    "run_reviewers answers at once (the three reviewing); their verdicts come to the task's Swarm Manager together once they're in, a message of the app's: Review bots finished, each one's",
+    "run_reviewers answers at once (the three reviewing); their verdicts come to the task's Main agent together once they're in, a message of the app's: Review bots finished, each one's",
     { ran: ranIn(manager)[0], firstReport },
   );
 
@@ -309,7 +309,7 @@ const short = (sha) => sha.slice(0, 7);
   await lookedAgain();
   check(runs().length === counted && !runs().some((r) => r.commit.sha === merge), "merged into its task's branch: not reviewed again, nor the merge", runs().slice(counted).map((r) => [r.reviewer, r.commit.subject]));
 
-  // ---- the next commit on feature, reviewed by all four; it says do not ship, so each fails it, and the Swarm Manager's told
+  // ---- the next commit on feature, reviewed by all four; it says do not ship, so each fails it, and the Main agent's told
   // so together: each one's verdict, then what each found
   const held = commit(TASK, "notes.md", "do not ship yet\n", "Hold the notes");
   await askReviews(TASK);
@@ -319,7 +319,7 @@ const short = (sha) => sha.slice(0, 7);
   const BY_ORDER = [...REVIEWERS, "Docs"];
   check(
     failedReport === ["[agent report] Review bots finished", "", ...BY_ORDER.map((name) => `- ${name} failed: It says do not ship`), ...BY_ORDER.flatMap((name) => ["", `${name} found:`, "", "> Take out what says do not ship."])].join("\n"),
-    "their verdicts to the Swarm Manager, together: each one failed it (why), then what each found",
+    "their verdicts to the Main agent, together: each one failed it (why), then what each found",
     failedReport,
   );
 
@@ -365,7 +365,7 @@ const short = (sha) => sha.slice(0, 7);
   }, 10000);
   check(same([...(rows || [])].sort(), ["Plan quietly", "Tidy alone", "Write the notes"]), "the board: the three tasks, no review (nor agent) as a task of its own", rows);
   await openTask("Write the notes");
-  check(same(await tabs(), ["Swarm Manager", "Agent 1"]), "its tab bar: Swarm Manager and its agent, no tab for its reviews", await tabs());
+  check(same(await tabs(), ["Main agent", "Agent 1"]), "its tab bar: Main agent and its agent, no tab for its reviews", await tabs());
   await openRunningTab();
   const listed = (await until(async () => {
     const all = await listedRuns();
@@ -432,7 +432,7 @@ const short = (sha) => sha.slice(0, 7);
   await openTask("Plan quietly");
   // Its page drawn (its tabs with it, from the same state).
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Plan quietly", null, { polling: 25, timeout: 10000 });
-  check(same(await tabs(), ["Swarm Manager"]), "a task with no commit of its own: Swarm Manager's tab alone", await tabs());
+  check(same(await tabs(), ["Main agent"]), "a task with no commit of its own: Main agent's tab alone", await tabs());
 
   // ---- solo's commit taken into idle's branch, then solo's task deleted (its runs with it): never reviewed again
   git(IDLE, "merge", "-q", "--ff-only", "solo");
@@ -476,7 +476,7 @@ const short = (sha) => sha.slice(0, 7);
   );
 
   // This fixture asks the mock reviewer to run one fixed assertion before its verdict. With ordinary approvals
-  // enabled, its command must reach the visible Swarm Manager even while that manager waits for the bot.
+  // enabled, its command must reach the visible Main agent even while that manager waits for the bot.
   await until(async () => !(await state()).replying.includes(manager));
   await openTask("Write the notes");
   // The task's own Full access off: its reviews' asks show in it, by its own.
@@ -492,7 +492,7 @@ const short = (sha) => sha.slice(0, 7);
   check(
     visible && approval.threadId === manager && approval.reviewer === `Docs · ${checked.slice(0, 7)}` && approval.summary.includes("reviewer-check.txt") && pending?.chat !== manager &&
       pending?.review.state === "running" && reviewerPath?.startsWith(REVIEWS + path.sep) && cwd,
-    "the hidden reviewer's test waits for approval in its task's Swarm Manager",
+    "the hidden reviewer's test waits for approval in its task's Main agent",
     { approval, pending, reviewerPath, visible },
   );
   if (visible) await allow.click();

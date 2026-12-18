@@ -39,9 +39,9 @@ const ICONS: Record<BoardState, LucideIcon> = {
 const DOTTED: ReadonlySet<BoardState> = new Set(["in_progress", "recurring"]);
 
 /**
- * A board state's icon: on a row where its status goes (a task's not in progress: its group's; a bot's, Bots'), as the
- * sidebar's rows have it, and in a Status menu; never on a group's heading (the user's call, Dec 17: "only the items should
- * get an icon").
+ * A board state's icon: by a group's name on its heading, on a row where its status goes (a task's not in progress: its
+ * group's; a bot's, Bots'), as the sidebar's rows have it, under its heading's, and in a Status menu (the user's calls,
+ * Dec 17: the rows' icons, then the headings' back too).
  */
 export function StateIcon({ state }: { state: BoardState }) {
   const Icon = ICONS[state];
@@ -55,8 +55,11 @@ export function StateIcon({ state }: { state: BoardState }) {
 
 /**
  * A row's dot, Claude's size (8 across), only while there's something to see: its agents at work (gray, the void's static),
- * asking you (orange; it wins over at work), or done since you last looked (blue). Nothing once you've seen it.
+ * asking you (orange; it wins over at work), or done since you last looked (blue). Nothing once you've seen it, unless
+ * `idle`: an In progress task's row then has a faint gray dot all but lost in its background, so its place isn't just empty
+ * (the user's call, Dec 17: "quite subtle").
  */
-export function ActivityDot({ activity }: { activity: Activity | null }) {
-  return activity && <span className="activity-dot" data-activity={activity} role="img" aria-label={ACTIVITY[activity]} />;
+export function ActivityDot({ activity, idle = false }: { activity: Activity | null; idle?: boolean }) {
+  if (activity) return <span className="activity-dot" data-activity={activity} role="img" aria-label={ACTIVITY[activity]} />;
+  return idle && <span className="idle-dot" aria-hidden />;
 }

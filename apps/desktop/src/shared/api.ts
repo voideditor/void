@@ -24,7 +24,7 @@ export interface Api {
   intoBranches: (projectId: string) => Promise<{ branches: string[]; repoDefault: string | null }>;
   /** Where its pull requests go, merged: `branch`, or null for its repository's default. */
   setMergeInto: (projectId: string, branch: string | null) => Promise<AppState>;
-  /** One of a project's GitHub instructions picked (what its tasks' Swarm Managers may do with their work), the rest kept. */
+  /** One of a project's GitHub instructions picked (what its tasks' Main agents may do with their work), the rest kept. */
   setGitPermissions: (projectId: string, change: Partial<GitPermissions>) => Promise<AppState>;
   /**
    * A team's project not on this computer, set up here (main/teamProjects.ts): its repository cloned, or a folder of it chosen
@@ -123,7 +123,7 @@ export interface Api {
   /** The chat's own mode from now on; new chats start in the one picked last (setChatMode). */
   setThreadMode: (threadId: string, mode: ChatMode) => Promise<AppState>;
   deleteThread: (threadId: string) => Promise<AppState>;
-  /** A task's Swarm Manager (`managerId`, its own chat) replaced: by the agent picked (its conversation moved in, its chat deleted), or, null, a new one. */
+  /** A task's Main agent (`managerId`, its own chat) replaced: by the agent picked (its conversation moved in, its chat deleted), or, null, a new one. */
   replaceManager: (managerId: string, agentId: string | null) => Promise<AppState>;
   /** Git state of each of a project's worktrees, by path. */
   getStatus: (projectId: string) => Promise<Record<string, WorktreeStatus>>;
@@ -180,7 +180,7 @@ export interface Api {
   /** Turns a model's fast mode on or off (`ModelOption.fast`). */
   setFast: (model: string, on: boolean) => Promise<AiSettings>;
   setChatMode: (mode: ChatMode) => Promise<AiSettings>;
-  /** Whether new chats of `role` (Swarm Managers or agents) start in Spec mode. */
+  /** Whether new chats of `role` (Main agents or agents) start in Spec mode. */
   setStartInSpec: (role: ChatRole, on: boolean) => Promise<AiSettings>;
   /**
    * Spec mode: an item, more text on one, or an action ("[text 3] …", "[revoke 3]", "[done 3]"); the agent gets it as soon as it

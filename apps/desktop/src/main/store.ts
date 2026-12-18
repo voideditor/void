@@ -22,7 +22,7 @@ export interface StoredProject {
   teams?: string[];
   /** The branch its pull requests go into, picked in its settings (Merge into); none, its repository's default. */
   mergeInto?: string;
-  /** What its tasks' Swarm Managers may do with their work, each picked in its settings (main/gitPermissions.ts); none, as at first. */
+  /** What its tasks' Main agents may do with their work, each picked in its settings (main/gitPermissions.ts); none, as at first. */
   gitPermissions?: Partial<GitPermissions>;
 }
 

@@ -306,7 +306,7 @@ function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel
 }
 
 /** A task's tab's lines before its branch's are read: none, its slot kept from the first frame (TabItem). */
-/** The header's chat (over a task with one of its agents shown, the task's own: its Swarm Manager), and the mode it shows. */
+/** The header's chat (over a task with one of its agents shown, the task's own: its Main agent), and the mode it shows. */
 function headerOf({ thread, taskRoot, agentChats, agentThread, aiSettings }: ShellModel) {
   const shownAgent = agentChats?.find((a) => a.chat.id === thread?.id);
   const chat = shownAgent ? taskRoot : thread;
@@ -317,7 +317,7 @@ function headerOf({ thread, taskRoot, agentChats, agentThread, aiSettings }: She
 }
 
 /**
- * The chat's tab, Swarm Manager over a chat of the app's, for its mode (switched under its input box: ModeSwitch).
+ * The chat's tab, Main agent over a chat of the app's, for its mode (switched under its input box: ModeSwitch).
  * Over a task, its agents' tabs, + for another.
  */
 function TaskTabs({ shell, actions }: PageProps) {

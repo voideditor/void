@@ -26,7 +26,7 @@ export type RowPr = Pick<PullRequestSummary, "number" | "title" | "url" | "state
 export type RowEvent = { kind: "push"; at: number } | { kind: "pr"; at: number; pr: RowPr };
 
 /**
- * A task of this computer's (its swarm manager's chat, which it opens), or one shared with the team from elsewhere (only to
+ * A task of this computer's (its main agent's chat, which it opens), or one shared with the team from elsewhere (only to
  * read). `status`, its own; `group`, where it shows (groupOf; Archived, archived). `shared` null: a task never shared.
  * `unread`: its agents finished since it was last shown. `history`: its pushes and pull requests, newest first.
  */
@@ -53,7 +53,7 @@ export const remoteHistory = (task: RemoteTask): RowEvent[] =>
   task.prNumber && task.prUrl ? [{ kind: "pr", at: task.updatedAt, pr: { number: task.prNumber, title: task.title, url: task.prUrl, state: task.status === "done" ? "MERGED" : "OPEN", isDraft: false } }] : [];
 
 /**
- * A started task's lines (+N −M), each worktree's as its tab counts them (what it hasn't committed yet): the Swarm Manager's,
+ * A started task's lines (+N −M), each worktree's as its tab counts them (what it hasn't committed yet): the Main agent's,
  * or its agents' added up, whichever's more.
  */
 export function linesOfRow(row: Row, projects: Project[], statuses: Statuses): ReactNode {
@@ -128,7 +128,7 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
       }}
     >
       {/* Where its status goes, as a sidebar row's: in progress, its dot (what its agents are doing); else its group's icon. */}
-      <span className="task-state">{row.group === "in_progress" ? <ActivityDot activity={activityOf(row)} /> : <StateIcon state={row.group} />}</span>
+      <span className="task-state">{row.group === "in_progress" ? <ActivityDot activity={activityOf(row)} idle /> : <StateIcon state={row.group} />}</span>
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
         {!renaming && <RunButton row={row} />}

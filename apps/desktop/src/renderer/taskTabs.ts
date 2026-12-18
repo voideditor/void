@@ -17,7 +17,7 @@ export function linesOf(status: WorktreeStatus | undefined): { added: number; re
 
 /**
  * An agent's tab's own worktree, its lines' (each tab its own): its branch's; else one of its own that isn't the task's. Never
- * the task's: a new agent's chat is there only till its branch is made, and the Swarm Manager's tab has its lines.
+ * the task's: a new agent's chat is there only till its branch is made, and the Main agent's tab has its lines.
  */
 function ownWorktree(branch: string | undefined, chat: string | null, task: string | undefined): string | undefined {
   if (branch) return branch;

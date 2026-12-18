@@ -1,8 +1,8 @@
 // Shipping a task's work (docs/design.md, Shipping; A project's settings): a git project's GitHub instructions, in its
 // Project settings (Commits, Push under it, Pull requests, Create and Merge under that), what's under one turned off gone, each kept on it. Its
-// Swarm Manager's told it ships, and reads what it may do (user_git_permissions). A push it's to ask first is refused till
+// Main agent's told it ships, and reads what it may do (user_git_permissions). A push it's to ask first is refused till
 // it's proposed: propose_push's card over the input box (Push, Not now), Not now its no; Push its yes, and its push then
-// runs unasked once (Ask permissions). An agent's push is refused (its Swarm Manager ships). propose_create_pr's
+// runs unasked once (Ask permissions). An agent's push is refused (its Main agent ships). propose_create_pr's
 // card shows the pull request as it'll be opened, Create PR its yes (GitHub connected first: the fake gh is). Done comes
 // from set_task_status (the board's Done), and the user's next message has it in progress again. Driven through the built
 // app, hidden, with --mock-ai: a message's "/tool name {json}" lines are the model's calls; a fake gh answers, logging each.
@@ -191,13 +191,13 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });
 
-  // ---- the task: its Swarm Manager's told it ships its work, and reads what it may do and where the work stands
+  // ---- the task: its Main agent's told it ships its work, and reads what it may do and where the work stands
   await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
   await page.locator(".page-title .crumb").waitFor({ timeout: 15000 });
   await page.locator(".messages:not([hidden]):visible").waitFor();
   await turn(ROOT, "/system");
   const told = chat(ROOT).messages.at(-1).text;
-  check(/Shipping this task's work is yours/.test(told) && /propose_create_pr/.test(told) && /set_task_status done/.test(told) && /list_reviewers/.test(told) && /run_reviewers/.test(told), "its Swarm Manager's told it ships the task's work, proposes what's asked first, runs its reviewers and marks it done", told.slice(0, 400));
+  check(/Shipping this task's work is yours/.test(told) && /propose_create_pr/.test(told) && /set_task_status done/.test(told) && /list_reviewers/.test(told) && /run_reviewers/.test(told), "its Main agent's told it ships the task's work, proposes what's asked first, runs its reviewers and marks it done", told.slice(0, 400));
   await turn(ROOT, tool("user_git_permissions", {}));
   const permissions = callOf(ROOT, "user_git_permissions")?.output;
   check(
@@ -284,16 +284,16 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   await turn(ROOT, tool("bash", { command: "git push origin HEAD" }));
   check(/propose it first/.test(callOf(ROOT, "bash")?.error ?? ""), "a turn later, its yes gone: refused again", callOf(ROOT, "bash"));
 
-  // ---- an agent's push: refused, its Swarm Manager's to ship
+  // ---- an agent's push: refused, its Main agent's to ship
   await page.locator('.main-header button[aria-label="New agent"]').click();
   await tab("Agent 1").waitFor({ timeout: 10000 });
   const agent = await until(() => saved().find((t) => t.role === "agent" && t.worktreePath && t.worktreePath !== TASK), 20000);
   await page.locator(".messages:not([hidden]):visible").waitFor();
   await turn(agent.id, tool("bash", { command: "git push origin HEAD" }));
-  check(/your Swarm Manager's/.test(callOf(agent.id, "bash")?.error ?? ""), "an agent's push: refused, its Swarm Manager ships", callOf(agent.id, "bash"));
+  check(/your Main agent's/.test(callOf(agent.id, "bash")?.error ?? ""), "an agent's push: refused, its Main agent ships", callOf(agent.id, "bash"));
 
   // ---- propose_create_pr: its card shows the PR without the attribution footer; Create PR its yes (GitHub connected: at once)
-  await tab("Swarm Manager").click();
+  await tab("Main agent").click();
   await page.locator(".messages:not([hidden]):visible").waitFor();
   const other = "Co-authored-by: Ada <ada@example.com>";
   const previous = git(TASK, "rev-parse", "HEAD");

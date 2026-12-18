@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ArrowUpRight, ChevronRight, Layers, Square } from "lucide-react";
+import { ChevronRight, Layers, Square } from "lucide-react";
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { AppState, RepoReviewer, ReviewRun, WorkItem } from "../shared/types";
@@ -10,6 +10,7 @@ import { readRun, ReviewRunView } from "./ReviewRunView";
 import { useAppState } from "./queries";
 import { workIcon } from "./Running";
 import { StateIcon, standing, WorkView } from "./RunView";
+import { StateIcon as BoardStateIcon } from "./stateIcons";
 import type { RunningPick } from "./sideTabs";
 import { Stopwatch } from "./SpecView";
 import { Tip } from "./Tip";
@@ -48,8 +49,6 @@ interface Entry {
   /** The group it's listed under where a list groups by its own (a bot's Runs: its task's). */
   group?: { id: string; label: string };
   stop?: () => void;
-  /** Where it goes beside its page, a button at its right while it's pointed at (a bot's Runs: Go to commit). */
-  go?: { label: string; run: () => void };
   /** What its page shows, read as its card's reached (pointed at, or by the keyboard): clicked, its page shows whole. */
   read?: () => Promise<unknown>;
 }
@@ -115,11 +114,10 @@ const pressed = (open: () => void) => (e: KeyboardEvent) => {
 /**
  * A row, as a board's is (36 tall, touching the next): nothing in its heading's caret's room, its state's icon where its
  * heading's name starts, then its kind's (named by its tooltip), then its words; how long it's been at it (or how long ago it
- * ended), and Stop while it goes, or where it goes (Go to commit) while it's pointed at; the one open beside the list (a bot's
- * Runs' Transcript) picked out.
+ * ended), and Stop while it goes; the one open beside the list (a bot's Runs' Transcript) picked out.
  */
 function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen: () => void }) {
-  const { stop, go, read } = entry;
+  const { stop, read } = entry;
   const reach = () => void read?.().catch(() => {});
   // Once what its page shows is read (as it was reached, mostly); not waiting long for a slow read, which then comes in after.
   const open = () => (read ? void Promise.race([read().catch(() => {}), new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(onOpen)) : onOpen());
@@ -150,39 +148,25 @@ function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen:
           </button>
         </Tip>
       )}
-      {go && (
-        <Tip label={go.label}>
-          <button
-            type="button"
-            className="icon-button small running-go"
-            aria-label={go.label}
-            onClick={(e) => {
-              e.stopPropagation();
-              go.run();
-            }}
-          >
-            <ArrowUpRight size={14} />
-          </button>
-        </Tip>
-      )}
     </div>
   );
 }
 
-/** A group of the list: its id (its fold's), its name, its rows, and whether it's open. */
-type Group = { id: string; label: string; entries: Entry[]; open: boolean };
+/** A group of the list: its id (its fold's), its name and its icon (the Background tasks tab's; a bot's Runs' none), its rows, and whether it's open. */
+type Group = { id: string; label: string; icon?: ReactNode; entries: Entry[]; open: boolean };
 type PartProps = { group: Group; picked: string | undefined; onFold: (open: boolean) => void; onPick: (pick: Pick) => void };
 
 /**
- * A part of the list, as a board's group is (Kanban): its heading a row as tall as its rows, its caret, its name and how
- * many (`.kanban-count`, no bubble), no icon (the user's call, Dec 17: "just dropdown"), its name over its rows' kinds'
- * icons; clicked, it folds or opens, none in it too (pointed at and clicked as any: the user's call, Dec 17).
+ * A part of the list, as a board's group is (Kanban): its heading a row as tall as its rows, its caret, its icon (back, the
+ * user's call, Dec 17), its name and how many (`.kanban-count`, no bubble), its icon over its rows' first icons; clicked,
+ * it folds or opens, none in it too (pointed at and clicked as any: the user's call, Dec 17).
  */
-function Part({ group: { label, entries, open }, picked, onFold, onPick }: PartProps) {
+function Part({ group: { label, icon, entries, open }, picked, onFold, onPick }: PartProps) {
   return (
     <section className="kanban-group running-part" data-part={label}>
       <button type="button" className="kanban-heading" aria-expanded={open} onClick={() => onFold(!open)}>
         <Caret open={open} />
+        {icon}
         <span className="label">{label}</span>
         <span className="kanban-count">{entries.length}</span>
       </button>
@@ -217,8 +201,8 @@ function groupsOf(listed: Entry[], by: GroupBy, folds: Folds, bots: boolean): Gr
   const ordered = (entries: Entry[]) => [...going(entries), ...ended(entries)];
   if (by === "kind") {
     const kinds = [
-      { id: "background", label: "Background tasks", entries: listed.filter((e) => e.pick.kind !== "run") },
-      ...(bots ? [{ id: "bots", label: "Bots", entries: listed.filter((e) => e.pick.kind === "run") }] : []),
+      { id: "background", label: "Background tasks", icon: <Layers size={14} className="group-icon" aria-hidden />, entries: listed.filter((e) => e.pick.kind !== "run") },
+      ...(bots ? [{ id: "bots", label: "Bots", icon: <BoardStateIcon state="bots" />, entries: listed.filter((e) => e.pick.kind === "run") }] : []),
     ];
     return kinds.map((k) => ({ ...k, entries: ordered(k.entries), open: folds[k.id] ?? true }));
   }

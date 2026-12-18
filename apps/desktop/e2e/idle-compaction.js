@@ -84,11 +84,11 @@ const compactions = (id) => saved(id).messages.flatMap((m, i) => (m.parts ?? [])
   page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
   await page.waitForSelector(".sidebar .row");
   const open = async (title) => {
-    const tab = { Big: "Swarm Manager", Small: "Agent 1", Busy: "Agent 2" }[title];
+    const tab = { Big: "Main agent", Small: "Agent 1", Busy: "Agent 2" }[title];
     await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
     await page.locator('.kanban .task-row[data-title="Big"]').click();
     await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Big");
-    if (tab !== "Swarm Manager") await page.locator(".main-header .main-tab", { hasText: tab }).click();
+    if (tab !== "Main agent") await page.locator(".main-header .main-tab", { hasText: tab }).click();
     await page.locator(".main-header .main-tab-item.selected", { hasText: tab }).waitFor();
     await page.locator(".thread-composer textarea").waitFor();
   };

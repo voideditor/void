@@ -109,7 +109,7 @@ const appMode = () => readJson("chat-settings.json")?.mode;
     await page.waitForTimeout(300);
   };
 
-  // ---- a project's board, then a new task with a Swarm Manager tab and + for new agents
+  // ---- a project's board, then a new task with a Main agent tab and + for new agents
   check(
     same(await header(), []) && (await page.locator(".kanban .board-title").textContent()) === "demo",
     "a project's new chat's page is its Kanban: its name, no tabs",
@@ -120,7 +120,7 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   await page.waitForSelector(".messages:not([hidden]) .message", { timeout: 20000 });
   // Shown at once, as it's made; saved once its worktree's made.
   await until(async () => chatMode() !== undefined, 20000);
-  check(same(await header(), ["Swarm Manager*×"]) && chatMode() === "legacy" && appMode() === undefined, "the chat's a conversation (chat mode, as set here), what it was asked its first message, with Swarm Manager (no Tests tab)", {
+  check(same(await header(), ["Main agent*×"]) && chatMode() === "legacy" && appMode() === undefined, "the chat's a conversation (chat mode, as set here), what it was asked its first message, with Main agent (no Tests tab)", {
     header: await header(),
     chat: chatMode(),
     app: appMode(),
@@ -142,21 +142,21 @@ const appMode = () => readJson("chat-settings.json")?.mode;
     };
   });
   check(
-    JSON.stringify(placed.title) === JSON.stringify(["project demo", "›", "title", "task-facts"]) && placed.backs === 0 && placed.specIn === 2 && placed.tabsApart === "2px" && placed.addAfterSpec === 2 && placed.spaceAfter > 200,
-    "the title bar: ← its project's name, ›, its title, its facts; under it, no Back: Swarm Manager first (2 in), then +, the very last, 2 apart",
+    JSON.stringify(placed.title) === JSON.stringify(["project demo", "›", "title", "task-facts"]) && placed.backs === 0 && placed.specIn === 2 && placed.tabsApart === "0px" && placed.addAfterSpec === 0 && placed.spaceAfter > 200,
+    "the title bar: ← its project's name, ›, its title, its facts; under it, no Back: Main agent first (2 in), then +, the very last, touching (no room between tabs)",
     placed,
   );
 
-  // Neither the header's open space nor the Swarm Manager tab has a context menu.
+  // Neither the header's open space nor the Main agent tab has a context menu.
   const newAgent = await page.locator('.main-header button[aria-label="New agent"]').boundingBox();
   await page.mouse.click(newAgent.x + newAgent.width + 120, newAgent.y + newAgent.height / 2, { button: "right" });
   await page.waitForTimeout(200);
   const elsewhere = await page.locator(".menu .menu-item").count();
   await page.keyboard.press("Escape");
   check(elsewhere === 0, "right-clicking the header's space: no menu", { elsewhere });
-  await page.locator(".main-tab", { hasText: "Swarm Manager" }).click({ button: "right" });
+  await page.locator(".main-tab", { hasText: "Main agent" }).click({ button: "right" });
   await page.waitForTimeout(200);
-  check((await menuItems()).length === 0, "right-clicking Swarm Manager: no menu (its mode's under its input box)", await menuItems());
+  check((await menuItems()).length === 0, "right-clicking Main agent: no menu (its mode's under its input box)", await menuItems());
   await page.keyboard.press("Escape");
   // Its mode, under its input box at its left: a pill of the one it's in, its icon and name, Chat view; clicked, its list,
   // Chat view and Spec view, each its icon and name, Chat view picked; Spec view picked, the chat a spec.
@@ -184,8 +184,8 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   await pickMode("Spec view");
   await until(async () => (await view()) === "spec" && chatMode() === "spec");
   check(
-    same(await header(), ["Swarm Manager*×"]) && (await view()) === "spec" && chatMode() === "spec" && appMode() === undefined && (await page.locator(".messages:not([hidden]) .spec-item").count()) === 1 && (await page.locator(".main-tab-close").count()) === 1,
-    "Spec view makes the chat a spec, its one tab still Swarm Manager, showing it so, its × the task's archive; not new chats' (they start in chat mode)",
+    same(await header(), ["Main agent*×"]) && (await view()) === "spec" && chatMode() === "spec" && appMode() === undefined && (await page.locator(".messages:not([hidden]) .spec-item").count()) === 1 && (await page.locator(".main-tab-close").count()) === 1,
+    "Spec view makes the chat a spec, its one tab still Main agent, showing it so, its × the task's archive; not new chats' (they start in chat mode)",
     { header: await header(), view: await view(), chat: chatMode(), app: appMode() },
   );
   const inSpec = await pill();
@@ -205,7 +205,7 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   await pickMode("Chat view");
   await until(async () => (await view()) === "chat" && chatMode() === "legacy");
   check(
-    same(await header(), ["Swarm Manager*×"]) && (await view()) === "chat" && chatMode() === "legacy" && (await page.locator(".messages:not([hidden]) .message").count()) > 0,
+    same(await header(), ["Main agent*×"]) && (await view()) === "chat" && chatMode() === "legacy" && (await page.locator(".messages:not([hidden]) .message").count()) > 0,
     "Chat view makes it a conversation again, its messages shown",
     { header: await header(), view: await view(), chat: chatMode() },
   );

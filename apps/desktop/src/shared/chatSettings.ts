@@ -93,7 +93,7 @@ export function changedSettings(thread: Chat, ai: AiSettings, change: SettingsCh
 }
 
 /**
- * A chat another starts (an agent the Swarm Manager starts, a commit's review): `parent`'s settings, but for its model where
+ * A chat another starts (an agent the Main agent starts, a commit's review): `parent`'s settings, but for its model where
  * another's given (its effort and fast mode then that model's defaults). A parent from before each had its own, as it goes.
  */
 export function inheritedSettings(parent: OwnSettings, model?: string): OwnSettings {

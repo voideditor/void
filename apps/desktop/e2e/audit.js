@@ -133,12 +133,12 @@ const byId = (id) => saved().find((t) => t.id === id);
     return {
       // A row with no priority (these checks' tasks have none): nothing where its priority goes.
       noPriority: r?.querySelector(".task-priority")?.childElementCount === 0,
-      // A task's state is its row's, in its first column: in progress, its dot (or none); else its group's icon. Never an icon
-      // by its title, nor on a heading (the user's call, Dec 17).
+      // A task's state is its row's, in its first column: in progress, its dot (a faint one with nothing new); else its group's
+      // icon, under its heading's (the user's call, Dec 17: icons on both). Never an icon by its title.
       onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-run")).length,
       states: document.querySelectorAll(".kanban .task-row > .task-state").length,
       rows: document.querySelectorAll(".kanban .task-row").length,
-      onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !h.querySelector(".state-icon")),
+      onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !!h.querySelector(".state-icon")),
       rowIcons: [...document.querySelectorAll(".kanban .task-row")].every((r) => (["backlog", "todo", "done", "canceled", "recurring"].includes(r.dataset.status) ? !!r.querySelector(".task-state > .state-icon") : !r.querySelector(".task-state > .state-icon"))),
       // A heading's background is its ::before's, 1 in from its top and bottom, as its rows' are.
       headings: [...document.querySelectorAll(".kanban-heading")].map((h) => getComputedStyle(h, "::before").backgroundColor),
@@ -152,12 +152,16 @@ const byId = (id) => saved().find((t) => t.id === id);
       looks.headings.length > 1 &&
       looks.headings[0] !== "rgba(0, 0, 0, 0)" &&
       looks.headings.slice(1).every((bg) => bg === "rgba(0, 0, 0, 0)"),
-    "3. The board: a row's priority only once it has one (none, nothing there); its state its first column's (in progress, its dot; else its group's icon), no icon by its title nor on a heading; only the hovered heading is highlighted",
+    "3. The board: a row's priority only once it has one (none, nothing there); its state its first column's (in progress, its dot; else its group's icon), no icon by its title, its group's icon on its heading too; only the hovered heading is highlighted",
     looks,
   );
-  // The board's groups top to bottom, no icon on any heading (its rows have theirs: the user's call, Dec 17).
+  // The board's groups top to bottom, each heading its state's icon in its color (its rows' too: the user's call, Dec 17).
   const statuses = await page.evaluate(() =>
-    [...document.querySelectorAll(".kanban-heading")].map((h) => [h.querySelector(".label")?.textContent, h.closest(".kanban-group")?.dataset.group, h.querySelectorAll(".state-icon").length]),
+    [...document.querySelectorAll(".kanban-heading")].map((h) => {
+      const icon = h.querySelector(".state-icon");
+      const caret = h.querySelector(".caret");
+      return [h.querySelector(".label")?.textContent, icon?.dataset.state, icon && getComputedStyle(icon).color, caret && getComputedStyle(caret).color];
+    }),
   );
   const GROUPS = { Done: "done", "In progress": "in_progress", Todo: "todo", Backlog: "backlog", Recurring: "recurring", Canceled: "canceled", Bots: "bots" };
   // Light or dark: every row's icon but Done's the one shade, --muted (Backlog's and Canceled's, Recurring's too); Done the
@@ -186,12 +190,12 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   check(
     statuses.length > 1 &&
-      statuses.every(([name, group, icons]) => GROUPS[name] === group && icons === 0) &&
+      statuses.every(([name, status, color, caret]) => GROUPS[name] === status && (!COLOR[status] || COLOR[status].includes(color)) && (status === "done" || color === caret)) &&
       statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)) &&
       rowIcons.length > 0 &&
       rowIcons.every(([state, color, group]) => state === group && group !== "in_progress" && COLOR[state]?.includes(color)) &&
       dots.every(([state, color, group]) => group === "in_progress" && COLOR[state]?.includes(color)),
-    "45. The board's groups and Bots top to bottom, no icon on a heading: Done, In progress, Todo, Backlog, Recurring, Canceled, Bots; each row its group's icon in its color (Done's green), an In progress one its dot in its color (asking you orange, new to you blue)",
+    "45. The board's groups and Bots top to bottom, each heading its icon in its color: Done, In progress, Todo, Backlog, Recurring, Canceled, Bots; each row its group's icon in its color too (Done's green), an In progress one its dot in its color (asking you orange, new to you blue)",
     { statuses, rowIcons, dots },
   );
   // A row with none: its priority's menu from its right-click menu's Priority.
@@ -310,6 +314,13 @@ const byId = (id) => saved().find((t) => t.id === id);
   await desc.press("Shift+Enter");
   await boxStill();
   const afterLine = await optionsState();
+  await desc.fill("Add a receipt page\nWith its total\nAnd its tax");
+  await boxStill();
+  const pasted = await optionsState();
+  await toggle.click();
+  await props.waitFor();
+  await boxStill();
+  const opened = await optionsState();
   const box = {
     titles: await page.locator(".kanban .composer-title").count(),
     placeholder: await page.locator(".kanban .composer-title").getAttribute("placeholder"),
@@ -317,21 +328,19 @@ const byId = (id) => saved().find((t) => t.id === id);
     maker: await page.locator('.kanban .composer [aria-label="Made by you"]').count(),
   };
   check(box.titles === 1 && box.placeholder === "Name" && same(box.pills, ["No priority", "You"]) && box.maker === 1, "11. Opened out: the title atop, its Priority and who's making it (You) along its bottom", box);
-  await toggle.click();
-  await props.waitFor({ state: "detached" });
-  const afterFold = await optionsState();
-  await desc.fill("Add a receipt page\nWith its total");
-  const sameLines = await optionsState();
-  await desc.fill("Add a receipt page\nWith its total\nAnd its tax");
-  await boxStill();
-  const lineMore = await optionsState();
   await desc.fill("Add a receipt page");
   await boxStill();
   const oneLineAgain = await optionsState();
+  await toggle.click();
+  await props.waitFor({ state: "detached" });
+  const afterFold = await optionsState();
+  await toggle.click();
+  await props.waitFor();
+  await boxStill();
   check(
-    same(firstLine, folded) && same(afterLine, expanded) && same(afterFold, folded) && same(sameLines, folded) && same(lineMore, expanded) && same(oneLineAgain, expanded),
-    "12. A line more (Shift+Enter, or pasted) opens the box out; its arrows fold it, lines and all, till a line's added; lines taken back leave it out.",
-    { firstLine, afterLine, afterFold, sameLines, lineMore, oneLineAgain },
+    same(firstLine, folded) && same(afterLine, folded) && same(pasted, folded) && same(opened, expanded) && same(oneLineAgain, expanded) && same(afterFold, folded),
+    "12. A line more (Shift+Enter, or pasted) is only a line more: the box opens out and folds by its arrows alone (Andrew's way); lines taken back leave it as it was.",
+    { firstLine, afterLine, pasted, opened, oneLineAgain, afterFold },
   );
   const makes = (await makePicker.locator(".pill-label").innerText()).trim();
   await makePicker.click();
@@ -357,12 +366,17 @@ const byId = (id) => saved().find((t) => t.id === id);
     return { left: [Math.round(title.left), Math.round(text.left)], right: [Math.round(title.right), Math.round(text.right)] };
   });
   check(wide.left[0] === wide.left[1] && Math.abs(wide.right[0] - wide.right[1]) <= 1, "48. Opened out, the description as wide as the title, the box's whole width (its scrollbar at the box's right)", wide);
-  // Empty and folded, Shift+Enter opens it out putting no line in; opened out and fully empty, Backspace folds it.
+  // Empty and folded, Shift+Enter puts a line in, the box staying folded; its arrows open it, the description keeping the focus;
+  // opened out and fully empty, Backspace is only Backspace (it stays out).
   await desc.fill("");
   await toggle.click();
   await props.waitFor({ state: "detached" });
   const keptFocus = await desc.evaluate((el) => document.activeElement === el);
   await desc.press("Shift+Enter");
+  await boxStill();
+  const shiftFolded = { text: await desc.inputValue(), folded: same(await optionsState(), folded) };
+  await desc.fill("");
+  await toggle.click();
   await props.waitFor();
   await boxStill();
   const emptyOpen = { text: await desc.inputValue(), opened: same(await optionsState(), expanded) };
@@ -377,17 +391,14 @@ const byId = (id) => saved().find((t) => t.id === id);
   // The menu gives the focus back to its pill as it closes: once it has, the keys go to the description.
   await until(() => pill.evaluate((el) => el === document.activeElement), 2000);
   await desc.press("Backspace");
-  await props.waitFor({ state: "detached" });
   await boxStill();
-  const backFolded = same(await optionsState(), folded);
+  const stillOut = same(await optionsState(), expanded);
   check(
-    keptFocus && emptyOpen.text === "" && emptyOpen.opened && backFolded && closedWords === openWords,
-    "53. Empty, Shift+Enter opens the box out putting no line in, and Backspace folds it again. Its arrows keep the description focused, and opening a picker keeps its words' color.",
-    { keptFocus, emptyOpen, backFolded, closedWords, openWords },
+    keptFocus && shiftFolded.text === "\n" && shiftFolded.folded && emptyOpen.text === "" && emptyOpen.opened && stillOut && closedWords === openWords,
+    "53. Empty, Shift+Enter puts a line in and the box stays folded; its arrows open it, keeping the description focused; Backspace in it, empty, leaves it out; opening a picker keeps its words' color.",
+    { keptFocus, shiftFolded, emptyOpen, stillOut, closedWords, openWords },
   );
-  // Opened out again, for Just me in its options.
-  await toggle.click();
-  await props.waitFor();
+  // Out still, for Just me in its options.
   check(
     makes === "Swarm" && same(kinds, [["Swarm", "↩"], ["Backlog", "⌘↩"], ["Review bot", null], ["Recurring", null]]),
     "13. The task menu defaults to Swarm and shows its choices and keyboard shortcuts",
@@ -462,17 +473,12 @@ const byId = (id) => saved().find((t) => t.id === id);
       await boxStill();
       return heightsWhile(() => toggle.click());
     })(),
-    byLine: await (async () => {
-      await props.waitFor({ state: "detached" });
-      await boxStill();
-      return heightsWhile(() => desc.press("Shift+Enter"));
-    })(),
   };
   // Eased: several heights between, each one further the same way, no jitter.
   const smooth = (heights, up) => heights.length >= 4 && heights.every((h, i) => i === 0 || (up ? h >= heights[i - 1] : h <= heights[i - 1]));
   check(
-    smooth(eases.opening, true) && smooth(eases.folding, false) && smooth(eases.byLine, true) && eases.typing.length <= 3 && eases.justMeOn.length <= 2 && eases.justMeOff.length <= 2,
-    "47. Its arrows and a line more open and fold the box smoothly. Typing in it opened out, and Just me, resize the description at once.",
+    smooth(eases.opening, true) && smooth(eases.folding, false) && eases.typing.length <= 3 && eases.justMeOn.length <= 2 && eases.justMeOff.length <= 2,
+    "47. Its arrows open and fold the box smoothly. Typing in it opened out, and Just me, resize the description at once.",
     eases,
   );
   // Both layers must start on the same frame in the same row.
@@ -711,7 +717,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     inTask,
   );
   const hidden = await page.evaluate((id) => window.api.getState().then((s) => !s.threads.some((t) => t.id === id)), REVIEWER.id);
-  check(same(await tabs(), ["Swarm Manager", "Agent 1"]) && hidden && !!byId(REVIEWER.id), "22. Spec Manager is the Swarm Manager; its agents as tabs (a reviewer agent's chat from before: no tab, nor among the app's chats, kept on disk)", { tabs: await tabs(), hidden });
+  check(same(await tabs(), ["Main agent", "Agent 1"]) && hidden && !!byId(REVIEWER.id), "22. Spec Manager is the Main agent; its agents as tabs (a reviewer agent's chat from before: no tab, nor among the app's chats, kept on disk)", { tabs: await tabs(), hidden });
   check(!/Spec Manager|\bTests\b/.test(await page.locator(".main-header").innerText()), "23. No Tests tab");
   const chatTop = await page.evaluate(() => ({
     prompt: document.querySelectorAll(".messages:not([hidden]) :is(.system-prompt-card, .instructions)").length,

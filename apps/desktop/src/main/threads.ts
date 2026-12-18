@@ -135,7 +135,7 @@ export async function makeRecurring(r: Recurring): Promise<void> {
     await written(task.id);
     return say(task.id, r.text);
   }
-  // A task of its own: its Swarm Manager's mode.
+  // A task of its own: its Main agent's mode.
   const spec = await startsInSpec("manager");
   const threadId = await createThread({ projectId: r.projectId, worktreePath: null, text: r.text, title: r.title, visibility: r.visibility, spec, recurringId: r.id, ...(r.priority && { priority: r.priority }) });
   if (!spec) replyTo(threadId);
@@ -420,7 +420,7 @@ export const threadHandlers = {
     await dropUnusedBranch(thread);
     return stated(recurring.stopRepeating([thread]));
   },
-  // A task's Swarm Manager closed (its tab's ×): the agent picked takes its place, its conversation the task's own chat's
+  // A task's Main agent closed (its tab's ×): the agent picked takes its place, its conversation the task's own chat's
   // now (its settings and mode too: an agent from before each had its own, its model alone; a coding agent's session only if it worked in the same folder), its own chat deleted, its
   // branch kept if it has work on it; none picked, a new one starts there, the chat emptied. The task stays as it was: its
   // own chat's ID, title, place, status and who sees it.

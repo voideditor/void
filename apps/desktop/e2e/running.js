@@ -286,7 +286,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const offered = await until(() => resume.count(), 5000);
   const line = await chatPane.locator(".ran-out .tool-call-title").innerText().catch(() => null);
   check(cut.ranOut === true && !cut.finished && !!offered && line === "Ran out of steps", "a reply out of steps: saved as having run out, a line at its end saying so, and Resume over the input box in Chat view", { ranOut: cut.ranOut, finished: cut.finished, line });
-  // Resume alone floats there (the app takes no step of a task's work by itself: that's its Swarm Manager's), 8 over the box,
+  // Resume alone floats there (the app takes no step of a task's work by itself: that's its Main agent's), 8 over the box,
   // nothing running over it now.
   const floating = await page.evaluate((chat) => {
     const thread = document.querySelector(`.thread[data-chat="${chat}"]`);

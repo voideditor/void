@@ -138,7 +138,7 @@ const modeOf = (mode: unknown): ChatMode => (mode === "spec" ? "spec" : "legacy"
 export const defaultChatMode = async (): Promise<ChatMode> => modeOf((await saved().catch(() => null))?.mode);
 const ROLES: readonly string[] = ["manager", "agent"] satisfies ChatRole[];
 /**
- * Whether new chats start in Spec mode, by who they are (Settings › Toggles), as saved: else Swarm Managers do (or as
+ * Whether new chats start in Spec mode, by who they are (Settings › Toggles), as saved: else Main agents do (or as
  * the one mode new chats all started in was saved, before each had its own), agents don't. A Reviewer default saved while
  * tasks had reviewer agents is left in the file, unread.
  */

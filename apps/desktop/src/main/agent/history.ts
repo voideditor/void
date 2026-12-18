@@ -43,7 +43,7 @@ const filters = {
     .array(z.enum(STATUSES))
     .optional()
     .describe("Only those whose task is: needs_you (waiting on whoever made it), working, ready (to review), in_pr (its pull request open), unassigned (not started: in its board's Backlog or Todo, or Canceled before it started), done"),
-  kind: z.array(z.enum(KINDS)).optional().describe("Only these: task (a task's own chat, its Swarm Manager's), agent (one of its agents'), side (a side chat), background (a background agent's)"),
+  kind: z.array(z.enum(KINDS)).optional().describe("Only these: task (a task's own chat, its Main agent's), agent (one of its agents'), side (a side chat), background (a background agent's)"),
   title: z.string().optional().describe("Only those whose title, or their task's, has this in it"),
   since: z.string().optional().describe("Only those active since then: a date (2026-12-01), a time, or days back (7d)"),
   until: z.string().optional().describe("Only those last active before then: a date, a time, or days back"),

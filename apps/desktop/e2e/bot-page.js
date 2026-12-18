@@ -140,14 +140,23 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       return { title: box(".page-title"), crumb: box(".page-title .crumb"), name: box(".page-title .bar-title")?.slice(0, 2), robot: box(".page-title .bot-icon")?.slice(0, 1) ?? null, tabs: box(".main-header"), first: box(".main-header .main-tab-item")?.slice(0, 2) };
     });
   const pickedOut = () => page.locator(".tree .row.selected .row-main .label").allInnerTexts();
-  /** Its Instructions as they show: the box's words, the note under it, and whether the box fills its tab (16 in from its sides). */
+  /**
+   * Its Instructions as they show: the editor's words, the note under it, and whether it's as Linear's issue description is:
+   * its words on the page (no outline, no background), in the tab's middle, 720 wide at most and 24 in from its sides at least,
+   * down most of its height, the note's left at its words'.
+   */
   const instructionsOf = () =>
     page.evaluate(() => {
       const box = document.querySelector(".bot-page .bot-instructions-box");
       if (!box) return null;
       const r = box.getBoundingClientRect();
       const main = box.closest(".bot-main").getBoundingClientRect();
-      const fills = Math.round(r.left - main.left) === 16 && Math.round(main.right - r.right) === 16 && r.height > main.height * 0.6;
+      const look = getComputedStyle(box);
+      const note = document.querySelector(".bot-page .bot-instructions-note")?.getBoundingClientRect();
+      const [left, right] = [r.left - main.left, main.right - r.right];
+      const fills =
+        look.borderTopWidth === "0px" && look.backgroundColor === "rgba(0, 0, 0, 0)" && look.outlineStyle === "none" &&
+        Math.abs(left - right) <= 1 && left >= 24 && r.width <= 720.5 && r.height > main.height * 0.6 && !!note && Math.abs(note.left - r.left) <= 0.5;
       return { text: box.value, note: document.querySelector(".bot-page .bot-instructions-note")?.textContent ?? null, robot: !!document.querySelector(".bot-page .bot-instructions-note svg"), fills };
     });
   const NOTE = "Runs when swarms finish. Checks changes based on your instructions.";
@@ -211,7 +220,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const instructions = await instructionsOf();
   check(
     same(instructions, { text: TESTS, note: NOTE, robot: true, fills: true }),
-    "its Instructions: what it checks in a box filling its tab, as typed, every line; under it, its robot and what it does; no input box",
+    "its Instructions: what it checks, as typed, every line, plain words on the page as Linear's description (no box, no background), in a column in the tab's middle; under it, its robot and what it does; no input box",
     instructions,
   );
 
@@ -231,21 +240,21 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
 
   // ---- Runs: as the Background tab lists what ran (RunningList): Running now (none), then Past, open, its own runs alone,
   // newest first, a row each (36 tall): nothing in its heading's caret's room, its verdict where its heading's name starts,
-  // the commit's short id, then its subject, when; Go to commit at its right while it's pointed at
+  // the commit's short id, then its subject, when (no button of its own: Go to commit is atop its Transcript)
   await tab("Runs").click();
   const pastCards = ".bot-page .running-part .running-row";
   await page.locator(pastCards).first().waitFor({ timeout: 3000 });
   const listed = await page.locator(pastCards).evaluateAll((all) =>
-    all.map((c) => ({ run: c.dataset.running, verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, robot: !!c.querySelector(".running-kind .bot-icon"), group: c.closest(".running-part")?.dataset.part, commit: c.querySelector(".label")?.textContent, subject: c.querySelector(".list-detail")?.textContent, when: c.querySelector(".list-time")?.textContent, tall: Math.round(c.getBoundingClientRect().height), under: Math.round(c.querySelector(".reviewer-icon").getBoundingClientRect().left - c.closest(".running-part").querySelector(".kanban-heading .label").getBoundingClientRect().left), go: c.querySelector(".running-go")?.getAttribute("aria-label") ?? null })),
+    all.map((c) => ({ run: c.dataset.running, verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, robot: !!c.querySelector(".running-kind .bot-icon"), group: c.closest(".running-part")?.dataset.part, commit: c.querySelector(".label")?.textContent, subject: c.querySelector(".list-detail")?.textContent, when: c.querySelector(".list-time")?.textContent, tall: Math.round(c.getBoundingClientRect().height), under: Math.round(c.querySelector(".reviewer-icon").getBoundingClientRect().left - c.closest(".running-part").querySelector(".kanban-heading .label").getBoundingClientRect().left), buttons: c.querySelectorAll("button").length })),
   );
   const parts = await page.locator(".bot-page .running-part > .kanban-heading").evaluateAll((all) => all.map((f) => [f.closest(".running-part")?.dataset.part, f.getAttribute("aria-expanded")]));
   const runsPicked = await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent();
   check(
     same(listed.map(({ when: _, ...r }) => r), [
-      { run: "run:run-totals", verdict: "failed", robot: false, group: "Swarm: Fix the totals", commit: "f0e1d2c", subject: "Round totals to cents", tall: 36, under: 0, go: "Go to commit" },
-      { run: "run:run-receipt", verdict: "passed", robot: false, group: "Swarm: Add the receipt", commit: SHA.receipt.slice(0, 7), subject: "Add the receipt page", tall: 36, under: 0, go: "Go to commit" },
+      { run: "run:run-totals", verdict: "failed", robot: false, group: "Swarm: Fix the totals", commit: "f0e1d2c", subject: "Round totals to cents", tall: 36, under: 0, buttons: 0 },
+      { run: "run:run-receipt", verdict: "passed", robot: false, group: "Swarm: Add the receipt", commit: SHA.receipt.slice(0, 7), subject: "Add the receipt page", tall: 36, under: 0, buttons: 0 },
     ]) && listed.every((r) => / ago$/.test(r.when ?? "")) && same(parts, [["Swarm: Fix the totals", "true"], ["Swarm: Add the receipt", "true"]]) && runsPicked === "Runs",
-    "Runs (picked): its swarms, each under its name (open, Swarm: before it), the latest run's first; under each, a row a review of its commits (36 tall): nothing under its heading's caret, its verdict under its heading's name, the commit's short id, then its subject, when, Go to commit; no robot by a swarm's name",
+    "Runs (picked): its swarms, each under its name (open, Swarm: before it), the latest run's first; under each, a row a review of its commits (36 tall): nothing under its heading's caret, its verdict under its heading's name, the commit's short id, then its subject, when, no button; no robot by a swarm's name",
     { listed, parts, runsPicked },
   );
 
@@ -304,7 +313,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   check(kept && same(stillPicked, ["run:run-totals"]), "it stays as the tabs change: Instructions beside it, and back on Runs its card still picked out", { kept, stillPicked });
 
   // ---- Go to: the task's page, its column on its Background tab, open on the run; Back, the bot's page, the Transcript as it was
-  await page.locator(".bot-page .bot-transcript .go-to").click();
+  await page.locator(".bot-page .bot-transcript .go-to:not(.go-to-commit)").click();
   await page.locator('[data-pane="side"] .running-item .run-view .message').first().waitFor({ timeout: 5000 });
   const went = await page.evaluate(() => ({
     page: document.querySelector(".page-title .bar-title")?.textContent ?? null,
@@ -324,14 +333,13 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const again = await until(async () => (await page.locator(".bot-page .bot-transcript").count()) === 0 && (await page.locator(pastCards).count()) === 2 && (await page.locator(".bot-page .running-row.selected").count()) === 0, 3000);
   check(!!again, "its ×: the Transcript closed, the list as it was, nothing picked out");
 
-  // ---- a run's Go to commit (at its row's right while it's pointed at): its task's page, its column's Changes on that
-  // commit's changes; ⌘← back to the bot's page, on Runs
-  const receiptRow = page.locator('.bot-page .running-row[data-running="run:run-receipt"]');
-  await page.mouse.move(0, 0);
-  const goHidden = await receiptRow.locator(".running-go").evaluate((b) => getComputedStyle(b).visibility);
-  await receiptRow.hover();
-  const goShown = await receiptRow.locator(".running-go").evaluate((b) => getComputedStyle(b).visibility);
-  await receiptRow.locator(".running-go").click();
+  // ---- a run's Go to commit (under Go to Swarm atop its Transcript, its short id after it): its task's page, its column's
+  // Changes on that commit's changes; ⌘← back to the bot's page, on Runs, its Transcript as it was
+  await page.locator('.bot-page .running-row[data-running="run:run-receipt"]').click();
+  const commitBar = page.locator(".bot-page .bot-transcript .side-body > .sub-bar > .crumb.go-to-commit");
+  await commitBar.waitFor({ timeout: 5000 });
+  const goBars = await page.evaluate(() => [...document.querySelectorAll(".bot-page .bot-transcript .side-body > .sub-bar > .crumb")].map((b) => b.textContent ?? ""));
+  await commitBar.click();
   const atCommit = await until(
     () =>
       page.evaluate(() => {
@@ -343,12 +351,15 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     8000,
   );
   check(
-    goHidden === "hidden" && goShown === "visible" && same(atCommit, { page: "Add the receipt", tab: "Changes", files: ["receipt.js"] }),
-    "Go to commit, there while its row's pointed at: its task's page, its column's Changes on that commit's changes (its one file)",
-    { goHidden, goShown, atCommit },
+    same(goBars, ["Go to Swarm: Add the receipt", `Go to commit ${SHA.receipt.slice(0, 7)}`]) && same(atCommit, { page: "Add the receipt", tab: "Changes", files: ["receipt.js"] }),
+    "atop a run's Transcript, Go to Swarm, then under it Go to commit (its short id): its task's page, its column's Changes on that commit's changes (its one file)",
+    { goBars, atCommit },
   );
   await goBack();
-  await page.locator(pastCards).first().waitFor({ timeout: 5000 });
+  await page.locator(".bot-page .bot-transcript").waitFor({ timeout: 5000 });
+  await page.locator(".bot-page .bot-transcript .side-tab").hover();
+  await page.locator('.bot-page .bot-transcript button[aria-label="Close Transcript"]').click();
+  await page.locator(".bot-page .bot-transcript").waitFor({ state: "detached", timeout: 3000 });
 
   // ---- its bars as a task's: its project's name and its first tab where a task's are, its robot where a task's title
   // starts and its name after it (a task's page, from its board, with no column beside it, as the bot's page has none; its

@@ -1,5 +1,5 @@
 // Only the project's PR reviewers can run. A reviewer agent and its saved copy from an older version stay on disk,
-// hidden and untouched. The Swarm Manager lists the project's reviewers, requests their verdicts in a report,
+// hidden and untouched. The Main agent lists the project's reviewers, requests their verdicts in a report,
 // then waits for a named reviewer on a new commit. Nothing starts a review on its own.
 // Usage: node e2e/reviewers.js
 const { _electron: electron } = require("playwright-core");
@@ -127,21 +127,21 @@ const results = (tool) => chat(ROOT).messages.flatMap((m) => m.parts ?? [])
     await page.fill(".thread-composer textarea", text);
     await page.press(".thread-composer textarea", "Enter");
   };
-  /** The Swarm Manager's turn over: nothing replying, its last message its reply. */
+  /** The Main agent's turn over: nothing replying, its last message its reply. */
   const quiet = () => until(async () => !(await state()).replying.includes(ROOT) && chat(ROOT)?.messages.at(-1)?.role === "assistant", 30000);
 
   // Legacy project copies stay on disk without appearing in the app.
   const reviewers = (await state()).repoReviewers.map((r) => r.name);
   check(same(reviewers, ["Code quality"]) && readJson(path.join(DATA, "repo-reviewers.json"), []).length === 2, "the project's reviewers: its PR reviewer alone; the one saved from a task's reviewer agent kept on disk, shown nowhere", reviewers);
 
-  // ---- the task: its Swarm Manager's tab alone; the reviewer agent's chat from before no tab, not among the app's chats
+  // ---- the task: its Main agent's tab alone; the reviewer agent's chat from before no tab, not among the app's chats
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
   await page.locator(".page-title .crumb").waitFor({ timeout: 15000 });
-  await page.locator(".main-header .main-tab .label", { hasText: "Swarm Manager" }).waitFor();
+  await page.locator(".main-header .main-tab .label", { hasText: "Main agent" }).waitFor();
   const hidden = !(await state()).threads.some((t) => t.id === OLD);
   check(
-    same(await tabs(), ["Swarm Manager"]) && hidden && chat(OLD)?.role === "reviewer" && same(chat(OLD).messages, OLD_CHAT.messages),
+    same(await tabs(), ["Main agent"]) && hidden && chat(OLD)?.role === "reviewer" && same(chat(OLD).messages, OLD_CHAT.messages),
     "a reviewer agent's chat from before: no tab, not among the app's chats, kept on disk as it was",
     { tabs: await tabs(), hidden },
   );
@@ -179,7 +179,7 @@ const results = (tool) => chat(ROOT).messages.flatMap((m) => m.parts ?? [])
     verdicts,
   );
   check(
-    same(ranBy(), ["r-quality"]) && same(chat(OLD)?.messages, OLD_CHAT.messages) && same(await tabs(), ["Swarm Manager"]),
+    same(ranBy(), ["r-quality"]) && same(chat(OLD)?.messages, OLD_CHAT.messages) && same(await tabs(), ["Main agent"]),
     "through it all: only the PR reviewer ran; the reviewer agent's chat from before never asked anything, and still no tab",
     { ranBy: ranBy(), tabs: await tabs() },
   );

@@ -313,7 +313,7 @@ const threads = () =>
   check(!!plain?.worktreePath && fs.existsSync(plain.worktreePath), "its worktree a folder on disk, as any repository's task's: its files and terminal there", plain?.worktreePath);
   check(same(await projectNames(), ["demo", "Research", "No project", "My Notes"]), "No project among the projects, in their order", await projectNames());
   const loosePage = await shown();
-  check(same(loosePage, { title: "hello plain", tab: "Swarm Manager", back: "No project" }), "its chat: its title starts with No project, the way back to it", loosePage);
+  check(same(loosePage, { title: "hello plain", tab: "Main agent", back: "No project" }), "its chat: its title starts with No project, the way back to it", loosePage);
   await page.locator(".page-title .crumb").click();
   await kanbanOf("No project");
   check(same((await kanbanTasks()).sort(), ["hello plain", OLD].sort()) && (await selected("No project")), "Back: No project's board, each of its tasks there", await kanbanTasks());
@@ -364,7 +364,7 @@ const threads = () =>
   await titled("plan the launch");
   const plannedPage = await shown();
   check(
-    same(plannedPage, { title: "plan the launch", tab: "Swarm Manager", back: "Research" }) && same(await page.locator(".tree .row.selected .label").allTextContents(), ["plan the launch"]),
+    same(plannedPage, { title: "plan the launch", tab: "Main agent", back: "Research" }) && same(await page.locator(".tree .row.selected .label").allTextContents(), ["plan the launch"]),
     "its task's row opens it, its project in its title (its project opened out in the sidebar, its row there picked out)",
     plannedPage,
   );

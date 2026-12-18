@@ -1,6 +1,6 @@
 // Pull requests: a branch's in its Changes tab's picker, under Pull requests (not the sidebar or the Kanban), the PR tab (conversation, files, each drawn
 // whole in the frame its tab shows, line comments kept pending and submitted as one review), nothing over the input box (a
-// branch's pull request is its Swarm Manager's to open and merge), Settings › Skills, the side column's tabs and +, and
+// branch's pull request is its Main agent's to open and merge), Settings › Skills, the side column's tabs and +, and
 // the CI tab.
 // A fake gh answers from fixtures and logs every call; nothing reaches GitHub.
 // Usage: node e2e/prs.js [shots-prefix]
@@ -351,6 +351,19 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     return tips.length === 1 && tips[0];
   }, 3000);
   check((await page.locator(".pr-github").getAttribute("href")) === "https://github.com/acme/demo/pull/7" && githubTip === "View on GitHub", "and links to it on GitHub, its tooltip View on GitHub", githubTip);
+  // Its title a link to it on GitHub too, underlined while it's pointed at, its words' color as it was; View on GitHub right
+  // after it (the user's call, Dec 17).
+  const linkColor = await page.locator(".pr-title-link").evaluate((a) => getComputedStyle(a).color);
+  await page.locator(".pr-title-link").hover();
+  const titleLink = await page.evaluate(() => {
+    const a = document.querySelector(".pr-title > .pr-title-link");
+    return { href: a?.getAttribute("href") ?? null, underlined: a ? getComputedStyle(a).textDecorationLine : null, color: a ? getComputedStyle(a).color : null, beside: !!document.querySelector(".pr-title .pr-github") && !document.querySelector(".pr-meta .pr-github") };
+  });
+  check(
+    titleLink.href === "https://github.com/acme/demo/pull/7" && titleLink.underlined === "underline" && titleLink.color === linkColor && titleLink.beside,
+    "its title a link to it on GitHub, underlined while pointed at, its color as it was; View on GitHub right after the title",
+    { ...titleLink, linkColor },
+  );
   await page.locator(".pr-title").hover();
   const files = await page.locator(".pr-files .changed-file-toggle").evaluateAll((els) => els.map((el) => [el.querySelector(".changed-file-name").textContent, el.querySelector(".changed-file-folder")?.textContent ?? ""]));
   check(JSON.stringify(files) === JSON.stringify([["app.ts", "src"], ["README.md", ""]]), "Files changed shows first, file by file: each one's name, then its folder", files);
@@ -378,7 +391,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await shot("light-pr-conversation");
   await prTab("Files changed");
 
-  // ---- the branch has an open pull request: nothing over its input box for it (it's its Swarm Manager's to merge)
+  // ---- the branch has an open pull request: nothing over its input box for it (it's its Main agent's to merge)
   /** What floats over the input box shown (Resume alone, where a reply's stopped with work left). */
   const floating = () => page.locator(".thread:not([hidden]) .composer-suggestion > *").evaluateAll((all) => all.map((el) => el.dataset.kind ?? el.className));
   check((await page.locator(".thread:not([hidden]) .thread-composer textarea").count()) === 1 && (await floating()).length === 0, "its pull request open: nothing over its input box", await floating());
@@ -695,7 +708,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await page.locator(".page.settings").waitFor({ state: "detached" });
 
   // ---- a branch with work of its own, nothing uncommitted and no pull request: its task made from the Kanban's box (picked
-  // there), its page shown; its agent's reply over, nothing over its input box (a pull request's its Swarm Manager's to open)
+  // there), its page shown; its agent's reply over, nothing over its input box (a pull request's its Main agent's to open)
   await openWorktree("fresh");
   await page.fill(".kanban .composer textarea", "Look over the fresh work");
   await page.press(".kanban .composer textarea", "Enter");

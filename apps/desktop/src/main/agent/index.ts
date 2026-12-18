@@ -130,10 +130,10 @@ const COMMAND_REPORTS =
 
 /** A task's agent's: where it works. */
 const BRANCH_LINE =
-  "You're one of a task's agents, on a branch of your own: a git worktree its Swarm Manager (the agent that leads the task, your parent) made for you off the task's branch, with what the task had then, committed or not. The user can talk to you in your tab too. Commit your work on your branch, for the Swarm Manager to merge; pushing, pull requests and merging them are its, not yours. When you end a turn the Swarm Manager began, its report tells the user of your work: put your preview's link in your final message if you made one.";
+  "You're one of a task's agents, on a branch of your own: a git worktree its Main agent (the agent that leads the task, your parent) made for you off the task's branch, with what the task had then, committed or not. The user can talk to you in your tab too. Commit your work on your branch, for the Main agent to merge; pushing, pull requests and merging them are its, not yours. When you end a turn the Main agent began, its report tells the user of your work: put your preview's link in your final message if you made one.";
 
 /**
- * A Swarm Manager's: shipping its task's work as the user lets it (agent/shipping.ts), proposing what they want asked first,
+ * A Main agent's: shipping its task's work as the user lets it (agent/shipping.ts), proposing what they want asked first,
  * its reviewers run as it sees fit, and its task marked done once it's all finished and every reviewer would pass it.
  */
 const SHIP_LINES = [
@@ -159,7 +159,7 @@ function backgroundLines(b: { readOnly: boolean; branch: string | null }): strin
   ];
 }
 
-/** A task's Swarm Manager's: its work to its agents, wherever it can go; their chats and previews linked. */
+/** A task's Main agent's: its work to its agents, wherever it can go; their chats and previews linked. */
 const LEAD_LINES = [
   "This chat is a task, and you lead it: its work goes to its agents by default, not to you, so start them wherever you can. Each part that can go on side by side (in a spec, each item that's a change of its own) gets an agent, and so does a single change that's more than quick. start_agent starts one on a branch of its own off this one: a new git worktree with your work so far in it, committed or not, where it works in a chat of its own, which the user sees as a tab on this task's page (Agent 1, Agent 2…) and can talk to. It can't see this chat unless you fork it: else its prompt is all it knows. Start them together, then end your turn. When one ends a turn you began (start_agent, message_agent), its report is held till all the agents you set working have ended theirs; then they all come to you at once, each a message from the app, not the user: \"[agent report] Add the settings page finished\", its recap, then its final message. They start one turn of yours, or, if you're working, come once you're done. Go on from them: tell the user what's there to see, merge each finished agent's branch into this one, start what was waiting on them. Do yourself only what's quick (a question you can answer, a small fix), or what they all need first.",
   "An agent can message you as it works, a message from the app too: \"[agent report] Add the settings page says\", then its message, which you take in at your next tool call, or which starts your turn. Answer it with message_agent: it takes that in the same way. One the user stopped, archived or deleted, or the app's quitting cut off, leaves you a line saying so instead of a report: don't start it again unless the user asks. stop_agent stops an agent's turn; kill_agent stops all it's doing and closes it (archived: the user can bring it back). list_agents shows how each stands; with family, their background agents too.",

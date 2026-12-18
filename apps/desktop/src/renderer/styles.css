@@ -772,8 +772,8 @@ svg {
   pointer-events: none;
 }
 
-/* Its rows' titles past their icons (where its headings' names start, over those icons: a caret and its gap, 12 and 8), the
-   icon and its gap (14 and 8), 8 in. */
+/* Its rows' titles start where its headings' names do: past a caret, an icon and their gaps (12, 14, 8 each), 8 in; their
+   icons under their headings'. */
 .kanban-tasks,
 .drag-stack {
   --title-in: calc(var(--inset-row) + 12px + 8px + 14px + 8px);
@@ -784,7 +784,7 @@ svg {
   display: flex;
   align-items: center;
   height: 36px;
-  padding-left: calc(var(--inset-row) + 12px + 8px);
+  padding-left: var(--title-in);
 }
 
 .kanban-group {
@@ -863,6 +863,12 @@ svg {
   grid-area: 1 / 1;
 }
 
+/* A heading's own icon that's no board state's (the Background tasks tab's, Layers): as a state icon is, 14, --muted. */
+.kanban-heading > .group-icon {
+  flex: none;
+  color: var(--muted);
+}
+
 .state-icon[data-state="done"] {
   color: var(--added);
 }
@@ -881,6 +887,15 @@ svg {
   width: var(--dot);
   height: var(--dot);
   border-radius: var(--radius-full);
+}
+
+/* An In progress task's with nothing to see: as big, a gray all but lost in its row's background (--faint, a third there). */
+.idle-dot {
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: var(--radius-full);
+  background: var(--faint);
+  opacity: 0.35;
 }
 
 .activity-dot[data-activity="asking"] {
@@ -1286,22 +1301,10 @@ svg {
   min-width: max-content;
 }
 
-/* The box's pills under it, all one color. */
-.composer-footer .pill {
-  color: var(--text);
-}
-
-/*
- * Its own choices, opened out (its Priority, who's making it): faded, words and icons --faint, a face half there, so they
- * never pull the eye from what's typed (the user's call, Dec 17: "quite faded out to not distract the user"); the same
- * pointed at or open (its menu's), their pill's background saying so, as any pill's.
- */
+/* The box's pills, under it and in it (its choices opened out), all one color (faded ones too dim: the user's call, Dec 17). */
+.composer-footer .pill,
 .composer-props .pill {
-  color: var(--faint);
-}
-
-.composer-props .pill .avatar {
-  opacity: 0.5;
+  color: var(--text);
 }
 
 .composer-footer .pill-chevron,

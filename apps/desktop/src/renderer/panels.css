@@ -24,13 +24,14 @@
 }
 
 /*
- * A bar's tabs (and the chat's +), 2 apart: more than fit scroll sideways in their list (its own
- * scrollbar hidden: useTabScrollbar's), never the page.
+ * A bar's tabs (and the chat's +), touching: no room between them, so a pointer going along them is always over one or
+ * another (the user's call, Dec 17); more than fit scroll sideways in their list (its own scrollbar hidden:
+ * useTabScrollbar's), never the page.
  */
 .main-tab-list,
 .side-tab-list {
   display: flex;
-  gap: 2px;
+  gap: 0;
   min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
@@ -153,7 +154,7 @@
 .side-tabs {
   position: relative;
   align-self: stretch;
-  gap: 2px;
+  gap: 0;
   min-width: 0;
   padding-left: 0;
 }
@@ -602,17 +603,6 @@
   margin-right: -4px;
 }
 
-/* Go to commit (a bot's Runs): at its right, as Stop is, there while it's pointed at, focused or picked out, as a board row's buttons are. */
-.running-row > .running-go {
-  margin-right: -4px;
-  cursor: pointer;
-  visibility: hidden;
-}
-
-.running-row:is(:hover, :focus-within, .selected) > .running-go {
-  visibility: visible;
-}
-
 /* Picked out (its page open beside the list), as a board's row is: behind it (::before, ui.css), not on it. */
 .list-item.running-row.selected {
   background: none;
@@ -727,32 +717,47 @@
   background: var(--bg);
 }
 
-/* What it checks (Instructions): a box filling its tab, typed in at once (a field's outline, ui.css); under it, what it does. */
+/*
+ * What it checks (Instructions), as Linear's issue description is (the user's call, Dec 17: "just editor with plaintext
+ * editing no bg ... with margin"): its words on the page itself, no box, no background, no outline, typed in at once,
+ * filling its tab in a column 720 wide at most in its middle, 32 under the tab bar and 24 in from its sides at least,
+ * --text-lg on --leading-lg as a page's words are; under it, what it does.
+ */
 .bot-instructions {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
   min-height: 0;
-  padding: 12px 16px 12px;
+  padding: 32px 24px 16px;
+}
+
+.bot-instructions-box,
+.bot-instructions-note {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
 }
 
 .bot-instructions-box {
   flex: 1;
   min-height: 0;
-  padding: 10px 12px;
-  line-height: var(--leading-md);
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
   resize: none;
   user-select: text;
 }
 
-/* Its robot and words, --muted, their left at the box's words' (12 in, past its outline). */
+/* Its robot and words, --muted, their left at the words'. */
 .bot-instructions-note {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 0;
-  padding-left: 13px;
   color: var(--muted);
   font-size: var(--text-sm);
 }

@@ -116,7 +116,7 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
     return shows("board demo");
   };
   const BOT_RUNS = "bot Bot: Tests / Runs";
-  const RUN = "task Fix the totals / Swarm Manager";
+  const RUN = "task Fix the totals / Main agent";
   /** The bot's page from the board shown, on Runs. */
   const openRuns = async () => {
     await page.locator('.kanban .bot-row[data-bot="Tests"]').click();
@@ -146,19 +146,19 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
     { atRun, atBot, atBoard },
   );
 
-  // ---- the task's page changed meanwhile changes nothing: the file beside it closed, Swarm Manager picked, then back: still the bot's page
+  // ---- the task's page changed meanwhile changes nothing: the file beside it closed, Main agent picked, then back: still the bot's page
   await openRuns();
   await openRun();
   await page.locator('button[aria-label="Side panel"]').first().click();
   await page.locator(".side-body").waitFor({ state: "detached", timeout: 3000 });
   const list = await shows(RUN);
-  await page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).locator("visible=true").click();
+  await page.locator(".main-header .main-tab", { hasText: "Main agent" }).locator("visible=true").click();
   const manager = await shows(RUN);
   await back();
   const afterTabs = await shows(BOT_RUNS);
   check(
     list.ok && manager.ok && afterTabs.ok,
-    "its page changed meanwhile (the file beside it closed, Swarm Manager picked): ⌘← still goes back to the bot's page, on Runs",
+    "its page changed meanwhile (the file beside it closed, Main agent picked): ⌘← still goes back to the bot's page, on Runs",
     { list, manager, afterTabs },
   );
 
@@ -169,14 +169,14 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   await page.keyboard.press("Escape");
   await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   const stayed = await shows(RUN);
-  await page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).locator("visible=true").click();
-  await shows("task Fix the totals / Swarm Manager");
+  await page.locator(".main-header .main-tab", { hasText: "Main agent" }).locator("visible=true").click();
+  await shows("task Fix the totals / Main agent");
   const box = page.locator(".conversation .composer textarea").locator("visible=true");
   await box.click();
   await box.press("Meta+ArrowLeft");
   const viaKeys = await shows(BOT_RUNS);
   check(
-    asked === "Close Swarm Manager?" && stayed.ok && viaKeys.ok,
+    asked === "Close Main agent?" && stayed.ok && viaKeys.ok,
     "⌘W is its tab's ×, asking first (Escape: nothing closed, the page as it was); ⌘← with its input box empty goes back: the bot's page, on Runs",
     { asked, stayed, viaKeys },
   );
@@ -187,7 +187,7 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   await page.locator(".page-title .crumb").locator("visible=true").click();
   const crumbBoard = await shows("board demo");
   await page.locator('.kanban .task-row[data-title="Fix the totals"]').click();
-  const fromBoard = await shows("task Fix the totals / Swarm Manager");
+  const fromBoard = await shows("task Fix the totals / Main agent");
   await back();
   const boardAgain = await shows("board demo");
   check(

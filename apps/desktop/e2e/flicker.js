@@ -520,7 +520,7 @@ function installRecorder() {
     if (AGENTS[title]) await agentTab(title).click();
     await page.waitForFunction(...shown(title));
   };
-  // A header tab by its name; Chat, the chat's tab showing it as a conversation (an app chat's is named Swarm Manager either way).
+  // A header tab by its name; Chat, the chat's tab showing it as a conversation (an app chat's is named Main agent either way).
   const tabButton = (name) => (name === "Chat" ? page.locator('.main-header .main-tab[data-view="chat"]') : page.locator(".main-header .main-tab", { hasText: name }));
   /** On the project's Kanban, its box set to a worktree, picked in its Worktree picker (the Kanban stays). */
   const pickWorktree = async (tree) => {
@@ -623,7 +623,7 @@ function installRecorder() {
       await show(`${label}: ${what}`, await click(act), isShown);
     }
     await show(`${label}: ⌃Tab, to a chat of 400 messages`, () => shortcut("Tab", "control"), shown("Heavy two"));
-    // Its task's own chat again: over an agent's, the Chat tab (Swarm Manager) is the task's first chat's, so a chat's own Chat and
+    // Its task's own chat again: over an agent's, the Chat tab (Main agent) is the task's first chat's, so a chat's own Chat and
     // Tests tabs are a task's first chat's.
     await show(`${label}: ⌃⇧Tab, back to its task's own chat of 400 messages`, () => shortcut("Tab", "control", "shift"), shown("Heavy one"));
     const whole = () => document.querySelectorAll(".messages:not([hidden]) .messages-inner .message").length === 200 && !document.querySelector(".messages:not([hidden]) .spec-view");
@@ -648,7 +648,7 @@ function installRecorder() {
       ["the project's row, from an agent's chat: its Kanban", projectRow("demo"), kanban()],
       ["a task's row, after another's agent", row("Alpha one"), shown("Alpha one")],
       ["an agent's tab, on a branch", agentTab("Fix agent"), shown("Fix agent")],
-      ["its task's own tab (Swarm Manager), from its agent on a branch", tabButton("Swarm Manager"), shown("Alpha one")],
+      ["its task's own tab (Main agent), from its agent on a branch", tabButton("Main agent"), shown("Alpha one")],
       ["the agent's tab again, from its task's chat", agentTab("Fix agent"), shown("Fix agent")],
       // A project without a folder: its row opens its Kanban, each of its chats a task on it; so does the chats in no project's
       // row, for them.

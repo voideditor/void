@@ -5,7 +5,7 @@ import { emit } from "./ipc";
 import type { StoredProject } from "./store";
 
 /**
- * What a project's tasks' Swarm Managers may do with their work (docs/design.md, A project's settings: GitHub
+ * What a project's tasks' Main agents may do with their work (docs/design.md, A project's settings: GitHub
  * instructions), kept on the project (`gitPermissions`): each one the user's picked, the rest as at first. At first they
  * commit, and ask before each step that leaves this Mac (a push, a pull request opened, one merged); they make pull requests
  * if the user's GitHub has one of theirs (where that can't be told, they don't).
@@ -55,7 +55,7 @@ export function gitPermissionsOf(project: StoredProject | undefined): GitPermiss
   return permissions(project?.gitPermissions ?? {}, answered === true);
 }
 
-/** A project's, its pull requests' default waited for (a Swarm Manager's tools act on them). */
+/** A project's, its pull requests' default waited for (a Main agent's tools act on them). */
 export async function gitPermissions(projectId: string): Promise<GitPermissions> {
   const saved = (await store.projects()).find((p) => p.id === projectId)?.gitPermissions ?? {};
   return permissions(saved, isOn(saved.prs) || (await madePullRequests()));

@@ -464,11 +464,12 @@ async function teamScreens() {
     await page.keyboard.press("Escape");
     await page.mouse.move(0, 400);
   }
-  // A line more (Shift+Enter) opens the box out: its title, Priority and who's making it.
+  // Its arrows open the box out (a line more is only a line): its Name, Priority and who's making it.
   if (!ONLY.length || ["kanban-box", "kanban-makes", "kanban-reviewer"].some((name) => ONLY.includes(name))) {
     await page.fill(".kanban .composer textarea", "Add a receipt page");
     await page.press(".kanban .composer textarea", "Shift+Enter");
     await page.keyboard.type("Show what was bought and the total.");
+    if (!(await page.locator(".kanban .composer-props").count())) await page.locator(".kanban .composer-more").click();
     await page.mouse.move(0, 400);
     await page.locator(".kanban .composer-props").waitFor();
     await sleep(300);
@@ -701,7 +702,7 @@ async function teamScreens() {
     await page.click('.panel-toggles button[aria-label="Side panel"]');
   }
 
-  // A step its Swarm Manager proposes for your yes, over its input box (Shipping): a pull request preview.
+  // A step its Main agent proposes for your yes, over its input box (Shipping): a pull request preview.
   if (!ONLY.length || ONLY.includes("chat-proposal")) {
     await openTask("Add the checkout flow");
     await page.locator(".thread-composer textarea").waitFor();

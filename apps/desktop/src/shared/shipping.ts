@@ -1,4 +1,4 @@
-/** What a task's Swarm Manager may do with its work, and a step of it proposed for the user's yes (main/agent/shipping.ts). */
+/** What a task's Main agent may do with its work, and a step of it proposed for the user's yes (main/agent/shipping.ts). */
 
 /** A step of shipping a task's work that the AI proposes (propose_push, propose_create_pr, propose_merge_pr). */
 export type GitStep = "push" | "create_pr" | "merge_pr";

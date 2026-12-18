@@ -193,12 +193,12 @@ const HELPERS = () => {
   const projectRow = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') });
   // Conversation is its task's own chat, its row's on the Kanban; Spec and Asks are its agents, oldest first, each a tab over
   // its chat.
-  const TABS = { Conversation: "Swarm Manager", Spec: "Agent 1", Asks: "Agent 2" };
+  const TABS = { Conversation: "Main agent", Spec: "Agent 1", Asks: "Agent 2" };
   const open = async (title) => {
     await projectRow.locator(".row-main").click();
     await page.locator('.kanban .task-row[data-title="Conversation"]').click();
     await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Conversation");
-    if (TABS[title] !== "Swarm Manager") await page.locator(".main-header .main-tab", { hasText: TABS[title] }).click();
+    if (TABS[title] !== "Main agent") await page.locator(".main-header .main-tab", { hasText: TABS[title] }).click();
     await page.locator(".main-header .main-tab-item.selected", { hasText: TABS[title] }).waitFor();
   };
 

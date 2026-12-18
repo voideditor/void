@@ -47,7 +47,7 @@ export function reviewerIcon(review: Review | undefined) {
 }
 
 /**
- * Across the chat's header: the chat's tab, for its mode (Swarm Manager, whatever its mode, over a chat of the app's: `manager`);
+ * Across the chat's header: the chat's tab, for its mode (Main agent, whatever its mode, over a chat of the app's: `manager`);
  * over a task (docs/design.md, A task), its agents' tabs, then + for another (⌘T).
  */
 export function MainTabs({ mode, view, manager = false, menu, lines, read, onChange, onClose, agents = [], onAddAgent }: {
@@ -61,7 +61,7 @@ export function MainTabs({ mode, view, manager = false, menu, lines, read, onCha
   manager?: boolean;
   menu?: MenuEntry[] | undefined;
   onChange: (view: MainView) => void;
-  /** Its own tab's × (a task's Swarm Manager's: archive the task, asked first). */
+  /** Its own tab's × (a task's Main agent's: archive the task, asked first). */
   onClose?: (() => void) | undefined;
   agents?: AgentTab[] | undefined;
   onAddAgent?: (() => void) | undefined;
@@ -70,7 +70,7 @@ export function MainTabs({ mode, view, manager = false, menu, lines, read, onCha
   const scrollbar = useTabScrollbar(list);
   useShownTabInView(list, view);
   const tabs: (AgentTab & { value: string })[] = [
-    { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Swarm Manager", onPick: () => onChange(mode), menu, lines, read, ...(onClose && { onClose }) },
+    { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Main agent", onPick: () => onChange(mode), menu, lines, read, ...(onClose && { onClose }) },
     ...agents.map((agent) => ({ ...agent, value: agentTabValue(agent.key) })),
   ];
   return (

@@ -117,7 +117,7 @@ const pressed = (open: () => void) => (e: KeyboardEvent) => {
  * heading's name starts, then its kind's (named by its tooltip), then its words; how long it's been at it (or how long ago it
  * ended), and Stop while it goes; the one open beside the list (a bot's Runs' Transcript) picked out.
  */
-function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen: () => void }) {
+export function RunRow({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen: () => void }) {
   const { stop, read } = entry;
   const reach = () => void read?.().catch(() => {});
   // Once what its page shows is read (as it was reached, mostly); not waiting long for a slow read, which then comes in after.
@@ -173,7 +173,7 @@ function Part({ group: { label, entries, open }, picked, onFold, onPick }: PartP
       {open && entries.length > 0 && (
         <div className="kanban-rows running-rows">
           {entries.map((e) => (
-            <Row key={e.key} entry={e} picked={e.key === picked} onOpen={() => onPick(e.pick)} />
+            <RunRow key={e.key} entry={e} picked={e.key === picked} onOpen={() => onPick(e.pick)} />
           ))}
         </div>
       )}

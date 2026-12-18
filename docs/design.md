@@ -1236,12 +1236,17 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   sessions finish. Reviews changes based on your instructions." (`--muted`, `--text-sm`, centered under the box; the user's
   calls, Dec 17: "should be centered horizontally", "Checks changes -> Reviews changes"; the
   user's call, Dec 17: as a chat it looked like a message, and the Main agent only starts it, never talks to it); no
-  input box. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is): the sessions it
-  reviewed, each a group under its name, "Session: " before it (as the Background tasks tab's groups are: Caret, name, count; open at first), the one
-  with the latest run first, and under each a row a review of its commits, newest first, a level in from its heading: its
-  verdict's icon where its heading's name starts, "Commit: " and the commit's short id past it, then its subject (`.list-detail`), when (the
-  user's call, Dec 17: "the a1234 thing is first and the description is the commit text"), no button of its own; no robot by them (the page is the bot's: organization says which is the
-  swarm and which the bot); clicked, its Transcript opens in a column at
+  input box. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is), doubly nested
+  (`BotRuns`; the user's call, Dec 18: "it lists the session, and then it lists the commit, and then it lists the bot. And
+  there's a row for each of them"): the sessions it reviewed, each a heading, "Session: " and its name, how many commits
+  (as the Background tasks tab's groups are: Caret, name, count), the one with the latest run first; a level in, each of
+  its commits, newest first, a heading too: its caret under the session's name, "Commit: " and its short id, then its
+  subject (`.list-detail`), in a row's weight (the user's call, Dec 17: "the a1234 thing is first and the description is the
+  commit text"); two levels in, the bot's review of it, a row: its verdict's icon under the commit's name, its robot,
+  "Bot: " and its name, how it came out (Passed, Failed, Reviewing, Canceled, No verdict), when. Everything open as it
+  first shows, nothing picked, no Transcript open (the user's call); each heading folds what's under it. (Tag
+  checkpoint-before-runs-nesting is the list as it was before: each session's commits a row each.) A review clicked, its
+  Transcript opens in a column at
   the page's right, as a task's side column is beside its chat: under the title bar, its tab bar level with the page's
   (the tabs over the list alone), the split's handle between, down to the page's foot. One tab, Transcript
   (`ScrollText`), with its ×; under it, as atop a run's page in a task's Background tasks tab, its breadcrumbs (the user's

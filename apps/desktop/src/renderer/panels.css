@@ -660,6 +660,27 @@
 }
 
 /*
+ * A bot's Runs, doubly nested (BotRuns; the user's call, Dec 18): a session's heading; a level in, each of its commits' (its
+ * caret under the session's name, as a row's icon is under its heading's: Commit: its short id, then its subject, faded, in a
+ * row's weight); two levels in, the bot's review of it, a row (its verdict's icon under the commit's name).
+ */
+.kanban-heading.running-commit-heading {
+  padding-left: calc(var(--inset-row) + 14px + 8px);
+  font-weight: normal;
+}
+
+.running-commit-heading > .list-detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.running-commit > .list-item.running-row {
+  padding-left: calc(var(--inset-row) + (14px + 8px) * 2);
+}
+
+/*
  * A review's verdict, at the end of its chat (ReviewRunView's Verdict): outlined, --radius-md, 10 by 12 in; its head its
  * verdict's magnifier, Verdict (--muted) and how it came out (500, in its color: Passed --added, Failed --removed,
  * Canceled --muted); under it, what it found, a fail's all of it.

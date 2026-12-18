@@ -37,12 +37,12 @@ export async function listed({ task, projectId }: TaskLead) {
 
 async function picked(projectId: string, names: string[] | undefined) {
   const bots = await repoReviewers.localOf(projectId);
-  if (!bots.length) throw new Error("This project has no PR reviewers. Create one on its board first.");
+  if (!bots.length) throw new Error("This project has no review bots. Create one on its board first.");
   if (!names?.length) return bots;
   const wanted = new Set(names.map((n) => n.trim().toLowerCase()));
   const selected = bots.filter((b) => wanted.has(b.name.toLowerCase()));
   for (const bot of selected) wanted.delete(bot.name.toLowerCase());
-  if (wanted.size) throw new Error(`Unknown PR reviewer ${[...wanted].join(", ")}. Use list_reviewers for their names.`);
+  if (wanted.size) throw new Error(`Unknown review bot ${[...wanted].join(", ")}. Use list_reviewers for their names.`);
   return selected;
 }
 
@@ -70,12 +70,12 @@ function said(verdicts: Verdict[]) {
   return verdicts.map(({ name, review, commit }) => ({ name, ...(commit && { commit }), verdict: SAID[review.state], ...("summary" in review && { summary: review.summary }), ...(review.state === "failed" && review.critique && { found: review.critique }) }));
 }
 
-/** The report of an ask over: "[agent report] Reviewers finished", each one's verdict, then what each that failed found. */
+/** The report of an ask over: "[agent report] Review bots finished", each one's verdict, then what each that failed found. */
 function reportOf(verdicts: Verdict[]): string {
   const results = said(verdicts).map((v) => ({ ...v, name: v.commit ? `${v.name} (${v.commit.slice(0, 7)})` : v.name }));
   const lines = results.map((v) => `- ${v.name} ${v.verdict}${v.summary ? `: ${v.summary}` : ""}`);
   const found = results.flatMap((v) => (v.found ? ["", `${v.name} found:`, "", quoted(v.found)] : []));
-  return ["[agent report] Reviewers finished", "", ...lines, ...found].join("\n");
+  return ["[agent report] Review bots finished", "", ...lines, ...found].join("\n");
 }
 
 /** One at a time, so an ask's never reported twice by two looks at once. */
@@ -114,7 +114,7 @@ export async function runReviewers({ task, projectId }: TaskLead, manager: strin
   if (!how.wait) {
     await file.change((all) => [...all, ask]);
     void look();
-    return { reviewing: bots.map((b) => b.name), note: "Their verdicts come to you together once they're all in ([agent report] Reviewers finished)." };
+    return { reviewing: bots.map((b) => b.name), note: "Their verdicts come to you together once they're all in ([agent report] Review bots finished)." };
   }
   const end = Date.now() + how.timeoutMs;
   for (;;) {

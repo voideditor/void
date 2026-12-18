@@ -6,7 +6,7 @@
 // it's asked): its chats' commits, an agent's branch's too (as its task's), each reviewed in a worktree of its own checked
 // out at that commit, removed once it's done, its chat told the commit and the files it changed (not its diff: it reads that,
 // commit_diff). They take turns in one queue, newest commits first, two at once; their verdicts on its newest come to the
-// Swarm Manager together once they're all in, a message of the app's ("[agent report] Reviewers finished": each one's, then
+// Swarm Manager together once they're all in, a message of the app's ("[agent report] Review bots finished": each one's, then
 // what each that failed found). No reviewer reviews a commit twice: not once it's merged into another branch, nor once its
 // task's deleted. Each is a run on its task, listed in its Background tab with its verdict (the mock fails a commit whose
 // changes say "do not ship"), and opens to what it found and its review chat. A fake gh says feature's pull request is open
@@ -142,7 +142,7 @@ const short = (sha) => sha.slice(0, 7);
   /** A task's own chat, its Swarm Manager's: its ID, once it's there. */
   const managerOf = (worktree) => until(async () => (await state()).threads.find((t) => t.worktreePath === worktree && !t.role && !t.reviewRun)?.id, 10000);
   /** Its reports of its reviewers' verdicts so far: a run_reviewers ask's, once they're all in. */
-  const reportsOf = (id) => (thread(id)?.messages ?? []).filter((m) => m.role === "user" && m.text.startsWith("[agent report] Reviewers finished")).map((m) => m.text);
+  const reportsOf = (id) => (thread(id)?.messages ?? []).filter((m) => m.role === "user" && m.text.startsWith("[agent report] Review bots finished")).map((m) => m.text);
   /** What its run_reviewers calls gave back, as its replies have them. */
   const ranIn = (id) => (thread(id)?.messages ?? []).flatMap((m) => m.parts ?? []).filter((p) => p.type === "tool-run_reviewers" || (p.type === "dynamic-tool" && p.toolName === "run_reviewers")).map((p) => p.output);
   // Its project's reviewers review nothing unasked: a task's Swarm Manager asks them (run_reviewers), here the mock's own call.
@@ -209,8 +209,8 @@ const short = (sha) => sha.slice(0, 7);
   const manager = await managerOf(TASK);
   const firstReport = await until(() => reportsOf(manager)[0], 20000);
   check(
-    same(ranIn(manager)[0]?.reviewing, REVIEWERS) && !("verdicts" in (ranIn(manager)[0] ?? {})) && firstReport === ["[agent report] Reviewers finished", "", ...REVIEWERS.map((name) => `- ${name} passed: It does what the spec asks`)].join("\n"),
-    "run_reviewers answers at once (the three reviewing); their verdicts come to the task's Swarm Manager together once they're in, a message of the app's: Reviewers finished, each one's",
+    same(ranIn(manager)[0]?.reviewing, REVIEWERS) && !("verdicts" in (ranIn(manager)[0] ?? {})) && firstReport === ["[agent report] Review bots finished", "", ...REVIEWERS.map((name) => `- ${name} passed: It does what the spec asks`)].join("\n"),
+    "run_reviewers answers at once (the three reviewing); their verdicts come to the task's Swarm Manager together once they're in, a message of the app's: Review bots finished, each one's",
     { ran: ranIn(manager)[0], firstReport },
   );
 
@@ -318,7 +318,7 @@ const short = (sha) => sha.slice(0, 7);
   const failedReport = await until(() => reportsOf(manager).find((text) => text.includes(" failed")), 20000);
   const BY_ORDER = [...REVIEWERS, "Docs"];
   check(
-    failedReport === ["[agent report] Reviewers finished", "", ...BY_ORDER.map((name) => `- ${name} failed: It says do not ship`), ...BY_ORDER.flatMap((name) => ["", `${name} found:`, "", "> Take out what says do not ship."])].join("\n"),
+    failedReport === ["[agent report] Review bots finished", "", ...BY_ORDER.map((name) => `- ${name} failed: It says do not ship`), ...BY_ORDER.flatMap((name) => ["", `${name} found:`, "", "> Take out what says do not ship."])].join("\n"),
     "their verdicts to the Swarm Manager, together: each one failed it (why), then what each found",
     failedReport,
   );
@@ -385,7 +385,7 @@ const short = (sha) => sha.slice(0, 7);
   );
   await page.locator(`${pastCards} .running-kind`).first().hover();
   const kindTip = await page.locator(".tooltip").first().innerText().catch(() => null);
-  check(kindTip === "Reviewer", "a review's kind, named by its tooltip: Reviewer", kindTip);
+  check(kindTip === "Bot", "a review's kind, named by its tooltip: Bot", kindTip);
   await page.mouse.move(0, 0);
 
   // ---- a review, picked: its page in the tab's place (Back, Background › its bot, its robot), what it found, then its chat,
@@ -470,7 +470,7 @@ const short = (sha) => sha.slice(0, 7);
   const cached = await until(() => reportsOf(manager)[reports]);
   await lookedAgain();
   check(
-    cached === "[agent report] Reviewers finished\n\n- Docs passed: It does what the spec asks" && runs().filter((r) => r.commit.sha === merged).length === 1,
+    cached === "[agent report] Review bots finished\n\n- Docs passed: It does what the spec asks" && runs().filter((r) => r.commit.sha === merged).length === 1,
     "a repeat request reports the cached verdict without another run or waiting for another verdict event",
     cached,
   );

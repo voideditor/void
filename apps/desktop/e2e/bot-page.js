@@ -42,6 +42,14 @@ git(REPO, "add", ".");
 git(REPO, "commit", "-qm", "init");
 // Two tasks' branches, with no commits of their own: nothing for the bots to review while the test runs.
 for (const [dir, branch] of [[RECEIPT, "receipt"], [TOTALS, "totals"]]) git(REPO, "worktree", "add", "-qb", branch, dir);
+// The receipt's reviewed commit, a real one (its Go to commit shows its changes), on a branch of no task's: no bot reviews it
+// while the test runs.
+git(REPO, "checkout", "-qb", "receipt-page");
+fs.writeFileSync(path.join(REPO, "receipt.js"), "export const receipt = (items) => items.map((item) => item.name);\n");
+git(REPO, "add", ".");
+git(REPO, "commit", "-qm", "Add the receipt page");
+const RECEIPT_SHA = git(REPO, "rev-parse", "HEAD");
+git(REPO, "checkout", "-q", "main");
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
@@ -67,7 +75,7 @@ fs.writeFileSync(
 );
 // Its runs, oldest first, as the app keeps them: the receipt's commit passed, then the totals' failed; and one by a bot
 // that's gone since, on no page. The failed one's review chat, to open.
-const SHA = { receipt: "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678", totals: "f0e1d2c3b4a5968778695a4b3c2d1e0f12345678" };
+const SHA = { receipt: RECEIPT_SHA, totals: "f0e1d2c3b4a5968778695a4b3c2d1e0f12345678" };
 // Each's review chat, a thread of its own (an id as every thread's).
 const CHATS = { "run-receipt": "bbbbbbbb-0000-4000-8000-000000000001", "run-old": "bbbbbbbb-0000-4000-8000-000000000002", "run-totals": "bbbbbbbb-0000-4000-8000-000000000003" };
 const run = (id, reviewerId, reviewer, task, commit, review, minutes) => ({ id, reviewerId, reviewer, projectId: "p-demo", task, commit, review, at: at + minutes * 60_000, chat: CHATS[id] });
@@ -222,21 +230,22 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   );
 
   // ---- Runs: as the Background tab lists what ran (RunningList): Running now (none), then Past, open, its own runs alone,
-  // newest first, a card each (36 tall): its verdict, its robot (its kind), its task's title, its commit and when
+  // newest first, a row each (36 tall): nothing in its heading's caret's room, its verdict where its heading's name starts,
+  // the commit's short id, then its subject, when; Go to commit at its right while it's pointed at
   await tab("Runs").click();
   const pastCards = ".bot-page .running-part .running-row";
   await page.locator(pastCards).first().waitFor({ timeout: 3000 });
   const listed = await page.locator(pastCards).evaluateAll((all) =>
-    all.map((c) => ({ run: c.dataset.running, verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, robot: !!c.querySelector(".running-kind .bot-icon"), group: c.closest(".running-part")?.dataset.part, task: c.querySelector(".label")?.textContent, commit: c.querySelector(".list-detail")?.textContent, when: c.querySelector(".list-time")?.textContent, tall: Math.round(c.getBoundingClientRect().height) })),
+    all.map((c) => ({ run: c.dataset.running, verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, robot: !!c.querySelector(".running-kind .bot-icon"), group: c.closest(".running-part")?.dataset.part, commit: c.querySelector(".label")?.textContent, subject: c.querySelector(".list-detail")?.textContent, when: c.querySelector(".list-time")?.textContent, tall: Math.round(c.getBoundingClientRect().height), under: Math.round(c.querySelector(".reviewer-icon").getBoundingClientRect().left - c.closest(".running-part").querySelector(".kanban-heading .label").getBoundingClientRect().left), go: c.querySelector(".running-go")?.getAttribute("aria-label") ?? null })),
   );
   const parts = await page.locator(".bot-page .running-part > .kanban-heading").evaluateAll((all) => all.map((f) => [f.closest(".running-part")?.dataset.part, f.getAttribute("aria-expanded")]));
   const runsPicked = await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent();
   check(
     same(listed.map(({ when: _, ...r }) => r), [
-      { run: "run:run-totals", verdict: "failed", robot: false, group: "Swarm: Fix the totals", task: "Round totals to cents", commit: "f0e1d2c", tall: 36 },
-      { run: "run:run-receipt", verdict: "passed", robot: false, group: "Swarm: Add the receipt", task: "Add the receipt page", commit: "a1b2c3d", tall: 36 },
+      { run: "run:run-totals", verdict: "failed", robot: false, group: "Swarm: Fix the totals", commit: "f0e1d2c", subject: "Round totals to cents", tall: 36, under: 0, go: "Go to commit" },
+      { run: "run:run-receipt", verdict: "passed", robot: false, group: "Swarm: Add the receipt", commit: SHA.receipt.slice(0, 7), subject: "Add the receipt page", tall: 36, under: 0, go: "Go to commit" },
     ]) && listed.every((r) => / ago$/.test(r.when ?? "")) && same(parts, [["Swarm: Fix the totals", "true"], ["Swarm: Add the receipt", "true"]]) && runsPicked === "Runs",
-    "Runs (picked): its swarms, each under its name (open, Swarm: before it), the latest run's first; under each, a row a review of its commits (36 tall): its verdict, the commit's subject and short id, when; no robot by a swarm's name",
+    "Runs (picked): its swarms, each under its name (open, Swarm: before it), the latest run's first; under each, a row a review of its commits (36 tall): nothing under its heading's caret, its verdict under its heading's name, the commit's short id, then its subject, when, Go to commit; no robot by a swarm's name",
     { listed, parts, runsPicked },
   );
 
@@ -314,6 +323,32 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.locator('.bot-page .bot-transcript button[aria-label="Close Transcript"]').click();
   const again = await until(async () => (await page.locator(".bot-page .bot-transcript").count()) === 0 && (await page.locator(pastCards).count()) === 2 && (await page.locator(".bot-page .running-row.selected").count()) === 0, 3000);
   check(!!again, "its ×: the Transcript closed, the list as it was, nothing picked out");
+
+  // ---- a run's Go to commit (at its row's right while it's pointed at): its task's page, its column's Changes on that
+  // commit's changes; ⌘← back to the bot's page, on Runs
+  const receiptRow = page.locator('.bot-page .running-row[data-running="run:run-receipt"]');
+  await page.mouse.move(0, 0);
+  const goHidden = await receiptRow.locator(".running-go").evaluate((b) => getComputedStyle(b).visibility);
+  await receiptRow.hover();
+  const goShown = await receiptRow.locator(".running-go").evaluate((b) => getComputedStyle(b).visibility);
+  await receiptRow.locator(".running-go").click();
+  const atCommit = await until(
+    () =>
+      page.evaluate(() => {
+        const files = [...document.querySelectorAll('[data-pane="side"] .changes .changed-file-header')].map((h) => h.textContent ?? "");
+        const page = document.querySelector(".page-title .bar-title")?.textContent ?? null;
+        const tab = document.querySelector('[data-pane="side"] .side-tab.selected .label')?.textContent ?? null;
+        return files.length ? { page, tab, files: files.map((f) => (f.includes("receipt.js") ? "receipt.js" : f)) } : null;
+      }),
+    8000,
+  );
+  check(
+    goHidden === "hidden" && goShown === "visible" && same(atCommit, { page: "Add the receipt", tab: "Changes", files: ["receipt.js"] }),
+    "Go to commit, there while its row's pointed at: its task's page, its column's Changes on that commit's changes (its one file)",
+    { goHidden, goShown, atCommit },
+  );
+  await goBack();
+  await page.locator(pastCards).first().waitFor({ timeout: 5000 });
 
   // ---- its bars as a task's: its project's name and its first tab where a task's are, its robot where a task's title
   // starts and its name after it (a task's page, from its board, with no column beside it, as the bot's page has none; its

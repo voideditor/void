@@ -11,7 +11,7 @@ import { updateState } from "./queries";
 import { ReviewRunView } from "./ReviewRunView";
 import { runEntry, RunningList, type Folds } from "./RunningTab";
 import { botPage, type BotTab, type Shell, type View } from "./shell";
-import { openFile, openRunning, type Panes } from "./sideTabs";
+import { openCommit, openFile, openRunning, type Panes } from "./sideTabs";
 import { useTabScrollbar } from "./tabScrollbar";
 import { chatsIn, folderName } from "./target";
 import { BotIcon, botColor } from "./ui/BotIcon";
@@ -43,6 +43,8 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
     shell.openFrom({ kind: "thread", threadId });
     shell.openBeside(change, threadId);
   };
+  // Go to commit: its task's page, its column's Changes on that commit.
+  const goToCommit = (chat: string, hash: string) => besideTask(chat, (p) => openCommit(p, hash));
   return (
     <div className="bot-page" data-bot={bot.id}>
       <header className="bar page-title">
@@ -62,7 +64,7 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
             shown={view.tab}
             view={(tab) =>
               tab === "runs" ? (
-                <Runs runs={runs} bots={state.repoReviewers} picked={picked?.run.id} onPick={setOpen} />
+                <Runs runs={runs} bots={state.repoReviewers} picked={picked?.run.id} onPick={setOpen} onCommit={goToCommit} />
               ) : (
                 <Instructions key={bot.id} bot={bot} />
               )
@@ -191,16 +193,19 @@ type BotRun = ReturnType<typeof runsOf>[number];
 
 /**
  * The tasks a bot reviewed (RunningList, by their own group): each swarm under its name, its rows this bot's reviews of its
- * commits (the verdict's icon, the commit's subject and short id, when), no robot by them: the page is the bot's (the
- * user's call, Dec 17: never a bot's robot by a swarm's name). The one whose Transcript is open picked out; one clicked,
- * its Transcript open (BotPage). None yet: Empty.
+ * commits (the verdict's icon, the commit's short id, then its subject, faded, when; Go to commit while it's pointed at),
+ * no robot by them: the page is the bot's (the user's call, Dec 17: never a bot's robot by a swarm's name). The one whose
+ * Transcript is open picked out; one clicked, its Transcript open (BotPage). None yet: Empty.
  */
-function Runs({ runs, bots, picked, onPick }: { runs: BotRun[]; bots: RepoReviewer[]; picked: string | undefined; onPick: (id: string) => void }) {
-  // Its robot's in the page's title, not again by each run: a run is a commit of its task's, under the task's name.
-  const entries = useMemo(() => runs.map(({ run, title }) => {
+function Runs({ runs, bots, picked, onPick, onCommit }: { runs: BotRun[]; bots: RepoReviewer[]; picked: string | undefined; onPick: (id: string) => void; onCommit: (chat: string, hash: string) => void }) {
+  // Its robot's in the page's title, not again by each run: a run is a commit of its task's, under the task's name; the
+  // commit by its short id first, its subject after (the user's call, Dec 17: "the a1234 thing is first and the description
+  // is the commit text"), Go to commit opening its task's Changes on it.
+  const entries = useMemo(() => runs.map(({ run, chat, title }) => {
     const { bot: _bot, kind: _kind, kindName: _name, ...entry } = runEntry(run, bots);
-    return { ...entry, title: run.commit.subject, detail: run.commit.sha.slice(0, 7), group: { id: run.task, label: `Swarm: ${title}` } };
-  }), [runs, bots]);
+    const go = chat && { label: "Go to commit", run: () => onCommit(chat.id, run.commit.sha) };
+    return { ...entry, title: run.commit.sha.slice(0, 7), detail: run.commit.subject, group: { id: run.task, label: `Swarm: ${title}` }, ...(go && { go }) };
+  }), [runs, bots, onCommit]);
   const [folds, setFolds] = useState<Folds>({});
   return <RunningList by="own" entries={entries} folds={folds} picked={picked && `run:${picked}`} onFold={setFolds} onPick={(pick) => onPick(pick.id)} />;
 }

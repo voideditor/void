@@ -548,10 +548,11 @@
 
 /*
  * The column's Background tab (docs/design.md, Running), as a board is (Kanban): Running now, then Past, each a group, its
- * heading a row (.kanban-heading: caret, icon, name, count) and its rows under it, every row 36 tall, touching (the user's
- * call, Dec 17: no cards, no gaps, no bubble on a count). A row: its state's icon where a heading's caret is, its kind's
- * where a heading's icon is, so its words start where a heading's name does; a command's preview in --font-mono, how long
- * or how long ago, and Stop while it goes. One clicked: its page, under a bar of its own (Background › its name).
+ * heading a row (.kanban-heading: caret, name, count) and its rows under it, every row 36 tall, touching (the user's
+ * call, Dec 17: no cards, no gaps, no bubble on a count). A row: nothing in its heading's caret's room (the user's call,
+ * Dec 17: "the dropdown arrow column should be blank"), its state's icon where its heading's name starts, as a board's row's
+ * is, then its kind's, then its words; a command's preview in --font-mono, how long or how long ago, and Stop while it goes.
+ * One clicked: its page, under a bar of its own (Background tasks › its name).
  */
 .running-page > .messages-inner {
   gap: 0;
@@ -560,16 +561,12 @@
 /* The arrow over it, as over a board's row (the user's call, Dec 17); its Stop, a button in it, the hand, as a board row's buttons have it. */
 .list-item.running-row {
   height: 36px;
+  padding-left: calc(var(--inset-row) + 12px + 8px);
   border-radius: 0;
 }
 
 .running-row .running-stop {
   cursor: pointer;
-}
-
-/* Its state's icon (14) in a heading's caret's room (12): 2 out of it, so its kind's icon is where a heading's is. */
-.running-row > :first-child {
-  margin-right: -2px;
 }
 
 .running-row > .label {
@@ -603,6 +600,17 @@
 /* Its Stop: at its right, as far in as from its top and bottom (36: 5, its line's 1 and 4). */
 .running-row > .running-stop {
   margin-right: -4px;
+}
+
+/* Go to commit (a bot's Runs): at its right, as Stop is, there while it's pointed at, focused or picked out, as a board row's buttons are. */
+.running-row > .running-go {
+  margin-right: -4px;
+  cursor: pointer;
+  visibility: hidden;
+}
+
+.running-row:is(:hover, :focus-within, .selected) > .running-go {
+  visibility: visible;
 }
 
 /* Picked out (its page open beside the list), as a board's row is: behind it (::before, ui.css), not on it. */

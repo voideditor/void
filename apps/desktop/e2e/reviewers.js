@@ -97,7 +97,7 @@ const readJson = (file, empty) => (fs.existsSync(file) ? JSON.parse(fs.readFileS
 const chat = (id) => readJson(path.join(DATA, "threads", `${id}.json`), null);
 const runs = () => readJson(path.join(DATA, "review-runs.json"), []);
 const ranBy = () => [...new Set(runs().map((r) => r.reviewerId))];
-const reports = () => chat(ROOT).messages.filter((m) => m.role === "user" && m.text.startsWith("[agent report] Reviewers finished"));
+const reports = () => chat(ROOT).messages.filter((m) => m.role === "user" && m.text.startsWith("[agent report] Review bots finished"));
 const results = (tool) => chat(ROOT).messages.flatMap((m) => m.parts ?? [])
   .filter((p) => p.type === `tool-${tool}` || (p.type === "dynamic-tool" && p.toolName === tool))
   .map((p) => p.output);

@@ -844,10 +844,10 @@ svg {
 }
 
 /*
- * A board state's icon (StateIcon), the same on a group's heading and in a Status menu, never on a row: 14, lucide's (Bots'
- * our own), in one shade, --muted, every heading's alike (Backlog's and Canceled's too, Bots' as much as any); Done's
- * --added, the check. In progress's and Recurring's have a dot in their ring, --muted. A row has its dot alone (.activity-dot); a task
- * not started, Run in its place on hover, as its ⋯ shows.
+ * A board state's icon (StateIcon), on a row where its status goes (a task's not in progress: its group's) and in a Status
+ * menu, never on a group's heading (the user's call, Dec 17): 14, lucide's (Bots' our own), in one shade, --muted (Backlog's
+ * and Canceled's too); Done's --added, the check. In progress's and Recurring's have a dot in their ring, --muted. An In
+ * progress row has its dot instead (.activity-dot).
  */
 .state-icon {
   display: inline-grid;
@@ -1286,10 +1286,22 @@ svg {
   min-width: max-content;
 }
 
-/* The box's pills, under it and in it (its choices opened out), all one color. */
-.composer-footer .pill,
-.composer-props .pill {
+/* The box's pills under it, all one color. */
+.composer-footer .pill {
   color: var(--text);
+}
+
+/*
+ * Its own choices, opened out (its Priority, who's making it): faded, words and icons --faint, a face half there, so they
+ * never pull the eye from what's typed (the user's call, Dec 17: "quite faded out to not distract the user"); the same
+ * pointed at or open (its menu's), their pill's background saying so, as any pill's.
+ */
+.composer-props .pill {
+  color: var(--faint);
+}
+
+.composer-props .pill .avatar {
+  opacity: 0.5;
 }
 
 .composer-footer .pill-chevron,

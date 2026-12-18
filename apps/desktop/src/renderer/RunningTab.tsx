@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ChevronRight, Layers, Square } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Layers, Square } from "lucide-react";
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { AppState, RepoReviewer, ReviewRun, WorkItem } from "../shared/types";
@@ -48,6 +48,8 @@ interface Entry {
   /** The group it's listed under where a list groups by its own (a bot's Runs: its task's). */
   group?: { id: string; label: string };
   stop?: () => void;
+  /** Where it goes beside its page, a button at its right while it's pointed at (a bot's Runs: Go to commit). */
+  go?: { label: string; run: () => void };
   /** What its page shows, read as its card's reached (pointed at, or by the keyboard): clicked, its page shows whole. */
   read?: () => Promise<unknown>;
 }
@@ -90,7 +92,8 @@ export function runEntry(run: ReviewRun, bots: readonly RepoReviewer[]): Entry {
     detail: run.commit.sha.slice(0, 7),
     state: reviewerIcon(run.review),
     kind: <BotIcon color={botColor(run.reviewerId, bots)} />,
-    kindName: "Reviewer",
+    // Its robot's tooltip, "Bot" (the user's call, Dec 17: "it should say Bot not Reviewer").
+    kindName: "Bot",
     bot: <BotIcon color={botColor(run.reviewerId, bots)} />,
     read: () => readRun(run),
   };
@@ -110,12 +113,13 @@ const pressed = (open: () => void) => (e: KeyboardEvent) => {
 };
 
 /**
- * A row, as a board's is (36 tall, touching the next): its state's icon where a heading's caret is, its kind's (named by its
- * tooltip) where a heading's icon is, so its words start where a heading's name does; how long it's been at it (or how long
- * ago it ended), and Stop while it goes; the one open beside the list (a bot's Runs' Transcript) picked out.
+ * A row, as a board's is (36 tall, touching the next): nothing in its heading's caret's room, its state's icon where its
+ * heading's name starts, then its kind's (named by its tooltip), then its words; how long it's been at it (or how long ago it
+ * ended), and Stop while it goes, or where it goes (Go to commit) while it's pointed at; the one open beside the list (a bot's
+ * Runs' Transcript) picked out.
  */
 function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen: () => void }) {
-  const { stop, read } = entry;
+  const { stop, go, read } = entry;
   const reach = () => void read?.().catch(() => {});
   // Once what its page shows is read (as it was reached, mostly); not waiting long for a slow read, which then comes in after.
   const open = () => (read ? void Promise.race([read().catch(() => {}), new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(onOpen)) : onOpen());
@@ -143,6 +147,21 @@ function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen:
             }}
           >
             <Square size={12} />
+          </button>
+        </Tip>
+      )}
+      {go && (
+        <Tip label={go.label}>
+          <button
+            type="button"
+            className="icon-button small running-go"
+            aria-label={go.label}
+            onClick={(e) => {
+              e.stopPropagation();
+              go.run();
+            }}
+          >
+            <ArrowUpRight size={14} />
           </button>
         </Tip>
       )}

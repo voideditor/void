@@ -473,7 +473,7 @@ export const threadHandlers = {
   },
   // One that runs here, whatever it's asked to run as: the cloud's off for now.
   addRepoReviewer: ({ projectId, name, instructions }) => {
-    if (!instructions.trim()) throw new Error("A reviewer needs a project and what it checks.");
+    if (!instructions.trim()) throw new Error("A review bot needs a project and what it checks.");
     return stated(repoReviewers.add({ projectId, name, instructions: instructions.trim() }));
   },
   setRepoReviewerInstructions: (id, instructions) => stated(repoReviewers.setInstructions(id, instructions.trim())),

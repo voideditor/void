@@ -126,7 +126,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   /** The task's own chat, its Swarm Manager's: its ID, once it's there. */
   const managerOf = () => until(async () => (await state()).threads.find((t) => t.worktreePath === TASK && !t.role && !t.reviewRun)?.id, 10000);
   /** Its reports of its reviewers' verdicts so far: a run_reviewers ask's, once they're all in (or canceled). */
-  const reportsOf = (id) => (thread(id)?.messages ?? []).filter((m) => m.role === "user" && m.text.startsWith("[agent report] Reviewers finished")).map((m) => m.text);
+  const reportsOf = (id) => (thread(id)?.messages ?? []).filter((m) => m.role === "user" && m.text.startsWith("[agent report] Review bots finished")).map((m) => m.text);
   // Its project's reviewers review nothing unasked: a task's Swarm Manager asks them (run_reviewers), here the mock's own call.
   let asked = 0;
   const askReviews = async () => {
@@ -253,7 +253,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   // Its Swarm Manager told, once they're all in (the third's never begun): each canceled, a newer commit came.
   const draftReport = reportsOf(await managerOf())[2];
   check(
-    draftReport === ["[agent report] Reviewers finished", "", ...["Code quality", "UI quality", "Flash"].map((name) => `- ${name} was canceled: a newer commit came`)].join("\n"),
+    draftReport === ["[agent report] Review bots finished", "", ...["Code quality", "UI quality", "Flash"].map((name) => `- ${name} was canceled: a newer commit came`)].join("\n"),
     "and its Swarm Manager's told, together: each of its reviewers canceled, a newer commit came",
     draftReport,
   );

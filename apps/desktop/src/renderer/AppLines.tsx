@@ -9,11 +9,14 @@ import { Fold, isRecord } from "./ToolCall";
 
 /* The app's own lines in a chat (not the user's, nor its agent's): an agent's report, what a command run from a reply printed, and where the chat was compacted. */
 
-/** A report's icon, by whose it is: a background command's, the reviewers', or an agent's. */
+/** A report's icon, by whose it is: a background command's, the review bots' (Reviewers' before Dec 17), or an agent's. */
 function iconOf(line: string): LucideIcon {
   if (line.startsWith("Background command")) return SquareTerminal;
-  return line === "Reviewers finished" ? Search : Sparkles;
+  return /^Review(?:ers| bots) finished$/.test(line) ? Search : Sparkles;
 }
+
+/** A report's name as shown: "Review bots" for an earlier version's "Reviewers" too (the user's call, Dec 17: never "Reviewer"). */
+const shownName = (name: string) => (name === "Reviewers" ? "Review bots" : name);
 
 /**
  * An agent's report (main/agent/reports.ts: a branch's agent's to its Swarm Manager, a background agent's or command's to its
@@ -29,7 +32,7 @@ export function AgentReport({ text }: { text: string }) {
   const { name, ended } = reportedAs(line);
   const tab = state && agent ? tabNameOf(state, agent) : null;
   return (
-    <Fold className="agent-report" icon={iconOf(line)} title={`${tab ?? name} ${ended}`.trim()} body="agent-report-body">
+    <Fold className="agent-report" icon={iconOf(line)} title={`${tab ?? shownName(name)} ${ended}`.trim()} body="agent-report-body">
       <Markdown text={body} />
     </Fold>
   );

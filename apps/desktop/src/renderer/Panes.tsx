@@ -120,7 +120,7 @@ function keptView(tab: KeptTab, { column, cwd, projectId, actions, owner, runs }
     case "changes":
       return (
         cwd !== null && (
-          <DiffView key={cwd} cwd={cwd} projectId={projectId} onEdit={(file, line) => open(file, (p) => openFile(p, file, line))} onOpenPr={(url) => update((p) => openSide(p, "pr", url))} />
+          <DiffView key={cwd} cwd={cwd} projectId={projectId} asked={tab.commit && tab.at !== undefined ? { commit: tab.commit, at: tab.at } : undefined} onEdit={(file, line) => open(file, (p) => openFile(p, file, line))} onOpenPr={(url) => update((p) => openSide(p, "pr", url))} />
         )
       );
     case "ci":

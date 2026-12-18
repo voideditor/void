@@ -373,7 +373,7 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   await until(async () => (await dialog.locator(".alert-description").textContent().catch(() => "")).startsWith("Your pull requests"), 10000);
   const two = await asked();
   check(
-    two.words === "Your pull requests open as @octo, but Void has @octo-personal, so reviewers won’t see them." && same(two.buttons, ["Keep @octo-personal", "Use @octo"]),
+    two.words === "Your pull requests open as @octo, but Void has @octo-personal, so review bots won’t see them." && same(two.buttons, ["Keep @octo-personal", "Use @octo"]),
     "another account than the GitHub CLI's picked on GitHub's page: said so, with Keep @octo-personal and Use @octo",
     two,
   );

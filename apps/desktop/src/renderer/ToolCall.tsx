@@ -183,8 +183,8 @@ const TOOLS: [string, Describe][] = [
   // A task's agents (an earlier version's names too: start_branch, list_branches, wait_for_branches, message_branch).
   ["start_agent start_branch", (i) => named(GitBranch, `Agent: ${str(i.title)}`)],
   // Its reviewers (agent/agentTools.ts), with their magnifier, as their runs have it.
-  ["list_reviewers", () => step(Search, "Check", "on the reviewers")],
-  ["run_reviewers", (i) => step(Search, "Run", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? clip(listed(i.reviewers)) : "the reviewers", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? listed(i.reviewers) : "the reviewers")],
+  ["list_reviewers", () => step(Search, "Check", "on the review bots")],
+  ["run_reviewers", (i) => step(Search, "Run", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? clip(listed(i.reviewers)) : "the review bots", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? listed(i.reviewers) : "the review bots")],
   // Shipping the task's work (agent/shipping.ts): what the user lets it do, a step proposed for their yes, where it is on the board.
   ["user_git_permissions", () => step(GitBranch, "Check", "your GitHub instructions")],
   ["propose_push", () => named(ArrowUp, "Proposed a push")],
@@ -332,7 +332,7 @@ function WorkLine({ part, work, onOpen }: { part: Part; work: WorkItem; onOpen: 
 /** A background agent's tool call to allow, which is in no reply shown: its tool's icon, and what it wants, in words (Asks). */
 export function backgroundCall(request: Approval): { icon: LucideIcon; about: string } {
   const { icon, verb } = tools.get(request.tool)?.({}) ?? named(Blocks, "");
-  if (request.reviewer) return { icon, about: `PR reviewer · ${request.reviewer}` };
+  if (request.reviewer) return { icon, about: `Review bot · ${request.reviewer}` };
   return { icon, about: request.always ? "A background agent wants to use this:" : `A background agent wants to ${verb?.toLowerCase() ?? request.tool}:` };
 }
 

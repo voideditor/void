@@ -720,7 +720,7 @@ GitHub (primary, GitHub's mark before it); then each step not done, in its place
 it"), Cancel and Copy code and open GitHub, which copies it and opens GitHub's page; then "Authorize Void on GitHub so
 we can listen to PRs.", GitHub's account picker opened in the browser, the CLI's account suggested on it (Waiting, "Waiting
 for GitHub"), Cancel and Open GitHub, which opens it again. The account picked isn't the CLI's: "Your pull requests open
-as @work, but Void has @personal, so reviewers won’t see them.", Keep @personal and Use @work (primary: GitHub's page
+as @work, but Void has @personal, so review bots won’t see them.", Keep @personal and Use @work (primary: GitHub's page
 again). Not installed, the GitHub CLI: "brew install gh" (Code) and Try again. Done, it closes and what asked goes on;
 Cancel or Escape, nothing does.
 
@@ -793,11 +793,11 @@ opened and back again, another tab or task and back). A bot's robot only ever by
 to tell if its a swarm vs a bot ... ideally ... organization tells you"): a Bots row is its bot's robot, its name, and the
 commit by its short id alone (its subject, read as a task's name, not there).
 Under each, its rows (`.running-row`), as a board's are: 36 tall, touching, no outline, `--hover` behind one pointed at (its
-::before, 1 in), `--selected` behind the one picked, the arrow over it and the hand over its Stop; in each: its state's icon where its heading's Caret is (turning while it goes; then
+::before, 1 in), `--selected` behind the one picked, the arrow over it and the hand over its Stop; in each: nothing in its heading's Caret's room (the user's call, Dec 17: "the dropdown arrow column should be blank"), its state's icon where its heading's name starts, as a board row's is (turning while it goes; then
 `CircleCheck` in `--added` or `CircleX` in `--removed`; a review's, its verdict, a magnifier: `Search`, 14; a check,
 `SearchCheck`, in `--added` once it passed the commit; a cross, `SearchX`, in `--removed` once it failed it; turning while it
 reviews; slashed, `SearchSlash`, once it was canceled for a newer commit), its kind's icon, named by
-its tooltip (Background agent, `Sparkles`; Background command, `SquareTerminal`; Reviewer, its bot's robot: Bot icon), its
+its tooltip (Background agent, `Sparkles`; Background command, `SquareTerminal`; Bot, its bot's robot: Bot icon), its
 words (what a background agent's for; Running command, Ran command, then a short preview of the command in `--font-mono`,
 `--text-sm`, cut short; "Bot: " and a bot's name, then the commit), how it ended (Stopped, Exited with 1; `.list-detail`), and how long
 it's been at it (a stopwatch, "14s") or when it ended ("5m ago"), at its right, then Stop (`Square`, 12, a small icon button
@@ -1003,7 +1003,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   it out or fold it, the cursor staying in the description; never off: folded with lines in it, it stays folded till a line's
   added (the user's call, Dec 17: Shift+Enter, the arrows, the title, Priority and You back, as before Dec 16's toggle).
   The box grows up or folds over 200ms (`ease`). Opened out, its Name field appears above the description (`--text-lg` 600,
-  placeholder "Name"), along its bottom its Priority and who's making it (You, your Avatar; only to read), and Send stays
+  placeholder "Name"), along its bottom its Priority and who's making it (You, your Avatar; only to read), faded so they never pull the eye
+  from what's typed (words and icons `--faint`, the face at half; the same pointed at or open: the user's call, Dec 17), and Send stays
   at the bottom right; the description uses the full width of the box and is at least a few lines tall. Priority shows its
   icon and name, starting at No priority; its menu uses Linear's keys from 0 for none through 1 for urgent to 4 for low.
   A Name typed overrides automatic naming. When left blank, the first line stands in until the default model supplies a title
@@ -1098,7 +1099,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   commits on its branch and its Swarm Manager merges it. The manager runs project review bots
   (run_reviewers, all or those it names, with list_reviewers giving their names),
   as often as it likes: once its agents' work is merged in, before it proposes or opens a pull request and before a merge;
-  their verdicts come to it together once they're all in, the app's report ("[agent report] Reviewers finished", a
+  their verdicts come to it together once they're all in, the app's report ("[agent report] Review bots finished"; "Reviewers finished" before Dec 17, shown as "Review bots finished" too; a
   magnifier its icon, each one's verdict, then what each that failed found), which starts its turn (or its turn waits for
   them, run_reviewers' `wait`); it fixes what fails and runs them again. Once all asked in its chat is done (shipped as the
   user wants it, nothing open or waiting on them) and it's sure every reviewer would pass the work as it is (running those
@@ -1176,8 +1177,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   user's call, Dec 17: as a chat it looked like a message, and the Swarm Manager only starts it, never talks to it); no
   input box. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is): the swarms it
   reviewed, each a group under its name, "Swarm: " before it (as the Background tasks tab's groups are: Caret, name, count; open at first), the one
-  with the latest run first, and under each a row a review of its commits, newest first: its verdict's icon, the commit's
-  subject, its short id (`.list-detail`) and when; no robot by them (the page is the bot's: organization says which is the
+  with the latest run first, and under each a row a review of its commits, newest first: nothing under its heading's
+  caret, its verdict's icon under its heading's name, the commit's short id, then its subject (`.list-detail`), when, and
+  while it's pointed at, Go to commit (`ArrowUpRight`, a small icon button named by its tooltip, at its right as Stop is),
+  which opens its task's page with its column's Changes on that commit's changes (the user's call, Dec 17: "the a1234
+  thing is first and the description is the commit text; also add a goto commit button"); no robot by them (the page is the bot's: organization says which is the
   swarm and which the bot); clicked, its Transcript opens in a column at
   the page's right, as a task's side column is beside its chat: under the title bar, its tab bar level with the page's
   (the tabs over the list alone), the split's handle between, down to the page's foot. One tab, Transcript

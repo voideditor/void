@@ -16,7 +16,7 @@ export type PrPart = "conversation" | "files";
  * new tab.
  */
 export type SideTab = { key: string } & (
-  | { kind: "changes" }
+  | { kind: "changes"; commit?: string; at?: number }
   | { kind: "ci" }
   | { kind: "terminal" }
   | { kind: "new" }
@@ -148,6 +148,16 @@ export function closeFile(panes: Panes, path: string): Panes {
 }
 
 export const openBrowser = (panes: Panes, id: string): Panes => show(panes, { kind: "browser", key: `browser:${id}`, id });
+
+/**
+ * The Changes tab (one to a column), shown, added at the end if there's none, on a commit's changes (its hash): Go to commit,
+ * from a bot's Runs. `at` tells it's asked for again, the same commit too (DiffView).
+ */
+export function openCommit(panes: Panes, hash: string): Panes {
+  const tab: SideTab = { kind: "changes", key: "changes", commit: hash, at: Date.now() };
+  if (!tabsOf(panes).some((t) => t.key === tab.key)) return added(panes, tab);
+  return inHalf(panes, tab.key, (half) => ({ side: half.side.map((t) => (t.key === tab.key ? tab : t)), shown: tab.key }));
+}
 
 const RUNNING_KEY = "running";
 

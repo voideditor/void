@@ -570,7 +570,7 @@ const savedThreads = () => savedChats(DATA);
   );
   check(await removeOn("No project"), "and its Remove… on, as any project's");
 
-  // ---- on the board, a task's ⋯ over the time even when its sharing column is empty
+  // ---- on the board, a task's ⋯ over the time
   await openKanban("shop", { done: true });
   await longRow.waitFor();
   const rows = { project: shopRow, task: dbRow, long: longRow };

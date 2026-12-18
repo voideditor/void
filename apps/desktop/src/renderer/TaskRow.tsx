@@ -133,6 +133,7 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
         {!renaming && <RunButton row={row} />}
         {lines}
+        <RowShare shared={row.shared} />
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
       <span className="task-history">
@@ -140,7 +141,6 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
       </span>
       <RowPriority row={row} />
       <RowPerson person={row.person} />
-      <RowShare shared={row.shared} />
       <RowTime at={row.at} />
       {menu && (
         <span className="row-buttons task-more">

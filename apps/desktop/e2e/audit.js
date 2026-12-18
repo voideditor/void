@@ -149,8 +149,8 @@ const byId = (id) => saved().find((t) => t.id === id);
       // A row with no priority (these checks' tasks have none): nothing where its priority goes.
       noPriority: r?.querySelector(".task-priority")?.childElementCount === 0,
       // A task's state is its row's, in its first column: in progress, its dot (a faint one with nothing new); else its group's
-      // icon. Only Run can have an icon in the title. History has its own column.
-      onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-run")).length,
+      // icon. Only Run and Just me can have icons in the title. History has its own column.
+      onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-run, .task-share-icon")).length,
       states: document.querySelectorAll(".kanban .task-row > .task-state").length,
       rows: document.querySelectorAll(".kanban .task-row").length,
       onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !h.querySelector(".state-icon")),
@@ -292,8 +292,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   const group = await row("Tidy the footer").evaluate((r) => r.closest(".kanban-group").dataset.group);
   check(!!tidy?.worktreePath && tidy.visibility === "private" && !tidy.unassigned && group === "in_progress" && after === plain.page, "7. Enter starts a private task in In progress, then turns Just me off", { visibility: tidy?.visibility, group, after });
   check(
-    (await row("Tidy the footer").locator('.task-share-icon[aria-label="Just me"] svg.lucide-user').count()) === 1 &&
-      (await row("Build the checkout page").evaluate((r) => r.getAttribute("aria-description") === "Shared with team" && !!r.querySelector(".task-share:empty"))),
+    (await row("Tidy the footer").locator('.task-title > .task-share-icon[aria-label="Just me"] svg.lucide-user').count()) === 1 &&
+      (await row("Build the checkout page").evaluate((r) => r.getAttribute("aria-description") === "Shared with team" && !r.querySelector(".task-share-icon"))),
     "8. Private tasks show one person. Shared tasks have an accessible description and no icon",
   );
   const text = await words();

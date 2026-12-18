@@ -353,7 +353,7 @@ as from its top and bottom), then +, each 2 apart.
 A run opened from the Background tab has its own bar (`.sub-bar`, 32). Its Background breadcrumb returns to the list.
 A chevron separates the breadcrumb from the run title.
 
-### Just me — `.task-share`
+### Just me — `.task-share-icon`
 
 Every task in a project on GitHub (its folder's origin there: the only ones sync sends) is shared with the team, unless
 it's made in Just me (not "incognito" or "private": nothing's deleted or kept from anything, it's only not shared):
@@ -361,7 +361,8 @@ each local board offers Just me in both its ⋯ and right-click menus. The choic
 that board and turns off once the task is sent. While its board shows in Just me, the whole window is violet
 (`.app.incognito`: the page, the sidebar a shade deeper, the lines, the input box, hover and picked rows all of that hue,
 nothing plain white or black) and the task box says it (its Just me pill); nothing at the board's top does.
-On a GitHub board, only Just me tasks show an icon before the time (`User`, 14 wide, `--muted`).
+On a GitHub board, only Just me tasks show an icon (`User`, 14 wide, `--muted`). It sits 8px after the change counts
+or takes their place when there are no changes. Other rows reserve no space for it.
 Shared rows have the accessible description "Shared with team". Both use the normal row background.
 
 ### Tabs — `.tab`, `.tab-bar`
@@ -403,7 +404,7 @@ A row's ⋯ (and the other small buttons at its end: a changed file's Edit file,
 hover (and while its menu is open), their space kept while hidden. The last one is as far in from the row's end as from
 the top and bottom of the row's background: (its height − 24) / 2, so 4 in a sidebar row's (32: Projects' + too),
 2 in a changed file's header (28) and 4 in a plugin's (32). On the board, ⋯ takes the timestamp's place,
-just right of the sharing icon. An icon alone at a row's end (the team
+just right of the creator. An icon alone at a row's end (the team
 switcher's chevron) is placed by the same rule, its middle on the ⋯' column. Each shows the pointing hand (a project's
 arrow too), as every button on a row that's clicked itself does: its click is its own, not the row's.
 
@@ -446,10 +447,10 @@ group's heading. Columns are 8px apart. The first column shows an activity dot o
 (`ActivityDot`, 8 across). It shows gray static while agents work, `--busy` while they wait for an answer, and
 `--unread` after they finish until the task is seen. Other groups use their state icon. On hover or with the menu
 open, ⋯ replaces the time, keeping Just me visible.
-History, priority, creator and sharing each have a 24px column, even when empty. The icons are centered 32px apart.
+History, priority, creator and time each have a 24px column, even when empty. Their centers are 32px apart.
 The title takes the remaining space and truncates with an ellipsis.
 A task saved before its first run in an older version keeps a Run button after its title on hover.
-Line counts align at the right edge of the title column. On All projects, the project name follows the counts by 8px
+The line counts and optional Just me icon align to the right of the title. On All projects, the project name follows by 8px
 (`--text-sm`, `--faint`, right-aligned, 96px capped at a third of the title column, with an ellipsis if needed).
 Below 180px of title space, the project name disappears to keep the task name visible.
 History is a row button (24) showing the newest event's icon alone, no words, no tooltip (its name,
@@ -466,9 +467,8 @@ agents' added up, whichever's more (+N −M, `--text-sm`, `--added`
 and `--removed`, its digits tabular; no tooltip, they say what they are). Its priority (24) once it has one (a button, its icon, Priority
 icon; clicked, its menu: No priority, Urgent, High, Medium, Low, Linear's keys by them, 0 and 1 to 4, the one it has picked
 out); with none, or someone else's task's, nothing there (its right-click menu's Priority sets one). Then who made it
-(20, their Avatar alone, their name its tooltip), followed by the Just me icon (14) on private tasks.
-Shared tasks and projects without sharing leave that space empty.
-The last column shows the time of the last change to its chats, 12 in from the row's end (32, right-aligned,
+(20, their Avatar alone, their name its tooltip).
+The last column shows the time of the last change to its chats, 12 in from the row's end (24, right-aligned,
 `--text-sm` in `--faint`, refreshed every 20 s by `useNow`). Its
 buttons (Run,
 See history, its priority, its ⋯) show the pointing hand and the row the arrow, so a click on one reads apart from a click on
@@ -974,7 +974,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   project's, on All projects, each with its project's name), only while there are any, as any group: its heading a group's (Bots' robot, State icon; one's
   made in the box, its Makes Review bot); each bot a row as a task's is, in its columns (Task row): its robot where a task's dot is
   (Bot icon, `--muted`, as its heading's: no row brighter than another), its name where a title is, its priority where a
-  task's is, once it has one, then its maker's Avatar. Every bot is shared and leaves the sharing column empty.
+  task's is, once it has one, then its maker's Avatar. Every bot is shared.
   Its ⋯ appears on hover where a task's time goes. Its right-click menu is a task's in no
   worktree but for Status and Repeats: Priority, Rename (in its row, as a task's), Delete… (asked first, "Deletes the bot.
   Can’t be undone."); clicked, its page (A bot). Right-clicked anywhere with no menu of its own (its empty room, a

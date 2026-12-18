@@ -667,7 +667,7 @@
 }
 
 /*
- * The board's task and bot rows share a grid. History, priority, creator and sharing
+ * The board's task and bot rows share a grid. History, priority, creator and time
  * each keep a button's width, even when empty. The time ends 12px from the right.
  */
 .list-item:is(.task-row, .bot-row) {
@@ -675,7 +675,7 @@
   display: grid;
   grid-template-columns:
     [state] calc(var(--title-in, 52px) - var(--inset-row) - 8px) [title] minmax(0, 1fr)
-    [history] var(--control-sm) [priority] var(--control-sm) [person] var(--control-sm) [share] var(--control-sm) [time] 32px;
+    [history] var(--control-sm) [priority] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm);
   gap: 8px;
   height: auto;
   min-height: 36px;
@@ -713,15 +713,11 @@
   grid-column: time;
 }
 
-.task-share {
-  grid-column: share;
-}
-
 .task-state > * {
   grid-area: 1 / 1;
 }
 
-/* Its dots end where the time's words end, leaving the sharing icon and its tooltip in reach. */
+/* Its dots end where the time's words end. */
 .list-item:is(.task-row, .bot-row) > .task-more {
   justify-self: end;
   margin-right: calc((14px - var(--control-sm)) / 2);
@@ -742,8 +738,8 @@
   width: calc-size(max-content, round(up, size, 1px));
 }
 
-/* The numbers stop at the same edge even when the project names have different lengths. */
-.task-title > :nth-child(1 of .line-counts, .task-place) {
+/* Keep the counts and Just me together at the right, before the project name. */
+.task-title > :nth-child(1 of .line-counts, .task-share-icon, .task-place) {
   margin-left: auto;
 }
 
@@ -786,7 +782,6 @@
 
 .task-history,
 .task-priority,
-.task-share,
 .task-person {
   display: grid;
   place-items: center;

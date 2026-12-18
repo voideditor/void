@@ -17,17 +17,14 @@ export function RowPerson({ person }: { person: string | null }) {
   );
 }
 
-/** Only Just me tasks show an icon before the timestamp. */
+/** Only Just me tasks show an icon after the change counts. */
 export function RowShare({ shared }: { shared: boolean | null }) {
+  if (shared !== false) return null;
   return (
-    <span className="task-share">
-      {shared === false && (
-        <Tip label="Just me">
-          <span className="task-share-icon" role="img" aria-label="Just me">
-            <User size={14} />
-          </span>
-        </Tip>
-      )}
-    </span>
+    <Tip label="Just me">
+      <span className="task-share-icon" role="img" aria-label="Just me">
+        <User size={14} />
+      </span>
+    </Tip>
   );
 }

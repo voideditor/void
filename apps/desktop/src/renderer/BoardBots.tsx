@@ -3,7 +3,7 @@ import { NameInput } from "./NameInput";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { botPriorityMenu } from "./priorityMenu";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
-import { RowPerson, RowShare } from "./RowPeople";
+import { RowPerson } from "./RowPeople";
 import { BotIcon, botColor } from "./ui/BotIcon";
 import { Caret } from "./ui/Caret";
 
@@ -91,7 +91,6 @@ function BotRow({ bot, color, place, me, menu, renaming, onRenamed, onOpen }: { 
         )}
       </span>
       <RowPerson person={me} />
-      <RowShare shared />
       <span className="task-time" />
       <span className="row-buttons task-more">
         <MoreMenu entries={menu} align="end" />

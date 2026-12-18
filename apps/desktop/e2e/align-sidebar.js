@@ -327,8 +327,8 @@ function kanbanRows() {
       row: box(row),
       // Each column's left edge.
       columns: [...row.children].map((el) => box(el).x),
-      // Who sees it, immediately before the time.
-      ghost: box(row.querySelector(":scope > .task-share svg")),
+      // Just me, immediately after the line counts.
+      ghost: box(title?.querySelector(":scope > .task-share-icon svg")),
       background: [getComputedStyle(row).background, fill.background, fill.boxShadow].join(" "),
       label: text(title?.querySelector(":scope > .label")),
       // Its state's dot, in its first column; its pull requests' button.
@@ -340,7 +340,6 @@ function kanbanRows() {
       history: box(row.querySelector(":scope > .task-history")),
       priority: box(row.querySelector(":scope > .task-priority")),
       creator: box(row.querySelector(":scope > .task-person")),
-      sharing: box(row.querySelector(":scope > .task-share")),
       added: text(title?.querySelector(":scope > .line-counts .added")),
       prs: box(row.querySelector(":scope > .task-history .row-pr svg")),
       person: box(row.querySelector(":scope > .task-person .avatar")),
@@ -609,21 +608,22 @@ function checkKanban(theme, { rows, headings }) {
   const privateRow = rows.find((r) => r.name === T.dirty.title);
   const teamRow = rows.find((r) => r.name === T.feature.title);
   check(
-    privateRow?.ghost && teamRow && !teamRow.ghost && privateRow.timeCell.x === teamRow.timeCell.x && privateRow.background === teamRow.background,
-    at("private and shared rows keep matching backgrounds and timestamps aligned. Only private tasks show the Just me icon"),
-    [privateRow, teamRow].map((r) => [r?.name, r?.background, !!r?.ghost]),
+    privateRow?.ghost && privateRow.lines && privateRow.lines.r + 8 === privateRow.ghost.x &&
+      teamRow && !teamRow.ghost && privateRow.timeCell.x === teamRow.timeCell.x && privateRow.background === teamRow.background,
+    at("only private tasks show Just me, 8px after the line counts. Both rows keep matching backgrounds and aligned timestamps"),
+    [privateRow, teamRow].map((r) => [r?.name, r?.background, r?.ghost, r?.lines]),
   );
   const counts = rows.filter((r) => r.lines);
   check(
-    counts.some((r) => !r.prs) && counts.every((r) => r.lines.x >= r.label.box.r + 8 && r.lines.r === r.title.r && r.lines.r + 8 === r.history.x),
-    at("line counts end 8px before the history column, including when it is empty"),
-    counts.map((r) => [r.name, r.label.box.r, r.lines.x, r.lines.r, r.history, r.title.r]),
+    counts.some((r) => !r.prs) && counts.every((r) => r.lines.x >= r.label.box.r + 8 && (r.ghost ?? r.lines).r === r.title.r && r.title.r + 8 === r.history.x),
+    at("line counts and the optional Just me icon end 8px before the history column, including when it is empty"),
+    counts.map((r) => [r.name, r.label.box.r, r.lines.x, r.lines.r, r.ghost, r.history, r.title.r]),
   );
   check(
-    rows.every((r) => [r.history, r.priority, r.creator, r.sharing].every((cell, i) => cell.w === 24 && cell.x === r.history.x + 32 * i)
-      && r.timeCell.x === r.sharing.r + 8 && (!r.prs || r.prs.cx === r.history.cx) && (!r.person || r.person.cx === r.creator.cx) && (!r.ghost || r.ghost.cx === r.sharing.cx)),
-    at("history, priority, creator and sharing are centered 32px apart with empty columns reserved"),
-    rows.map((r) => [r.name, r.history.cx, r.priority.cx, r.creator.cx, r.sharing.cx, r.timeCell.x]),
+    rows.every((r) => [r.history, r.priority, r.creator, r.timeCell].every((cell, i) => cell.w === 24 && cell.x === r.history.x + 32 * i)
+      && (!r.prs || r.prs.cx === r.history.cx) && (!r.person || r.person.cx === r.creator.cx)),
+    at("history, priority, creator and time columns are centered 32px apart with empty columns reserved"),
+    rows.map((r) => [r.name, r.history.cx, r.priority.cx, r.creator.cx, r.timeCell.cx]),
   );
   const centered = offCenter(
     rows.flatMap((r) => [

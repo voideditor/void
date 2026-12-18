@@ -157,7 +157,7 @@ const reviewers = () => {
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor({ timeout: 15000 });
   const statusOf = (title) =>
-    row(title).evaluate((r) => ({ group: r.closest(".kanban-group").dataset.group, dot: r.querySelector(".task-state .activity-dot")?.dataset.activity ?? null, icons: r.querySelectorAll(".task-title svg, .task-state .state-icon").length }));
+    row(title).evaluate((r) => ({ group: r.closest(".kanban-group").dataset.group, dot: r.querySelector(".task-state .activity-dot")?.dataset.activity ?? null, icons: r.querySelectorAll(".task-title .state-icon, .task-state .state-icon").length }));
   // Its history's button: its name (no words: its icon alone) and its icon.
   const prsOf = (title) =>
     row(title).evaluate((r) => ({ label: r.querySelector(".row-pr")?.getAttribute("aria-label") ?? null, words: r.querySelector(".row-pr")?.textContent ?? null, icon: r.querySelector(".row-pr .pr-icon")?.getAttribute("class") ?? null }));
@@ -232,14 +232,15 @@ const reviewers = () => {
     const box = (selector) => r.querySelector(selector)?.getBoundingClientRect();
     const history = box(":scope > .task-history");
     const icon = box(".task-history .row-pr svg");
-    const counts = box(".task-title .line-counts");
+    const end = box(".task-title > .task-share-icon") ?? box(".task-title > .line-counts") ?? box(".task-title");
     return {
       x: history.left, width: history.width, centered: !icon || icon.left + icon.width / 2 === history.left + history.width / 2,
-      gap: history.left - (counts ?? box(".task-title")).right,
+      gap: history.left - end.right,
     };
   }));
-  check(slots.every((s) => s.x === slots[0].x && s.width === 24 && s.centered && s.gap === 8), "history stays in one column after the title and counts, including on rows with no history", slots);
-  check((await row("Add the receipt").locator(".task-title > .label:only-child").count()) === 1, "without history or changes the title contains only the task name");
+  check(slots.every((s) => s.x === slots[0].x && s.width === 24 && s.centered && s.gap === 8), "history stays in one column after the title, counts and Just me, including on rows with no history", slots);
+  check((await row("Add the receipt").locator(".task-title > .label:first-child + .task-share-icon:last-child").count()) === 1, "without history or changes a private task's title contains only its name and Just me");
+  check((await row("Fix the totals").locator(".task-title > .line-counts + .task-share-icon:last-child").count()) === 1, "on a private task with changes, Just me follows the counts");
   // Pointed at, no tooltip (its name, See history, for screen readers alone).
   await row("Fix the totals").locator(".row-pr").hover();
   await sleep(700);
@@ -575,13 +576,13 @@ const reviewers = () => {
       columns: r ? [...r.children].map((c) => c.className) : null,
       // Where it runs, where a task's priority is: what it does, "Runs locally" (a verb's -s form, not a command).
       where: r?.querySelector(".task-priority .bot-where")?.getAttribute("aria-label") ?? null,
-      shareGap: r && r.querySelector(".task-time").getBoundingClientRect().left - r.querySelector(".task-share:empty:not([title], [data-state], [aria-describedby])")?.getBoundingClientRect().right,
+      timeGap: r && r.querySelector(".task-time").getBoundingClientRect().left - r.querySelector(".task-person").getBoundingClientRect().right,
       count: document.querySelector('.kanban-group[data-group="bots"] .kanban-count')?.textContent,
     };
   });
   check(
-    made?.runs?.kind === "local" && itsPage === "Bot: Check every change has a test" && same(bot, { name: "Bot: Check every change has a test", shared: "Shared with team", columns: ["task-state", "task-title", "task-priority", "task-person", "task-share", "task-time", "row-buttons task-more"], where: null, shareGap: 8, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
-    "a local review bot opens its page without asking for GitHub and announces sharing on its row, leaving the sharing column empty",
+    made?.runs?.kind === "local" && itsPage === "Bot: Check every change has a test" && same(bot, { name: "Bot: Check every change has a test", shared: "Shared with team", columns: ["task-state", "task-title", "task-priority", "task-person", "task-time", "row-buttons task-more"], where: null, timeGap: 8, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    "a local review bot opens its page without asking for GitHub and announces sharing on its row. The time column follows the creator",
     { made, itsPage, bot },
   );
   const withOne = await botsGroup();

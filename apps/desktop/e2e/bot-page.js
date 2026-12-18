@@ -589,12 +589,17 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // subtle way", "above where the text starts ... without line between with icon next to them ... ai symbol instead of play
   // button", "create with ai, examples should be text too", "hover directly over them should show them ... keep shown if
   // focused or hovered ... fade-out otherwise", "each label to like have 3d looking effect and be placed down and rotated,
-  // one button, then slight delay", "no crazy tilt", "create with ai -> refine"): right over its words, in their column,
-  // text buttons (no border or fill, --muted, an icon each: Sparkles, then Lightbulb), 4 apart, the first one's icon where
-  // the words start, 24 under the tab bar, their boxes right on the words', no line between; faded out (tipped back) till
-  // the instructions are active (typed in) or they're pointed at themselves, not as the words below are (their room kept:
-  // the words don't move), then each rising into place in turn, the second 90ms after the first (opacity 300ms, transform
-  // 600ms; out at once in 160/200ms); on Runs, none.
+  // one button, then slight delay", "no crazy tilt", "create with ai -> refine", then "Refine with AI", "hovering over the
+  // text body should show those 2 things too", "the delay between showing the first and the second button should be
+  // larger, the whole animation should also be significantly slower", then "delay between showing 2nd one after 1st should be bigger, and the
+  // animations should be slower overall", "just dont give them hover bg when hover ...
+  // brighten or darken their text and give cursor effect", "the hover effect brightness too prominent, and the fade
+  // between brightness needs to exist", "i dont like how they rotate up from the bottom"): right over its words, in their column, text buttons (no border
+  // or fill, --muted, an icon each: Sparkles, then Lightbulb), 4 apart, the first one's icon where the words start, 24
+  // under the tab bar, their boxes right on the words', no line between; faded out (8 low) till the instructions are
+  // pointed at (the words or them) or typed in (their room kept: the words don't move), then each rising into place in
+  // turn, the second 350ms after the first (opacity 900ms, transform 1400ms; out at once in 350/450ms); one pointed at, its
+  // words a little brighter (35% toward --text, fading 250ms), the hand, no background; on Runs, none.
   await openBoard();
   await botRow("Tests").click();
   await tab("Instructions").click();
@@ -617,13 +622,14 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       return {
         shown: parts.length > 0 && parts.every((o) => o === 1),
         // Each button, how much of it shows; when it comes in and for how long (its opacity's, then its transform's); and
-        // whether it's tipped (in 3D) or flat.
+        // whether it's still low or in place.
         parts,
         timing: buttons.map((b) => {
           const st = getComputedStyle(b);
           return `${st.transitionDelay.split(",")[0]}+${st.transitionDuration}`;
         }),
         flat: buttons.map((b) => getComputedStyle(b).transform === "none"),
+        low: buttons.map((b) => getComputedStyle(b).transform),
         buttons: buttons.map((b) => {
           const st = getComputedStyle(b);
           return { words: b.textContent, icon: [...(b.querySelector("svg")?.classList ?? [])].find((c) => c !== "lucide") ?? null, quiet: st.borderTopColor === "rgba(0, 0, 0, 0)" && st.backgroundColor === "rgba(0, 0, 0, 0)" && st.color === muted };
@@ -643,13 +649,28 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     const got = await suggestionsLook();
     return !got.shown && got.parts.every((o) => o === 0) && got;
   }, 3000);
-  // The words below pointed at: still out.
+  // The words pointed at: in; the pointer gone, out again.
   await page.locator(".bot-page .bot-instructions-box").hover();
-  await sleep(250);
-  const pointed = await suggestionsLook();
+  const pointed = await until(async () => (await suggestionsLook()).shown, 3000);
+  await page.locator(".bot-page .main-header").hover();
+  const leftWords = await until(async () => (await suggestionsLook()).parts.every((o) => o === 0), 3000);
   // Pointed at themselves: in; the pointer gone, out again.
   await page.locator(".bot-page .bot-suggestions").hover();
   const overThem = await until(async () => (await suggestionsLook()).shown, 3000);
+  // One pointed at: its words a little brighter, faded to, the hand, no background.
+  await page.locator(".bot-page .bot-suggestions > button", { hasText: "Examples" }).hover();
+  const pointedLook = await until(async () => {
+    const got = await page.evaluate(() => {
+      const probe = document.createElement("span");
+      probe.style.color = "color-mix(in srgb, var(--text) 35%, var(--muted))";
+      document.body.append(probe);
+      const brighter = getComputedStyle(probe).color;
+      probe.remove();
+      const st = getComputedStyle([...document.querySelectorAll(".bot-page .bot-suggestions > button")].find((b) => b.textContent === "Examples"));
+      return { words: st.color === brighter, cursor: st.cursor, background: st.backgroundColor, fade: st.transitionDuration.split(", ")[2] };
+    });
+    return got.words && got;
+  }, 3000);
   await page.locator(".bot-page .main-header").hover();
   const leftThem = await until(async () => (await suggestionsLook()).parts.every((o) => o === 0), 3000);
   // Typed in (pressed: the caret in it), the pointer away: wiped in.
@@ -668,8 +689,9 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   check(
     !!rest &&
       rest.wordsUnderBar === 48 &&
-      !pointed.shown &&
-      pointed.parts.every((o) => o === 0) &&
+      !!pointed &&
+      !!leftWords &&
+      same(pointedLook, { words: true, cursor: "pointer", background: "rgba(0, 0, 0, 0)", fade: "0.25s" }) &&
       !!overThem &&
       !!leftThem &&
       same(active && { ...active, timing: undefined }, {
@@ -677,8 +699,9 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
         parts: [1, 1],
         timing: undefined,
         flat: [true, true],
+        low: ["none", "none"],
         buttons: [
-          { words: "Refine", icon: "lucide-sparkles", quiet: true },
+          { words: "Refine with AI", icon: "lucide-sparkles", quiet: true },
           { words: "Examples", icon: "lucide-lightbulb", quiet: true },
         ],
         iconAtWords: 0,
@@ -688,12 +711,13 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
         wordsUnderBar: 48,
         noLine: true,
       }) &&
-      same(active.timing, ["0s+0.3s, 0.6s", "0.09s+0.3s, 0.6s"]) &&
-      rest.timing.every((t) => t === "0s+0.16s, 0.2s") &&
+      same(active.timing, ["0s+0.9s, 1.4s, 0.25s", "0.35s+0.9s, 1.4s, 0.25s"]) &&
+      rest.timing.every((t) => t === "0s+0.35s, 0.45s, 0.25s") &&
       same(rest.flat, [false, false]) &&
+      same(rest.low, ["matrix(1, 0, 0, 1, 0, 8)", "matrix(1, 0, 0, 1, 0, 8)"]) &&
       suggestionsOnRuns === 0,
-    "on its Instructions, right over its words, in their column: Refine (Sparkles) and Examples (Lightbulb), text buttons (no border or fill, --muted), 4 apart, the first icon where the words start, 24 under the tab bar, right on the words, no line between; faded out till the instructions are typed in or they're pointed at themselves, not as the words are (the words 48 under the tab bar either way), each rising into place in turn, the second 90ms after the first (out at once, quicker); none on Runs",
-    { rest, pointed: pointed.parts, overThem, leftThem, active, suggestionsOnRuns },
+    "on its Instructions, right over its words, in their column: Refine with AI (Sparkles) and Examples (Lightbulb), text buttons (no border or fill, --muted), 4 apart, the first icon where the words start, 24 under the tab bar, right on the words, no line between; faded out till the instructions are pointed at (the words or them) or typed in (the words 48 under the tab bar either way), each fading up into place in turn (no tilt), the second 350ms after the first, 1.4s (out at once, quicker); one pointed at: a little brighter, faded to, the hand, no background; none on Runs",
+    { rest, pointed, leftWords, overThem, pointedLook, leftThem, active, suggestionsOnRuns },
   );
   // Examples: a dialog (Examples), its names at its left, the first picked and the list focused, its instructions at its
   // right; Down picks the next; Copy (its one button) puts it on the clipboard, never in the bot's instructions (the user's

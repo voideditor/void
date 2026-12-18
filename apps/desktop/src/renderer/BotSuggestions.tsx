@@ -14,11 +14,12 @@ import { report, showError } from "./ui/ErrorPopups";
  * session and See examples ... in a good looking subtle way", then "above where the text starts ... without line between
  * with icon next to them ... the way grok build would do", "create with ai, examples should be text too", "hover directly
  * over them should show them ... keep shown if focused or hovered", "each label to like have 3d looking effect and be
- * placed down and rotated, one button, then slight delay", "create with ai -> refine"): text buttons right over its instructions' words, in their
- * column, as Notion's Add icon and Add cover are over a page's title: their icon and words in --muted, no border or fill, a
- * background only while pointed at; shown while the instructions are active (typed in), while they're pointed at
- * themselves, or while their dialog's open (data-open), each rising into place in turn (panels.css), out otherwise.
- * Refine (Sparkles, the app's mark for what an agent does: Running's, a tool call's): a session in the bot's
+ * placed down and rotated, one button, then slight delay", "create with ai -> refine", then "Refine with AI", "hovering over the text body should show those 2
+ * things too", "just dont give them hover bg when hover ... brighten or darken their text and give cursor effect"): text
+ * buttons right over its instructions' words, in their column, as Notion's Add icon and Add cover are over a page's
+ * title: their icon and words in --muted, no border or fill, pointed at, in --text with the pointing hand (no background);
+ * shown while the instructions are pointed at or typed in, or while their dialog's open (data-open), each rising into place in turn (panels.css), out otherwise.
+ * Refine with AI (Sparkles, the app's mark for what an agent does: Running's, a tool call's): a session in the bot's
  * project, its first message asking its Main agent to write the bot's instructions with you, and to save them to it once
  * you're happy with them (set_reviewer_instructions), as Claude's Create with Claude starts a chat. Examples: instructions
  * to start from, in a dialog, to copy (BotExamples).
@@ -33,7 +34,7 @@ export function BotSuggestions({ bot, shell }: { bot: RepoReviewer; shell: Shell
     <div className="bot-suggestions" data-open={examples || undefined}>
       <button type="button" className="button ghost small" onClick={createWithSession}>
         <Sparkles size={14} />
-        Refine
+        Refine with AI
       </button>
       <button type="button" className="button ghost small" onClick={() => setExamples(true)}>
         <Lightbulb size={14} />

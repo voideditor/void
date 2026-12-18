@@ -5,8 +5,10 @@
 const { watch: watchFrames, settle, describe, BUSY } = require("./frames");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-// What comes as it's printed, not as it's drawn: a shell's lines (e2e/flicker.js's arrive() looks at a terminal's start).
-const ARRIVING = ".xterm-rows, .xterm-helper-textarea";
+// What comes as it's printed, not as it's drawn: a shell's lines (e2e/flicker.js's arrive() looks at a terminal's start);
+// and what eases in on its own while it's pointed at: a bot's suggestions, shown while its instructions are, so the bot
+// page a click opens under the pointer brings them in (e2e/bot-page.js checks them).
+const ARRIVING = ".xterm-rows, .xterm-helper-textarea, .bot-suggestions";
 // Each watched till what it leads to is in, however long that takes, where the page says it's busy till then (a search's
 // results: what's typed shown at once, they a while after): never the next control's.
 const watch = (page, act, options = {}) => watchFrames(page, act, { skip: ARRIVING, busy: BUSY, ...options });

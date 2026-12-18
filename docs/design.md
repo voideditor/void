@@ -1285,26 +1285,30 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   text starts ... without line between with icon next to them", "make them only appear on hover or on active text and ...
   fancy left to right fade-in effect or something so it's not just abrupt", "create with ai, examples should be text
   too", "buttons transition in on active not on hover", "focus shows then unfocus hides", "hover directly over them should
-  show them", "create with ai -> refine"): Refine and Examples, text buttons (`.button.ghost.small`: no border or fill, their icon and words
-  `--muted`, a background only as they're pointed at), 4 apart, the first one's icon where the words start (the row hung
+  show them", "create with ai -> refine", "Refine with AI", "hovering over the text body should show those 2 things too", "just dont
+  give them hover bg when hover ... brighten or darken their text and give cursor effect", "the hover effect brightness too prominent, and the fade between
+  brightness needs to exist"): Refine with AI and Examples, text buttons (`.button.ghost.small`: no border or fill, their
+  icon and words `--muted`; pointed at, a little brighter, 35% of the way to `--text`, fading 250ms, with the pointing
+  hand, no background), 4 apart, the first one's icon where the words start (the row hung
   its padding past the column's edge: what lines up is what's seen), 24 under the tab bar and right on the words (their
   boxes touching: the words' first letters about 14 under theirs, theirs about 31 under the tab bar), so they read as
   the words' own, as Notion's Add icon and Add cover read as a title's: space groups them, more round the group than
-  within it, no line between (Refactoring UI). Shown while the instructions are active (the caret in them: a press
-  anywhere on them puts it there; or one of these has the focus), while they're pointed at themselves, or while Examples
-  is open; faded out otherwise, the words below pointed at included (the user's calls, Dec 18: "transition in on active
-  not on hover", then "hover directly over them should show them ... keep shown if focused or hovered ... fade-out
-  otherwise"). Faded out they're still there, so pointing at them brings them in (a press is never blind: they come in
-  as they're pointed at), and Tab reaches them; their room's kept either way so the words never move (48 under the tab
-  bar); shown, a button at a time (the user's calls, Dec 18: "each label to like have 3d looking effect and be placed
-  down and rotated, one button, then slight delay not too too big then next ... the line fade-in sucks", "no crazy tilt
-  just use native performant stuff"): each starts a little low (8) and tipped back on its bottom edge (35°, in a
-  perspective of 400), then rises and stands up into place as it fades in (its transform 600ms, slowing as it lands; its
-  opacity 300ms), the second 90ms after the first; hidden, both at once, quicker (200ms: an exit is quicker), back the
-  way they came; only opacity and a transform, CSS transitions the compositor plays on its own (nothing laid out or
-  painted again); at once with less motion asked for. Shown only in use suits
+  within it, no line between (Refactoring UI). Shown while the instructions are pointed at (the words, the room
+  round them, or these) or active (the caret in them: a press anywhere on them puts it there; or one of these has the
+  focus), or while Examples is open; faded out otherwise. Faded out they're still there (a press is never blind: they
+  come in as they're pointed at), and Tab reaches them; their room's kept either way so the words never move (48 under the tab
+  bar); shown, a button at a time, each fading up into place (the user's calls, Dec 18: "one button, then slight
+  delay", "no crazy tilt just use native performant stuff", "the delay between showing the first and the second button
+  should be larger, the whole animation should also be significantly slower", "delay between showing 2nd one after 1st
+  should be bigger, and the animations should be slower overall", then "i dont like how they rotate up from the bottom
+  ... do something that a professional book or existing site would recommend or does"): the fade-up most sites use
+  (Animate.css's fadeInUp, Framer Motion's usual opacity and y) on Material 3's curves: each starts 8 low and clear, then
+  rises into place as it fades in, no tilt (its rise 1400ms on the emphasized decelerate curve, quick at first and
+  settling slowly; its opacity 900ms), the second 350ms after the first; hidden, both at once, quicker (450ms on the
+  emphasized accelerate curve: an exit is quicker), back down; only opacity and a transform, CSS transitions the
+  compositor plays on its own (nothing laid out or painted again); at once with less motion asked for. Shown only in use suits
   secondary actions like these, never essential ones (WCAG's visible controls; ServiceNow's guidelines). Suggestions where a page would start empty, as starter examples are (NN/g,
-  Material). Refine
+  Material). Refine with AI
   (`Sparkles`, the app's mark for what an agent does, as Running's and a tool call's are; the user's call, Dec 18:
   "ai symbol instead of play button"; Google's research found a sparkle alone reads as AI, NN/g that it needs its words
   beside it): a session in the bot's project, opened, its first message asking its Main agent to write the

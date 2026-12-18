@@ -549,7 +549,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   const soon = await page.locator('.project-settings-modal [data-setting="Memories"], .project-settings-modal [data-setting="Skills"]').allInnerTexts();
   check(
-    same(repo, ["Name", "Folder", "Merge into", "Commits", "Push", "Pull requests", "Create pull requests", "Merge pull requests"]) && soon.length === 0 && (await page.locator(".page.settings").count()) === 0 && chevrons.length > 0 && chevrons.every((off) => off < 0.6),
+    same(repo, ["Name", "Folder", "Merge into", "Commits", "Push", "Pull requests", "Create PR", "Merge PR"]) && soon.length === 0 && (await page.locator(".page.settings").count()) === 0 && chevrons.length > 0 && chevrons.every((off) => off < 0.6),
     "16. Project settings show Name, Folder, Merge into and the GitHub permissions for this repository, with centered picker chevrons",
     { repo, soon, chevrons },
   );

@@ -1058,11 +1058,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   that branch is available again.
   On team projects, **View memories** opens the synced folder. Automatic memories are always on (the user's call, Dec 17:
   no switch): finishing a shared task lets your model save what the team should remember there.
-  **GitHub instructions** apply to this project, five rows: Commits, Push, Pull requests, Create pull requests, Merge
-  pull requests (the user's call, Dec 17). Commits defaults to Make commits. Don’t commit hides Push and Pull requests and
-  leaves the work uncommitted. Pull requests is Use pull requests or Push only; Use pull requests shows Create pull
-  requests and Merge pull requests. Push, Create pull requests and Merge pull requests each default to Ask first and can
-  be set to run without asking. The initial PR preference follows whether
+  **GitHub instructions** apply to this project, five rows: Commits, Push, Pull requests, Create PR, Merge PR (the
+  user's calls, Dec 17). Commits defaults to Make commits. Don’t commit hides Push and Pull requests and leaves the work
+  uncommitted. Pull requests is Use pull requests or Push only; Use pull requests shows Create PR and Merge PR. Push,
+  Create PR and Merge PR each default to Ask first and can be set to run without asking. The initial PR preference follows whether
   the user has previously opened a pull request on GitHub.
 - **Review bots** (`main/repoReviewers.ts`, `main/prReviews.ts`): a project's own reviewers, each with
   a name and what it checks, its instructions, each made in the box (its Makes, Review bot): a new project has none,

@@ -34,8 +34,7 @@ function Row<T extends boolean | GitAsk>({ label, value, choices, onChange }: { 
 /**
  * A git project's GitHub instructions (docs/design.md, A project's settings; main/gitPermissions.ts): what its tasks' Swarm
  * Managers may do with their work. Commits, then Push under it, of their own accord or asked first; Pull requests (Use pull
- * requests, or Push only), then Create pull requests and Merge pull requests under it, each of their own accord or asked
- * first. Push and Pull requests only while they commit, Create
+ * requests, or Push only), then Create PR and Merge PR under it, each of their own accord or asked first. Push and Pull requests only while they commit, Create
  * and Merge only while they make pull requests: what's under one turned off goes. Picked, shown at once, then saved.
  */
 export function GitSettings({ project }: { project: Project }) {
@@ -51,8 +50,8 @@ export function GitSettings({ project }: { project: Project }) {
       <Row label="Commits" value={now.commits} choices={COMMITS} onChange={(commits) => set({ commits })} />
       {now.commits && <Row label="Push" value={now.push} choices={asks("Push")} onChange={(push) => set({ push })} />}
       {now.commits && <Row label="Pull requests" value={now.prs} choices={PRS} onChange={(prs) => set({ prs })} />}
-      {now.commits && now.prs && <Row label="Create pull requests" value={now.create} choices={asks("Create")} onChange={(create) => set({ create })} />}
-      {now.commits && now.prs && <Row label="Merge pull requests" value={now.merge} choices={asks("Merge")} onChange={(merge) => set({ merge })} />}
+      {now.commits && now.prs && <Row label="Create PR" value={now.create} choices={asks("Create")} onChange={(create) => set({ create })} />}
+      {now.commits && now.prs && <Row label="Merge PR" value={now.merge} choices={asks("Merge")} onChange={(merge) => set({ merge })} />}
     </>
   );
 }

@@ -583,10 +583,11 @@
 }
 
 /*
- * The title bar's crumbs (Back's arrow and its project's name, a page's way back): pointed at, a box hugging its words, 28
- * tall and 7 beside them, the room to point at 2 more all round (a clear border, the background inside it only), in the
- * bar's middle (the user's calls, Dec 17: generous, then tighter, never off-center); its words where they'd be with none,
- * as much out each side as it grew, the chevron after it where it was.
+ * The title bar's crumbs (Back's arrow and its project's name, a page's way back): pointed at, a box round its words, 30
+ * tall and 7 beside them, as much room over and under its arrow and words as before its arrow, about 10 (the user's calls,
+ * Dec 17: generous, then tighter, then "same space top bottom left"); the room to point at a little more all round (a clear
+ * border, 1 over and under, 2 beside: the background inside it only), in the bar's middle; its words where they'd be with
+ * none, as much out each side as it grew, the chevron after it where it was.
  */
 .bar.page-title > .crumb {
   top: 0;
@@ -595,6 +596,7 @@
   margin-left: -5px;
   padding: 0 7px;
   border: 2px solid transparent;
+  border-width: 1px 2px;
   border-radius: calc(var(--radius-sm) + 2px);
   background-clip: padding-box;
 }

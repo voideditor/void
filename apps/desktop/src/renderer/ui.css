@@ -583,21 +583,20 @@
 }
 
 /*
- * The title bar's crumbs (Back's arrow and its project's name, a page's way back): pointed at, a box round its arrow and
- * words, 30 tall, as much room before its arrow, over and under them, and after its words, about 10 each (its arrow drawn 3
- * in from its own box: 7 before it, 10 after its words; the user's calls, Dec 17: generous, then tighter, then "same space
- * top bottom left", "no one side is bigger than others"); the room to point at a little more all round (a clear
- * border, 1 over and under, 2 beside: the background inside it only), in the bar's middle; its words where they'd be with
- * none, as much out each side as it grew, the chevron after it where it was.
+ * The title bar's crumbs (Back's arrow and its project's name, a page's way back): pointed at, a box as tall as a tab's
+ * (28), and the same room from its walls to what's in it on every side, a tab's room over and under its words (the user's
+ * call, Dec 17: "the same amount of space to its top, left and bottom walls"): its arrow 8.75 from its left, top and bottom
+ * walls (6, then the arrow's own 2.75 to its ink), its words' end 8.6 from its right (8). The room to point at 2 more all
+ * round (a clear border, the background inside it only); its words where they'd be with none, as much out each side as it
+ * grew, the chevron after it where it was.
  */
 .bar.page-title > .crumb {
   top: 0;
   height: var(--control-lg);
-  margin-right: -6px;
-  margin-left: -5px;
-  padding: 0 10px 0 7px;
+  margin-right: -4px;
+  margin-left: -4px;
+  padding: 0 8px 0 6px;
   border: 2px solid transparent;
-  border-width: 1px 2px;
   border-radius: calc(var(--radius-sm) + 2px);
   background-clip: padding-box;
 }

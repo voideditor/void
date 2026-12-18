@@ -585,19 +585,19 @@
 }
 
 /*
- * The title bar's crumbs (Back's arrow and its project's name, a page's way back): pointed at, a box as tall as a tab's
- * (28), and the same room from its walls to what's in it on every side, a tab's room over and under its words (the user's
- * call, Dec 17: "the same amount of space to its top, left and bottom walls"): its arrow 8.75 from its left, top and bottom
- * walls (6, then the arrow's own 2.75 to its ink), its words' end 8.6 from its right (8). The room to point at 2 more all
- * round (a clear border, the background inside it only); its words where they'd be with none, as much out each side as it
- * grew, the chevron after it where it was.
+ * The title bar's crumbs (Back's arrow and its project's name, a page's way back): pointed at, a box as near its bar's
+ * walls as a tab is to its bar's: 2 from the bar's left, 2 under its ceiling (under the window's edge's pixel), 2 over its
+ * line (the user's call, Dec 17: "the gap between the walls and the ceiling" a tab's SMALL_GAP); in it, the arrow's ink
+ * 10.75 from its left (8, then the arrow's own 2.75), the words' end about as far from its right (10). Its whole height the
+ * bar's room (40), the background inside a clear border of 2 (background-clip); its words where they'd be with none, the
+ * chevron after it where it was.
  */
 .bar.page-title > .crumb {
   top: 0;
-  height: var(--control-lg);
-  margin-right: -4px;
-  margin-left: -4px;
-  padding: 0 8px 0 6px;
+  height: var(--title-bar);
+  margin-right: -6px;
+  margin-left: -6px;
+  padding: 0 10px 0 8px;
   border: 2px solid transparent;
   border-radius: calc(var(--radius-sm) + 2px);
   background-clip: padding-box;

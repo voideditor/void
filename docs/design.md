@@ -332,9 +332,11 @@ checkpoint-before-crumbs is the last version with one there). A page opened from
 All projects (`.crumb`, to All projects as it was left) and a chevron; only then, never on a page opened from its own
 board. Then its project's name (`.crumb`) just as its board's title bar has it, in the same
 place, the same size and color (as Linear has a project's name over an issue), a rounded `--hover` behind it when pointed
-at, as it's clicked: a box hugging its words (28 tall, 7 beside them), the room to point at 2 more all round (a clear
-border, the background inside it only), in the bar's middle, its words where they'd be with none (the user's calls, Dec 17:
-generous, then a touch less, then hugging tighter). The bar's words (its crumbs', its title's, its facts') sit on its
+at, as it's clicked: a box as near the bar's walls as a tab is to its bar's, 2 from its left, 2 under its ceiling (under
+the window's edge's pixel) and 2 over its line (36 tall), its words 10 from its sides (the arrow's ink 10.75); the room to
+point at the bar's whole height (a clear border of 2, the background inside it only), its words where they'd be with none
+(the user's calls, Dec 17: generous, then a touch less, then hugging tighter, then "the gap between the walls and the
+ceiling" a tab's). The bar's words (its crumbs', its title's, its facts') sit on its
 middle, the room over them the room under them to its line, not a pixel up as words beside icons elsewhere are (the user's
 call, Dec 17: "the whole row has a few pixels of space below it"), the bar a pixel taller than its 40 with that pixel at
 its top, under the window's edge (macOS draws a line about a pixel thick there), so what's in it shows as far from that

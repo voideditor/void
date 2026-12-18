@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+<style>.o{fill:none;stroke:#3a3a3a;stroke-width:.9}@media (prefers-color-scheme:dark){.o{stroke:#cfcfcf}}</style>
+<polygon points="16,1 28.99,8.5 16,16 3.01,8.5" fill="#212121"/>
+<polygon points="3.01,8.5 16,16 16,31 3.01,23.5" fill="#4b4b4b"/>
+<polygon points="16,16 28.99,8.5 28.99,23.5 16,31" fill="#323232"/>
+<path d="M3.01 10.6L3.11 10.67L3.31 10.8L3.62 11L4.02 11.27L4.53 11.6L5.14 12L5.85 12.47L6.66 13L7.48 13.55L8.29 14.1L9.1 14.66L9.91 15.24L10.72 15.82L11.53 16.41L12.35 17.01L13.16 17.62L13.9 18.19L14.57 18.74L15.18 19.25L15.72 19.74L16.18 20.19L16.58 20.61L16.91 21L17.17 21.35L17.42 21.69L17.66 22.02L17.89 22.33L18.11 22.63L18.32 22.91L18.52 23.17L18.7 23.42L18.88 23.65L19.06 23.8L19.22 23.87L19.38 23.84L19.54 23.74L19.68 23.54L19.83 23.26L19.96 22.9L20.09 22.45L20.22 21.93L20.35 21.34L20.48 20.68L20.61 19.95L20.74 19.15L20.87 18.27L21 17.33L21.13 16.32L21.25 15.37L21.35 14.47L21.44 13.64L21.51 12.87L21.57 12.15L21.61 11.5L21.64 10.9L21.66 10.37L21.67 9.84L21.69 9.31L21.71 8.78L21.72 8.26L21.74 7.73L21.76 7.21L21.77 6.7L21.79 6.18L21.8 5.73L21.82 5.34L21.83 5.02L21.83 4.76L21.84 4.57L21.84 4.44L21.85 4.38" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.26"/>
+<path d="M25.44 16.39L26.74 17.26" stroke="#fff" stroke-width="1.5" stroke-linecap="round" opacity="0.8"/>
+<path d="M16 16L3.01 8.5M16 16L28.99 8.5M16 16V31" stroke="#c9c9c9" stroke-width=".8" stroke-linecap="round"/>
+<path class="o" d="M16 1L28.99 8.5L28.99 23.5L16 31L3.01 23.5L3.01 8.5Z" stroke-linejoin="round"/>
+</svg>

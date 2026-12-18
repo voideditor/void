@@ -1,4 +1,4 @@
-import { BOARD_GROUPS, boardGroupOf, moveTo, type BoardGroup, type TaskStatus, type WorkState } from "../shared/kanban";
+import { BOARD_GROUPS, boardGroupName, moveTo, type BoardGroup, type WorkState } from "../shared/kanban";
 import { isSideChat, type AppState, type Project, type Thread } from "../shared/types";
 import { api } from "./api";
 import { restoreWorktree, unarchive, updateState } from "./queries";
@@ -7,28 +7,9 @@ import { StateIcon } from "./stateIcons";
 import { watchMove } from "./moved";
 import { showError } from "./ui/ErrorPopups";
 
-/**
- * A task's state (its TaskStatus, shared/kanban.ts: worked out, and shared with the team): while it's in progress, Running
- * (working), an agent's at work on it; Needs feedback (needs_you), one asks you; Ready (ready), its agents all done; In PR
- * (in_pr), its pull request open; Done (done), marked so (its Main agent's set_task_status, or your Status menu). Backlog,
- * not started. Its row says it with a dot (TaskRow).
- */
-export type Status = "working" | "needs_you" | "ready" | "in_pr" | "backlog" | "done";
-export const STATUS: Record<TaskStatus, Status> = { needs_you: "needs_you", working: "working", ready: "ready", in_pr: "in_pr", unassigned: "backlog", done: "done" };
-
-/**
- * The board's groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those marked so (by
- * its Main agent, set_task_status, once all asked in it is finished; or by you, its Status), back In progress as it's
- * written to; In progress; Todo; Backlog. Then those out of that line: Recurring, those asked again on a schedule (in
- * progress); Canceled, those you marked so (Linear's: closed, not done); then Bots (BoardBots: its review bots). Done and
- * Canceled folded at first, as Linear folds what's finished. An archived task isn't on it: Settings has those (Archived
- * worktrees, Closed chats), to restore.
- */
 export const GROUPS = BOARD_GROUPS;
 export type GroupId = BoardGroup;
 export const FOLDED: GroupId[] = ["done", "canceled"];
-/** Its group (shared/kanban.ts boardGroupOf, as the agents' tools have it too): Backlog, its Status's not started. */
-export const groupOf = (status: Status, chat?: Thread, repeats = false): GroupId => boardGroupOf(status === "backlog" ? "unassigned" : status, chat, repeats);
 
 /**
  * A project's archived tasks (on no board, nor in the sidebar: an archived one shown marks its project's row there): its
@@ -62,21 +43,16 @@ function setStatus(chat: Thread, to: WorkState) {
   ).catch((err: unknown) => showError("Couldn’t change the status", err));
 }
 
-/** The Status menu's places, Linear's keys by them (0 to 4, Canceled's 4), the same for every task. */
-const PLACES = [["backlog", "Backlog"], ["todo", "Todo"], ["in_progress", "In progress"], ["done", "Done"], ["canceled", "Canceled"]] as const;
+/** Keep the shortcuts for each status stable when the list changes. */
+const PLACES = [["in_progress", "2"], ["done", "3"], ["canceled", "4"]] as const;
 
-/**
- * A task's Status, the same for every task, as Linear's (its keys 0 to 4): Backlog, Todo, In progress, Done, Canceled, each
- * with its group's icon, the one it's in picked out (a recurring one's In progress: Recurring is where that shows). Any one
- * picked moves it there, whatever it was. Archiving isn't a status: its menu's Archive puts it away, off the board.
- */
 export function statusMenu({ group, chat }: { group: GroupId; chat: Thread }): MenuEntry[] {
   const now = group === "recurring" ? "in_progress" : group;
-  const move = (to: (typeof PLACES)[number][0]) => {
+  const move = (to: WorkState) => {
     watchMove(chat.id);
     setStatus(chat, to);
   };
-  return PLACES.map(([id, label], i) => ({ label, key: String(i), icon: <StateIcon state={id} />, checked: now === id, run: () => now !== id && move(id) }));
+  return PLACES.map(([id, key]) => ({ label: boardGroupName(id), key, icon: <StateIcon state={id} />, checked: now === id, run: () => now !== id && move(id) }));
 }
 
 /**

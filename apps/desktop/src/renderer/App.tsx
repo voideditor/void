@@ -153,12 +153,7 @@ function BoardBox({ scope, box, shell, actions }: PageProps & ChatProps & { scop
   return <NewChat key={box.send?.id} shell={shell} box={box} actions={actions} />;
 }
 
-/**
- * A page's crumbs, before its title (docs/design.md, Project › title): All projects, if it was opened from there (All
- * projects the last board shown), to it as it was left; then its project's name, to its board; a chevron after each. The
- * first has Back's arrow before its words, where its board has its icon (.title-mark), so they stay put: going there is
- * going back (⌘← too, which also goes back to a page a link on this one came from). The tabs' row stays tabs alone.
- */
+/** The arrow and first board name share a button. Each name opens its own board. */
 function Crumb({ shell: { back, allBoard, setView, showBoard } }: { shell: ShellModel }) {
   const arrow = <ArrowLeft size={16} className="crumb-arrow" aria-hidden />;
   return (
@@ -352,7 +347,7 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
     const mine = state.requests.filter((r) => r.threadId === thread?.id);
     return mine.length > 0 ? mine : noRequests;
   }, [state.requests, thread?.id]);
-  // A backlog task starts as it's written to: its worktree first, then what was sent. One whose pull request merged goes on
+  // An older, unstarted task needs its worktree before sending. One whose pull request merged goes on
   // on a new branch first (taskLife.ts).
   const sendTo = (chat: Thread, request: () => Promise<AppState>) =>
     updateState(async () => {

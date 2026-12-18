@@ -111,20 +111,20 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
       all.map((c) => ({ key: c.dataset.running, label: c.querySelector(".label")?.textContent, preview: c.querySelector(".running-preview")?.textContent ?? null, mono: c.querySelector(".running-preview") ? getComputedStyle(c.querySelector(".running-preview")).fontFamily : null, detail: c.querySelector(".list-detail:not(.running-preview)")?.textContent ?? null, time: c.querySelector(".list-time")?.textContent, stop: !!c.querySelector('button[aria-label="Stop"]'), height: Math.round(c.getBoundingClientRect().height), top: Math.round(c.getBoundingClientRect().top), bottom: Math.round(c.getBoundingClientRect().bottom) })),
     );
   const now = await until(async () => {
-    const got = await cards("Background tasks");
+    const got = await cards("Background");
     return got.length === 2 && got;
   }, 5000);
   check(
-    (await runningTab.innerText()).trim() === "Background tasks" &&
+    (await runningTab.innerText()).trim() === "Background" &&
       now?.[0]?.key === `work:${agent}` && now[0].label === "Look around" && now[0].preview === null &&
       now[1]?.key === `work:${command}` && now[1].label === "Running command" && now[1].preview?.startsWith("for i in $(seq 1 20)") && /mono|Menlo|monospace/i.test(now[1].mono ?? "") &&
       now.every((c) => c.stop && /^\d+s$/.test(c.time ?? "") && c.height === 36) && now[1].top - now[0].bottom === 0 && (await page.locator('.side-body .running-part[data-part="Bots"] > .kanban-heading .kanban-count').innerText()) === "0",
-    "its Background tab, Background tasks (by kind: its agents and commands): a row each, as a board's (36 tall, touching), the newest first, what each is (a command's preview in mono), how long, and Stop; Bots there with none, saying 0",
+    "the Background tab lists agents and commands in adjacent 36px rows, newest first, with a monospace command preview, duration and Stop. The empty Bots group shows 0.",
     now,
   );
   // Its heading: its name, how many, its caret turned down (open).
-  const heading = await page.locator('.side-body .running-part[data-part="Background tasks"] > .kanban-heading').evaluate((h) => ({ text: h.textContent, count: h.querySelector(".kanban-count")?.textContent, open: h.getAttribute("aria-expanded") }));
-  check(heading.text === "Background tasks2" && heading.count === "2" && heading.open === "true", "its heading: its name, how many, open", heading);
+  const heading = await page.locator('.side-body .running-part[data-part="Background"] > .kanban-heading').evaluate((h) => ({ text: h.textContent, count: h.querySelector(".kanban-count")?.textContent, open: h.getAttribute("aria-expanded") }));
+  check(heading.text === "Background2" && heading.count === "2" && heading.open === "true", "its heading: its name, how many, open", heading);
   // Bots, none in it: its caret all the same, clicked as any heading (folds, opens), nothing under it either way.
   const bots = page.locator('.side-body .running-part[data-part="Bots"] > .kanban-heading');
   const botsWas = { open: await bots.getAttribute("aria-expanded"), caret: await bots.locator(".caret").count() };
@@ -170,8 +170,8 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     };
   }, terminal);
   check(
-    !!output && page1.crumb === "Background tasks" && page1.title?.startsWith("for i in") && page1.back && page1.head.includes("Running") && !page1.head.includes("Stop") && page1.buttons === 0 && JSON.stringify(page1.tabs) === JSON.stringify(["Background tasks"]) && page1.rows === 14 && Math.abs(page1.tall ?? 99) <= 2 && (page1.room ?? 0) > 100,
-    "its card clicked: its page in the Background tasks tab (Back, Background tasks › the command), Running (no Stop), then its terminal: its output as it prints it, its box 14 rows tall at most (21 lines here), the page not grown",
+    !!output && page1.crumb === "Background" && page1.title?.startsWith("for i in") && page1.back && page1.head.includes("Running") && !page1.head.includes("Stop") && page1.buttons === 0 && JSON.stringify(page1.tabs) === JSON.stringify(["Background"]) && page1.rows === 14 && Math.abs(page1.tall ?? 99) <= 2 && (page1.room ?? 0) > 100,
+    "its card clicked: its page in the Background tab (Back, Background › the command), Running (no Stop), then its terminal: its output as it prints it, its box 14 rows tall at most (21 lines here), the page not grown",
     { output: output && output.slice(-120), ...page1 },
   );
   // Back, to the list.
@@ -206,7 +206,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   // Stopped, when, no Stop). Stop on the command's row ends it, and nothing's running
   await page.locator(".side-body .sub-bar .crumb").click();
   const order = await until(async () => {
-    const got = await cards("Background tasks");
+    const got = await cards("Background");
     return got.length === 2 && got[1]?.detail === "Stopped" && got;
   }, 5000);
   check(
@@ -215,9 +215,9 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     order,
   );
   await page.locator(`.side-body .running-row[data-running="work:${command}"] button[aria-label="Stop"]`).click();
-  const none = await until(async () => (await strip.count()) === 0 && (await cards("Background tasks")).every((c) => !c.stop), 6000);
+  const none = await until(async () => (await strip.count()) === 0 && (await cards("Background")).every((c) => !c.stop), 6000);
   const stopped = await page.evaluate((id) => window.api.getState().then((s) => s.work[id]?.map((w) => ({ id: w.id, ended: w.endedAt !== null, stopped: w.stopped }))), CHAT);
-  const ended = await cards("Background tasks");
+  const ended = await cards("Background");
   check(
     !!none && stopped?.every((w) => w.ended && w.stopped) && ended.length === 2 && ended[0].key === `work:${command}` && ended.every((c) => !c.stop),
     "Stop on its row: the command ends; nothing's running (no line over the input box), both in Background, the latest to end first, no Stop",
@@ -227,12 +227,12 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   await page.locator(`.side-body .running-row[data-running="work:${agent}"]`).click();
   await page.locator(".side-body .sub-bar > .crumb").click();
   const kept = await page.evaluate(() => [...document.querySelectorAll(".side-body .running-part > .kanban-heading")].map((h) => h.getAttribute("aria-expanded")));
-  check(JSON.stringify(kept) === JSON.stringify(["true", "true"]), "how the list was left (Background tasks and Bots open) stays as a page is opened and its crumb takes it back", kept);
+  check(JSON.stringify(kept) === JSON.stringify(["true", "true"]), "how the list was left (Background and Bots open) stays as a page is opened and its crumb takes it back", kept);
 
   // ---- the New tab offers Running; one open already, it shows, and the new tab goes
   await page.click('.side-tabs button[aria-label="New tab"]');
   await page.locator(".side-new-option", { hasText: "Background" }).click();
-  check(JSON.stringify(await page.locator(".side-tabs .side-tab .label").allInnerTexts()) === JSON.stringify(["Background tasks"]) && (await page.locator(".side-body .running-page").count()) === 1, "the New tab's Background, with one open: it shows, on its list, and the new tab goes", await page.locator(".side-tabs .side-tab .label").allInnerTexts());
+  check(JSON.stringify(await page.locator(".side-tabs .side-tab .label").allInnerTexts()) === JSON.stringify(["Background"]) && (await page.locator(".side-body .running-page").count()) === 1, "the New tab's Background, with one open: it shows, on its list, and the new tab goes", await page.locator(".side-tabs .side-tab .label").allInnerTexts());
 
   // ---- a short command: its page, the command after a prompt, what it printed, Done; its box only as tall as those lines
   await ask(tool("bash", { command: "echo short-one", run_in_background: true }));
@@ -274,9 +274,9 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   check(!!waited, "a background agent its reply waited on: its line opens its page, Done, its steps and report", waited && waited.slice(0, 300));
   await page.locator(".side-body .sub-bar > .crumb").click();
   // The tab was shown afresh (from the New tab) since: Background open at first.
-  const pastFold = page.locator('.side-body .running-part[data-part="Background tasks"] > .kanban-heading');
+  const pastFold = page.locator('.side-body .running-part[data-part="Background"] > .kanban-heading');
   if ((await pastFold.getAttribute("aria-expanded")) === "false") await pastFold.click();
-  const pastAll = await cards("Background tasks");
+  const pastAll = await cards("Background");
   check(pastAll.length === 3 && !pastAll.some((c) => c.label === "Read the readme"), "but it isn't listed (the two commands and the background agent are): a call its reply waited on is in the chat already", pastAll);
 
   // ---- a reply that runs out of steps (6 here): Resume in Chat view, which goes on with it to its end

@@ -9,10 +9,7 @@ import {
   LuChevronsUpDown,
   LuCircle,
   LuCircleAlert,
-  LuCircleArrowUp,
   LuCircleCheck,
-  LuCircleDashed,
-  LuEllipsis,
   LuGitBranch,
   LuGitPullRequestArrow,
   LuLoaderCircle,
@@ -26,7 +23,6 @@ import {
   LuSquare,
   LuSquarePen,
   LuTimer,
-  LuUsers,
   LuX,
 } from "react-icons/lu";
 
@@ -127,11 +123,7 @@ export function Spinner({ className }: { className?: string }) {
   return <LuLoaderCircle className={`aw-spin${className ? ` ${className}` : ""}`} />;
 }
 
-/** A task's status, its row's icon: Working, Needs you, Ready (In PR and Done the same check), Backlog (not started). */
-export type Status = "working" | "needs_you" | "ready" | "backlog";
-
-/** A board's groups, in its order: In progress, every started task; Backlog, those not started yet; then Bots, its PR reviewers. */
-export type Group = "in_progress" | "backlog";
+export type Status = "working" | "needs_you" | "ready";
 
 /** A bot's color, as the app gives a project's PR reviewers theirs by their place among them: its first three's. */
 export type BotColor = "blue" | "purple" | "teal";
@@ -151,24 +143,20 @@ export const BotRobot: IconType = GenIcon({
   ],
 });
 
-/**
- * Each status's icon, and each group's, in its color (app-window.css): what's working a timer, gray and still; what needs you
- * an alert; Ready a check; Backlog a dashed ring; In progress a ring with a dot.
- */
-const ICON: Record<Status | Group, IconType> = { working: LuTimer, needs_you: LuCircleAlert, ready: LuCircleCheck, backlog: LuCircleDashed, in_progress: LuCircle };
+const ICON: Record<Status, IconType> = { working: LuTimer, needs_you: LuCircleAlert, ready: LuCircleCheck };
 
-export function StatusIcon({ status, className }: { status: Status | Group; className?: string }) {
+export function StatusIcon({ status, className }: { status: Status; className?: string }) {
   const Icon = ICON[status];
   return <Icon className={`aw-status ${status}${className ? ` ${className}` : ""}`} />;
 }
 
 /** A group's heading: its caret (open), its icon, its name and how many are in it. */
-export function GroupHeading({ group, label, count }: { group: Group; label: string; count: number }) {
+export function GroupHeading({ count }: { count: number }) {
   return (
     <div className="aw-heading">
       <LuChevronDown className="aw-caret" />
-      <StatusIcon status={group} />
-      <span>{label}</span>
+      <LuCircle className="aw-status in_progress" />
+      <span>In progress</span>
       <span className="aw-count">{count}</span>
     </div>
   );
@@ -200,12 +188,7 @@ function ReadySign({ ready }: { ready: Ready }) {
   );
 }
 
-/**
- * A task on its board, as the app has it: its status's icon (`pop`: changed as it plays), its title; then its next step's
- * column, what's in it at its right end: a backlog task's Send, shown while it's pointed at (`.hover`, with its ⋯); a started
- * one's uncommitted lines (`counts`, +N −M), or with none, what it's ready for once it's done; its priority's column (none
- * set); who sees it (the team), who made it, when it last changed.
- */
+/** The task's changes give way to the PR or merge action once its work is committed. */
 export function TaskRow({ title, person, time, status, pop, counts, ready, className, ...rest }: { title: string; person: string; time: string; status: Status; pop?: boolean; counts?: [number, number]; ready?: Ready; className?: string; style?: CSSProperties; "data-key"?: string }) {
   return (
     <div className={`aw-task${className ? ` ${className}` : ""}`} {...rest}>
@@ -214,21 +197,11 @@ export function TaskRow({ title, person, time, status, pop, counts, ready, class
         <span className="aw-task-label">{title}</span>
       </span>
       <span className="aw-task-step">
-        {status === "backlog" ? (
-          <span className="aw-row-button">
-            <LuCircleArrowUp />
-          </span>
-        ) : (
-          (counts && <Counts counts={counts} />) || (ready && <ReadySign ready={ready} />)
-        )}
+        {counts ? <Counts counts={counts} /> : ready && <ReadySign ready={ready} />}
       </span>
       <span className="aw-task-priority" />
-      <LuUsers className="aw-dim" />
       <Avatar name={person} />
       <span className="aw-time">{time}</span>
-      <span className="aw-row-button">
-        <LuEllipsis />
-      </span>
     </div>
   );
 }
@@ -259,16 +232,13 @@ function Typed({ typed, placeholder, typedRef }: { typed: string; placeholder: s
   );
 }
 
-/**
- * The box at the foot of a board that makes a task (↩ starts it and opens it; ⌘↩ adds it to the board's Backlog); under it,
- * its arrows (more of it), its worktree, the model and permissions.
- */
-export function TaskBox({ typed, typedRef }: { typed: string; typedRef?: React.Ref<HTMLSpanElement> }) {
+/** Sending from the board starts the task immediately. */
+export function TaskBox({ typed, pressed, typedRef }: { typed: string; pressed: boolean; typedRef?: React.Ref<HTMLSpanElement> }) {
   return (
     <div className="aw-taskbox">
       <div className="aw-input">
-        <Typed typed={typed} placeholder="Start a new Chat" typedRef={typedRef} />
-        <Send ready={!!typed} pressed={false} />
+        <Typed typed={typed} placeholder="↩ to run" typedRef={typedRef} />
+        <Send ready={!!typed} pressed={pressed} />
       </div>
       <div className="aw-pills">
         <LuMaximize2 className="aw-dim" />

@@ -91,7 +91,9 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   check(same(await pills(), { model: "Claude Opus 5.5 Medium", access: "Full access" }), "another chat (from before): still at its default effort, Full access", await pills());
 
   // ---- a new task, and a task's new agent: the latest a task's chats start with
-  const { threadId: task } = await api("createThread", { projectId: "p-blog", worktreePath: null, text: "Check the settings", start: false });
+  // Create named chats directly so these settings checks don't request a reply or a generated title.
+  const createTask = (title) => api("createThread", { projectId: "p-blog", worktreePath: null, title, text: title, spec: false });
+  const { threadId: task } = await createTask("Check the settings");
   check(same(own(task), { model: "claude-opus-5-5", effort: "high", fast: true, autoApprove: false }), "a new task: the latest a task's chats start with", own(task));
   const { threadId: agent } = await api("createAgent", world.CHECKOUT);
   check(same(own(agent), { model: "claude-opus-5-5", effort: "high", fast: true, autoApprove: false }), "a task's new agent: the same", own(agent));
@@ -102,7 +104,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   await api("setChatSettings", side, { effort: "max", autoApprove: true });
   const { threadId: side2 } = await api("createSideChat", checkout);
   check(same(own(side2), { model: "claude-opus-5-5", effort: "max", autoApprove: true }), "a side chat's picks: the next side chat starts with them", own(side2));
-  const { threadId: task2 } = await api("createThread", { projectId: "p-blog", worktreePath: null, text: "Check again", start: false });
+  const { threadId: task2 } = await createTask("Check again");
   check(same(own(task2), { model: "claude-opus-5-5", effort: "high", fast: true, autoApprove: false }), "but a new task doesn't: a task's latest, as it was", own(task2));
 
   // ---- the task box: what it shows is the latest a task's chats start with

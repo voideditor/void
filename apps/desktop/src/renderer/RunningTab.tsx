@@ -189,7 +189,7 @@ const going = (entries: Entry[]) => entries.filter((e) => e.going).sort((a, b) =
 const ended = (entries: Entry[]) => entries.filter((e) => !e.going).sort((a, b) => (b.ended ?? b.since) - (a.ended ?? a.since));
 
 /**
- * Its groups. By kind (the user's call, Dec 17: "group by bot vs bg"): Background tasks (its chat's background agents and
+ * Its groups. By kind (the user's call, Dec 17: "group by bot vs bg"): Background (its chat's background agents and
  * commands), then, in a task's own column, Bots (its task's reviews), each shown with none in it too, what goes first in
  * each (newest first), then what's ended (the latest to end first). By its own (a bot's Runs): its tasks, each under its
  * name ("organization tells you": a bot's page lists the swarms it reviewed, never a bot's robot by a swarm's name), the one
@@ -199,7 +199,7 @@ function groupsOf(listed: Entry[], by: GroupBy, folds: Folds, bots: boolean): Gr
   const ordered = (entries: Entry[]) => [...going(entries), ...ended(entries)];
   if (by === "kind") {
     const kinds = [
-      { id: "background", label: "Background tasks", entries: listed.filter((e) => e.pick.kind !== "run") },
+      { id: "background", label: "Background", entries: listed.filter((e) => e.pick.kind !== "run") },
       ...(bots ? [{ id: "bots", label: "Bots", entries: listed.filter((e) => e.pick.kind === "run") }] : []),
     ];
     return kinds.map((k) => ({ ...k, entries: ordered(k.entries), open: folds[k.id] ?? true }));
@@ -217,7 +217,7 @@ function groupsOf(listed: Entry[], by: GroupBy, folds: Folds, bots: boolean): Gr
 type ListProps = { entries: Entry[]; by: GroupBy; bots?: boolean; folds: Folds; picked?: string | undefined; onFold: (folds: Folds) => void; onPick: (pick: Pick) => void; empty?: string };
 
 /**
- * Its groups, each folding, a row each, opening its page: the Background tab's by kind (Background tasks, then Bots, there
+ * Its groups, each folding, a row each, opening its page: the Background tab's by kind (Background, then Bots, there
  * with none in them too); a bot's Runs (BotPage) by task, the one in its Transcript `picked`, none yet `empty`.
  */
 export function RunningList({ entries, by, bots = false, folds, picked, onFold, onPick, empty = "No runs yet" }: ListProps) {
@@ -235,7 +235,7 @@ export function RunningList({ entries, by, bots = false, folds, picked, onFold, 
 }
 
 /**
- * One's page, as a task's is from its board: Background tasks (its tab's icon, `Layers`, and its name: one button, which goes back
+ * One's page, as a task's is from its board: Background (its tab's icon, `Layers`, and its name: one button, which goes back
  * to the list) › what it is, then what it did (A run).
  */
 function RunningItem({ pick, entry, cwd, onBack, onOpenFile }: { pick: Pick; entry: Entry | undefined; cwd: string | null; onBack: () => void; onOpenFile: OpenFile }) {
@@ -244,7 +244,7 @@ function RunningItem({ pick, entry, cwd, onBack, onOpenFile }: { pick: Pick; ent
       <div className="bar sub-bar">
         <button type="button" className="crumb" onClick={onBack}>
           <Layers size={14} className="crumb-icon" aria-hidden />
-          Background tasks
+          Background
         </button>
         <ChevronRight size={14} className="crumb-sep" aria-hidden />
         {entry?.bot}

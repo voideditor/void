@@ -134,7 +134,7 @@ write(
 write(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: ["p-demo", "p-notes"], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches: { [API]: TASK, [UI]: TASK } }));
 let n = 0;
 /** A chat, Ada's (its task's row's avatar): waiting on the user (its last reply says so), closed, or its last reply finished (as its agent ended it). */
-const thread = (projectId, worktreePath, title, { minutesAgo = 30, waiting, archived, finished } = {}) => {
+const thread = (projectId, worktreePath, title, { minutesAgo = 30, waiting, archived, finished, visibility } = {}) => {
   const id = `aaaaaaaa-0000-4000-8000-${String(++n).padStart(12, "0")}`;
   const at = Date.now() - minutesAgo * 60_000;
   const reply = waiting
@@ -149,6 +149,7 @@ const thread = (projectId, worktreePath, title, { minutesAgo = 30, waiting, arch
     createdAt: at,
     updatedAt: at + 1000,
     creator: { id: "u-ada", name: "Ada Lovelace" },
+    visibility,
     model: "claude-sonnet-5-5",
     messages: [
       { id: `u-${id}`, role: "user", text: title, createdAt: at },
@@ -169,9 +170,9 @@ const T = {
   schema: thread("p-demo", API, "Check the schema", { minutesAgo: 55 }),
   // Its other branch's agent: a tab of the task's too, no row of its own.
   ui: thread("p-demo", UI, "Polish the UI", { minutesAgo: 50 }),
-  feature: thread("p-demo", FEATURE, "Port from env", { minutesAgo: 40, waiting: "Review the plan" }),
+  feature: thread("p-demo", FEATURE, "Port from env", { minutesAgo: 40, waiting: "Review the plan", visibility: "shared" }),
   // Its reply not finished (as its agent didn't end it), its lines uncommitted: its row has their counts.
-  dirty: thread("p-demo", DIRTY, "Big change", { minutesAgo: 35 }),
+  dirty: thread("p-demo", DIRTY, "Big change", { minutesAgo: 35, visibility: "private" }),
   // Its reply finished, its work committed: its row's next step, Create PR.
   fresh: thread("p-demo", FRESH, "Fresh work", { minutesAgo: 34, finished: true }),
   folderless: thread("p-demo", null, "From before the folder", { minutesAgo: 33 }),
@@ -306,24 +307,33 @@ function kanbanRows() {
   };
   const rows = [...document.querySelectorAll(".kanban .task-row")].map((row) => {
     const title = row.querySelector(":scope > .task-title");
+    const fill = getComputedStyle(row, "::before");
     return {
       name: row.dataset.title.slice(0, 30),
       group: row.closest(".kanban-group")?.dataset.group,
       row: box(row),
       // Each column's left edge.
       columns: [...row.children].map((el) => box(el).x),
-      // Who sees it, between who made it and when: the team, or just them.
+      // Who sees it, immediately before the time.
       ghost: box(row.querySelector(":scope > .task-share svg")),
+      background: [getComputedStyle(row).background, fill.background, fill.boxShadow].join(" "),
       label: text(title?.querySelector(":scope > .label")),
       // Its state's dot, in its first column; its pull requests' button.
       dot: box(row.querySelector(":scope > .task-state .activity-dot")),
       // Not in progress, its group's icon there instead (the user's call, Dec 17: icons on rows, none on headings).
       icon: box(row.querySelector(":scope > .task-state .state-icon")),
-      prs: box(row.querySelector(":scope > .task-prs .row-pr svg")),
+      title: box(title),
+      lines: box(title?.querySelector(":scope > .line-counts")),
+      history: box(row.querySelector(":scope > .task-history")),
+      priority: box(row.querySelector(":scope > .task-priority")),
+      creator: box(row.querySelector(":scope > .task-person")),
+      sharing: box(row.querySelector(":scope > .task-share")),
+      added: text(title?.querySelector(":scope > .line-counts .added")),
+      prs: box(row.querySelector(":scope > .task-history .row-pr svg")),
       person: box(row.querySelector(":scope > .task-person .avatar")),
       personName: text(row.querySelector(":scope > .task-person .label")),
       time: words(row.querySelector(":scope > .task-time")),
-      // Its ⋯, at its right end over its time, and that cell; and its first column.
+      // The ⋯ button covers the time at the far right.
       timeCell: box(row.querySelector(":scope > .task-time")),
       buttons: [...row.querySelectorAll(":scope > .task-more button")].map((b) => ({ label: b.getAttribute("aria-label"), box: box(b), svg: box(b.querySelector("svg")) })),
       state: box(row.querySelector(":scope > .task-state")),
@@ -575,6 +585,25 @@ function checkKanban(theme, { rows, headings }) {
   const kinds = new Set(rows.flatMap((r) => [r.ghost && "who sees it", r.dot && "dot", r.prs && "pull requests", r.person && "person", r.time && "time", r.buttons.length > 0 && "buttons"]));
   const want = ["who sees it", "dot", "pull requests", "person", "time", "buttons"];
   check(want.every((k) => kinds.has(k)), at("the board's task rows have every kind of indicator"), [...kinds]);
+  const privateRow = rows.find((r) => r.name === T.dirty.title);
+  const teamRow = rows.find((r) => r.name === T.feature.title);
+  check(
+    privateRow?.ghost && teamRow && !teamRow.ghost && privateRow.timeCell.x === teamRow.timeCell.x && privateRow.background === teamRow.background,
+    at("private and shared rows keep matching backgrounds and timestamps aligned. Only private tasks show the Just me icon"),
+    [privateRow, teamRow].map((r) => [r?.name, r?.background, !!r?.ghost]),
+  );
+  const counts = rows.filter((r) => r.lines);
+  check(
+    counts.some((r) => !r.prs) && counts.every((r) => r.lines.x >= r.label.box.r + 8 && r.lines.r === r.title.r && r.lines.r + 8 === r.history.x),
+    at("line counts end 8px before the history column, including when it is empty"),
+    counts.map((r) => [r.name, r.label.box.r, r.lines.x, r.lines.r, r.history, r.title.r]),
+  );
+  check(
+    rows.every((r) => [r.history, r.priority, r.creator, r.sharing].every((cell, i) => cell.w === 24 && cell.x === r.history.x + 32 * i)
+      && r.timeCell.x === r.sharing.r + 8 && (!r.prs || r.prs.cx === r.history.cx) && (!r.person || r.person.cx === r.creator.cx) && (!r.ghost || r.ghost.cx === r.sharing.cx)),
+    at("history, priority, creator and sharing are centered 32px apart with empty columns reserved"),
+    rows.map((r) => [r.name, r.history.cx, r.priority.cx, r.creator.cx, r.sharing.cx, r.timeCell.x]),
+  );
   const centered = offCenter(
     rows.flatMap((r) => [
       [`${named(r)} who sees it`, r.ghost, r.label],
@@ -587,10 +616,11 @@ function checkKanban(theme, { rows, headings }) {
   const words = offBy(
     rows.flatMap((r) => [
       [`${named(r)} person's baseline`, r.personName?.baseline, r.label?.baseline],
+      [`${named(r)} line counts' baseline`, r.added?.baseline, r.label?.baseline],
       [`${named(r)} time's baseline`, r.time?.baseline, r.label?.baseline],
     ]),
   );
-  check(words.length === 0, at("its other words, who made it and when, on its name's baseline"), words);
+  check(words.length === 0, at("line counts, creator and time share the task name's baseline"), words);
   const middles = offBy(
     rows.flatMap((r) => [
       [`${named(r)} who sees it`, r.ghost?.cy, r.row.cy],
@@ -615,7 +645,7 @@ function checkKanban(theme, { rows, headings }) {
   check(pixels.length === 0, at("the task rows' who-sees-it icons, avatars and buttons are on whole pixels"), pixels);
   // Its icon's right where its time's words end (the button 5 past it, its icon 14 in a 24 square).
   const atEnd = rows.flatMap((r) => r.buttons.flatMap((b) => (r.timeCell && Math.abs(b.svg.r - r.timeCell.r) > 1 ? [[`${named(r)} ${b.label}`, b.svg.r, r.timeCell.r]] : [])));
-  check(rows.some((r) => r.buttons.length > 0) && atEnd.length === 0, at("a task row's ⋯ at its right end, its icon's right where its time's words end"), atEnd);
+  check(rows.some((r) => r.buttons.length > 0) && atEnd.length === 0, at("each task's ⋯ icon ends where its time ends"), atEnd);
   const lefts = (pick) => [...new Set(rows.map(pick).filter((v) => v !== undefined && v !== null).map(r2))];
   const columns = [lefts((r) => r.label?.left), ...rows[0].columns.map((_, i) => lefts((r) => r.columns[i]))].filter((l) => l.length > 1).map((l) => `not one edge: ${l}`);
   check(rows.length > 1 && columns.length === 0, at("the task rows' names, and each of their columns, start at one edge"), { columns, rows: rows.map((r) => [r.name, r2(r.label?.left ?? 0), ...r.columns.map(r2)]) });
@@ -908,7 +938,7 @@ function checkSettings(theme, page, s) {
     await openKanban("demo");
     checkMenu(theme, "the board's ⋯ menu", await menu(() => page.locator(".board-more").click()));
     checkMenu(theme, "a task's right-click menu", await menu(() => featureRow.click({ button: "right" })));
-    // In the footer, ↩ by Start and ⌘↩ by Backlog.
+    // In the footer, ↩ marks the selected kind.
     checkMenu(theme, "the box's Makes", await menu(() => page.click('.kanban .composer-footer button[aria-label="Makes"]')));
     checkMenu(
       theme,

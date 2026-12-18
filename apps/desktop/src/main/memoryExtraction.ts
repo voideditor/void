@@ -126,7 +126,7 @@ function evidence(thread: Thread, answer: Message, secrets: string[]) {
 
 function sharedRoot(thread: Thread, user: string): boolean {
   return thread.visibility === "shared" && !!thread.teamId && !!thread.projectId && thread.creator?.id === user &&
-    !thread.role && !thread.parentId && !thread.taskId && !thread.reviewRun && !thread.archivedAt && !thread.unassigned && !thread.shelved && !thread.sideOf;
+    !thread.role && !thread.parentId && !thread.taskId && !thread.reviewRun && !thread.archivedAt && !thread.unassigned && !thread.sideOf;
 }
 
 const settled = (thread: Thread) => !thread.stopped && !thread.steers?.length && !isBusy(thread.id) && !replyFailed(thread.id);

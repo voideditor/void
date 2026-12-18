@@ -412,8 +412,7 @@ async function teamScreens() {
     await page.keyboard.press("Escape");
     await page.mouse.move(0, 400);
   }
-  // The board right-clicked where it has nothing (under its groups): its own menu, New ›, what its box makes, Backlog item
-  // pointed at, then picked with the extra fields still hidden. Return to Start for the remaining screens.
+  // Right-click the empty board, point at New › Recurring, then select it to open the options.
   if (!ONLY.length || ["kanban-new", "kanban-new-box"].some((name) => ONLY.includes(name))) {
     const at = await page.evaluate(() => {
       const scroll = document.querySelector(".kanban .kanban-scroll").getBoundingClientRect();
@@ -422,15 +421,15 @@ async function teamScreens() {
     });
     await page.mouse.click(at.x, at.y, { button: "right" });
     await page.getByRole("menuitem", { name: "New", exact: true }).hover();
-    const backlog = page.getByRole("menuitem", { name: "Backlog item", exact: true });
-    await backlog.waitFor();
+    const recurring = page.getByRole("menuitem", { name: "Recurring", exact: true });
+    await recurring.waitFor();
     // Into its submenu as a hand goes (a jump straight there shuts a submenu, as Radix reads it).
-    const to = await backlog.boundingBox();
+    const to = await recurring.boundingBox();
     await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
     await sleep(300);
     await shot("kanban-new");
-    await backlog.click();
-    await page.locator('.kanban .composer-footer button[aria-label="Makes"]', { hasText: "Backlog" }).waitFor();
+    await recurring.click();
+    await page.locator('.kanban .composer-footer button[aria-label="Makes"]', { hasText: "Recurring" }).waitFor();
     await page.mouse.move(0, 400);
     await sleep(300);
     await shot("kanban-new-box");
@@ -438,30 +437,25 @@ async function teamScreens() {
     await page.locator("[role=option]", { hasText: "Swarm" }).click();
     await page.locator('.kanban .composer-footer button[aria-label="Makes"]', { hasText: "Swarm" }).waitFor();
   }
-  // A task's Repeats (its menu's): its kinds down the left, Never picked; Weekly picked, Every 1 week, its days, its time.
+  // A new recurring task's schedule, first daily, then weekly and every three months.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("repeats"))) {
-    await page.locator('.kanban .task-row[data-title="Fix totals"]').click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Repeats" }).hover();
+    await page.click('.kanban .composer button[aria-label="Makes"]');
+    await page.locator("[role=option]", { hasText: "Recurring" }).click();
+    await page.click('.kanban .composer button[aria-label="How often"]');
     const panel = page.locator(".menu .schedule").last();
     await panel.waitFor();
-    // Into the panel as a hand goes (a jump straight there shuts a submenu, as Radix reads it), then clicked.
-    const into = async (target) => {
-      const box = await target.boundingBox();
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
-      await target.click();
-    };
-    await into(panel.locator(".schedule-option", { hasText: "Never" }));
     await sleep(300);
     await shot("repeats");
-    await into(panel.locator(".schedule-option", { hasText: "Weekly" }));
+    await panel.locator(".schedule-option", { hasText: "Weekly" }).click();
     await sleep(200);
     await shot("repeats-weekly");
-    await into(panel.locator(".schedule-option", { hasText: "Monthly" }));
+    await panel.locator(".schedule-option", { hasText: "Monthly" }).click();
     await panel.locator('.schedule-number[aria-label="How many months"]').fill("3");
     await sleep(200);
     await shot("repeats-monthly");
     await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
+    await page.click('.kanban .composer button[aria-label="Makes"]');
+    await page.locator("[role=option]", { hasText: "Swarm" }).click();
     await page.mouse.move(0, 400);
   }
   // Its arrows open the box out (a line more is only a line): its Name, Priority and who's making it.
@@ -560,7 +554,7 @@ async function teamScreens() {
     await page.locator(".thread:not([hidden]) .running .running-line").waitFor();
     await shot("running");
     await page.locator(".thread:not([hidden]) .running .running-line").click();
-    await page.locator('.side-body .running-part[data-part="Background tasks"] .running-row').nth(1).waitFor();
+    await page.locator('.side-body .running-part[data-part="Background"] .running-row').nth(1).waitFor();
     await sleep(400);
     await shot("running-tab");
     await page.locator('.side-body .running-row[data-running^="work:"]').first().click();

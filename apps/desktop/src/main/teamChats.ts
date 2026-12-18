@@ -45,7 +45,7 @@ export interface ChatEntry {
   project: string;
   branch?: string;
   status?: TaskStatus;
-  /** Its task's group on its project's board (Backlog, Todo, In progress, Done, Canceled, Recurring), as the board has it. */
+  /** Its task's group on its project's board (In progress, Done, Canceled, Recurring), as the board has it. */
   board?: string;
   pullRequest?: string;
   active: string;

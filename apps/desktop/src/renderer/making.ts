@@ -100,7 +100,7 @@ export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: 
     title: chatTitle(given, namedAfter(text, files)),
     createdAt: now,
     updatedAt: now,
-    ...givenOf(input, !!project, input.worktreePath === null && input.start === false),
+    ...givenOf(input, !!project),
     ...origin,
     ...(currentTeam && { teamId: currentTeam }),
     messages: [given ? { ...message, title: given } : message],

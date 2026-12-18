@@ -370,7 +370,7 @@ svg {
 :is(.row-main, .menu-item, .settings-nav-item, .page-back, .new-chat-agent, .archived li) > :is(.label, .menu-key, .menu-value, .where),
 :is(.list-item, .task-title, .run-head) > :is(.label, .list-detail, .list-time),
 .block-head > .label,
-.task-title > .task-place,
+.task-title > :is(.task-place, .line-counts),
 .task-time,
 .modal-title,
 .main-tab > .label,
@@ -845,9 +845,8 @@ svg {
 
 /*
  * A board state's icon (StateIcon), on a row where its status goes (a task's not in progress: its group's) and in a Status
- * menu, never on a group's heading (the user's call, Dec 17): 14, lucide's (Bots' our own), in one shade, --muted (Backlog's
- * and Canceled's too); Done's --added, the check. In progress's and Recurring's have a dot in their ring, --muted. An In
- * progress row has its dot instead (.activity-dot).
+ * menu, never on a group's heading (the user's call, Dec 17): 14, lucide's (Bots' our own), in --muted. Done's
+ * check uses --added. In progress and Recurring have a dot in their ring. In progress rows use .activity-dot instead.
  */
 .state-icon {
   display: inline-grid;
@@ -904,7 +903,7 @@ svg {
 }
 
 /*
- * Pointed at (or a menu of its open), a row's ⋯ at its right end (TaskRow; a bot's, BoardBots), over its time, which hides
+ * Pointed at (or a menu of its open), a row's ⋯ over its time, which hides
  * under it: exactly while the ⋯ shows (.row-buttons), so a button of its focused once its menu's shut (its history's) never
  * leaves the time hidden with nothing over it.
  */
@@ -1133,7 +1132,7 @@ svg {
 }
 
 /*
- * A placeholder with keys in it (Composer's Hint: the task box's ↩ and ⌘↩), drawn over the empty box where its own would be,
+ * A placeholder with keys in it (Composer's Hint draws the task box's ↩), drawn over the empty box where its own would be,
  * as it would be (--faint, the box's size and line), its keys drawn (Keys) on its words' middle; the box's own unseen.
  */
 .composer textarea.hinted::placeholder {

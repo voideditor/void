@@ -322,15 +322,8 @@ export interface Thread {
   autoApprove?: boolean;
   /** How it shows and works: a conversation (Chat) or a spec, its own; unset (from before chats had their own), the app's. */
   mode?: ChatMode;
-  /** Added to its project's Kanban with ⌘Enter, not started: no worktree and no reply yet, until it's started (Unassigned). */
+  /** Saved by an older version before the task was started. No worktree or reply until the user starts it. */
   unassigned?: true;
-  /** In the Kanban's Todo, not its Backlog: one not started, or one started and moved back (`shelved`), by its Status. */
-  todo?: true;
-  /**
-   * Started, and moved back to the Backlog (or Todo, `todo`) by its Status: its worktree, chats and work kept as they are;
-   * moved on again (In progress, Run, or written to), it's in progress as it was.
-   */
-  shelved?: true;
   /** When it was marked done (the Kanban's Done): only ever yours to mark; written to again, it's not done any more. */
   doneAt?: number;
   /**
@@ -342,7 +335,7 @@ export interface Thread {
   finishedAt?: number;
   /** When it was last shown (any chat of its task's, on this computer): its task's agents finishing after that are new to you. */
   seenAt?: number;
-  /** When it was started, a task that waited in the Backlog first (its place on the board from then); unset, when it was made. */
+  /** Used for board order when an older task was started after it was created. */
   startedAt?: number;
   /** How soon it's wanted; unset, no priority. */
   priority?: Priority;
@@ -614,8 +607,6 @@ export interface CreateThreadInput {
   files?: FileUIPart[];
   /** The message is the first item of a spec, which the agent then works on (spec mode). */
   spec?: boolean;
-  /** false: added to the Kanban's Unassigned, its worktree and first reply waiting until it's started (startThread). */
-  start?: boolean;
   /** Shared with the team, or kept on this Mac: the eye by the input box, as it was when it was sent. */
   visibility?: Visibility;
   /** Its name; else its message's first line. */

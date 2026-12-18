@@ -43,9 +43,9 @@ async function newWorktree(repo: string, name: string): Promise<Worktree> {
   return worktree;
 }
 
-/** A new chat's worktree: the one it's in (`worktreePath`); else, in a project with a folder, a new one named after `name` (null: none yet). */
-async function worktreeFor(project: StoredProject | null, worktreePath: string | null, name: string | null): Promise<Worktree | null> {
-  if (worktreePath === null) return project?.path && name !== null ? newWorktree(project.path, name) : null;
+/** Use the selected worktree or create one when the project has a folder. */
+async function worktreeFor(project: StoredProject | null, worktreePath: string | null, name: string): Promise<Worktree | null> {
+  if (worktreePath === null) return project?.path ? newWorktree(project.path, name) : null;
   const worktree = (project?.path ? (await worktreesOf(project.path)).worktrees : []).find((w) => w.path === worktreePath);
   if (!worktree) throw new Error("Worktree not found.");
   return worktree;
@@ -76,9 +76,7 @@ async function saveChat(id: string, input: CreateThreadInput) {
   const projectId = input.projectId ?? (await noProject());
   const project = await liveProject(projectId);
   const fresh = input.worktreePath === null;
-  // A backlog task: its worktree's made, and its agent starts, when it's started (startThread).
-  const backlog = fresh && input.start === false;
-  const worktree = await worktreeFor(project, input.worktreePath, backlog ? null : names.branch);
+  const worktree = await worktreeFor(project, input.worktreePath, names.branch);
   const now = Date.now();
   const thread: Thread = {
     id,
@@ -89,13 +87,13 @@ async function saveChat(id: string, input: CreateThreadInput) {
     updatedAt: now,
     // Its settings: the task box's, as sent; else the latest a task's chats start with (shared/chatSettings.ts).
     ...(input.autoApprove === undefined && newSettings(await aiSettings(), "main")),
-    ...givenOf(input, project !== null, backlog),
+    ...givenOf(input, project !== null),
     ...(await origin()),
     // By the ID the page shows it by, so it's the message it edits (UserBubble).
     messages: [{ ...userMessage({ id: messageId, typed: text, files, createdAt: now }, []), ...(names.given !== "" && { title: names.given }) }],
   };
   await store.saveThread(thread);
-  return { thread, worktree, given: names.given, text, files, fresh, backlog };
+  return { thread, worktree, given: names.given, text, files, fresh };
 }
 
 /** A new chat (in a project with a folder, a task in a new worktree), saved; a spec's first reply asked for. Its id. */
@@ -103,13 +101,13 @@ export async function createThread(input: CreateThreadInput): Promise<string> {
   const saving = saveChat(newId(input.id), input);
   // Till it's saved, what's asked of it waits: the page shows it at once, and may ask.
   if (input.id !== undefined) store.makes(input.id, saving);
-  const { thread, worktree, given, text, files, fresh, backlog } = await saving;
+  const { thread, worktree, given, text, files, fresh } = await saving;
   // A new task with no name given: its first line's till the model names it, unless it's renamed meanwhile.
   if (fresh && given === "" && text) void nameByModel(thread.id, thread.title, text);
   track("chat_created", { mode: input.spec ? "spec" : "chat", new_worktree: fresh && worktree?.isMain === false, with_files: files.length > 0 });
   // A chat's first reply is asked for by the window that made it (one it gave an ID, which it shows, as it's shown); a spec
   // made otherwise, here.
-  if (input.spec && !backlog && input.id === undefined) replyTo(thread.id);
+  if (input.spec && input.id === undefined) replyTo(thread.id);
   return thread.id;
 }
 
@@ -130,7 +128,7 @@ async function nameByModel(threadId: string, was: string, text: string): Promise
 /** A recurring task, due: its task asked its words again, as the user would; with none (the first time, or it's gone), made. */
 export async function makeRecurring(r: Recurring): Promise<void> {
   const [task] = (await store.threads()).filter((t) => t.recurringId === r.id && !t.archivedAt).sort((a, b) => b.createdAt - a.createdAt);
-  // Asked again, it's in progress again (in Recurring): one its Status put in Done, Backlog or Todo meanwhile comes back.
+  // A scheduled run puts the task back in progress.
   if (task) {
     await written(task.id);
     return say(task.id, r.text);
@@ -248,11 +246,7 @@ async function dropUnusedBranch(thread: Thread): Promise<void> {
   if (Number(ahead.trim()) === 0 && its === tasks) await deleteTask(thread.projectId, where);
 }
 
-/**
- * A backlog task, started (Run, Send, a message sent to it, or its Status moved to In progress): in a worktree of its own
- * (in a repository), a task as any. One started already and moved back (shelved in the Backlog or Todo): in progress
- * again, as it was.
- */
+/** Only an explicit start gives an unstarted task from an older version a worktree and a first reply. */
 async function start(threadId: string) {
   const thread = await store.need(threadId);
   if (!thread.unassigned) return change(threadId, (t) => moveTo(t, "in_progress", Date.now()));
@@ -262,7 +256,6 @@ async function start(threadId: string) {
   await store.update(threadId, (t) => {
     Object.assign(t, placeOf(worktree), { updatedAt: now, startedAt: now });
     delete t.unassigned;
-    delete t.todo;
     delete t.doneAt;
     delete t.canceledAt;
   });
@@ -292,8 +285,7 @@ export const threadHandlers = {
   },
   startThread: start,
   // A task's +, any task's: a plain chat beside its own, with the latest settings, on a branch of its own (the page shows it at once).
-  // `task`, its worktree; a task with none (no project's, a folder's that isn't a repository's, a backlog one's), its own
-  // chat's ID, which its agents link to.
+  // Agents link to the task's worktree or, if it has none, to its chat ID.
   createAgent: async (task, given) => {
     const id = newId(given);
     const saving = saveAgent(id, task);

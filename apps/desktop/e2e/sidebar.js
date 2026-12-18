@@ -332,9 +332,8 @@ const savedThreads = () => savedChats(DATA);
   const dbRow = taskRow("Refactor the DB");
   const loginRow = taskRow("Add login");
 
-  // ---- the board's groups, where the app opens (the first project's): In progress, Backlog (no Bots, none made; no Done: a merged task
-  // stays In progress, Ready: only marking it makes it Done); each heading its caret, icon, name and count; the sidebar's rows
-  // show no line counts or next steps
+  // ---- The first project's tasks are In progress. A merged task stays Ready until marked Done.
+  // Each heading has a caret, name and count. The sidebar's rows show no line counts or next steps.
   await loginRow.waitFor({ timeout: 15000 });
   await longRow.waitFor({ timeout: 15000 });
   const docsTask = await longRow.evaluate((el) => ({ group: el.closest(".kanban-group").dataset.group, status: el.dataset.status ?? null }));
@@ -349,7 +348,7 @@ const savedThreads = () => savedChats(DATA);
     })),
   );
   check(
-    headings.some((h) => h.name === "In progress") && !headings.some((h) => h.name === "Done") && headings.every((h) => h.caret && !h.icon && h.count === h.rows) && (await page.locator(".kanban-bots").count()) === 0,
+    same(headings.map((h) => h.name), ["In progress"]) && headings.every((h) => h.caret && !h.icon && h.count === h.rows) && (await page.locator(".kanban-bots").count()) === 0,
     "the board's groups' headings: each its caret at its left (where an icon would be), then its name and count; no PR Reviewers",
     headings,
   );
@@ -500,7 +499,7 @@ const savedThreads = () => savedChats(DATA);
   await openKanban("No project");
   const noProject = await page.evaluate(() => ({
     title: document.querySelector(".kanban .board-title")?.textContent,
-    tasks: [...document.querySelectorAll(".kanban .task-row")].map((r) => `${r.dataset.title}: ${r.querySelector(".task-share-icon") ? "who sees it" : "none"}`),
+    tasks: [...document.querySelectorAll(".kanban .task-row")].map((r) => `${r.dataset.title}: ${r.querySelector(".task-share-icon") || r.hasAttribute("aria-description") ? "who sees it" : "none"}`),
     menu: document.querySelectorAll(".kanban .board-more").length,
     filters: document.querySelectorAll(".kanban .board-filters").length,
     selected: [...document.querySelectorAll(".sidebar .row.selected .label")].map((l) => l.textContent),
@@ -520,7 +519,7 @@ const savedThreads = () => savedChats(DATA);
   await page.locator(".select-menu").waitFor({ state: "detached" });
   await page.locator(".kanban .composer-more").click();
   check(
-    same(noProjectBox, { props: ["No priority", "You"], makes: ["Swarm", "Backlog", "Review bot", "Recurring"] }),
+    same(noProjectBox, { props: ["No priority", "You"], makes: ["Swarm", "Review bot", "Recurring"] }),
     "No project has the same priority and task kinds as a project board",
     noProjectBox,
   );
@@ -553,7 +552,7 @@ const savedThreads = () => savedChats(DATA);
   for (const title of ["Sketch an idea", "Call the bank"]) {
     await taskRow(title).click({ button: "right" });
     await page.getByRole("menu").waitFor();
-    if (title === "Sketch an idea") check(same(await menuEntries(), ["Priority", "Status", "Repeats", "Rename R", "Archive A", "Delete… D"]), "a chat in no project's menu, on its row: Priority, Status, Repeats, Rename, Archive, Delete…", await menuEntries());
+    if (title === "Sketch an idea") check(same(await menuEntries(), ["Priority", "Status", "Rename R", "Archive A", "Delete… D"]), "a chat in No project offers Priority, Status, Rename, Archive and Delete", await menuEntries());
     await page.getByRole("menuitem", { name: "Delete…" }).click();
     await alert.getByRole("button", { name: "Delete" }).click();
     await taskRow(title).waitFor({ state: "detached", timeout: 5000 });
@@ -571,7 +570,7 @@ const savedThreads = () => savedChats(DATA);
   );
   check(await removeOn("No project"), "and its Remove… on, as any project's");
 
-  // ---- on the board, a task's ⋯ in its dot's place, its row's first column
+  // ---- on the board, a task's ⋯ over the time even when its sharing column is empty
   await openKanban("shop", { done: true });
   await longRow.waitFor();
   const rows = { project: shopRow, task: dbRow, long: longRow };
@@ -580,15 +579,15 @@ const savedThreads = () => savedChats(DATA);
   check(cut.overflow === "ellipsis" && cut.wrap === "nowrap" && cut.hidden === "hidden", "a long task name is cut off with an ellipsis when it doesn't fit", cut);
   const centers = {};
   for (const [name, row] of Object.entries({ task: dbRow, long: longRow, login: loginRow })) {
-    const more = await box(row.locator(".task-more > button").last());
-    const end = await box(row);
-    centers[name] = { more: Math.round(more.right), row: Math.round(end.right) };
+    const more = await box(row.locator(".task-more > button svg"));
+    const time = await box(row.locator(".task-time"));
+    centers[name] = { more: Math.round(more.right), time: Math.round(time.right) };
   }
-  check(new Set(Object.values(centers).map((c) => c.more)).size === 1 && Object.values(centers).every((c) => c.row - c.more <= 8), "a task's ⋯ is at its row's right end, lined up on every row", centers);
+  check(new Set(Object.values(centers).map((c) => c.more)).size === 1 && Object.values(centers).every((c) => c.time === c.more), "each task's ⋯ icon lines up with the end of its time", centers);
   const projectRights = [];
   for (const name of ["shop", "blog", "notes"]) projectRights.push(Math.round((await box(projectRow(name).locator(".row-buttons > button").last())).right));
   const rowRight = Math.round((await box(shopRow)).right);
-  check(new Set(projectRights).size === 1 && rowRight - projectRights[0] <= 4, "so is a project's, in the sidebar", { projectRights, rowRight });
+  check(new Set(projectRights).size === 1 && rowRight - projectRights[0] <= 4, "project menus line up at the right edge of the sidebar rows", { projectRights, rowRight });
   check((await page.locator('[aria-label$="purple dot"], .dot').count()) === 0, "no purple dots or their buttons anywhere");
   await away();
   check((await visibility(longRow.locator(".row-buttons"))) === "hidden", "hover buttons are hidden until hover");
@@ -706,7 +705,7 @@ const savedThreads = () => savedChats(DATA);
   );
   const sendIcon = await page.evaluate(() => ({
     send: document.querySelector('.composer button[aria-label="Send"] svg')?.getAttribute("class"),
-    // The box's hint draws its keys (↩ to send, ⌘↩): those aside.
+    // The box's hint draws ↩ to run.
     enter: [...document.querySelectorAll(".lucide-corner-down-left")].filter((icon) => !icon.closest(".composer-hint-keys")).length,
   }));
   check(sendIcon.send?.includes("lucide-circle-arrow-up") && sendIcon.enter === 0, "Send is a circled up arrow, with no enter icons anywhere but its hint's keys", sendIcon);
@@ -806,8 +805,8 @@ const savedThreads = () => savedChats(DATA);
   await outline.click({ button: "right" });
   await page.getByRole("menu").waitFor();
   check(
-    JSON.stringify(await menuEntries()) === JSON.stringify(["Priority", "Status", "Repeats", "Rename R", "Archive A", "Delete… D"]),
-    "a chat's task's menu: Priority, Rename, Archive, Delete…, each with its key (no Copy worktree name: it has no worktree)",
+    JSON.stringify(await menuEntries()) === JSON.stringify(["Priority", "Status", "Rename R", "Archive A", "Delete… D"]),
+    "a chat without a worktree or schedule offers Priority, Status, Rename, Archive and Delete",
     await menuEntries(),
   );
   await away();
@@ -996,11 +995,11 @@ const savedThreads = () => savedChats(DATA);
   });
   await dbRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();
-  // Its agent's finished a reply: Mark as unread after Repeats (Mark as read, if it finished while the task wasn't shown).
+  // After a reply, the read action follows Status.
   const dbMenu = await menuItems();
   check(
-    /^Mark as (un)?read U$/.test(dbMenu[3] ?? "") && JSON.stringify(dbMenu.filter((_, i) => i !== 3)) === JSON.stringify(["Priority", "Status", "Repeats", "Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]),
-    "a task's menu, on its row: Priority, Status, Repeats, Mark as unread, Open in, Copy worktree name, Rename, Archive, Delete…",
+    /^Mark as (un)?read U$/.test(dbMenu[2] ?? "") && JSON.stringify(dbMenu.filter((_, i) => i !== 2)) === JSON.stringify(["Priority", "Status", "Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]),
+    "a task's menu shows the read action after Status and before worktree actions",
     dbMenu,
   );
   const worktreeLook = await dbRow.evaluate((el) => ({ background: getComputedStyle(el, "::before").backgroundColor, buttons: getComputedStyle(el.querySelector(".row-buttons")).visibility }));

@@ -234,8 +234,8 @@ function Runs({ runs, bots, picked, onPick }: { runs: BotRun[]; bots: RepoReview
 
 /**
  * A run's Transcript, in the column at the page's right as a task's side column is (its tab, its ×, the split's handle). Atop
- * it, as atop a run's page in a task's Background tasks tab, a bar: Go to its task (`task`, its title; none for a task that's
- * gone), `ArrowUpRight` after it, its page with the run open in its column's Background tasks tab; under it another, Go to
+ * it, as atop a run's page in a task's Background tab, a bar: Go to its task (`task`, its title; none for a task that's
+ * gone), `ArrowUpRight` after it, its page with the run open in its column's Background tab; under it another, Go to
  * commit (its short id), its page with its column's Changes on that commit. Then what that tab shows of it (A run).
  */
 function Transcript({ run, task, onGo, onCommit, onClose, onOpenFile }: { run: ReviewRun; task: string | null; onGo: () => void; onCommit: () => void; onClose: () => void; onOpenFile: (file: string, line: number | null) => void }) {

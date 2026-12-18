@@ -189,14 +189,14 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const capped = await page.evaluate(() => ((m) => m && { max: getComputedStyle(m).maxHeight, scroll: getComputedStyle(m).overflowY })(document.querySelector(".menu")));
   check(capped?.max === "420px" && capped.scroll === "auto", "a menu's at most 420 tall, scrolled inside past that", capped);
   check(
-    same(frontMore, ["Priority", "Status", "Repeats", "Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]) && same(frontMore, frontRight),
-    "⋯ and right-click give the same menu: Priority, Open in, Copy worktree name, Rename, Archive, Delete…, each with its key",
+    same(frontMore, ["Priority", "Status", "Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]) && same(frontMore, frontRight),
+    "⋯ and right-click show the same menu and omit Repeats for a task without a schedule",
     { frontMore, frontRight },
   );
   const sections = await menu.evaluate((el) => [...el.children].map((c) => (c.classList.contains("menu-separator") ? "—" : c.querySelector(".label")?.textContent)));
   check(
-    same(sections, ["Priority", "Status", "Repeats", "—", "Open in", "Copy worktree name", "—", "Rename", "—", "Archive", "Delete…"]),
-    "Priority first, on its own; Open in and Copy worktree name; Rename; Archive in Delete's section, just above it",
+    same(sections, ["Priority", "Status", "—", "Open in", "Copy worktree name", "—", "Rename", "—", "Archive", "Delete…"]),
+    "Priority and Status share the first section, followed by worktree actions, Rename, then Archive and Delete",
     sections,
   );
   // Its entries light as the pointer reaches them, however fast: none kept dark for an open submenu but by a pointer heading
@@ -295,8 +295,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       check(got.open === 1 && !!got.first && same(got.lit, [got.first]), `a row's Status, its menu opened at the row's ${where}, reached off Priority from its ${from}: its own submenu opens (at its ${got.side}) and stays open all the way to its first entry, which lights`, got);
     }
   check(
-    same(await rightClickMenu(task("Jot it down")), ["Priority", "Status", "Repeats", "Rename R", "Archive A", "Delete… D"]),
-    "a chat with no worktree has no folder to open, nor worktree to copy: Priority, Status, Repeats, Rename, Archive (its chat closed), Delete…",
+    same(await rightClickMenu(task("Jot it down")), ["Priority", "Status", "Rename R", "Archive A", "Delete… D"]),
+    "a chat without a worktree or schedule offers Priority, Status, Rename, Archive and Delete",
     await entries(),
   );
   check((await menu.locator(".menu-separator").count()) === 2, "with a line under Priority and above Delete…");
@@ -512,7 +512,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   );
 
   // ---- the board's own right-click menu, anywhere on it with none of its own (not a row, nor its box), at the pointer: New ›,
-  // what its box makes (Swarm, Backlog item, Review bot, Recurring, each with Makes' icon, in Makes' order); one picked, the
+  // what its box makes (Swarm, Review bot, Recurring, each with Makes' icon, in Makes' order); one picked, the
   // box keeps its options and its draft, with the chosen type and focus in the description. No project's board's too.
   const boxOf = ".kanban .new-chat";
   /** A point on the board `root` (its selector) with nothing on it: under its groups, else in its margin; `on`, nothing there but the board. */
@@ -570,8 +570,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const sub = await openNew(at);
   const kinds = await sub.getByRole("menuitem").evaluateAll((items) => items.map((item) => [item.textContent, [...(item.querySelector("svg")?.classList ?? [])].find((c) => c.startsWith("lucide-")) ?? null]));
   check(
-    same(kinds, [["Swarm", "lucide-play"], ["Backlog item", "lucide-circle-dashed"], ["Review bot", "lucide-bot"], ["Recurring", "lucide-rotate-cw"]]),
-    "New ›: Task (▶), Backlog item (dashed circle), PR reviewer (the bots' robot), Recurring (↻): what the box makes, as Makes has them",
+    same(kinds, [["Swarm", "lucide-play"], ["Review bot", "lucide-bot"], ["Recurring", "lucide-rotate-cw"]]),
+    "New offers Swarm, Review bot and Recurring with the same icons and order as Makes",
     kinds,
   );
   await page.keyboard.press("Escape");
@@ -582,20 +582,20 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await menu.first().waitFor();
   check(same(await entries(), projectMenu), "a group's heading right-clicked: the board's menu, New (it has none of its own)", await entries());
   await closeMenu();
-  // Picking a type focuses the description and leaves extra options hidden.
+  // Picking a type opens the options and focuses the description.
   const picked = {};
-  for (const [name, makes] of [["Swarm", "Swarm"], ["Backlog item", "Backlog"], ["Review bot", "Review bot"], ["Recurring", "Recurring"]]) {
-    await pickNew(at, name);
-    picked[name] = await boxNow();
-    check(same(picked[name], { out: true, makes, text: "", focused: true }), `New › ${name}: ${makes} selected, the box opened out, description focused`, picked[name]);
+  for (const makes of ["Swarm", "Review bot", "Recurring"]) {
+    await pickNew(at, makes);
+    picked[makes] = await boxNow();
+    check(same(picked[makes], { out: true, makes, text: "", focused: true }), `New › ${makes} opens the options and focuses the description`, picked[makes]);
   }
   // The box out already (New › opened it): picking a kind keeps it out and keeps what's typed.
   await box.locator(".composer-title").waitFor();
   await page.locator(`${boxOf} textarea`).fill("Add a receipt page");
   await pickNew(await emptyOn(".kanban"), "Recurring");
-  await pickNew(await emptyOn(".kanban"), "Backlog item");
+  await pickNew(await emptyOn(".kanban"), "Swarm");
   const typed = await boxNow();
-  check(same(typed, { out: true, makes: "Backlog", text: "Add a receipt page", focused: true }), "New › on the box out already, with words typed: they're kept, focused, what it makes changed (Backlog)", typed);
+  check(same(typed, { out: true, makes: "Swarm", text: "Add a receipt page", focused: true }), "Switching from Recurring to Swarm keeps the draft, focus and open options", typed);
   await page.locator(`${boxOf} textarea`).fill("");
   await fold();
   // No project's board: the same.

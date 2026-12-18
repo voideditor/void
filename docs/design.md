@@ -24,7 +24,7 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
   its edge, nothing blank between it and what's past it (the line under a list, its menu's edge). Checks
   measure it. A chat's messages don't fade: they run sharp to its edges (the user's call, Dec 16).
 - **Nothing waits to show.** What's made (a chat, a task, an agent, a side chat, a project) shows at once, as it will be:
-  its row, its tab, its page. A chat (a task sent, an agent or a side chat added, a task put in the backlog) is whole from
+  its row, its tab, its page. A chat (a task sent, an agent or a side chat added) is whole from
   its first frame, as it'll be saved (`renderer/making.ts`): its title, its tabs and +, its message, its reply started, its input box, while
   its worktree's made; a project (made, or a folder added), its page with its name, quiet (`.page-loading`) until it's made. A task started moves
   on the Kanban at once. Nothing on a page comes in after it, a frame late or once something's read: checks compare every
@@ -268,8 +268,8 @@ tall as its tabs whatever's picked, so nothing moves. Every so many minutes coun
 from the first of its times after it was set (every 2 weeks on Monday and Friday: this week's Friday, then the Monday and
 Friday two weeks on). In Repeats, what's picked is held till Save (`ScheduleDraft`: at the fields' bottom right, a small
 primary button, a menu entry, so it closes the menu; there only once something's changed), so its row moves only once the menu's
-gone (Moved rows); Escape leaves it as it was. A task that doesn't repeat opens on Daily picked, as if it had just been clicked
-(its fields at now's time, when it's next asked, and Save), never an empty panel. In the task box's pill each change is made at once (nothing moves). What's
+gone (Moved rows); Escape leaves it as it was. Only tasks with an existing schedule have Repeats.
+In the task box's pill each change is made at once (nothing moves). What's
 typed or picked in it stays in it (its menu takes no keys from it but Escape). It's this computer's clock (a change of
 the clocks too); a time that's passed today is tomorrow's.
 
@@ -323,17 +323,11 @@ window.
 
 ### Project › title — `.crumb`
 
-A title bar has a mark at its left, one slot on every page so its name never moves between them (the user's call, Dec 17):
-on a board, a home (`House`, every board's; 16, `--muted`); on a page under
-one, Back's arrow (`ArrowLeft`) there instead, inside its first crumb, which goes back to that board (⌘← too, which also goes
-back to a page a link on this one came from). Never a Back in the tabs' row, which stays tabs alone (tag
-checkpoint-before-crumbs is the last version with one there). A page opened from All projects (All projects the last board shown) has its title bar start with
-All projects (`.crumb`, to All projects as it was left) and a chevron; only then, never on a page opened from its own
-board. Then its project's name (`.crumb`) just as its board's title bar has it, in the same
-place, the same size and color (as Linear has a project's name over an issue), a rounded `--hover` behind it when pointed
-at, as it's clicked: a box hugging its words (28 tall, 7 beside them), the room to point at 2 more all round (a clear
-border, the background inside it only), in the bar's middle, its words where they'd be with none (the user's calls, Dec 17:
-generous, then a touch less, then hugging tighter). The bar's words (its crumbs', its title's, its facts') sit on its
+A board's title bar starts with a home icon (`House`, 16, `--muted`). On a task page, Back's arrow (`ArrowLeft`, 16)
+takes its place. The arrow and board name share a single button and hover background. Leave 6px between the visible
+background and the chevron, and another 6px after the chevron. When opened from All projects, the arrow and All projects
+share the first button, followed by the project's own button.
+The bar's words (its crumbs', its title's, its facts') sit on its
 middle, the room over them the room under them to its line, not a pixel up as words beside icons elsewhere are (the user's
 call, Dec 17: "the whole row has a few pixels of space below it"), the bar a pixel taller than its 40 with that pixel at
 its top, under the window's edge (macOS draws a line about a pixel thick there), so what's in it shows as far from that
@@ -351,8 +345,8 @@ reply's end, a quiet line as a call's says so (`CirclePause`, "Ran out of steps"
 tab with no ×) goes back to where the page was
 opened from: one a link on another page opened (a bot's run, its task's page), that page, on the tab it had, and from it
 on back as that page goes (tabs picked meanwhile change nothing; one gone since is passed over); one a board opened, the
-board: All projects if it was opened there, else its own. A board shown starts the way back again. The project's name, or its row in the sidebar,
-goes to its own board. ⌘← and ⌘→ in a field with words in it are the field's (to the line's start or end), and a menu's, a
+board: All projects if it was opened there, else its own. A board shown starts the way back again.
+The project's sidebar row opens its own board. ⌘← and ⌘→ in a field with words in it are the field's (to the line's start or end), and a menu's, a
 dialog's or a list's are their own (`backKeys.ts`). ⌘← keeps the page it left: ⌘→, wherever ⌘← goes back, goes forward
 to it again, till another page or board is shown (as a browser's forward). The tab bar under it starts with the page's tabs, 2 in from its left (as far
 as from its top and bottom), then +, each 2 apart.
@@ -368,10 +362,9 @@ it's made in Just me (not "incognito" or "private": nothing's deleted or kept fr
 each local board offers Just me in both its ⋯ and right-click menus. The choice applies to the next task sent from
 that board and turns off once the task is sent. While its board shows in Just me, the whole window is violet
 (`.app.incognito`: the page, the sidebar a shade deeper, the lines, the input box, hover and picked rows all of that hue,
-nothing plain white or black) and the task box says it (its Just me pill); nothing at the board's top does. Each task's
-row says who sees it, quietly, after its title (`.task-share`, 14 wide, `--faint`): the team (`Users`, "Shared with
-team"), or just them (`User`, "Just me"). A task that's never shared, in a project not on GitHub (No project's too), says
-nothing, and its board's filters count it as only yours.
+nothing plain white or black) and the task box says it (its Just me pill); nothing at the board's top does.
+On a GitHub board, only Just me tasks show an icon before the time (`User`, 14 wide, `--muted`).
+Shared rows have the accessible description "Shared with team". Both use the normal row background.
 
 ### Tabs — `.tab`, `.tab-bar`
 
@@ -391,7 +384,9 @@ with a generous 64 of what's before it and 32 of what's after (the + after the l
 bar narrows (the column beside the chat opening as it's clicked), it's scrolled no further than that needs, at once, only
 its bar scrolling. The tabs' bar is as wide as its tabs and their +, no wider (narrowing, as more than fit, to scroll). Its ×
 shows only while it's pointed at or has the focus, its room kept meanwhile so nothing moves, little room round it (4 from
-the tab's words, 4 from its edge), a tab's lines in that room: a tab's never wider or narrower for them. Each tab (and its ×) shows the pointing hand; the bar behind
+the tab's words, 4 from its edge). A task tab has 10px of padding at each end, 8px from its name to the line counts, and 4px between the counts.
+The × fades in over their end.
+Each tab (and its ×) shows the pointing hand; the bar behind
 them, the arrow. A tab that closes has its × (18 square) at its right, 4 in from its edge, nothing behind it, pointed at or
 not (a main tab with lines, over them, in their slot). A count after a tab's words is a `.count`. A header tab's words are as wide as they are rounded up to a
 whole pixel, so whatever follows the tabs (a task's +) sits on whole pixels, whatever the tabs say.
@@ -408,8 +403,9 @@ nothing to open); `--selected` when it's the one shown. Rows in a list are 2 apa
 
 A row's ⋯ (and the other small buttons at its end: a changed file's Edit file, a plugin's Retry, Projects' +): 24 square, shown on
 hover (and while its menu is open), their space kept while hidden. The last one is as far in from the row's end as from
-the top and bottom of the row's background: (its height − 24) / 2, so 4 in a sidebar row's (32: Projects' + too), 5 in a
-Kanban task's (34), 2 in a changed file's header (28) and 4 in a plugin's (32). An icon alone at a row's end (the team
+the top and bottom of the row's background: (its height − 24) / 2, so 4 in a sidebar row's (32: Projects' + too),
+2 in a changed file's header (28) and 4 in a plugin's (32). On the board, ⋯ takes the timestamp's place,
+just right of the sharing icon. An icon alone at a row's end (the team
 switcher's chevron) is placed by the same rule, its middle on the ⋯' column. Each shows the pointing hand (a project's
 arrow too), as every button on a row that's clicked itself does: its click is its own, not the row's.
 
@@ -448,43 +444,40 @@ doesn't know) `Blocks`, as a plugin with no logo has.
 ### Task row — `.task-row`
 
 A task on its project's board, as Linear has one and Claude's list: a row 36 tall at least (`--text-md`), as wide as its
-group's heading, every row's columns the same, 10 apart, each cell in its own column on the one line. First its dot, under
-its heading's icon (a box as wide as a row button, its center where the heading's icon's is), only while there's something
-to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, gray, the void's static; asking you, `--busy` (it
-wins over at work); done since you last looked, `--unread`; none once you've seen it. Never its group's icon: that's its
-heading's alone. Pointed at (or its menu open), its ⋯ is at the row's right end, over its time (its time hidden the
-while), its menu from its right edge (Hover buttons): no room
-of its own. Then its title, where its heading's name is, taking the room, and the room of every cell after it with nothing in it
-(no history, no lines, no priority…), up to the first that shows something: only what shows cuts it short, never an empty
-cell. A task not started (Backlog, Todo) has Run right after its title while it's pointed at (`Play`, 14; its tooltip
-"Run"; no room kept for it else), which starts it: it goes to In progress (one started before and moved back, to In
-progress again, as it was). Nothing else after its title (no tags: no pull request's number, no "Every day"), but on
-every project's board its project's name, plain (`--text-sm`, `--faint`), at its title column's right end so every row's
-line up there (such a title keeps to its own column). Then, as far right as the rest lets them, its history (24, a row button), once it has
-one: its newest's icon alone, no words, no tooltip (its name, "See history", for screen readers; pointed at, the row button's `--selected`) (after a push, lucide's `History`, a clock's, not the green button's `ArrowUp`, which would read as a button that
+group's heading, every row's columns the same, 10 apart, each cell in its own column on the one line. The first column shows an activity dot on In progress tasks
+(`ActivityDot`, 8 across). It shows gray static while agents work, `--busy` while they wait for an answer, and
+`--unread` after they finish until the task is seen. Other groups use their state icon. On hover or with the menu
+open, ⋯ replaces the time, keeping Just me visible.
+The title takes the remaining space. A plain title can extend into empty priority and avatar columns.
+A task saved before its first run in an older version keeps a Run button after its title on hover.
+At the right edge of the title, the line counts come first, then history, then the project
+name on All projects (`--text-sm`, `--faint`). The project name takes up to a third of the title column, with an
+ellipsis if needed. The details sit 8 apart on one line. Missing details leave no gap.
+History is a row button (24) showing the newest event's icon alone, no words, no tooltip (its name,
+"See history", for screen readers; pointed at, the row button's `--selected`) (after a push, lucide's `History`, a clock's, not the green button's `ArrowUp`, which would read as a button that
 pushes; a pull request's in its color, `PullRequestIcon`: open `--pr-open`, merged `--pr-merged`, closed `--pr-closed`, draft
 `--muted`). It opens a menu, lined up with its right edge, of every pull request of its branches and, while they have
 none, every push of theirs from this computer (their remote branch's log: "Pushed", `ArrowUp` before it, opening its Changes beside
 its chat; once it has a pull request, open or merged, those alone: its pushes say no more); its pull requests (its branch's, its earlier branches' once it went on past a merged one, its agents': `#N` and its title, each once,
 when it was merged, else opened; picked, it opens beside the task's chat, its page opened, its PR tab beside, named "PR 12":
 no #, as no other tab's name has one), newest first, how long ago at their right; a teammate's task's pull request opens on
-GitHub. Then its lines, each
-worktree's as its tab counts them (what it hasn't committed yet, since its last commit): the Main agent's, or its
-agents' added up, whichever's more (56, at its right end: +N −M, `--text-sm`, as every +N −M in the app, `--added`
+GitHub. The line counts use each
+worktree's totals as shown in its tab (what it hasn't committed yet, since its last commit): the Main agent's, or its
+agents' added up, whichever's more (+N −M, `--text-sm`, `--added`
 and `--removed`, its digits tabular; no tooltip, they say what they are). Its priority (24) once it has one (a button, its icon, Priority
 icon; clicked, its menu: No priority, Urgent, High, Medium, Low, Linear's keys by them, 0 and 1 to 4, the one it has picked
-out); with none, or someone else's task's, nothing there (its right-click menu's Priority sets one). Then who sees it (14:
-the team, `Users`, or just them, `User`), right before who made it (20, their Avatar alone, their name its tooltip), and when
-it last changed (32, at its right, 12 in from the row's end, `--text-sm` in `--faint`: "now", "5m", "3h", "2d", counted
-again every 20 s as time goes, so it never stays "now" with nothing else changing: `useNow`): its chats' last change. Its
+out); with none, or someone else's task's, nothing there (its right-click menu's Priority sets one). Then who made it
+(20, their Avatar alone, their name its tooltip), followed by the Just me icon (14) on private tasks.
+Shared tasks and projects without sharing leave that space empty.
+The last column shows the time of the last change to its chats, 12 in from the row's end (32, right-aligned,
+`--text-sm` in `--faint`, refreshed every 20 s by `useNow`). Its
 buttons (Run,
 See history, its priority, its ⋯) show the pointing hand and the row the arrow, so a click on one reads apart from a click on
 the row, which opens the task. A bot's row (Bots)
 has the same columns, empty where it has nothing. Every row is a task of its own: none is ever under another's, nor has a
 branch to it. Its background (`--hover`, `--radius-md`) is 1 in from its top and
 bottom, the rows touching. In its group, in the order the team dragged them into (each task's rank; a shared one's in the
-cloud, the same for everyone), those not dragged yet first, newest first by when each was made (one from the Backlog, when
-it was started); a row keeps its place as its task changes (a reply, a question, its status: only its dot, its pull
+cloud, the same for everyone), those not dragged yet first, newest first by when each was made or started; a row keeps its place as its task changes (a reply, a question, its status: only its dot, its pull
 requests, its +N −M and its time tell), and a priority doesn't move it either. Dragged by its
 row (5 along first, so a click still opens it), a copy of its row, as the row is there (in its board, over its scroll),
 goes along its group with the pointer, lifted over the
@@ -496,14 +489,12 @@ group, `--selected` behind them; dragging one of them takes them all, as one: th
 list till it's let go (so only the rest make way, none of them for each other), and land with it, in their order; its
 copy is its row alone, with how many go (a Count where its title's in from). Esc, or a click elsewhere on the board, lets
 them go. A click with neither opens the task; right-clicking it, or its ⋯, gives its menu: Priority (its menu, as the
-icon's), Status (any to any, as Linear's, its keys 0 to 4: Backlog, Todo, In progress, Done, Canceled; archiving isn't a status:
-its Archive is in its menu's last part), Repeats (its schedule,
-Schedule), Mark as unread (U; one with something finished to read: its agents' last finish new to you again, its blue dot
+icon's), Status (2 In progress, 3 Done, 4 Canceled), Repeats (only for a task with a schedule),
+Mark as unread (U; one with something finished to read: its agents' last finish new to you again, its blue dot
 back, every chat of its as if never shown; while it's unread, Mark as read; none on one with nothing finished yet), Merge
 branches (while its agents' branches have work it hasn't), Open in (the editors installed, then Finder, each by its number's key, 1, 2… in order, Finder's after the editors'; never the
 system's default app), Copy worktree name, then Rename (its name typed in place), then Archive, Delete…; a chat's with no
-worktree: Priority, Status, Repeats, Mark as unread, Rename, Archive (its chat closed), Delete…. Start makes a backlog task a task of its own, in a new worktree
-(in a repository), and its agent starts on it; it's never put in another task's swarm.
+worktree has Priority, Status, Repeats if scheduled, Mark as unread, Rename, Archive (its chat closed) and Delete….
 
 A task goes on as long as it's written to. Written to once it's Done (or Canceled), it's not Done any more (back in In progress).
 Its pull request merged (its chats' turns all over, its Main agent having merged it; or written to after one merged by hand),
@@ -515,9 +506,8 @@ request has only what's new (GitHub takes no more commits on a merged one); its 
 
 ### State icon — `StateIcon`, `.state-icon`
 
-The board's states, each one icon, in one place (stateIcons.tsx), drawn the same wherever it's shown: on its group's
-heading, on each row under it, and by its name in a Status menu; 14, in its color. Done's `CircleCheck` (`--added`); In
-progress's ring (`Circle`, `--muted`) with a dot in it; Todo's `Circle` (`--muted`); Backlog's `CircleDashed` (`--muted`);
+The board uses the same icons on task rows and in the Status menu. Headings have just a caret. Done uses
+`CircleCheck` (`--added`), In progress a ring (`Circle`, `--muted`) with a dot in it,
 Recurring's cycle (`RotateCw`, `--muted`) with a dot in it; Canceled's `CircleX` (a ring with an x in it, Linear's; `--muted`): every one but Done's in one shade,
 so no heading looks brighter than another; Bots' robot, our own (one
 soft rounded head, a short antenna with a dot on it, two upright eyes, round caps and joins, lucide's weight, drawn as
@@ -686,7 +676,7 @@ anywhere it must: never a long line across the window); a shortcut after its wor
 where a thing doesn't say what it does by itself (a word button, a link: none). Its words are few and plain:
 no apostrophes, colons or commas ("Just me", "Filter by person"). They read one way: on a button, what
 clicking it does, a command ("Start", "View on GitHub"); on anything else (a state, an option to pick), what it is or
-does, never a command (a verb in its -s form: "Runs locally", not "Run locally"; "Queues for later"). A first word that's
+does, never a command (a verb in its -s form: "Runs locally", not "Run locally"). A first word that's
 a verb and an adjective or a noun too (Open, Clear, Close, Copy, Live) only where the rest says which ("View on GitHub",
 not "Open on GitHub" by a pull request's Open; "Slower copy", not "Copy (slower)"). It shows while its thing is pointed at,
 or focused from the keyboard; never when a menu its thing opened closes and gives it focus back. Every tooltip is one of
@@ -970,49 +960,35 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   goes, as the sidebar's rows have them: an In progress task its dot
   (what its agents are doing: at work, asking you, done since you last looked; seen, nothing, its place blank: the user's
   call, Dec 17, after a day with a faint dot there); any other its group's State
-  icon (Todo's ring, Backlog's dashed one, Done's check, Canceled's x, Recurring's cycle); a bot its robot; their titles a
-  level past its name (22). Its groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those
-  marked done (its Status; In progress takes one back, and so does writing to it); In progress, every started task, its
-  icon's dot saying what its agents are doing, its history a button (its newest's icon alone, no tooltip: its pushes and pull requests); Todo, those moved there;
-  Backlog, those not started, and those moved back there. A row's Status (a submenu under its Priority) is the same on
-  every task's menu, recurring ones' too, as Linear's, its keys by them: 0 Backlog, 1 Todo, 2 In progress, 3 Done,
-  4 Canceled, each with its group's icon, the one it's in picked out (a recurring one in Recurring, In progress).
-  Any task goes to any of them: one started, moved to Backlog or Todo, is shelved there (`shelved`: its worktree, chats
-  and work kept as they are; Run there, In progress, or writing to it, and it's in progress as it was); one not started,
-  moved to In progress, starts as Run starts it; Done and Canceled mark it so (`doneAt`, `canceledAt`: its worktree and
-  work kept; writing to it, it's in progress again). Then those out of that line: Recurring, the tasks asked again on a
-  schedule (in progress: one moved to Done, Canceled, Backlog or Todo shows there till it's next asked, and comes back);
-  Canceled, those marked so (Linear's: closed, not done); then Bots. Done and Canceled are folded at first. An archived
-  task (its menu's Archive: its worktree archived, the app's, or its own chat closed) isn't on the board, nor in the
-  sidebar: Settings has them, to restore or delete (Archived worktrees, Closed chats); one shown (from a link) opens only to
-  read, a bar in its input box's place (its icon, Archived, and Restore, its task's worktree back, or its own chat). A task moves on its own only from Backlog (or Todo) to In progress, as
-  it's started; Done and Canceled are only ever yours to mark. Its state as it's worked out and shared with the team (`TaskStatus`:
-  working, needs you, ready, in PR, backlog, done) stays the same; Todo, Done and shelved are this computer's. A recurring task is a task as any other (its row a task's: its
-  priority, dragged into order, opened, its whole menu), asked its words again in its chat on its schedule, in
-  Recurring; its menu's Repeats, after its Status, is its schedule (Schedule: Never, Hourly, Daily, Weekly, then its
-  days and time, and when it's next asked, then Save; changed, next as the new one has it, from now); Never (as its × in the
-  project's settings) makes it a task as any, out of Recurring into its own group; deleted, it's gone, not made again.
-  Every task's menu has Repeats (Never, till it repeats; opened, Daily is picked as if just clicked, and Save makes it so):
-  Hourly, Daily or Weekly picked, it repeats from then on,
-  at now's minute, time and day till they're changed, in Recurring, asked its words (its first message) again at the
-  schedule's next time, not now (it's run); so one taken out of Recurring is put back the same way. Then Bots, its project's review bots (every
+  icon (Done's check, Canceled's x, Recurring's cycle). A bot uses its robot icon. Titles are indented a further 22px.
+  Groups appear in order of Done, In progress, Recurring, Canceled and Bots. Done and Canceled start folded.
+  Each task's Status submenu offers In progress (2), Done (3) and Canceled (4). A scheduled task in Recurring has
+  In progress checked. Done and Canceled keep the worktree and chats. Writing to the task reopens it.
+  Tasks saved without a first run in older versions appear in In progress and wait for an explicit start.
+  Archived tasks leave both the board and sidebar. Settings lists archived worktrees and closed chats to restore
+  or delete. A link to an archived task opens it for reading, with Restore in place of the input box.
+  A scheduled task runs again in its existing chat. Only tasks with a schedule show Repeats after Status.
+  Save applies a schedule change. Choosing Never and saving removes the schedule and the Repeats menu,
+  keeping the task. Done or Canceled tasks with a schedule return to Recurring on their next run.
+  Bots lists the project's review bots (every
   project's, on All projects, each with its project's name), only while there are any, as any group: its heading a group's (Bots' robot, State icon; one's
   made in the box, its Makes Review bot); each bot a row as a task's is, in its columns (Task row): its robot where a task's dot is
   (Bot icon, `--muted`, as its heading's: no row brighter than another), its name where a title is, its priority where a
-  task's is, once it has one, then shared (every bot's the team's: `Users`, "Shared with team") and who made it (their
-  Avatar), where a task's are (it runs on this computer, so nothing says where: Andrew's, the where tag gone); its ⋯ where
-  a task's is, at its right end while it's pointed at (over its last cell), its right-click the same, as a task's in no
+  task's is, once it has one, then its maker's Avatar. Every bot is shared and leaves the sharing column empty.
+  Its ⋯ appears on hover where a task's time goes. Its right-click menu is a task's in no
   worktree but for Status and Repeats: Priority, Rename (in its row, as a task's), Delete… (asked first, "Deletes the bot.
   Can’t be undone."); clicked, its page (A bot). Right-clicked anywhere with no menu of its own (its empty room, a
   group's heading; not a row, a task's or a bot's, whose menu is its own, nor a teammate's task's, which has none; nor
   its box), its own menu, at the pointer as every right-click menu (2 right of it): New, a submenu of what its box makes,
-  in Makes' order, each with Makes' icon: Swarm (`Play`), Backlog item (`CircleDashed`), Review bot (Bots' robot),
+  in Makes' order, each with Makes' icon: Swarm (`Play`), Review bot (Bots' robot),
   Recurring (`RotateCw`). Picking one keeps the draft, opens the box out (its Name and Priority there to fill in), and
   focuses the description. A project's row's New swarm and New review bot do the same on its board, making a Swarm or a
   Review bot (its Name the bot's name). Project settings and Just me follow New on project boards.
   The column
   beside it doesn't show. Under the column, kept at the bottom, the task box, as wide as it and as far in (each at least 28 from
-  the board's sides, `--kanban-inset`; `--text-md`): one line at first, "↩ to run, ⌘↩ adds to backlog" while Swarm's picked (its keys drawn, Keys, centered on its words; "Enter", "Ctrl+Enter" off a Mac; Backlog or Recurring picked, "⌘↩ adds to backlog" alone; a review bot's, "Check each PR for…"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
+  the board's sides, `--kanban-inset`; `--text-md`): one line at first, "↩ to run" for Swarm ("Enter to run" off a Mac),
+  "Describe the recurring task…" for Recurring, and "Check each PR for…" for Review bot.
+  What's typed is each board's own (its project and worktree), kept till it's sent, after a
   restart too. Switching boards restores the draft immediately.
   Shift+Enter adds a line, and a line more (typed, or pasted) is only that: the box opens out by its arrows alone (Andrew's
   way, the user's call, Dec 17, after a day of Shift+Enter opening it). Its arrows at the left under the box (`Maximize2`,
@@ -1029,9 +1005,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   immediately.
   Under the box, from its left: its arrows, the Worktree picker, the Project picker where there is one. At its right, the
   task type (Makes), then the model picker, then permissions. These controls move together to the next line if space runs out. Swarm
-  (`Play`) is the default. The other choices are Backlog (`CircleDashed`), Review bot (`BotIcon`) and Recurring
-  (`RotateCw`). The menu shows ↩ by the selection and ⌘↩ by Backlog. The respective tooltips read "Adds to In progress",
-  "Queues for later", "Reviews new PRs" and "Runs on a schedule". A review bot uses the title or first line as its name and
+  (`Play`) is the default. The other choices are Review bot (`BotIcon`) and Recurring
+  (`RotateCw`). The menu shows ↩ by the selection. The respective tooltips read "Adds to In progress",
+  "Reviews new PRs" and "Runs on a schedule". A review bot uses the title or first line as its name and
   the description as its instructions. Recurring shows its schedule just before the task type, initially every day at
   the current time. Both run on this computer.
   Just me is available from the board's ⋯ or by right-clicking the board. While enabled, its pill (`User`, "Just me", × to turn it off) sits by Send,
@@ -1042,9 +1018,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   have chats in (Claude Code's, Codex's, Cursor's, OpenCode's), over the box, 8 above it: Continue in Void (a section
   label), then the three newest of them (each a list item, its agent's logo, in `--muted` till pointed at), one picked
   attached to the box as Markdown; none, nothing there. Every board has the same box, every choice in it (where one can't be made, sending says why:
-  a review bot or a recurring task is a project's). Enter makes it as picked: Swarm starts a task (its swarm) and opens it; Backlog adds it
-  to the board's Backlog (⌘Enter does, whatever's picked); a review bot opens its page once it's made (A bot); a
-  recurring task opens its task, as Swarm does. A recurring
+  a review bot or a recurring task is a project's). Enter creates the selected kind and opens its page.
+  ⌘Enter and Ctrl+Enter leave the draft alone. A recurring
   task is made now, as a task started, then again on its schedule while the app's open (one missed while it was
   closed, once, within a minute of it opening). ⌘W on a task's page closes the tab in front as its × does, asking first,
   its dialog as the ×'s (an agent's; the Main agent's, Close Main agent?); on a page with no tab, it
@@ -1137,7 +1112,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   then + at the very right, on every task (its tooltip "New agent ⌘T"; ⌘T too): a new agent, a plain chat on a branch of
   its own, as the Main agent's start_agent makes one (a worktree of the task's as it is then, its uncommitted changes
   too, a copy, cloned by the copy-on-write tool, `Worktree.task` the task's: no two agents share a worktree; agents made one at a time); in a repository with no
-  commit yet, in the task's own worktree; a task with none (in the backlog, or a folder that isn't a repository's), beside
+  commit yet, in the task's own worktree; a task with none (in a folder that isn't a repository's), beside
   its chat, linked to it (`Thread.taskId`: in its row, deleted with it, each on a branch of its own once Start makes the
   task's worktree) (`Thread.role` "agent": its tab and chat are there in the frame + is clicked, as they'll be saved, its
   tab's lines and Create PR as its branch will have them (what its task hasn't committed, copied), in the
@@ -1255,15 +1230,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   characters as say each, lowercase: 128, 1.2k). Each of a task's tabs (its Main agent's, each agent's) says what its worktree hasn't committed yet (its lines since its last commit: none once all's committed) at its end, where its × is, once it has
   some: each tab its own worktree's alone (an agent's, its branch's; never its task's, which is the Main agent's), and
   none till that worktree's status is read (one still being made has none, so a new agent never shows another's counts
-  first). Never making the tab wider: its slot's the ×'s (18) whatever's in it, so a tab's as wide with its lines as with its
-  × alone, adding or losing them never changing its size (the user's call, Dec 17). On one line, added then removed, 1.5 apart (`--added` +, then
-  `--removed` −, the signs saying it without the colors too, `--text-2xs`, digits tabular), in the middle of a room from 2
-  past the slot's right (2 in from the tab's edge) into its words' padding but never nearer them than 1 (23 in all), all of
-  it theirs, one alone too (the other zero: centered): in the
-  font's own width while they fit in it, else its condensed width; no zero said (+4 alone, −3 alone; nothing with no lines); each two figures at
-  most after its sign (+7, +42, +.3k for hundreds, +1k, +12k; +.1M, +1M); the rare few longer than the room even condensed shrunk to fit,
-  never cut short; their exact counts in its accessible label. Pointed at, its × takes their place. All of the slot
-  picks the tab, as its words do (a tab with an × has the × there, pointed at).
+  first). Both counts share one line at `--text-xs` (11), using tabular digits and the same compact numbers as the board
+  (+132 −17, +1.2k −345). Their exact values are in the accessible label. The tab reserves at least 18 for its × and
+  grows to fit the counts. On hover, keyboard focus or an open menu, the × fades in over the rightmost 18. The numbers
+  fade out over the preceding 12. Both transitions take 120ms, or happen immediately with reduced motion. The tab stays
+  the same width during the fade. Clicking the counts clear of the × selects the tab.
   The bar is always there (its totals empty while they're read, its changes read as the column opens), and another scope
   picked keeps what was shown till its changes are read: nothing blanks or moves. Among a new tab's choices, Changes says
   its worktree's lines (+N −M) right after its word, as a row's indicators follow its words. A changed file's row, pointed at, has `--hover` over its fill, its ↗ and ⋯
@@ -1549,11 +1520,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (`main/teamChats.ts`, `agent/history.ts`): the chats, by who, team, project, branch, status, kind, title, or since and
   until when (`list_chats`), what was said and run in them (`search_chats`), and a chat's messages with its tool calls,
   paged (`read_chat`); of the team the task is shared with, unless it asks for every team the user's in; never the chat
-  itself, nor a team the user isn't in. Each task listed says its group on its project's board (`board`: Backlog, Todo, In
-  progress, Done, Canceled or Recurring, as its board has it: `shared/kanban.ts` boardGroupOf), so the user's backlog is a
-  board's Backlog, not every task not started; a project removed from the app is on no board, so its chats are left out as
-  archived ones are, unless those are asked for, then said "removed" after its name (the user's call, Dec 17: their swarm
-  counted 4 in the backlog where their board had 1). They ask no one: their calls are lines as any other's, `MessagesSquare` their
+  itself, nor a team the user isn't in. Each task listed includes its board group (`board`), one of In progress, Done,
+  Canceled or Recurring, as determined by `boardGroupOf` in `shared/kanban.ts`. A removed project's chats are
+  included only when archived chats are requested, with "removed" after the project name. They ask no one: their calls are lines as any other's, `MessagesSquare` their
   icon (Listed the team's chats in …, Searched for "…" in chats, Read a chat). Before it first changes
   anything for a task in a repository on GitHub, it checks that no teammate is on it already (Settings › Skills' Check
   for overlap, the user's to change): the same thing, it asks first (its question's card: go ahead, or stop); only

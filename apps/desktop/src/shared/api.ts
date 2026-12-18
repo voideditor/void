@@ -40,14 +40,11 @@ export interface Api {
   createThread: (input: CreateThreadInput) => Promise<{ state: AppState; threadId: string }>;
   /** Who a chat made now is made by, and on which computer (main/origin.ts): the page shows one being made as it'll be saved. */
   chatOrigin: () => Promise<Pick<Thread, "creator" | "deviceId">>;
-  /** Starts a backlog task as a task of its own: in a new worktree of its own (in a repository), its agent at work. */
+  /** Starts a previously unstarted task saved by an older version. */
   startThread: (threadId: string) => Promise<AppState>;
   setThreadVisibility: (threadId: string, visibility: Visibility) => Promise<AppState>;
   setPriority: (threadId: string, priority: Priority | null) => Promise<AppState>;
-  /**
-   * A task moved by its Status, any to any (shared/kanban.ts moveTo): Backlog or Todo (one started, shelved: its work kept),
-   * In progress (one not started, started as Run starts it), or Done.
-   */
+  /** Sets the task's status. Moving an unstarted task to In progress also starts it. */
   setStatus: (threadId: string, status: WorkState) => Promise<AppState>;
   /** A chat shown: its task's agents finishing before now aren't new to you (its row's blue dot gone). */
   setSeen: (threadId: string) => Promise<AppState>;

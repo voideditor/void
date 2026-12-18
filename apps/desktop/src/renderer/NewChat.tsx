@@ -1,5 +1,5 @@
-import { CircleDashed, CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Play, Plus, RotateCw, User, X } from "lucide-react";
-import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import { CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Play, Plus, RotateCw, User, X } from "lucide-react";
+import { useEffect, useEffectEvent, useState, type KeyboardEvent, type ReactNode } from "react";
 import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, type Schedule, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage, platform } from "./api";
@@ -25,20 +25,17 @@ import { Avatar } from "./ui/Avatar";
 
 const NEW_WORKTREE = "__new_worktree__";
 
-export type Kind = "run" | "backlog" | "reviewer" | "recurring";
+export type Kind = "run" | "reviewer" | "recurring";
 // Each its tooltip in Makes' menu: what it makes.
 const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
   run: { label: "Swarm", icon: <Play size={14} />, tip: "Adds to In progress" },
-  backlog: { label: "Backlog", icon: <CircleDashed size={14} />, tip: "Queues for later" },
   reviewer: { label: "Review bot", icon: <BotIcon size={14} />, tip: "Reviews new PRs" },
   recurring: { label: "Recurring", icon: <RotateCw size={14} />, tip: "Runs on a schedule" },
 };
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
-/** What the board's right-click menu's New › calls each: what it makes. */
-const NEW: Record<Kind, string> = { run: "Swarm", backlog: "Backlog item", reviewer: "Review bot", recurring: "Recurring" };
 
 /** New ›'s entries (docs/design.md, The board): what the box makes, in Makes' order, each with Makes' icon; one picked, `pick` told which. */
-export const newEntries = (pick: (kind: Kind) => void): MenuEntry[] => Object.keys(KIND).filter(isKind).map((kind) => ({ label: NEW[kind], icon: KIND[kind].icon, run: () => pick(kind) }));
+export const newEntries = (pick: (kind: Kind) => void): MenuEntry[] => Object.keys(KIND).filter(isKind).map((kind) => ({ label: KIND[kind].label, icon: KIND[kind].icon, run: () => pick(kind) }));
 
 /** What a box is asked (askBox): what it makes, and whether it opens out (More options) as it's asked. */
 type Ask = { kind: Kind; out: boolean };
@@ -73,14 +70,10 @@ function useAsked(projectId: string | null, asked: (asked: Ask) => void) {
   }, [projectId]);
 }
 
-/** What ⌘↩ does, at the end of the box's placeholder (Ctrl+Enter off a Mac). */
-const TO_BACKLOG = `${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to backlog`;
-/** The box's placeholder, as what's picked has ↩ do: a Swarm, ↩ runs it (Enter off a Mac); a Review bot, what to ask of it. */
 const HINT: Record<Kind, string> = {
-  run: `${platform === "darwin" ? "↩" : "Enter"} to run, ${TO_BACKLOG}`,
-  backlog: TO_BACKLOG,
+  run: `${platform === "darwin" ? "↩" : "Enter"} to run`,
   reviewer: "Check each PR for…",
-  recurring: TO_BACKLOG,
+  recurring: "Describe the recurring task…",
 };
 /** Linear's keys: 0 none, 1 urgent to 4 low. */
 const PRIORITY_OPTIONS = [
@@ -89,7 +82,7 @@ const PRIORITY_OPTIONS = [
 ];
 
 /** What the box sends: what it makes, its name (blank, the model names it), priority and who sees it. */
-export type NewTask = { title: string; priority?: Priority; visibility: Visibility } & ({ kind: "run" | "backlog" | "reviewer" } | { kind: "recurring"; schedule: Schedule });
+export type NewTask = { title: string; priority?: Priority; visibility: Visibility } & ({ kind: "run" | "reviewer" } | { kind: "recurring"; schedule: Schedule });
 
 type Fields = { title: string; priority: Priority | undefined; kind: Kind };
 const NO_FIELDS: Fields = { title: "", priority: undefined, kind: "run" };
@@ -157,6 +150,14 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
   };
 }
 
+/** A former shortcut for saving without running should never start an agent. */
+function preventModifiedSubmit(e: KeyboardEvent) {
+  if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+}
+
 /** The task type stays available beside the model. More options shows the optional title and priority. */
 export function NewChat({ shell: { state, view, justMeFor }, box: { target, send, files }, actions }: { shell: Shell; box: Box; actions: ShellActions }) {
   const [busy, setBusy] = useState(false);
@@ -168,7 +169,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   const [picked, setSchedule] = useState<Schedule | null>(null);
   const schedule = picked ?? newSchedule();
   const box = useEditor(target, send?.text ?? null, () => setError(null));
-  const making = box.fields.kind;
+  const making = isKind(box.fields.kind) ? box.fields.kind : NO_FIELDS.kind;
   /**
    * Another place picked for it (a worktree; a project, on every project's board, the board staying; on No project's, that
    * project's board instead): what's typed goes with it.
@@ -180,8 +181,8 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   // A project made or added from its picker: its page at once, then its board, with what's in the box.
   const here: Box = { target, send: null, files };
   const add = (path: string) => (onNoProject ? actions.askNewProject({ add: path }, here) : void addProject(path).then((id) => id && move(projectTarget(id))));
-  /** Makes it as `how` says, then the box is as it was. Just me is for the one task: sent, it's off again. */
-  const submit = (how: Kind) => async (typed: string) => {
+  /** Just me applies to one task and resets when the task is sent. */
+  const submit = async (typed: string) => {
     setBusy(true);
     setError(null);
     // Sent: it clears and eases shut at once (what was typed put back if it fails).
@@ -189,9 +190,9 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
     box.write("");
     const { title, priority } = box.fields;
     const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }) } as const;
-    const made = (kind: Kind, t: typeof task): NewTask => (kind === "recurring" ? { ...t, kind, schedule } : { ...t, kind });
+    const made: NewTask = making === "recurring" ? { ...task, kind: making, schedule } : { ...task, kind: making };
     try {
-      await actions.makeTask({ target, send, files }, target, typed, made(how, task));
+      await actions.makeTask({ target, send, files }, target, typed, made);
       if (justMe.on) setIncognito(justMe.on, false);
       box.clear();
     } catch (err) {
@@ -205,7 +206,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   return (
     <div className="new-chat">
       <AgentChats target={target} onContinue={actions.attachAgentChat} />
-      <div className="new-chat-box" ref={box.area}>
+      <div className="new-chat-box" ref={box.area} onKeyDownCapture={preventModifiedSubmit}>
         <Composer
           placeholder={HINT[making]}
           // ⌘→ with nothing in it: the page Back left, again.
@@ -230,8 +231,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
               <PermissionPicker />
             </div>
           }
-          onSubmit={submit(making)}
-          onSubmitAlt={submit("backlog")}
+          onSubmit={submit}
         >
           <Expander open={box.open} onToggle={box.toggle} />
           <WorktreePicker target={target} project={project} onPick={move} />
@@ -279,17 +279,13 @@ function TaskOptions({ priority, onPriority, me, justMe }: { priority: Priority 
 }
 
 function KindPicker({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => void }) {
-  const keysOf = (value: string) => {
-    if (value === kind) return "↩";
-    return value === "backlog" ? "⌘↩" : undefined;
-  };
   return (
     <Picker
       label="Makes"
       align="end"
       icon={KIND[kind].icon}
       value={kind}
-      options={Object.entries(KIND).map(([value, option]) => ({ value, ...option, keys: keysOf(value) }))}
+      options={Object.entries(KIND).map(([value, option]) => ({ value, ...option, keys: value === kind ? "↩" : undefined }))}
       onChange={(value) => isKind(value) && onChange(value)}
     />
   );

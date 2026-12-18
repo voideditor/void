@@ -3,7 +3,7 @@ import { NameInput } from "./NameInput";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { botPriorityMenu } from "./priorityMenu";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
-import { RowPeople } from "./RowPeople";
+import { RowPerson, RowShare } from "./RowPeople";
 import { BotIcon, botColor } from "./ui/BotIcon";
 import { Caret } from "./ui/Caret";
 
@@ -58,14 +58,14 @@ export function BoardBots({ bots, me, placeOf, folded, onFold, renaming, setRena
 
 /**
  * A bot, a row as a task's is (its robot where a task's dot is, its name where its title is, renamed there as a task's is):
- * its priority where a task's is, once it has one; then shared and who made it, where a task's are; its ⋯ at its right end
- * while it's pointed at, as a task's is (over its last cell), its right-click the same. Anywhere on it but its buttons opens it.
+ * its priority and maker in the same columns. Its ⋯ shows where a task's time would be.
  */
 function BotRow({ bot, color, place, me, menu, renaming, onRenamed, onOpen }: { bot: RepoReviewer; color: string | undefined; place: string | null; me: string | null; menu: MenuEntry[]; renaming: boolean; onRenamed: (name: string | null) => void; onOpen: () => void }) {
   const line = (
     <div
       className="list-item bot-row"
       role="button"
+      aria-description="Shared with team"
       tabIndex={0}
       data-bot={bot.name}
       // React passes its menus' clicks up to it, though they're not in it: only a click on it, not on a button, opens it.
@@ -83,8 +83,6 @@ function BotRow({ bot, color, place, me, menu, renaming, onRenamed, onOpen }: { 
         {renaming ? <NameInput className="row-input" label="Name" value={bot.name} onDone={onRenamed} /> : <span className="label">Bot: {bot.name}</span>}
         {place && <span className="task-place">{place}</span>}
       </span>
-      <span className="task-prs" />
-      <span className="task-lines" />
       <span className="task-priority">
         {bot.priority && (
           <MoreMenu entries={botPriorityMenu(bot)} label={`Priority: ${PRIORITY_LABEL[bot.priority]}`} className="row-button">
@@ -92,9 +90,9 @@ function BotRow({ bot, color, place, me, menu, renaming, onRenamed, onOpen }: { 
           </MoreMenu>
         )}
       </span>
-      <RowPeople shared person={me} />
+      <RowPerson person={me} />
+      <RowShare shared />
       <span className="task-time" />
-      {/* At the row's right end, over its last cell while it's pointed at, as a task's (TaskRow). */}
       <span className="row-buttons task-more">
         <MoreMenu entries={menu} align="end" />
       </span>

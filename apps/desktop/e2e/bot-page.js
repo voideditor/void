@@ -61,7 +61,7 @@ const thread = (id, worktreePath, title, extra = {}) =>
   );
 thread("aaaaaaaa-0000-4000-8000-000000000001", RECEIPT, "Add the receipt");
 thread("aaaaaaaa-0000-4000-8000-000000000002", TOTALS, "Fix the totals");
-// One in the backlog, with no worktree yet: a chat in the project at no worktree, as a bot's page is.
+// An older unstarted chat in the project has no worktree, like the bot's page.
 thread("aaaaaaaa-0000-4000-8000-000000000003", null, "Write the docs", { unassigned: true });
 // Two bots of demo's: Tests, with two runs (its instructions two paragraphs, as typed), and Docs, with none (its instructions
 // as an earlier version saved them, under a `# Instructions` line).
@@ -342,7 +342,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     run: document.querySelector('[data-pane="side"] .running-item .sub-bar .bar-title')?.textContent ?? null,
     said: document.querySelector('[data-pane="side"] .running-item .run-view .message')?.textContent?.includes("Review commit f0e1d2c") ?? false,
   }));
-  check(same(went, { page: "Fix the totals", tab: "Background tasks", run: "Bot: Tests", said: true }), "Go to: the task's page, its column on its Background tasks tab, open on the run (its review chat, Bot: its bot)", went);
+  check(same(went, { page: "Fix the totals", tab: "Background", run: "Bot: Tests", said: true }), "Go to: the task's page, its column on its Background tab, open on the run (its review chat, Bot: its bot)", went);
   // No Back button (the crumbs and ⌘←): ⌘← with nothing focused goes back.
   await goBack();
   await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor({ timeout: 5000 });
@@ -489,7 +489,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const afterRemoved = await boardShown("demo");
   check(!!afterRemoved && !reviewers().some((r) => r.id === made.id) && (await page.locator(".bot-page").count()) === 0 && (await botRow("Check the copy reads well").count()) === 0, "Removing an open bot returns to its board without that bot");
 
-  // ---- a bot's ⋯ where a task's is, its right-click the same: as a task's in no worktree, but for Status and Repeats
+  // The bot's ⋯ and right-click menus both omit task status and scheduling.
   const botMenu = async (name, how) => {
     const row = botRow(name);
     if (how === "⋯") {

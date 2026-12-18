@@ -92,7 +92,7 @@ test("sync admits already-reserved teammate prompts but only charges the host's 
       return { data: [{ seats: 0, accepted: args.message_ids.length }] };
     } },
   };
-  const sync = () => checkTeamSync(session, chat.teamId, [chat], new Set([chat.id]));
+  const sync = () => checkTeamSync(session, chat.teamId, [chat], { shared: new Set([chat.id]), signal: new AbortController().signal });
   acceptTeammate(chat, request("First request", "now"));
   await addSteer(chat.id, { ...steerOf("Local question", [], "local"), sender: owner }, () => true);
   acceptTeammate(chat, request("Second request", "waiting"), { steering: {} });

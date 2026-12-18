@@ -99,7 +99,7 @@ export interface Api {
   getTeammateMessages: () => Promise<TeammateMessages>;
   setTeammateMessages: (value: TeammateMessages) => Promise<TeammateMessages>;
   /** Follows the shared task shown (null: none), its changes sent as "cloud:task-changed". */
-  watchRemoteTask: (taskId: string | null) => Promise<void>;
+  watchRemoteTask: (taskId: string | null, chatIds: string[]) => Promise<void>;
   /** Null scope selects the app defaults. A project's settings include only its overrides. */
   getMemorySettings: (scope: MemoryScope | null) => Promise<MemorySettings>;
   setMemorySettings: (scope: MemoryScope | null, settings: MemorySettings) => Promise<MemorySettings>;

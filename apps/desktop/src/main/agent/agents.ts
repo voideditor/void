@@ -230,9 +230,9 @@ async function settleOwed(store: Store, id: string, by: StopBy | null, at: numbe
   const chat = await store.thread(id);
   if (!chat?.owed || !chat.parentId) return;
   if (!by && stateOf(chat) === "working") return;
-  // Done with it by itself: owing its parent its report from now till it's in its chat (sendBatch), as it's owed no more.
+  // Recheck inside the write queue. A parent can send another instruction after the read above.
+  if (!(await claimReport(store, chat, by))) return;
   if (!by) unreported.add(id);
-  await clearOwed(store, id);
   const heard = waiting.get(id);
   waiting.delete(id);
   if (by) await stoppedTurn(chat, chat.parentId, { by, at, heard });
@@ -247,6 +247,17 @@ async function settleOwed(store: Store, id: string, by: StopBy | null, at: numbe
   await sendBatch(store, chat.parentId);
   const parent = await store.thread(chat.parentId);
   if (parent?.owed && !isBusy(parent.id) && stateOf(parent) !== "working") await settleOwed(store, parent.id, null, Date.now());
+}
+
+function claimReport(store: Store, chat: Thread, by: StopBy | null) {
+  const last = chat.messages.at(-1)?.id;
+  return store.update(chat.id, (now) => {
+    if (!now.owed || now.archivedAt || now.parentId !== chat.parentId) return false;
+    if (isBusy(now.id) || now.messages.at(-1)?.id !== last || now.steers?.some((s) => s.app)) return false;
+    if (!by && stateOf(now) === "working") return false;
+    delete now.owed;
+    return true;
+  });
 }
 
 /** A child's turn its parent began, stopped: its wait told so; else, stopped by you, a line for its parent (its parent's own stop, nothing). */

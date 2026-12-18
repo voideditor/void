@@ -9,6 +9,7 @@ const electron = require.resolve("electron");
 require.cache[electron] = { id: electron, filename: electron, loaded: true, exports: { app: { isPackaged: false } } };
 
 const { createTools, systemPrompt } = require("../dist/main/agent");
+const { firstMessages } = require("../dist/main/agent/agentTools");
 const { historyOf } = require("../dist/main/agent/loop");
 const { plainChatHistory, sharedChatHistory } = require("../dist/main/agent/plainChatHistory");
 const { promptContext } = require("../dist/main/agent/promptContext");
@@ -94,6 +95,30 @@ test("the model sees Chat input as typed and only Spec items get numbers", () =>
   assert.deepEqual(history("chat", typed), typed);
   const terminal = "[terminal] Ran tests";
   assert.deepEqual(history("spec", ["Check this", terminal, "Fix it"]), ["[text 1] Check this", terminal, "[text 2] Fix it"]);
+});
+
+test("forks keep inherited context locally without creating another shared send", () => {
+  const parent = { mode: "spec", messages: [
+    { id: "request", role: "user", text: "[text 1] Review", sender: { id: "owner", name: "Sam" } },
+    { id: "update", role: "user", text: "[text 2] Check totals", inboxId: "inbox" },
+    { id: "reply", role: "assistant", text: "", parts: [
+      { type: "steering-message", id: "update", parts: [{ type: "text", text: "Check totals" }] },
+      { type: "tool-read_file", toolCallId: "r", state: "output-available", input: { path: "cart" }, output: "cart" },
+    ] },
+  ] };
+  const child = firstMessages(parent, "Check refunds", true, 5);
+  assert.deepEqual(child.map((m) => m.text), ["Review", "Check totals", "", "Check refunds"]);
+  assert.deepEqual(child.map((m) => m.inheritedFromFork), [true, true, true, undefined]);
+  assert.equal(child[2].parts[0].id, child[1].id);
+  assert.deepEqual(child[2].parts[1], parent.messages[2].parts[1]);
+  assert.equal(parent.messages[2].parts[0].id, "update");
+  assert.ok(parent.messages.every((m) => !m.inheritedFromFork));
+  const next = firstMessages({ mode: "chat", messages: child }, "Check taxes", true, 6);
+  assert.deepEqual(next.map((m) => m.inheritedFromFork), [true, true, true, true, undefined]);
+  assert.equal(next[2].parts[0].id, next[1].id);
+  const all = [...parent.messages, ...child, ...next];
+  assert.equal(new Set(all.map((m) => m.id)).size, all.length);
+  assert.equal(firstMessages(parent, "New branch", false, 7).length, 1);
 });
 
 test("a Chat fork keeps the conversation and ordinary tool calls without Spec controls", () => {

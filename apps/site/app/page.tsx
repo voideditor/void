@@ -9,6 +9,10 @@ import TasksDemo from "./tasks-demo";
 import Stars from "./stars";
 import WorktreeRace from "./worktree-race";
 
+export const metadata = {
+  description: "Void is an open source IDE that brings the power of swarms and shared memory to your coding team.",
+};
+
 export default async function Home() {
   const stars = await gitHubStars();
   return (
@@ -17,7 +21,7 @@ export default async function Home() {
         <Sky />
         <div className="copy">
           <h1>An IDE for teams of humans and agents.</h1>
-          <p className="tagline">Void is an open source IDE that brings the power of swarms and team memory to your coding team.</p>
+          <p className="tagline">{metadata.description}</p>
           <Downloads stars={stars} />
         </div>
       </header>

@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { stripVTControlCharacters } from "node:util";
-import { replyingThreads, specSent, type ReplyOutcome } from "../ai";
+import { replyingThreads, replyTo, type ReplyOutcome } from "../ai";
 import * as data from "../data";
 import { emit } from "../ipc";
 import { appMessage } from "../messages";
+import { going } from "../replies";
 import type { CommandEnded } from "../tasks";
 import type { CommandRan } from "../terminal";
 
@@ -39,28 +40,41 @@ export function shown(of: string): void {
 }
 
 /**
- * A report as the chat's next message; `wake`, and has it replied to (taken in at its next tool call, if it's replying), unless
- * it was stopped (by you, its parent, the app quitting) and it's not `force`d (its parent's message); else it waits for the
- * chat's next turn, shown meanwhile.
+ * Decide while saving, in order with the reply's writes. A live reply takes the app's message from the same durable queue
+ * as a user's steer, even during startup or with a CLI that can't steer mid-turn. Settlement drains anything it missed.
  */
-async function post(chat: string, text: string, wake: boolean, force = false): Promise<void> {
-  const thread = await data.store.thread(chat);
-  // A review has a single turn. Late results must not restart it after its worktree has gone.
-  if (!thread || thread.archivedAt || thread.reviewRun) return;
-  const woken = wake && (force || !thread.stopped);
-  const sent = await data.store
-    .update(chat, (saved) => {
+async function post(chat: string, text: string, wake: boolean, from?: { parentId: string } | "child"): Promise<void> {
+  const result = await data.store
+    .update(chat, (thread) => {
+      // A review has a single turn. Late results must not restart it after its worktree has gone.
+      if (thread.archivedAt || thread.reviewRun) throw new Error("This chat is no longer available.");
+      // Save the instruction and its obligation to report in one write.
+      // A previous turn could otherwise finish between the two writes.
+      if (typeof from === "object") {
+        thread.owed = true;
+        thread.parentId ??= from.parentId;
+        delete thread.recap;
+      }
+      const woken = wake && (typeof from === "object" || !thread.stopped);
+      const reply = going(chat);
       const now = Date.now();
-      const message = appMessage(text, [], now, saved);
-      saved.messages.push(message);
-      saved.updatedAt = now;
-      return message;
+      thread.updatedAt = now;
+      if (woken && reply && !reply.over) {
+        (thread.steers ??= []).push({ id: randomUUID(), text, createdAt: now, app: true });
+        return "queued";
+      }
+      thread.messages.push(appMessage(text, [], now, thread));
+      return woken ? "wake" : "saved";
     })
-    .catch(() => null);
-  if (!sent) return;
+    .catch((err: unknown) => {
+      // Automatic reports can outlive their chat. A direct message mustn't claim success on a failed write.
+      if (from) throw err;
+      return null;
+    });
+  if (!result) return;
   emit("state:changed");
-  if (woken) await specSent(chat, sent);
-  else emit("chat:saved", chat);
+  if (result === "wake") replyTo(chat);
+  if (result === "saved") emit("chat:saved", chat);
 }
 
 /** Reports as the chat's next messages, in turn: the last of them that starts a turn starts it, once those before it are in. */
@@ -84,9 +98,9 @@ export const line = (chat: string, of: string, at: number, text: string): Promis
 
 /**
  * A message to `chat` from an agent (message_agent's, its parent's; message_parent's, its child's): its next message now,
- * taken in at its next tool call while it replies, else starting its turn; `force`, even if you stopped it (its parent's).
+ * taken in at its next tool call while it replies, else starting its turn; with a parent ID, even after a stop.
  */
-export const deliver = (chat: string, text: string, force: boolean): Promise<void> => post(chat, text, true, force);
+export const deliver = (chat: string, text: string, parentId?: string): Promise<void> => post(chat, text, true, parentId ? { parentId } : "child");
 
 /** A chat's reply ended: the reports held as it replied, of what it hasn't been shown since; stopped, they wait for its next turn. */
 export async function reportsHeld(chat: string, outcome: ReplyOutcome): Promise<void> {

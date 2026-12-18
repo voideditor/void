@@ -1,4 +1,4 @@
-import { REALTIME_SUBSCRIBE_STATES, type RealtimeChannel, type RealtimePostgresChangesPayload } from "@supabase/supabase-js";
+import { REALTIME_SUBSCRIBE_STATES, type RealtimeChannel } from "@supabase/supabase-js";
 import { chatsOf, requestHistory } from "./remoteChats";
 import { app } from "electron";
 import { readFileSync, rmSync } from "node:fs";
@@ -8,6 +8,8 @@ import { cloudClient, currentAccount, ok, onAccountChange, registerDevice, type 
 import { followInbox, registerInbox } from "./chatInbox";
 import { installId } from "./analytics";
 import { existingProjectRow, forgetSent, gitHubProjects, isSent, projectRow, sendShared, sentRanks, why, type Deps, type Session } from "./cloudSync";
+import { followBoard, readBoard, type Shared } from "./remoteBoard";
+import { watchTranscript } from "./remoteWatch";
 import { refreshSyncPlans } from "./teamSync";
 import { rateDelay } from "./cloudLimits";
 import { store } from "./data";
@@ -25,18 +27,21 @@ const JOIN = "https://void-dispatch.com/join/";
 /** A round of sharing every 1.5 s; for the checks (--mock-ai), as often as VOID_SHARE_EVERY_MS says (cloudSync.ts counts them). */
 const EVERY = (process.argv.includes("--mock-ai") && Number(process.env.VOID_SHARE_EVERY_MS)) || 1500;
 
-type Shared = TaskRow & { projects: { repo: string } | null };
-
 let session: Session | null = null;
-let tasksChannel: RealtimeChannel | null = null;
+let followed: ReturnType<typeof followBoard> | null = null;
 let projectsChannel: RealtimeChannel | null = null;
-let watched: { taskId: string; channel: RealtimeChannel } | null = null;
+let watched: ReturnType<typeof watchTranscript> | null = null;
+let wanted: { taskId: string; chatIds: string[] } | null = null;
 /** Others' shared tasks in the team picked, by id; their makers' names, by id; the team's projects, by repository (teamProjects.ts listedRepos). */
-const others = new Map<string, Shared>();
-let names = new Map<string, string>();
+let board = { others: new Map<string, Shared>(), names: new Map<string, string>() };
 let projectByRepo = new Map<string, string>();
 /** Two at once would follow a team's tasks twice, and Supabase keeps one channel per name (it refuses the second's callbacks). */
-const teamsWork = oneAtATime();
+let accountVersion = 0;
+const serial = oneAtATime();
+const persist = oneAtATime();
+const teamsWork = (work: () => Promise<void>, version = accountVersion) => serial(async () => {
+  if (version === accountVersion) await work();
+});
 let botsTimer: ReturnType<typeof setTimeout> | null = null;
 
 /**
@@ -75,8 +80,14 @@ function keepSoon(): void {
   keeping = setTimeout(() => {
     const s = session;
     if (!s) return;
-    const now = { account: s.me.id, me: s.me, teams: s.teams, current: s.current, names: [...names], others: [...others.values()], projects: [...projectByRepo], teamProjects: teamProjects() };
-    writeJson(keptFile(), now).catch((err: unknown) => console.error("couldn't keep the cloud's state:", why(err)));
+    const now = { account: s.me.id, me: s.me, teams: s.teams, current: s.current, names: [...board.names], others: [...board.others.values()], projects: [...projectByRepo], teamProjects: teamProjects() };
+    const snapshot = board;
+    persist(async () => {
+      if (snapshot !== board) return;
+      await writeJson(keptFile(), now);
+      // A sign-out may have removed the cache while its temporary file was being written.
+      if (snapshot !== board) rmSync(keptFile(), { force: true });
+    }).catch((err: unknown) => console.error("couldn't keep the cloud's state:", why(err)));
   }, 1000);
 }
 
@@ -103,13 +114,13 @@ export const cloudState = (): CloudState => {
 };
 
 export const remoteTasks = (): RemoteTask[] =>
-  [...others.values()].map((row) => ({
+  [...board.others.values()].map((row) => ({
     id: row.id,
     projectId: projectByRepo.get(row.projects?.repo ?? "") ?? null,
     repo: row.projects?.repo ?? "",
     title: row.title,
     status: row.status,
-    creatorName: names.get(row.creator_id) ?? "Someone",
+    creatorName: board.names.get(row.creator_id) ?? "Someone",
     canMessage: !!session && !!row.device_id && row.status !== "unassigned" && row.creator_id !== session.me.id,
     prNumber: row.pr_number,
     prUrl: row.pr_url,
@@ -124,34 +135,58 @@ const restart = (): Promise<void> => teamsWork(startAgain);
 
 let retryOpening: ReturnType<typeof setTimeout> | undefined;
 
-async function startAgain(): Promise<void> {
+function forgetBoard() {
+  kept = null;
+  board = { others: new Map(), names: new Map() };
+  projectByRepo.clear();
+  wanted = null;
+  keepTeamProjects([]);
+  rmSync(keptFile(), { force: true });
+}
+
+/** Stop using the old account synchronously. A switch or login already queued may be
+ * waiting for a slow response, and the old account may no longer be reachable. */
+function accountChanged() {
+  const version = ++accountVersion;
+  session = null;
+  forgetSent(true);
+  followInbox(null);
+  clearTimeout(retryOpening);
+  const stopped = unfollow();
+  forgetBoard();
+  changed();
+  void serial(async () => {
+    await stopped;
+    if (version === accountVersion) await startAgain();
+  });
+}
+
+async function startAgain(version = accountVersion): Promise<void> {
+  const previous = session?.me.id ?? kept?.account;
   followInbox(null);
   session = null;
   clearTimeout(retryOpening);
-  await unfollow();
-  // Another account's, perhaps: all of it's sent again, to what it can see.
   forgetSent(true);
+  await unfollow();
+  if (version !== accountVersion) return;
   // Null, unreached: offline, or the database without teams yet; nothing more's shared, and what was last shown stays (kept).
-  const reached = await openSession().then(
+  const reached = await openSession(previous, version).then(
     (opened) => ({ opened }),
     (err: unknown) => {
+      if (version !== accountVersion) return null;
       const delay = rateDelay(err);
       retryOpening = setTimeout(() => void restart(), delay ?? 30_000);
       console.error("couldn't read the account's teams:", why(err));
       return null;
     },
   );
+  if (version !== accountVersion) return;
   session = reached?.opened ?? null;
   if (session) kept = null;
-  if (session?.current) await stampTeam(session.current);
-  // Signed out: nothing of the cloud shown, nor kept for next time.
-  else if (reached) {
-    kept = null;
-    others.clear();
-    names = new Map();
-    keepTeamProjects([]);
-    rmSync(keptFile(), { force: true });
-  }
+  if (session?.current) {
+    await stampTeam(session.current, version);
+    await watching(updateWatch);
+  } else if (reached) forgetBoard();
   followInbox(session);
   changed();
 }
@@ -160,21 +195,13 @@ async function startAgain(): Promise<void> {
  * Chats with no team (made before each took the team it was made in, or signed out): the team shown now's, so each board
  * shows a team's tasks alone.
  */
-async function stampTeam(team: string): Promise<void> {
+async function stampTeam(team: string, version: number): Promise<void> {
   const teamless = (await store.threads()).filter((t) => !t.teamId);
-  for (const t of teamless) await store.update(t.id, (thread) => void (thread.teamId ??= team));
+  for (const t of teamless) if (version === accountVersion) await store.update(t.id, (thread) => void (thread.teamId ??= team));
   if (teamless.length > 0) emit("state:changed");
 }
 
-async function openSession(): Promise<Session | null> {
-  const client = cloudClient();
-  const account = await currentAccount();
-  if (!client || !account) return null;
-  const profile = ok(await client.from("profiles").select("display_name").eq("id", account.id).maybeSingle());
-  const teams = await readTeams(client);
-  // The team picked last (org.json before teams were called teams).
-  const pickedIn = (file: string) => readJson<{ current?: string }>(file).catch(() => null);
-  const picked = ((await pickedIn(savedTeam())) ?? (await pickedIn(path.join(store.dir, "org.json"))))?.current;
+async function deviceOf(client: Cloud) {
   const lookup = async () => ok(await client.from("devices").select("id").eq("install_id", installId()).maybeSingle());
   // Account sign-in registers the installation in parallel. Never start an unbound host on first login.
   let device = await lookup();
@@ -183,24 +210,29 @@ async function openSession(): Promise<Session | null> {
     device = await lookup();
     if (!device) throw new Error("Couldn’t register this device.");
   }
+  return device.id;
+}
+
+async function openSession(previous: string | undefined, version: number): Promise<Session | null> {
+  const client = cloudClient();
+  const account = await currentAccount();
+  if (!client || !account) return null;
+  if (previous && account.id !== previous) forgetBoard();
+  const profile = ok(await client.from("profiles").select("display_name").eq("id", account.id).maybeSingle());
+  const teams = await readTeams(client);
+  // The team picked last (org.json before teams were called teams).
+  const pickedIn = (file: string) => readJson<{ current?: string }>(file).catch(() => null);
+  const picked = ((await pickedIn(savedTeam())) ?? (await pickedIn(path.join(store.dir, "org.json"))))?.current;
   const s: Session = {
     client,
     me: { id: account.id, name: profile?.display_name || account.email?.split("@")[0] || "You" },
     teams,
     current: (teams.find((o) => o.id === picked) ?? teams.find((o) => o.role === "owner") ?? teams.at(0))?.id ?? null,
-    device: device.id,
+    device: await deviceOf(client),
   };
-  await follow(s);
+  await follow(s, s.current, version);
   return s;
 }
-
-async function readNames(client: Cloud, team: string): Promise<void> {
-  names = new Map(ok(await client.rpc("org_members_of", { org: team })).map((m) => [m.user_id, m.display_name || "Someone"]));
-}
-
-/** This computer's own: shown from its chats, not from the cloud. */
-const mine = (s: Session, row: Pick<TaskRow, "creator_id" | "device_id">) => row.creator_id === s.me.id && (row.device_id === s.device || row.device_id === null);
-const sharedRows = ({ client }: Session) => client.from("tasks").select("*, projects(repo)");
 
 /** One of this computer's shared tasks as the cloud has it: its rank, as the team dragged it, kept here too. */
 function ownRank({ id, rank }: Pick<TaskRow, "id" | "rank">): void {
@@ -212,17 +244,24 @@ function ownRank({ id, rank }: Pick<TaskRow, "id" | "rank">): void {
 /** Its tasks stay shown till another team's (or the same, again) are read in their place: nothing's ever shown gone a while. */
 async function unfollow(): Promise<void> {
   clearMemoryCache();
-  await Promise.all([tasksChannel?.unsubscribe(), projectsChannel?.unsubscribe(), watch(null)]);
-  tasksChannel = null;
+  const active = followed, projects = projectsChannel;
+  followed = null;
   projectsChannel = null;
+  await Promise.all([active?.stop(), projects?.unsubscribe(), watching(updateWatch)]);
 }
 
 /** The account's teams' projects read, those here sorted into teams (teamProjects.ts); not reached, as they were. */
-const listProjects = (s: Session) => readTeamProjects(s).then(() => placeProjects(s)).catch((err: unknown) => console.error("couldn't read the teams' projects:", why(err)));
+const listProjects = (s: Session, version: number) => readTeamProjects(s)
+  .then(async () => { if (version === accountVersion) await placeProjects(s); })
+  .catch((err: unknown) => console.error("couldn't read the teams' projects:", why(err)));
 
 /** Projects here or on the team's list changed: their repositories mapped again, for teammates' tasks. */
 async function remap(team: string | null): Promise<void> {
-  if (team) projectByRepo = listedRepos(team, await gitHubProjects());
+  if (team) {
+    const projects = await gitHubProjects();
+    if (team !== (session?.current ?? kept?.current)) return;
+    projectByRepo = listedRepos(team, projects);
+  }
   keepSoon();
 }
 
@@ -233,6 +272,7 @@ export const projectsChanged = (): Promise<void> => remap(session?.current ?? ke
 async function relist(s: Session): Promise<void> {
   const before = JSON.stringify(teamProjects());
   await readTeamProjects(s);
+  if (session !== s) return keepTeamProjects([]);
   await remap(s.current);
   if (JSON.stringify(teamProjects()) !== before) {
     retainMemoryProjects(s, new Set(teamProjects().filter((row) => row.org_id === s.current && !row.removed_at).map((row) => row.id)));
@@ -240,45 +280,34 @@ async function relist(s: Session): Promise<void> {
   }
 }
 
-async function follow(s: Session): Promise<void> {
-  const team = s.current;
-  if (!team) return;
-  const [, projects] = await Promise.all([readNames(s.client, team), gitHubProjects(), listProjects(s)]);
-  projectByRepo = listedRepos(team, projects);
-  const rows = ok(await sharedRows(s).eq("org_id", team).is("deleted_at", null));
-  others.clear();
-  for (const row of rows) {
-    if (!mine(s, row)) others.set(row.id, row);
-    else ownRank(row);
+/** Read before replacing the active board. A failed switch leaves both the previous team
+ * and its subscription intact. No previous team's rows can be cached under the new id. */
+async function follow(s: Session, team: string | null, version = accountVersion): Promise<void> {
+  if (!team || version !== accountVersion) return;
+  const [initial, projects] = await Promise.all([readBoard(s.client, team), gitHubProjects()]);
+  if (version !== accountVersion) return;
+  await listProjects({ ...s, current: team }, version);
+  if (version !== accountVersion) return keepTeamProjects([]);
+  if (team !== s.current) {
+    await writeJson(savedTeam(), { current: team });
+    await unfollow();
+    if (version !== accountVersion) return;
+    s.current = team;
+    forgetSent(false);
   }
-  const taskChanged = (payload: RealtimePostgresChangesPayload<TaskRow>) => {
-    if (payload.eventType === "DELETE" || payload.new.deleted_at) {
-      const id = payload.eventType === "DELETE" ? payload.old.id : payload.new.id;
-      if (id && others.delete(id)) changed();
-    } else if (mine(s, payload.new)) ownRank(payload.new);
-    else readShared(s, team, payload.new.id).catch((err: unknown) => console.error("couldn't follow a shared task:", why(err)));
-  };
-  tasksChannel = s.client
-    .channel(`tasks:${team}`)
-    .on<TaskRow>("postgres_changes", { event: "*", schema: "public", table: "tasks", filter: `org_id=eq.${team}` }, taskChanged)
-    // Unfiltered: the database can't filter by what's gone.
-    .on<TaskRow>("postgres_changes", { event: "DELETE", schema: "public", table: "tasks" }, taskChanged)
-    .on("postgres_changes", { event: "INSERT", schema: "public", table: "pr_bot_runs" }, botsChanged)
-    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "pr_bot_runs" }, botsChanged)
-    .on("postgres_changes", { event: "*", schema: "public", table: "pr_bots", filter: `org_id=eq.${team}` }, botsChanged)
-    .subscribe();
-  // Its own channel: one refused (the table not followed live yet) refuses none of the tasks'.
-  const relisted = () => void relist(s).catch((err: unknown) => console.error("couldn't read the team's projects:", why(err)));
-  projectsChannel = s.client.channel(`projects:${team}`).on("postgres_changes", { event: "*", schema: "public", table: "projects", filter: `org_id=eq.${team}` }, relisted).subscribe();
-}
-
-/** A teammate's task, changed: read whole for its repository, a new member's name with it. */
-async function readShared(s: Session, team: string, id: string): Promise<void> {
-  const row = ok(await sharedRows(s).eq("id", id).maybeSingle());
-  if (!row) return;
-  if (!names.has(row.creator_id)) await readNames(s.client, team);
-  others.set(row.id, row);
-  changed();
+  projectByRepo = listedRepos(team, projects);
+  const active = followBoard(s, team, initial, { ownRank, changed, botsChanged, revoked: accountChanged });
+  followed = active;
+  board = active.board;
+  // Keep project reads in the same queue as team switches, including on reconnect.
+  const relisted = () => void teamsWork(async () => {
+    if (followed === active) await relist(s);
+  }).catch((err: unknown) => console.error("couldn't read the team's projects:", why(err)));
+  projectsChannel = s.client.channel(`projects:${team}`)
+    .on("postgres_changes", { event: "*", schema: "public", table: "projects", filter: `org_id=eq.${team}` }, relisted)
+    .subscribe((status) => {
+      if (status === REALTIME_SUBSCRIBE_STATES.SUBSCRIBED) relisted();
+    });
 }
 
 /**
@@ -287,9 +316,11 @@ async function readShared(s: Session, team: string, id: string): Promise<void> {
  */
 export async function setRanks(ranks: { id: string; rank: string }[]): Promise<void> {
   const s = session;
+  const { others } = board;
   const up = ranks.filter(({ id }) => others.has(id) || isSent(id));
   if (!s || up.length === 0) return;
   ok(await s.client.rpc("set_task_ranks", { ranks: up }));
+  if (others !== board.others) return;
   for (const { id, rank } of up) {
     const row = others.get(id);
     if (row) others.set(id, { ...row, rank });
@@ -298,23 +329,23 @@ export async function setRanks(ranks: { id: string; rank: string }[]): Promise<v
 }
 
 const watching = oneAtATime();
-const watch = (taskId: string | null): Promise<void> => watching(async () => {
-  if (watched?.taskId === taskId) return;
-  await watched?.channel.unsubscribe();
+async function updateWatch() {
+  const old = watched;
   watched = null;
-  if (!session || !taskId) return;
-  const { client } = session;
-  const told = () => emit("cloud:task-changed", taskId);
-  const channel = client.channel(`task:${taskId}`);
-  for (const { id } of ok(await client.from("task_chats").select("id").eq("task_id", taskId))) {
-    channel.on("postgres_changes", { event: "*", schema: "public", table: "messages", filter: `chat_id=eq.${id}` }, told);
-  }
-  channel.on("postgres_changes", { event: "*", schema: "public", table: "task_chats", filter: `task_id=eq.${taskId}` }, told);
-  channel.on("postgres_changes", { event: "*", schema: "public", table: "chat_inbox", filter: `task_id=eq.${taskId}` }, told);
-  watched = { taskId, channel: channel.subscribe((status) => {
-    if (status === REALTIME_SUBSCRIBE_STATES.SUBSCRIBED) told();
-  }) };
-});
+  await old?.stop();
+  if (!session || !followed || !wanted || !board.others.has(wanted.taskId)) return;
+  const { taskId, chatIds } = wanted;
+  watched = watchTranscript(session.client, taskId, chatIds, () => emit("cloud:task-changed", taskId));
+}
+
+async function remoteTask(id: string) {
+  const current = board;
+  const s = session;
+  if (!s || !current.others.has(id)) return [];
+  const load = () => chatsOf(s, id, current.names);
+  const chats = await (watched?.taskId === id ? watched.read(load) : load());
+  return board === current && current.others.has(id) && session === s ? chats : [];
+}
 
 /** The project's in the team picked, made there if need be (`make`); else, not made by looking (a project the team hasn't got has nothing shared and no bots), null. */
 async function cloudProjectOf(projectId: string, make: boolean): Promise<{ s: Session; team: string; id: string } | null> {
@@ -367,11 +398,9 @@ function botsChanged(): void {
 }
 
 async function pick(s: Session, team: string): Promise<void> {
-  s.current = team;
-  forgetSent(false);
-  await writeJson(savedTeam(), { current: team });
-  await unfollow();
-  await follow(s);
+  if (s !== session || team === s.current) return;
+  if (!s.teams.some((t) => t.id === team)) throw new Error("You’re not in that team.");
+  await follow(s, team);
   changed();
 }
 
@@ -382,41 +411,39 @@ const refreshTeams = (): Promise<void> =>
     if (!s) return startAgain();
     refreshSyncPlans(s);
     const read = await readTeams(s.client).catch(() => null);
-    if (!read) return;
+    if (!read || session !== s) return;
     const joined = read.find((t) => !s.teams.some((o) => o.id === t.id));
     const same = JSON.stringify(read) === JSON.stringify(s.teams);
     s.teams = read;
     if (joined) await pick(s, joined.id);
-    else if (!read.some((o) => o.id === s.current)) await startAgain();
-    else if (!same) changed();
-    if (!joined && session === s) await relist(s);
+    else if (!read.some((o) => o.id === s.current)) {
+      forgetBoard();
+      await startAgain();
+    } else if (!same) changed();
+    if (!joined && session === s) {
+      followed?.refresh();
+      await relist(s);
+    }
   });
 
 export function registerCloud(deps: Deps) {
   kept = readKept();
-  names = new Map(kept?.names);
+  board.names = new Map(kept?.names);
   projectByRepo = new Map(kept?.projects);
   keepTeamProjects(kept?.teamProjects ?? []);
-  for (const row of kept?.others ?? []) others.set(row.id, row);
-  onAccountChange(() => {
-    followInbox(null);
-    void restart();
-  });
+  for (const row of kept?.others ?? []) if (row.org_id === kept?.current) board.others.set(row.id, row);
+  onAccountChange(accountChanged);
   void restart();
   setInterval(() => void sendShared(session, deps), EVERY);
   app.on("browser-window-focus", () => void refreshTeams().catch((err: unknown) => console.error("couldn't read the account's teams:", why(err))));
   return {
     ...registerInbox(need),
-    switchTeam: async (team) => {
-      if (!session?.teams.some((o) => o.id === team)) throw new Error("You’re not in that team.");
-      await teamsWork(async () => {
-        if (session) await pick(session, team);
-      });
-    },
+    switchTeam: (team) => teamsWork(() => pick(need(), team)),
     createTeam: async (name) => {
-      const team = ok(await need().client.rpc("create_team", { name }));
+      const s = need();
+      const team = ok(await s.client.rpc("create_team", { name }));
       await teamsWork(async () => {
-        const s = need();
+        if (s !== session) return;
         s.teams = await readTeams(s.client);
         await pick(s, team);
       });
@@ -444,9 +471,12 @@ export function registerCloud(deps: Deps) {
       s.teams = s.teams.map((o) => (o.id === team ? { ...o, name } : o));
       changed();
     },
-    remoteTask: (id) => chatsOf(session, id, names),
-    declinedMessages: (chatId, conversation) => requestHistory(session, { chatId, conversation }, names),
-    watchRemoteTask: watch,
+    remoteTask,
+    declinedMessages: (chatId, conversation) => requestHistory(session, { chatId, conversation }, board.names),
+    watchRemoteTask: (taskId, chatIds) => watching(async () => {
+      wanted = taskId ? { taskId, chatIds } : null;
+      await updateWatch();
+    }),
     bots: botsOf,
     deleteBot,
   } satisfies Partial<Handlers>;

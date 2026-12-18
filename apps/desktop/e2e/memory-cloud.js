@@ -116,9 +116,8 @@ test("project memory cache, Realtime changes and scoped writes", async (t) => {
   }];
   const draft = { type: "tool-add_memory", state: "input-streaming", input: { content: "unapproved draft" } };
   await sendShared(session, { replying: () => [thread.id], liveReply: () => ({ id: "live", role: "assistant", parts: [draft] }) });
-  assert.equal(fake.db.messages.length, 2);
-  assert.doesNotMatch(JSON.stringify(fake.db.messages), /draft|deleted body/);
-  assert.match(JSON.stringify(fake.db.messages), /add_memory/);
+  assert.equal(fake.db.task_chats.length, 1, "the chat itself was shared");
+  assert.deepEqual(fake.db.messages, [], "tool-only live and saved replies leave no shared row");
   const read = () => memoriesForThread(thread.id);
   const reads = () => fake.requests.filter((r) => r === "GET memories").length;
 

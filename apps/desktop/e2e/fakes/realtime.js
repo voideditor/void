@@ -40,6 +40,7 @@ function fakeRealtime(server, { db, readable, subject }) {
     const matches = (f) => {
       if (f.table !== table || f.schema !== "public" || (f.event !== "*" && f.event !== event)) return false;
       if (!f.filter) return true;
+      if (event === "DELETE") return false; // Only the primary key, never the parent filter column.
       const match = /^(\w+)=eq\.(.+)$/.exec(f.filter);
       return match && String(row[match[1]]) === match[2];
     };
@@ -77,11 +78,15 @@ function fakeRealtime(server, { db, readable, subject }) {
     return result;
   }
 
-  function close() {
+  function disconnect() {
     for (const socket of sockets.clients) socket.terminate();
+  }
+
+  function close() {
+    disconnect();
     sockets.close();
   }
-  return { joined, deliveries, writing, close };
+  return { joined, deliveries, writing, disconnect, close };
 }
 
 module.exports = { fakeRealtime };

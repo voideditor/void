@@ -157,7 +157,9 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
 
   // ---- message_agent to an agent at work: it takes it in at its next tool call, the same turn going on from it; one report after
   had = reports().length;
-  await send(tool("message_agent", { agent: "Slow one", message: `${tool("bash", { command: "sleep 2" })}\n${tool("bash", { command: "echo stepped" })}` }));
+  // Hold the first tool open until the directive is saved, even under parallel test load.
+  const hold = 'i=0; while [ ! -f .test-directive ] && [ "$i" -lt 200 ]; do sleep 0.1; i=$((i + 1)); done';
+  await send(tool("message_agent", { agent: "Slow one", message: `${tool("bash", { command: hold })}\n${tool("bash", { command: "echo stepped" })}` }));
   await until(() => replying(slow.id), "the slow one at work");
   await until(async () => !(await replying(M)), "the Main agent's turn over");
   const slowHad = saved(slow.id).messages.length;
@@ -165,6 +167,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   await send(tool("message_agent", { agent: "Slow one", message: "And this now" }));
   await until(async () => saved(M).messages.length >= turn2 + 2 && !(await replying(M)), "the Main agent's turn that sent it");
   const sentOut = saved(M).messages.at(-1).parts?.find((p) => p.type === "tool-message_agent")?.output;
+  fs.writeFileSync(path.join(slow.worktreePath, ".test-directive"), "ready");
   await reported(had + 1, "the slow one's report");
   const slowTurns = saved(slow.id).messages.slice(slowHad);
   check(sentOut?.sent === true && /next tool call/.test(sentOut.note ?? ""), "messaged as it worked: it takes it in at its next tool call", sentOut);

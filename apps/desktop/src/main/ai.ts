@@ -109,19 +109,24 @@ async function workLeftOn(threadId: string, id: number): Promise<boolean> {
   return specOf(savedLog(messages), false).some((item) => item.id === id && open(item));
 }
 
+/** Wait for any write that chose between a message and a steer before the reply changed state. */
+const afterPendingWrites = () => serialized(() => Promise.resolve());
+
 /**
  * A reply ended: its steers left waiting, and what of them it took but never sent on, are sent then, all at once, and replied
  * to, however it ended (an edit's stop leaves them for the reply the edit asks for); else what a spec was sent as it ended, and
  * is for the agent, gets a reply of its own (unless the reply was stopped or failed). None in an archived chat.
  */
 async function settle(threadId: string, reply: Going): Promise<void> {
+  await afterPendingWrites();
   const steered = !reply.keepSteers && ((await reply.take()).length > 0 || reply.undelivered);
   const ends = !steered && (reply.stopped || failed.has(threadId));
   const thread = await app().store.thread(threadId).catch(() => null);
   const messages = ends || !thread ? [] : thread.messages;
   const after = messages.slice(messages.map((m) => m.role).lastIndexOf("assistant") + 1);
   const asked = reply.more === true || after.some((m) => m.role === "user" && (thread?.mode === "spec" ? forAgent(userCall(m.text)) : m.app && userCall(m.text).name === "report"));
-  const again = !!thread && !thread.archivedAt && (steered || (!reply.stopped && asked));
+  // A stop suppresses implicit retries above, but not an explicit request made after the turn ended.
+  const again = !!thread && !thread.archivedAt && (steered || asked);
   // Only now is it over: what was sent as it replied asked for at once, so its chat never reads as idle between the two (a
   // board's row of its task would flash Ready and back).
   if (replies.get(threadId) === reply) replies.delete(threadId);
@@ -264,6 +269,7 @@ export async function reply(id: string): Promise<void> {
   const cut = failed.get(id) ?? undefined;
   failed.delete(id);
   try {
+    await afterPendingWrites();
     const thread = await app().store.thread(id);
     if (!thread) throw new Error("Chat not found.");
     // A turn of its own: not stopped any more (agent/agents.ts).
@@ -290,7 +296,7 @@ export async function reply(id: string): Promise<void> {
     replies.delete(id);
     failed.set(id, null);
     // What was sent as it was set up: sent, as messages, all at once.
-    void takeSteers(id);
+    void afterPendingWrites().then(() => takeSteers(id));
     // Shown replying while it was asked or set up: not any more.
     app().onChange();
     throw err;

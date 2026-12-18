@@ -48,7 +48,7 @@ export function userMessage(sent: Pick<Message, "id" | "createdAt" | "sender" | 
   return { ...source, role: "user", text, ...(files.length > 0 && { parts }) };
 }
 
-/** The first synced part records how to interpret this chat, even before it uses any tools. */
+/** Legacy hosts stored the mode on the first synced part, before task_chats.mode. */
 export function syncedChatMode(first: unknown): ChatMode | undefined {
   if (!first || typeof first !== "object" || !("voidMode" in first)) return;
   const mode = first.voidMode;
@@ -57,7 +57,13 @@ export function syncedChatMode(first: unknown): ChatMode | undefined {
 
 /** Old shared tasks have no mode marker. A numbered message alone also occurred in ordinary Chat. */
 export const hasSpecTools = (messages: Message[]) => messages.some((m) =>
-  m.parts?.some((p) => ["tool-item_status", "tool-tell_user", "tool-list_items"].includes(p.type)),
+  m.parts?.some((p) => {
+    if (["tool-item_status", "tool-tell_user", "tool-list_items"].includes(p.type)) return true;
+    // Older hosts can now send display-only updates without a task_chats.mode field.
+    if (p.type !== "text" || !("voidDisplay" in p)) return false;
+    return p.voidDisplay === "note" || p.voidDisplay === "working" || p.voidDisplay === "done"
+      || (p.voidDisplay === "question" && "voidItem" in p && typeof p.voidItem === "number");
+  }),
 );
 
 /** Earlier versions numbered both kinds of chat. Strip the old wrapper only at migration or when forking a Spec into Chat. */

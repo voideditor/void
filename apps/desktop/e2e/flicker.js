@@ -928,24 +928,19 @@ function installRecorder() {
   await show("+, on a task: its agent's tab and chat at once", await click(page.locator('.main-header button[aria-label="New agent"]')), agentShown(1));
   await show("⌘T, on a task: another agent's tab and chat at once", () => shortcut("T", "meta"), agentShown(2));
 
-  // A task added to the backlog (⌘Enter in the board's box): its row on the board in the frame the box empties, the board's
-  // other tasks staying as they are, it among them as it's saved.
+  // A review bot made (⌘Enter in the board's box, whatever's picked): its page at once, no frame in between.
   await (await click(projectRow("demo")))();
   await page.waitForFunction(...newPage("main", null));
   await page.fill(".new-chat .composer textarea", "Plan the launch");
   await sleep(300);
-  {
-    const listed = () => !!document.querySelector('.kanban .task-row[data-title="Plan the launch"]') && document.querySelector(".new-chat .composer textarea")?.value === "";
-    const { frames } = await record(() => page.press(".new-chat .composer textarea", "Meta+Enter"), listed);
-    const has = (f) => (f.tasks ?? "").split("|").includes("Plan the launch");
-    const typed = (f) => (f.page ?? "").includes('"Plan the launch"');
-    const at = frames.findIndex(has);
-    check(
-      at > 0 && frames.every((f) => has(f) !== typed(f)) && frames.slice(at).every((f) => f.tasks === frames.at(-1).tasks),
-      "a task added to the backlog: its row on the board in the frame the box empties, and there as it's saved",
-      short(frames.filter((f, i) => has(f) === typed(f) || (i >= at && f.tasks !== frames.at(-1).tasks))),
-    );
-  }
+  await show(
+    "⌘↩ in the board's box: a review bot made, its page",
+    () => page.press(".new-chat .composer textarea", "Meta+Enter"),
+    [() => document.querySelector(".bot-page .page-title .bar-title")?.textContent === "Bot: Plan the launch", null],
+    { bottom: false },
+  );
+  await (await click(projectRow("demo")))();
+  await page.waitForFunction(...newPage("main", null));
   // A worktree picked in the Kanban's box (its project's Kanban, from its row; the Kanban stays): one with another agent's chats
   // to go on with, then one without.
   await (await click(projectRow("demo")))();

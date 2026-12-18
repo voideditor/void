@@ -422,7 +422,7 @@ async function teamScreens() {
     });
     await page.mouse.click(at.x, at.y, { button: "right" });
     await page.getByRole("menuitem", { name: "New", exact: true }).hover();
-    const backlog = page.getByRole("menuitem", { name: "Backlog item", exact: true });
+    const backlog = page.getByRole("menuitem", { name: "Recurring", exact: true });
     await backlog.waitFor();
     // Into its submenu as a hand goes (a jump straight there shuts a submenu, as Radix reads it).
     const to = await backlog.boundingBox();
@@ -430,7 +430,7 @@ async function teamScreens() {
     await sleep(300);
     await shot("kanban-new");
     await backlog.click();
-    await page.locator('.kanban .composer-footer button[aria-label="Makes"]', { hasText: "Backlog" }).waitFor();
+    await page.locator('.kanban .composer-footer button[aria-label="Makes"]', { hasText: "Recurring" }).waitFor();
     await page.mouse.move(0, 400);
     await sleep(300);
     await shot("kanban-new-box");

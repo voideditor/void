@@ -1,4 +1,4 @@
-import { CircleDashed, CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Play, Plus, RotateCw, User, X } from "lucide-react";
+import { CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Play, Plus, RotateCw, User, X } from "lucide-react";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, type Schedule, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
@@ -25,17 +25,17 @@ import { Avatar } from "./ui/Avatar";
 
 const NEW_WORKTREE = "__new_worktree__";
 
-export type Kind = "run" | "backlog" | "reviewer" | "recurring";
+/** What the box makes: a Swarm, a Review bot or a Recurring task, those three alone (the user's call, Dec 17: no Backlog). */
+export type Kind = "run" | "reviewer" | "recurring";
 // Each its tooltip in Makes' menu: what it makes.
 const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
   run: { label: "Swarm", icon: <Play size={14} />, tip: "Adds to In progress" },
-  backlog: { label: "Backlog", icon: <CircleDashed size={14} />, tip: "Queues for later" },
   reviewer: { label: "Review bot", icon: <BotIcon size={14} />, tip: "Reviews new PRs" },
   recurring: { label: "Recurring", icon: <RotateCw size={14} />, tip: "Runs on a schedule" },
 };
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
 /** What the board's right-click menu's New › calls each: what it makes. */
-const NEW: Record<Kind, string> = { run: "Swarm", backlog: "Backlog item", reviewer: "Review bot", recurring: "Recurring" };
+const NEW: Record<Kind, string> = { run: "Swarm", reviewer: "Review bot", recurring: "Recurring" };
 
 /** New ›'s entries (docs/design.md, The board): what the box makes, in Makes' order, each with Makes' icon; one picked, `pick` told which. */
 export const newEntries = (pick: (kind: Kind) => void): MenuEntry[] => Object.keys(KIND).filter(isKind).map((kind) => ({ label: NEW[kind], icon: KIND[kind].icon, run: () => pick(kind) }));
@@ -73,14 +73,13 @@ function useAsked(projectId: string | null, asked: (asked: Ask) => void) {
   }, [projectId]);
 }
 
-/** What ⌘↩ does, at the end of the box's placeholder (Ctrl+Enter off a Mac). */
-const TO_BACKLOG = `${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to backlog`;
+/** What ⌘↩ does, whatever's picked, at the end of the box's placeholder (Ctrl+Enter off a Mac): a Review bot made of what's typed (the user's call, Dec 17). */
+const TO_BOT = `${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} creates a review bot`;
 /** The box's placeholder, as what's picked has ↩ do: a Swarm, ↩ runs it (Enter off a Mac); a Review bot, what to ask of it. */
 const HINT: Record<Kind, string> = {
-  run: `${platform === "darwin" ? "↩" : "Enter"} to run, ${TO_BACKLOG}`,
-  backlog: TO_BACKLOG,
+  run: `${platform === "darwin" ? "↩" : "Enter"} to run, ${TO_BOT}`,
   reviewer: "Check each PR for…",
-  recurring: TO_BACKLOG,
+  recurring: TO_BOT,
 };
 /** Linear's keys: 0 none, 1 urgent to 4 low. */
 const PRIORITY_OPTIONS = [
@@ -231,7 +230,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
             </div>
           }
           onSubmit={submit(making)}
-          onSubmitAlt={submit("backlog")}
+          onSubmitAlt={submit("reviewer")}
         >
           <Expander open={box.open} onToggle={box.toggle} />
           <WorktreePicker target={target} project={project} onPick={move} />
@@ -281,7 +280,7 @@ function TaskOptions({ priority, onPriority, me, justMe }: { priority: Priority 
 function KindPicker({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => void }) {
   const keysOf = (value: string) => {
     if (value === kind) return "↩";
-    return value === "backlog" ? "⌘↩" : undefined;
+    return value === "reviewer" ? "⌘↩" : undefined;
   };
   return (
     <Picker

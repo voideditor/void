@@ -265,14 +265,16 @@ const byId = (id) => saved().find((t) => t.id === id);
   const tinted = { page: (await style(".kanban", "backgroundColor")).backgroundColor, sidebar: (await style(".sidebar", "backgroundColor")).backgroundColor };
   check(tinted.page !== plain.page && tinted.sidebar !== plain.sidebar, "6. Just me tints the whole window, the sidebar too", { plain, tinted });
   await page.fill(".kanban .composer textarea", "Tidy the footer");
-  await page.press(".kanban .composer textarea", "Meta+Enter");
-  const tidy = await until(() => saved().find((t) => t.title === "Tidy the footer"));
-  // Sent: Just me off again, and its row on the board.
+  await page.press(".kanban .composer textarea", "Enter");
+  const tidy = await until(() => saved().find((t) => t.messages?.[0]?.text?.includes("Tidy the footer")));
+  // Sent (a Swarm: its page opens): Just me off again; back on its board, its row there.
   await page.locator(".app.incognito").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-  await row("Tidy the footer").waitFor({ timeout: 5000 }).catch(() => {});
+  await board("demo");
+  const tidyTitle = byId(tidy?.id)?.title ?? "Tidy the footer";
+  await row(tidyTitle).waitFor({ timeout: 5000 }).catch(() => {});
   const after = (await style(".kanban", "backgroundColor")).backgroundColor;
-  check(!!tidy && tidy.visibility === "private" && tidy.unassigned === true && after === plain.page, "7. Sent in Just me: that task alone not shared, Just me off again; ⌘↩ adds it to the board's Backlog", { visibility: tidy?.visibility, after });
-  check((await row("Tidy the footer").locator('.task-share-icon[aria-label="Just me"]').count()) === 1 && (await row("Build the checkout page").locator('.task-share-icon[aria-label="Shared with team"]').count()) === 1, "8. Each row says who sees it, at its right: the team, or just you");
+  check(!!tidy && tidy.visibility === "private" && after === plain.page, "7. Sent in Just me: that task alone not shared, Just me off again", { visibility: tidy?.visibility, after });
+  check((await row(tidyTitle).locator('.task-share-icon[aria-label="Just me"]').count()) === 1 && (await row("Build the checkout page").locator('.task-share-icon[aria-label="Shared with team"]').count()) === 1, "8. Each row says who sees it, at its right: the team, or just you");
   const text = await words();
   check(!/Read a note/.test(text) && (await page.locator(".task-why").count()) === 0, "9. No “Read a note” on a row");
   check(!/\borgs?\b/i.test(text), "10. No “org” on the board (team, everywhere)", text.match(/.{0,30}\borgs?\b.{0,30}/i)?.[0]);
@@ -343,7 +345,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await makePicker.click();
   const kinds = await page.locator(".select-menu .menu-item").evaluateAll((items) => items.map((i) => [i.querySelector(".label")?.textContent, i.querySelector(".menu-key")?.textContent ?? null]));
   // The one picked shown by its background, darker than the one pointed at's; no check.
-  await page.locator(".select-menu .menu-item", { hasText: "Backlog" }).hover();
+  await page.locator(".select-menu .menu-item", { hasText: "Recurring" }).hover();
   const shades = await page.evaluate(() => {
     const bg = (q) => (document.querySelector(q) ? getComputedStyle(document.querySelector(q)).backgroundColor : null);
     return { checks: document.querySelectorAll(".select-menu .menu-check").length, picked: bg('.select-menu .menu-item[data-state="checked"]'), pointed: bg(".select-menu .menu-item[data-highlighted]") };
@@ -397,7 +399,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   // Out still, for Just me in its options.
   check(
-    makes === "Swarm" && same(kinds, [["Swarm", "↩"], ["Backlog", "⌘↩"], ["Review bot", null], ["Recurring", null]]),
+    makes === "Swarm" && same(kinds, [["Swarm", "↩"], ["Review bot", "⌘↩"], ["Recurring", null]]),
     "13. The task menu defaults to Swarm and shows its choices and keyboard shortcuts",
     { makes, kinds },
   );
@@ -483,7 +485,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.evaluate(() => {
     window.titleFades = [];
     document.addEventListener("animationstart", (event) => {
-      if (!event.target.matches('.kanban .task-row[data-title="Footer links tidy"] .task-title > .label > .name-in')) return;
+      if (!event.target.matches(".page-title > .bar-title > .name-in")) return;
       const title = event.target.parentElement;
       window.titleFades = [...title.children].map((layer) => {
         const animation = layer.getAnimations()[0];
@@ -492,10 +494,11 @@ const byId = (id) => saved().find((t) => t.id === id);
     });
   });
   await page.fill(".kanban .composer textarea", "Tidy the footer links\nAI title: Footer links tidy");
-  await page.press(".kanban .composer textarea", "Meta+Enter");
+  await page.press(".kanban .composer textarea", "Enter");
   const tidied = await until(() => saved().find((t) => t.messages?.[0]?.text?.includes("Tidy the footer links")), 8000);
   const renamed = await until(() => byId(tidied?.id)?.title === "Footer links tidy" && byId(tidied.id), 15000);
-  const label = row("Footer links tidy").locator(".task-title > .label");
+  // Its page's title (a Swarm's page opens as it's sent), as its row's on the board would.
+  const label = page.locator(".page-title > .bar-title");
   const settled = await until(async () => (await label.count()) === 1 && label.evaluate((el) => el.textContent === "Footer links tidy" && !el.matches(".name-crossfade")), 5000);
   const fades = await page.evaluate(() => window.titleFades);
   const [oldTitle, newTitle] = fades;
@@ -505,6 +508,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     "43. The first line fades out as the generated title fades in",
     { title: byId(tidied?.id)?.title, fades },
   );
+  await board("demo");
   await page.fill(".kanban .composer textarea", "");
 
   // ---- A backlog task's Run: a task of its own (no subtasks, no row under another)
@@ -601,11 +605,17 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   // Every project's board has the box too: a task sent there goes in the project its picker has, at first the one a message
   // was last sent in (demo's, here).
+  // Sent (a Swarm: its page opens), every project's board again.
+  const allBoard = async () => {
+    await page.locator(".sidebar-head-label").click();
+    await page.waitForFunction(() => document.querySelector(".sidebar-head-label")?.getAttribute("aria-pressed") === "true" && !!document.querySelector(".kanban .composer textarea"));
+  };
   await page.fill(".kanban .composer textarea", "Email the checkout page receipt");
-  await page.press(".kanban .composer textarea", "Meta+Enter");
+  await page.press(".kanban .composer textarea", "Enter");
   const emailed = await until(() => saved().find((t) => t.messages?.[0]?.text?.includes("Email the checkout page receipt")), 15000);
+  await allBoard();
   check(
-    !!emailed && emailed.projectId === "p-demo" && emailed.unassigned === true,
+    !!emailed && emailed.projectId === "p-demo",
     "44. Every project's board has the task box; a task sent there goes in its project (at first the one last written to)",
     emailed && { projectId: emailed.projectId, unassigned: emailed.unassigned },
   );
@@ -615,8 +625,9 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".menu .menu-item", { hasText: "Just me" }).click();
   const justMeOn = { pill: await until(async () => (await page.locator(".kanban .composer .just-me").count()) === 1, 3000), tinted: (await page.locator(".kanban.incognito").count()) === 1 };
   await page.fill(".kanban .composer textarea", "Draft the refund email");
-  await page.press(".kanban .composer textarea", "Meta+Enter");
+  await page.press(".kanban .composer textarea", "Enter");
   const drafted = await until(() => saved().find((t) => t.messages?.[0]?.text?.includes("Draft the refund email")), 15000);
+  await allBoard();
   const offAgain = await until(async () => (await page.locator(".kanban .composer .just-me").count()) === 0, 3000);
   check(
     same(allMenu, ["Settings", "Just me"]) && !!justMeOn.pill && justMeOn.tinted && drafted?.projectId === "p-demo" && drafted?.visibility === "private" && !!offAgain,
@@ -639,21 +650,23 @@ const byId = (id) => saved().find((t) => t.id === id);
   const projectChoices = await menu();
   await page.locator(".menu .menu-item", { hasText: "site" }).click();
   await page.fill(".kanban .composer textarea", "Email the checkout page receipt again");
-  await page.press(".kanban .composer textarea", "Meta+Enter");
+  await page.press(".kanban .composer textarea", "Enter");
   const toSite = await until(() => saved().find((t) => t.messages?.[0]?.text?.includes("Email the checkout page receipt again")), 15000);
+  await allBoard();
   const stays = { board: await page.locator(".sidebar-head-label").getAttribute("aria-pressed"), pill: (await projectPill.textContent()).trim() };
   check(
     pills.indexOf("Project") === pills.indexOf("Worktree") + 1 && first === "demo" && JSON.stringify(projectChoices) === JSON.stringify(["demo", "site", "No project", "New project"]) && toSite?.projectId === "p-site" && stays.board === "true" && stays.pill === "site",
-    "55. On every project's board, its box's project picker, right of the worktree's: at first the project last written to; picked, what's sent goes there, and the board stays",
+    "55. On every project's board, its box's project picker, right of the worktree's: at first the project last written to; picked, what's sent goes there, and it stays picked",
     { pills, first, projectChoices, projectId: toSite?.projectId, stays },
   );
   await projectPill.click();
   await page.locator(".menu .menu-item", { hasText: "No project" }).click();
   await page.fill(".kanban .composer textarea", "Email the checkout page receipt once more");
-  await page.press(".kanban .composer textarea", "Meta+Enter");
+  await page.press(".kanban .composer textarea", "Enter");
   const toNone = await until(() => saved().find((t) => t.messages?.[0]?.text?.includes("Email the checkout page receipt once more")), 15000);
+  await allBoard();
   check(!!toNone && toNone.projectId === "no-project" && (await projectPill.textContent()).trim() === "No project", "56. No project picked: what's sent goes in No project, a project as any other", toNone && { projectId: toNone.projectId });
-  const noneRow = row("Email the checkout page receipt once more");
+  const noneRow = row(byId(toNone?.id)?.title ?? "Email the checkout page receipt once more");
   const nonePlace = await until(async () => (await noneRow.count()) === 1 && (await noneRow.locator(".task-place").textContent())?.trim(), 5000);
   check(nonePlace === "No project", "59. Every project's board has No project's tasks too, each said to be in it", nonePlace);
   await projectPill.click();

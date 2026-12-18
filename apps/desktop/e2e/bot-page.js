@@ -349,6 +349,12 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     }),
   );
   const parts = await page.locator(".bot-page .running-part > .kanban-heading").evaluateAll((all) => all.map((f) => [f.closest(".running-part")?.dataset.part, f.getAttribute("aria-expanded")]));
+  // Its column 560 wide at most, in the page's middle (the user's call, Dec 18).
+  const runsColumn = await page.evaluate(() => {
+    const [page, column] = [document.querySelector(".bot-page .running-page").getBoundingClientRect(), document.querySelector(".bot-page .running-page > .messages-inner").getBoundingClientRect()];
+    return { width: Math.round(column.width), centered: Math.abs(page.left + page.width / 2 - (column.left + column.width / 2)) <= 1 };
+  });
+  check(runsColumn.width <= 560 && runsColumn.centered, "Runs: its column 560 wide at most, in the page's middle", runsColumn);
   const runsPicked = await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent();
   check(
     same(listed.map(({ when: _, metaEnd: __, ...r }) => r), [
@@ -438,13 +444,19 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.locator(".bot-page .bot-transcript .go-to:not(.go-to-commit)").click();
   const listRow = page.locator('[data-pane="side"] .running-row[data-running="run:run-totals"]');
   await listRow.waitFor({ timeout: 5000 });
+  // Its row there, the run's, flashing (as a moved row does: its ::before's background fading out).
+  const flashed = await until(() => listRow.evaluate((row) => document.getAnimations().some((a) => a.effect?.target === row && a.effect.pseudoElement === "::before")), 3000);
   const went = await page.evaluate(() => ({
     page: document.querySelector(".page-title .bar-title")?.textContent ?? null,
     tab: document.querySelector('[data-pane="side"] .side-tab.selected .label')?.textContent ?? null,
     run: document.querySelector('[data-pane="side"] .running-item') !== null,
     listed: document.querySelectorAll('[data-pane="side"] .running-row[data-running="run:run-totals"]').length,
   }));
-  check(same(went, { page: "Fix the totals", tab: "Background tasks", run: false, listed: 1 }), "its Session crumb: the task's page, its column on its Background tasks tab, on its list (the review's row there), not on the run", went);
+  check(
+    same(went, { page: "Fix the totals", tab: "Background tasks", run: false, listed: 1 }) && !!flashed,
+    "its Session crumb: the task's page, its column on its Background tasks tab, on its list (the review's row there, scrolled to and flashing), not on the run",
+    { went, flashed },
+  );
   // The review's row there clicked: its run's page, its review chat (Bot: its bot).
   await listRow.click();
   await page.locator('[data-pane="side"] .running-item .run-view .message').first().waitFor({ timeout: 5000 });
@@ -571,6 +583,104 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     !!viaBack && !!viaClose && !!viaName && !!viaNext && same(allCrumbs, ["All projects", "demo"]) && !!viaAll && !!forward && !!viaAllCrumb,
     "⌘←, ⌘W and its project's name go back to its board (⌃Tab stays on its page); opened from All projects, All projects › demo › its name, ⌘← back there; ⌘→ (the box empty) forward to it, on Runs; All projects there too",
     { viaBack, viaClose, viaName, viaNext, allCrumbs, viaAll, forward, viaAllCrumb },
+  );
+
+  // ---- its Instructions' suggestions (the user's call, Dec 18: "Create with session and See examples ... at top row where
+  // there is nothing ... in a good looking subtle way"): at its tab bar's right end, ghost buttons (no border or fill,
+  // --muted, its icon and words), 2 from the bar's top and end as a tab's highlight is; on Runs, none.
+  await openBoard();
+  await botRow("Tests").click();
+  await tab("Instructions").click();
+  await page.locator(".bot-page .bot-instructions-box").waitFor();
+  const suggestions = await page.evaluate(() => {
+    const bar = document.querySelector(".bot-page .main-header").getBoundingClientRect();
+    const probe = document.createElement("span");
+    probe.style.color = "var(--muted)";
+    document.body.append(probe);
+    const muted = getComputedStyle(probe).color;
+    probe.remove();
+    const buttons = [...document.querySelectorAll(".bot-page .bot-suggestions > button")];
+    return {
+      buttons: buttons.map((b) => {
+        const s = getComputedStyle(b);
+        return { words: b.textContent, icon: !!b.querySelector("svg"), quiet: s.borderTopColor === "rgba(0, 0, 0, 0)" && s.backgroundColor === "rgba(0, 0, 0, 0)" && s.color === muted, top: Math.round(b.getBoundingClientRect().top - bar.top) };
+      }),
+      end: buttons.length ? Math.round(bar.right - buttons.at(-1).getBoundingClientRect().right) : null,
+    };
+  });
+  await tab("Runs").click();
+  await page.locator(".bot-page .running-row").first().waitFor({ timeout: 3000 });
+  const suggestionsOnRuns = await page.locator(".bot-page .bot-suggestions").count();
+  await tab("Instructions").click();
+  await page.locator(".bot-page .bot-instructions-box").waitFor();
+  check(
+    same(suggestions, { buttons: [{ words: "Create with session", icon: true, quiet: true, top: 2 }, { words: "See examples", icon: true, quiet: true, top: 2 }], end: 2 }) && suggestionsOnRuns === 0,
+    "on its Instructions, at its tab bar's right end: Create with session and See examples, ghost buttons (no border or fill, --muted, an icon each), 2 from the bar's top and end; none on Runs",
+    { suggestions, suggestionsOnRuns },
+  );
+  // See examples: a dialog (Examples), its names at its left, the first picked and the list focused, its instructions at its
+  // right; Down picks the next; Copy (its one button) puts it on the clipboard, never in the bot's instructions (the user's
+  // call, Dec 18: "make the user copy the example"), Copied after; closed, the instructions have the focus at their end.
+  const instructionsBefore = reviewers().find((r) => r.name === "Tests")?.instructions ?? "";
+  await page.evaluate(() => {
+    window.__copied = [];
+    navigator.clipboard.writeText = async (text) => void window.__copied.push(text);
+  });
+  await page.locator(".bot-page .bot-suggestions > button", { hasText: "See examples" }).click();
+  const examplesDialog = page.locator(".alert.bot-examples");
+  await examplesDialog.waitFor({ timeout: 3000 });
+  const examplesOpened = await examplesDialog.evaluate((d) => ({
+    title: d.querySelector(".alert-title")?.textContent ?? null,
+    names: [...d.querySelectorAll(".bot-example")].map((e) => e.textContent),
+    picked: d.querySelector('.bot-example[aria-selected="true"]')?.textContent ?? null,
+    text: d.querySelector(".bot-examples-text")?.textContent ?? null,
+    buttons: [...d.querySelectorAll(".alert-buttons button")].map((b) => [b.textContent, b.classList.contains("primary")]),
+    focused: !!document.activeElement?.matches(".bot-examples-list"),
+  }));
+  await page.keyboard.press("ArrowDown");
+  const examplesNext = await examplesDialog.evaluate((d) => ({ picked: d.querySelector('.bot-example[aria-selected="true"]')?.textContent ?? null, text: d.querySelector(".bot-examples-text")?.textContent ?? null }));
+  await examplesDialog.locator(".alert-buttons button", { hasText: "Copy" }).click();
+  const copiedSays = await until(async () => ((await examplesDialog.locator(".alert-buttons button").textContent()) === "Copied" ? "Copied" : null), 3000);
+  const copied = await page.evaluate(() => window.__copied);
+  await page.keyboard.press("Escape");
+  await examplesDialog.waitFor({ state: "detached" });
+  const pasteReady = await page.evaluate(() => {
+    const box = document.querySelector(".bot-page .bot-instructions-box");
+    return box === document.activeElement && box.selectionStart === box.value.length;
+  });
+  await sleep(700);
+  const untouched = reviewers().find((r) => r.name === "Tests")?.instructions === instructionsBefore;
+  check(
+    examplesOpened.title === "Examples" && examplesOpened.names.length === 8 && examplesOpened.picked === "Tests" && /^Check that every change comes with tests/.test(examplesOpened.text ?? "") &&
+      same(examplesOpened.buttons, [["Copy", true]]) && examplesOpened.focused && examplesNext.picked === "Code quality" && copiedSays === "Copied" && same(copied, [examplesNext.text]) && pasteReady && untouched,
+    "See examples: a dialog (Examples), its 8 names at its left, the first picked, the list focused, its instructions at its right; Down picks the next; Copy puts it on the clipboard (Copied), the bot's instructions untouched; closed, they have the focus at their end, ready to paste",
+    { examplesOpened, examplesNext, copiedSays, copied, pasteReady, untouched },
+  );
+  // Create with session: a session in its project, opened, its first message asking its Main agent to write them with you (its
+  // name, its instructions now, set_reviewer_instructions); the agent's call saves them to the bot.
+  await page.locator(".bot-page .bot-suggestions > button", { hasText: "Create with session" }).click();
+  const askedChat = () =>
+    fs.readdirSync(path.join(DATA, "threads")).flatMap((f) => {
+      try {
+        const t = JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8"));
+        return t.messages?.some((m) => m.role === "user" && m.text.includes("Help me write the instructions for the review bot “Tests”")) ? [t] : [];
+      } catch {
+        return [];
+      }
+    })[0];
+  const sessionMade = await until(askedChat, 10000);
+  await page.locator(".thread-composer textarea").first().waitFor({ timeout: 10000 });
+  const sessionShown = await page.locator(".bot-page:visible").count();
+  const firstAsk = sessionMade?.messages.find((m) => m.role === "user")?.text ?? "";
+  await until(async () => !(await page.evaluate(() => window.api.getState())).replying.includes(sessionMade?.id), 15000);
+  await page.fill(".thread-composer textarea", '/tool set_reviewer_instructions {"reviewer":"Tests","instructions":"Check the totals round to cents."}');
+  await page.press(".thread-composer textarea", "Enter");
+  const savedBySession = await until(() => reviewers().find((r) => r.name === "Tests")?.instructions === "Check the totals round to cents.", 15000);
+  const savedLine = await until(() => page.locator(".messages:not([hidden]) .tool-call", { hasText: "Saved instructions for Tests" }).count(), 5000);
+  check(
+    !!sessionMade && sessionMade.projectId === "p-demo" && sessionShown === 0 && /set_reviewer_instructions/.test(firstAsk) && firstAsk.includes(instructionsBefore.trim()) && !!savedBySession && !!savedLine,
+    "Create with session: a session in its project, opened, its first message asking its Main agent to write its instructions with you (its name, its instructions now, set_reviewer_instructions); its call saves them to the bot, said in its chat",
+    { session: sessionMade && { projectId: sessionMade.projectId, firstAsk: firstAsk.slice(0, 200) }, sessionShown, now: reviewers().find((r) => r.name === "Tests")?.instructions, savedLine },
   );
 
   // ---- a bot made in the box (its Makes, PR reviewer): its page once it's made, its first line its name, every line kept

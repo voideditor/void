@@ -650,10 +650,10 @@
 }
 
 /*
- * A bot's Runs, no longer than they need be (the user's call, Dec 18: "when u get to runs its a bit too long"): 560 at most,
- * from where its Instructions' words start (its column's left), so switching its tabs moves nothing sideways.
+ * A bot's Runs, no longer than they need be (the user's call, Dec 18: "when u get to runs its a bit too long"): a column 560
+ * wide at most, in the page's middle (the user's call, Dec 18: "runs page seems to not be centering the stuff").
  */
-.bot-page .running-page > .messages-inner > .running-part {
+.bot-page .running-page > .messages-inner {
   max-width: 560px;
 }
 
@@ -844,6 +844,100 @@
   gap: 6px;
   color: var(--muted);
   font-size: var(--text-sm);
+}
+
+/*
+ * A bot's Instructions' suggestions (BotSuggestions): at its tab bar's right end, where nothing else is, ghost buttons
+ * (.button.ghost: no border or fill, --muted, a background only while pointed at), 2 apart, as far in from the bar's end as
+ * its tabs are from its start.
+ */
+.bot-suggestions {
+  display: flex;
+  align-self: stretch;
+  align-items: stretch;
+  gap: 2px;
+  margin-left: auto;
+  margin-right: -4px;
+  padding: 2px 0;
+  -webkit-app-region: no-drag;
+}
+
+/* 2 from the bar's top, bottom and end, as a tab's highlight is (SMALL_GAP). */
+.bot-suggestions > .button {
+  height: auto;
+}
+
+/*
+ * See examples (BotExamples): a dialog as wide as a page's column of words (720), its names listed at its left (180, a
+ * menu's rows, 30 tall), the one picked in --selected as a menu's is; at its right, in a box of its own, that one's: what it
+ * checks in a line (--muted), then its instructions as typed; 280 tall, so picking another moves nothing.
+ */
+.alert.bot-examples {
+  width: min(720px, calc(100vw - 48px));
+}
+
+.bot-examples-body {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 12px;
+  height: 280px;
+}
+
+.bot-examples-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  outline: none;
+}
+
+.bot-example {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.bot-example:hover {
+  background: var(--hover);
+}
+
+.bot-example[aria-selected="true"] {
+  background: var(--selected);
+}
+
+/* The list focused (as it opens, from the keyboard): the one picked outlined too, so it's clear the keys move it. */
+.bot-examples-list:focus-visible > .bot-example[aria-selected="true"] {
+  outline: 1px solid var(--border);
+}
+
+.bot-examples-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 12px 14px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  user-select: text;
+}
+
+.bot-examples-says {
+  margin: 0;
+  color: var(--muted);
+}
+
+.bot-examples-text {
+  margin: 0;
+  color: var(--text);
+  line-height: var(--leading-md);
+  white-space: pre-wrap;
 }
 
 /* Under its title bar, beside a run's Transcript as a chat is beside its column: its tab bar, then its tab. */

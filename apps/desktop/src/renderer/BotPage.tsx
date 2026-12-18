@@ -6,6 +6,7 @@ import { asTyped } from "../shared/instructions";
 import type { RepoReviewer, Review, ReviewRun, Thread } from "../shared/types";
 import { api } from "./api";
 import { BotModel } from "./BotModel";
+import { BotSuggestions } from "./BotSuggestions";
 import { TabItem } from "./ChatTabs";
 import { commitsQuery, diffQuery } from "./DiffView";
 import { Kept, KeptPlace, KeptViews, useDrawn, useKept } from "./kept";
@@ -19,6 +20,7 @@ import { chatsIn, folderName } from "./target";
 import { BotIcon, botColor } from "./ui/BotIcon";
 import { showError } from "./ui/ErrorPopups";
 import { NameIn } from "./ui/NameIn";
+import { revealRow } from "./moved";
 
 const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
   { value: "instructions", label: "Instructions" },
@@ -64,6 +66,8 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
         <Panel id="bot" minSize="360px" className="main-pane bot-main">
           <header className="bar main-header">
             <BotTabs tab={view.tab} onPick={(tab) => shell.setView(botPage(bot, tab))} />
+            {/* On its Instructions, at the bar's right where nothing else is: Create with session, See examples. */}
+            {view.tab === "instructions" && <BotSuggestions bot={bot} shell={shell} />}
           </header>
           {/* Each tab kept as it was left while the other's shown: its runs folded, where each is scrolled, its instructions being changed. */}
           <Kept
@@ -82,7 +86,12 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
           <Transcript
             run={picked.run}
             task={picked.chat ? picked.title : null}
-            onGo={() => picked.chat && besideTask(picked.chat.id, (p) => openRunning(p, null))}
+            onGo={() => {
+              if (!picked.chat) return;
+              besideTask(picked.chat.id, (p) => openRunning(p, null));
+              // Its row there, the run's, scrolled to and flashing (as a moved row does).
+              revealRow(`[data-pane="side"] .running-row[data-running="run:${CSS.escape(picked.run.id)}"]`);
+            }}
             onCommit={() => picked.chat && goToCommit(picked.chat.id, picked.run)}
             onClose={() => setOpen(null)}
             onOpenFile={(file, line) => picked.chat && besideTask(picked.chat.id, (p) => openFile(p, file, line))}

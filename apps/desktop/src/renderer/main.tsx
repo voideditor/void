@@ -13,12 +13,15 @@ import { App } from "./App";
 import { ConfirmProvider } from "./ConfirmDialog";
 import { ConnectGitHubProvider } from "./ConnectGitHub";
 import { onGettingStarted } from "./gettingStarted";
+import { installTextUndo } from "./textUndo";
 import { accountQuery, agentThreadsQuery, aiSettingsQuery, linkedQuery, queryClient, stateKey, statusQuery } from "./queries";
 import { ErrorPopups } from "./ui/ErrorPopups";
 import { VoidBraille } from "./ui/VoidBraille";
 import "./styles.css";
 
 document.documentElement.dataset.platform = platform;
+// Every text field's undo, a run of typing at a time (textUndo.ts).
+installTextUndo();
 
 interface Welcome {
   screen: ComponentType<{ state: SetupState; onDone: () => void }>;

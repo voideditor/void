@@ -296,7 +296,23 @@ not `--hover`'s gray, which is everywhere else), holds a moment and fades away o
 to where it went, as Apple's lists show a moved item. One that stays put
 doesn't flash; one moved again as its change is saved flashes again where it went. Only a move seen is one: drawn before
 and after on the same board, in sight; a board come back to (Back from the task's page, after changing its Priority
-there), its row only drawn now, doesn't flash (the user's call, Dec 17: "the row acts like it was moved").
+there), its row only drawn now, doesn't flash (the user's call, Dec 17: "the row acts like it was moved"). A row shown on
+purpose is flashed the same way once it's drawn: a task's on its board (Edit in project board), and a review's run in a
+task's Background tasks, its Session crumb clicked atop its Transcript on a bot's page (`revealRow`; the user's call,
+Dec 18: "the corresponding bot row is scrolled to and shows the colored indicator fadeout").
+
+### Undo in text — `installTextUndo` (`textUndo.ts`)
+
+Every box the user types in, its chat boxes, a bot's instructions, a name being changed, Settings' fields (every textarea and
+text input; not a password's; a code editor keeps its own), shares one undo, installed once as the window starts (the
+user's call, Dec 18: "all textboxes should use a component or shared system that lets you undo in a rich way instead of
+character by character"). The browser's own took typing back a letter at a time; this takes it back as text editors do
+(ProseMirror's and CodeMirror's history, Lexical's, Cocoa's text system): a run of typing at once, till a pause of 500 ms
+(their newGroupDelay), the caret moved, or typing turned to deleting (or back), each ending it; a paste, a cut, a drop, a
+new line or a correction a step of its own. ⌘Z (Ctrl+Z) takes the last step back, ⇧⌘Z (Ctrl+Y, Ctrl+⇧Z) puts it back,
+the caret or selection where it was; an edit after drops what's left to redo; the Edit menu's Undo and Redo do the same.
+A box the app sets (a draft put back, a message sent and its box cleared) starts its history again there: what it set,
+and what was sent, is never put back. 100 steps kept a box, the field's own words at each.
 
 ### Lit — `[data-linked]`, `SettingsLink`
 
@@ -1249,7 +1265,24 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   its robot (14) and "Runs when sessions finish. Checks changes based on your instructions." (`--muted`, `--text-sm`,
   centered; the user's calls, Dec 17: "should be centered horizontally"; Dec 18: "Reviews changes based on your
   instructions -> Checks changes based on your instructions", back from Dec 17's "Checks changes -> Reviews changes"; as a chat it
-  looked like a message, and the Main agent only starts it, never talks to it); no input box. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is): the sessions it
+  looked like a message, and the Main agent only starts it, never talks to it); no input box. At its tab bar's right end,
+  where nothing else is, on Instructions alone, two suggestions (the user's call, Dec 18: "add suggestions ... like Create with
+  session and See examples ... at top row where there is nothing ... in a good looking subtle way"), ghost buttons (no border
+  or fill, `--muted`, their icon and words; a background only as they're pointed at), 2 apart, 2 from the bar's top, bottom
+  and end as a tab's highlight is: the least emphasis a button has, as design systems give a toolbar's secondary actions
+  (Carbon, Keystone, Cognite), and starter examples where a page would start empty (NN/g, Material). Create with session
+  (`Play`, Session's icon): a session in the bot's project, opened, its first message asking its Main agent to write the
+  bot's instructions with you (the bot by its name, what it does, its instructions now), then to save them to it once you're
+  happy with them (`set_reviewer_instructions`, by its name: its chat says "Saved instructions for …"), as Claude's Create
+  with Claude starts a chat. See examples (`Lightbulb`): a dialog, Examples ("Start from one, then change it as you like."),
+  720 wide, as a template picker is (Supabase's dialogs, GitHub's license picker): eight names at its left (Tests, Code
+  quality, Security, UI quality, No flashes, Accessibility, Performance, Docs; 30-tall rows, the one picked `--selected`, the
+  first as it opens, the list focused: Up and Down pick another), at its right, in a box of its own, the one picked's line of
+  what it checks (`--muted`) and its instructions; 280 tall, so picking another moves nothing. Its one button, Copy (the
+  primary, Enter's), puts the one picked on the clipboard, Copied after it, never in the bot's instructions: you paste it,
+  so it's yours (the user's call, Dec 18: "make the user copy the example and not auto-put it in ... that way they feel
+  like they own it"; its words: "Copy one, paste it into your instructions, then make it yours."). Escape or × closes it;
+  closed after a copy, the instructions have the focus at their end, ready for it to be pasted. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is): the sessions it
   reviewed, each a group under its name, "Session: " before it (as the Background tasks tab's groups are: Caret, name, count; open at first), the one
   with the latest run first, and under each a row a review of its commits, newest first, a level in from its heading,
   its status first (the user's call, Dec 18: "the ordering of pass/fail icon, verdict/commit and Passed/failed is weird and
@@ -1258,8 +1291,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Passed or Failed", the user's call, Dec 18), then what it found, where it gave one (a pass's nothing: "just say Passed"),
   as any detail (`--muted`); and at its right which commit, "Commit: " and its short id (no subject: "leave out the commit
   description"), then when, in a column of its own (52 wide, its words at its right), so every row's commit ends where
-  the next one's does; its groups 560 wide at most, from where its Instructions' words start, so switching tabs moves
-  nothing sideways (the user's call, Dec 18: "when u get to runs its a bit too long"). Status systems agree on this (Carbon's status indicators, Dynatrace's, SAP Fiori's status labels,
+  the next one's does; its column 560 wide at most, in the page's middle (the user's calls, Dec 18: "when u get to runs
+  its a bit too long", "runs page seems to not be centering the stuff"). Status systems agree on this (Carbon's status indicators, Dynatrace's, SAP Fiori's status labels,
   NN/g on indicators): a status is its icon and its words together, the icon leading, its color on the icon alone in a
   list of many (colored words shout), never its color alone; an id, at a row's end, lined up as a commit list's are. No
   button of its own; no robot by them (the page is the bot's: organization says which is the
@@ -1271,7 +1304,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   crumb, its words cut short; each crumb with `ArrowUpRight` 14 in `--muted` 4 after its words, a link's: the user's
   call, Dec 18, "write a link icon to their right"), which opens the task's page with its column's Background tasks tab
   open on its list, not on the run (the user's call, Dec 18: "it should have Background tasks tab open not to the bot
-  though"; ⌘← returns to the bot), › "Commit: " and its short id, which opens the task's page with its column's Changes on that
+  though"), the run's row there scrolled to and flashing, as a moved row does (Moved rows); ⌘← returns to the bot, › "Commit: " and its short id, which opens the task's page with its column's Changes on that
   commit's changes; then what that tab shows of the run (A run), its line, what it found, its
   review chat, opened at its top (its first message), not scrolled down to its Verdict (the user's call, Dec 18: "dont make
   it scroll you down to the verdict, start at the top"; a review's run page in a Background tasks tab the same). The list stays, the run's card picked out (`--selected`); another clicked, its Transcript instead; it stays

@@ -184,6 +184,7 @@ const TOOLS: [string, Describe][] = [
   ["start_agent start_branch", (i) => named(GitBranch, `Agent: ${str(i.title)}`)],
   // Its reviewers (agent/agentTools.ts), with their magnifier, as their runs have it.
   ["list_reviewers", () => step(Search, "Check", "on the review bots")],
+  ["set_reviewer_instructions", (i) => named(FilePen, `Saved instructions for ${str(i.reviewer)}`)],
   ["run_reviewers", (i) => step(Search, "Run", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? clip(listed(i.reviewers)) : "the review bots", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? listed(i.reviewers) : "the review bots")],
   // Shipping the task's work (agent/shipping.ts): what the user lets it do, a step proposed for their yes; where it was on the
   // board, in older chats (set_task_status, gone since Dec 18: only the user moves a task).

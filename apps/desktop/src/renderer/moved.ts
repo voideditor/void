@@ -56,6 +56,20 @@ export function watchMove(key: string): void {
   requestAnimationFrame(look);
 }
 
+/**
+ * A row (`selector`) as it's drawn and in sight, a list's other than a board's (a run's in a column's Background tasks, its
+ * Session crumb clicked atop its Transcript: the user's call, Dec 18): scrolled to and flashing, as a moved row does.
+ */
+export function revealRow(selector: string): void {
+  const until = performance.now() + WATCH;
+  const look = () => {
+    const el = [...document.querySelectorAll<HTMLElement>(selector)].find((row) => row.getClientRects().length > 0);
+    if (el) return flash(el);
+    if (performance.now() < until) requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}
+
 /** The task whose row its board's to show as it opens (Edit in project board, the sidebar's), till it's shown. */
 let revealing: string | null = null;
 const listeners = new Set<() => void>();

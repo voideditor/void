@@ -12,7 +12,7 @@ import { createWorktree } from "../git";
 import { serialized } from "../layout";
 import { branchName, userMessage } from "../messages";
 import { origin } from "../origin";
-import { listed, runReviewers } from "../reviewAsks";
+import { listed, runReviewers, writeInstructions } from "../reviewAsks";
 import type { Store } from "../store";
 import { childrenOf, describe, familyOf, findChild, killTree, parentOf, saysText, stoppedBy, stoppedEarly, tabNamesOf, waitFor } from "./agents";
 import { tool, type TaskLead, type ToolContext } from "./context";
@@ -246,6 +246,15 @@ function reviewerTools(ctx: ToolContext, lead: TaskLead) {
       }),
       execute: async ({ reviewers, wait = false, timeout_seconds = 900 }, { abortSignal }) =>
         runReviewers(lead, ctx.threadId, { names: reviewers, wait, timeoutMs: timeout_seconds * 1000, signal: abortSignal ?? ctx.signal }),
+    }),
+    set_reviewer_instructions: tool({
+      description:
+        "Save new instructions for one of this project's review bots (what it checks in each commit it reviews), by its name from list_reviewers. Only when the user asked you to write or change them, with the instructions they agreed to.",
+      inputSchema: z.object({
+        reviewer: z.string().describe("The bot's name, from list_reviewers"),
+        instructions: z.string().describe("Its instructions in full: they replace what it has"),
+      }),
+      execute: async ({ reviewer, instructions }) => writeInstructions(lead.projectId, reviewer, instructions),
     }),
   };
 }

@@ -14,11 +14,14 @@ const model = "Memory model";
 const saveLabel = (enabled: boolean) => enabled ? "Save" : "Don’t save";
 const inherit = (label: string) => ({ value: "global", label: `Use global (${label})` });
 const session = { value: "session", label: "Session model" };
+/** A project with no team or repository has no scope. It must never edit the global defaults. */
+type Target = "global" | MemoryScope | null;
 
 /** Project settings inherit each choice independently. An explicit Session model overrides a global model. */
-function useMemorySettings(scope: MemoryScope | null) {
+function useMemorySettings(target: Target) {
+  const scope = target === "global" ? null : target;
   const here = memoryQuery(scope);
-  const queries = [here];
+  const queries = target === null ? [] : [here];
   if (scope) queries.push(memoryQuery(null));
   const [current, global] = useQueries({ queries });
   useDrawnWithChanges(here.queryKey);
@@ -35,11 +38,12 @@ function useMemorySettings(scope: MemoryScope | null) {
     },
   });
   const change = (next: MemorySettings) => {
+    if (target === null) return;
     queryClient.setQueryData(here.queryKey, next);
     save.mutate(next);
   };
   const ready = !!current?.data && (!scope || !!global?.data);
-  return { defaults: global?.data, current: current?.data ?? {}, ready, change, placeholder: error ? "Unavailable" : "" };
+  return { defaults: global?.data, current: current?.data ?? {}, ready, change, error };
 }
 
 /** Keep a disconnected model visible so the user can reconnect it or choose another. */
@@ -58,13 +62,17 @@ function useModels(current: string | null | undefined, defaults: MemorySettings 
 }
 
 /** Both choices are personal. Only the resulting project memories are shared. */
-export function MemoryControls({ scope }: { scope?: MemoryScope }) {
-  const { defaults, current, ready, change, placeholder } = useMemorySettings(scope ?? null);
+export function MemoryControls({ scope = "global" }: { scope?: Target }) {
+  const { defaults, current, ready, change, error } = useMemorySettings(scope);
+  const placeholder = scope === null || error ? "Unavailable" : "";
   const models = useModels(current.model, defaults);
-  const local = scope ? "local" : undefined;
+  const local = scope === "global" ? undefined : "local";
+  const tip = scope === null
+    ? "Sign in and select a team that has this GitHub repository on its project list."
+    : "Save useful facts for your team when you or the main agent mark a shared session Done.";
   const options = [true, false].map((on) => ({ value: String(on), label: saveLabel(on) }));
   if (defaults) options.unshift(inherit(saveLabel(!!defaults.enabled)));
-  const enabled = current.enabled ?? defaults?.enabled;
+  const modelDisabled = !ready || !(current.enabled ?? defaults?.enabled);
   const save = current.enabled === undefined ? "global" : String(current.enabled);
   const selected = current.model === undefined ? "global" : current.model ?? session.value;
   const choose = (key: keyof MemorySettings, value: string) => {
@@ -76,11 +84,11 @@ export function MemoryControls({ scope }: { scope?: MemoryScope }) {
   };
   return (
     <>
-      <Setting label={automatic} scope={local} className="setting-choice" tip="Save useful facts for your team when you or the main agent mark a shared session Done.">
+      <Setting label={automatic} scope={local} className="setting-choice" tip={tip} disabled={!ready}>
         <Picker label={automatic} value={ready ? save : ""} placeholder={placeholder} options={options} disabled={!ready} onChange={(v) => choose("enabled", v)} align="end" />
       </Setting>
-      <Setting label={model} scope={local} className="setting-choice setting-sub" disabled={!enabled}>
-        <Picker label={model} value={ready ? selected : ""} placeholder={placeholder} {...models} disabled={!ready || !enabled} onChange={(v) => choose("model", v)} align="end" />
+      <Setting label={model} scope={local} className="setting-choice setting-sub" disabled={modelDisabled}>
+        <Picker label={model} value={ready ? selected : ""} placeholder={placeholder} {...models} disabled={modelDisabled} onChange={(v) => choose("model", v)} align="end" />
       </Setting>
     </>
   );

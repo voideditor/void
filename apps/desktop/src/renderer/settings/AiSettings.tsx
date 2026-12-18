@@ -346,29 +346,27 @@ function FieldInput({ label, field, value, onChange }: { label: string; field: C
  */
 export function ChatSettings() {
   const settings = useAiSettings();
-  if (!settings) return null;
+  const hasModels = !!settings?.models.length;
+  const permission = settings?.autoApprove ? "full" : "ask";
   return (
     <>
-      {settings.models.length === 0 ? (
-        <p className="setting empty">No provider yet</p>
-      ) : (
-        <div className="setting">
-          <span className="setting-label">Default model</span>
-          <Picker
-            label="Default model"
-            value={settings.model ?? ""}
-            groups={settings.providers.map((p) => ({ label: p.name, options: settings.models.filter((m) => m.provider === p.id).map((m) => ({ value: m.id, label: m.label })) }))}
-            onChange={setDefaultModel}
-            align="end"
-          />
-        </div>
-      )}
-      {/* Picked as the input box's Permissions is, from the same two. */}
-      <Setting label="Permissions" className="setting-choice">
-        <Picker label="Permissions" value={settings.autoApprove ? "full" : "ask"} options={PERMISSIONS} onChange={(value) => setAutoApprove(value === "full")} align="end" />
+      <Setting label="Default model" disabled={!hasModels}>
+        <Picker
+          label="Default model"
+          value={hasModels ? settings.model ?? "" : ""}
+          disabled={!hasModels}
+          placeholder={settings ? "No provider yet" : ""}
+          groups={settings?.providers.map((p) => ({ label: p.name, options: settings.models.filter((m) => m.provider === p.id).map((m) => ({ value: m.id, label: m.label })) })) ?? []}
+          onChange={setDefaultModel}
+          align="end"
+        />
       </Setting>
-      <Setting label="New Task Mode" className="setting-choice">
-        <Picker label="New Task Mode" value={settings.mode} options={TASK_MODES} onChange={(value) => setChatMode(value === "spec" ? "spec" : "chat")} align="end" />
+      {/* Picked as the input box's Permissions is, from the same two. */}
+      <Setting label="Permissions" className="setting-choice" disabled={!settings}>
+        <Picker label="Permissions" disabled={!settings} value={settings ? permission : ""} options={PERMISSIONS} onChange={(value) => setAutoApprove(value === "full")} align="end" />
+      </Setting>
+      <Setting label="New Task Mode" className="setting-choice" disabled={!settings}>
+        <Picker label="New Task Mode" disabled={!settings} value={settings?.mode ?? ""} options={TASK_MODES} onChange={(value) => setChatMode(value === "spec" ? "spec" : "chat")} align="end" />
       </Setting>
     </>
   );

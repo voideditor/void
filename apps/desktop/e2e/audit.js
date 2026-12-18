@@ -575,11 +575,14 @@ const byId = (id) => saved().find((t) => t.id === id);
       return [Math.round(Math.abs(a.top + a.height / 2 - (b.top + b.height / 2)) * 10) / 10];
     }),
   );
-  const soon = await projectSettings.locator('[data-setting="Memories"], [data-setting="Skills"]').allInnerTexts();
+  const viewMemories = projectSettings.getByRole("button", { name: "View memories", exact: true });
+  const skills = await projectSettings.locator('[data-setting="Skills"]').count();
   check(
-    same(repo, ["Name", "Folder", "Commits", "Push", "Pull requests", "Create PR", "Merge PR", "Merge into"]) && soon.length === 0 && (await page.locator(".page.settings").count()) === 0 && chevrons.length > 0 && chevrons.every((off) => off < 0.6),
-    "16. Project settings show Name and Folder, then the GitHub instructions ending with Merge into, with centered picker chevrons",
-    { repo, soon, chevrons },
+    same(repo, ["Name", "Folder", "Env variables", "Automatic memories", "Memory model", "Commits", "Push", "Pull requests", "Create PR", "Merge PR", "Merge into"]) &&
+      (await viewMemories.isVisible()) && (await viewMemories.isDisabled()) && !skills && (await page.locator(".page.settings").count()) === 0 &&
+      chevrons.length > 0 && chevrons.every((off) => off < 0.6),
+    "16. Project settings keep General, Memories and GitHub instructions visible without a team, with centered picker chevrons",
+    { repo, skills, chevrons },
   );
   await projectSettings.locator(".page-back").click();
   await projectSettings.waitFor({ state: "detached" });

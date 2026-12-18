@@ -22,12 +22,15 @@ export function useSetting<T>(key: string, get: () => Promise<T>, set: (value: T
 
 function PickerSetting<T extends string>({ label, options, get, set }: { label: string; options: { value: T; label: string }[]; get: () => Promise<T>; set: (value: T) => Promise<T> }) {
   const { value, change } = useSetting(label, get, set);
-  if (!value) return null;
   const pick = (next: string) => {
     const picked = options.find((option) => option.value === next);
     if (picked) change(picked.value);
   };
-  return <Setting label={label}><Picker label={label} value={value} options={options} onChange={pick} align="end" /></Setting>;
+  return (
+    <Setting label={label} disabled={!value}>
+      <Picker label={label} value={value ?? ""} disabled={!value} options={options} onChange={pick} align="end" />
+    </Setting>
+  );
 }
 
 const THEMES: { value: Theme; label: string }[] = [{ value: "system", label: "System" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }];
@@ -48,8 +51,8 @@ function ChoiceSetting({ label, tip, query, choices, get, set }: { label: string
   const { value, change } = useSetting(query, get, set);
   const options = choices.map((choice) => ({ label: choice.label, value: String(choice.value) }));
   return (
-    <Setting label={label} tip={tip} className="setting-choice">
-      <Picker label={label} value={value === undefined ? "" : String(value)} options={options} onChange={(next) => change(next === "true")} align="end" />
+    <Setting label={label} tip={tip} className="setting-choice" disabled={value === undefined}>
+      <Picker label={label} value={value === undefined ? "" : String(value)} disabled={value === undefined} options={options} onChange={(next) => change(next === "true")} align="end" />
     </Setting>
   );
 }

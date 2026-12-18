@@ -1,6 +1,6 @@
 import { ArchiveRestore, ArrowLeft, ChevronRight, Folder, Trash2, Undo2, type LucideIcon } from "lucide-react";
 import { Dialog, VisuallyHidden } from "radix-ui";
-import { Suspense, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, Suspense, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import type { AppState, PluginIcons } from "../shared/types";
@@ -11,7 +11,7 @@ import { ChatSettings, ProviderSettings } from "./settings/AiSettings";
 import { AppearanceSettings, BrowserSettings, CaffeinateSettings, PrivacySettings, ReviewSettings, TeammateSettings, UpdateSettings } from "./settings/ConfigurationSettings";
 import { GitSettings } from "./settings/GitSettings";
 import { MemoryControls, memoryQuery } from "./settings/MemorySettings";
-import { MemorySetting, ProjectGeneralSettings, type ProjectSettingsProps } from "./settings/ProjectSettings";
+import { MemorySetting, projectAccess, ProjectGeneralSettings, type ProjectSettingsProps } from "./settings/ProjectSettings";
 import { ProjectsSettings } from "./settings/ProjectsSettings";
 import { TeamsSettings } from "./settings/ShareSettings";
 import { SkillsSettings } from "./settings/SkillsSettings";
@@ -153,24 +153,30 @@ export function SettingsModal({ open, onOpenChange, section, onSectionChange, st
 /** Keep Settings mounted when following a project link, including its scroll position and unfinished forms. */
 export function ProjectSettingsPage({ project, cloud, onClose, ...props }: ProjectSettingsProps & { cloud: AppState["cloud"]; onClose: () => void }) {
   const [shown, setShown] = useState<ProjectSection>("general");
-  const sections: Section<ProjectSection>[] = [{
-    id: "general",
-    label: "General",
-    headingClass: "divider project-settings-title",
-    heading: <Tip label={project.name} cut><span className="label">{project.name}</span></Tip>,
-    content: <ProjectGeneralSettings project={project} {...props} />,
-  }];
-  if (project.repo && cloud.available && cloud.currentTeam && cloud.me) {
-    const scope = { projectId: project.id, teamId: cloud.currentTeam, userId: cloud.me.id };
-    sections.push({
+  const access = projectAccess(project, cloud);
+  // The memory API takes the local project ID even when its team entry has a different ID.
+  const scope = project.repo && project.gitScope && (access === "owner" || access === "member")
+    ? { ...project.gitScope, projectId: project.id }
+    : null;
+  const sections: Section<ProjectSection>[] = [
+    {
+      id: "general",
+      label: "General",
+      headingClass: "divider project-settings-title",
+      heading: <Tip label={project.name} cut><span className="label">{project.name}</span></Tip>,
+      content: <ProjectGeneralSettings project={project} {...props} />,
+    },
+    {
       id: "memories", label: "Memories",
-      content: <><MemoryControls scope={scope} /><MemorySetting key={`${scope.teamId}/${scope.userId}`} scope={scope} /></>,
-    });
-  }
-  if (!project.remote || project.gitScope) {
-    sections.push({ id: "git", label: "AI GitHub instructions", headingClass: "divider git-settings-label", content: <GitSettings project={project} /> });
-  }
-  const active = sections.some((s) => s.id === shown) ? shown : "general";
+      content: (
+        <Fragment key={scope ? `${scope.teamId}/${scope.userId}/${project.id}` : "unavailable"}>
+          <MemoryControls scope={scope} />
+          <MemorySetting scope={scope} />
+        </Fragment>
+      ),
+    },
+    { id: "git", label: "AI GitHub instructions", headingClass: "divider git-settings-label", content: <GitSettings project={project} access={access} /> },
+  ];
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
@@ -186,7 +192,7 @@ export function ProjectSettingsPage({ project, cloud, onClose, ...props }: Proje
           }}
         >
           <VisuallyHidden.Root asChild><Dialog.Title>Project settings for {project.name}</Dialog.Title></VisuallyHidden.Root>
-          <SettingsPage sections={sections} shown={active} part={null} onShownChange={setShown} unsaved={false} />
+          <SettingsPage sections={sections} shown={shown} part={null} onShownChange={setShown} unsaved={false} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

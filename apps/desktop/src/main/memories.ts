@@ -58,26 +58,26 @@ function fields(name: string, content: string) {
   return { name: name.trim(), content: content.trim() };
 }
 
-type Revision = Pick<ProjectMemory, "id" | "version">;
 type Text = Pick<ProjectMemory, "name" | "content">;
-type Change = { text: Text; previous?: Revision; source: string };
+export type MemoryChange = { add: Text[] } | { previous: ProjectMemory; content: string };
 
-/** Match revisions to the same author, project and source task, including when another device wrote first. */
-async function save(project: MemoryProject, { text, previous, source }: Change): Promise<void> {
+/** Insert new topics together. Each revision must still match its original author, task and version. */
+async function save(project: MemoryProject, source: string, change: MemoryChange): Promise<void> {
   check(project);
   const { session, team, id } = project;
   const table = session.client.from("memories");
   const author = session.me.id;
-  const value = fields(text.name, text.content);
-  const write = previous
-    ? table.update(value).eq("org_id", team).eq("project_id", id).eq("created_by", author)
-        .eq("id", previous.id).eq("version", previous.version)
-        .eq("origin", "automatic").eq("source_task_id", source)
-    : table.insert({ ...value, origin: "automatic", org_id: team, project_id: id, created_by: author, source_task_id: source });
-  const result = await write.select("id").maybeSingle();
+  const write = "add" in change
+    ? table.insert(change.add.map(({ name, content }) => ({
+        ...fields(name, content), origin: "automatic" as const, org_id: team, project_id: id, created_by: author, source_task_id: source,
+      })))
+    : table.update(fields(change.previous.name, change.content)).eq("org_id", team).eq("project_id", id).eq("created_by", author)
+        .eq("id", change.previous.id).eq("version", change.previous.version)
+        .eq("origin", "automatic").eq("source_task_id", source);
+  const result = await write.select("id");
   check(project);
   memoryChanged(project);
-  if (!ok(result)) throw new Error(CONFLICT);
+  if (ok(result).length !== ("add" in change ? change.add.length : 1)) throw new Error(CONFLICT);
 }
 
 /** The server requires a write grant for this account and project. Create it only when extraction is enabled here. */
@@ -95,13 +95,13 @@ async function optIn(project: MemoryProject): Promise<void> {
 
 /** Use the shared project id so attaching or detaching a folder keeps this account's overrides. */
 const keyOf = ({ session, team, id }: MemoryProject) => [session.me.id, team, id].join("/");
-const defaults = ({ memories }: SavedSettings) => ({ enabled: true, model: null, ...memories?.defaults });
+const defaults = (settings?: MemorySettings) => ({ enabled: true, model: null, ...settings });
 const overrides = ({ memories }: SavedSettings, project: MemoryProject) => memories?.projects?.[keyOf(project)] ?? {};
 
 async function preferences(project: MemoryProject) {
   const settings = await saved();
   check(project);
-  return { ...defaults(settings), ...overrides(settings, project) };
+  return { ...defaults(settings.memories?.defaults), ...overrides(settings, project) };
 }
 
 async function setMemorySettings(scope: MemoryScope | null, value: MemorySettings): Promise<MemorySettings> {
@@ -110,7 +110,7 @@ async function setMemorySettings(scope: MemoryScope | null, value: MemorySetting
   if (enabled !== undefined && typeof enabled !== "boolean") throw new Error("Invalid memory setting.");
   if (model != null) {
     const current = await saved();
-    const previous = project ? overrides(current, project) : defaults(current);
+    const previous = project ? overrides(current, project) : defaults(current.memories?.defaults);
     if (previous.model !== model) {
       const { aiSettings } = await import("./ai.js");
       if (!(await aiSettings()).models.some((m) => m.id === model)) throw new Error("Unknown memory model.");
@@ -125,14 +125,14 @@ async function setMemorySettings(scope: MemoryScope | null, value: MemorySetting
     else projects[keyOf(project)] = next;
     return { memories: { ...memories, projects } };
   });
-  return project ? next : defaults({ memories: { defaults: next } });
+  return project ? next : defaults(next);
 }
 
 export const memoryHandlers = {
   getMemorySettings: async (scope) => {
     const project = scope && await resolve(scope);
     const settings = await saved();
-    if (!project) return defaults(settings);
+    if (!project) return defaults(settings.memories?.defaults);
     check(project);
     return overrides(settings, project);
   },
@@ -165,12 +165,15 @@ export async function automaticMemories(threadId: string) {
     rows,
     model,
     stillEnabled,
-    save: async (name: string, content: string, previous?: ProjectMemory) => {
+    save: async (change: MemoryChange) => {
       const current = await forThread(threadId, "automatic");
       check(project);
-      if (current.id !== project.id || !await stillEnabled()) return;
-      if (previous && (!previous.mine || previous.origin !== "automatic" || previous.sourceTaskId !== threadId)) return;
-      await save(project, { source: threadId, text: { name, content }, ...(previous && { previous }) });
+      if (current.id !== project.id || !(await stillEnabled())) return;
+      if ("previous" in change) {
+        const { previous } = change;
+        if (!previous.mine || previous.origin !== "automatic" || previous.sourceTaskId !== threadId) return;
+      }
+      await save(project, threadId, change);
     },
   };
 }

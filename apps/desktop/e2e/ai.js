@@ -168,7 +168,8 @@ const litIn = (page, selector) =>
   check(sectionDark.section === sectionDark.setting, "settings: a section's name is as dark as its settings' names (--text)", sectionDark);
   const section = (name) => page.locator(".settings-nav").getByRole("button", { name, exact: true }).click();
   await section("Toggles");
-  check(await page.isVisible("text=No provider yet"), "settings: no models without a provider");
+  const defaultModel = page.getByRole("combobox", { name: "Default model", exact: true });
+  check((await defaultModel.isVisible()) && (await defaultModel.isDisabled()), "Default model stays visible and disabled without a provider");
   await shot(app, "2-settings-empty.png");
   await section("Providers");
 
@@ -187,7 +188,7 @@ const litIn = (page, selector) =>
   check(saved?.hint === "ABCD" && Buffer.from(saved.encrypted, "base64").toString() === anthropicKey, "save key: stored via the fake encryptor");
   check(!keysFile.includes(anthropicKey), "save key: plain key not in the file");
   await section("Toggles");
-  check(((await page.textContent('button[aria-label="Default model"]')) ?? "").includes("Claude Opus 5.5"), "default model: Claude Opus 5.5");
+  check((await defaultModel.isEnabled()) && (await defaultModel.innerText()).includes("Claude Opus 5.5"), "connecting a provider enables Default model with Claude Opus 5.5");
   await section("Providers");
   const pageKnows = await page.evaluate(async () => JSON.stringify(await window.api.getAiSettings()));
   check(!pageKnows.includes(anthropicKey) && pageKnows.includes("API key ••••ABCD"), "page only learns the hint");
@@ -197,7 +198,7 @@ const litIn = (page, selector) =>
   await page.waitForSelector(".connect-list");
   check(!("anthropic" in readJson("api-keys.json")), "disconnect: the key removed from the file");
   await section("Toggles");
-  check(await page.isVisible("text=No provider yet"), "disconnect: models gone");
+  check((await defaultModel.isVisible()) && (await defaultModel.isDisabled()), "disconnecting the last provider disables Default model in place");
   await section("Providers");
 
   await typeKey("Anthropic", anthropicKey);

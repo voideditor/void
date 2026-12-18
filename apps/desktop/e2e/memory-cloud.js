@@ -38,7 +38,6 @@ function mock(name, exports) {
 }
 mock("ipc", {});
 mock("analytics", { installId: () => thread.deviceId });
-mock("analytics", { installId: () => thread.deviceId });
 mock("data", { store: { dir, thread: async () => ({ ...thread }), threads: async () => [thread], layout: async () => ({ branches: {} }), projects: async () => [{ id: "checkout", path: "/shop" }] } });
 mock("cloud", { cloudSession: () => session });
 mock("children", { exec: async () => ({ stdout: "https://" + projects[0].repo }) });
@@ -197,22 +196,23 @@ test("project memory cache, Realtime changes and scoped writes", async (t) => {
   await sendShared(session, { replying: () => [] });
   await until(() => text().includes("Shared result") && text().includes("Local cache"));
   assert.deepEqual(calls, ["project-memory"]);
+  assert.equal(fake.requests.filter((r) => r === "POST memories").length, 1);
   const generated = (await read()).find((m) => m.sourceTaskId === "chat" && m.name === "Setup");
   assert.equal(generated.origin, "automatic");
-  await auto.save("Setup", "Improved", generated);
+  await auto.save({ content: "Improved", previous: generated });
   const revised = (await read()).find((m) => m.id === generated.id);
   assert.equal(revised.author, "Lee");
   assert.equal(revised.version, 2);
   assert.equal(revised.content, "Improved");
-  await assert.rejects(auto.save("Setup", "Stale", generated), /latest/);
-  await assert.rejects(auto.save("Two\nlines", "Invalid"), /single line/);
-  await auto.save("Setup", "Wrong author", (await read()).find((m) => m.id === "first"));
+  await assert.rejects(auto.save({ content: "Stale", previous: generated }), /latest/);
+  await assert.rejects(auto.save({ add: [{ name: "Two\nlines", content: "Invalid" }] }), /single line/);
+  await auto.save({ content: "Wrong author", previous: (await read()).find((m) => m.id === "first") });
   assert.equal((await read()).find((m) => m.id === "first").content, "During disconnect");
   assert.equal((await read()).length, 3);
   assert.equal((await read()).find((m) => m.name === "Cache").version, 1);
   await api.setMemorySettings(scope, { enabled: false });
   assert.equal(await auto.stillEnabled(), false);
-  await auto.save("Disabled", "In flight");
+  await auto.save({ add: [{ name: "Disabled", content: "In flight" }] });
   assert.equal((await read()).length, 3);
   assert.equal(await automaticMemories("chat"), null);
   thread.visibility = "private";

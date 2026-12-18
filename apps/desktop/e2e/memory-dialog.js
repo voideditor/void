@@ -11,11 +11,20 @@ function bridge() {
   const defaults = { model: "primary", autoApprove: false, efforts: {}, fast: {} };
   const providers = [{ id: "mock", name: "Test provider", how: "Local" }];
   const models = [{ id: "primary", label: "Primary" }, { id: "small", label: "Small" }].map((m) => ({ ...m, provider: "mock", efforts: [] }));
+  let ai = { ...defaults, side: defaults, before: defaults, providers, models, mode: "spec" };
   const cloud = { available: true, currentTeam: team.id, me, teams: [team] };
   const projects = [{ id: "project", name: "Orbit", repo: "github.com/studio/orbit", remote: true, path: null, git: false, gitScope: { projectId: "project", teamId: team.id, userId: me.id }, gitPermissions: { commits: true, push: "ask", prs: false, create: "ask", merge: "ask" }, defaultBranch: null, branch: null, archived: [], worktrees: [] }];
   const state = { projects, cloud, threads: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
   const events = {};
-  window.memories = { cloud, opened: [], global: { enabled: true, model: null }, project: {}, emit: (name) => events[name]?.forEach((send) => send()) };
+  let envVars = ["SHOP_REGION"];
+  window.memories = {
+    opened: [], invalidRequests: [], global: { enabled: true, model: null }, project: {},
+    configure: ({ account, project }) => {
+      state.cloud = { ...cloud, ...account };
+      state.projects = [{ ...projects[0], ...project }];
+      events["state:changed"]?.forEach((send) => send());
+    },
+  };
   window.bridge = {
     platform: "darwin", home: "/tmp", pathOf: (file) => "/tmp/" + file.name,
     on: (event, listener) => {
@@ -23,10 +32,16 @@ function bridge() {
       return () => events[event].delete(listener);
     },
     invoke: async (method, [scope, ...args]) => {
-      if (/Memor(y|ies)/.test(method) && scope !== null && (scope.teamId !== cloud.currentTeam || scope.userId !== me.id || scope.projectId !== projects[0].id)) throw Error("Wrong memory scope");
+      if (/Memor(y|ies)/.test(method) && scope !== null && (!state.projects[0].repo || !state.projects[0].gitScope || scope.teamId !== state.cloud.currentTeam || scope.userId !== state.cloud.me?.id || scope.projectId !== projects[0].id)) {
+        window.memories.invalidRequests.push(method);
+        throw Error("Wrong memory scope");
+      }
       switch (method) {
         case "getState": return structuredClone(state);
-        case "getAiSettings": return { ...defaults, side: defaults, before: defaults, providers, models, mode: "spec" };
+        case "getAiSettings": return ai;
+        case "disconnectProvider":
+          ai = { ...ai, model: null, providers: [], models: [] };
+          return ai;
         case "getMemorySettings": return structuredClone(scope ? window.memories.project : window.memories.global);
         case "setMemorySettings":
           window.memories[scope ? "project" : "global"] = structuredClone(args[0]);
@@ -42,7 +57,10 @@ function bridge() {
         case "appVersion": return "0.2.32";
         case "ownSystemPrompt": return "The main agent’s instructions.";
         case "getAgentThreads": case "skills": case "providerChoices": case "teamMembers": case "suggestProjects": return [];
-        case "envVarNames": return [];
+        case "envVarNames": return envVars;
+        case "removeEnvVar":
+          envVars = envVars.filter((name) => name !== args[0]);
+          return envVars;
         case "setUpProject":
           window.memories.setup = [scope, ...args];
           return { state: structuredClone(state), projectId: null };
@@ -72,8 +90,22 @@ async function check(page) {
     assert.equal(await picker.locator(".pill-label").innerText(), value);
   };
   const settings = page.locator(".page.settings");
-  await page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
-  await settings.locator(".settings-nav-item", { hasText: /^Toggles$/ }).click();
+  const showSettings = () => page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
+  const toggles = () => settings.locator(".settings-nav-item", { hasText: /^Toggles$/ }).click();
+  const screenshots = async (name, checkClose = false) => {
+    for (const colorScheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme });
+      if (checkClose) await close.hover();
+      await page.mouse.move(20, 700);
+      if (checkClose) {
+        assert.equal(await close.evaluate((el) => el.matches(":hover")), false);
+        assert.ok(await close.evaluate((el) => el.checkVisibility({ opacityProperty: true })), "Close stays visible off hover");
+      }
+      await page.screenshot({ path: path.join(TMP, `${name}-${colorScheme}.png`), scale: "css", animations: "disabled" });
+    }
+  };
+  await showSettings();
+  await toggles();
   const save = settings.getByRole("combobox", { name: "Automatic memories", exact: true });
   const memoryModel = settings.getByRole("combobox", { name: "Memory model", exact: true });
   assert.equal(await save.innerText(), "Save");
@@ -83,12 +115,9 @@ async function check(page) {
   await pick(save, "Save");
   await pick(memoryModel, "Small");
   await page.waitForFunction(() => window.memories.global.model === "small" && window.memories.global.enabled);
-  assert.equal(await settings.getByRole("combobox", { name: "Default model", exact: true }).innerText(), "Primary");
-  await page.mouse.move(20, 90);
-  for (const colorScheme of ["light", "dark"]) {
-    await page.emulateMedia({ colorScheme });
-    await page.screenshot({ path: path.join(TMP, `global-memory-settings-${colorScheme}.png`), scale: "css", animations: "disabled" });
-  }
+  const defaultModel = settings.getByRole("combobox", { name: "Default model", exact: true });
+  assert.equal(await defaultModel.innerText(), "Primary");
+  await screenshots("global-memory-settings");
   await page.keyboard.press("Escape");
   await settings.waitFor({ state: "detached" });
   console.log("ok global memory controls can disable automatic saving or choose a separate model");
@@ -115,6 +144,11 @@ async function check(page) {
     await page.mouse.move(20, 90);
   }
   await heading.waitFor();
+  const variables = projectSettings.locator(".setting", { hasText: "Env variables" });
+  await variables.getByRole("button", { name: "Remove SHOP_REGION" }).click();
+  await variables.getByText("None", { exact: true }).waitFor();
+  assert.equal(await variables.getAttribute("aria-disabled"), "true");
+  console.log("ok removing the last environment variable leaves the disabled row in place");
   const mergeInto = projectSettings.locator(".setting", { hasText: "Merge into" });
   assert.equal(await mergeInto.locator("button").count(), 0);
   assert.equal(await mergeInto.locator(".saved-merge-target").innerText(), "Repository default");
@@ -154,32 +188,72 @@ async function check(page) {
   await pick(model, "Use global (Small)");
   await page.waitForFunction(() => Object.keys(window.memories.project).length === 0);
   console.log("ok both project menus open the same settings and each override can return to the global default");
-  for (const colorScheme of ["light", "dark"]) {
-    await page.emulateMedia({ colorScheme });
-    await close.hover();
-    await page.mouse.move(20, 90);
-    assert.equal(await close.evaluate((el) => el.matches(":hover")), false);
-    assert.ok(await close.evaluate((el) => el.checkVisibility({ opacityProperty: true })), "Close stays visible off hover");
-    await page.screenshot({ path: path.join(TMP, `project-memory-settings-${colorScheme}.png`), scale: "css", animations: "disabled" });
-  }
+  await screenshots("project-memory-settings", true);
   console.log("ok the project settings X stays visible off hover in both themes");
   await page.keyboard.press("Escape");
   await projectSettings.waitFor({ state: "detached" });
   await page.locator(".board-more").click();
   await open();
-  await page.evaluate(() => {
-    window.memories.cloud.currentTeam = null;
-    window.memories.emit("state:changed");
-  });
-  await view.waitFor({ state: "detached" });
-  assert.equal(await heading.count(), 0);
-  assert.equal(await automatic.count(), 0);
+  const configure = (changes) => page.evaluate((next) => window.memories.configure(next), changes);
+  async function checkUnavailableMemories() {
+    await view.and(projectSettings.locator("button:disabled")).waitFor();
+    assert.ok(await heading.isVisible());
+    assert.ok(await projectSettings.getByRole("button", { name: "Memories", exact: true }).isVisible());
+    for (const control of [automatic, model, view]) {
+      assert.ok(await control.isVisible());
+      assert.ok(await control.isDisabled());
+    }
+    assert.equal(await automatic.innerText(), "Unavailable");
+    assert.equal(await model.innerText(), "Unavailable");
+  }
+  await model.click();
+  await configure({ account: { currentTeam: null } });
+  await checkUnavailableMemories();
+  assert.equal(await page.getByRole("listbox").count(), 0);
+  await configure({});
+  await automatic.and(projectSettings.locator("button:enabled")).waitFor();
+  assert.ok(await automatic.isEnabled() && await model.isEnabled() && await view.isEnabled());
+  console.log("ok losing the selected team disables the memory section and reselecting it restores the controls");
+  await configure({ project: { gitScope: null } });
+  await checkUnavailableMemories();
+  const instructions = projectSettings.locator('[data-section="git"]');
+  await instructions.locator('.setting[aria-disabled="true"]', { hasText: "Commits" }).waitFor();
+  assert.equal(await instructions.locator('.setting[aria-disabled="true"]').count(), 6);
+  assert.equal(await instructions.locator("button:enabled").count(), 0);
+  assert.ok(await instructions.getByRole("heading", { name: "AI GitHub instructions" }).isVisible());
+  console.log("ok the remote project's GitHub settings stay present without shared permissions");
+  await configure({ account: { available: false, me: null, currentTeam: null, teams: [] }, project: { gitScope: null } });
+  await checkUnavailableMemories();
+  await screenshots("project-settings-unavailable");
+  await configure({ project: { remote: false, gitScope: null } });
+  await instructions.getByRole("combobox", { name: "Commits" }).and(instructions.locator("button:enabled")).waitFor();
+  await checkUnavailableMemories();
+  await configure({ project: { remote: false, gitScope: { projectId: "team-entry", teamId: "team", userId: "me" } } });
+  await automatic.and(projectSettings.locator("button:enabled")).waitFor();
+  await view.click();
+  await page.waitForFunction(() => window.memories.opened.length === 2);
+  assert.equal(await page.evaluate(() => window.memories.opened.at(-1).projectId), "project");
+  console.log("ok a local repository gains memory access when listed on the team, keeping its local project ID");
+  await configure({ project: { repo: null, remote: false, gitScope: null } });
+  await checkUnavailableMemories();
+  assert.deepEqual(await page.evaluate(() => window.memories.invalidRequests), []);
+  console.log("ok memories remain visible but disabled when signed out or when the project has no repository");
   await projectSettings.locator(".page-back").click();
   await projectSettings.waitFor({ state: "detached" });
   assert.equal(await page.locator(".kanban .board-title").innerText(), "Orbit");
   console.log("ok project settings closes with X, Escape or Back and returns to Orbit");
+  await showSettings();
+  await settings.locator(".settings-nav-item", { hasText: /^Providers$/ }).click();
+  await settings.getByRole("button", { name: "Remove Test provider" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+  await toggles();
+  await defaultModel.and(settings.locator("button:disabled")).waitFor();
+  assert.equal(await defaultModel.innerText(), "No provider yet");
+  assert.ok(await save.isVisible() && await memoryModel.isVisible());
+  assert.equal(await memoryModel.innerText(), "Unavailable (small)");
+  await screenshots("global-settings-unavailable");
   assert.deepEqual(errors, []);
-  console.log("ok no memory controls without a team");
+  console.log("ok disconnecting the final provider keeps the default model and memory settings visible");
 }
 
 if (process.versions.electron) {

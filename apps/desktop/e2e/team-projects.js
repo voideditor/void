@@ -186,7 +186,8 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
       };
     }));
     const expected = [
-      ["Name", teamScope], ["Folder", localScope], ["View memories", teamScope],
+      ["Name", teamScope], ["Folder", localScope], ["Env variables", localScope],
+      ["Automatic memories", localScope], ["Memory model", localScope], ["View memories", teamScope],
       ["Commits", teamScope], ["Push", teamScope], ["Pull requests", teamScope], ["Create PR", teamScope],
       ["Merge PR", teamScope], ["Merge into", localScope],
     ];

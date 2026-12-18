@@ -22,14 +22,13 @@ const MODES: { value: WorktreeMode; label: string }[] = [
 function WorktreeModeRow() {
   const { value, change } = useSetting("Worktree mode", api.getWorktreeMode, api.setWorktreeMode);
   const picked = MODES.find((mode) => mode.value === value);
-  if (!picked) return null;
   const pick = (next: string) => {
     const mode = MODES.find((m) => m.value === next);
     if (mode) change(mode.value);
   };
   return (
-    <Setting label="Worktree mode">
-      <Picker label="Worktree mode" value={picked.value} options={MODES} onChange={pick} align="end" />
+    <Setting label="Worktree mode" disabled={!picked}>
+      <Picker label="Worktree mode" value={picked?.value ?? ""} disabled={!picked} options={MODES} onChange={pick} align="end" />
     </Setting>
   );
 }
@@ -41,11 +40,10 @@ function FolderRow({ label, get, set }: { label: string; get: () => Promise<Fold
   const change = useMutation({ mutationFn: (path: string | null | undefined) => set(path), onSuccess: (next) => client.setQueryData([label], next) });
   useErrorPopup(read.error ?? change.error, "Couldn’t change the folder");
   const folder = read.data;
-  if (!folder) return null;
   return (
-    <Setting label={label} className="project-folder-row">
-      <FolderPicker path={folder.path} choose={(path) => change.mutate(path)} disabled={change.isPending} />
-      {folder.custom && <button type="button" className="button" disabled={change.isPending && change.variables !== undefined} onClick={() => change.mutate(null)}>Reset</button>}
+    <Setting label={label} className="project-folder-row" disabled={!folder}>
+      <FolderPicker path={folder?.path} choose={(path) => change.mutate(path)} disabled={!folder || change.isPending} />
+      {folder?.custom && <button type="button" className="button" disabled={change.isPending && change.variables !== undefined} onClick={() => change.mutate(null)}>Reset</button>}
     </Setting>
   );
 }

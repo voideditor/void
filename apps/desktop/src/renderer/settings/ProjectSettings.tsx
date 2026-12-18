@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Folder, FolderPlus, Info, KeyRound, Pencil, UserRound, UsersRound, X } from "lucide-react";
 import { useState, type DragEvent, type ReactNode } from "react";
-import type { MemoryScope, Project } from "../../shared/types";
+import type { CloudState, MemoryScope, Project } from "../../shared/types";
 import { api, pathOf } from "../api";
 import { NameInput } from "../NameInput";
 import { Tip } from "../Tip";
@@ -11,6 +11,13 @@ import { folderName } from "../target";
 import "./Settings.css";
 
 type Scope = "shared" | "local";
+
+/** Only projects on the team's list have a shared scope. It may be stale during an account or team switch. */
+export function projectAccess({ gitScope, remote }: Project, cloud: CloudState) {
+  if (!gitScope) return remote ? "unavailable" : "local";
+  if (!cloud.available || cloud.currentTeam !== gitScope.teamId || cloud.me?.id !== gitScope.userId) return "unavailable";
+  return cloud.teams.find((team) => team.id === gitScope.teamId)?.role ?? "unavailable";
+}
 
 function SettingScope({ scope }: { scope: Scope }) {
   const Icon = scope === "shared" ? UsersRound : UserRound;
@@ -95,7 +102,7 @@ export function NameSetting({ name, label, scope, onRename, children }: { name: 
 }
 
 /** A click uses the system picker. A drop supplies the path directly to the same folder checks. */
-export function FolderPicker({ path, choose, disabled = false }: { path?: string; choose: (path?: string) => void; disabled?: boolean }) {
+export function FolderPicker({ path, choose, disabled = false }: { path?: string | undefined; choose: (path?: string) => void; disabled?: boolean }) {
   const [dragging, setDragging] = useState(false);
   const over = (event: DragEvent) => {
     if (!event.dataTransfer.types.includes("Files")) return;
@@ -140,7 +147,8 @@ export function ProjectGeneralSettings({ project, onRename, onSetFolder }: Proje
   const client = useQueryClient();
   // A folder moved or deleted on disk still has its saved path, but no longer has a checkout or folder label.
   const folder = project.branch === null ? null : project.path;
-  const envVars = useQuery({ queryKey: ["env-vars", project.id], queryFn: () => api.envVarNames(project.id) }).data ?? [];
+  const { data: envVars, isError } = useQuery({ queryKey: ["env-vars", project.id], queryFn: () => api.envVarNames(project.id) });
+  const empty = envVars ? "None" : "";
   const setFolder = (path?: string | null) =>
     void onSetFolder(path).then(
       (why) => why && showError("Couldn’t use that folder", why),
@@ -160,9 +168,9 @@ export function ProjectGeneralSettings({ project, onRename, onSetFolder }: Proje
           <FolderPicker choose={setFolder} />
         )}
       </Setting>
-      {envVars.length > 0 && (
-        <div className="setting list-setting" data-setting="Env variables">
-          <span className="setting-label">Env variables</span>
+      <div className={clsx("setting", !!envVars?.length && "list-setting")} data-setting="Env variables" aria-disabled={!envVars?.length}>
+        <span className="setting-label">Env variables</span>
+        {envVars?.length ? (
           <ul className="setting-list">
             {envVars.map((name) => (
               <li key={name}>
@@ -172,20 +180,22 @@ export function ProjectGeneralSettings({ project, onRename, onSetFolder }: Proje
               </li>
             ))}
           </ul>
-          <SettingScope scope="local" />
-        </div>
-      )}
+        ) : (
+          <span className="setting-value">{isError ? "Unavailable" : empty}</span>
+        )}
+        <SettingScope scope="local" />
+      </div>
     </>
   );
 }
 
 /** A team's project, even before it's set up here. Only this account's completed shared tasks can contribute. */
-export function MemorySetting({ scope }: { scope: MemoryScope }) {
-  const view = useMutation({ mutationFn: () => api.viewMemories(scope) });
+export function MemorySetting({ scope }: { scope: MemoryScope | null }) {
+  const view = useMutation({ mutationFn: (target: MemoryScope) => api.viewMemories(target) });
   useErrorPopup(view.error, "Couldn’t open the memories folder");
   return (
     <div className="setting setting-choice">
-      <button type="button" className="button" disabled={view.isPending} onClick={() => view.mutate()}>View memories</button>
+      <button type="button" className="button" disabled={!scope || view.isPending} onClick={() => scope && view.mutate(scope)}>View memories</button>
       <SettingScope scope="shared" />
     </div>
   );

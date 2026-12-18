@@ -1052,6 +1052,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   its dialog as the ×'s (an agent's; the Main agent's, Close Main agent?); on a page with no tab, it
   goes back, as ⌘← does.
 - **Project settings** (`ProjectSettingsPage`) uses the same full-window layout and section navigation as Settings.
+  Every project shows General, Memories and AI GitHub instructions in that order. Keep unavailable
+  settings in place and disable their controls.
   The project name heads General. Back, × and Escape return to the same section and scroll position in Settings
   when opened there. From the board or sidebar project menu, they return to that project's current view or board.
   A column of 14px icons in `--faint` sits at the far right, after each setting’s controls.
@@ -1062,18 +1064,21 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Folder uses the full width beside the label in a 60px panel with the name above the path. When empty, click
   the dashed panel to pick a folder or drag one onto it. The border turns to the accent color during a drag.
   Removing the folder keeps the project's AI GitHub instructions, team association and saved merge target.
-  Env variables appear when the project has any. Merge into shows the saved branch or Repository default
+  The **Env variables** row lists variable names. With no variables, the row is disabled and shows **None**.
+  Merge into shows the saved branch or Repository default
   until a Git repository is attached. Then its menu sets the target for new pull requests and the comparison
   branch for task changes and reviews. The menu lists
   the repository default first, then branches available locally or on origin, excluding branches in other worktrees.
   Picking the default clears the override. If the selected branch disappears, Void uses the repository default until
   that branch is available again.
-  On team projects, **Memories** follows General. **Automatic memories** and **Memory model** each start
+  All three **Memories** controls stay visible and disabled until the user is signed in and the project's
+  GitHub repository is on the selected team's list. On team projects, **Automatic memories** and **Memory model** each start
   on **Use global** with the current default in parentheses. Each can be overridden independently for this
   account, team and project on this device. Both show **Only you**. When saving is off, Memory model stays
   visible and disabled. **View memories** opens the team’s synced folder even when saving is off.
   On team projects, owners edit the shared **AI GitHub instructions** and members can read them.
-  Other projects keep their GitHub instructions locally. **Merge into** is always local and can be
+  A remote project without access to its team’s GitHub settings shows all six rows disabled.
+  Local projects outside a team keep their GitHub instructions locally. **Merge into** is always local and can be
   changed by any member with a repository attached and commits enabled.
   Commits and Pull requests start on for every project, including projects without GitHub connected.
   Don’t commit disables all subsequent rows and keeps their values visible.
@@ -1401,8 +1406,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   sign in). Why one couldn't be connected is said once, in its popup ("Couldn’t connect Codex"); signed out, a reply's
   popup says to sign in again there, "Settings › Providers" a link to the agent's Sign in (Lit). Claude Code and Codex
   come with the app (its chip's of each, in its resources), nothing to install: the Agent SDK's Claude Code and OpenAI's
-  Codex CLI (npm's `@openai/codex`), each always the one run (`bundledClaude`, `bundledCodex`), whatever else is installed. Every choice in Toggles is a dropdown. It has, after Permissions (Ask or
-  Full access, the latest a new task starts with, as the task box's picker is: A chat's settings), New Task Mode.
+  Codex CLI (npm's `@openai/codex`), each always the one run (`bundledClaude`, `bundledCodex`), whatever else is installed. Every choice in Toggles is a dropdown.
+  **Default model** stays visible and disabled while no provider offers a model. Permissions shows the latest
+  choice of Ask or Full access, as in the task box (A chat’s settings). New Task Mode follows Permissions.
   The choices are Chat mode (default) and Spec mode (experimental). This global setting applies when a task is created.
   Existing tasks keep their modes. Side chats and new agents use Chat.
   **Automatic memories** offers Save (at first) or Don’t save. **Memory model** offers Session model

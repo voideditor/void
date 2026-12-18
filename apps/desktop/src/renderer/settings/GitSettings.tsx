@@ -4,13 +4,14 @@ import { GitBranch } from "lucide-react";
 import type { GitAsk, GitPermissions, Project } from "../../shared/types";
 import { api } from "../api";
 import { Picker } from "../Picker";
-import { updateState, useAppState } from "../queries";
+import { updateState } from "../queries";
 import { PillMenu, type MenuEntry } from "../RightClickMenu";
 import { showError } from "../ui/ErrorPopups";
-import { Setting } from "./ProjectSettings";
+import { Setting, type projectAccess } from "./ProjectSettings";
 import "./Settings.css";
 
 type Choices<T> = [{ label: string; value: T }, { label: string; value: T }];
+type Access = ReturnType<typeof projectAccess>;
 
 const COMMITS: Choices<boolean> = [{ label: "Make commits", value: true }, { label: "Don’t commit", value: false }];
 const PRS: Choices<boolean> = [{ label: "Use pull requests", value: true }, { label: "Push only", value: false }];
@@ -23,22 +24,23 @@ interface RowProps<T extends boolean | GitAsk> {
   choices: Choices<T>;
   sub?: boolean;
   disabled?: boolean;
-  access: "local" | "owner" | "member";
+  access: Access;
   onChange: (value: T) => void;
 }
 
 function Row<T extends boolean | GitAsk>({ label, value, choices, sub, disabled = false, access, onChange }: RowProps<T>) {
+  const unavailable = access === "unavailable";
   const options = choices.map((o) => ({ label: o.label, value: String(o.value) }));
   const pick = (next: string) => {
     const picked = choices.find((o) => String(o.value) === next);
     if (picked && picked.value !== value) onChange(picked.value);
   };
   return (
-    <Setting label={label} tip={access === "member" ? OWNER_ONLY : undefined} className={clsx(sub && "setting-sub")} scope={access === "local" ? "local" : "shared"} disabled={disabled}>
+    <Setting label={label} tip={access === "member" ? OWNER_ONLY : undefined} className={clsx(sub && "setting-sub")} scope={access === "local" ? "local" : "shared"} disabled={disabled || unavailable}>
       {access === "member" ? (
         <span className="git-readonly">{choices.find((o) => o.value === value)?.label}</span>
       ) : (
-        <Picker label={label} disabled={disabled} value={String(value)} options={options} onChange={pick} align="end" />
+        <Picker label={label} disabled={disabled || unavailable} value={unavailable ? "" : String(value)} placeholder="Unavailable" options={options} onChange={pick} align="end" />
       )}
     </Setting>
   );
@@ -77,13 +79,10 @@ function permissionChange(project: Project, change: Partial<GitPermissions>) {
   ).catch((err: unknown) => showError("Couldn’t change the GitHub instructions", err));
 }
 
-export function GitSettings({ project }: { project: Project }) {
-  const { gitPermissions: now, gitScope: scope } = project;
-  const team = useAppState()?.cloud.teams.find((t) => t.id === scope?.teamId);
-  const role = team?.role === "owner" ? "owner" : "member";
-  const access = scope ? role : "local";
+export function GitSettings({ project, access }: { project: Project; access: Access }) {
+  const { gitPermissions: now } = project;
   const prsDisabled = !now.commits || !now.prs;
-  const attached = !!project.path && project.git && project.branch !== null;
+  const attached = !project.remote && !!project.path && project.git && project.branch !== null;
   const set = (change: Partial<GitPermissions>) => permissionChange(project, change);
   return (
     <>

@@ -37,14 +37,14 @@ replace("ai", {
 replace("memories", {
   automaticMemories: async (id) => {
     const t = tasks.get(id);
-    return { rows: t.rows, stillEnabled: async () => true, save: async (name, content, prior) => t.saved.push({ name, content, prior }) };
+    return { rows: t.rows, stillEnabled: async () => true, save: async (change) => t.saved.push(change) };
   },
 });
 const { rememberCompletedTask } = require("../dist/main/memoryExtraction");
 const share = (t, status = "done") => rememberCompletedTask(t.root, status, "me");
 async function complete(t) {
   await share(t, "working");
-  t.root.doneAt = Date.now();
+  t.root.doneAt = Math.max(Date.now(), (t.root.doneAt ?? 0) + 1);
   await share(t);
 }
 
@@ -62,7 +62,7 @@ test("only a newly completed shared root is eligible, including manual Done once
   for (const status of ["working", "needs_you", "ready", "in_pr"]) await share(t, status);
   assert.equal(t.calls.length, 0);
   await Promise.all([share(t), share(t)]);
-  assert.deepEqual(t.saved, [{ ...memory, prior: undefined }]);
+  assert.deepEqual(t.saved, [{ add: [memory] }]);
   assert.equal(t.calls.length, 1);
   assert.equal(t.calls[0].model, "picked");
 });
@@ -76,13 +76,21 @@ test("Done before the first upload still runs once, even across repeated polls a
   assert.equal(t.saved.length, 1);
 });
 
+test("a different message without a new Done mark doesn't trigger another call", async () => {
+  const t = task();
+  await complete(t);
+  t.root.messages.push(answer());
+  await share(t);
+  assert.equal(t.calls.length, 1);
+});
+
 test("one call can yield several independent memories, capped at five", async () => {
   const t = task();
   const topics = Array.from({ length: 6 }, (_, i) => ({ name: "Topic " + i, content: "Fact " + i }));
   t.result = () => notes(...topics);
   await complete(t);
   assert.equal(t.calls.length, 1);
-  assert.deepEqual(t.saved, topics.slice(0, 5).map((row) => ({ ...row, prior: undefined })));
+  assert.deepEqual(t.saved, [{ add: topics.slice(0, 5) }]);
 });
 
 test("invalid, sensitive and repeated suggestions cannot poison the rest of a batch", async () => {
@@ -90,7 +98,7 @@ test("invalid, sensitive and repeated suggestions cannot poison the rest of a ba
   t.result = () => notes(memory, { name: "secret value", content: "local-only-value" }, null,
     { name: "PROJECT  rendering", content: "Other" }, second);
   await complete(t);
-  assert.deepEqual(t.saved, [memory, second].map((row) => ({ ...row, prior: undefined })));
+  assert.deepEqual(t.saved, [{ add: [memory, second] }]);
 });
 
 test("no provider call for ineligible, private, opted-out, or simulated tasks", async () => {
@@ -196,7 +204,7 @@ test("an update can only consolidate its original automatic memory for its autho
   const prior = { ...memory, content: "Old choice", mine: true, createdBy: "me", origin: "automatic", sourceTaskId: t.root.id };
   t.rows = [prior];
   await complete(t);
-  assert.deepEqual(t.saved, [{ ...memory, prior }]);
+  assert.deepEqual(t.saved, [{ content: memory.content, previous: prior }]);
   for (const difference of [
     { origin: "manual" }, { mine: false, createdBy: "other" }, { sourceTaskId: "another" }, { ...memory, name: "Another topic" },
   ]) {
@@ -223,7 +231,7 @@ test("a new completion can revise its own topic and add another, without copying
     { name: "Unrelated", content: "Other author's topic" }, other);
   await complete(t);
   assert.deepEqual(t.calls[0].prompt.prior, [other, old]);
-  assert.deepEqual(t.saved, [{ ...memory, prior: t.rows[1] }, { ...second, prior: undefined }]);
+  assert.deepEqual(t.saved, [{ add: [second] }, { content: memory.content, previous: t.rows[1] }]);
 });
 
 test("empty, malformed or sensitive outputs and revoked access cannot publish", async () => {

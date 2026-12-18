@@ -1,6 +1,7 @@
 import { hashKey, QueryClient, queryOptions, replaceEqualDeep, skipToken, useMutation, useQuery, type QueryKey } from "@tanstack/react-query";
 import { useEffect, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { changedSettings, withSettings, type SettingsChange } from "../shared/chatSettings";
 import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, ChatMode, ChatRole, Effort, PendingComment, RequestAnswer, Suggestion, Thread, WorktreeStatus } from "../shared/types";
 import { api, errorMessage, on } from "./api";
 import type * as CodeEditor from "./CodeEditor";
@@ -310,6 +311,23 @@ export const save = (request: () => Promise<AppState>, optimistic?: (state: AppS
 
 export const editThread = (id: string, request: () => Promise<AppState>, change: (thread: Thread) => Thread) =>
   save(request, (s) => ({ ...s, threads: s.threads.map((t) => (t.id === id ? change(t) : t)) }));
+
+/**
+ * A chat's own settings changed by its pickers: shown at once, as the main process makes them (shared/chatSettings.ts), then
+ * saved; the latest new chats start with read again after, as the change made them its kind's.
+ */
+export function changeSettings(id: string, change: SettingsChange): void {
+  const ai = queryClient.getQueryData(aiSettingsKey);
+  const shown = (t: Thread): Thread => {
+    try {
+      return ai ? withSettings(t, changedSettings(t, ai, change)) : t;
+    } catch {
+      return t;
+    }
+  };
+  const request = () => api.setChatSettings(id, change).finally(() => void queryClient.invalidateQueries({ queryKey: aiSettingsKey }));
+  editThread(id, request, shown);
+}
 
 const unseen = ({ seenAt: _, ...thread }: Thread): Thread => thread;
 

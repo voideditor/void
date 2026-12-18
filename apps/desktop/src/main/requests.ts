@@ -82,7 +82,7 @@ export function answerRequest(id: string, answer: RequestAnswer): void {
   waiting?.resolve(taken(waiting.request, answer));
 }
 
-/** The user turned asking off: every tool call waiting to be allowed is. */
-export function allowWaiting(): void {
-  for (const { request, resolve } of pending.values()) if (request.kind === "approval") resolve(true);
+/** The user turned asking off in a chat: every tool call waiting there to be allowed is (a review's too, shown in its task). */
+export function allowWaiting(threadId: string): void {
+  for (const { request, resolve } of pending.values()) if (request.kind === "approval" && request.threadId === threadId) resolve(true);
 }

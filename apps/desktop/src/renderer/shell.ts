@@ -505,8 +505,8 @@ function addAgent(s: ShellState, openThread: (threadId: string) => void) {
   const of = s.task?.worktreePath ?? s.taskRoot?.id;
   const manager = s.taskRoot ?? (s.task ? chatsIn(s.state.threads, s.task.worktreePath).find((t) => !t.role) : undefined);
   if (!of || !manager) return;
-  const spec = queryClient.getQueryData<AiSettings>(aiSettingsKey)?.startInSpec.agent ?? false;
-  const agent = agentBeingMade(s.state, manager, crypto.randomUUID(), { origin: queryClient.getQueryData(chatOriginQuery.queryKey), spec });
+  const ai = queryClient.getQueryData<AiSettings>(aiSettingsKey);
+  const agent = agentBeingMade(s.state, manager, crypto.randomUUID(), { origin: queryClient.getQueryData(chatOriginQuery.queryKey), spec: ai?.startInSpec.agent ?? false, ai });
   const done = startMaking(agent);
   // What it's made with (its task's changes, copied) doesn't open its column once its branch is made, the chat moved over
   // then; what it changes after does (useChangesFirst).

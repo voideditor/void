@@ -6,7 +6,7 @@ import { OpenAttachment } from "./attachmentFiles";
 import { useKept } from "./kept";
 import { KeptChats, type useKeptChats } from "./KeptChats";
 import { sideChatBeingMade, startMaking } from "./making";
-import { answer, chatOriginQuery, editThread, queryClient, stateKey, updateState } from "./queries";
+import { answer, changeSettings, chatOriginQuery, queryClient, stateKey, updateState } from "./queries";
 import type { Shell } from "./shell";
 import type { ShellActions, SideActions } from "./shellActions";
 import { chooseChat, isKept, openRunning, shownTabs, tabsOf, unchooseChat } from "./sideTabs";
@@ -91,7 +91,7 @@ export const focusSideChat = () => requestAnimationFrame(() => document.querySel
 export function newSideChat(s: Shell, key: string) {
   const beside = s.thread;
   if (!beside || beside.worktreePath === null || beside.making) return;
-  const chat = sideChatBeingMade(s.state, beside, crypto.randomUUID(), queryClient.getQueryData(chatOriginQuery.queryKey));
+  const chat = sideChatBeingMade(s.state, beside, crypto.randomUUID(), { origin: queryClient.getQueryData(chatOriginQuery.queryKey), ai: s.aiSettings });
   const done = startMaking(chat);
   s.updatePanes((p) => chooseChat(p, key, chat.id), beside.id);
   focusSideChat();
@@ -150,7 +150,7 @@ function SideChat({ chat, state, actions }: { chat: Thread; state: AppState; act
       onOpenFile={actions.openFile}
       onSend={(text, files, id) => updateState(() => api.sendMessage(chat.id, text, files, id))}
       onSendSpec={(text, files, id) => updateState(() => api.sendSpec(chat.id, text, files, id))}
-      onModelChange={(model) => editThread(chat.id, () => api.setThreadModel(chat.id, model), (t) => ({ ...t, model }))}
+      onSettingsChange={(change) => changeSettings(chat.id, change)}
       onOpenSettings={actions.openApiKeys}
 
       autoFocus={false}

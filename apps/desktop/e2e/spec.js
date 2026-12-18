@@ -450,7 +450,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await page.fill(".thread-composer textarea", "");
 
   // ---- what waits on the user that's about no item by its number shows after the last item (Asks)
-  await page.evaluate(() => window.api.setAutoApprove(false));
+  await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [CHAT, false]);
   await add(tools(status(7, "in_progress"), ["bash", { command: "echo approved > spec.txt" }], status(7, "done")));
   const approval = page.locator(".messages:not([hidden]) .spec-view > .asks");
   await approval.getByRole("button", { name: "Allow", exact: true }).waitFor({ timeout: 15000 });
@@ -464,7 +464,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await approval.getByRole("button", { name: "Allow", exact: true }).click();
   await until(async () => (await stateOf(7)) === "done", 15000);
   check(fs.existsSync(path.join(REPO, "spec.txt")) && (await stateOf(7)) === "done", "allowed, it runs, and the item's done");
-  await page.evaluate(() => window.api.setAutoApprove(true));
+  await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [CHAT, true]);
   await until(async () => !(await replying()), 15000);
 
   // ---- a question is an item like any other: the agent answers it under it (tell_user) and marks it done; nothing waits

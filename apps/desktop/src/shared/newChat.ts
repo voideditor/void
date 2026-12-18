@@ -35,8 +35,11 @@ export function userMessage(sent: { id: string; typed: string; files: FileUIPart
 const isModel = (id: unknown): id is string => typeof id === "string" && id.length > 0 && id.length < 300;
 
 /** What a new chat has only if it's given it: its model, its place in the backlog, its team (a project's), priority and recurring task. */
-export const givenOf = (input: CreateThreadInput, inProject: boolean, backlog: boolean): Pick<Thread, "model" | "mode" | "unassigned" | "visibility" | "priority" | "recurringId"> => ({
+export const givenOf = (input: CreateThreadInput, inProject: boolean, backlog: boolean): Pick<Thread, "model" | "effort" | "fast" | "autoApprove" | "mode" | "unassigned" | "visibility" | "priority" | "recurringId"> => ({
   ...(isModel(input.model) && { model: input.model }),
+  ...(input.effort && { effort: input.effort }),
+  ...(input.fast && { fast: true }),
+  ...(typeof input.autoApprove === "boolean" && { autoApprove: input.autoApprove }),
   mode: input.spec ? "spec" : "legacy",
   ...(backlog && { unassigned: true }),
   ...(inProject && input.visibility && { visibility: input.visibility }),

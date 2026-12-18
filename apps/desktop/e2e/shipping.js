@@ -211,9 +211,9 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   const refused = callOf(ROOT, "bash");
   check(/propose it first \(propose_push\)/.test(refused?.error ?? "") && onOrigin("notes") === "", "git push, not proposed: refused, saying to propose it first; nothing on origin", { refused, origin: onOrigin("notes") });
 
-  // The global tool setting must not override Push, even if Create or Merge can run without asking.
+  // The chat's own Full access must not override Push, even if Create or Merge can run without asking.
   const instructions = (change) => page.evaluate((change) => window.api.setGitPermissions("p-demo", change), change);
-  await page.evaluate(() => window.api.setAutoApprove(true));
+  await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [ROOT, true]);
   for (const step of ["create", "merge"]) {
     await instructions({ [step]: "allow" });
     await turn(ROOT, tool("bash", { command: "git push -u origin HEAD" }));
@@ -225,7 +225,7 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
     tool("start_preview", { title: "Preview", command: "gh pr merge 11 --squash" }),
   ].join("\n"));
   check(/propose_push/.test(callOf(ROOT, "run_in_terminal")?.error ?? "") && /propose_merge_pr/.test(callOf(ROOT, "start_preview")?.error ?? ""), "terminal and preview commands are held to the same instructions", chat(ROOT).messages.at(-1));
-  await page.evaluate(() => window.api.setAutoApprove(false));
+  await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [ROOT, false]);
 
   // ---- propose_push: its card over the input box, the turn waiting on it (Needs you); Not now, its no
   const card = page.locator(".asks-dock .asks");

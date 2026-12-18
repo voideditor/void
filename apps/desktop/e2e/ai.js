@@ -359,9 +359,9 @@ const litIn = (page, selector) =>
   // Picked, the menu stays open: closed by Escape (again, if a submenu took the first).
   await page.keyboard.press("Escape");
   await page.locator(".model-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
-  // Saved on the chat (its own call, setThreadModel: nothing else is written for it).
-  await until(() => threads()[0].model === "claude-haiku-5-5");
-  check(threads()[0].model === "claude-haiku-5-5" && readJson("chat-settings.json").model === "claude-sonnet-5-5", "chat model: saved on the chat, default unchanged");
+  // Saved on the chat (its own call, setChatSettings), and it's the latest a new task starts with (shared/chatSettings.ts).
+  await until(() => threads()[0].model === "claude-haiku-5-5" && readJson("chat-settings.json").model === "claude-haiku-5-5");
+  check(threads()[0].model === "claude-haiku-5-5" && readJson("chat-settings.json").model === "claude-haiku-5-5", "chat model: saved on the chat, and new tasks start with it");
 
   // Effort: under the models in their menu, a menu of the levels that model takes, its default recommended; said after its name in the picker; picked, it's sent with each reply.
   /** The mock model's reply to one of its commands: "/options", the provider options it was called with. */
@@ -408,11 +408,12 @@ const litIn = (page, selector) =>
   // Picked, the menu stays open: closed by Escape (again, if a submenu took the first).
   await page.keyboard.press("Escape");
   await page.locator(".model-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
-  await until(async () => (await page.textContent('button[aria-label="Model"]')) === "Claude Haiku 5.5 High" && JSON.stringify(readJson("chat-settings.json").efforts) === JSON.stringify({ "claude-haiku-5-5": "high" }));
+  const effortSaved = () => threads()[0].effort === "high" && JSON.stringify(readJson("chat-settings.json").efforts) === JSON.stringify({ "claude-haiku-5-5": "high" });
+  await until(async () => (await page.textContent('button[aria-label="Model"]')) === "Claude Haiku 5.5 High" && effortSaved());
   check(
-    (await page.textContent('button[aria-label="Model"]')) === "Claude Haiku 5.5 High" && JSON.stringify(readJson("chat-settings.json").efforts) === JSON.stringify({ "claude-haiku-5-5": "high" }),
-    "effort: picked, the picker says so, and it's saved for the model",
-    { pill: await page.textContent('button[aria-label="Model"]'), saved: readJson("chat-settings.json").efforts },
+    (await page.textContent('button[aria-label="Model"]')) === "Claude Haiku 5.5 High" && effortSaved(),
+    "effort: picked, the picker says so, and it's saved on the chat, and as the latest for its model",
+    { pill: await page.textContent('button[aria-label="Model"]'), chat: threads()[0].effort, saved: readJson("chat-settings.json").efforts },
   );
   const picked = await optionsSent();
   check(picked.includes('"effort":"high"'), "effort: and each reply is asked for at that effort", picked);
@@ -575,8 +576,8 @@ const litIn = (page, selector) =>
   // Sent while the reply goes: a steer (docs/design.md, Steering a reply), dimmed and dashed at the chat's end (nothing over
   // the input box), its × at its left; × puts it back atop what's in the input box; dragged, it moves. The reply takes them all
   // in, in their order, as its tool call ends: then each the user's message there, and the reply goes on to them. (Its
-  // command runs without asking, for this.)
-  await page.evaluate(() => window.api.setAutoApprove(true));
+  // command runs without asking, for this: the chat's own Full access.)
+  await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [threads()[0].id, true]);
   await send(page, '/tool bash {"command":"sleep 8"}');
   await page.waitForSelector('button[aria-label="Stop"]', { timeout: 5000 });
   const steerRow = (text) => page.locator(".messages .steer", { hasText: text });
@@ -651,7 +652,7 @@ const litIn = (page, selector) =>
     `Stop with steers waiting: they're sent at once, in order, after the stopped reply, and a reply answers them (${JSON.stringify(msgs.slice(-5).map((m) => `${m.role}${m.steered ? " steered" : ""}: ${m.text.slice(0, 40)}`))})`,
   );
   await settled(page);
-  await page.evaluate(() => window.api.setAutoApprove(false));
+  await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [threads()[0].id, false]);
 
   // While a message is edited, what sending it would take away is dimmed: everything after it; Cancel, none.
   const footerRow = page.locator(".messages-inner > .user-message", { hasText: "Also add a footer" });
@@ -684,7 +685,8 @@ const litIn = (page, selector) =>
   const taskRow = page.locator('.kanban .task-row[data-title^="Hello there"]');
   await projectRow.locator(".row-main").click();
   await pickWorktree(page);
-  check(((await page.textContent('.new-chat button[aria-label="Model"]')) ?? "").includes("Claude Sonnet 5.5"), "new chat: a model picker, on the default");
+  // On the latest a task's chats start with: the model last picked anywhere, the first chat's (docs/design.md, A chat's settings).
+  check(((await page.textContent('.new-chat button[aria-label="Model"]')) ?? "").includes("Claude Haiku 5.5"), "new chat: a model picker, on the latest picked");
   const newBar = await page.locator(".new-chat .composer-box").boundingBox();
   const newPicker = await page.locator('.new-chat button[aria-label="Model"]').boundingBox();
   // The Kanban's box has no project picker (its project's the Kanban's): the worktree's is the first under it.

@@ -121,8 +121,9 @@ const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
   ask = await close();
   await ask.getByRole("button", { name: "Replace" }).hover();
   await page.locator(".menu.alert-menu .menu-item", { hasText: "Agent 1" }).click();
-  const alone = await until(async () => same(await tabs(), ["Swarm Manager"]) && words(MANAGER.id).includes("Agent two's word"));
-  check(!!alone && saved(AGENT2.id) === null, "the last agent picked: the Swarm Manager alone, its conversation that agent's", { tabs: await tabs(), manager: words(MANAGER.id) });
+  // Its own chat deleted once it's handed over (the page may show the handover a moment before).
+  const alone = await until(async () => same(await tabs(), ["Swarm Manager"]) && words(MANAGER.id).includes("Agent two's word") && saved(AGENT2.id) === null);
+  check(!!alone, "the last agent picked: the Swarm Manager alone, its conversation that agent's", { tabs: await tabs(), manager: words(MANAGER.id) });
   check(same(checkpoints(MANAGER.id), [CHECKPOINT[AGENT2.id]]) && checkpoints(AGENT2.id).length === 0, "and its checkpoints too", { manager: checkpoints(MANAGER.id), agent: checkpoints(AGENT2.id) });
 
   // ---- with none: Start new, no menu; a new Swarm Manager, its chat empty

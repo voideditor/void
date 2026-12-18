@@ -306,8 +306,20 @@ export interface Thread {
   updatedAt: number;
   /** Set while closed: not a tab, but in its worktree's chat history and in settings. */
   archivedAt?: number;
-  /** The model its replies come from: the default when unset, or when that model's key is gone. */
+  /**
+   * The model its replies come from, its own (shared/chatSettings.ts): set as it's made, from its kind's latest; unset, or
+   * its key gone, its kind's latest's.
+   */
   model?: string;
+  /** How hard its model thinks, its own; unset, the model's default. */
+  effort?: Effort;
+  /** Its model's fast mode, on. */
+  fast?: true;
+  /**
+   * Commands and file changes run without asking first (Full access), its own: set as it's made. Unset, a chat from before
+   * each had its own, going by the app's settings as they were then (AiSettings.before), till one of its own is picked.
+   */
+  autoApprove?: boolean;
   /** How it shows and works: a conversation (Chat) or a spec, its own; unset (from before chats had their own), the app's. */
   mode?: ChatMode;
   /** Added to its project's Kanban with ⌘Enter, not started: no worktree and no reply yet, until it's started (Unassigned). */
@@ -593,8 +605,11 @@ export interface CreateThreadInput {
   text: string;
   /** What a new worktree's branch is named after; the message if not given. */
   worktreeName?: string;
-  /** The model for its replies; the default if not given. */
+  /** The model for its replies, and how (as the task box shows them); not given, the latest new tasks start with. */
   model?: string;
+  effort?: Effort;
+  fast?: true;
+  autoApprove?: boolean;
   /** Files sent with the message, as data URLs; with one, the text can be empty. */
   files?: FileUIPart[];
   /** The message is the first item of a spec, which the agent then works on (spec mode). */
@@ -679,20 +694,31 @@ export interface ModelOption {
   fast?: true;
 }
 
-/** What the page may know about the AI settings: never the keys themselves. */
-export interface AiSettings {
-  /** Where replies can come from: providers connected in Settings, found in the environment, or running on this computer. */
-  providers: ProviderStatus[];
-  /** Their models, in their order; the first is the default. */
-  models: ModelOption[];
-  /** The model replies come from, or null with no provider. */
+/** The latest picked for a kind of chat (shared/chatSettings.ts), which a new one of its kind starts with. */
+export interface ChatDefaults {
+  /** The model, or null with no provider. */
   model: string | null;
-  /** Commands and file changes run without asking first. */
+  /** Commands and file changes run without asking first (Full access). */
   autoApprove: boolean;
   /** The effort picked for each model, by its ID; one not picked uses its default. */
   efforts: Partial<Record<string, Effort>>;
   /** The models whose fast mode is on, by their IDs. */
   fast: Partial<Record<string, boolean>>;
+}
+
+/**
+ * What the page may know about the AI settings: never the keys themselves. Its own ChatDefaults: the latest picked for a
+ * task's chats (its Swarm Manager's, its agents'), the task box's and Settings' too, which a new one starts with.
+ */
+export interface AiSettings extends ChatDefaults {
+  /** Where replies can come from: providers connected in Settings, found in the environment, or running on this computer. */
+  providers: ProviderStatus[];
+  /** Their models, in their order; the first is the default. */
+  models: ModelOption[];
+  /** The latest picked for a side chat, which a new side chat starts with: at first, a task's, but Low where its model has it. */
+  side: ChatDefaults;
+  /** The app's as they were before each chat had its own settings: what a chat from then goes by till one's picked for it. */
+  before: ChatDefaults;
   /** How chats work: a chat with no mode of its own (from before chats had theirs) goes by it. */
   mode: ChatMode;
   /** Whether a new chat starts in Spec mode, by who it is (Settings › Toggles): at first, Swarm Managers do. */

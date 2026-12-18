@@ -641,12 +641,25 @@ search keeps the selected model and switching providers keeps the query. A model
 separator, what the one picked can be told, always there, disabled (40%) where it can't be: Effort, its level beside it
 (`.menu-value`; Default where none's known, an agent's own), a small menu (`.effort-menu`, 112 wide) of the model's
 levels, opening upward, its last level with Effort, the one picked by its background; then Fast, a checkbox item with a
-lightning bolt (`Zap`, 12) at its right end (`.menu-icon`, `--muted`), filled while it's on. Both are kept for the
-model, and its pill says them after its name: its effort, where it has levels (picked, else its default), then the bolt,
+lightning bolt (`Zap`, 12) at its right end (`.menu-icon`, `--muted`), filled while it's on. Both are the chat's own, by
+its model (A chat's settings), and its pill says them after its name: its effort, where it has levels (picked, else its default), then the bolt,
 filled, while Fast's on: "Claude Opus 5.5 High ⚡". It lines up with its pill's right edge, as every menu from a button at
 the right of what it's in, its Effort levels at its right where there's room, else at its left, outside it, as every
 submenu. The levels stay open while the pointer travels toward them and close when it leaves them.
 Picking a model, a level or Fast keeps the model menu open until a click outside or Escape.
+
+**A chat's settings** (`shared/chatSettings.ts`, the user's call, Dec 17): a chat's model, its Effort and Fast, and its
+Permissions (Ask or Full access) are its own (`Thread.model`, `effort`, `fast`, `autoApprove`): picked in its input box,
+they change for it alone, its reply under way too (Full access picked, what it was waiting to be allowed is), never another
+chat's. Each pick is also its kind's latest, which a new chat of its kind starts with: a side chat's (`AiSettings.side`), or
+every other's (a task's Swarm Manager's and its agents': the task box's pickers and Settings' Default model and Permissions
+show and change it). Only what's picked changes the latest: a chat's Permissions picked leaves the latest model as it was.
+A new task (as its box shows), a task's new agent (+) and a side chat take their kind's latest as they're made; a model picked
+for a chat brings that model's latest Effort and Fast. An agent the Swarm Manager starts, and a commit's review, take the
+settings of the chat that started them (a review's asks show in its task, by its task's Permissions). A side chat starts
+at Low where its model has it, till another's picked in a side chat. A chat from before each had its own (no `autoApprove`
+saved) goes by the app's settings as they were the first time the app started with them (`AiSettings.before`) till one of
+its own is picked, then all of them are its own.
 
 ### Keys — `Keys`, `.keys`
 
@@ -688,7 +701,7 @@ What can't be undone and takes others' work with it (a team's Delete) asks for i
 "Type “Acme” to confirm" over a field, its red button off till it's typed exactly (Enter then goes ahead).
 A task's Swarm Manager's × replaces it, asked the same way: "Close Swarm Manager?". With agents, "Deletes its chat. The
 agent you pick takes over.", its red Replace (a chevron after it) a menu of them (Agent 1, Agent 2…),
-opening as it's pointed at or clicked: the one picked takes over, its conversation the Swarm Manager's (its model and mode
+opening as it's pointed at or clicked: the one picked takes over, its conversation the Swarm Manager's (its settings, A chat's settings, and mode
 too), its own chat and tab gone, its branch kept with any work on it. With none, "Deletes its chat and starts a new one.
 Can’t be undone.", Start new (no menu): the Swarm Manager's chat emptied. The task stays as it was (its own chat's ID,
 title, place, status, who sees it).
@@ -1262,7 +1275,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **A side chat** (Side Chat, from the New tab; `Thread.role` "side", `Thread.sideOf` the chat it's beside): a chat in the column, its
   tab in the New tab's place, named Side Chat 1, Side Chat 2… (numbered among its column's side chats, oldest first), `MessageSquare`
   before its name; there at once, whole, its input box ready to type in, while it's saved (`making.ts`). A chat as any:
-  saved, its messages, its input box (its model, at first its tab's chat's; permissions), replying in its tab's chat's
+  saved, its messages, its input box (its model and permissions its own, at first a side chat's latest: A chat's settings), replying in its tab's chat's
   worktree, inset as a pane's content is. Not an agent: no tab in the task's bar, no row or status on the board, nothing the
   Swarm Manager's tools list. Its × (⌘W, the column's tab in front) closes it, as a
   chat's closed (Settings › Closed chats reopens it, in its column); its chat deleted or archived, or its task deleted, it
@@ -1321,7 +1334,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   popup says to sign in again there, "Settings › Providers" a link to the agent's Sign in (Lit). Claude Code and Codex
   come with the app (its chip's of each, in its resources), nothing to install: the Agent SDK's Claude Code and OpenAI's
   Codex CLI (npm's `@openai/codex`), each always the one run (`bundledClaude`, `bundledCodex`), whatever else is installed. Every choice in Toggles is a dropdown (On or off). It has, after Permissions (Ask or
-  Full access, the input box's picker's two), the view each kind of new chat starts in, picked as a chat's is
+  Full access, the latest a new task starts with, as the task box's picker is: A chat's settings), the view each kind of new chat starts in, picked as a chat's is
   (`ModeChoice`, by name alone: Chat view or Spec view): Swarm Manager default (Spec view at first; where the one mode new chats
   all started in was saved, as that was) and Agent default (Chat view at first); a chat's own (`ModeSwitch`) changes it
   after. Then Interrupt review bots, Cancel (at first) or Don’t cancel, its label's tooltip "Cancel when a newer commit

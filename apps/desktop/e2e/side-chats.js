@@ -264,10 +264,14 @@ function installRecorder() {
   check(!!made && took < 400, "Side Chat: its tab, Side Chat 1, and its chat there at once", { made, took });
   check(!!(await until(async () => (await sideChat()).focused, 2000)), "its input box has the focus", await sideChat());
   const chat1 = await until(() => byId(made?.id), 10000);
+  // Its settings a side chat's latest (docs/design.md, A chat's settings): at first a task's, at Low where its model has it.
+  const ai = await page.evaluate(() => window.api.getAiSettings());
+  const low = ai.models.find((m) => m.id === ai.side.model)?.efforts.includes("low") ? "low" : undefined;
+  const latest = (chat) => chat.model === ai.side.model && chat.effort === low && chat.autoApprove === ai.side.autoApprove;
   check(
-    !!chat1 && chat1.role === "side" && chat1.sideOf === MANAGER.id && chat1.worktreePath === TASK && chat1.model === MANAGER.model && chat1.title === "Side Chat 1" && chat1.mode === "legacy",
-    "saved as a chat: a side chat beside the Swarm Manager's, in its worktree, with its model, Side Chat 1",
-    chat1 && { role: chat1.role, sideOf: chat1.sideOf, worktreePath: chat1.worktreePath, model: chat1.model, title: chat1.title, mode: chat1.mode },
+    !!chat1 && chat1.role === "side" && chat1.sideOf === MANAGER.id && chat1.worktreePath === TASK && latest(chat1) && chat1.title === "Side Chat 1" && chat1.mode === "legacy",
+    "saved as a chat: a side chat beside the Swarm Manager's, in its worktree, with a side chat's latest settings, Side Chat 1",
+    chat1 && { role: chat1.role, sideOf: chat1.sideOf, worktreePath: chat1.worktreePath, model: chat1.model, effort: chat1.effort, autoApprove: chat1.autoApprove, latest: ai.side, title: chat1.title, mode: chat1.mode },
   );
   check(same(await tabs(), ["Swarm Manager", "Agent 1"]), "no tab in the task's bar: it's no agent", await tabs());
 

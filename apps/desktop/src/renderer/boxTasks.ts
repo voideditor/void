@@ -1,5 +1,6 @@
 import type { FileUIPart } from "ai";
 import { flushSync } from "react-dom";
+import { newSettings } from "../shared/chatSettings";
 import type { AppState, CreateThreadInput } from "../shared/types";
 import { api } from "./api";
 import { NEW_TAB } from "./ChatTabs";
@@ -90,7 +91,8 @@ async function addBacklog(s: Shell, box: Box, input: CreateThreadInput) {
 export async function makeTask(s: Shell, box: Box, target: Target, sent: { text: string; task: NewTask }): Promise<void> {
   const { text, task } = sent;
   const made = { title: task.title, visibility: task.visibility, ...some("priority", task.priority) };
-  const input = { ...target, text, files: box.files, spec: s.aiSettings?.startInSpec.manager ?? true, ...made, ...some("model", s.aiSettings?.model) };
+  // Its settings as the box shows them: the latest a task's chats start with (shared/chatSettings.ts).
+  const input = { ...target, text, files: box.files, spec: s.aiSettings?.startInSpec.manager ?? true, ...made, ...(s.aiSettings && newSettings(s.aiSettings, "main")) };
   // A PR reviewer or a recurring task: a project's.
   const inProject = () => {
     if (!target.projectId) throw new Error("Review bots and recurring tasks are a project's: make one on its board.");

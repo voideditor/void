@@ -19,7 +19,7 @@ import { Kanban, TaskFacts, type Scope } from "./Kanban";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { NewChat } from "./NewChat";
 import { PopupBoundary } from "./popups";
-import { answer, editThread, renameProject, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus } from "./queries";
+import { answer, changeSettings, editThread, renameProject, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus } from "./queries";
 import { RemoteTaskPage } from "./RemoteTask";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
 import { InviteDialog } from "./InviteDialog";
@@ -383,7 +383,7 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
                 onOpenFile={actions.openFile}
                 onSend={(text, files, id) => sendTo(chat, () => api.sendMessage(chat.id, text, files, id))}
                 onSendSpec={(text, files, id) => sendTo(chat, () => api.sendSpec(chat.id, text, files, id))}
-                onModelChange={(model) => editThread(chat.id, () => api.setThreadModel(chat.id, model), (t) => ({ ...t, model }))}
+                onSettingsChange={(change) => changeSettings(chat.id, change)}
                 onOpenSettings={actions.openApiKeys}
                 onModeChange={(mode) => editThread(chat.id, () => api.setThreadMode(chat.id, mode), (t) => ({ ...t, mode }))}
                 restore={restoreOf(state, chat)}

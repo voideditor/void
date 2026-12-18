@@ -1,4 +1,5 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
+import type { SettingsChange } from "./chatSettings";
 import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, ChatRole, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, GitPermissions, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, Skill, SkillId, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { WorkState } from "./kanban";
 import type { WorktreeMode } from "./worktreeMode";
@@ -114,7 +115,11 @@ export interface Api {
   /** Whether the computer's kept awake while an agent's at work (Settings › Toggles, main/caffeinate.ts): on at first. */
   getCaffeinate: () => Promise<boolean>;
   setCaffeinate: (on: boolean) => Promise<boolean>;
-  setThreadModel: (threadId: string, model: string) => Promise<AppState>;
+  /**
+   * A chat's own settings changed (its model, effort, fast mode, Full access): for it alone, and they're its kind's latest,
+   * which a new chat of its kind starts with (shared/chatSettings.ts).
+   */
+  setChatSettings: (threadId: string, change: SettingsChange) => Promise<AppState>;
   /** The chat's own mode from now on; new chats start in the one picked last (setChatMode). */
   setThreadMode: (threadId: string, mode: ChatMode) => Promise<AppState>;
   deleteThread: (threadId: string) => Promise<AppState>;

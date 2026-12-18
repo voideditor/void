@@ -824,7 +824,7 @@ async function teamScreens() {
   await page.fill('.plugins-page input[aria-label="Search plugins"]', "");
   await page.locator(".page-back").click();
   await page.locator(".page.settings").waitFor({ state: "detached" });
-  await page.evaluate(() => window.api.setAutoApprove(false));
+  await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [CHAT, false]);
   await openTask("Add the checkout flow");
   await page.locator(".thread-composer textarea").waitFor();
   await page.fill(".thread-composer textarea", '/tool mcp__notes__delete_note {"id":2}');
@@ -835,7 +835,7 @@ async function teamScreens() {
   await shot("plugins-approval");
   await asks.getByRole("button", { name: "Deny" }).click();
   await until(async () => !(await replying(CHAT)), 30000);
-  await page.evaluate(() => window.api.setAutoApprove(true));
+  await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [CHAT, true]);
 
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".page.settings").waitFor();

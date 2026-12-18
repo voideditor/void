@@ -475,7 +475,8 @@ const short = (sha) => sha.slice(0, 7);
   // enabled, its command must reach the visible Swarm Manager even while that manager waits for the bot.
   await until(async () => !(await state()).replying.includes(manager));
   await openTask("Write the notes");
-  await page.evaluate(() => window.api.setAutoApprove(false));
+  // The task's own Full access off: its reviews' asks show in it, by its own.
+  await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [manager, false]);
   const checked = commit(TASK, "reviewer-check.txt", "VOID_MOCK_REVIEW_ASSERT\n", "Verify the reviewer test fixture");
   await askDocs(true);
   const approval = await until(async () => (await state()).requests.find((q) => q.kind === "approval" && q.tool === "bash"));

@@ -1,6 +1,6 @@
 import { UsersRound } from "lucide-react";
 import { useEffect } from "react";
-import type { TeamLimit } from "../shared/teams";
+import { monthlyTeamPrice, type BillingTeam, type TeamLimit } from "../shared/teams";
 import { api, on } from "./api";
 import { useConfirm, type Confirm } from "./ConfirmDialog";
 import { followLink } from "./settingsLinks";
@@ -11,7 +11,7 @@ function Quote({ seats }: { seats: number }) {
     <span className="team-quote">
       <UsersRound size={16} aria-hidden />
       <span>{seats} seats</span>
-      <strong>{seats === 2 ? "$20/mo" : "$20/seat"}</strong>
+      <strong>{monthlyTeamPrice(seats)}/mo</strong>
     </span>
   );
 }
@@ -43,18 +43,25 @@ async function promptForPlan(confirm: Confirm, limit: TeamLimit) {
     if (members) followLink({ to: "team-members", teamId: team.id });
     return;
   }
+  await offerUpgrade(confirm, limit, plan);
+}
+
+async function offerUpgrade(confirm: Confirm, limit: TeamLimit, plan: BillingTeam | undefined) {
+  // The last teammate may have left since the sync limit was reported.
+  const seats = plan?.seats ?? limit.seats;
+  if (limit.seats < 2 || seats < 2) return;
   const upgrade = await confirm({
     title: "Free message limit reached",
     description: (
       <>
         To continue syncing messages, please upgrade to Team.
-        <Quote seats={Math.max(2, limit.seats)} />
+        <Quote seats={seats} />
       </>
     ),
     action: "Upgrade to Team",
     cancel: "Not now",
   });
-  if (upgrade) await api.openTeamBilling(team.id, "checkout");
+  if (upgrade) await api.openTeamBilling(limit.team.id, "checkout");
 }
 
 export function TeamLimitDialog() {

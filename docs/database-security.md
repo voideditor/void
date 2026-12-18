@@ -82,7 +82,7 @@ The first send from a second person starts a single 168-hour trial for that team
 
 After the week expires, free sync pauses for new messages once the team has sent ten across all tasks. Trial messages count toward ten. Solo senders are unlimited. The same team lock protects reservations and direct transcript writes. Retrying an accepted ID consumes no extra reservation. The desktop keeps the conversation local and catches up after upgrade.
 
-The [billing service](team-billing.md) verifies the owner through Supabase Auth. Only its service role can run the billing RPCs. A verified subscription grants sync to the selected team. Pending join requests grant no membership. Stripe IDs, approval state, hashed billing credentials and retry records stay in `void_plan_private`.
+The [billing service](team-billing.md) verifies the owner through Supabase Auth. Only its service role can run the billing RPCs. A verified subscription grants sync to the selected team. The server counts each team’s members separately and excludes the first member from billing. A team with one member cannot start checkout. On an active paid subscription, every addition requires the payer’s approval, including a second member. Pending join requests grant no membership. Stripe IDs, approval state, hashed billing credentials and retry records stay in `void_plan_private`.
 
 ## Verification and maintenance
 

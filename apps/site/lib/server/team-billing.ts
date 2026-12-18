@@ -1,4 +1,5 @@
 import type Stripe from "stripe";
+import { billableSeats } from "../team-price";
 import { BillingError, billingOrigin, required, type Ledger, type Store } from "./billing-store";
 
 export function id(value: string | { id: string } | null | undefined) {
@@ -40,6 +41,11 @@ function sessionParams(row: Ledger): Stripe.Checkout.SessionCreateParams {
 
 const retry = () => new BillingError(409, "Billing changed while you were here. Refresh and try again.");
 
+// Checkout freezes its quantity for idempotent retries. Never reuse an old quote
+// after a change in membership or a migration to a different seat price.
+const staleCheckout = (row: Ledger) =>
+  row.status === "checkout" && (row.seats < 2 || row.quantity !== billableSeats(row.seats));
+
 export class TeamBilling {
   constructor(private db: Store, private stripe: Stripe) {}
 
@@ -54,6 +60,11 @@ export class TeamBilling {
     // Concurrent clicks (including from another device) get the very same Checkout Session.
     for (let attempt = 0; attempt < 3; attempt++) {
       const row = await this.db.checkout(org, payer);
+      if (staleCheckout(row)) {
+        await this.refresh(org, row.attempt_id);
+        if (row.seats < 2) throw new BillingError(409, "Your first seat is free. Invite a teammate before upgrading.");
+        continue;
+      }
       const params = sessionParams(row);
       if (!row.session_id && params.expires_at! <= Date.now() / 1000 + 1800) {
         // Stripe requires 30 minutes of remaining lifetime. Never hand out a URL until its ID is saved.
@@ -115,16 +126,19 @@ export class TeamBilling {
   private async reconcile(row: Ledger) {
     if (!row.session_id) {
       // Only unreturned, abandoned attempts may be discarded without checking with Stripe.
-      if (Date.now() - Date.parse(row.started_at) < 3600_000) return true;
+      if (!staleCheckout(row) && Date.now() - Date.parse(row.started_at) < 3600_000) return true;
       return this.db.apply(row, "ended", 0);
     }
     let customer = row.customer_id;
     let subscription = row.subscription_id;
     let firstPayment = true;
     if (!subscription || row.status === "attention") {
-      const session = await this.stripe.checkout.sessions.retrieve(row.session_id);
+      let session = await this.stripe.checkout.sessions.retrieve(row.session_id);
       if (!matches(row, session.metadata) || session.client_reference_id !== row.attempt_id ||
           session.mode !== "subscription") throw new Error("Unexpected session identity");
+      if (session.status === "open" && staleCheckout(row)) {
+        session = await this.stripe.checkout.sessions.expire(row.session_id);
+      }
       if (session.status === "expired") return this.db.apply(row, "ended", 0);
       if (session.status !== "complete") return true;
       customer = id(session.customer);
@@ -147,23 +161,26 @@ export class TeamBilling {
       invoice.billing_reason === "subscription_cycle" && !invoice.attempted &&
       (invoice.status === "draft" || invoice.status === "open");
     if (!item || sub.items.data.length !== 1 || sub.items.has_more || !validPrice(item.price) ||
-        !item.quantity || !firstPayment || sub.status !== "active" || sub.pause_collection ||
+        item.quantity == null || item.quantity < 0 || !firstPayment || sub.status !== "active" || sub.pause_collection ||
         !invoice || typeof invoice === "string" || (invoice.status !== "paid" && !pendingRenewal)) {
       return save("attention", item?.quantity ?? 0);
     }
 
+    // A completed checkout may have been paid just as a member left. Charge
+    // only for the current roster, including zero units for a remaining owner.
+    const target = billableSeats(row.seats + (row.pending_member ? 1 : 0));
     let quantity = item.quantity;
     // Never raise a bill based on an untrusted quantity, a join link, or a manual portal change.
     // A pending approval is committed as a member by billing_apply only after Stripe agrees.
-    if (quantity < row.quantity && !row.pending_member) return save("attention", quantity);
-    if (quantity !== row.quantity) {
+    if (quantity < target && !row.pending_member) return save("attention", quantity);
+    if (quantity !== target) {
       const updated = await this.stripe.subscriptions.update(subscription, {
-        items: [{ id: item.id, quantity: row.quantity }],
+        items: [{ id: item.id, quantity: target }],
         proration_behavior: "create_prorations",
         payment_behavior: "error_if_incomplete",
       }, { idempotencyKey: "seats:" + row.operation_id });
       const adjusted = updated.items.data[0];
-      if (updated.status !== "active" || adjusted?.id !== item.id || adjusted.quantity !== row.quantity)
+      if (updated.status !== "active" || adjusted?.id !== item.id || adjusted.quantity !== target)
         throw new Error("Unconfirmed seat adjustment");
       quantity = adjusted.quantity;
     }

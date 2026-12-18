@@ -16,7 +16,7 @@ export default async function Home() {
       <header className="hero">
         <Sky />
         <div className="copy">
-          <h1>Start coding with swarms.</h1>
+          <h1>An IDE for teams of humans and agents.</h1>
           <p className="tagline">An open source tool that brings the power of swarms to your coding team.</p>
           <Downloads stars={stars} />
         </div>

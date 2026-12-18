@@ -24,11 +24,12 @@ export function said(error: unknown): string {
 type Props = {
   title: ReactNode;
   detail?: string;
+  desktopHref?: string;
   initialError?: string | null;
 };
 
 /** SiteAccount updates the header and the current page together when sign-in succeeds. */
-export default function SignIn({ title, detail, initialError }: Props) {
+export default function SignIn({ title, detail, desktopHref, initialError }: Props) {
   const [stage, setStage] = useState<Stage>({ name: "sign in", signUp: false });
   const [error, setError] = useState(initialError ?? null);
   const [busy, setBusy] = useState(false);
@@ -103,11 +104,17 @@ export default function SignIn({ title, detail, initialError }: Props) {
         <>
           <h1 className={styles.title}>{title}</h1>
           {detail && <p className={styles.text}>{detail}</p>}
-          <button className={`button ${styles.action}`} onClick={google} disabled={busy}>
+          {desktopHref && (
+            <>
+              <a className="button primary" href={desktopHref}>Open Void</a>
+              <div className={styles.or}>or</div>
+            </>
+          )}
+          <button className={`button ${desktopHref ? "primary" : ""} ${styles.action}`} onClick={google} disabled={busy}>
             <FaGoogle aria-hidden="true" />
             Continue with Google
           </button>
-          <div className={styles.or}>or</div>
+          <div className={styles.or}>{desktopHref ? "or email" : "or"}</div>
           <form className={styles.form} onSubmit={(event) => signIn(event, stage.signUp)}>
             <input className={styles.input} type="email" aria-label="Email" placeholder="Email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
             <input
@@ -120,7 +127,7 @@ export default function SignIn({ title, detail, initialError }: Props) {
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
-            <button className={`button primary ${styles.action}`} disabled={busy}>
+            <button className={`button ${desktopHref ? "" : "primary"} ${styles.action}`} disabled={busy}>
               {stage.signUp ? "Sign up" : "Log in"}
             </button>
           </form>

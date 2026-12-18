@@ -26,6 +26,7 @@ export interface Ledger {
   subscription_id: string | null;
   revision: number;
   operation_id: string;
+  seats: number;
   quantity: number;
   observed_quantity: number;
   pending_member: string | null;

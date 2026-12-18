@@ -4,16 +4,19 @@ import Link from "next/link";
 import CommunityLink from "./community-link";
 import Stardust from "./mark";
 
-/**
- * The site's footer, on every page (layout.tsx): the Void cube (mark.tsx), which turns to stardust, dissolves into a galaxy
- * and back two seconds after it's come into view, and when pressed; the site's links, in two; and the copyright, very small, at the bottom right.
- */
+/** The cube plays its animation independently of the home link beside it. */
 export default function SiteFooter() {
   return (
     <footer className="site-footer">
       <div className="site-column">
         <div className="site-footer-main">
-          <Stardust />
+          <div className="site-footer-brand">
+            <Stardust />
+            <div>
+              <Link className="site-footer-name" href="/">Void</Link>
+              <p className="site-footer-legal">© Glass Devtools, Inc.</p>
+            </div>
+          </div>
           <nav className="site-footer-nav" aria-label="Footer">
             <div>
               <h2>Product</h2>
@@ -53,7 +56,6 @@ export default function SiteFooter() {
             </div>
           </nav>
         </div>
-        <p className="site-footer-legal">© Glass Devtools, Inc.</p>
       </div>
     </footer>
   );

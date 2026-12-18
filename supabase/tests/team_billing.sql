@@ -30,6 +30,9 @@ begin
     or has_function_privilege('authenticated','void_plan_private.lock_billing(uuid)','execute')
     then raise exception 'Unexpected billing permissions'; end if;
 
+  if exists (select from generate_series(1, 101) n where void_plan_private.billing_units(n) <> n - 1) then
+    raise exception 'Each team must have one free seat'; end if;
+
   insert into auth.users (id) values (payer),(peer),(guest),(other);
   select id into strict team from public.orgs where created_by = payer;
   set local role authenticated;
@@ -54,6 +57,15 @@ begin
     raise exception 'Outsider started checkout';
   exception when insufficient_privilege then null; end;
 
+  begin
+    perform public.billing_checkout(team,payer);
+    raise exception 'Solo checkout charged the free seat';
+  exception when sqlstate 'PT409' then null; end;
+  if public.billing_read(team) is not null then raise exception 'Solo checkout reserved a subscription'; end if;
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub',peer::text,true);
+  perform public.accept_invite(invitation);
+  set local role service_role;
   state := public.billing_checkout(team,payer);
   attempt := (state->>'attempt_id')::uuid;
   if not state @> '{"quantity":1,"status":"checkout","observed_quantity":0,"revision":0}'
@@ -67,6 +79,7 @@ begin
     raise exception 'An open checkout or stale event granted access'; end if;
 
   set local role authenticated;
+  perform set_config('request.jwt.claim.sub',payer::text,true);
   begin
     perform public.delete_org(team);
     raise exception 'Deleted team in checkout';
@@ -87,7 +100,7 @@ begin
     raise exception 'Non-owner can manage team'; end if;
   state := public.billing_read(team);
   if (state->>'quantity')::int <> 1 or state->>'session_id' <> session_key
-    or public.billing_apply(team,attempt,1,session_key,customer,sub,'active',1)
+    or public.billing_apply(team,attempt,0,session_key,customer,sub,'active',1)
     or not public.billing_apply(team,attempt,(state->>'revision')::int,session_key,customer,sub,'active',1) then
     raise exception 'Unexpected checkout activation %',state; end if;
   if not exists (select from public.team_subscriptions where org_id = team and payer_id = payer) then
@@ -136,7 +149,7 @@ begin
   exception when sqlstate 'PT409' then null; end;
   state := public.billing_request(team,payer,guest,2,true);
   if state is distinct from public.billing_request(team,payer,guest,2,true)
-    or state->>'pending_member' is distinct from guest::text or (state->>'quantity')::int <> 3
+    or state->>'pending_member' is distinct from guest::text or (state->>'quantity')::int <> 2
     or not public.billing_due() ? team::text
     or exists (select from public.org_members where org_id = team and user_id = guest) then
     raise exception 'Seat not reserved exactly once %', state; end if;
@@ -150,9 +163,9 @@ begin
   if exists (select from public.org_members where org_id = team and user_id = guest) then
     raise exception 'Underpaid join granted'; end if;
   saved := public.billing_read(team,payer);
-  if public.billing_apply(team,attempt,(saved->>'revision')::int,session_key,'wrong',sub,'active',3)
-    or public.billing_apply(team,attempt,(saved->>'revision')::int,session_key,customer,'wrong','active',3)
-    or not public.billing_apply(team,attempt,(saved->>'revision')::int,session_key,customer,sub,'active',3) then
+  if public.billing_apply(team,attempt,(saved->>'revision')::int,session_key,'wrong',sub,'active',2)
+    or public.billing_apply(team,attempt,(saved->>'revision')::int,session_key,customer,'wrong','active',2)
+    or not public.billing_apply(team,attempt,(saved->>'revision')::int,session_key,customer,sub,'active',2) then
     raise exception 'Wrong paid seat observation'; end if;
   if not exists (select from public.org_members where org_id = team and user_id = guest)
     or public.billing_due() ? team::text then
@@ -163,7 +176,7 @@ begin
   state := public.billing_read(team);
   if state->>'status' <> 'attention' or exists (select from public.team_subscriptions where org_id = team) then
     raise exception 'Underpaid subscription kept sync'; end if;
-  if not public.billing_apply(team,attempt,(state->>'revision')::int,session_key,customer,sub,'active',3) then
+  if not public.billing_apply(team,attempt,(state->>'revision')::int,session_key,customer,sub,'active',2) then
     raise exception 'Payment recovery failed'; end if;
 
   set local role authenticated;
@@ -173,14 +186,14 @@ begin
   perform public.accept_invite(invitation);
   set local role service_role;
   saved := public.billing_request(team,payer,other,3,true);
-  if (saved->>'quantity')::int <> 4 then raise exception 'Fourth member price wrong'; end if;
+  if (saved->>'quantity')::int <> 3 then raise exception 'Fourth member price wrong'; end if;
   set local role authenticated;
   perform set_config('request.jwt.claim.sub',payer::text,true);
   invitation := public.reset_invite(team);
   set local role service_role;
   state := public.billing_read(team);
-  if state->>'pending_member' is not null or (state->>'quantity')::int <> 3
-    or public.billing_apply(team,attempt,(saved->>'revision')::int,session_key,customer,sub,'active',4) then
+  if state->>'pending_member' is not null or (state->>'quantity')::int <> 2
+    or public.billing_apply(team,attempt,(saved->>'revision')::int,session_key,customer,sub,'active',3) then
     raise exception 'Stale approval survived invite reset'; end if;
   begin
     perform public.billing_request(team,payer,other,3,true);
@@ -192,13 +205,35 @@ begin
   perform public.leave_org(team);
   set local role service_role;
   saved := public.billing_read(team);
-  if not saved @> '{"quantity":1,"observed_quantity":3}' or saved->>'operation_id' = state->>'operation_id'
+  if not saved @> '{"quantity":1,"observed_quantity":2}' or saved->>'operation_id' = state->>'operation_id'
     or not public.billing_due() ? team::text then raise exception 'Downgrade missing %', saved; end if;
   if not public.billing_apply(team,attempt,(saved->>'revision')::int,session_key,customer,sub,'active',1) then
     raise exception 'Downgrade not acknowledged'; end if;
   if public.billing_due() ? team::text then raise exception 'Settled downgrade still due'; end if;
   state := public.billing_read(team);
   if state->>'operation_id' = saved->>'operation_id' then raise exception 'Reused settled adjustment key'; end if;
+
+  -- After two paid members drop to one, no paid units remain. Rejoining
+  -- needs a fresh approval even when the old membership was paid for.
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub',peer::text,true);
+  perform public.leave_org(team);
+  set local role service_role;
+  state := public.billing_read(team);
+  if not state @> '{"seats":1,"quantity":0,"observed_quantity":1}' or not public.billing_due() ? team::text then
+    raise exception 'Solo subscription not queued for zero units'; end if;
+  if not public.billing_apply(team,attempt,(state->>'revision')::int,session_key,customer,sub,'active',0) then
+    raise exception 'Solo quantity not settled'; end if;
+  set local role authenticated;
+  if exists (select from public.accept_invite(invitation)) then raise exception 'Second seat added without approval'; end if;
+  set local role service_role;
+  state := public.billing_request(team,payer,peer,1,true);
+  if not state @> '{"seats":1,"quantity":1,"observed_quantity":0}'
+    or not public.billing_apply(team,attempt,(state->>'revision')::int,session_key,customer,sub,'active',1) then
+    raise exception 'Second member did not bill one unit'; end if;
+  state := public.billing_read(team);
+  if not state @> '{"seats":2,"quantity":1,"observed_quantity":1,"pending_member":null}' then
+    raise exception 'Second member not admitted'; end if;
   if not public.billing_apply(team,attempt,(state->>'revision')::int,session_key,customer,sub,'attention',1) then
     raise exception 'Failed to record payment lapse'; end if;
   if exists (select from public.team_subscriptions where org_id = team) then
@@ -210,7 +245,13 @@ begin
   if not public.billing_apply(team,attempt,(state->>'revision')::int,session_key,customer,sub,'ended',0) then
     raise exception 'Failed to cancel'; end if;
   if public.billing_read(team) is not null then raise exception 'Cancellation failed'; end if;
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub',guest::text,true);
+  perform public.accept_invite(invitation);
+  set local role service_role;
   state := public.billing_checkout(team,payer);
+  if not state @> '{"seats":3,"quantity":2,"checkout_quantity":2}' then
+    raise exception 'Three members should pay for two seats'; end if;
   if state->>'attempt_id' = attempt::text
     or public.billing_apply(team,attempt,0,session_key,customer,sub,'active',1) then
     raise exception 'Old checkout resurrected'; end if;

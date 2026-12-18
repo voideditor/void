@@ -89,7 +89,7 @@ body > main {
 
 .site-header-links {
   display: flex;
-  align-self: stretch;
+  align-items: center;
 }
 
 /* The cube and Void, as voideditor.com has them: its cube picture (brand/cube.png, its logo_cube_noshadow.png) 24 by 27, Void
@@ -115,13 +115,14 @@ body > main {
   height: 27px;
 }
 
-/* The entire link gets the hover or current-page background. */
+/* Match Download's height and keep the labels centered in their original space. */
 .site-header-link {
   display: flex;
   align-items: center;
-  align-self: stretch;
-  margin-bottom: 1px;
-  padding: 0 20px;
+  height: 36px;
+  margin-inline: 6px;
+  padding: 0 14px;
+  border-radius: 8px;
   color: var(--text);
   font-size: 16px;
   font-weight: 500;
@@ -146,6 +147,7 @@ body > main {
 
 .site-header-social {
   display: flex;
+  gap: 8px;
 }
 
 .site-header-social a {
@@ -172,35 +174,52 @@ body > main {
   font-size: 15px;
 }
 
-/* ---- The site's footer (site-footer.tsx), with no lines in it: the cube as stardust at the left, the links at the right, and
-   the copyright very small at the bottom right. */
+/* ---- Shared footer (site-footer.tsx) */
 .site-footer {
-  margin-top: 128px;
+  margin-top: clamp(72px, 9vw, 128px);
+  border-top: 1px solid var(--line);
 }
 
-/* Its column 64 in from the window's sides, as its links are from its top, while the window's narrower than the site's
-   column; wider, the column as the rest of the site has it */
 .site-footer .site-column {
-  --inset: 64px;
+  --inset: clamp(24px, 5vw, 64px);
 }
 
 .site-footer-main {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 48px;
-  padding: 64px 0;
+  gap: 32px;
+  padding: 48px 0;
 }
 
-/* The cube is 70 across and 81 tall in the middle of its 100 square: its left edge at the column's, its top level
-   with the links' */
+/* The visible cube spans the middle 70px of its 100px button. */
+.site-footer-brand {
+  display: flex;
+  align-items: center;
+}
+
 .site-footer .mark {
-  margin: -10px 0 -10px -15px;
+  margin-left: -15px;
+}
+
+.site-footer-name {
+  color: var(--text);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  text-decoration: none;
+}
+
+.site-footer-legal {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .site-footer-nav {
   display: flex;
-  gap: 96px;
+  gap: clamp(56px, 10vw, 144px);
 }
 
 .site-footer-nav h2 {
@@ -219,7 +238,7 @@ body > main {
   list-style: none;
 }
 
-.site-footer a {
+.site-footer-nav a {
   color: var(--muted);
   font-size: 14px;
   line-height: 20px;
@@ -227,23 +246,17 @@ body > main {
   transition: color 0.15s;
 }
 
-.site-footer a:hover {
+.site-footer-nav a:is(:hover, :focus-visible) {
   color: var(--text);
-}
-
-/* The copyright: very small and faint, at the bottom right */
-.site-footer-legal {
-  margin: 0;
-  padding: 0 0 24px;
-  color: var(--faint);
-  font-size: 11px;
-  line-height: 16px;
-  text-align: right;
 }
 
 @media (max-width: 740px) {
   .site-header-actions {
     gap: 8px;
+  }
+
+  .site-header-social {
+    gap: 0;
   }
 
   .site-header .button {
@@ -255,43 +268,25 @@ body > main {
   }
 
   .site-header-link {
-    padding-inline: 10px;
+    margin-inline: 2px;
+    padding-inline: 8px;
   }
 }
 
-/* A phone: the header without Download (a phone has no app); the footer's cube over its links, and all of the
-   footer centered */
+/* On phones the footer brand sits above the two link columns. */
 @media (max-width: 600px) {
   .site-header .button.primary {
     display: none;
   }
 
-  .site-footer {
-    margin-top: 96px;
-    text-align: center;
-  }
-
-  .site-footer .site-column {
-    --inset: inherit;
-  }
-
   .site-footer-main {
     flex-direction: column;
-    align-items: center;
-    gap: 40px;
-    padding: 48px 0;
-  }
-
-  .site-footer .mark {
-    margin: -10px 0 -10px;
+    gap: 24px;
+    padding: 32px 0 40px;
   }
 
   .site-footer-nav {
-    gap: 64px;
-  }
-
-  .site-footer-legal {
-    text-align: center;
+    gap: 80px;
   }
 }
 
@@ -305,13 +300,17 @@ body > main {
     display: none;
   }
 
+  .site-header-social {
+    gap: 4px;
+  }
+
   .site-header-social a {
     width: 28px;
     font-size: 18px;
   }
 
   .site-header-link {
-    padding-inline: 6px;
+    padding-inline: 4px;
     font-size: 14px;
   }
 }
@@ -322,7 +321,7 @@ body > main {
   }
 
   .site-header-link {
-    padding-inline: 4px;
+    padding-inline: 2px;
   }
 }
 

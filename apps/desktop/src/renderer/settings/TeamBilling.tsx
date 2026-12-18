@@ -1,5 +1,5 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { BillingTeam, CloudState } from "../../shared/teams";
+import { monthlyTeamPrice, type BillingTeam, type CloudState } from "../../shared/teams";
 import { api } from "../api";
 import { useConfirm } from "../ConfirmDialog";
 import { Avatar } from "../ui/Avatar";
@@ -25,15 +25,6 @@ export function useBilling(cloud: CloudState) {
   });
 }
 
-const monthly = (seats: number) => `$${(seats <= 2 ? 20 : seats * 20).toLocaleString("en-US")}`;
-
-function change(seats: number) {
-  const before = monthly(seats);
-  const after = monthly(seats + 1);
-  if (before === after) return `Your bill will stay at ${before}/mo.`;
-  return `This will increase your bill from ${before} to ${after}/mo.`;
-}
-
 type Review = { action: "approve" | "decline"; userId: string; seats: number };
 
 function Requests({ team }: { team: BillingTeam }) {
@@ -49,7 +40,7 @@ function Requests({ team }: { team: BillingTeam }) {
   const approve = async (person: BillingTeam["requests"][number]) => {
     const yes = await confirm({
       title: `Add ${person.name} to ${team.name}?`,
-      description: change(team.seats),
+      description: `This will increase your bill from ${monthlyTeamPrice(team.seats)} to ${monthlyTeamPrice(team.seats + 1)}/mo.`,
       action: "Approve",
     });
     if (yes) review.mutate({ action: "approve", userId: person.userId, seats: team.seats });

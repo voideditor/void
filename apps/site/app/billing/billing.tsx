@@ -4,6 +4,7 @@ import type { User } from "@supabase/supabase-js";
 import { useEffect, useRef, useState } from "react";
 import type { BillingTeam } from "../../lib/server/billing-store";
 import { supabase } from "../../lib/supabase";
+import { monthlyTeamPrice } from "../../lib/team-price";
 import SignIn, { said } from "../join/sign-in";
 import { accountKey, rememberPage, useAccount, type Account } from "../site-account";
 import styles from "../join/join.module.css";
@@ -56,9 +57,16 @@ function Plan({ team, busy, onOpen }: {
   onOpen: (action: "portal" | "checkout") => void;
 }) {
   const { seats, status } = team;
-  const price = "$" + (seats <= 2 ? 20 : 20 * seats).toLocaleString("en-US") + "/mo";
+  const price = "$" + monthlyTeamPrice(seats).toLocaleString("en-US") + "/mo";
   const portal = status === "active" || status === "attention";
   const free = status === "free" || status === "checkout";
+  if (free && seats === 1) return (
+    <div className={billing.plan} aria-live="polite">
+      <p className={styles.text}><strong>Individual</strong> · 1 seat · {price}</p>
+      <p className={styles.text}>Your first seat is free. Invite a teammate in Void to start working together.</p>
+      <a className="button" href="void-desktop://billing">Open Void</a>
+    </div>
+  );
   const label = {
     free: (team.trialEndsAt ? "Upgrade now · " : "Upgrade to Team · ") + price,
     checkout: "Continue checkout · " + price,
@@ -77,6 +85,7 @@ function Plan({ team, busy, onOpen }: {
           </>
         )}
       </p>
+      {status !== "manual" && seats > 1 && <p className={styles.text}>First seat free, then $20 per additional seat per month.</p>}
       {free && <FreeSync {...team} />}
       {status === "attention" && (
         <p className={styles.text}>To restore your Team plan, review the payment details in Stripe.</p>
@@ -86,13 +95,18 @@ function Plan({ team, busy, onOpen }: {
           {label}
         </button>
       )}
+      {seats >= 100 && status !== "manual" && (
+        <div className={styles.links}>
+          <a className={styles.link} href="/enterprise#contact">Contact sales about Enterprise</a>
+        </div>
+      )}
     </div>
   );
 }
 
 type View =
-  | { kind: "start" }
-  | { kind: "signin"; error: string | null }
+  | { kind: "failed" }
+  | { kind: "signin" }
   | { kind: "plans"; teams: BillingTeam[]; user?: User };
 
 export default function Billing() {
@@ -125,16 +139,16 @@ function AccountBilling({ account }: { account: Account }) {
         return;
       }
 
-      const { user, error } = account;
+      const { user } = account;
       if (!user) {
-        setView(error ? { kind: "signin", error } : { kind: "start" });
+        setView({ kind: "signin" });
         return;
       }
       const { teams } = await request<{ teams: BillingTeam[] }>({ action: "list" }, user);
       setView({ kind: "plans", teams, user });
     } catch (err) {
       setError(said(err));
-      setView({ kind: "start" });
+      setView({ kind: "failed" });
     }
   }
 
@@ -163,7 +177,7 @@ function AccountBilling({ account }: { account: Account }) {
 
   if (!view) return <p className={styles.text} role="status">Loading billing…</p>;
   if (view.kind === "signin") return (
-    <SignIn title="Team billing" detail="Sign in with your Void account." initialError={view.error} />
+    <SignIn title="Team billing" desktopHref="void-desktop://billing" initialError={account.error} />
   );
   const teams = view.kind === "plans" ? view.teams : [];
   const team = teams.find(item => item.id === selected) ?? teams[0];
@@ -172,17 +186,14 @@ function AccountBilling({ account }: { account: Account }) {
     <>
       <h1 className={styles.title}>Team billing</h1>
       {error && <p className={styles.error} role="alert">{error}</p>}
-      {view.kind === "start" ? (
+      {view.kind === "failed" ? (
         <>
-          {!error && <p className={styles.text}>In Void, go to Settings → Team → Manage billing.</p>}
           <a className="button primary" href="void-desktop://billing">Open Void</a>
           <div className={styles.links}>
             {account.user ? (
               <button className={styles.link} onClick={load}>Try again</button>
-            ) : account.desktop ? (
-              <a className={styles.link} href="/login" onClick={rememberPage}>Sign in on the web</a>
             ) : (
-              <button className={styles.link} onClick={() => setView({ kind: "signin", error: null })}>Sign in on the web</button>
+              <a className={styles.link} href="/login" onClick={rememberPage}>Log in</a>
             )}
           </div>
         </>

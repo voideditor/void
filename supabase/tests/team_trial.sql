@@ -102,7 +102,12 @@ begin
     where org_id = team returning started_at into strict started;
   set local role authenticated;
   perform set_config('request.jwt.claim.sub',owner_id::text,true);
-  if public.team_sync_limit(team) <> 1 then raise exception 'Departure bypassed expiry'; end if;
+  if public.team_sync_limit(team) <> 0 or public.reserve_team_message(team,'solo-after-expiry') <> 0 then
+    raise exception 'A one-person team was asked to upgrade'; end if;
+  set local role service_role;
+  if not (public.billing_teams(owner_id)->0) @> '{"seats":1,"trialEndsAt":null,"freeMessagesLeft":null}' then
+    raise exception 'Incorrect solo usage summary'; end if;
+  set local role authenticated;
   perform set_config('request.jwt.claim.sub',peer_id::text,true);
   perform public.accept_invite(invitation);
   select * into strict batch from public.reserve_team_messages(team,array['peer-101','peer-102']);

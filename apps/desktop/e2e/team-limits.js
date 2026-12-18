@@ -109,7 +109,7 @@ async function limits(app, page, db, data) {
     assert.equal(await dialog.locator(".alert-description").evaluate((el) => el.firstChild.textContent.trim()), "To continue syncing messages, please upgrade to Team.");
     const quote = dialog.locator(".team-quote");
     assert.equal(await quote.locator("span").innerText(), `${seats} seats`);
-    assert.equal(await quote.locator("strong").innerText(), seats === 2 ? "$20/mo" : "$20/seat");
+    assert.equal(await quote.locator("strong").innerText(), seats === 2 ? "$20/mo" : "$40/mo");
     assert.equal(await page.locator(".error-popup").count(), 0);
     await capture(page, name);
     await button.click();
@@ -348,6 +348,13 @@ async function billingSettings(app, page, { db, billing }) {
   assert.equal(await page.locator(".setting-plan").getByText(/\$/).count(), 0);
   await button(acme, "Manage billing").click();
   await opened(`https://billing.stripe.com/${ACME}`);
+  // A stale sync-limit event may precede the last teammate leaving. The fresh count wins.
+  const showLimit = (event) => app.evaluate(({ BrowserWindow }, event) => BrowserWindow.getAllWindows()[0].webContents.send("cloud:team-limit", event), event);
+  const start = billing.calls.length;
+  await showLimit({ seats: 2, team: { id: SIDE, name: "Side project", role: "owner" } });
+  await until("a fresh seat count", () => billing.calls.slice(start).some((c) => c.action === "list"));
+  await assert.rejects(page.evaluate((id) => window.api.openTeamBilling(id, "checkout"), SIDE), /Add a teammate/);
+  assert.equal(await dialog.count(), 0);
   await button(side, "Manage billing").click();
   await opened("handoff");
   assert.deepEqual(billing.calls.filter((c) => c.action === "handoff"), [{ who: ME, action: "handoff", teamId: SIDE }]);
@@ -368,7 +375,7 @@ async function billingSettings(app, page, { db, billing }) {
   await inviteSettings(app, page);
   await button(side, "Approve").click();
   await dialog.getByText("Add Sam Rivera to Side project?").waitFor();
-  assert.equal(await dialog.locator(".alert-description").innerText(), "This will increase your bill from $20 to $60/mo.");
+  assert.equal(await dialog.locator(".alert-description").innerText(), "This will increase your bill from $20 to $40/mo.");
   await capture(page, "approve-seat");
   await button(dialog, "Cancel").click();
   assert.equal(billing.calls.filter((c) => c.action === "approve").length, 0);
@@ -382,6 +389,7 @@ async function billingSettings(app, page, { db, billing }) {
   await back();
   await button(side, "Approve").click();
   await dialog.getByText("Add Pat to Side project?").waitFor();
+  assert.equal(await dialog.locator(".alert-description").innerText(), "This will increase your bill from $40 to $60/mo.");
   db.org_members = db.org_members.filter((m) => !(m.org_id === SIDE && m.user_id === LEE));
   await button(dialog, "Approve").click();
   await page.locator(".error-popup").getByText("Team members changed. Try again.").waitFor();
@@ -393,17 +401,16 @@ async function billingSettings(app, page, { db, billing }) {
   await back();
   await side.locator(".share-member").getByText("Sam Rivera").waitFor({ state: "detached" });
   await button(side, "Approve").click();
-  await dialog.getByText("Your bill will stay at $20/mo.").waitFor();
+  await dialog.getByText("This will increase your bill from $0 to $20/mo.").waitFor();
   await capture(page, "approve-second-seat");
   await button(dialog, "Cancel").click();
   await button(side, "Decline").click();
   await button(side, "Decline").waitFor({ state: "detached" });
   assert.equal(billing.requests.length, 0);
-  console.log("ok   a stale confirmation refreshes the roster and shows the unchanged price for a second member");
+  console.log("ok   a stale confirmation refreshes the roster and shows the $20 increase for a second member");
 
   const sub = db.team_subscriptions.find((s) => s.org_id === ACME);
   const ownerLimit = { seats: 3, team: { id: ACME, name: "Acme", role: "owner" } };
-  const showLimit = (event) => app.evaluate(({ BrowserWindow }, event) => BrowserWindow.getAllWindows()[0].webContents.send("cloud:team-limit", event), event);
   const restorePlan = "To restore your Team plan, review the payment details in Stripe.";
   sub.status = "attention";
   await back();
@@ -524,6 +531,11 @@ async function existingTeams() {
       const side = await plan(page, SIDE);
       assert.equal(side.trialEndsAt, null);
       assert.equal(side.freeMessagesLeft, 0);
+      db.org_members = db.org_members.filter((m) => !(m.org_id === SIDE && m.user_id === LEE));
+      assert.equal((await plan(page, SIDE)).freeMessagesLeft, null);
+      const { threadId: alone } = await send("Update my notes");
+      await until("sync after the last teammate left", () => shared(alone) === 1);
+      assert.equal(await page.locator(".alert").count(), 0);
       console.log("ok   solo stays unlimited and a previously paid team cannot start a new trial");
     } finally {
       await app.close();

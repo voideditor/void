@@ -4,6 +4,9 @@ export type Team = { id: string; name: string; role: "owner" | "member" };
 /** Sync paused on this team, even if another one is selected while the prompt is open. */
 export type TeamLimit = { seats: number; team: Team };
 
+/** The total monthly price in dollars. The roster includes the team's first, free member. */
+export const monthlyTeamPrice = (seats: number) => `$${(Math.max(0, seats - 1) * 20).toLocaleString("en-US")}`;
+
 /** Owner-visible plan details. The website counts current members and rechecks them before charging for another seat. */
 export interface BillingTeam {
   id: string;

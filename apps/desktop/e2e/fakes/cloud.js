@@ -291,7 +291,8 @@ async function fakeCloud(seed) {
     if (used) trial.started_at = null;
     const end = trial?.started_at && Date.parse(trial.started_at) + 168 * 60 * 60 * 1000;
     const trialEndsAt = end > Date.now() ? new Date(end).toISOString() : null;
-    const freeMessagesLeft = paid || !sharing || trialEndsAt ? null : Math.max(0, 10 - sent.length);
+    const solo = db.org_members.filter((m) => m.org_id === org).length < 2;
+    const freeMessagesLeft = paid || solo || !sharing || trialEndsAt ? null : Math.max(0, 10 - sent.length);
     return { status, trialEndsAt, freeMessagesLeft };
   }
   for (const { id } of db.orgs) planFor(id);
@@ -409,6 +410,7 @@ async function fakeCloud(seed) {
       return { status: 200, json: { teams } };
     }
     if (action === "handoff") return { status: 200, json: { url: billing.redirect ?? `https://void-dispatch.com/billing#handoff=${"a".repeat(43)}` } };
+    if (action === "checkout" && seats(teamId) < 2) return { status: 409, json: { error: "Add a teammate before upgrading." } };
     if (action === "checkout" || action === "portal") {
       const host = action === "checkout" ? "checkout" : "billing";
       return { status: 200, json: { url: billing.redirect ?? `https://${host}.stripe.com/${teamId}` } };

@@ -7,11 +7,12 @@ export default function TeamPlan() {
     <section className={`${enterprise.card} ${styles.plan}`}>
       <h2><LuUsersRound aria-hidden="true" /> Team</h2>
       <p className={styles.price}>$20<span>/seat per month</span></p>
-      <p className={styles.feature}><LuCheck aria-hidden="true" /> Unlimited team sync</p>
-      <p className={styles.detail}>
-        Each upgraded team is billed separately.
-        One or two members cost $20 total per month. With three or more, it’s $20 per member per month.
-      </p>
+      <ul className={styles.features}>
+        <li><LuCheck aria-hidden="true" /> Sync everything in realtime across your team</li>
+        <li><LuCheck aria-hidden="true" /> Adds a full memory layer to your project</li>
+        <li><LuCheck aria-hidden="true" /> First seat is free</li>
+        <li><LuCheck aria-hidden="true" /> 7 day trial, no card required</li>
+      </ul>
       <a className={`button primary ${styles.action}`} href="/billing">
         Upgrade or manage billing
       </a>

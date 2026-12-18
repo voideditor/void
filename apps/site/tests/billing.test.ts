@@ -6,6 +6,7 @@ import { POST as billing } from "../app/api/billing/route";
 import { POST as webhook } from "../app/api/billing/webhook/route";
 import { GET as reconcile } from "../app/api/billing/reconcile/route";
 import type { Ledger } from "../lib/server/billing-store";
+import { billableSeats, monthlyTeamPrice } from "../lib/team-price";
 
 // Drive the real auth, PostgREST, Stripe SDK, and signed webhook code with an in-memory HTTP transport.
 // No Stripe account, live credentials, or running Supabase project are needed.
@@ -22,7 +23,7 @@ const price = {
 const base: Ledger = {
   org_id: org, payer_id: payer, attempt_id: attempt, started_at: new Date().toISOString(),
   session_id: "cs_1", customer_id: null, subscription_id: null, status: "checkout", revision: 0,
-  quantity: 1, observed_quantity: 0, pending_member: null, operation_id: "op1",
+  seats: 2, quantity: 1, observed_quantity: 0, pending_member: null, operation_id: "op1",
 };
 const paid = { ...base, status: "active" as const, subscription_id: "sub_1", customer_id: "cus_1", observed_quantity: 1 };
 const session = {
@@ -210,9 +211,15 @@ test("billing cookies reject other origins, non-JSON requests and privileged act
   assert.deepEqual(calls, []);
 });
 
+test("the first seat is free on each team", () => {
+  assert.deepEqual([1, 2, 3, 4, 100].map(billableSeats), [0, 1, 2, 3, 99]);
+  assert.deepEqual([1, 2, 3, 4, 100].map(monthlyTeamPrice), [0, 20, 40, 60, 1980]);
+  assert.equal(monthlyTeamPrice(3) + monthlyTeamPrice(3), 80);
+});
+
 test("checkout derives payer, quantity, and idempotency key from the server", async t => {
   const calls = transport(t, {
-    billing_checkout: { ...base, session_id: null, quantity: 3 },
+    billing_checkout: { ...base, session_id: null, seats: 3, quantity: 2 },
     "/v1/prices/price_team": price,
     "/v1/checkout/sessions": { ...session, url: "https://checkout.stripe.com/test", status: "open" },
   });
@@ -223,11 +230,39 @@ test("checkout derives payer, quantity, and idempotency key from the server", as
   assert.deepEqual(calls.find(c => c.path === "billing_checkout")!.args, { p_org: org, p_user: payer });
   const create = calls.find(c => c.path === "/v1/checkout/sessions")!;
   assert.equal(create.headers.get("idempotency-key"), "checkout:" + attempt);
-  assert.equal(create.params.get("line_items[0][quantity]"), "3");
+  assert.equal(create.params.get("line_items[0][quantity]"), "2");
   assert.equal(create.params.get("line_items[0][price]"), "price_team");
   assert.equal(create.params.get("subscription_data[metadata][void_payer]"), payer);
   assert.equal(create.params.get("payment_method_types"), null);
   assert.equal(calls.at(-1)!.args.p_status, "checkout");
+});
+
+test("a solo team cannot buy a seat, even with a forged checkout quantity", async t => {
+  const calls = transport(t, {
+    "/v1/prices/price_team": price,
+    billing_checkout: Response.json({ code: "PT409", message: "Your first seat is free." }, { status: 409 }),
+  });
+  assert.equal((await command("checkout", { seats: 3, quantity: 2 })).status, 409);
+  assert(!calls.some(c => c.path.startsWith("/v1/checkout")));
+});
+
+test("an open checkout at the previous price expires before a new link is offered", async t => {
+  const old = { ...base, seats: 3, quantity: 3 };
+  let attempts = 0;
+  const calls = transport(t, {
+    "/v1/prices/price_team": price, billing_read: old,
+    get billing_checkout() {
+      return ++attempts === 1 ? old : { ...old, attempt_id: member, quantity: 2, session_id: null };
+    },
+    "/v1/checkout/sessions/cs_1": { ...session, status: "open", url: "https://checkout.stripe.com/old" },
+    "/v1/checkout/sessions/cs_1/expire": { ...session, status: "expired" },
+    "/v1/checkout/sessions": { ...session, status: "open", metadata: { ...metadata, void_attempt: member }, url: "https://checkout.stripe.com/new" },
+  });
+  const response = await command("checkout");
+  assert.deepEqual(await response.json(), { url: "https://checkout.stripe.com/new" });
+  assert(calls.some(c => c.method === "POST" && c.path.endsWith("/expire")));
+  assert.deepEqual(calls.filter(c => c.path === "billing_apply").map(c => c.args.p_status), ["ended", "checkout"]);
+  assert.equal(calls.find(c => c.path === "/v1/checkout/sessions")!.params.get("line_items[0][quantity]"), "2");
 });
 
 test("repeat checkout retrieves the same saved session", async t => {
@@ -281,27 +316,73 @@ test("events for a previous attempt cannot overwrite the current subscription", 
 });
 
 test("only a payer-approved member can trigger the prorated two-to-three increase", async t => {
-  const pending = { ...paid, pending_member: member, quantity: 3 };
+  const pending = { ...paid, pending_member: member, quantity: 2 };
   const routes = {
     billing_request: pending, billing_read: { ...pending },
-    "GET /v1/subscriptions/sub_1": subscription(), "POST /v1/subscriptions/sub_1": subscription(3),
+    "GET /v1/subscriptions/sub_1": subscription(), "POST /v1/subscriptions/sub_1": subscription(2),
   };
   const calls = transport(t, routes);
   // On the second read, simulate the membership committed by billing_apply.
   let reads = 0;
-  Object.defineProperty(routes, "billing_read", { get: () => reads++ ? { ...paid, quantity: 3 } : pending });
+  Object.defineProperty(routes, "billing_read", { get: () => reads++ ? { ...paid, seats: 3, quantity: 2 } : pending });
   assert.equal((await command("approve", { userId: member, seats: 2 })).status, 200);
   const change = calls.find(c => c.method === "POST" && c.path.includes("subscriptions"))!;
-  assert.equal(change.params.get("items[0][quantity]"), "3");
+  assert.equal(change.params.get("items[0][quantity]"), "2");
   assert.equal(change.params.get("proration_behavior"), "create_prorations");
   assert.equal(change.headers.get("idempotency-key"), "seats:op1");
-  assert.equal(calls.find(c => c.path === "billing_apply")!.args.p_quantity, 3);
+  assert.equal(calls.find(c => c.path === "billing_apply")!.args.p_quantity, 2);
+});
+
+for (const [reason, seats, previous, expected] of [
+  ["migration from full-price billing", 3, 3, 2],
+  ["last teammate leaves", 1, 1, 0],
+  ["solo subscription stays free", 1, 0, 0],
+] as const) {
+  test("subscription reconciliation: " + reason, async t => {
+    const calls = transport(t, {
+      billing_read: { ...paid, seats, observed_quantity: previous, quantity: expected },
+      "GET /v1/subscriptions/sub_1": subscription(previous),
+      "POST /v1/subscriptions/sub_1": subscription(expected),
+    });
+    assert.equal((await event("customer.subscription.updated", subscription(previous))).status, 200);
+    const updates = calls.filter(c => c.method === "POST" && c.path.includes("subscriptions"));
+    assert.equal(updates.length, previous === expected ? 0 : 1);
+    if (updates.length) assert.equal(updates[0].params.get("items[0][quantity]"), String(expected));
+    assert.equal(calls.at(-1)!.args.p_status, "active");
+    assert.equal(calls.at(-1)!.args.p_quantity, expected);
+  });
+}
+
+test("rejoining a paid solo team requires one confirmed billable unit", async t => {
+  const pending = { ...paid, seats: 1, observed_quantity: 0, pending_member: member };
+  let reads = 0;
+  const calls = transport(t, {
+    billing_request: pending,
+    get billing_read() { return reads++ ? paid : pending; },
+    "GET /v1/subscriptions/sub_1": subscription(0),
+    "POST /v1/subscriptions/sub_1": subscription(1),
+  });
+  assert.equal((await command("approve", { userId: member, seats: 1 })).status, 200);
+  assert.equal(calls.find(c => c.method === "POST" && c.path.includes("subscriptions"))!.params.get("items[0][quantity]"), "1");
+  assert.equal(calls.find(c => c.path === "billing_apply")!.args.p_quantity, 1);
+});
+
+test("a checkout that completed at the old price is reconciled against current membership", async t => {
+  const calls = transport(t, {
+    billing_read: { ...base, seats: 3, quantity: 3 },
+    "/v1/checkout/sessions/cs_1": session,
+    "GET /v1/subscriptions/sub_1": subscription(3),
+    "POST /v1/subscriptions/sub_1": subscription(2),
+  });
+  assert.equal((await event()).status, 200);
+  assert.equal(calls.at(-1)!.args.p_quantity, 2);
+  assert.equal(calls.at(-1)!.args.p_status, "active");
 });
 
 test("cron prorates a departure back to one billed unit for two members", async t => {
   const calls = transport(t, {
-    billing_due: [org], billing_read: { ...paid, observed_quantity: 3 },
-    "GET /v1/subscriptions/sub_1": subscription(3), "POST /v1/subscriptions/sub_1": subscription(),
+    billing_due: [org], billing_read: { ...paid, observed_quantity: 2 },
+    "GET /v1/subscriptions/sub_1": subscription(2), "POST /v1/subscriptions/sub_1": subscription(),
   });
   assert.equal((await reconcile(new Request("http://local", { headers: { authorization: "Bearer test-cron" } }))).status, 200);
   assert.equal(calls.find(c => c.path.includes("subscriptions") && c.method === "POST")!.params.get("items[0][quantity]"), "1");
@@ -347,7 +428,7 @@ test("a different Stripe customer cannot claim a team's entitlement", async t =>
 });
 
 test("a subscription with fewer units gets no automatic increase without payer approval", async t => {
-  const calls = transport(t, { billing_read: { ...paid, quantity: 3 }, "/v1/subscriptions/sub_1": subscription() });
+  const calls = transport(t, { billing_read: { ...paid, seats: 3, quantity: 2 }, "/v1/subscriptions/sub_1": subscription() });
   assert.equal((await event("customer.subscription.updated", subscription())).status, 200);
   assert.equal(calls.some(c => c.path === "/v1/subscriptions/sub_1" && c.method === "POST"), false);
   assert.equal(calls.at(-1)!.args.p_status, "attention");

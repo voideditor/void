@@ -1,0 +1,42 @@
+import { Tooltip } from "radix-ui";
+import { useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
+import { usePopupBounds } from "./popups";
+
+/** Its words cut short (an ellipsis), its own or its label's. */
+const isCut = (el: HTMLElement | null) => !!el && [el, ...el.querySelectorAll<HTMLElement>(".label")].some((e) => e.scrollWidth > e.clientWidth);
+
+/**
+ * A tooltip on `children` (which takes a ref), while it's pointed at or focused from the keyboard: not when a menu it opened
+ * closes and gives it focus back. Its portal's there only while it's open: a long chat has hundreds. `cut`: only while
+ * `children`' words are cut short, to say them whole (a menu's long model name). `align`: "end", its right edge at
+ * `children`' (over a row as wide as the sidebar, as Projects is). `offset`: how far from `children` (6; a menu's row's,
+ * 6 from its menu's edge).
+ */
+export function Tip({ label, side = "top", align = "center", cut = false, offset = 6, children }: { label: ReactNode; side?: "top" | "right" | "bottom" | "left"; align?: "start" | "center" | "end"; cut?: boolean; offset?: number; children: ReactElement }) {
+  const [open, setOpen] = useState(false);
+  // Radix types it a button; whatever it is, its words are measured.
+  const trigger = useRef<HTMLButtonElement>(null);
+  return (
+    <Tooltip.Root open={open} onOpenChange={(next) => setOpen(next && (!cut || isCut(trigger.current)))}>
+      <Tooltip.Trigger ref={trigger} asChild onFocus={(event) => event.currentTarget.matches(":focus-visible") || event.preventDefault()}>
+        {children}
+      </Tooltip.Trigger>
+      {open && (
+        <Tooltip.Portal>
+          <TipContent className="tooltip" side={side} align={align} sideOffset={offset}>
+            {label}
+          </TipContent>
+        </Tooltip.Portal>
+      )}
+    </Tooltip.Root>
+  );
+}
+
+/**
+ * A tooltip's content, where it stays (usePopupBounds) read as it's shown: a hidden one reads nothing, so a long chat's
+ * hundreds aren't all drawn again each time the browser comes beside it or goes.
+ */
+function TipContent({ ref, ...props }: ComponentProps<typeof Tooltip.Content>) {
+  const bounds = usePopupBounds();
+  return <Tooltip.Content ref={ref} {...props} {...bounds} />;
+}

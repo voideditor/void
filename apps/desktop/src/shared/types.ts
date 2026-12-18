@@ -1,0 +1,790 @@
+import type { FileUIPart, UIMessage } from "ai";
+import type { WorkState } from "./kanban";
+import type { ReviewRun } from "./reviewRuns";
+import type { CloudState, RemoteTask, TeammateRequest } from "./teams";
+import type { WorkItem } from "./work";
+import type { GitPermissions, GitScope, Proposal } from "./shipping";
+export type { GitAsk, GitPermissions, GitScope, GitStep, Proposal } from "./shipping";
+
+/** The calls the page makes, the events it hears, and the bridge between (shared/api.ts). */
+export type { Api, Bridge, Events } from "./api";
+/** A PR reviewer's review of a commit (shared/reviewRuns.ts). */
+export type { ReviewRun } from "./reviewRuns";
+/** A chat's background agents and commands, and what one did (shared/work.ts). */
+export type { WorkItem, WorkLog } from "./work";
+/** The account's teams, their members, and the one picked (shared/teams.ts). */
+export type { CloudState, MemoryScope, MemorySettings, OutgoingMessage, ProjectMemory, RemoteChat, RemoteTask, Team, TeamMember, TeammateMessages, TeammateRequest } from "./teams";
+
+export interface Worktree {
+  path: string;
+  /** Branch name, or the folder name for a detached HEAD. */
+  label: string;
+  /** null for a detached HEAD (or a worktree git no longer knows). */
+  branch: string | null;
+  /** The repository's own checkout, which the app doesn't show: it shows only the worktrees. */
+  isMain: boolean;
+  /** A branch a task started: the task's worktree path. A task (any other worktree) has none. */
+  task?: string;
+  /** Made by Void: in a folder it makes worktrees in. Only these can be archived; other apps' are theirs to put away. */
+  own?: boolean;
+  /**
+   * The branches it was on before this one, oldest first: a task written to again after its pull request merged goes on
+   * on a branch of its own off the default branch (main/taskLife.ts), its earlier pull requests those branches'.
+   */
+  past?: string[];
+}
+
+/** A worktree's merge state and pull requests (shared/pullRequests.ts). */
+export type { DiffSide, MergeState, PendingComment, PullRequestComment, PullRequestDetails, PullRequestState, PullRequestSummary, ReviewComment, WorktreeStatus } from "./pullRequests";
+
+/** One of the app's skills: what it has an agent do for one of its buttons, or before it starts on a task (check-overlap). */
+export type SkillId = "push" | "create-pr" | "merge-pr" | "merge-worktrees" | "check-overlap";
+
+/**
+ * A file sent with a message, or to be (the AI SDK's), and where it came from, under its name on its card (docs/design.md,
+ * Attachments): a file dropped, its folder (the home folder as ~); a skill, SKILL_FROM; another agent's chat, "Claude Code chat".
+ * None for a file that wasn't on disk (dragged from a page, say), or one sent before this was kept: its card says Local file.
+ */
+export type Attachment = FileUIPart & { from?: string };
+
+/** Where a skill sent as a file comes from: where it's changed. */
+export const SKILL_FROM = "Settings › Skills";
+
+/** A skill as the app uses it: as built in, or as the user changed it in Settings. */
+export interface Skill {
+  id: SkillId;
+  name: string;
+  /** When the app uses it. */
+  description: string;
+  /** Markdown, sent with the message that asks for it. */
+  content: string;
+  /** The user's, not the built-in one. */
+  custom: boolean;
+}
+
+/** A file a reply mentions. */
+export interface FoundFile {
+  /** Absolute. */
+  path: string;
+  /** In the worktree; absolute for a file outside it. */
+  relative: string;
+}
+
+/** A file as its tab shows it: its text, unless it's binary or too big. */
+export type FileContents = { kind: "text"; text: string } | { kind: "binary" } | { kind: "too-big"; size: number };
+
+/** A file in a worktree that sets up a CI pipeline. */
+export interface CiConfig {
+  /** Which CI it's for, e.g. "GitHub Actions". */
+  provider: string;
+  /** The pipeline's name as its file gives it, else the file's name. */
+  name: string;
+  /** Relative to the worktree. */
+  path: string;
+  /** Where its runs are, when the repository's remote tells. */
+  url?: string;
+}
+
+/** A name for a group of chats, with a folder or none: a project's chats work in its folder's worktrees, or in no folder. */
+/** No project's ID: a project as any other (main/projects.ts ensureNoProject), the chats saved in none its. */
+export const NO_PROJECT = "no-project";
+
+export interface Project {
+  id: string;
+  name: string;
+  /** Its folder: a repository's own checkout, or a plain folder. null: none, and its chats have no folder. */
+  path: string | null;
+  /** Its folder is a git repository, where each new chat gets a worktree; a plain folder's chats work in it. */
+  git: boolean;
+  /** The branch its pull requests go into (its Merge into, else its repository's default); null without a folder, or when there's none to tell. */
+  defaultBranch: string | null;
+  /** The branch picked in its settings for its pull requests to go into (Merge into); none, its repository's default. */
+  mergeInto?: string;
+  /** What its tasks' Main agents may do with their work (its settings' GitHub instructions), each as picked or as at first. */
+  gitPermissions: GitPermissions;
+  /** The team project and account for shared GitHub instructions. */
+  gitScope?: GitScope;
+  /**
+   * The branch its own checkout's on, which a new worktree's comes off (git.ts createWorktree): the box's Worktree picker names
+   * a new one by it. Its folder's name in a plain folder or on a detached HEAD, as a worktree's label is; null without a folder
+   * (or with its folder gone).
+   */
+  branch: string | null;
+  /**
+   * Its repository on GitHub (github.com/owner/name, as its folder's origin says): only a project with one has its tasks
+   * sent to its team (cloud.ts). null: none, so its tasks are never shared.
+   */
+  repo: string | null;
+  /** Its folder's other worktrees: the repository's own checkout isn't one of them. */
+  worktrees: Worktree[];
+  /** Worktrees archived out of the sidebar, their folders moved out of the way (into .archived, beside where they were) until restored. */
+  archived: Worktree[];
+  /**
+   * On the team's list but not on this computer (main/teamProjects.ts): no folder, its repository the list's. Its board has
+   * teammates' tasks on it, and Set up where its box would be.
+   */
+  remote?: true;
+}
+
+/**
+ * A chat's message. A user's is their call to the agent (a `UserCall`, see shared/spec.ts), the
+ * other way round from a tool call, the agent's to the app; an assistant's is the reply to it.
+ */
+export interface Message {
+  id: string;
+  role: "user" | "assistant";
+  /** A fork's local context. Its parent owns the shared transcript and the original send. */
+  inheritedFromFork?: true;
+  /** The person who sent this message, captured at send time. Absent when signed out, automated or unknown. */
+  sender?: { id: string; name: string };
+  /** A teammate's message, delivered by this inbox entry. Its text and sender stay together. */
+  inboxId?: string;
+  /** Its text, without a reply's tool calls or the files sent with it. */
+  text: string;
+  /** A task's first message: the name typed for the task with it, shown atop it and sent to the agent with it. */
+  title?: string;
+  /** In order, as the AI SDK has them: a reply's text and tool calls, or the files sent and the text. Just `text` when missing. */
+  parts?: UIMessage["parts"];
+  /** In another agent's chat: its summary of the chat before, which this record goes on from. Not shown. */
+  summary?: boolean;
+  /** A reply's (its last piece's): the tokens its last call took, input and output, how big the chat was as the model saw it. */
+  usage?: number;
+  /** A reply's (its last piece's): it ended as the agent ended it, not stopped, failed or out of steps. */
+  finished?: true;
+  /** A reply's (its last piece's): it ran out of steps before its agent ended it, and Resume goes on with it (docs/design.md, Working). */
+  ranOut?: true;
+  /** The user's: its worktree's files as they were when it was sent, a checkpoint's commit (main/checkpoints.ts), which an edit of it can put back. */
+  checkpoint?: string;
+  /**
+   * The user's, made by editing one (main/edits.ts): the chat it replaced, that message on, which Undo edit brings back; and, if
+   * the edit put its files back, the checkpoint of the files as they were before it.
+   */
+  edit?: { previous: Message[]; files?: string };
+  /** The user's, sent while its chat's reply went: a steer, taken in, or sent as the reply ended (Steer). */
+  steered?: true;
+  /** Sent by the app (what a review round found, a recurring task's words again), not typed by the user. */
+  app?: true;
+  createdAt: number;
+}
+
+/**
+ * What the user sent a chat while its reply went, not taken in yet (docs/design.md, Steering a reply): as typed, with its
+ * files. The reply takes them all in, in their order, as its next tool call ends; what's left as it ends is sent then, all at
+ * once. Till then each can be taken back (to the input box) or moved.
+ */
+export interface Steer {
+  id: string;
+  /** Capture the sender when queued, even if another account is active when the agent takes it in. */
+  sender?: NonNullable<Message["sender"]>;
+  inboxId?: string;
+  text: string;
+  files?: FileUIPart[];
+  /** The app's words (Message.app), steered in as the user's are: its message is the app's too. */
+  app?: true;
+  createdAt: number;
+}
+
+/** Chosen at task creation. A Spec task can also display its conversation without changing its mode. */
+export type ChatMode = "chat" | "spec";
+
+/** A newer version of the app, found among its GitHub releases. */
+export interface AppUpdate {
+  version: string;
+  /** It's downloaded: it goes in as the app quits, or now, from Update. */
+  downloaded: boolean;
+}
+
+/** A question a reply asks the user, with options to pick from; they can also type their own answer. */
+export interface Question {
+  question: string;
+  /** A short label for it, e.g. "Auth method". */
+  header: string;
+  options: { label: string; description?: string | undefined }[];
+  /** More than one option can be picked. */
+  multiSelect?: boolean | undefined;
+}
+
+/**
+ * A tool call waiting for the user: to allow it, to answer questions, or to type in a secret
+ * (an environment variable) the agent's commands will have but the agent never sees.
+ */
+export type UserRequest = { id: string; threadId: string; reviewer?: string } & (
+  | { kind: "approval"; tool: string; summary: string; always?: boolean }
+  | { kind: "questions"; questions: Question[] }
+  | { kind: "env"; name: string; reason: string }
+  | Proposal
+);
+
+
+/** A tool call waiting for the user to allow it. `id` is the tool call's. */
+export type Approval = Extract<UserRequest, { kind: "approval" }>;
+
+/**
+ * What the user said to a request: whether they allow it (or, a plugin's tool, "always": from then on, without asking), their
+ * answer to each question (by question), or the secret. null: skipped.
+ */
+export type RequestAnswer = boolean | "always" | Record<string, string> | { value: string } | null;
+
+/** The browser panel's page, for its toolbar. */
+export interface BrowserState {
+  url: string;
+  title: string;
+  loading: boolean;
+  canGoBack: boolean;
+  canGoForward: boolean;
+}
+
+/** A commit on a worktree's branch, as its Changes tab lists it. */
+export interface CommitSummary {
+  hash: string;
+  /** e.g. "ef6704b". */
+  short: string;
+  /** Its message's first line. */
+  subject: string;
+  /** When it was made, in ms. */
+  at: number;
+}
+
+/** What a worktree's Changes tab shows: all its branch's changes since it left its base, those not committed yet, or a commit's (by its hash). */
+export type ChangesScope = "all" | "uncommitted" | (string & {});
+
+/** Light, dark, or following the system. */
+export type Theme = "system" | "light" | "dark";
+
+/** What the browser's address bar searches with. */
+export type SearchEngine = "google" | "duckduckgo" | "bing";
+
+/**
+ * A pane opened, as usage data names it: a side tab chosen from the New tab, or (once) the reviewers' tab ("tests") or the
+ * board ("board"), kept so their old data reads.
+ */
+export type Pane = "changes" | "files" | "terminal" | "browser" | "pull_request" | "ci" | "tests" | "side_chat" | "running" | "board";
+
+/** A folder Void makes things in: the one chosen in Settings, or its default one. */
+export interface FolderSetting {
+  path: string;
+  /** Chosen in Settings, not the default one. */
+  custom: boolean;
+}
+
+/** The folder new worktrees go in, each in <path>/<repository's folder name>/<branch> (the default: ~/.void/worktrees). */
+export type WorktreesFolder = FolderSetting;
+
+/** The GitHub account new projects' repositories are made with: the GitHub CLI's, on github.com. */
+export interface GitHubAccount {
+  /** The GitHub CLI (gh) is installed. */
+  gh: boolean;
+  signedIn: boolean;
+  /** Its login, when it's signed in and the CLI knows it. */
+  login: string | null;
+}
+
+/** Getting started (welcome/Welcome.tsx), before the app opens: what's left of it. */
+export interface SetupState {
+  /** The Void account signed in: its email (null if it has none); null, signed out. */
+  email: string | null;
+  /** Step 3, AI connections, is done on this computer (where the app has it: plugins/ConnectStep.tsx). */
+  connectionsDone: boolean;
+  /** It shows, rather than the app: signed out, or not gone through on this computer yet. */
+  needed: boolean;
+  /** The email given on the Welcome screen before there were accounts, to start the sign-in's field with. */
+  suggestedEmail: string | null;
+}
+
+/** A code emailed to confirm: a new account's email, or to choose a new password. */
+export type CodeKind = "signup" | "recovery";
+
+/** An editor installed, which files and folders can open in (Open in). */
+export type Editor = { id: string; name: string };
+
+/** What a keyboard shortcut asks the app to do. */
+export type AppCommand = "next-chat" | "previous-chat" | "toggle-terminal" | "toggle-side" | "close-pane" | "close-tab" | "new-task" | "new-agent";
+
+export interface Thread {
+  id: string;
+  /** A replacement Main agent keeps the chat's id. A queued prompt belongs to just one conversation. */
+  conversationId?: string;
+  /** null: not in a project. */
+  projectId: string | null;
+  /** null: no folder, outside a project or in one without a folder. Such a chat can't read files or run commands. */
+  worktreePath: string | null;
+  /** Kept so the thread still shows under a sensible name if its worktree is deleted; empty without a folder. */
+  worktreeLabel: string;
+  title: string;
+  createdAt: number;
+  updatedAt: number;
+  /** Set while closed: not a tab, but in its worktree's chat history and in settings. */
+  archivedAt?: number;
+  /**
+   * The model its replies come from, its own (shared/chatSettings.ts): set as it's made, from its kind's latest; unset, or
+   * its key gone, its kind's latest's.
+   */
+  model?: string;
+  /** How hard its model thinks, its own; unset, the model's default. */
+  effort?: Effort;
+  /** Its model's fast mode, on. */
+  fast?: true;
+  /**
+   * Commands and file changes run without asking first (Full access), its own: set as it's made. Unset, a chat from before
+   * each had its own, going by the app's settings as they were then (AiSettings.before), till one of its own is picked.
+   */
+  autoApprove?: boolean;
+  /** Fixed when the task is created. Older chats without a mode are normalized on read. */
+  mode?: ChatMode;
+  /** Saved by an older version before the task was started. No worktree or reply until the user starts it. */
+  unassigned?: true;
+  /** In the Kanban's Todo, not its Backlog: one not started, or one started and moved back (`shelved`), by its Status. */
+  todo?: true;
+  /**
+   * Started, and put in the Backlog (or Todo, `todo`) by its Status: its worktree, chats and work kept as they are, at work
+   * all the same; written to, it stays there: only its Status moves it (the user's call, Dec 18).
+   */
+  shelved?: true;
+  /** When it was marked done (the Kanban's Done): only ever yours to mark (its Status); written to, it stays done. */
+  doneAt?: number;
+  /** When it was marked canceled (the Kanban's Canceled, Linear's: closed, not done): only ever yours to mark (its Status). */
+  canceledAt?: number;
+  /** When its agent last finished a reply: a task's newer than when it was last seen has its row's blue dot. */
+  finishedAt?: number;
+  /** When it was last shown (any chat of its task's, on this computer): its task's agents finishing after that are new to you. */
+  seenAt?: number;
+  /** Used for board order when an older task was started after it was created. */
+  startedAt?: number;
+  /** How soon it's wanted; unset, no priority. */
+  priority?: Priority;
+  /** A recurring task (its id): asked its words again every hour, day or week; on the board, in Recurring. */
+  recurringId?: string;
+  /**
+   * Where it is on its board, as it was dragged there: a fractional index (fractional-indexing's), compared as text; unset,
+   * not dragged yet (it shows over those that have been, newest first). A shared task's is its team's, in the cloud too.
+   */
+  rank?: string;
+  /** Shared with the team (the eye open) or kept on this Mac (crossed); unset, from before tasks could be shared: kept here. */
+  visibility?: Visibility;
+  /** Who made it, as its Kanban row names them: their Void account, and the name shown for it. Never changes. */
+  creator?: { id: string; name: string };
+  /** The window's own, shown while it's made (renderer/making.ts): never saved. */
+  making?: true;
+  /** The computer it's on: the app's install id there (`devices.install_id`). */
+  deviceId?: string;
+  /** The team it was made in (an agent's, its task's): shown only while that team is, and shared with it (cloud.ts). */
+  teamId?: string;
+  /** Human sends awaiting the team's usage check. Only IDs leave a private chat. Cleared after acknowledgment. */
+  pendingTeamSends?: { id: string; at: number; reserved?: true }[];
+  /** An agent of a task with no worktree: that task's own chat's ID (one with a worktree, its worktree says whose it is). */
+  taskId?: string;
+  /**
+   * The chat that started it (docs/design.md, Agents): the Main agent, for an agent it started (start_agent) or one + made;
+   * any chat, for a background agent (start_background_agent). Its reports and messages go there.
+   */
+  parentId?: string;
+  /** A turn its parent began goes on: its report's owed (kept, so a restart can say it was cut off). */
+  owed?: true;
+  /** What it said of its turn as it ended it (wrap_up): its report's first part. Cleared as a turn its parent began starts. */
+  recap?: string;
+  /** Its last turn was stopped, and none has started since: when, and by whom (you, its parent, or the app quitting). */
+  stopped?: { at: number; by: StopBy };
+  /** A background agent's: it only reads and searches (start_background_agent's read_only). */
+  readOnly?: true;
+  /** A background agent's: the call that started it, whose line in its parent's reply opens its page. */
+  startCall?: string;
+  /** A background agent its parent's turn waited on (wait): a call in its parent's reply, no card on its Background tab's list. */
+  waited?: true;
+  /** Its conversation in the coding agent its replies last came from (Claude Code, Codex, an ACP agent), which the next goes on with. */
+  agentSession?: { agent: string; id: string };
+  /** What it is in its task (unset: the task's own chat, its main agent, or a chat of its own). */
+  role?: Role;
+  /** A side chat's (role "side"): the chat it was made beside, whose column it's a tab of and whose worktree it works in. */
+  sideOf?: string;
+  /** A PR review chat's verdict, as finish_review gives it, till its run has it (main/prReviews.ts). */
+  review?: Review;
+  /** A PR reviewer's review chat (main/prReviews.ts): its run (ReviewRun's id). Never in the state's threads: its run's page shows it (the Background tab's, a bot's Runs'). */
+  reviewRun?: string;
+  /** Visible Main agent chat for this review's permission requests. */
+  reviewFor?: string;
+  messages: Message[];
+  /** What the user sent while its reply went, in order, not taken in yet (Steer). */
+  steers?: Steer[];
+}
+
+/** How soon a task's wanted, most first, as Linear has it; a task without one has none. */
+export type Priority = "urgent" | "high" | "medium" | "low";
+export const PRIORITIES: readonly Priority[] = ["urgent", "high", "medium", "low"];
+
+/** How often a recurring task is asked again: every so many minutes, hours, days, weeks or months (its Schedule says when in them). */
+export type Every = "minute" | "hour" | "day" | "week" | "month";
+
+/**
+ * When a recurring task's asked again, as a calendar's repeat is (RFC 5545's RRULE: FREQ, INTERVAL, BYMINUTE, BYHOUR, BYDAY,
+ * BYMONTHDAY): every `interval` (missing, 1) `every`s, counted from `from` (when it was set; missing, now); an hour's at
+ * `minute` past it; a day's, a week's and a month's at `hour`:`minute` too (0 to 23, this computer's clock); a week's on
+ * `days` (0 Sunday to 6 Saturday, one at least); a month's on its `date` (1 to 31; a shorter month, its last day; missing,
+ * the day it was set). Every field is kept whatever `every` is, so going from hourly to daily keeps its minute, daily to
+ * weekly its time, and back again keeps them too.
+ */
+export interface Schedule {
+  every: Every;
+  interval?: number;
+  minute: number;
+  hour: number;
+  days: number[];
+  date?: number;
+  from?: number;
+}
+
+/** A task made again and again in its project, on its schedule: each time, its task asked its words again (made, if it's gone). */
+export interface Recurring extends Schedule {
+  id: string;
+  projectId: string;
+  title: string;
+  text: string;
+  priority?: Priority;
+  /** Where its task starts on its board, made (the box's Status); In progress (Repeats) if not given. */
+  status?: WorkState;
+  visibility: Visibility;
+  /** When it's next asked (ms since the epoch). */
+  nextAt: number;
+}
+
+/**
+ * A chat's part in its task (Thread.role): an agent (a plain chat, on a branch of the task's); a side chat (a plain chat in
+ * the column beside another, `sideOf`, in its worktree: no agent, no tab or row of its own); a background agent (a chat with
+ * no tab, its parent's helper: its card in its parent's Background tab, never among the state's chats); a reviewer, a task's
+ * reviewer agent from while tasks had those (its project's PR reviewers are its reviewers now), kept as it was but never
+ * shown (isHiddenChat).
+ */
+export type Role = "agent" | "reviewer" | "side" | "background";
+
+/** Who stopped an agent's turn: you (its Stop, its card's), its parent (stop_agent, kill_agent), or the app quitting. */
+export type StopBy = "you" | "parent" | "quit";
+
+/** Kept out of the state's chats: a PR review's (its task's Past Reviews shows it), or a reviewer agent's from before (Role). */
+export const isHiddenChat = (thread: Pick<Thread, "reviewRun" | "role">): boolean => !!thread.reviewRun || thread.role === "reviewer";
+
+/** Kept aside from its task's chats: a side chat (a tab of another's column), or a background agent's (its parent's helper). */
+export const isAside = (thread: Pick<Thread, "role">): boolean => thread.role === "side" || thread.role === "background";
+
+/** A side chat (docs/design.md, A side chat): a tab of its chat's column, not of its task's. */
+export const isSideChat = (thread: Pick<Thread, "role">): boolean => thread.role === "side";
+
+/**
+ * A project's PR reviewer (docs/design.md, PR reviewers): it reviews each commit in its project's tasks, a pull request or
+ * not, here, in a worktree of its own (local); or every pull request in the team's cloud (pr: its bot), which is off for now
+ * (none's made, those made before are listed).
+ */
+export interface RepoReviewer {
+  id: string;
+  projectId: string;
+  name: string;
+  instructions: string;
+  runs: { kind: "local" } | { kind: "pr"; bot: string };
+  /**
+   * One saved from a task's reviewer agent (its Save to project, while tasks had those), when that reviewed: kept as it was,
+   * but never run (main/repoReviewers.ts localOf) nor shown (state.ts). None: a PR reviewer, reviewing every commit.
+   */
+  when?: "done" | "pr";
+  /** Its priority, as a task's (its row's ⋯, on the board); none, none. */
+  priority?: Priority;
+  /** The model its reviews reply with (picked on its page, or the box's it was made in); none (made before bots had their own), your default chat model. */
+  model?: string;
+  /** That model's effort and fast mode for its reviews; none, the model's own. */
+  effort?: Effort;
+  fast?: true;
+}
+
+/** A PR reviewer's verdict (Thread.review, ReviewRun.review): canceled too, once a newer commit made it stale. */
+export type Review = { state: "running" | "none" | "canceled" } | { state: "passed"; summary: string } | { state: "failed"; summary: string; critique?: string };
+
+
+/** A PR reviewer's color: its robot's, its badges', and its comments' tag ("[red-bot]: …"), one bot to a color in a project. */
+export const BOT_COLORS = ["red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"] as const;
+export type BotColor = (typeof BOT_COLORS)[number];
+
+/** A project's PR reviewer (the team's, in the cloud): it reviews every pull request its members open in the project's repository. */
+export interface PrBot {
+  id: string;
+  name: string;
+  color: BotColor;
+  systemPrompt: string;
+  enabled: boolean;
+}
+
+/** How a new project's made: its folder and a private repository on the user's GitHub; or its folder only (local). */
+export type NewProjectKind = "github" | "local";
+
+/** A task shared with the team, or kept on this Mac. */
+export type Visibility = "shared" | "private";
+
+export interface AppState {
+  teammateRequests: TeammateRequest[];
+  /** In sidebar order, as are each project's worktrees. */
+  projects: Project[];
+  /** Oldest first. */
+  threads: Thread[];
+  /**
+   * Other agents' chats, by "agent:id", opened (true) or closed (false) as tabs. The rest are
+   * tabs while they're among their worktree's few most recent.
+   */
+  agentTabs: Record<string, boolean>;
+  /** Chats with a reply in progress. */
+  replying: string[];
+  /** When each of those replies began (ms since the epoch), by chat. */
+  replyingSince: Record<string, number>;
+  /** Subagents working in the background (start_background_agent's run_in_background), by chat. */
+  subagents: Record<string, number>;
+  /**
+   * Chats owing their parent a report (main/agent/agents.ts): on a turn it began, or done with it, their report not in its chat
+   * yet. At work, as their parent sees them: what it handed them (a spec's items, start_agent's) shows in progress till then.
+   */
+  owing: string[];
+  /** Each chat's background agents and background commands since the app started, oldest first (main/tasks.ts). */
+  work: Record<string, WorkItem[]>;
+  /** Tool calls waiting for the user, oldest first. */
+  requests: UserRequest[];
+  /** The account's teams, and the one picked. */
+  cloud: CloudState;
+  /** Tasks shared with the team picked from elsewhere, to show (read only) on their projects' Kanbans. */
+  remoteTasks: RemoteTask[];
+  /** The projects' recurring tasks. */
+  recurring: Recurring[];
+  /** The projects' PR reviewers that run here. */
+  repoReviewers: RepoReviewer[];
+  /** The projects' PR reviewers' reviews of their tasks' commits, oldest first. */
+  reviewRuns: ReviewRun[];
+}
+
+/** The state as sent to a page: the threads it has, unchanged since, by their ids; the rest whole (main/ipc.ts). */
+export interface StateDelta extends Omit<AppState, "threads"> {
+  threads: (Thread | string)[];
+  delta: true;
+}
+
+/** A coding agent whose chats the app finds on disk: Claude Code, Codex, OpenCode, Cursor, or Copilot in VS Code. */
+export type AgentKind = "claude" | "codex" | "opencode" | "cursor" | "copilot";
+
+/** A chat another coding agent had in a worktree, found in its files; the app only reads it. */
+export interface AgentThread {
+  /** The agent's own id for it. */
+  id: string;
+  agent: AgentKind;
+  /** The worktree it ran in, or the one its folder is in. */
+  worktreePath: string;
+  title: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** What can be reordered by dragging; each kind only within its parent. */
+export type SortableKind = "project" | "worktree";
+
+/** A repo the user has used with another coding agent, offered as a project: its main worktree (`path`), and its name. */
+export interface Suggestion { path: string; label: string }
+
+export interface CreateThreadInput {
+  /** The page's ID for it, which shows it at once, as it's made (renderer/making.ts); else a new one. */
+  id?: string;
+  /** The page's ID for its message, as it shows it: saved by it, it can be edited from the first (UserBubble); else a new one. */
+  messageId?: string;
+  /** null: not in a project, and no folder. */
+  projectId: string | null;
+  /** In a project with a folder, `null` creates a new worktree for the thread; otherwise always `null`. */
+  worktreePath: string | null;
+  text: string;
+  /** What a new worktree's branch is named after; the message if not given. */
+  worktreeName?: string;
+  /** The model for its replies, and how (as the task box shows them); not given, the latest new tasks start with. */
+  model?: string;
+  effort?: Effort;
+  fast?: true;
+  autoApprove?: boolean;
+  /** Files sent with the message, as data URLs; with one, the text can be empty. */
+  files?: FileUIPart[];
+  /** Shared with the team, or kept on this Mac: the eye by the input box, as it was when it was sent. */
+  visibility?: Visibility;
+  /** Its name; else its message's first line. */
+  title?: string;
+  priority?: Priority;
+  /** Where it starts on its board (the box's Status, opened out): In progress if not given. */
+  status?: WorkState;
+  /** The recurring task making it. */
+  recurringId?: string;
+}
+
+/**
+ * How the user signs in to a provider:
+ * - key: an API key (and whatever its address needs, like an account ID)
+ * - aws-profile: Amazon Bedrock, through a profile in ~/.aws (SSO or a named profile)
+ * - aws-keys: Amazon Bedrock, with AWS access keys
+ * - gcloud: Google Vertex AI, with Google Cloud credentials (gcloud auth, or the environment)
+ * - azure-cli: Azure, with Microsoft Entra ID through the Azure CLI
+ * - custom: any OpenAI-compatible API, at an address of the user's
+ * - cli: a coding agent run as its own program, signed in to in it (Claude Code, Codex, an ACP agent)
+ */
+export type ConnectMethod = "key" | "aws-profile" | "aws-keys" | "gcloud" | "azure-cli" | "custom" | "cli";
+
+/** Something to fill in to sign in. */
+export interface ConnectField {
+  name: string;
+  label: string;
+  /** Kept encrypted, and typed into a hidden field. */
+  secret?: boolean;
+  optional?: boolean;
+  placeholder?: string;
+  /** What it starts as: found in the environment or the provider's own config, say. */
+  value?: string | undefined;
+  /** To pick from (AWS profiles, say); anything else can be typed too. */
+  options?: string[];
+}
+
+/** One way to sign in to a provider, with what it takes. */
+export interface ConnectOption {
+  method: ConnectMethod;
+  label: string;
+  fields: ConnectField[];
+}
+
+/** How a coding agent's own sign-in goes on, run by the app: in the browser (its page opened), or in a terminal Settings shows. */
+export type SignInWay = "browser" | "terminal";
+
+/** A provider that can be connected: models.dev's catalog (as OpenCode uses it), and any OpenAI-compatible API. */
+export interface ProviderChoice {
+  id: string;
+  name: string;
+  /** Listed first. */
+  popular?: boolean;
+  /** A coding agent run as its own program, on the user's own plan (Claude Code, Codex, an ACP agent): listed with those. */
+  agent?: true;
+  /** Recommended (Claude Code, Codex): its tag after its name in the list. */
+  recommended?: true;
+  methods: [ConnectOption, ...ConnectOption[]];
+}
+
+/** A provider replies can come from now, and `how` it's signed in: "API key ••••1234", "AWS profile work · us-west-2", "$OPENROUTER_API_KEY", "Running on this computer". */
+export type ProviderStatus = { id: string; name: string; how: string };
+
+/** How hard a model thinks before it answers: not at all ("none", for models that can skip it) up to its most ("max"). */
+export type Effort = "none" | "low" | "medium" | "high" | "xhigh" | "max";
+
+export interface ModelOption {
+  /** Anthropic's and OpenAI's own models by their IDs, e.g. "claude-fable-5-1"; others' as "<provider>/<model ID>". */
+  id: string;
+  /** Its provider's ID. */
+  provider: string;
+  label: string;
+  /** The efforts it takes, least first; none, for a model whose effort can't be set. */
+  efforts: Effort[];
+  /** The effort it uses unless another's picked: its provider's default for it; none where that isn't known (an agent's own). */
+  defaultEffort?: Effort;
+  /** It has a fast mode: its replies come faster, for more of the user's plan or money. Off unless turned on. */
+  fast?: true;
+}
+
+/** The latest picked for a kind of chat (shared/chatSettings.ts), which a new one of its kind starts with. */
+export interface ChatDefaults {
+  /** The model, or null with no provider. */
+  model: string | null;
+  /** Commands and file changes run without asking first (Full access). */
+  autoApprove: boolean;
+  /** The effort picked for each model, by its ID; one not picked uses its default. */
+  efforts: Partial<Record<string, Effort>>;
+  /** The models whose fast mode is on, by their IDs. */
+  fast: Partial<Record<string, boolean>>;
+}
+
+/**
+ * What the page may know about the AI settings: never the keys themselves. Its own ChatDefaults: the latest picked for a
+ * task's chats (its Main agent's, its agents'), the task box's and Settings' too, which a new one starts with.
+ */
+export interface AiSettings extends ChatDefaults {
+  /** Where replies can come from: providers connected in Settings, found in the environment, or running on this computer. */
+  providers: ProviderStatus[];
+  /** Their models, in their order; the first is the default. */
+  models: ModelOption[];
+  /** The latest picked for a side chat, which a new side chat starts with: at first, a task's, but Low where its model has it. */
+  side: ChatDefaults;
+  /** The app's as they were before each chat had its own settings: what a chat from then goes by till one's picked for it. */
+  before: ChatDefaults;
+  /** The global default for new tasks only. */
+  mode: ChatMode;
+}
+
+/** Something a plugin's server needs given before it's added: a key, or part of its address or command. */
+export interface PluginInput {
+  /** What the value's given as: "header:<name>", "env:<name>" or "var:<name>" (a part of an address, a header or a command). */
+  id: string;
+  /** As the server's maker wrote it, e.g. CONTEXT7_API_KEY. */
+  name: string;
+  description: string;
+  secret: boolean;
+  required: boolean;
+}
+
+/**
+ * A plugin's icon's address, if it has one (see pluginIcon), a curated one's bundled logo ("logo:" and its slug); and its
+ * icon for dark's, where its server gives one of its own (an icon of the registry's with the theme dark).
+ */
+export type PluginIcons = { icon: string | null; iconDark?: string };
+
+/** An MCP server the registry lists that can be added: connected to on the web, or installed (a package run here, by `command`). */
+export type RegistryServer = {
+  /** Its name in the registry, e.g. "io.github.upstash/context7": what it's added by. */
+  name: string;
+  /** What it's called: its title, else its name's last part. */
+  title: string;
+  description: string;
+  /** What it needs given before it's added. */
+  inputs: PluginInput[];
+} & PluginIcons & ({ add: "remote" } | { add: "package"; command: string });
+
+export interface RegistryPage {
+  servers: RegistryServer[];
+  /** Where the next page starts; null at the last. */
+  next: string | null;
+}
+
+/** Whether a plugin's tool runs without asking ("allow"), or asks the user each time. */
+export type ToolPermission = "allow" | "ask";
+
+export interface PluginTool {
+  name: string;
+  /** Its title, else its name. */
+  title: string;
+  description: string;
+  permission: ToolPermission;
+}
+
+/**
+ * How an added plugin is: being reached; connected, with its tools; needing the user to sign in (or signing in); needing keys
+ * its server turned it away without; or failed, and why.
+ */
+export type PluginStatus =
+  | { state: "connecting" } | { state: "connected"; tools: PluginTool[] }
+  | { state: "sign-in" } | { state: "signing-in" }
+  | { state: "keys"; inputs: PluginInput[]; error?: string }
+  | { state: "failed"; error: string };
+
+/** A plugin: an MCP server whose tools the agent uses. */
+export interface PluginInfo extends PluginIcons {
+  id: string;
+  /** Its server's name in the registry; or, brought over from another app, its key there (ImportableServer's). */
+  name: string;
+  title: string;
+  description: string;
+  /** Reached on the web, or run on this computer. */
+  kind: "remote" | "package";
+  /** Its address, or the command that runs it. */
+  where: string;
+  status: PluginStatus;
+}
+
+/** An MCP server set up in another app on this computer, which can be brought over as a plugin. */
+export interface ImportableServer {
+  /** The app's id and the server's name there, e.g. "claude-code:linear". */
+  key: string;
+  name: string;
+  /** The app it's set up in, e.g. "Claude Code"; and the others it's set up in, the same. */
+  app: string;
+  alsoIn: string[];
+  /** Its address, or the command that runs it. */
+  where: string;
+}

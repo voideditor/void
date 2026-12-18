@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Window, through · Void</title>
+<style>
+  :root { --ground: #0c0c0d; }
+  :root[data-bg="light"] { --ground: #ffffff; }
+  html, body { margin: 0; height: 100%; background: var(--ground); overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="The Void cube as a window into deep space, its band a soft haze winding through the inside"></canvas>
+<script type="module">
+import { createGL, program, FULLSCREEN_VS, faceTextureArray, FACES_GLSL, quat, ISO, LIGHT, EDGE_PROJ, HAIRLINE_WIDTH, Spinner, run, autosize, params, reducedMotion, turn, clamp, makeAccumulator } from './gl.js';
+import { rng, distToThrough, ASTEROID3D } from '../lib/void-core.js';
+import { makeLights, interiorLights, towardViewer, apply3, ROCK } from './through.js';
+
+const bg = params.get('bg') === 'light' ? 'light' : 'dark';
+document.documentElement.dataset.bg = bg;
+const dark = bg === 'dark';
+const canvas = document.getElementById('c');
+const gl = createGL(canvas, { antialias: false });
+const size = autosize(canvas, 2, 3.2e6);
+const scale = +(params.get('scale') || 1);
+
+// ---- motion: rest in the icon, a slow full turn with a breath of elevation, rest again (8 s, seamless) ----
+const PERIOD = 8;
+const START = 0.8;
+const END = PERIOD - 0.8;
+const VERTICAL = quat.apply(ISO, [0, 1, 0]);
+function pose(t) {
+  const p = turn((t - START) / (END - START), { over: 0.006, back: 0.12 });
+  const spin = quat.axisAngle(VERTICAL, -2 * Math.PI * p);
+  const lift = quat.axisAngle([1, 0, 0], (16 * Math.PI) / 180 * Math.sin(Math.PI * clamp(p)) ** 2);
+  return quat.mul(lift, quat.mul(spin, ISO));
+}
+
+// ---- the asteroid: orbits once per loop inside the cube, passing its place in the icon (ASTEROID3D) at rest ----
+const asteroid = (() => {
+  const P0 = ASTEROID3D.p;
+  const vn = ROCK.dir;
+  const toC = P0.map((c) => -c);
+  const d = toC[0] * vn[0] + toC[1] * vn[1] + toC[2] * vn[2];
+  const radial = toC.map((c, i) => c - d * vn[i]);
+  const rl = Math.hypot(...radial);
+  const rad = 0.42;
+  const C0 = P0.map((c, i) => c + (radial[i] / rl) * rad);
+  const A = P0.map((c, i) => c - C0[i]);
+  const B = vn.map((c) => c * rad);
+  return { C0, A, B };
+})();
+
+// ---- volumes: nebula noise and the V's neighborhood (the nebula gathers along it) ----
+function volumeTextures() {
+  const N = 64;
+  const rand = rng(11);
+  const lat = (G) => {
+    const a = new Float32Array(G * G * G);
+    for (let i = 0; i < a.length; i++) a[i] = rand();
+    return a;
+  };
+  const neb = new Float32Array(N * N * N);
+  let amp = 1;
+  let tot = 0;
+  for (const G of [4, 8, 16, 32]) {
+    const L = lat(G);
+    for (let z = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const fx = (x / N) * G, fy = (y / N) * G, fz = (z / N) * G;
+      const ix = Math.floor(fx), iy = Math.floor(fy), iz = Math.floor(fz);
+      const tx = fx - ix, ty = fy - iy, tz = fz - iz;
+      const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty), sz = tz * tz * (3 - 2 * tz);
+      const g = (i, j, k) => L[((iz + k) % G) * G * G + ((iy + j) % G) * G + ((ix + i) % G)];
+      const c00 = g(0, 0, 0) + (g(1, 0, 0) - g(0, 0, 0)) * sx;
+      const c10 = g(0, 1, 0) + (g(1, 1, 0) - g(0, 1, 0)) * sx;
+      const c01 = g(0, 0, 1) + (g(1, 0, 1) - g(0, 0, 1)) * sx;
+      const c11 = g(0, 1, 1) + (g(1, 1, 1) - g(0, 1, 1)) * sx;
+      const c0 = c00 + (c10 - c00) * sy;
+      const c1 = c01 + (c11 - c01) * sy;
+      neb[(z * N + y) * N + x] += amp * (c0 + (c1 - c0) * sz);
+    }
+    tot += amp;
+    amp *= 0.5;
+  }
+  const M = 32;
+  const prox = new Uint8Array(M * M * M);
+  for (let z = 0; z < M; z++) for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) {
+    const p = [((x + 0.5) / M) * 2 - 1, ((y + 0.5) / M) * 2 - 1, ((z + 0.5) / M) * 2 - 1];
+    const dd = distToThrough(p);
+    prox[(z * M + y) * M + x] = 255 * Math.exp(-(dd * dd) / (2 * 0.22 * 0.22));
+  }
+  const nebU8 = new Uint8Array(N * N * N);
+  for (let i = 0; i < neb.length; i++) nebU8[i] = clamp(neb[i] / tot) * 255;
+  const mk = (data, n, wrap) => {
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_3D, t);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, n, n, n, 0, gl.RED, gl.UNSIGNED_BYTE, data);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, p, wrap);
+    return t;
+  };
+  return { neb: mk(nebU8, N, gl.REPEAT), prox: mk(prox, M, gl.CLAMP_TO_EDGE) };
+}
+
+const fs = `#version 300 es
+precision highp float;
+precision highp sampler2DArray;
+precision highp sampler3D;
+uniform sampler2DArray uTex;
+uniform sampler3D uNeb, uProx;
+uniform mat3 uRot;          // local → view
+uniform vec2 uC; uniform float uK; uniform vec2 uRes;
+uniform vec3 uL; uniform float uA;
+uniform vec2 uHull[8]; uniform int uHullN;
+uniform vec4 uEdge[12]; uniform vec3 uEdgeW[12]; // (inner, silhouette, back) weights
+uniform float uLine; uniform float uDark; uniform float uTime; uniform float uSeed;
+uniform vec2 uShadowC; uniform vec2 uShadowSig; uniform float uShadowA;
+in vec2 vNdc; out vec4 o;
+${FACES_GLSL}
+const float TAU = 6.28318530718;
+
+float hash13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+vec4 hash43(vec3 p) {
+  vec4 q = fract(vec4(p.xyzx) * vec4(0.1031, 0.1030, 0.0973, 0.1099));
+  q += dot(q, q.wzxy + 33.33);
+  return fract((q.xxyz + q.yzzw) * q.zywx);
+}
+float segDist(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-9), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+
+void main() {
+  vec2 px = gl_FragCoord.xy;
+  // silhouette: signed distance to the projected hull (convex, counter-clockwise)
+  float sd = -1e9;
+  for (int i = 0; i < 8; i++) {
+    if (i >= uHullN) break;
+    vec2 a = uHull[i], b = uHull[(i + 1) % uHullN];
+    vec2 e = normalize(b - a);
+    sd = max(sd, (px - a).x * e.y - (px - a).y * e.x);
+  }
+  float cover = clamp(0.5 - sd, 0.0, 1.0);
+  // ground
+  vec4 ground = vec4(0.0);
+  if (uDark < 0.5) {
+    vec2 q = (px - uShadowC) / uShadowSig;
+    ground = vec4(0.0, 0.0, 0.0, uShadowA * exp(-0.5 * dot(q, q)));
+  }
+  float outline = uDark * clamp(uLine * 0.5 - abs(sd) + 0.5, 0.0, 1.0);
+  if (sd > uLine + 1.0) { o = ground; return; }
+
+  // the ray, in the cube's own frame (orthographic: every ray points straight in)
+  vec3 rov = vec3((px - uC) / uK, 8.0);
+  vec3 rdv = vec3(0.0, 0.0, -1.0);
+  mat3 toLocal = transpose(uRot);
+  vec3 ro = toLocal * rov, rd = toLocal * rdv;
+  vec3 inv = 1.0 / rd;
+  vec3 ta = (-1.0 - ro) * inv, tb = (1.0 - ro) * inv;
+  vec3 tmin = min(ta, tb), tmax = max(ta, tb);
+  float t0 = max(max(tmin.x, tmin.y), tmin.z);
+  float t1 = min(min(tmax.x, tmax.y), tmax.z);
+  vec3 col = vec3(0.0);
+  float alpha = 0.0;
+  if (t1 > t0) {
+    vec3 p0 = ro + rd * t0;
+    // which face we enter through
+    int f = 0;
+    vec3 ap = abs(p0);
+    if (ap.x >= ap.y && ap.x >= ap.z) f = p0.x > 0.0 ? 2 : 4;
+    else if (ap.y >= ap.z) f = p0.y > 0.0 ? 0 : 5;
+    else f = p0.z > 0.0 ? 1 : 3;
+    vec3 n = uRot * FACE_N[f];
+    float tone = uA + dot(uL, n);
+    vec2 uv = vec2(dot(p0 - FACE_O[f], FACE_U[f]), dot(p0 - FACE_O[f], FACE_V[f])) * 0.5;
+    vec4 Lt = texture(uTex, vec3(uv, float(f)));
+    float z = (Lt.r * 255.0 - 128.0) / 32.0;
+
+    // inside: a faint nebula, gathered about the V; the stars, the V and the rock are added after, as light
+    vec3 inner = vec3(0.0);
+
+    // nebula: emission only, marched with a per-pixel jitter
+    float neb = 0.0;
+    float jit = hash13(vec3(px, uSeed));
+    const int NS = 22;
+    float dt = (t1 - t0) / float(NS);
+    vec3 drift = 0.12 * vec3(cos(TAU * uTime / 8.0), sin(TAU * uTime / 8.0), 0.0);
+    float glowNeb = 0.0;
+    for (int i = 0; i < NS; i++) {
+      vec3 p = ro + rd * (t0 + (float(i) + jit) * dt);
+      float nv = texture(uNeb, p * 0.33 + drift + 0.5).r;
+      float pr = texture(uProx, p * 0.5 + 0.5).r;
+      float d = smoothstep(0.42, 0.85, nv);
+      neb += d * d * dt;
+      glowNeb += pr * d * dt;
+    }
+    inner += vec3(0.84, 0.9, 1.0) * neb * 0.05 + vec3(1.0, 0.96, 0.92) * glowNeb * 0.16;
+
+    // the glass: the icon's tone and grain, a little reflectance growing at grazing angles
+    float cosI = abs(n.z);
+    float fres = 0.04 + 0.96 * pow(1.0 - cosI, 5.0);
+    float glass = (tone + (13.0 + 0.24 * tone) * z * 0.6) / 255.0;
+    // a softbox up and to the left, in front: its reflection slides across the glass while the cube turns
+    // (in the icon's pose every face reflects backwards, so it never shows at rest)
+    vec3 pv3 = uRot * p0;
+    vec3 rr = reflect(vec3(0.0, 0.0, -1.0), n);
+    vec3 boxC = vec3(-2.6, 3.4, 5.0);
+    vec3 boxN = normalize(-boxC);
+    float den = dot(rr, boxN);
+    float glint = 0.0;
+    if (den < -1e-3) {
+      float th = dot(boxC - pv3, boxN) / den;
+      if (th > 0.0) {
+        vec3 hit = pv3 + rr * th - boxC;
+        vec3 bx = normalize(cross(boxN, vec3(0.0, 1.0, 0.0)));
+        vec3 by = cross(bx, boxN);
+        vec2 q = vec2(dot(hit, bx), dot(hit, by)) / vec2(2.4, 1.1);
+        glint = smoothstep(1.0, 0.55, abs(q.x)) * smoothstep(1.0, 0.4, abs(q.y));
+      }
+    }
+    vec3 c = inner * 0.85 + vec3(glass) * 0.86 + vec3(fres * 0.22) + vec3(glint * (0.1 + 0.5 * fres) * 0.55);
+
+    // back edges seen through the glass, faint; front edges crisp
+    float lineIn = 0.0, lineBack = 0.0;
+    for (int i = 0; i < 12; i++) {
+      float d = segDist(px, uEdge[i].xy, uEdge[i].zw);
+      lineIn = max(lineIn, uEdgeW[i].x * clamp(uLine * 0.5 - d + 0.5, 0.0, 1.0));
+      lineBack = max(lineBack, uEdgeW[i].z * clamp(uLine * 0.4 - d + 0.5, 0.0, 1.0));
+    }
+    c = mix(c, vec3(0.62), lineBack * 0.22);
+    c = mix(c, vec3(196.0 / 255.0), lineIn * 0.9);
+    col = c;
+    alpha = 1.0;
+  }
+  // compose: cube over ground, outline on top (premultiplied)
+  vec4 cube = vec4(col * cover, cover);
+  vec4 res = cube + ground * (1.0 - cube.a);
+  vec4 ol = vec4(vec3(196.0 / 255.0) * 0.9 * outline, 0.9 * outline);
+  o = ol + res * (1.0 - ol.a);
+}`;
+
+const prog = program(gl, FULLSCREEN_VS, fs);
+const lights = makeLights(gl);
+const vao = gl.createVertexArray();
+const tex = faceTextureArray(gl, 1024);
+const vols = volumeTextures();
+const accumulate = makeAccumulator(gl);
+
+const corners = [];
+for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) corners.push([x, y, z]);
+const EDGES = [];
+for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) {
+  const a = corners[i];
+  const b = corners[j];
+  const diff = a.filter((v, k) => v !== b[k]).length;
+  if (diff === 1) {
+    const axis = [0, 1, 2].find((k) => a[k] !== b[k]);
+    const others = [0, 1, 2].filter((k) => k !== axis);
+    // the two faces that share this edge: normals along the other two axes, signed by the edge's position
+    const normals = others.map((k) => [0, 1, 2].map((c) => (c === k ? a[k] : 0)));
+    EDGES.push({ i, j, normals });
+  }
+}
+function hull(points) {
+  const p = points.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower = [];
+  for (const q of p) {
+    while (lower.length >= 2 && cross(lower.at(-2), lower.at(-1), q) <= 1e-9) lower.pop();
+    lower.push(q);
+  }
+  const upper = [];
+  for (const q of p.reverse()) {
+    while (upper.length >= 2 && cross(upper.at(-2), upper.at(-1), q) <= 1e-9) upper.pop();
+    upper.push(q);
+  }
+  return lower.slice(0, -1).concat(upper.slice(0, -1)); // counter-clockwise
+}
+const sstep = (a, b, x) => {
+  const t = clamp((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+
+function draw(t, q, W, H, jitter = [0, 0], seed = 0) {
+  const s = Math.min(W, H);
+  const edge = (327 / 1024) * s * scale;
+  const k = edge / EDGE_PROJ;
+  const cx = W / 2 + jitter[0];
+  const cy = H / 2 + (15 / 1024) * s * scale + jitter[1];
+  const m = quat.mat3(q);
+  const toView = (v) => [m[0] * v[0] + m[3] * v[1] + m[6] * v[2], m[1] * v[0] + m[4] * v[1] + m[7] * v[2], m[2] * v[0] + m[5] * v[1] + m[8] * v[2]];
+  const scr = corners.map((c) => {
+    const v = toView(c);
+    return [cx + v[0] * k, cy + v[1] * k];
+  });
+  const h = hull(scr);
+  const hullArr = new Float32Array(16);
+  h.forEach((p, i) => hullArr.set(p, i * 2));
+  const edgeArr = new Float32Array(48);
+  const edgeW = new Float32Array(36);
+  EDGES.forEach((e, i) => {
+    edgeArr.set([...scr[e.i], ...scr[e.j]], i * 4);
+    const [za, zb] = e.normals.map((nrm) => sstep(-0.02, 0.02, toView(nrm)[2]));
+    edgeW.set([za * zb, za * (1 - zb) + zb * (1 - za), (1 - za) * (1 - zb)], i * 3);
+  });
+  let ext = 0;
+  for (const c of corners) ext = Math.max(ext, Math.abs(toView(c)[0]));
+  const f = ext / Math.SQRT2;
+  const ph = (Math.PI * 2 * t) / PERIOD;
+  const ast = [0, 1, 2].map((i) => asteroid.C0[i] + asteroid.A[i] * Math.cos(ph) + asteroid.B[i] * Math.sin(ph));
+  const astVel = [0, 1, 2].map((i) => -asteroid.A[i] * Math.sin(ph) + asteroid.B[i] * Math.cos(ph));
+  const avl = Math.hypot(...astVel) || 1;
+
+  gl.useProgram(prog.p);
+  const u = prog.u;
+  gl.uniformMatrix3fv(u.uRot, false, m);
+  gl.uniform2f(u.uC, cx, cy);
+  gl.uniform1f(u.uK, k);
+  gl.uniform2f(u.uRes, W, H);
+  gl.uniform3f(u.uL, ...LIGHT.L);
+  gl.uniform1f(u.uA, LIGHT.A);
+  gl.uniform2fv(u.uHull, hullArr);
+  gl.uniform1i(u.uHullN, h.length);
+  gl.uniform4fv(u.uEdge, edgeArr);
+  gl.uniform3fv(u.uEdgeW, edgeW);
+  gl.uniform1f(u.uLine, Math.max(1, HAIRLINE_WIDTH * edge));
+  gl.uniform1f(u.uDark, dark ? 1 : 0);
+  gl.uniform1f(u.uTime, t);
+  gl.uniform1f(u.uSeed, seed);
+  gl.uniform2f(u.uShadowC, cx, cy - 1.074 * edge);
+  gl.uniform2f(u.uShadowSig, 0.245 * edge * f, 0.09 * edge * (0.85 + 0.15 * f));
+  gl.uniform1f(u.uShadowA, 0.235 / Math.sqrt(f));
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
+  gl.uniform1i(u.uTex, 0);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_3D, vols.neb);
+  gl.uniform1i(u.uNeb, 1);
+  gl.activeTexture(gl.TEXTURE2);
+  gl.bindTexture(gl.TEXTURE_3D, vols.prox);
+  gl.uniform1i(u.uProx, 2);
+  gl.bindVertexArray(vao);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.disable(gl.BLEND);
+  // the shared sky, the V and the rock, through clear glass
+  const { sprites, strips } = interiorLights({
+    project: (p) => {
+      const v = apply3(m, p);
+      return [cx + v[0] * k, cy + v[1] * k];
+    },
+    dLocal: towardViewer(m),
+    sigma: 0.14,
+    k,
+    stars: 2400,
+    gain: 0.88,
+    time: t,
+    rockAt: ast,
+    rockDir: astVel.map((v) => v / avl),
+    spin: ph * 3,
+  });
+  lights(W, H, sprites, strips);
+}
+
+function render(t, q) {
+  const { W, H } = size();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, W, H);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  draw(t, q, W, H, [0, 0], t * 7.31 % 1);
+}
+
+const fps = +(params.get('fps') || 30);
+const subframes = +(params.get('mb') || 10);
+function renderCapture(t) {
+  const { W, H } = size();
+  const shutter = 0.35 / fps;
+  accumulate(W, H, subframes, (j, i) => {
+    const ts = (((t + ((i + 0.5) / subframes - 0.5) * shutter) % PERIOD) + PERIOD) % PERIOD;
+    draw(ts, pose(ts), W, H, j, i / subframes);
+  });
+}
+
+const still = params.has('t') ? +params.get('t') : null;
+const spinner = new Spinner(canvas, { pose, period: PERIOD });
+let clock = 0;
+run(
+  (now, dt) => {
+    clock += reducedMotion ? 0 : dt;
+    if (still !== null) return render(still, pose(still));
+    const { q } = spinner.step(now, dt, reducedMotion);
+    render(clock % PERIOD, q);
+  },
+  { frame: (t) => renderCapture(still ?? t) },
+);
+</script>
+</body>
+</html>

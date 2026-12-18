@@ -1,0 +1,143 @@
+/* Getting started, the first run's Welcome screen (docs/design.md, Layouts): the cube in dots behind, a step's words in a column
+   at the left. Always dark: the app asks for the dark theme while it shows (setup.ts). Only its top, the title bar's strip,
+   moves the window. A step's own title and words are the column's children: what's nested (an error note, step 3) keeps
+   its own. */
+.welcome {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+/* The strip that moves the window (styles.css), across the top. */
+.welcome > .titlebar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+}
+
+.welcome-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.welcome-copy {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 120px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 400px;
+  view-transition-name: welcome-copy;
+}
+
+/* From one screen to the next (fade() in Welcome.tsx): at once, no fade. */
+::view-transition-old(welcome-copy),
+::view-transition-new(welcome-copy) {
+  animation: none;
+}
+
+
+
+/* A step's title and words; the first run's plugins step's (ConnectStep) as theirs. */
+.welcome-copy > h1,
+.connect-step-title {
+  margin: 0;
+  font-size: var(--text-display);
+  font-weight: var(--weight-light);
+  line-height: var(--leading-display);
+  letter-spacing: var(--tracking-display);
+}
+
+.welcome-copy > p,
+.connect-step-about {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: var(--text-2xl);
+  line-height: var(--leading-2xl);
+}
+
+/* A step's fields and buttons (and what else it can do, under it), 8 apart. */
+.welcome-form,
+.welcome-column,
+.welcome-row,
+.welcome-links {
+  display: flex;
+  gap: 8px;
+}
+
+.welcome-form,
+.welcome-column {
+  margin-top: 32px;
+}
+
+/* Logging in or signing up: Continue with Google, "or", the email, then the password and its button, one under the other;
+   Forgot password?, a link, in the middle under them. */
+.welcome-column {
+  flex-direction: column;
+}
+
+.welcome-column .welcome-column {
+  margin-top: 0;
+}
+
+.welcome-forgot {
+  align-self: center;
+}
+
+/* Signing up instead (or logging in), a line in --muted with its link, in the middle 16 under the form. */
+.welcome-copy > .welcome-switch {
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  text-align: center;
+}
+
+:is(.welcome-row, .welcome-form) .input {
+  flex: 1;
+}
+
+/* What else a step can do, under it (ghost buttons); a step that's only buttons has them 32 under its words. */
+.welcome-links {
+  margin-top: 12px;
+}
+
+.welcome-links.welcome-actions {
+  margin-top: 32px;
+}
+
+/* A ghost button first in the row has its words in line with the fields over it. */
+.welcome-links > .button.ghost:first-child {
+  margin-left: -12px;
+}
+
+.welcome-copy .welcome-waiting {
+  margin-top: 16px;
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+
+.connect-step-go {
+  align-self: flex-start;
+  margin-top: 32px;
+}
+
+/* Step 3, AI connections: the Plugins page's step, as it draws itself; taller than the window, it scrolls in the column,
+   40 from the window's top and bottom. Scrolled up under the window's strip, it's still clicked rather than dragged. */
+.welcome-connections {
+  min-height: 0;
+  padding: 40px 0;
+  overflow-y: auto;
+  -webkit-app-region: no-drag;
+}
+
+@media (max-width: 859px) {
+  .welcome-copy {
+    left: 40px;
+    width: 360px;
+  }
+}

@@ -1,0 +1,311 @@
+/*
+ * Void's design tokens (docs/design.md): its colors by role, light and dark; its type, corners, sizes, space and
+ * elevation. Every stylesheet uses these rather than a value of its own; agents' visuals get the colors and the font too
+ * (Widget.tsx), by these names.
+ */
+:root {
+  color-scheme: light dark;
+  --name-fade: 250ms;
+
+  /* Colors, neutral: warm grays, and an accent that's the text's own color, so only what means something is in color. The
+     page and the sidebar; what floats over the page (--input), blocks in it (--bubble) and what sits on a block (--raised, a
+     step lighter than it, so nothing in a block is a hole in it); pointed at and chosen; lines;
+     text, secondary and hints; then the colors that mean something. */
+  --bg: #ffffff;
+  --sidebar: #f6f5f3;
+  --hover: rgb(0 0 0 / 0.045);
+  --selected: rgb(0 0 0 / 0.08);
+  /* What the eye's sent to, fading away: a row that's just moved, what a link points at (docs/design.md, Moved rows; Lit): a soft
+     blue (--unread's), not a hover's gray. */
+  --flash: rgb(9 105 218 / 0.14);
+  --text: #1b1a18;
+  --muted: #6f6962;
+  --faint: #9a948c;
+  --border: #e8e4de;
+  --input: #ffffff;
+  --bubble: #f2f0ec;
+  --raised: #ffffff;
+  --accent: #1b1a18;
+  --on-accent: #ffffff;
+  --danger: #b42318;
+  --on-danger: #ffffff;
+  --busy: #ea7a0c;
+  --added: #1a7f37;
+  --removed: #cf222e;
+  --tooltip: #262422;
+  --on-tooltip: #f4f2ee;
+  --scrollbar: rgb(0 0 0 / 0.16);
+  --scrollbar-hover: rgb(0 0 0 / 0.3);
+  /* Pull requests, in GitHub's colors: open, merged, closed; and the suggestion over the input box. */
+  --pr-open: #1a7f37;
+  --pr-merged: #8250df;
+  --pr-closed: #cf222e;
+  /* Something new to you (a task's agents done since you last looked): GitHub's blue, as the pull requests' are GitHub's. */
+  --unread: #0969da;
+  --banner-create: #1f883d;
+  --banner-review: #9a6700;
+  --banner-merge: #8250df;
+  --on-banner: #ffffff;
+  /* PR Reviewers' own colors, as their makers pick them (ProjectSettings reads var(--bot-<color>)): a bot's robot, its badges. */
+  --bot-red: #d1242f;
+  --bot-orange: #c4570d;
+  --bot-yellow: #9a6700;
+  --bot-green: #1a7f37;
+  --bot-teal: #0e7c78;
+  --bot-blue: #2f6fed;
+  --bot-purple: #8250df;
+  --bot-pink: #bf3989;
+  /* Files' icons (FileIcon), in VS Code's colors for its Seti icons. */
+  --seti-blue: #498ba7;
+  --seti-grey: #455155;
+  --seti-grey-light: #627379;
+  --seti-green: #7fae42;
+  --seti-orange: #cc6d2e;
+  --seti-pink: #dd4b78;
+  --seti-purple: #9068b0;
+  --seti-red: #b8383d;
+  --seti-white: #bfc2c1;
+  --seti-yellow: #b7b73b;
+  --seti-ignore: #3b4b52;
+
+  /* Type: the system font, and code's; seven sizes, each on a line of whole pixels; four weights; the Welcome screen's
+     title tracked in. */
+  --ui-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --text-2xs: 9.5px;
+  --text-xs: 11px;
+  --leading-xs: 16px;
+  --text-sm: 12px;
+  --leading-sm: 16px;
+  --text-md: 13px;
+  --leading-md: 20px;
+  --text-lg: 14px;
+  --leading-lg: 22px;
+  --text-xl: 15px;
+  --leading-xl: 22px;
+  --text-2xl: 18px;
+  --leading-2xl: 26px;
+  --text-display: 56px;
+  --leading-display: 60px;
+  --tracking-display: -0.032em;
+  --weight-light: 340;
+  --weight-medium: 500;
+  --weight-bold: 600;
+  --weight-heavy: 700;
+
+  /* Corners: inside a control; a control; a block or what floats; a dialog; round. */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 999px;
+
+  /* Heights: the bars over the chat and the panes (and their 1px line under), tabs inside a pane, and controls. */
+  --bar: 32px;
+  /* The bar with a page's title, over its tabs: taller than the others (its words level with the window's buttons), its title bigger. */
+  --title-bar: 40px;
+  --tab-bar: 28px;
+  --control-xs: 20px;
+  --control-sm: 24px;
+  --control-md: 28px;
+  --control-lg: 32px;
+  /* A row's dot, saying what its task's agents are doing: round, Claude's size. */
+  --dot: 8px;
+
+  /* Space: a pane's content in from its edges; a row's words in from its. */
+  --scrollbar-size: 10px;
+  --inset: 16px;
+  --inset-row: 8px;
+
+  /* Elevation: dragged; floating (menus, tooltips); a dialog. */
+  --shadow-sm: 0 4px 12px rgb(0 0 0 / 0.12);
+  --shadow-md: 0 8px 24px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.06);
+  --shadow-lg: 0 24px 64px rgb(0 0 0 / 0.22);
+
+  /* Dimmed: what's not (or no longer) in a chat's conversation, still to read: a message waiting to be steered in, what an edit
+     takes away. */
+  --dimmed: 0.5;
+
+  font-family: var(--ui-font);
+  font-size: var(--text-md);
+  /* One line of text centered in a row: with Chromium's whole-pixel leading, 1.45 puts its lowercase letters on the row's
+     icons' middle (with the -1px lift words beside icons get). Text that wraps takes its size's line. */
+  line-height: 1.45;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #191817;
+    --sidebar: #131211;
+    --hover: rgb(255 255 255 / 0.05);
+    --selected: rgb(255 255 255 / 0.09);
+    --flash: rgb(68 147 248 / 0.2);
+    --text: #efede9;
+    --muted: #a19b93;
+    --faint: #6f6a63;
+    --border: #2b2926;
+    --input: #211f1d;
+    --bubble: #2a2826;
+    /* --bubble with --hover over it. */
+    --raised: #353331;
+    --accent: #efede9;
+    --on-accent: #191817;
+    --danger: #f97066;
+    --on-danger: #2b0b08;
+    --busy: #f59a3c;
+    --added: #3fb950;
+    --removed: #f85149;
+    --tooltip: #3a3835;
+    --scrollbar: rgb(255 255 255 / 0.16);
+    --scrollbar-hover: rgb(255 255 255 / 0.3);
+    --pr-open: #3fb950;
+    --pr-merged: #a371f7;
+    --pr-closed: #f85149;
+    --unread: #4493f8;
+    --bot-red: #f85149;
+    --bot-orange: #f0883e;
+    --bot-yellow: #d29922;
+    --bot-green: #3fb950;
+    --bot-teal: #39c5bb;
+    --bot-blue: #5b93ff;
+    --bot-purple: #a371f7;
+    --bot-pink: #f778ba;
+    --banner-create: #238636;
+    --banner-review: #9e6a03;
+    --banner-merge: #8957e5;
+    --seti-blue: #519aba;
+    --seti-grey: #4d5a5e;
+    --seti-grey-light: #6d8086;
+    --seti-green: #8dc149;
+    --seti-orange: #e37933;
+    --seti-pink: #f55385;
+    --seti-purple: #a074c4;
+    --seti-red: #cc3e44;
+    --seti-white: #d4d7d6;
+    --seti-yellow: #cbcb41;
+    --seti-ignore: #41535b;
+    --shadow-sm: 0 4px 12px rgb(0 0 0 / 0.4);
+    --shadow-md: 0 8px 24px rgb(0 0 0 / 0.4), 0 1px 3px rgb(0 0 0 / 0.2);
+    --shadow-lg: 0 24px 64px rgb(0 0 0 / 0.5);
+  }
+}
+
+/* Syntax colors, by CodeMirror's token classes (tok-…): GitHub's, light and dark. The Files tab's
+   editor, the diffs in Changes and pull requests, and a reply's code blocks use them alike. */
+:is(.code-editor, .changes, .code-block) {
+  --tok-keyword: #cf222e;
+  --tok-string: #0a3069;
+  --tok-string2: #116329;
+  --tok-number: #0550ae;
+  --tok-comment: #6e7781;
+  --tok-type: #953800;
+  --tok-definition: #8250df;
+  --tok-property: #0550ae;
+  --tok-meta: #6e7781;
+}
+
+@media (prefers-color-scheme: dark) {
+  :is(.code-editor, .changes, .code-block) {
+    --tok-keyword: #ff7b72;
+    --tok-string: #a5d6ff;
+    --tok-string2: #7ee787;
+    --tok-number: #79c0ff;
+    --tok-comment: #8b949e;
+    --tok-type: #ffa657;
+    --tok-definition: #d2a8ff;
+    --tok-property: #79c0ff;
+    --tok-meta: #8b949e;
+  }
+}
+
+:is(.code-editor, .changes, .code-block) .tok-keyword {
+  color: var(--tok-keyword);
+}
+
+:is(.code-editor, .changes, .code-block) .tok-string,
+:is(.code-editor, .changes, .code-block) .tok-url,
+:is(.code-editor, .changes, .code-block) .tok-link {
+  color: var(--tok-string);
+}
+
+:is(.code-editor, .changes, .code-block) .tok-string2 {
+  color: var(--tok-string2);
+}
+
+:is(.code-editor, .changes, .code-block) .tok-number,
+:is(.code-editor, .changes, .code-block) .tok-bool,
+:is(.code-editor, .changes, .code-block) .tok-atom,
+:is(.code-editor, .changes, .code-block) .tok-literal {
+  color: var(--tok-number);
+}
+
+:is(.code-editor, .changes, .code-block) .tok-comment {
+  color: var(--tok-comment);
+  font-style: italic;
+}
+
+:is(.code-editor, .changes, .code-block) .tok-typeName,
+:is(.code-editor, .changes, .code-block) .tok-className,
+:is(.code-editor, .changes, .code-block) .tok-namespace {
+  color: var(--tok-type);
+}
+
+:is(.code-editor, .changes, .code-block) .tok-definition,
+:is(.code-editor, .changes, .code-block) .tok-macroName {
+  color: var(--tok-definition);
+}
+
+:is(.code-editor, .changes, .code-block) .tok-propertyName {
+  color: var(--tok-property);
+}
+
+:is(.code-editor, .changes, .code-block) .tok-meta {
+  color: var(--tok-meta);
+}
+
+:is(.code-editor, .changes, .code-block) .tok-heading,
+:is(.code-editor, .changes, .code-block) .tok-strong {
+  font-weight: 600;
+}
+
+:is(.code-editor, .changes, .code-block) .tok-emphasis {
+  font-style: italic;
+}
+
+:is(.code-editor, .changes, .code-block) .tok-inserted {
+  color: var(--added);
+}
+
+:is(.code-editor, .changes, .code-block) .tok-deleted,
+:is(.code-editor, .changes, .code-block) .tok-invalid {
+  color: var(--removed);
+}
+
+/*
+ * A board in Just me (its ⋯), till its next task's sent: the whole window in violet, its sidebar a shade deeper than the
+ * page, its lines, its input box, its hover and its picked rows all of the same hue, so nothing sits on it in plain white or
+ * black.
+ */
+.app.incognito {
+  --bg: #f6f4fc;
+  --sidebar: #ece8f7;
+  --input: #fdfcff;
+  --bubble: #e9e5f5;
+  --raised: #fdfcff;
+  --border: #ddd7ee;
+  --hover: rgb(70 50 140 / 0.06);
+  --selected: rgb(70 50 140 / 0.11);
+}
+
+@media (prefers-color-scheme: dark) {
+  .app.incognito {
+    --bg: #1d1a27;
+    --sidebar: #16141f;
+    --input: #25212f;
+    --bubble: #2c2839;
+    --raised: #353045;
+    --border: #342e44;
+    --hover: rgb(200 180 255 / 0.06);
+    --selected: rgb(200 180 255 / 0.11);
+  }
+}

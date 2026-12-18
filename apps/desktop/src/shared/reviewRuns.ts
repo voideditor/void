@@ -1,0 +1,19 @@
+import type { Review } from "./types";
+
+/** A PR reviewer's review of one commit in a task, one of its chats' (main/prReviews.ts), as its task's Background tab and its bot's Runs list it. */
+export interface ReviewRun {
+  id: string;
+  /** Its reviewer (a RepoReviewer), and its name then. */
+  reviewerId: string;
+  reviewer: string;
+  projectId: string;
+  /** The task's worktree. */
+  task: string;
+  commit: { sha: string; subject: string };
+  /** Its verdict and feedback: reviewing, passed or failed (what it found), none given, or canceled (a newer commit came). */
+  review: Review;
+  /** When it started (ms since the epoch). */
+  at: number;
+  /** Its review chat: a thread kept out of the state's (Thread.reviewRun); none's made for one canceled before it started. */
+  chat: string;
+}

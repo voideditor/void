@@ -1,0 +1,71 @@
+export function rateDelay(error: unknown): number | null {
+  if (!error || typeof error !== "object") return null;
+  const code = "code" in error ? error.code : undefined;
+  if (code !== "PT429" && code !== "429" && !("status" in error && error.status === 429)) return null;
+  const details = "details" in error ? error.details : undefined;
+  const seconds = Number(details);
+  return Number.isSafeInteger(seconds) && seconds > 0 && seconds <= 86_400 ? seconds * 1000 : 60_000;
+}
+
+/** A rate limit pauses uploads for this account. An oversized row only delays its task.
+ * A takedown (empty task id) can still run, unless the server refused a takedown too. */
+export class SharingLimits {
+  private readonly deadlines = new Map<string, number>();
+
+  private waiting(key: string) {
+    const until = this.deadlines.get(key);
+    if (!until) return false;
+    if (until > Date.now()) return true;
+    this.deadlines.delete(key);
+    return false;
+  }
+
+  paused(account: string, task: string): boolean {
+    return (task !== "" && this.waiting(account)) || this.waiting(`${account}:${task}`);
+  }
+
+  defer(account: string, task: string, error: unknown): boolean {
+    if (!error || typeof error !== "object") return false;
+    const code = "code" in error ? error.code : undefined;
+    const status = "status" in error ? error.status : undefined;
+    const key = `${account}:${task}`;
+    if (code === "PT413" || code === "413" || status === 413) {
+      this.deadlines.set(key, Date.now() + 300_000);
+      return true;
+    }
+    const delay = rateDelay(error);
+    if (delay === null) return false;
+    const until = Date.now() + delay;
+    this.deadlines.set(account, Math.max(this.deadlines.get(account) ?? 0, until));
+    if (!task) this.deadlines.set(key, until);
+    return true;
+  }
+}
+
+/** Restarting sends the whole history again. Keep moves together for the deferred
+ * unique (chat_id, seq) constraint. Send them first to free any reused positions.
+ * Other rows can make progress in smaller batches, even across a cooldown. */
+export function sharingBatches<R extends { id: string }>(rows: R[], kept: ReadonlyMap<string, string>): R[][] {
+  const moves: R[] = [];
+  const batches: R[][] = [];
+  let bytes = 0;
+  for (const row of rows) {
+    const before = kept.get(row.id);
+    const saved: unknown = before && "seq" in row ? JSON.parse(before) : null;
+    if (saved && typeof saved === "object" && "seq" in saved && "seq" in row && saved.seq !== row.seq) {
+      moves.push(row);
+      continue;
+    }
+    const length = Buffer.byteLength(JSON.stringify(row)) + 1;
+    let batch = batches.at(-1);
+    if (!batch || batch.length >= 400 || bytes + length > 4 * 1024 * 1024) {
+      batch = [];
+      batches.push(batch);
+      bytes = 0;
+    }
+    batch.push(row);
+    bytes += length;
+  }
+  if (moves.length) batches.unshift(moves);
+  return batches;
+}

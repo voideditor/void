@@ -1,0 +1,194 @@
+/* What an agent asked the user and waits on them for (docs/design.md, Asks): a step at a time, on a card. */
+.asks {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+}
+
+/* Its steps, when there's more than one: a row along its top, the one shown on --bubble; too many, it scrolls. */
+.asks-steps {
+  display: flex;
+  gap: 2px;
+  padding: 6px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: none;
+}
+
+.asks-step {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: var(--control-sm);
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.asks-step[aria-selected="true"] {
+  background: var(--bubble);
+  color: var(--text);
+}
+
+/* A pixel up, as words beside icons are: their lowercase letters' middle on the icon's, in the step's middle. */
+.asks-step-label {
+  position: relative;
+  top: -1px;
+}
+
+/* The step shown: what it's about, its question or line, then what answers it; past a point, it scrolls. */
+.asks-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 45vh;
+  padding: 10px calc(12px - var(--scrollbar-size)) 12px 12px;
+  overflow-y: auto;
+}
+
+.asks-about {
+  margin: 0 0 -4px;
+  overflow: hidden;
+  color: var(--faint);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.asks-title {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-lg);
+  overflow-wrap: anywhere;
+}
+
+.asks-body > .markdown {
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+
+/* A long target branch can wrap without pushing Not now out of the card. */
+.asks-foot .proposal-action {
+  flex-shrink: 1;
+  min-width: 0;
+  height: auto;
+  min-height: var(--control-md);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* A plugin's tool: its input, as it's to be given. */
+.asks-input {
+  max-height: 240px;
+  margin: 0;
+  overflow-y: auto;
+}
+
+/* Under it, on the card's own --bg (no strip of a gray of its own), 12 in as its words are: its buttons at its left, under its
+   words, its main one first; how far along at its right. */
+.asks-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+.asks-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A question's options: its radio (or checkbox) on its label's lowercase letters' middle, both in the middle of its background; the last, Something else. */
+.question-options {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.question-option {
+  padding: 3px 9px 6px;
+}
+
+.question-option > :is(.radio, .checkbox) {
+  margin-top: 3px;
+}
+
+.question-option-label {
+  color: var(--text);
+  font-size: var(--text-md);
+  line-height: 19px;
+}
+
+.question-option-description {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 17px;
+}
+
+/* Something else: what's typed where an option's label is, as its label is (its words, before any, as dark), no field of its
+   own; the cursor in it as it's clicked. */
+.question-other {
+  flex: 1;
+  min-width: 0;
+  height: 19px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: text;
+  user-select: text;
+}
+
+.question-other::placeholder {
+  color: var(--text);
+  opacity: 1;
+}
+
+.secret-input {
+  width: 100%;
+  height: var(--control-md);
+  padding: 0 8px;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  user-select: text;
+}
+
+.secret-note {
+  margin: 0;
+  color: var(--faint);
+  font-size: var(--text-xs);
+}
+
+/* A line to reply on: one line at first, as tall as a field; then as tall as what's typed, up to a point. */
+.reply-field {
+  display: block;
+  width: 100%;
+  min-height: var(--control-md);
+  max-height: 160px;
+  padding: 5px 0 5px 8px;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  field-sizing: content;
+  resize: none;
+  user-select: text;
+}
+
+/* In Chat view, over its input box, in its column (6 over it, as Running is). */
+.asks-dock {
+  flex: none;
+  padding: 0 32px 6px;
+}
+
+.asks-dock > .asks {
+  max-width: 720px;
+  margin: 0 auto;
+}

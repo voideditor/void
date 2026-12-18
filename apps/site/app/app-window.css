@@ -1,0 +1,1174 @@
+/*
+ * The app's window, drawn in HTML (app-window.tsx and the walkthroughs), as Void draws it dark: its tokens
+ * (apps/desktop/src/renderer/tokens.css), sizes and corners. A task's window: its sidebar, the task in the middle, its
+ * Changes at the right; a board's (.board), the sidebar and the board. Narrower, the right column goes, then the sidebar.
+ */
+.aw {
+  --a-bg: #191817;
+  --a-sidebar: #131211;
+  --a-hover: rgb(255 255 255 / 0.05);
+  --a-selected: rgb(255 255 255 / 0.09);
+  --a-text: #efede9;
+  --a-muted: #a19b93;
+  --a-faint: #6f6a63;
+  --a-border: #2b2926;
+  --a-input: #211f1d;
+  --a-bubble: #2a2826;
+  --a-busy: #f59a3c;
+  --a-added: #3fb950;
+  --a-removed: #f85149;
+  --a-merged: #a371f7;
+  --a-create: #238636;
+  --a-seti-blue: #519aba;
+  position: relative;
+  display: grid;
+  grid-template: "sidebar title title" 45px "sidebar main side" minmax(0, 1fr) / 220px minmax(0, 1fr) 260px;
+  width: 100%;
+  height: 680px;
+  overflow: hidden;
+  border: 1px solid var(--a-border);
+  border-radius: 12px;
+  background: var(--a-bg);
+  color: var(--a-text);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: left;
+  box-shadow: 0 40px 120px rgb(0 0 0 / 0.55);
+}
+
+.aw.board {
+  grid-template: "sidebar title" 45px "sidebar main" minmax(0, 1fr) / 220px minmax(0, 1fr);
+}
+
+.aw svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.aw-grow {
+  flex: 1;
+}
+
+.aw-dim {
+  color: var(--a-faint);
+}
+
+.aw-spin {
+  color: var(--a-busy);
+  animation: aw-spin 1.1s linear infinite;
+}
+
+@keyframes aw-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/*
+ * The sidebar, as the app's (apps/desktop/src/renderer/Sidebar.tsx, styles.css): the window's buttons, in a strip 48 tall; the
+ * team picked and New task; Projects over its projects; Settings at its foot. Its rows 8 in from its sides, each 34 tall, its
+ * background (pointed at, picked) 32, a pixel in from its top and bottom.
+ */
+.aw-sidebar {
+  grid-area: sidebar;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 8px 5px;
+  border-right: 1px solid var(--a-border);
+  background: var(--a-sidebar);
+}
+
+/* Where macOS puts them for the app (main.ts's trafficLightPosition): 16 in, 13 down. */
+.aw-lights {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  height: 48px;
+  padding: 13px 0 0 8px;
+}
+
+.aw-lights i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ff5f57;
+}
+
+.aw-lights i:nth-child(2) {
+  background: #febc2e;
+}
+
+.aw-lights i:nth-child(3) {
+  background: #28c840;
+}
+
+/* A row: its icon (or the team's letter) 20 wide, then its name, 9 after it, so every name starts at one edge. */
+.aw-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  height: 32px;
+  margin: 1px 0;
+  padding: 0 8px;
+  border-radius: 7px;
+}
+
+.aw-row.selected {
+  background: var(--a-selected);
+}
+
+.aw-row-icon {
+  margin: 0 3px;
+  color: var(--a-muted);
+}
+
+.aw-row-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The team picked: its letter on a square (20, as an avatar is) in the text's color, its name, and the switcher's arrows, as far
+   in from the row's end as from its background's top and bottom. The letter's line is no taller than it, to sit in the middle. */
+.aw-team-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: var(--a-text);
+  color: var(--a-bg);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.aw-team > svg {
+  margin-right: 1px;
+  color: var(--a-muted);
+}
+
+/* Projects: a heading that's a row of its own, as a project's is: its name in a row's words, where the projects' names start;
+   its + at its right, shown only while it's pointed at. */
+.aw-section {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  margin: 11px 0 1px;
+  padding: 0 9px 0 8px;
+}
+
+.aw-section svg {
+  color: var(--a-muted);
+  opacity: 0;
+}
+
+.aw-section:hover svg {
+  opacity: 1;
+}
+
+/* The main area: a page's title bar (its project, or its project › its title), then its tab bar, then the page. */
+.aw-main {
+  grid-area: main;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.aw-title {
+  grid-area: title;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 45px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--a-border);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Its title, after its project's name: a chevron, then the title, cut short. */
+.aw-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.aw-title-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+
+.aw .aw-crumb-sep {
+  color: var(--a-faint);
+}
+
+/*
+ * A bar of tabs, as the app's (docs/design.md, Tabs): every tab's words in the text's color, shown or not (an icon by them
+ * muted), the one shown on --selected, rounded, 28 tall in the bar, no line under any; tabs 2 apart, Back as far from the
+ * first, the + after the last. A tab's × shows only while it's pointed at, its room kept so nothing moves.
+ */
+.aw-tabs {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 33px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--a-border);
+}
+
+.aw .aw-back {
+  align-self: center;
+  width: 16px;
+  height: 16px;
+  margin: 0 6px 0 4px;
+  color: var(--a-muted);
+}
+
+.aw-tab {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--a-text);
+  white-space: nowrap;
+}
+
+.aw-tab.selected {
+  background: var(--a-selected);
+}
+
+.aw .aw-tab > svg {
+  color: var(--a-muted);
+}
+
+/* A tab's × (TabClose), as the app's: its × (12) in a square of 18, rounded, --muted, 6 past the tab's words and 5 in from its
+   end; shown only while its tab's pointed at, its room kept so nothing moves; pointed at itself, --selected behind it. */
+.aw-tab-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-right: -5px;
+  border-radius: 4px;
+  color: var(--a-muted);
+  cursor: pointer;
+  visibility: hidden;
+}
+
+.aw .aw-tab-close svg {
+  width: 12px;
+  height: 12px;
+}
+
+.aw-tab:hover .aw-tab-close {
+  visibility: visible;
+}
+
+.aw-tab-close:hover {
+  background: var(--a-selected);
+}
+
+.aw .aw-tab-add {
+  align-self: center;
+  margin-left: 5px;
+  color: var(--a-muted);
+}
+
+.aw .aw-bar-icon {
+  align-self: center;
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+}
+
+/* A review's magnifier, checked once it's passed the commit. */
+.aw .aw-passed {
+  color: var(--a-added);
+}
+
+/* A task's spec: its items, a line each, in the chat's column. */
+.aw-spec,
+.aw-composer {
+  width: min(600px, calc(100% - 48px));
+  margin: 0 auto;
+}
+
+.aw-spec {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 18px 0;
+  overflow: hidden;
+}
+
+.aw-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 3px 3px 6px 8px;
+}
+
+.aw-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  color: var(--a-faint);
+}
+
+.aw-item.done .aw-state {
+  color: var(--a-added);
+}
+
+/* Waiting on the user: an orange dot. */
+.aw-dot {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--a-busy);
+}
+
+.aw-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 19px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.aw .aw-chevron {
+  width: 12px;
+  height: 12px;
+  margin: 4px 5px 0 0;
+  color: var(--a-faint);
+}
+
+/* Under an item's words, what more it has: shut, none of it; opening, it grows to its height, pushing what's under it down. */
+.aw-more {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.aw-more > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.aw-more.tucked {
+  margin-top: -4px;
+}
+
+.aw-more.shut {
+  grid-template-rows: 0fr;
+  margin-top: 0;
+}
+
+/* What the agent told them about an item, under its words: dimmed, after an ⓘ. */
+.aw-told {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 3px 2px 30px;
+  color: var(--a-muted);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.aw .aw-told svg {
+  width: 13px;
+  height: 13px;
+  margin-top: 2.5px;
+  color: var(--a-faint);
+}
+
+/* What it asks, under the item, on a card: the question, then its answers. */
+.aw-ask {
+  margin: 0 3px 4px 30px;
+  padding: 10px 12px 12px;
+  border-radius: 8px;
+  background: var(--a-bubble);
+}
+
+.aw-ask p {
+  margin: 0 0 10px;
+}
+
+.aw-ask-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.aw-ask-options span {
+  padding: 2px 10px;
+  border: 1px solid var(--a-border);
+  border-radius: 6px;
+  background: var(--a-bg);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.aw-ask-options span.chosen {
+  border-color: var(--a-muted);
+  background: var(--a-selected);
+}
+
+/* The input box, at the foot: what's typed, whole, or its placeholder; the send button. Under it, quiet, its pickers. */
+.aw-composer {
+  position: relative;
+  flex: none;
+  padding-bottom: 12px;
+}
+
+.aw-input {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 10px 0 15px;
+  border: 1px solid var(--a-border);
+  border-radius: 12px;
+  background: var(--a-input);
+}
+
+.aw-typed {
+  flex: 1;
+  min-width: 0;
+  padding: 13px 0;
+}
+
+.aw-said,
+.aw-placeholder {
+  display: block;
+}
+
+.aw-placeholder {
+  color: var(--a-faint);
+}
+
+.aw-send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--a-faint);
+  border-radius: 50%;
+  color: var(--a-muted);
+  transition: color 120ms, border-color 120ms, transform 120ms;
+}
+
+.aw .aw-send svg {
+  width: 13px;
+  height: 13px;
+}
+
+.aw-send.ready {
+  border-color: var(--a-text);
+  color: var(--a-text);
+}
+
+.aw-send.pressed {
+  transform: scale(0.86);
+}
+
+.aw-pills {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 6px;
+  padding: 0 10px 0 15px;
+  color: var(--a-muted);
+}
+
+.aw-pills span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* Over the input box, in its middle: the task's next step, Create PR, white on its green, a pill. */
+.aw-suggestion {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  left: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.aw-create-pr {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--a-create);
+  color: #fff;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.16);
+}
+
+.aw .aw-create-pr svg {
+  width: 13px;
+  height: 13px;
+}
+
+.aw-main.pr .aw-spec {
+  padding-bottom: 54px;
+}
+
+/* The user's pointer: dark with a light edge, its tip where it points; pressed, it shrinks toward its tip. */
+.aw-pointer {
+  position: absolute;
+  top: -4px;
+  left: -3px;
+  z-index: 3;
+  opacity: 0;
+  transform-origin: 3px 4px;
+  pointer-events: none;
+}
+
+.aw-pointer svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  fill: #111113;
+  stroke: #fff;
+  stroke-width: 1.5;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.5));
+}
+
+/* The column beside a task: its Changes (the files), then which changes they are: all, the uncommitted ones, a commit's. */
+.aw-side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-left: 1px solid var(--a-border);
+}
+
+.aw-files {
+  margin: 0;
+  padding: 8px 6px;
+  list-style: none;
+}
+
+.aw-files li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+}
+
+.aw-files li:first-child {
+  background: var(--a-selected);
+}
+
+.aw-file-type {
+  flex: none;
+  width: 16px;
+  color: var(--a-seti-blue);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.aw-file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.aw-counts {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.aw-added {
+  color: var(--a-added);
+}
+
+.aw-removed {
+  color: var(--a-removed);
+}
+
+.aw-history {
+  margin-top: auto;
+  padding: 0 6px 10px;
+  border-top: 1px solid var(--a-border);
+}
+
+/* A pane's tabs: as a bar's, 24 tall. */
+.aw-history-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 33px;
+  margin: 0 -6px 6px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--a-border);
+}
+
+.aw-history-tabs .aw-tab {
+  height: 24px;
+}
+
+.aw-pill-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--a-selected);
+  color: var(--a-muted);
+  font-size: 11px;
+}
+
+.aw-scope {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 28px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.aw-scope.selected {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--a-selected);
+}
+
+.aw-scope span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aw-scope-detail {
+  color: var(--a-faint);
+  font-size: 12px;
+}
+
+/*
+ * The column's Background tab (the app's, RunningTab.tsx): Running now, then Past, 16 apart, each its name, count and caret
+ * over its cards (4 under it), 6 apart. A card a run, 36 tall: its verdict (turning, gray, while it reviews; a magnifier,
+ * checked, once it's passed), its bot's robot, its name, then the commit; or, nothing running, a line saying so.
+ */
+.aw-runs {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 8px 6px;
+}
+
+.aw-runs-part {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.aw-runs-fold {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+}
+
+.aw .aw-runs-fold > svg {
+  width: 12px;
+  height: 12px;
+  color: var(--a-muted);
+}
+
+.aw-runs-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.aw-run {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--a-border);
+  border-radius: 8px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.aw .aw-run > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.aw .aw-run > .aw-spin {
+  color: var(--a-muted);
+}
+
+.aw-run-detail {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--a-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.aw-run.none {
+  color: var(--a-muted);
+}
+
+/* A bot's robot (BotRobot) in its color, as the app draws it dark (tokens.css --bot-*): in the window, and on the stars' ships. */
+.aw-bot[data-color="blue"] {
+  color: #5b93ff;
+}
+
+.aw-bot[data-color="purple"] {
+  color: #a371f7;
+}
+
+.aw-bot[data-color="teal"] {
+  color: #39c5bb;
+}
+
+/* The board's In progress rows above the task box. */
+.aw-groups {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 14px 28px 16px;
+  overflow: hidden;
+}
+
+/* Its rows start where its heading's name does (a task's status's icon under it): past its caret, its icon and their gaps. */
+.aw-group {
+  --title-in: 50px;
+  position: relative;
+}
+
+/* Its rows, each in its place by its order. */
+.aw-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.aw-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 8px;
+  font-weight: 500;
+}
+
+/* A heading's caret, in the gray of the icon beside it, as the app's (no icon on a heading dimmer than another). */
+.aw .aw-caret {
+  width: 12px;
+  height: 12px;
+  color: var(--a-muted);
+}
+
+.aw-count {
+  margin-left: -2px;
+  color: var(--a-faint);
+  font-weight: normal;
+}
+
+/* Working stays gray. Needs you is orange, and Ready is green. */
+.aw-status {
+  color: var(--a-muted);
+}
+
+.aw-status.needs_you {
+  color: var(--a-busy);
+}
+
+.aw-status.ready {
+  color: var(--a-added);
+}
+
+/* Status and title, changes or next action, priority, author and time. */
+.aw-task {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px 24px 20px 32px;
+  gap: 10px;
+  align-items: center;
+  height: 36px;
+  padding: 0 6px 0 var(--title-in);
+  border-radius: 8px;
+}
+
+/* Center the empty board message above the task box. */
+.aw-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  color: var(--a-muted);
+  pointer-events: none;
+}
+
+.aw-task-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.aw-task-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Right-align line counts and the PR or merge icon that replaces them. */
+.aw-task-step {
+  display: grid;
+  place-items: center end;
+}
+
+.aw-task-step > .aw-counts {
+  gap: 3px;
+  font-size: 11px;
+}
+
+.aw-ready {
+  display: grid;
+  place-items: center;
+  color: var(--a-added);
+}
+
+.aw-ready.merge {
+  color: var(--a-merged);
+}
+
+.aw-ready.merge svg {
+  transform: rotate(90deg);
+}
+
+.aw-time {
+  color: var(--a-faint);
+  font-size: 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* A person: their initial on a circle, gray (a teammate) or black (you), no line round it. The letter in a box of its own,
+   trimmed to its capital, from its top to its baseline, so the circle centers the letter itself (not a line's room for
+   descenders under it); and a hair lower, 0.044em, as the browser draws the letter that much above its box (it rounds the
+   font's ascent to a whole pixel): measured, the letter's middle on the circle's, to a tenth of a pixel. */
+.aw-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #6f6a63;
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.aw-avatar > span {
+  display: block;
+  text-box: trim-both cap alphabetic;
+  translate: 0 0.044em;
+}
+
+.aw-avatar.me {
+  background: #000;
+  color: var(--a-text, #efede9);
+}
+
+/* Keep the highlight for incoming tasks behind the row's contents. */
+.aw-task {
+  isolation: isolate;
+}
+
+/* A newly sent task rises from the box above the existing rows. */
+.aw-task.rising {
+  z-index: 2;
+}
+
+/* What lit a task that just came in, behind it, 1 in from its top and bottom. */
+.aw-task::before {
+  content: "";
+  position: absolute;
+  inset: 1px 0;
+  z-index: -1;
+  border-radius: 8px;
+  transition: background 150ms;
+}
+
+/* The box that makes a task, at the board's foot, as wide as its column. */
+.aw-taskbox {
+  flex: none;
+  padding: 0 16px 12px;
+}
+
+.aw-taskbox .aw-pills {
+  padding-left: 12px;
+}
+
+/* The walkthroughs, playing: what comes in, coming in; what opens, opening. A task's spec and a board's tasks aren't cut at
+   their foot, so what's sent can move up into them from the input box. */
+.aw.live :is(.aw-spec, .aw-groups) {
+  overflow: visible;
+}
+
+.aw.live :is(.aw-said, .aw-create-pr) {
+  animation: aw-rise 450ms ease-out both;
+}
+
+.aw.live .aw-placeholder {
+  animation: aw-fade 350ms 200ms ease-out both;
+}
+
+.aw.live .aw-more {
+  transition: grid-template-rows 450ms ease, margin-top 450ms ease;
+}
+
+.aw.live .aw-ask-options span {
+  transition: background 120ms, border-color 120ms;
+}
+
+.aw.live .aw-files li {
+  overflow: hidden;
+  animation: aw-row-in 420ms ease-out both;
+}
+
+.aw.live .aw-commit {
+  animation: aw-commit-in 460ms ease-out both;
+}
+
+.aw.live .aw-item:is(.done, .asking) .aw-state {
+  animation: aw-pop 360ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+.aw.live .aw-tab-new {
+  animation: aw-fade 400ms ease-out both;
+}
+
+/* A teammate's task coming in: fading in once the rows under it have made room, lit a moment. */
+.aw.live .aw-task.fresh {
+  animation: aw-fade 400ms 300ms ease-out backwards;
+}
+
+.aw.live .aw-task.fresh::before {
+  animation: aw-lit 2.4s ease-out both;
+}
+
+/* A group that came in as it plays (the board starts empty): its heading fading in, its rows coming in or moving in. */
+.aw.live .aw-group > .aw-heading,
+.aw.live .aw-empty {
+  animation: aw-fade 350ms ease-out both;
+}
+
+/* On a task's row, what changes as it plays: its status's icon (not the one it came in with), what it's ready for, popping
+   in; its uncommitted lines, fading in. */
+.aw.live :is(.aw-status.pop, .aw-ready) {
+  animation: aw-pop 380ms cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+}
+
+.aw.live .aw-task-step > .aw-counts {
+  animation: aw-fade 400ms ease-out backwards;
+}
+
+@keyframes aw-lit {
+  from,
+  35% {
+    background: rgb(255 255 255 / 0.09);
+  }
+
+  to {
+    background: transparent;
+  }
+}
+
+@keyframes aw-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes aw-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes aw-row-in {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes aw-commit-in {
+  from {
+    min-height: 0;
+    max-height: 0;
+    padding-block: 0;
+    opacity: 0;
+  }
+
+  to {
+    max-height: 48px;
+  }
+}
+
+@keyframes aw-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@media (max-width: 1060px) {
+  .aw {
+    grid-template: "sidebar title" 45px "sidebar main" minmax(0, 1fr) / 220px minmax(0, 1fr);
+    height: 620px;
+  }
+
+  /* A task's window keeps its Changes, losing its sidebar instead; a board keeps its sidebar and its height. */
+  .aw:not(.board) {
+    grid-template: "title title" 45px "main side" minmax(0, 1fr) / minmax(0, 1fr) 236px;
+  }
+
+  .aw:not(.board) .aw-sidebar {
+    display: none;
+  }
+
+  .aw:not(.board) .aw-side {
+    display: flex;
+  }
+
+  .aw.board {
+    height: 680px;
+  }
+}
+
+/* A phone: the page alone, as tall as it needs (a task's), each spec item up to two lines before it's cut. */
+@media (max-width: 680px) {
+  /* One column: the page under its title bar, the sidebar and Changes gone (the task's two columns, above, undone). */
+  .aw,
+  .aw.board,
+  .aw:not(.board) {
+    grid-template: "title" 45px "main" minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  .aw:not(.board) {
+    grid-template-rows: 45px auto;
+    height: auto;
+  }
+
+  .aw.board {
+    height: 700px;
+  }
+
+  /* The tabs cut off at the window's edge, the column's toggle gone; under the input box, the model and not Full. */
+  .aw-tabs {
+    overflow: hidden;
+  }
+
+  .aw .aw-bar-icon,
+  .aw-pills > span:last-child {
+    display: none;
+  }
+
+  .aw-sidebar,
+  .aw:not(.board) .aw-side {
+    display: none;
+  }
+
+  .aw-spec,
+  .aw-composer {
+    width: calc(100% - 24px);
+  }
+
+  .aw-text {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .aw-groups,
+  .aw-board-tools {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .aw-group {
+    --title-in: 36px;
+  }
+
+  /* On a phone, hide the empty priority column and size the next action to its contents. */
+  .aw-task {
+    grid-template-columns: minmax(0, 1fr) auto 20px 32px;
+  }
+
+  .aw-task > .aw-task-priority {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aw-spin {
+    animation: none;
+  }
+}

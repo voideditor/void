@@ -1,0 +1,998 @@
+.main-header {
+  gap: 8px;
+}
+
+/*
+ * 2 in from the bar's left, as its tabs are from its top and bottom (no Back before them: the title bar's crumbs go back). As
+ * wide as its tabs and their +, no wider, so what follows them (Create PR) is right after them, the bar's own room (moving
+ * the window) after that; more tabs than fit, it narrows and they scroll. Its list runs out to the bar's edges (or to what
+ * follows it), the bar's insets inside it: scrolled, its tabs go right to them, never cut off short of them over a strip of
+ * the bar.
+ */
+.main-tabs {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  align-self: stretch;
+  min-width: 0;
+  margin: 0 -8px;
+  -webkit-app-region: no-drag;
+}
+
+.main-tabs:last-child {
+  margin-right: -6px;
+}
+
+/*
+ * A bar's tabs (and the chat's +), 2 apart: more than fit scroll sideways in their list (its own scrollbar hidden:
+ * useTabScrollbar's), never the page. The room between them is to see, not a gap to point at: each reaches halfway across
+ * it (below), so a pointer going along them is always over one or another (the user's call, Dec 17).
+ */
+.main-tab-list,
+.side-tab-list {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.main-tab-list {
+  flex: 1;
+  align-items: center;
+  padding: 0 8px 0 2px;
+}
+
+.main-tabs:last-child > .main-tab-list {
+  padding-right: 6px;
+}
+
+.side-tab-list {
+  align-self: stretch;
+}
+
+/*
+ * Their scrollbar, as VS Code's (tabScrollbar.tsx): a thumb 3 high floating over the bar's bottom edge, taking no room,
+ * --scrollbar (faint); in fast as the tabs are pointed at or scrolled, out slowly a moment after.
+ */
+.tab-thumb {
+  position: absolute;
+  bottom: -1px;
+  height: 3px;
+  background: var(--scrollbar);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.8s ease;
+}
+
+.tab-thumb[data-shown] {
+  opacity: 1;
+  transition-duration: 0.1s;
+}
+
+/* Dragged, over the tabs it passes. */
+.main-tab-item.dragging,
+.side-tab.dragging {
+  z-index: 1;
+  background: var(--bg);
+}
+
+/* Its words in --text, as a row's are, shown or not (nothing darkens as it's clicked); an icon in it --muted. An open
+   file's tab's too (FilesView.css). */
+.main-tab,
+.side-tab-main,
+.file-tab-main {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 10px;
+  cursor: pointer;
+}
+
+.main-tab:has(+ :is(.main-tab-close, .main-tab-end)),
+.side-tab-main:has(+ .side-tab-close) {
+  padding-right: 4px;
+}
+
+.main-tab:has(+ .main-tab-end > .main-tab-lines) {
+  padding-right: 8px;
+}
+
+/* The counts set the width. The × shares their grid cell, so showing it never moves the tabs. */
+.main-tab-end {
+  position: relative;
+  display: grid;
+  flex: none;
+  align-items: center;
+  min-width: 18px;
+  width: calc-size(max-content, round(up, size, 1px));
+  height: 100%;
+  margin-right: 4px;
+  cursor: pointer;
+}
+
+.main-tab-end > * {
+  grid-area: 1 / 1;
+  justify-self: end;
+}
+
+.main-tab-end > .main-tab-close {
+  margin-right: 0;
+}
+
+.main-tab-end > .main-tab-lines {
+  /* With the end's 4px margin, match the 10px before the tab name. */
+  padding-right: 6px;
+  gap: 4px;
+  pointer-events: none;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+/* Slide the 12px fade over the end of the counts, clearing the 18px under the ×. */
+.main-tab-lines:has(+ .main-tab-close) {
+  mask-image: linear-gradient(to left, transparent 18px, black 30px);
+  mask-size: calc(100% + 30px) 100%;
+  mask-position: left;
+}
+
+.main-tab-item:is(:hover, :has(:focus-visible), [data-state="open"]) .main-tab-lines {
+  mask-position: right;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .main-tab-lines {
+    transition: mask-position 120ms ease-out;
+  }
+
+  .main-tab-lines + .main-tab-close {
+    transition: opacity 120ms ease-out;
+  }
+}
+
+/*
+ * The column beside the chat's tabs: they move the window, as the chat's header does, but for its tabs and buttons. Its
+ * tabs 4 in from its left, inside their list: scrolled, they go right to the column's edge.
+ */
+.side-tabs {
+  position: relative;
+  align-self: stretch;
+  gap: 2px;
+  min-width: 0;
+  padding-left: 0;
+}
+
+/* The inset scrolls away with the first tab, so tabs reach the bar's edge as the list scrolls; 1 at its end, the last
+   tab's strip's room. */
+.side-tabs > .side-tab-list {
+  padding-right: 1px;
+  padding-left: 4px;
+}
+
+.side-tab {
+  min-width: 64px;
+  max-width: 220px;
+}
+
+.side-tab-main {
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Shown only while its tab's pointed at (or has the focus), its room kept meanwhile, so nothing moves; pointed at, --selected behind it (ui.css). */
+.side-tab-close,
+.main-tab-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-right: 4px;
+  border-radius: var(--radius-xs);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+/* + after the column's tabs: the task tabs' own (a small icon button, Plus 14), looking and pointed at the same; 1 after
+   its list's 1 of room at its end (where its last tab's strip reaches: the list's scrolling clips what's outside it). */
+.icon-button.tab-add {
+  margin-left: 1px;
+}
+
+/*
+ * A tab is its trigger wherever the pointer is on it or halfway across the room either side of it (unseen): one strip, the
+ * trigger's own (placed by its tab, the trigger static in it), over all of the tab and 1 out each side, its × above it and
+ * its own; so there it's pointed at, clicked (picked), right-clicked, dragged and middle-clicked as on its words (the user's
+ * calls, Dec 17: "always hovers one even in that space", "clicking should work etc everything", "i cant click on tabs from
+ * right of their x button"). A + reaches 1 after it, and back to its tab's half before it (the chat's, 1 of its 2; the
+ * column's, 3 of its 4).
+ */
+.main-tab-item > .main-tab::after,
+.side-tab > .side-tab-main::after {
+  position: absolute;
+  inset: 0 -1px;
+  content: "";
+}
+
+.main-tab-close,
+.side-tab-close {
+  position: relative;
+  z-index: 1;
+}
+
+.icon-button:is(.tab-add, .main-tab-add)::before,
+.icon-button:is(.tab-add, .main-tab-add)::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  content: "";
+}
+
+.icon-button:is(.tab-add, .main-tab-add)::before {
+  left: -1px;
+}
+
+.icon-button:is(.tab-add, .main-tab-add)::after {
+  right: -1px;
+}
+
+.icon-button:is(.tab-add, .main-tab-add) {
+  position: relative;
+}
+
+.icon-button.tab-add::before {
+  left: -3px;
+  width: 3px;
+}
+
+/* Either bar's +: the hand as its tabs and their × have it (an icon button elsewhere keeps the arrow). */
+.icon-button:is(.tab-add, .main-tab-add) {
+  cursor: pointer;
+}
+
+/* What fills the rest of a column: the split under the chat's title bar, a pane's body, Files' split, Plugins' list. */
+.main-split,
+.side-body,
+.files-split,
+.plugins-scroll {
+  flex: 1;
+  min-height: 0;
+}
+
+.main-pane,
+.conversation,
+.pane {
+  min-width: 0;
+}
+
+.conversation,
+.pane,
+.side-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-split,
+.pane {
+  height: 100%;
+}
+
+/* The lines between panes, dragged to size them. */
+.split-handle {
+  position: relative;
+  width: 1px;
+  background: var(--border);
+}
+
+.split-handle-row {
+  position: relative;
+  height: 1px;
+  background: var(--border);
+}
+
+/* Easier to grab than the 1px lines. */
+.split-handle::after,
+.split-handle-row::after {
+  position: absolute;
+  inset: 0 -4px;
+  content: "";
+}
+
+.split-handle-row::after {
+  inset: -4px 0;
+}
+
+.pane-header {
+  color: var(--muted);
+}
+
+.side-body {
+  position: relative;
+  overflow: hidden;
+}
+
+/*
+ * The column split (SideTabBar: a tab dragged to its bottom): two halves one over the other, each its tabs and its tab shown,
+ * the line between them dragged to size them (as the chat's is). The bottom half's tabs don't move the window: they're
+ * mid-window.
+ */
+.side-split {
+  flex: 1;
+  min-height: 0;
+}
+
+.side-half {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.side-tabs[data-place="low"] {
+  -webkit-app-region: no-drag;
+}
+
+/*
+ * Where a dragged tab goes, lit while it's over it: a half (split), or the column's bottom half (not split: `below`), --accent
+ * at 10% over it, outlined in it at 40%, as VS Code shows where a dragged tab splits its editors. Nothing while no tab's dragged.
+ */
+.side-drop {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.side-drop.below {
+  top: 50%;
+}
+
+.side-drop[data-over] {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+/*
+ * A tab dragged: its look follows the pointer, as it sits in its bar (picked out only if it's the one shown, nothing pointed
+ * at), a hair of outline and shadow round it; where it was, and where it'd go among its bar's tabs, only empty room.
+ */
+.side-tab-look {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 2px 8px rgb(0 0 0 / 0.08);
+  cursor: grabbing;
+}
+
+/* Under the pointer the whole drag, but never looking pointed at. */
+.side-tab.side-tab-look:hover {
+  background: var(--bg);
+}
+
+.side-tab.side-tab-look.selected {
+  background: linear-gradient(var(--selected), var(--selected)), var(--bg);
+}
+
+.side-tab.dragging {
+  opacity: 0;
+}
+
+/*
+ * While a tab's dragged, nothing under the pointer's pointed at, as with a task dragged on the board: its look follows the
+ * pointer a frame behind, and a tab it passes over would light for that frame.
+ */
+.side-tabs[data-dragging] .side-tab:not(.selected):hover {
+  background: none;
+}
+
+/* A side chat (docs/design.md, A side chat): a chat as any, its messages and input box inset as a pane's content is. */
+.side-body .messages,
+.side-body .thread-composer,
+.side-body .pinned-plan,
+.side-body .asks-dock {
+  padding-inline: var(--inset);
+}
+
+.side-body .messages {
+  padding-inline-end: calc(var(--inset) - var(--scrollbar-size));
+}
+
+/* Its next step lined up with its input box, as wide (a side chat's, `--inset` in). */
+.side-body .thread-suggestion > .composer-suggestion {
+  right: var(--inset);
+  left: var(--inset);
+}
+
+/*
+ * A new tab: what it can become, its choices in the middle of the column. Changes says its worktree's lines (+N −M) right
+ * after its word, as a row's indicators follow its words.
+ */
+.side-new {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 12px;
+  min-height: 0;
+  padding: var(--inset) calc(var(--inset) - var(--scrollbar-size)) var(--inset) var(--inset);
+  overflow-y: auto;
+}
+
+.side-new-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: min(240px, 100%);
+}
+
+.ci {
+  flex: 1;
+  min-height: 0;
+  padding: 6px;
+  overflow: auto;
+}
+
+.ci-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ci-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px var(--inset-row);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.ci-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.ci-detail {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.ci-detail code {
+  font-size: var(--text-xs);
+}
+
+.ci-link {
+  color: var(--muted);
+}
+
+.terminal-view {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 0 0 12px;
+}
+
+.terminal-view .xterm {
+  height: 100%;
+}
+
+/* A worktree's terminal while it isn't shown: in the window, so xterm goes on drawing it, but unseen. */
+.terminal-parked {
+  position: fixed;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* xterm's stylesheet makes this black, which shows in the strip under the last whole line. */
+.terminal-view .xterm .xterm-viewport {
+  background-color: var(--bg);
+}
+
+.browser-view,
+.browser-viewport {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.browser-view {
+  flex-direction: column;
+}
+
+.browser-bar {
+  gap: 2px;
+  padding-left: 6px;
+}
+
+.browser-address {
+  flex: 1;
+  margin: 0 4px;
+}
+
+/*
+ * A PR review's verdict (docs/design.md, Running): a magnifier, a check (--added) once it passed the commit, a cross
+ * (--removed) once it failed it. An icon on a tab (a bot's Runs'), 6 before its words.
+ */
+.reviewer-icon,
+.tab-icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.main-tab > .tab-icon {
+  margin-right: 6px;
+}
+
+.reviewer-icon[data-verdict="passed"] {
+  color: var(--added);
+}
+
+.reviewer-icon[data-verdict="failed"] {
+  color: var(--removed);
+}
+
+/* A bot's robot, by its name wherever it's named (docs/design.md, Bot icon): --muted, as every icon beside words is. */
+.bot-icon {
+  flex: none;
+  color: var(--muted);
+}
+
+/*
+ * A run's tab in the side column (docs/design.md, A run): a background agent's, a background command's or a review's, a chat
+ * with no input box. Its line, as a list item's (28 tall, its words 8 in): its state's icon (turning while it goes; then a
+ * check in --added, or a cross in --removed), its title, how it stands, how long, and Stop while it goes; then what it did. A
+ * review's line, its row's: its verdict, its bot (Bot icon), the commit, and when.
+ */
+.run-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: var(--control-md);
+  padding: 0 var(--inset-row);
+}
+
+.run-head > svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.run-head > .label,
+.run-head > .list-detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * What a chat has running (docs/design.md, Running), over its input box as its plan is, in its column: a line saying how many
+ * of each, which opens the column's Background tab.
+ */
+.running {
+  flex: none;
+  padding: 0 32px 6px;
+}
+
+.running-in {
+  display: flex;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.side-body .running {
+  padding-inline: var(--inset);
+}
+
+/*
+ * The column's Background tab (docs/design.md, Running), as a board is (Kanban): Running now, then Past, each a group, its
+ * heading a row (.kanban-heading: caret, name, count) and its rows under it, every row 36 tall, touching (the user's
+ * call, Dec 17: no cards, no gaps, no bubble on a count). A row a level in from its heading, as a board's is (the user's
+ * call, Dec 17: "these runs should be tabbed out"): its state's icon where its heading's name starts (past the arrow's
+ * room, 14, and its gap, 8), then its kind's, then its words; a command's preview in --font-mono, how long or how long ago,
+ * and Stop while it goes.
+ * One clicked: its page, under a bar of its own (Background › its name).
+ */
+.running-page > .messages-inner {
+  gap: 0;
+}
+
+/* The arrow over it, as over a board's row (the user's call, Dec 17); its Stop, a button in it, the hand, as a board row's buttons have it. */
+.list-item.running-row {
+  height: 36px;
+  padding-left: calc(var(--inset-row) + 14px + 8px);
+  border-radius: 0;
+}
+
+.running-row .running-stop {
+  cursor: pointer;
+}
+
+.running-row > .label {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.running-row > .list-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.running-row > svg,
+.running-kind {
+  display: flex;
+  flex: none;
+}
+
+.running-kind {
+  color: var(--muted);
+}
+
+.running-row > .list-time {
+  margin-left: auto;
+}
+
+/*
+ * A bot's Runs, no longer than they need be (the user's call, Dec 18: "when u get to runs its a bit too long"): a column 560
+ * wide at most, in the page's middle (the user's call, Dec 18: "runs page seems to not be centering the stuff").
+ */
+.bot-page .running-page > .messages-inner {
+  max-width: 560px;
+}
+
+/* Which commit (a review's), at its right before when, lined up row to row, as a commit list's ids are. */
+.running-row > .running-meta {
+  flex: none;
+  margin-left: auto;
+}
+
+/* Its when after it in a column of its own, its words at its right, so every row's commit ends where the next one's does. */
+.running-row > .running-meta + .list-time {
+  min-width: 52px;
+  margin-left: 4px;
+  text-align: right;
+}
+
+/* Its Stop: at its right, as far in as from its top and bottom (36: 5, its line's 1 and 4). */
+.running-row > .running-stop {
+  margin-right: -4px;
+}
+
+/* Picked out (its page open beside the list), as a board's row is: behind it (::before, ui.css), not on it. */
+.list-item.running-row.selected {
+  background: none;
+}
+
+/*
+ * A status, wherever it shows (the user's call, Dec 18: "the ordering ... is weird and inconsistent ... find best way"):
+ * its icon in its color, then its words right after it in the text's own (a bot's Runs: Passed, Failed; a Verdict's head),
+ * never split by anything else. Colored words in a list of many shout (only the icon needs the color, as status systems
+ * have it: Carbon, Dynatrace, SAP); what it found follows, as any detail.
+ */
+
+/*
+ * A review's verdict, at the end of its chat (ReviewRunView's Verdict): outlined, --radius-md, 10 by 12 in; its head
+ * "Verdict:" (--muted), then how it came out, its magnifier (its color) and word (500, the text's own color) together, 8
+ * apart as a row's are (a status's icon and words one thing, as everywhere); under it, what it found, a fail's all of it.
+ */
+.review-verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.review-verdict-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.review-verdict-label {
+  color: var(--muted);
+}
+
+.review-verdict-outcome {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: var(--weight-medium);
+}
+
+.review-verdict-said {
+  margin: 0;
+}
+
+.running-item {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* A command's preview after Running command, and atop its page: in --font-mono. */
+.running-preview,
+.sub-bar > .bar-title.running-command {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+/*
+ * A background command's page: its line, where a run's is (8 down, 16 in), then its terminal, 4 under it, in a box of its own
+ * (on --bubble, --radius-md, its words 8 by 12 in), as tall as what it shows (14 rows at most, past which it scrolls).
+ */
+.command-run {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 8px var(--inset) var(--inset);
+}
+
+.run-terminal {
+  display: flex;
+  flex: none;
+  margin-top: 4px;
+  padding: 8px 0 8px 12px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--bubble);
+}
+
+.run-terminal-screen {
+  flex: 1;
+  min-width: 0;
+}
+
+.run-terminal .xterm .xterm-viewport {
+  background-color: var(--bubble);
+}
+
+.run-state[data-ok="true"] {
+  color: var(--added);
+}
+
+.run-state[data-ok="false"] {
+  color: var(--removed);
+}
+
+/*
+ * A bot's page (docs/design.md, A bot), in the board's place as a task's is: its title bar, its tab bar, then its tab, in a
+ * column as a chat's: what it checks, a Document (ui.css), to read and change in place; or its runs.
+ */
+.bot-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  background: var(--bg);
+}
+
+/*
+ * What it checks (Instructions), as Linear's issue description is (the user's call, Dec 17: "just editor with plaintext
+ * editing no bg ... with margin"): its words on the page itself, no box, no background, no outline, typed in at once,
+ * filling its tab in a column 720 wide at most in its middle, its suggestions' room over them, 24 under the tab bar, and 24
+ * in from its sides at least, --text-lg on --leading-lg as a page's words are; under it, what it does.
+ */
+.bot-instructions {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 24px 24px 16px;
+  /* Pressed anywhere in it, its words typed in, at their end (BotPage): the text cursor over all of it, its buttons aside. */
+  cursor: text;
+}
+
+.bot-instructions button {
+  cursor: default;
+}
+
+.bot-instructions-box,
+.bot-instructions-foot {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.bot-instructions-box {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  resize: none;
+  user-select: text;
+}
+
+/*
+ * Under the box, centered (the user's call, Dec 17: "should be centered horizontally"): its model's picker (BotModel), a row
+ * of its own right above what it does (the user's call, Dec 18: "one row right above 'runs when session finishes'"), 4 over
+ * it; then its robot and words, --muted.
+ */
+.bot-instructions-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.bot-instructions-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/*
+ * Its suggestions (BotSuggestions), right over its words, in their column (the user's calls, Dec 18: "immediately above
+ * where the text starts", "create with ai, examples should be text too"): text buttons (.button.ghost.small), 4 apart, the
+ * first one's icon where the words start (the row hung its padding and border past the column's edge: what lines up is
+ * what's seen), 24 under the tab bar and their boxes right on the words', so the words' first letters are about 14 under
+ * theirs and theirs about 31 under the tab bar: nearer the words than anything else, so they read as the words' own, as
+ * Notion's Add icon and Add cover read as a title's (Refactoring UI: more space around a group than within it).
+ *
+ * Shown while the instructions are active (typed in: a press anywhere on them puts the caret there; or one of these has the
+ * focus), while they're pointed at themselves, or while their dialog's open; faded out otherwise, the words below pointed at
+ * included (the user's calls, Dec 18: "transition in on active not on hover", then "hover directly over them should show
+ * them ... keep shown if focused or hovered ... fade-out otherwise"). Faded out, they're still where they are, so pointing
+ * at them can bring them in (a press on one is never blind: they come in as it's pointed at); their room's kept either way
+ * so nothing moves.
+ *
+ * In, a button at a time (the user's calls, Dec 18: "each label to like have 3d looking effect and be placed down and
+ * rotated, one button, then slight delay not too too big then next ... the line fade-in sucks", then "no crazy tilt just
+ * use native performant stuff"): each starts a little low (8) and tipped back on its bottom edge (35°, in a perspective of
+ * 400), then rises and stands up into place as it fades in, 600ms, slowing as it lands; the second 90ms after the first.
+ * Out, both at once and quicker (200ms, an exit's), back the way they came. Only opacity and a transform, CSS
+ * transitions the compositor plays on its own: nothing's laid out or painted again as they play. At once with less motion
+ * asked for.
+ */
+.bot-suggestions {
+  display: flex;
+  gap: 4px;
+  /* As wide as they are, from the column's start. */
+  width: fit-content;
+  margin: 0 0 -12px max(0px, (100% - 720px) / 2);
+  translate: -9px 0;
+}
+
+.bot-suggestions > .button {
+  opacity: 0;
+  transform: perspective(400px) translateY(8px) rotateX(35deg);
+  transform-origin: 50% 100%;
+  transition:
+    opacity 160ms ease-in,
+    transform 200ms ease-in;
+}
+
+.bot-instructions:focus-within > .bot-suggestions > .button,
+.bot-suggestions:is(:hover, [data-open]) > .button {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 300ms ease-out,
+    transform 600ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+.bot-instructions:focus-within > .bot-suggestions > .button + .button,
+.bot-suggestions:is(:hover, [data-open]) > .button + .button {
+  transition-delay: 90ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bot-suggestions > .button,
+  .bot-instructions:focus-within > .bot-suggestions > .button,
+  .bot-suggestions:is(:hover, [data-open]) > .button {
+    transition: none;
+  }
+}
+
+/*
+ * See examples (BotExamples): a dialog as wide as a page's column of words (720), its names listed at its left (180, a
+ * menu's rows, 30 tall), the one picked in --selected as a menu's is; at its right, in a box of its own, that one's: what it
+ * checks in a line (--muted), then its instructions as typed; 280 tall, so picking another moves nothing.
+ */
+.alert.bot-examples {
+  width: min(720px, calc(100vw - 48px));
+}
+
+.bot-examples-body {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 12px;
+  height: 280px;
+}
+
+.bot-examples-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  outline: none;
+}
+
+.bot-example {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.bot-example:hover {
+  background: var(--hover);
+}
+
+.bot-example[aria-selected="true"] {
+  background: var(--selected);
+}
+
+/* The list focused (as it opens, from the keyboard): the one picked outlined too, so it's clear the keys move it. */
+.bot-examples-list:focus-visible > .bot-example[aria-selected="true"] {
+  outline: 1px solid var(--border);
+}
+
+.bot-examples-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 12px 14px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  user-select: text;
+}
+
+.bot-examples-says {
+  margin: 0;
+  color: var(--muted);
+}
+
+.bot-examples-text {
+  margin: 0;
+  color: var(--text);
+  line-height: var(--leading-md);
+  white-space: pre-wrap;
+}
+
+/* Under its title bar, beside a run's Transcript as a chat is beside its column: its tab bar, then its tab. */
+.bot-main {
+  display: flex;
+  flex-direction: column;
+}
+

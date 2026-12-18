@@ -1,0 +1,2343 @@
+/*
+ * Void's components (docs/design.md): the one button, icon button, input, pill, bar, tab, list item, menu, tooltip,
+ * dialog, empty state, label, count and note the app's screens are made of, on the tokens (tokens.css). A screen's
+ * own stylesheet places these; it doesn't restyle them.
+ */
+
+/*
+ * Pointed at, a control or row has --hover behind it, its words and icon as they were (nothing pointed at darkens:
+ * docs/design.md, Icon button); while its menu's open (an open menu blocks hover elsewhere) it keeps looking pointed at.
+ * The menu's entry come to by the keys looks pointed at too. First here, so what's chosen, and a component's own states
+ * (off, dragged), win over it.
+ */
+.button:not(.primary, .danger):hover:not(:disabled, [aria-disabled="true"]),
+.icon-button:hover,
+.option:hover,
+.pill:is(:hover, [data-state="open"]):not(:disabled),
+.bar:is(.page-title, .sub-bar) > .crumb:hover,
+.facepile:is(:hover, [data-state="open"]),
+.tab:hover,
+.list-item:not(.task-row, .bot-row, .running-row):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
+.list-item:is(.task-row, .bot-row, .running-row):is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
+.menu-item[data-state="open"]:not([data-highlighted]),
+.menu-item[data-highlighted],
+.command [cmdk-item][data-selected="true"],
+.page-back:hover:not([aria-disabled="true"]),
+.sidebar-head:is(:hover, :has([aria-haspopup][aria-expanded="true"]))::before,
+.row:hover::before,
+.team-switcher[data-state="open"] .row::before,
+/* :where() keeps this weaker than .selected. */
+.row:where([data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
+.archived li:hover,
+.kanban-heading:hover::before,
+.send:hover:not(:disabled),
+.main-tab-item:hover,
+.side-tab:hover,
+.ci-item[href]:hover,
+.settings-nav-item:hover,
+.setting-list li:is(:hover, :has([aria-haspopup][aria-expanded="true"])),
+.connect-method:hover,
+.question-option:hover,
+.run-button:hover,
+.file-node:is(:hover, [data-state="open"]),
+.file-tab:is(:hover, [data-state="open"]),
+.pr-list-item:hover,
+.schedule-option:hover,
+.schedule-day:hover {
+  background: var(--hover);
+}
+
+/*
+ * Chosen: the row or tab shown, a toggle pressed or its menu open, a menu's entry picked or on: --selected behind it, its
+ * icon as it was (clicking never darkens a thing), never a check. So is a button pointed at in a row, in a chip, or in a tab
+ * (every ×: over the tab's own --hover or --selected, it shows), and a pull request's line's number (clicked, it writes a
+ * comment on the line), the number as it was.
+ */
+.icon-button:is(.on, [aria-expanded="true"]),
+.tab:is([data-state="active"], [aria-selected="true"], .selected),
+.list-item.task-row[data-selected]::before,
+.list-item.running-row.selected::before,
+.list-item:is(.selected, [aria-selected="true"], [data-state="active"]),
+.menu-item:is([data-checked], [data-state="checked"]),
+.sidebar-head:has(.sidebar-head-label[aria-pressed="true"])::before,
+.row.selected::before,
+.row-button:is(:hover, [aria-expanded="true"]),
+.pill-remove:hover,
+.side-tab-close:hover,
+.main-tab-close:hover,
+.file-tab-close:hover,
+.pr-comment-delete:hover,
+.main-tab-item.selected,
+.side-tab.selected,
+.settings-nav-item[data-state="active"],
+.file-node.selected,
+.file-tab.selected,
+.schedule-option[data-state="active"],
+.schedule-day[data-state="on"] {
+  background: var(--selected);
+}
+
+/* Words with no room for all of them: on one line, cut short with an ellipsis. */
+.label,
+.task-place,
+.pill-label,
+.bar:is(.page-title, .sub-bar) > .crumb-sep + .bar-title,
+.list-detail,
+.archived .where,
+.bar.board-bar > .board-title,
+.file-card-name,
+.file-node-name,
+.ci-name,
+.ci-detail,
+.folder-name,
+.folder-path,
+.setting-label,
+.setting-value,
+.setting-list-name,
+.provider-how,
+.skill-name,
+.tool-call-title,
+.tool-group-title,
+.pr-branches,
+.pr-comment-head b,
+.pr-list-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* An icon before a row's (or an item's) words: in --muted. */
+.list-item > svg,
+.menu-item > svg,
+.page-back > svg,
+.row-main > svg,
+.settings-nav-item > svg,
+.side-tab-main > svg,
+.file-card-open > svg,
+.setting-list li > svg,
+.project-folder-setting > svg,
+.folder-setting > svg {
+  color: var(--muted);
+}
+
+/* Buttons: secondary (outlined), primary, danger and ghost; 28 tall, or small (24) or large (32). Its icon before its words. */
+.button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--control-md);
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+/* Disabled; or aria-disabled, when a tooltip says why, so it can still be pointed at: 40%, as is Back while it's off, and
+   a changed file's chevron or buttons while they are. */
+.button:disabled,
+.button[aria-disabled="true"],
+.setting[aria-disabled="true"],
+.page-back[aria-disabled="true"],
+.changed-file-toggle[data-disabled] .changed-file-chevron,
+.changed-file-header .row-button:disabled {
+  opacity: 0.4;
+}
+
+.button.small {
+  height: var(--control-sm);
+  padding: 0 8px;
+}
+
+/* A dialog's buttons are large too. */
+.button.large,
+.alert-buttons .button {
+  height: var(--control-lg);
+  padding: 0 14px;
+}
+
+/* The actions in a bar: no border or fill, words in --muted, pointed at or not (nothing darkens on hover). */
+.button.ghost {
+  border-color: transparent;
+  color: var(--muted);
+}
+
+.button.primary,
+.button.danger {
+  border-color: transparent;
+  font-weight: var(--weight-medium);
+}
+
+.button.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.button.danger {
+  background: var(--danger);
+  color: var(--on-danger);
+}
+
+/* Pointed at, a button in its own color (Resume over the input box, the update button too) has a film of its words' color
+   over it, as Create PR's halves do: lighter on a dark fill, darker on a light one, so it shows on any. */
+.button:is(.primary, .danger):hover:not(:disabled, [aria-disabled="true"]),
+.pr-suggestion:hover:not(:disabled),
+.update-button:hover:not(:disabled) {
+  background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
+}
+
+/* Icon buttons: 28 square (small: 24), the icon in --muted; pointed at, --hover; pressed or its menu open, --selected. */
+.icon-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--control-md);
+  height: var(--control-md);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+
+.icon-button.small {
+  width: var(--control-sm);
+  height: var(--control-sm);
+}
+
+/* Off: disabled, or aria-disabled when a tooltip says why. */
+.icon-button:disabled,
+.icon-button[aria-disabled="true"] {
+  background: none;
+  color: var(--faint);
+}
+
+.dictation-level {
+  --level: 0;
+  --response: 110ms;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 18px;
+  height: 20px;
+  contain: strict;
+}
+
+.dictation-level[data-falling] {
+  --response: 240ms;
+}
+
+.dictation:not(:disabled) .dictation-level {
+  color: var(--text);
+}
+
+.dictation-level > span {
+  /* Give quieter speech more movement while keeping silence and full volume fixed. */
+  --volume: calc(var(--level) * (2 - var(--level)));
+  --scale: calc(0.2 + 0.8 * var(--volume));
+  width: 2px;
+  height: 15px;
+  background: currentColor;
+  /* Scale around the center for subpixel movement. Keep the ends round even at the smallest scale. */
+  transform: scaleY(var(--scale));
+  border-radius: 50% / calc(1px / var(--scale));
+  transition-property: transform, border-radius;
+  transition-duration: var(--response);
+  transition-timing-function: cubic-bezier(0.25, 0.3, 0.35, 1);
+}
+
+.dictation-level > span:is(:first-child, :last-child) {
+  --scale: calc(0.25 + 0.75 * var(--volume));
+  height: 8px;
+  transition-duration: calc(var(--response) + 20ms);
+}
+
+.dictation-level > span:nth-child(3) {
+  height: 20px;
+  transition-duration: calc(var(--response) - 20ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dictation-level > span {
+    --volume: 0.5;
+    transition: none;
+  }
+}
+
+::highlight(dictating) {
+  color: var(--muted);
+}
+
+/*
+ * Fields: outlined on --input. An input: 28 tall, or large (32) beside a large button; the outline --accent while it's typed
+ * in.
+ */
+.input,
+.command-input,
+.setting input,
+.secret-input,
+.reply-field,
+.skill-editor,
+.pr-comment-editor textarea,
+.pr-choose-input {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--input);
+  color: var(--text);
+}
+
+.input {
+  width: 100%;
+  min-width: 0;
+  height: var(--control-md);
+  padding: 0 8px;
+  user-select: text;
+}
+
+.input.large {
+  height: var(--control-lg);
+  padding: 0 10px;
+}
+
+.input:focus,
+.secret-input:focus,
+.reply-field:focus,
+.pr-comment-editor textarea:focus,
+.pr-choose-input:focus {
+  border-color: var(--accent);
+}
+
+.input::placeholder,
+.command-input::placeholder,
+.row-input::placeholder,
+.composer textarea::placeholder,
+.composer-title::placeholder,
+.setting input::placeholder,
+.secret-input::placeholder,
+.pr-comment-editor textarea::placeholder,
+.bot-instructions-box::placeholder,
+.pr-choose-input::placeholder {
+  color: var(--faint);
+}
+
+/*
+ * A value to copy, in a field (a team's invite link): read-only, cut short at its end, Copy (a small icon button) inside it
+ * at its right, as far in from its end as from its top and bottom (2), what's shown stopping short of it. A click on either
+ * copies it: its words picked out, Copy a check in --muted (its icon's color) for 1.5s.
+ */
+.copy-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.copy-field > .input {
+  padding-right: calc(var(--control-sm) + 8px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: text;
+}
+
+/* As a search's × is in it (.command-search). */
+.copy-field > .icon-button,
+.command-search > .icon-button {
+  position: absolute;
+  top: calc((var(--control-md) - var(--control-sm)) / 2);
+  right: calc((var(--control-md) - var(--control-sm)) / 2);
+}
+
+/* Copied: a check, then "Copied", in --muted as its icon was, over the field's end (what's under it hidden), its background as the field's. */
+.copy-field > .icon-button.done,
+.copy-field > .icon-button.done:hover {
+  display: flex;
+  gap: 4px;
+  width: auto;
+  padding: 0 6px;
+  background: var(--input);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* Align both titles on the same baseline, with one ellipsis per layer in a narrow row. */
+.name-crossfade {
+  display: grid;
+  isolation: isolate;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.name-out,
+.name-in {
+  grid-area: 1 / 1;
+  mix-blend-mode: plus-lighter;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: name-in var(--name-fade) ease-in-out both;
+}
+
+.name-out {
+  animation-name: name-out;
+  pointer-events: none;
+  user-select: none;
+}
+
+@keyframes name-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes name-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A field with its name over it, and what it's for under that: in a dialog asking for keys. */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field-name,
+.option-name {
+  line-height: var(--leading-md);
+  overflow-wrap: anywhere;
+}
+
+.field-name {
+  font-weight: inherit;
+}
+
+.field-optional {
+  color: var(--faint);
+  font-weight: 400;
+}
+
+.field-about,
+.option-detail {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  overflow-wrap: anywhere;
+}
+
+/* A command or a value shown as it is, to read before it's run: --font-mono on --bubble, wrapped anywhere. */
+.code {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bubble);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: auto;
+  user-select: text;
+}
+
+/* An image in an icon's place (a plugin's logo): 16 square, in a row as an icon is. */
+.logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-xs);
+  color: var(--muted);
+  object-fit: contain;
+}
+
+/* A bundled logo drawn in the text's color (a near-black brand's, as it'd vanish on dark; a brand's white, for dark): --text. */
+.logo.logo-mono {
+  color: var(--text);
+}
+
+/* A bundled logo's mark, 14 in its square. */
+.logo svg {
+  width: 14px;
+  height: 14px;
+}
+
+/*
+ * A logo with its brand's own version for dark (ui/logo.ts's themed, a plugin's icon for dark): each only in its theme.
+ * After .logo, whose display these win over.
+ */
+@media (prefers-color-scheme: light) {
+  .logo-dark {
+    display: none;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .logo-light {
+    display: none;
+  }
+}
+
+/* A logo's ink on a paper of its own (Hermes's disc, Notion's block): the page's color, as if cut out of it. */
+.logo-ink {
+  fill: var(--bg);
+}
+
+/*
+ * A choice with a checkbox (or a radio) before its words: its name, and under it a detail; all of it toggles it. A question's
+ * options are these, and a provider's ways of signing in.
+ */
+.option,
+.question-option,
+.connect-method {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  border-radius: var(--radius-sm);
+}
+
+.option {
+  padding: 4px var(--inset-row);
+}
+
+.option-text,
+.question-option-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Pills: a picker's button where there's no room for a field (the model, the effort, a worktree). Pointed at or its menu
+   open, a background behind it, its words as they were (nothing darkens on hover). */
+.pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 260px;
+  height: var(--control-md);
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+
+/* Its chevron, in its middle as its icon is: not sat on its words' baseline (wrapped in a span, its svg's a box of its own). */
+.pill-chevron {
+  display: flex;
+  flex: none;
+}
+
+/*
+ * Bars: across the top of the chat and each pane, 32 tall over their 1px line. Tabs or a title at the left, actions at the
+ * right, 4 apart. Where nothing's in it, it moves the window.
+ */
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: calc(var(--bar) + 1px);
+  padding: 0 6px 0 8px;
+  border-bottom: 1px solid var(--border);
+  -webkit-app-region: drag;
+}
+
+.bar :is(button, input, a, [role="tab"], [role="tablist"]) {
+  -webkit-app-region: no-drag;
+}
+
+/* A pane's name, then a detail of it, in the bar; a pixel up, as words beside icons are. */
+.bar-title {
+  position: relative;
+  top: -1px;
+  flex: none;
+  padding-left: 4px;
+  font-weight: var(--weight-medium);
+}
+
+/* A page's breadcrumbs (its crumbs, its title, a board's name; a pane's page's): the body's words, no bolder nor bigger
+   (the user's call, Dec 17: "just be the default text size"). */
+.bar:is(.page-title, .sub-bar) > .bar-title {
+  font-weight: normal;
+}
+
+/*
+ * A page's own bar (a task's, a chat's, a board's): taller than a pane's, 6 in at its left as at its right (the user's
+ * calls, Dec 17: no more room at one side than the other, the lesser of the two). A pixel taller than its 40, that pixel at
+ * its top: macOS draws the window's edge over the bar's top, a line about a pixel thick, so centered on the bar what's in it
+ * looked high (the user's closeup, Dec 17: 23 over the crumb's box, 27 under it, at four times); its room starting under
+ * that edge, what's in it shows as far from it as from its own line, every box on a whole pixel (a menu from its ⋯ too).
+ * The window's buttons a pixel down with it (main.ts), level with its name.
+ */
+.bar.page-title {
+  height: calc(var(--title-bar) + 2px);
+  padding: 1px 6px 0;
+}
+
+/* Back, at the very left of a pane's page's own bar (one of Background's, .sub-bar): 2 in from it. A page's title bar has its Back's arrow in its first crumb. */
+.bar-back {
+  margin-left: -6px;
+}
+
+/*
+ * A pane's page opened from its list (one of its Background tab's): a bar of its own atop it, a pane's, Back at its very left,
+ * then the list's name › its title, as a page's Project › title is.
+ */
+.bar.sub-bar > .bar-back + .crumb {
+  margin-left: 0;
+}
+
+/*
+ * A title bar's leading mark, one slot on every page so its name never moves between them (the user's call, Dec 17): a
+ * board's room for it (.title-mark, Kanban's BoardTitle: its home icon there, unseen, the user's call, Dec 17, "dont put
+ * the home icon ... but keep ... the space there as if it were there"), or on a page under it Back's arrow, in its first
+ * crumb (.crumb-arrow), 16 wide where its words would start, its words 6 after it; --muted, a pixel up as the words are.
+ */
+.bar.page-title > .title-mark {
+  position: relative;
+  top: -1px;
+  flex: none;
+  /* 6 in, where a crumb's arrow is; its name 6 after it, as the crumb's after its arrow (the bar's 4 gap, then its own 4 in). */
+  margin: 0 -2px 0 6px;
+  color: var(--muted);
+  visibility: hidden;
+}
+
+.crumb-arrow,
+.crumb-icon {
+  flex: none;
+  margin-right: 6px;
+  color: var(--muted);
+}
+
+/*
+ * At a bar's right: a task's facts at its title bar's (TaskFacts): its priority (a pill, its menu changes it) and who made it
+ * (a pill); the side panel's toggle.
+ */
+.task-facts,
+.panel-toggles {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  -webkit-app-region: no-drag;
+}
+
+/* Linked names in page and pane headers. */
+.bar:is(.page-title, .sub-bar) > .crumb {
+  position: relative;
+  top: -1px;
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-left: -2px;
+  padding: 3px 6px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+/*
+ * The title bar's crumbs (Back's arrow and its project's name, a page's way back): pointed at, a box 32 tall, 4 from all
+ * that's round it: under the bar's ceiling (under the window's edge's pixel), over its line, from its left, and from the
+ * chevron's ink after it (the user's calls, Dec 17: a tab's 28, then 2 from the bar's walls (36), then "smaller but still
+ * larger than before" (32), then "the top/bottom gap ... use it for left and right too"). In it, the arrow's ink as far from
+ * its left, top and bottom (10.67: 8, then the arrow's own 2.67), the words' end 10 from its right. Its whole height the
+ * bar's room (40) to point at, the background inside a clear border (4 over and under, 2 beside: background-clip), round
+ * inside it (a radius each way, --radius-sm within). The chevron after it (14: its ink 14/3 in from its box's left, and as
+ * far from its right) 14 from the words on each side: from the crumb's end and to what follows (Title, or a crumb's words).
+ */
+.bar.page-title > .crumb {
+  top: 0;
+  height: var(--title-bar);
+  /* The chevron's ink 4 after its box: its own clear border (2) and the bar's gap (4) less the chevron's -4, less its ink's 14/3. */
+  margin-right: calc(2px - 14px / 3);
+  margin-left: -4px;
+  padding: 0 10px 0 8px;
+  border: solid transparent;
+  border-width: 4px 2px;
+  border-radius: calc(var(--radius-sm) + 2px) / calc(var(--radius-sm) + 4px);
+  background-clip: padding-box;
+}
+
+/* Pointed at, its --hover inside that clear border too (the shared rule's `background` would spread it under the border). */
+.bar.page-title > .crumb:hover {
+  background-clip: padding-box;
+}
+
+/*
+ * A page's title bar: its words on its middle, the room over them as much as the room under them to its line, not a pixel
+ * up as words beside icons elsewhere are (the user's call, Dec 17: "that whole row has a few pixels of space below it"):
+ * its crumbs', its title's, its mark's and its facts' alike, a board's as a task's, so nothing moves between them.
+ */
+.bar.page-title > :is(.bar-title, .title-mark, .board-title),
+.bar.page-title .pill .pill-label {
+  top: 0;
+}
+
+/*
+ * What follows a title bar's chevron, its words 14 from the chevron's ink (its box ends 14/3 past that ink): its title, or a
+ * bot's robot where a task's title starts (its name after it)...
+ */
+.bar.page-title > .crumb-sep + :is(.bar-title, .bot-icon) {
+  margin-left: calc(14px - (2px + 4px + 14px / 3));
+}
+
+/* ...or a crumb (a page opened from All projects: its project's), its box 4 from that ink and its words 10 in, no arrow in it. */
+.bar.page-title > .crumb-sep + .crumb {
+  margin-left: calc(4px - 2px - (2px + 4px + 14px / 3));
+  padding-left: 10px;
+}
+
+.crumb-sep {
+  margin: 0 2px 0 -4px;
+  color: var(--faint);
+}
+
+/*
+ * A crumb that goes to another page (atop a bot's run's Transcript, its breadcrumbs: Session: its task › Commit: its short id):
+ * its words, cut short (a commit's never), a pixel up as a crumb's are, then `ArrowUpRight` (14, --muted) 4 after them, a
+ * link's (the user's call, Dec 18).
+ */
+.bar.sub-bar > .crumb.go-to {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  top: 0;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.crumb.go-to > .label {
+  position: relative;
+  top: -1px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crumb.go-to > svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.bar.sub-bar > .crumb.go-to-commit {
+  flex: none;
+}
+
+/*
+ * A review's bot atop its page in a task's Background tasks tab: its robot and name one crumb (clicked, its page), the robot
+ * where it was (not a pixel up: its words are) and 6 before its name, as Bot icon has it; the name cut short, the body's.
+ */
+.bar.sub-bar > .crumb.bot-crumb {
+  top: 0;
+  gap: 6px;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.crumb.bot-crumb > .bar-title {
+  min-width: 0;
+  overflow: hidden;
+  padding-left: 0;
+  font-weight: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The title after it: cut short with an ellipsis, the project's name kept whole. A bot's, its robot before it, 6 apart (Bot icon). */
+.bar:is(.page-title, .sub-bar) > :is(.crumb-sep, .bot-icon) + .bar-title {
+  min-width: 0;
+  flex: 0 1 auto;
+  padding-left: 0;
+}
+
+/* 6 before its name, with the bar's gap (4). */
+.bar:is(.page-title, .sub-bar) > .crumb-sep + .bot-icon {
+  margin-right: 2px;
+}
+
+/*
+ * The board's task and bot rows share a grid. History, priority, creator and time
+ * each keep a button's width, even when empty. The time ends 12px from the right.
+ */
+.list-item:is(.task-row, .bot-row) {
+  --row-bg: 34px;
+  display: grid;
+  grid-template-columns:
+    [state] calc(var(--title-in, 52px) - var(--inset-row) - 8px) [title] minmax(0, 1fr)
+    [history] var(--control-sm) [priority] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm);
+  gap: 8px;
+  height: auto;
+  min-height: 36px;
+  padding: 0 calc(var(--inset-row) + 4px) 0 var(--inset-row);
+  border-radius: var(--radius-md);
+}
+
+.list-item:is(.task-row, .bot-row) > * {
+  grid-row: 1;
+}
+
+.task-state {
+  grid-column: state;
+  display: grid;
+  place-items: center;
+  justify-self: end;
+  width: 14px;
+  height: var(--control-sm);
+}
+
+.task-history {
+  grid-column: history;
+}
+
+.task-priority {
+  grid-column: priority;
+}
+
+.task-person {
+  grid-column: person;
+}
+
+.task-time,
+.task-more {
+  grid-column: time;
+}
+
+.task-state > * {
+  grid-area: 1 / 1;
+}
+
+/* Its dots end where the time's words end. */
+.list-item:is(.task-row, .bot-row) > .task-more {
+  justify-self: end;
+  margin-right: calc((14px - var(--control-sm)) / 2);
+}
+
+.task-title {
+  grid-column: title;
+  container: task-title / inline-size;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* As wide as it is rounded up to a whole pixel, so what follows it is on whole pixels. */
+.task-title > :is(.label, .line-counts),
+.main-tab > .label {
+  width: calc-size(max-content, round(up, size, 1px));
+}
+
+/* Keep the counts and Just me together at the right, before the project name. */
+.task-title > :nth-child(1 of .line-counts, .task-share-icon, .task-place) {
+  margin-left: auto;
+}
+
+.task-title > .line-counts {
+  justify-content: flex-end;
+}
+
+/* Keep room for the name and its changes on a narrow All projects board. */
+.task-place {
+  flex: 0 0 96px;
+  max-width: round(down, 100% / 3, 1px);
+  text-align: right;
+  color: var(--faint);
+  font-size: var(--text-sm);
+}
+
+/* At the board's narrowest, keep the task name visible beside its counts. */
+@container task-title (width < 180px) {
+  .task-place {
+    display: none;
+  }
+}
+
+/* An archived chat's bar, in its input box's place (ThreadView): its icon, Archived, and Restore (or Reopen) at its right;
+   as tall and as round as the box, on the page, its words --muted. */
+.archived-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 5px 5px 5px 15px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--muted);
+}
+
+.archived-bar > .button {
+  margin-left: auto;
+}
+
+.task-history,
+.task-priority,
+.task-person {
+  display: grid;
+  place-items: center;
+}
+
+.task-share-icon,
+.task-avatar {
+  display: inline-flex;
+  color: var(--muted);
+}
+
+.task-time {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  color: var(--faint);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A priority (Priority.tsx), as Linear draws it: its bars (none, its dashes) in --muted; urgent's in --busy. */
+.priority-icon {
+  color: var(--muted);
+}
+
+.priority-icon[data-priority="urgent"] {
+  color: var(--busy);
+}
+
+/* People, as a few faces overlapping (then how many more), a button: one picked, the others faded. */
+.facepile {
+  display: flex;
+  align-items: center;
+  height: var(--control-sm);
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+
+.facepile-face {
+  position: relative;
+  display: inline-flex;
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+.facepile-face + .facepile-face {
+  margin-left: -5px;
+}
+
+.facepile-face.faded {
+  opacity: 0.35;
+}
+
+.facepile-more {
+  padding-left: 5px;
+  font-size: var(--text-sm);
+}
+
+/* A pill that's only to read (Just me, its × aside): pointed at as any pill is, not text to select. */
+.pill.static {
+  cursor: default;
+}
+
+/*
+ * A × that removes or closes something shows only while that thing is pointed at (or holds the keyboard's focus, never just
+ * because it was clicked: nothing stays shown once the pointer's gone; or its menu's open), as a tab's does, its room kept:
+ * a tab's, Just me's, a file chip's, a pending comment's, an error's, a provider search's, a project setting's.
+ */
+:is(.just-me .pill-remove, .file-card-remove, .pr-comment-delete, .error-popup-close, .command-search > .icon-button, .project-folder-setting > .icon-button, .setting-list li > .icon-button),
+.side-tab-close,
+.main-tab-close,
+.file-tab-close {
+  opacity: 0;
+}
+
+.just-me:is(:hover, :has(:focus-visible)) .pill-remove,
+.file-card:is(:hover, :has(:focus-visible)) .file-card-remove,
+.pr-comment:is(:hover, :has(:focus-visible)) .pr-comment-delete,
+.error-popup:is(:hover, :has(:focus-visible)) .error-popup-close,
+.command-search:is(:hover, :has(:focus-visible)) > .icon-button,
+.project-folder-setting:is(:hover, :has(:focus-visible)) > .icon-button,
+.setting-list li:is(:hover, :has(:focus-visible)) > .icon-button,
+.side-tab:is(:hover, :has(:focus-visible), [data-state="open"]) .side-tab-close,
+.main-tab-item:is(:hover, :has(:focus-visible), [data-state="open"]) .main-tab-close,
+.file-tab:is(:hover, :has(:focus-visible), [data-state="open"]) .file-tab-close {
+  opacity: 1;
+}
+
+/* A person: their initials on a circle 20 across, in a soft color picked by their name, in white; a team's mark as big. */
+.avatar,
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  line-height: 1;
+}
+
+.avatar {
+  border-radius: var(--radius-full);
+  color: #ffffff;
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-bold);
+}
+
+/* Everyone, none picked (the board's who-made-them filter): its E on green, so it's never taken for someone's face. */
+.avatar.everyone {
+  background: var(--added);
+}
+
+/* Tabs: words in --text, pointed at or shown alike; --hover behind one pointed at, --selected behind the one shown, as rows
+   have them (no line under it). Inside a pane, in a .tab-bar (28 tall over its line), 24 tall, as an open file's are; in
+   the chat's bar and its column's, 28. Each one the pointing hand, the bar behind them not. */
+.tab-bar {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  height: calc(var(--tab-bar) + 1px);
+  padding: 0 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tab,
+.main-tab-item,
+.side-tab,
+.file-tab {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-self: center;
+  align-items: center;
+  height: var(--control-sm);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+}
+
+.main-tab-item,
+.side-tab {
+  height: var(--control-md);
+}
+
+.tab {
+  gap: 6px;
+  padding: 0 10px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/*
+ * List items: every list's rows (the files' tree, Changes' files, Settings' lists, other agents' chats, the New tab's
+ * choices) are these, as the sidebar's and a menu's are: 28 tall (large 32), an icon in --muted 8 before the words; pointed
+ * at, --hover; the one shown, --selected. Back in a settings header, its section links and a pull request to pick use these too.
+ */
+.list-item,
+.page-back,
+.settings-nav-item,
+.pr-list-item {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: var(--control-md);
+  padding: 0 var(--inset-row);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  text-align: left;
+}
+
+.list-item,
+.pr-list-item {
+  width: 100%;
+  min-width: 0;
+}
+
+.list-item.large {
+  height: var(--control-lg);
+}
+
+/*
+ * A task being dragged (its copy goes with the pointer: .drag-stack): where it'll land, its room kept and nothing in it, so
+ * only what's dragged shows; those picked with it out of the list till it's let go, when they land with it.
+ */
+.task-drag.moving {
+  visibility: hidden;
+}
+
+/* Suppress hover highlights and row buttons while dragging a task. */
+[data-dragging] .kanban-heading:hover::before,
+[data-dragging] .list-item.task-row:hover::before {
+  background: none;
+}
+
+[data-dragging] .task-row:hover .row-buttons {
+  visibility: hidden;
+}
+
+[data-dragging] .task-row:hover > :is(.task-time, .task-person) {
+  visibility: visible;
+}
+
+.list-detail {
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* When, at a list item's right end. */
+.list-time {
+  flex: none;
+  margin-left: auto;
+  color: var(--faint);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+/*
+ * A block of content set apart in the page (docs/design.md, Block): outlined; a head 28 tall, its icon and words in --muted
+ * on --bubble, then its body.
+ */
+.block {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.block-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-md);
+  padding: 4px 10px;
+  background: var(--bubble);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.block-head:not(:last-child) {
+  border-bottom: 1px solid var(--border);
+}
+
+.block-body {
+  padding: 8px 10px;
+}
+
+/*
+ * A chevron that turns as what it's on opens or closes (docs/design.md, Caret): a project's caret, after its name, a
+ * skill's, a tool call's, a changed file's (in --muted), a folder's, pointing right while it's closed and down while it's
+ * open.
+ */
+.caret,
+.skill-chevron,
+.tool-call-chevron,
+.changed-file-chevron,
+.file-node-chevron {
+  color: var(--muted);
+}
+
+.caret.open,
+.skill[data-state="open"] .skill-chevron,
+:is(.tool-call, .tool-group, .todo, .compacted, .agent-report, .terminal-ran)[data-state="open"] > :is(.tool-call-head, .tool-group-head) > .tool-call-chevron,
+.changed-file[data-state="open"] .changed-file-chevron,
+.file-node-chevron.open {
+  transform: rotate(90deg);
+}
+
+/* A group of rows' name, over them: as dark as they are; its line its size's, so what's under it stays on whole pixels. */
+.section-label {
+  margin: 0;
+  padding: 0 var(--inset-row);
+  color: var(--text);
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: var(--leading-md);
+}
+
+/*
+ * A page's part's name, over it: in a row as tall as a setting's, its words at the left in --text (as dark as the rows it
+ * names, never lighter than what's in it), then a line on to the right. The line on a whole pixel, the row's middle (a pixel
+ * down, as the line's margin box is centered). `.middle`: a word between two ways to do something (the Welcome screen's
+ * "or"), in --muted, in the middle, a line from either side.
+ */
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 36px;
+  margin: 0;
+  color: var(--text);
+  /* The words' own size and weight, named outright: an h2's own (the browser's, larger and bold) never shows. */
+  font-size: var(--text-md);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.divider::after,
+.divider.middle::before {
+  content: "";
+  flex: 1;
+  height: 1px;
+  margin-top: 1px;
+  background: var(--border);
+}
+
+.divider.middle {
+  color: var(--muted);
+}
+
+/* A number (or a word) after a tab's or a row's words. */
+.count {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--bubble);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+}
+
+/* Links: words in --accent, underlined in --faint 3px under them; the line in their color when pointed at. A link that acts
+   in place is a button, without a button's box. */
+.link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: var(--faint);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* Lit (docs/design.md): what a link sends the user to (a link into Settings, SettingsModal), in the middle of the page, a
+   ring round it (2 of --accent, 2 out from its edge: an outline, so nothing moves) flashing three times, 0.8 s each (in over
+   0.12 s, on 0.36 s, out over 0.12 s, then off); its background, words and own outline as they were. In the keyframes alone,
+   so no rule of its own (a button's outline: none) keeps it off. */
+[data-linked] {
+  animation: linked 0.8s ease-in-out 3;
+}
+
+@keyframes linked {
+  from,
+  75%,
+  to {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+  15%,
+  60% {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Nothing to show in a pane: a line in its middle, the button that would fill it under it. */
+.empty-state {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 0;
+  padding: var(--inset);
+  color: var(--muted);
+  text-align: center;
+}
+
+.empty-state > svg {
+  color: var(--faint);
+}
+
+.empty-state > p {
+  margin: 0;
+  max-width: 320px;
+}
+
+/*
+ * Nothing in a list inside a page: the line alone in its first row's place, as that row is (as tall, its words where that
+ * row's are: one of the list's own rows, `.empty` too), in --muted, nothing about it pointed at, nothing of the row's look (a
+ * card's outline, a disabled entry's fading): it's none of what it says there's none of. A menu's too (`.menu-item.empty`). A
+ * whole line tall at least, so what's under it stays on whole pixels.
+ */
+.empty {
+  margin: 0;
+  color: var(--muted);
+  line-height: var(--leading-md);
+  pointer-events: none;
+}
+
+/*
+ * What went wrong (docs/design.md, Error popup): at the window's top right, 16 in, 8 under its two bars (clear of their
+ * buttons and of the input box's Send), the newest on top, 8 apart. Over everything, a dialog too, and clickable over one (a
+ * dialog turns the rest of the window's pointer off).
+ */
+.error-popups {
+  position: fixed;
+  /* Under the title bar and the tab bar under it. */
+  top: calc(var(--title-bar) + 1px + var(--bar) + 1px + 8px);
+  right: 16px;
+  z-index: 70;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 8px;
+  width: min(320px, calc(100vw - 32px));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
+}
+
+/* A menu's card: ⚠ in --danger, what failed, why under it in --muted, Retry under them where it helps; × at its top right. */
+.error-popup {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 6px 10px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--input);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+}
+
+.error-popup[data-state="open"] {
+  animation: error-popup-in 0.15s ease-out;
+}
+
+.error-popup[data-state="closed"] {
+  animation: error-popup-out 0.1s ease-in forwards;
+}
+
+@keyframes error-popup-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes error-popup-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.error-popup-icon {
+  margin-top: 3px;
+  color: var(--danger);
+}
+
+.error-popup-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.error-popup-title {
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-md);
+}
+
+/* Why, which can be long: up to 8 lines, then it scrolls. */
+.error-popup-message {
+  max-height: 128px;
+  overflow-y: auto;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* What failed and why can be selected and copied (a link to make a key at, an error to look up), as a dialog's words can. */
+.error-popup-title,
+.error-popup-message {
+  cursor: auto;
+  user-select: text;
+}
+
+.error-popup-retry {
+  margin-top: 8px;
+}
+
+.error-popup-close {
+  margin-top: -1px;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* The Braille cube (ui/VoidBraille.tsx): the Void cube in Braille dots, tumbling, drawn on a canvas as round dots, in the color
+   around it: large, 3 apart (63 by 75); small, 1.5 apart (13.5 by 16.5). */
+.void-braille {
+  display: block;
+  flex: none;
+}
+
+/* Menus (Radix's menus, selects and context menus; cmdk's lists): raised, outlined, 4 in; their items rows. Like dialogs,
+   never part of the window's drag area. */
+.menu {
+  z-index: 50;
+  min-width: 160px;
+  max-width: 360px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--input);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+  font-size: var(--text-md);
+  -webkit-app-region: no-drag;
+}
+
+/* A menu holding a schedule: as wide as it is (wider than a menu's most). */
+.menu:has(> div > .schedule) {
+  max-width: none;
+}
+
+/*
+ * A recurring task's schedule (Schedule.tsx: Repeats' menu, the task box's), with tabs as Settings has them: down its left,
+ * its kinds (Never, Minutes, Hourly, Daily, Weekly, Monthly), each a row 96 wide, --control-md tall, its words at its left
+ * in --text (pointed at --hover, picked --selected); 4 past them (as far as the menu's edge is before them), a line, then the
+ * picked one's fields, a line each: its
+ * word in a column of its own (Every, At, On, On day), then its field and its words (a number's field 40 wide: typed, or ↑ ↓;
+ * a time's the system's; a week's days round, each its letter); then, on a task's, when it's next asked, in --muted; Save at
+ * its bottom right. As tall as its tabs whatever's picked, so nothing moves.
+ */
+.schedule {
+  display: flex;
+  gap: 4px;
+  width: 376px;
+}
+
+.schedule-every {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  width: 96px;
+}
+
+/* Its words at its left, its key at its right (a menu entry's, --faint). */
+.schedule-option {
+  display: flex;
+  align-items: center;
+  height: var(--control-md);
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  text-align: left;
+}
+
+.schedule-option > .menu-key {
+  padding-left: 8px;
+}
+
+.schedule-fields {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+  outline: none;
+}
+
+.schedule-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--control-md);
+}
+
+.schedule-word {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.schedule-line > .schedule-word:first-child {
+  flex: none;
+  width: 44px;
+}
+
+.schedule-days {
+  display: flex;
+  gap: 2px;
+}
+
+.schedule-day {
+  width: var(--control-md);
+  height: var(--control-md);
+  border-radius: 50%;
+  color: var(--text);
+}
+
+.input.schedule-time {
+  width: 116px;
+  font: inherit;
+}
+
+/* The system's clock button: its hour, minute and AM/PM are typed, or stepped with ↑ ↓. */
+.schedule-time::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
+.input.schedule-number {
+  width: 40px;
+  padding: 0;
+  text-align: center;
+}
+
+.schedule-next {
+  display: flex;
+  align-items: center;
+  height: var(--control-md);
+  color: var(--muted);
+}
+
+/* Repeats' Save, at the fields' bottom right (Schedule.tsx, ScheduleDraft). */
+.schedule-save {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: auto;
+}
+
+/*
+ * A pane's bar under its tabs (docs/design.md, The side column): Changes' (ChangesBar: what shows, its files, its lines at
+ * its right). 36 tall over its line, its pills in --text; never wrapping, a long pill cut short first.
+ */
+.review-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 var(--inset-row) 0 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.review-bar .pill {
+  min-width: 0;
+  color: var(--text);
+}
+
+.review-bar .pill:first-child {
+  flex: 0 1 auto;
+}
+
+.review-bar .pill-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/*
+ * A menu longer than 420 (one of a list of any length: history, branches, editors, people, projects) or than the room there
+ * is scrolls inside its border, never past the window's edge nor over most of it (docs/design.md, Menu). Not the model
+ * menu: it sizes itself to the room, and its providers float outside it.
+ */
+/* Taller than the room there is, it scrolls; never sideways (its entries' words cut short instead: .menu-value). */
+.menu[data-radix-menu-content]:not(.model-menu) {
+  max-height: min(420px, var(--radix-dropdown-menu-content-available-height, var(--radix-context-menu-content-available-height, 100vh)));
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+/*
+ * A long menu's entries, scrolling inside it (up to 420px, or the room there is), under its border and shadow, which stay
+ * put. Its menu's room over and under them is theirs (padding, inside it), so its fades run to the menu's edge.
+ */
+.menu:has(> .menu-scroll) {
+  padding-block: 0;
+}
+
+.menu-scroll {
+  max-height: calc(min(420px, var(--radix-dropdown-menu-content-available-height)) - 2px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding-block: 4px;
+}
+
+/* A pill's list, as wide as it is rounded up to a whole pixel, so one lined up with its pill's right edge has its entries
+   on whole pixels too. */
+.select-menu,
+.pill-menu {
+  width: calc-size(max-content, round(up, size, 1px));
+}
+
+.select-menu {
+  min-width: var(--radix-select-trigger-width);
+  max-width: min(360px, var(--radix-select-content-available-width));
+  max-height: min(420px, var(--radix-select-content-available-height));
+}
+
+/* A pill's list that's a menu (PillMenu), as a select's is: at least as wide as its pill, scrolled where it's long (420 at most). */
+.pill-menu {
+  min-width: var(--radix-dropdown-menu-trigger-width);
+  max-height: min(420px, var(--radix-dropdown-menu-content-available-height));
+  overflow-y: auto;
+}
+
+/* Its entries: as the menu and select alike, the one pointed at (or come to by the keys) on --hover; the one picked, or on, by
+   its background, darker (--selected). */
+.menu-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--control-md);
+  white-space: nowrap;
+  padding: 0 var(--inset-row);
+  border-radius: var(--radius-xs);
+}
+
+/* What an entry's tooltip is on (Picker's `tip`): all of it, over what's in it. */
+.menu-item-tip {
+  position: absolute;
+  inset: 0;
+}
+
+/* An entry that opens more beside it. */
+.menu-sub-chevron {
+  margin-left: auto;
+  padding-left: 16px;
+  box-sizing: content-box;
+}
+
+/*
+ * What an entry's on, at its right: a team's Owner; before a submenu's chevron, what's picked in it (Effort's level); a
+ * commit's hash and when. Whole, its label cut short for it, but never more than 60% of its entry: past that it's cut short
+ * too, so nothing in a menu is ever wider than it (docs/design.md, Menu). A file's folder and lines: cut first, its folder.
+ */
+.menu-value {
+  flex: none;
+  max-width: 60%;
+  margin-left: auto;
+  padding-left: 16px;
+  overflow: hidden;
+  color: var(--faint);
+  text-overflow: ellipsis;
+}
+
+/*
+ * A file's: its name as wide as it is first (as there's room for), its folder in what's left, cut short first, at its start
+ * (DiffView.css), its lines whole: a grid of them, its folder and lines each a column of its row.
+ */
+.menu-item:has(> .menu-value > .review-bar-folder) {
+  display: grid;
+  grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto;
+}
+
+.menu-value:has(> .review-bar-folder) {
+  display: contents;
+}
+
+.menu-value + .menu-sub-chevron {
+  margin-left: 0;
+  padding-left: 6px;
+}
+
+/* An icon at an entry's right end, saying what it is: the model menu's Fast, its bolt (filled while it's on). */
+.menu-icon {
+  display: inline-flex;
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+}
+
+/* An item that can't be chosen now (a model's Effort, where it has no levels): at 40%, as a disabled button is. Radix marks it
+   data-disabled=""; cmdk marks every item, "true" or "false". */
+.menu-item:is([data-disabled=""], [data-disabled="true"]) {
+  opacity: 0.4;
+}
+
+/*
+ * The model menu: its models and what the one picked can be told under them, in `--text-sm`; outlined, no shadow. One size,
+ * whatever's picked (or as much as there's room for): its models, scrolled if need be, fill what's over Effort and Fast.
+ * Its providers float beside it (`.model-menu-rail`).
+ */
+.model-menu {
+  position: relative;
+  display: flex;
+  /* As narrow as Effort with its longest level (Default) leaves room for: a model's longer name is cut short. */
+  width: 180px;
+  height: min(280px, var(--radix-dropdown-menu-content-available-height));
+  box-shadow: none;
+  font-size: var(--text-sm);
+  /* Outlined only, as its Effort levels are: no shadow. */
+  box-shadow: none;
+}
+
+/* Its rows compact (24, as a list's `.compact`), its search too, as a model picker's are; Effort's levels' rows the same. */
+.model-menu :is(.menu-item, .command-input),
+.effort-menu .menu-item {
+  height: var(--control-sm);
+}
+
+/*
+ * Its providers' icons (a filter: one on, its models alone): a card of their own floating at its left, 4 apart, outlined as
+ * it is, from its first model (just under its search) down only as far as its icons go, never past its bottom (scrolled
+ * then). Its top and height are the menu's 4 in, and its search's 24 and the 4 under it.
+ */
+.model-menu-rail {
+  position: absolute;
+  top: 4px;
+  right: calc(100% + 5px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: calc(100% - 3px);
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--input);
+  overflow-y: auto;
+}
+
+.model-menu:has(.command-input) .model-menu-rail {
+  top: calc(var(--control-sm) + 8px);
+  max-height: calc(100% - var(--control-sm) - 7px);
+}
+
+.model-menu-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.model-menu-models {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.model-menu-models > .command,
+.model-menu-models .command-list {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Searched, its list's room under it is the list's own (.command-list): the line under it, right at its edge. */
+.model-menu-models:has(> .command) + .menu-separator {
+  margin-top: 0;
+}
+
+/* No provider's name over its models (its icon in the column says whose they are): its heading only read out. */
+.model-menu .command [cmdk-group-heading] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Effort's levels: a few short names, so a small menu (ModelPicker's LEVELS_WIDTH), in the model menu's size. */
+.menu.effort-menu {
+  width: 112px;
+  min-width: 0;
+  box-shadow: none;
+  font-size: var(--text-sm);
+  box-shadow: none;
+}
+
+/* A provider's logo (ProviderIcon), 14 square in the color of what it's in; with none known, its name's first letter on a square. */
+.provider-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+}
+
+.provider-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.provider-letter {
+  border-radius: var(--radius-xs);
+  background: var(--bubble);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+}
+
+
+/* An entry's key chooses it while the menu is open. */
+.menu-key {
+  margin-left: auto;
+  padding-left: 20px;
+  color: var(--faint);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+/*
+ * A choice with what it does under its name (SplitButton's, as Claude's mode menu has them): its name, then that in
+ * --muted, the words' own size; its key level with its name, at its right.
+ */
+.menu-item.menu-choice {
+  align-items: flex-start;
+  height: auto;
+  padding-block: 5px;
+  white-space: normal;
+}
+
+.menu-choice-words {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  max-width: 260px;
+  line-height: var(--leading-md);
+}
+
+.menu-description {
+  color: var(--muted);
+}
+
+.menu-choice > .menu-key {
+  line-height: var(--leading-md);
+}
+
+.menu-item.danger .menu-key {
+  color: inherit;
+  opacity: 0.6;
+}
+
+.menu-item.danger {
+  color: var(--danger);
+}
+
+/* Radix marks a disabled entry with the attribute; cmdk marks every entry, "false" when it's not. */
+.menu-item[data-disabled]:not([data-disabled="false"]) {
+  color: var(--faint);
+}
+
+.menu-separator {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border);
+}
+
+/* A group's name, over its entries (a menu's, or a searched list's): faint, in the entries' own size and weight. */
+.menu-label,
+.command [cmdk-group-heading] {
+  padding: 6px var(--inset-row) 2px;
+  color: var(--faint);
+}
+
+/* A searched list (cmdk): its search, then its entries in groups, as a menu's. */
+.command {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.command-input {
+  height: var(--control-md);
+  margin-bottom: 4px;
+  padding: 0 8px;
+}
+
+/*
+ * A search that closes what it's in (a provider's list): its × (a small icon button) inside it at its right, as far in
+ * from its end as from its top and bottom (2), what's typed stopping short of it.
+ */
+.command-search {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 4px;
+}
+
+.command-search > .command-input {
+  margin-bottom: 0;
+}
+
+.command-search > .command-input:has(+ .icon-button) {
+  padding-right: calc(var(--control-sm) + 8px);
+}
+
+/* Its room at its end, 4, inside it: its fade runs to its edge, nothing blank between it and what's under it. Under its
+   search, its top's a hard edge, 4 under the search (no fade there). */
+.command-list {
+  max-height: min(360px, 50vh);
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding-bottom: 4px;
+}
+
+.command-empty,
+.command [cmdk-loading] {
+  padding: 4px var(--inset-row);
+  color: var(--muted);
+}
+
+/* Radio buttons and checkboxes (Radix's), in a question's options and a provider's ways of signing in. */
+.radio,
+.checkbox {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border: 1px solid var(--faint);
+  background: var(--input);
+}
+
+.radio {
+  border-radius: 50%;
+}
+
+.checkbox {
+  border-radius: var(--radius-xs);
+  color: var(--on-accent);
+}
+
+.radio[data-state="checked"] {
+  border-color: var(--accent);
+}
+
+.checkbox[data-state="checked"] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.radio-dot {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/*
+ * Tooltips (Radix's): --text-sm on --tooltip, a line of whole pixels: 24 tall with its padding. No shadow: 6 from what it's
+ * on, one would fall on it and darken it.
+ */
+/* Never a long line across the window: past 280, its words wrap (a path, anywhere it must). */
+.tooltip {
+  z-index: 60;
+  max-width: 280px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--tooltip);
+  color: var(--on-tooltip);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+}
+
+/* A keyboard shortcut after a tooltip's text. */
+.tip-keys {
+  margin-left: 8px;
+  opacity: 0.6;
+}
+
+/* A shortcut (Keys): its keys on the line as words are, a pixel apart; ⌘ ⇧ ⌥ ↩ drawn, on its lowercase letters' middle as an
+   icon beside words is, each's character kept, unseen. */
+.keys {
+  font: inherit;
+}
+
+.keys > * + * {
+  margin-left: 1px;
+}
+
+.key-drawn > svg {
+  vertical-align: middle;
+}
+
+.key-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* What a menu or a dialog (Radix's, modal) opens over can't be pointed at or clicked, till it shuts. Radix does that with
+   pointer-events: none on <body>, which every element inherits: the whole page restyled as one opens, and again as it shuts
+   (11ms beside a chat of 500 messages and a long diff, three times that on CI's Mac). <body> keeps its own instead, and a pane
+   over the page, under every layer (the lowest, an overlay, is 40), takes the pointer meanwhile, as <body>'s. */
+body {
+  pointer-events: auto !important;
+}
+
+body[style*="pointer-events: none"]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+}
+
+/* Dialogs (Radix's): over a dimmed page; an alert over everything, Settings included. Neither is part of the window's drag
+   area: what's drawn over a part that drags the window (the Welcome screen is one) drags it too, unless it says it doesn't. */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgb(0 0 0 / 0.32);
+  -webkit-app-region: no-drag;
+}
+
+.alert-overlay {
+  z-index: 50;
+}
+
+/* Centered on whole pixels, whatever the window's size and its own: a half pixel off blurs its edges and text. */
+.alert,
+.modal {
+  position: fixed;
+  top: round(50%, 1px);
+  left: round(50%, 1px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+  transform: translate(round(-50%, 1px), round(-50%, 1px));
+}
+
+.alert {
+  z-index: 51;
+  width: min(400px, calc(100vw - 48px));
+  padding: 20px 20px 16px;
+  -webkit-app-region: no-drag;
+}
+
+/* A dialog's title, Settings', a pull request's. */
+.alert-title,
+.modal-title,
+.pr-title {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-xl);
+}
+
+.alert-title {
+  padding-right: var(--control-md);
+}
+
+.alert-title,
+.modal-title {
+  overflow-wrap: anywhere;
+}
+
+/* Keep the close button beside the first line, including for long titles that wrap. */
+.alert > .dialog-close {
+  position: absolute;
+  top: calc(20px + (var(--leading-xl) - var(--control-md)) / 2);
+  right: 14px;
+}
+
+/* A dialog's words, its title and what it says, can be selected and copied (a branch's name in them), as a message's can. */
+.alert-title,
+.alert-description {
+  cursor: auto;
+  user-select: text;
+}
+
+.alert-description {
+  margin: 6px 0 0;
+  color: var(--muted);
+  line-height: var(--leading-md);
+  overflow-wrap: anywhere;
+}
+
+.team-quote {
+  display: flex;
+  align-items: center;
+  gap: var(--inset-row);
+  margin-top: var(--inset);
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--bubble);
+  color: var(--text);
+}
+
+.team-quote strong {
+  margin-left: auto;
+  font-weight: var(--weight-bold);
+}
+
+/* A menu from an alert's button (its choices, useChoose): over the alert, as the alert's over the page. */
+.menu.alert-menu {
+  z-index: 52;
+}
+
+/* What an alert asks for, under its words: a command to read, fields to fill, 16 down and 12 apart. */
+.alert-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+/* Invite people…: the team's settings (Settings › Team's rows), wider to hold them; its rows as close as a list's. */
+.alert.invite,
+.modal {
+  width: min(560px, calc(100vw - 48px));
+}
+
+.alert.invite {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 48px);
+}
+
+.invite-team {
+  gap: 0;
+  overflow-y: auto;
+}
+
+.invite-team > .setting {
+  flex: none;
+}
+
+.alert-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+/* A link beside a dialog's buttons, at their left (Invite people…'s Create a new team): on their line, as far left as the words over it. */
+.alert-buttons .alert-aside {
+  align-self: center;
+  margin-right: auto;
+}
+
+/* GitHub's one-time code, to type on its page (Connect GitHub's first step): large, in the code face, spaced, selectable; a
+   line tall before it comes, so nothing moves as it does. */
+.device-code {
+  min-height: var(--leading-2xl);
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-2xl);
+  letter-spacing: 0.1em;
+  user-select: text;
+}
+
+/* Waiting on something done elsewhere (GitHub's page, Google's, in the browser): a spinner, then what's waited on, in --muted. */
+.waiting {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+}
+
+/* In a chat, something only the user can do (GitHub isn't connected): an outlined block, its icon, its title and a detail
+   under it, and its one button at its right. */
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.notice > svg {
+  flex: none;
+}
+
+.notice-words {
+  flex: 1;
+  min-width: 0;
+}
+
+.notice-title,
+.notice-detail {
+  margin: 0;
+}
+
+.notice-title {
+  font-weight: var(--weight-medium);
+}
+
+.notice-detail {
+  color: var(--muted);
+}
+
+.modal {
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  max-height: min(640px, calc(100vh - 96px));
+  overflow: hidden;
+}
+
+/* What's in it, under its header, scrolling past its height. */
+.modal-body {
+  padding: 8px calc(20px - var(--scrollbar-size)) 20px 20px;
+  overflow-y: auto;
+}
+
+/* Its title in line with its sections' names under it. */
+.modal-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 14px 4px 20px;
+}
+
+/*
+ * A page (Settings): the whole window, in place of the app, nothing dimmed. At the left, where the sidebar is, as wide and
+ * in its color, a column of sections. The title bar above the content holds Back and Close.
+ */
+.page {
+  position: fixed;
+  inset: 0;
+  z-index: 41;
+  display: flex;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-app-region: no-drag;
+}
+
+/* As wide as the sidebar, with its edge: the 1px line after it. */
+.page-nav {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  width: calc(var(--page-nav-width, 264px) + 1px);
+  overflow-y: auto;
+  padding: 0 0 12px 8px;
+  border-right: 1px solid var(--border);
+  background: var(--sidebar);
+}
+
+/* Its title bar across it, and the column's 2 between items not under that. */
+.page-nav > .titlebar {
+  margin: 0 0 -2px -8px;
+}
+
+/* Reserve the same title strip in both columns, even on platforms with a short window drag area. */
+.page .titlebar {
+  min-height: var(--title-bar);
+}
+
+.page-main > .titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+}
+
+.titlebar :is(.page-back, .dialog-close) {
+  -webkit-app-region: no-drag;
+}
+
+.page-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/*
+ * Loading (main.tsx's Boot): while the app reads what it first shows, if that takes a moment, the window, empty, and the
+ * Braille cube in its middle, in --muted, fading in; then, the app drawn under it, all of it fading out to that.
+ */
+.loading {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  background: var(--bg);
+  color: var(--muted);
+  transition: opacity 0.2s ease-in;
+}
+
+.loading-main {
+  display: grid;
+  flex: 1;
+  place-items: center;
+}
+
+.loading.going {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.loading-mark {
+  display: flex;
+  animation: loading-in 0.3s ease-out both;
+}
+
+@keyframes loading-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/*
+ * A page whose content's on its way (a new agent's, while its worktree's made): in its middle, a small spinner (14) in
+ * --faint, only once it's taken a moment (most are quicker), fading in: nothing to read, nothing to wait on.
+ */
+.page-loading {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  color: var(--faint);
+  animation: loading-in 0.3s ease-out 0.4s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Let a title swap already underway finish if the preference changes mid-animation. */
+  .name-out,
+  .name-in {
+    animation-duration: 0s;
+  }
+
+  .error-popup,
+  .loading,
+  .loading-mark,
+  .page-loading {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* A menu's button (MenuButton): one of its entries, so pointed at or keyed to, the film any button in its color has. */
+.menu-button {
+  outline: none;
+  cursor: default;
+}
+
+.menu-button[data-highlighted]:not([data-disabled]) {
+  background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
+}
+
+.menu-button[data-disabled] {
+  opacity: 0.4;
+}

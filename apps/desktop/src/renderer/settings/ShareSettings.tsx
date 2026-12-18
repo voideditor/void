@@ -1,0 +1,220 @@
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { CloudState, Team } from "../../shared/types";
+import { api } from "../api";
+import { useConfirm, type Confirmation } from "../ConfirmDialog";
+import { useOwnEscape } from "../NameInput";
+import { showError } from "../ui/ErrorPopups";
+import { Avatar } from "../ui/Avatar";
+import { CopyField } from "../ui/CopyField";
+import { stateKey } from "../queries";
+import { teammateSettingsQuery } from "./ConfigurationSettings";
+import { NameSetting, Setting } from "./ProjectSettings";
+import { billingKey, billingQuery, TeamBilling, useBilling } from "./TeamBilling";
+import "./Settings.css";
+
+// Settings is only ever open signed in: no teams means Void's servers weren't reached (offline, or the checks' stand-in).
+const unavailable = <p className="setting empty">Teams aren’t available right now</p>;
+
+/**
+ * Settings › Team: every team the account's in, as the team switcher lists them, a little apart; each team's owners rename it
+ * (Edit), make a new invite link, take others out and (but the account's only team) delete it, and the others can leave it.
+ * Under each team's members, Add a member, which shows its invite link lit (`show`: as Settings shows what a link points at).
+ * Last, Create a new team.
+ */
+export function TeamsSettings({ cloud, show }: { cloud: CloudState; show: (el: HTMLElement) => void }) {
+  const billing = useBilling(cloud);
+  if (!cloud.available || cloud.teams.length === 0) return unavailable;
+  // The team's invite link: the field in its settings, the button's.
+  const showInvite = (button: HTMLElement) => {
+    const link = button.closest(".team-settings")?.querySelector<HTMLElement>(".copy-field > .input");
+    if (link) show(link);
+  };
+  return (
+    <>
+      {cloud.teams.map((team) => (
+        <div key={team.id} className="team-settings" data-team={team.id}>
+          <TeamSettings billing={billing} team={team} me={cloud.me?.id} deletable={cloud.teams.length > 1} />
+          <div className="share-add">
+            <button type="button" className="button" onClick={(e) => showInvite(e.currentTarget)}>Add a member</button>
+          </div>
+        </div>
+      ))}
+      <CreateTeam />
+    </>
+  );
+}
+
+/** Invite people…'s: the team picked in the sidebar's settings, as Settings › Team has them. */
+export function ShareSettings({ cloud, billing, showBilling }: { cloud: CloudState; billing: ReturnType<typeof useBilling>; showBilling: boolean }) {
+  const team = cloud.teams.find((o) => o.id === cloud.currentTeam);
+  if (!cloud.available || !team) return unavailable;
+  return <TeamSettings billing={billing} showBilling={showBilling} key={team.id} team={team} me={cloud.me?.id} deletable={false} />;
+}
+
+/** A team's members, and its invite link: read as the teams are known (TeamsSettings), so its rows are there as it opens. */
+export const teamMembersQuery = (teamId: string) => queryOptions({ queryKey: ["team-members", teamId], queryFn: () => api.teamMembers(teamId) });
+export const inviteLinkQuery = (teamId: string) => queryOptions({ queryKey: ["invite-link", teamId], queryFn: () => api.inviteLink(teamId), staleTime: Infinity });
+
+/** Every team's members and invite link (one each, made once), read as the teams are known: their settings open whole. */
+export function useTeamsRead(cloud: CloudState) {
+  const client = useQueryClient();
+  const account = cloud.me?.id;
+  useEffect(() => {
+    if (account) void client.prefetchQuery(teammateSettingsQuery(account));
+  }, [account, client]);
+  const ids = cloud.available ? cloud.teams.map((t) => t.id).join(" ") : "";
+  const owner = cloud.teams.some((t) => t.role === "owner") ? cloud.me?.id : undefined;
+  useEffect(() => {
+    if (!owner) return;
+    void client.prefetchQuery(billingQuery(owner));
+    const back = () => void client.invalidateQueries({ queryKey: billingKey });
+    window.addEventListener("focus", back);
+    return () => window.removeEventListener("focus", back);
+  }, [client, ids, owner]);
+  useEffect(() => {
+    for (const id of ids.split(" ").filter(Boolean)) {
+      void client.prefetchQuery(teamMembersQuery(id));
+      void client.prefetchQuery(inviteLinkQuery(id));
+    }
+  }, [client, ids]);
+}
+
+/** A new price can reflect someone joining or leaving elsewhere. Refresh just this team's roster. */
+function useTeamMembers(teamId: string, billing: ReturnType<typeof useBilling>) {
+  const { data, refetch } = useQuery(teamMembersQuery(teamId));
+  const seats = billing.data?.find((t) => t.id === teamId)?.seats;
+  const known = data?.length;
+  useEffect(() => {
+    if (seats !== undefined && known !== undefined && seats !== known) void refetch();
+  }, [known, seats, refetch]);
+  return data ?? [];
+}
+
+function TeamSettings({ team, me, deletable, billing, showBilling = true }: { team: Team; me: string | undefined; deletable: boolean; billing: ReturnType<typeof useBilling>; showBilling?: boolean }) {
+  const client = useQueryClient();
+  const confirm = useConfirm();
+  const owner = team.role === "owner";
+  const link = useQuery(inviteLinkQuery(team.id)).data;
+  const members = useTeamMembers(team.id, billing);
+  const attempt = (failed: string, action: () => Promise<unknown>) => void action().catch((err: unknown) => showError(failed, err));
+  const asked = (question: Confirmation, failed: string, action: () => Promise<unknown>) => void confirm(question).then((yes) => yes && attempt(failed, action));
+  const reset = () =>
+    asked({ title: "Reset the invite link?", description: "The current link stops working.", action: "Reset link" }, "Couldn’t reset the link", async () =>
+      client.setQueryData(["invite-link", team.id], await api.resetInvite(team.id)),
+    );
+  const remove = (userId: string, name: string) =>
+    asked({ title: `Remove ${name}?`, description: `${name} won’t see ${team.name}’s shared sessions any more.`, action: "Remove", danger: true }, `Couldn’t remove ${name}`, async () => {
+      await api.removeMember(team.id, userId);
+      await Promise.all([client.invalidateQueries({ queryKey: ["team-members", team.id] }), client.invalidateQueries({ queryKey: billingKey })]);
+    });
+  const deleteTeam = () =>
+    asked({ title: `Delete ${team.name}?`, description: "Deletes everything in it, for everyone. Can’t be undone.", action: "Delete", danger: true, typed: team.name }, `Couldn’t delete ${team.name}`, async () => {
+      await api.deleteTeam(team.id);
+      await client.invalidateQueries({ queryKey: stateKey });
+    });
+  const leave = () =>
+    asked({ title: `Leave ${team.name}?`, description: "You won’t see its shared sessions, until someone invites you again.", action: "Leave", danger: true }, `Couldn’t leave ${team.name}`, async () => {
+      await api.leaveTeam(team.id);
+      await client.invalidateQueries({ queryKey: stateKey });
+    });
+  return (
+    <>
+      {owner ? (
+        // Keyed to show a name changed elsewhere.
+        <TeamName key={team.name} team={team}>
+          {deletable && <button type="button" className="button" onClick={deleteTeam}>Delete</button>}
+        </TeamName>
+      ) : (
+        <Setting label="Name">
+          <span className="setting-value">{team.name}</span>
+          <button type="button" className="button" onClick={leave}>Leave</button>
+        </Setting>
+      )}
+      {owner && showBilling && <TeamBilling teamId={team.id} billing={billing} />}
+      <Setting label="Invite link">
+        <CopyField value={link} label="Invite link" />
+        {owner && (
+          <button type="button" className="button ghost" disabled={!link} onClick={reset}>
+            <RotateCcw size={14} />
+            Reset link
+          </button>
+        )}
+      </Setting>
+      {members.map((member, i) => (
+        <Setting key={member.userId} label={i === 0 ? "Members" : ""} className={member.role === "owner" ? "share-member share-owner" : "share-member"}>
+          <span className="setting-value share-person">
+            <Avatar name={member.name} />
+            <span className="share-name">{member.name}</span>
+            {member.githubLogin && <span className="share-detail">{member.githubLogin}</span>}
+            {member.role === "owner" && <span className="share-detail">Owner</span>}
+          </span>
+          {owner && member.userId !== me && <button type="button" className="button" onClick={() => remove(member.userId, member.name)}>Remove</button>}
+        </Setting>
+      ))}
+    </>
+  );
+}
+
+/**
+ * A team's name, for its owners: its words, and Edit, which has it typed over in place (renaming's rare, so not till then):
+ * Enter or clicking away saves it, shown as saved at once; Escape, emptied or the same, it's as it was. `children`, after it
+ * (Delete).
+ */
+function TeamName({ team, children }: { team: Team; children?: ReactNode }) {
+  // What it was renamed to, till the team's name is that (this is keyed to it) or renaming it failed.
+  const [saved, setSaved] = useState<string | null>(null);
+  const name = saved ?? team.name;
+  const rename = (next: string) => {
+    setSaved(next);
+    void api.renameTeam(team.id, next).catch((err: unknown) => {
+      setSaved(null);
+      showError("Couldn’t rename the team", err);
+    });
+  };
+  return <NameSetting name={name} label="Team name" onRename={rename}>{children}</NameSetting>;
+}
+
+/**
+ * Create a new team: New team, which becomes a field for its name and Create team beside it. Enter or Create team makes it,
+ * its maker its owner, and it's the team picked; with nothing typed, nothing's made and New team's back, as on Escape or a
+ * click away. A click away with a name typed leaves it as it is.
+ */
+function CreateTeam() {
+  const client = useQueryClient();
+  const [naming, setNaming] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  useOwnEscape(field);
+  const create = () => {
+    const name = field.current?.value.replace(/\s+/g, " ").trim();
+    if (creating) return;
+    if (!name) return setNaming(false);
+    setCreating(true);
+    void (async () => {
+      await api.createTeam(name);
+      setNaming(false);
+      await client.invalidateQueries({ queryKey: stateKey });
+    })().catch((err: unknown) => showError("Couldn’t make the team", err)).finally(() => setCreating(false));
+  };
+  return (
+    <div className="share-new">
+      {naming ? (
+        <form
+          className="share-new-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            create();
+          }}
+          onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && !field.current?.value.trim() && setNaming(false)}
+        >
+          <input ref={field} className="input" aria-label="Team name" placeholder="Team name" autoFocus readOnly={creating} onKeyDown={(e) => e.key === "Escape" && setNaming(false)} />
+          <button type="submit" className="button primary" disabled={creating}>Create team</button>
+        </form>
+      ) : (
+        <button type="button" className="button" onClick={() => setNaming(true)}>New team</button>
+      )}
+    </div>
+  );
+}

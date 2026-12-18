@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Void · Live halftone, through</title>
+<link rel="stylesheet" href="hero.css">
+</head>
+<body>
+<script type="module">
+  // Live halftone, through: as Live halftone, but the icon's band winds through the inside of the cube as a soft
+  // haze and the stars sit at depth, so as it tumbles the band and the stars move through the volume and the dots
+  // follow them.
+  import { shell, animate, params, hexRgb, cssVar } from './shell.js';
+  import { layout } from './halftone.js';
+  import { createCube, createInterior, target, fullscreen, tumble } from './gl-cube.js';
+
+  const sh = shell({ theme: 'light' });
+  const dark = sh.theme === 'dark';
+  const canvas = sh.canvas();
+  const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true });
+  const cube = createCube(gl);
+  const inside = createInterior(gl, { stars: 1300 });
+  const K = 4; // samples per cell side: the mip level 2 texel is the cell's average
+  let rt = null;
+
+  const pass = fullscreen(gl, `#version 300 es
+    precision highp float;
+    uniform sampler2D uTex;
+    uniform float uPitch, uRows, uFade0, uFade1, uFadeK, uDark;
+    uniform vec2 uRes;
+    uniform vec3 uBg, uInk0, uInk1, uField;
+    out vec4 o;
+    uint pcg(uint v){ uint s=v*747796405u+2891336453u; uint w=((s>>((s>>28u)+4u))^s)*277803737u; return (w>>22u)^w; }
+    float h(ivec2 p, uint k){ return float(pcg(uint(p.x)*1597334677u ^ pcg(uint(p.y)^k)))/4294967295.0; }
+    void main(){
+      vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
+      vec2 cell = floor(p / uPitch);
+      vec2 local = p - (cell + 0.5) * uPitch;
+      vec4 c = texelFetch(uTex, ivec2(cell.x, uRows - 1.0 - cell.y), 2);
+      float cov = c.a;
+      float lum = cov > 0.004 ? c.r * 255.0 / cov : 0.0;
+      float area = 0.0, tone = 0.0;
+      if (cov > 0.01) {
+        if (uDark < 0.5) { float d = clamp((112.0 - lum) / 80.0, 0.0, 1.0); area = cov * pow(d, 1.3) * 0.7; tone = d; }
+        else { float b = clamp((lum - 14.0) / 120.0, 0.0, 1.0); area = cov * pow(b, 0.9) * 0.82; tone = b; }
+      }
+      float fade = smoothstep(uFade0, uFade1, (cell.x + 0.5) * uPitch) * uFadeK;
+      ivec2 ci = ivec2(cell) + 4096;
+      float field = 0.0;
+      if (uDark < 0.5) field = (1.0 - cov) * 0.012;
+      else if (cov < 0.5 && h(ci, 11u) < 0.022) field = 0.03 + 0.25 * pow(h(ci, 12u), 3.0);
+      bool isField = field * fade > area * fade;
+      area = max(area, field) * fade;
+      float side = uPitch * sqrt(area);
+      vec2 dd = abs(local) - 0.5 * side;
+      float inside = clamp(0.5 - max(dd.x, dd.y), 0.0, 1.0) * step(0.0005, area);
+      vec3 ink = isField ? uField : mix(uInk0, uInk1, smoothstep(0.15, 1.0, tone));
+      o = vec4(mix(uBg, ink, inside), 1.0);
+    }`);
+
+  function draw(t) {
+    const { w, h, dpr } = sh.size();
+    const W = canvas.width, H = canvas.height;
+    const L = layout(w, h, { copy: sh.showCopy });
+    const pitch = Math.round(Math.max(4.5, w / 205) * dpr);
+    const cols = Math.ceil(W / pitch) + 1;
+    const rows = Math.ceil(H / pitch) + 1;
+    if (!rt || rt.w !== cols * K || rt.h !== rows * K) {
+      rt?.dispose();
+      rt = target(gl, cols * K, rows * K);
+    }
+    // the cube, in cell space
+    const s = (K * dpr) / pitch;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fb);
+    gl.viewport(0, 0, rt.w, rt.h);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const state = {
+      R: tumble(t, { T: 14, hold: 3.5, axis: [0.3, 1, 0.16] }),
+      width: rt.w,
+      height: rt.h,
+      camera: { kind: 'ortho', cx: L.cx * s, cy: L.cy * s, edge: L.edge * s },
+      band: 0,
+      asteroid: 0,
+      grain: dark ? 1 : 0.72,
+      cells: Math.min(330, L.edge * s * 1.05),
+      hair: 0.0075,
+      hairLum: 255,
+      outline: dark ? 1 : 0,
+    };
+    cube.draw(state);
+    inside.draw({ ...state, starGain: dark ? 1.1 : 1.25, lineGain: dark ? 1.2 : 1.05 });
+    gl.bindTexture(gl.TEXTURE_2D, rt.tex);
+    gl.generateMipmap(gl.TEXTURE_2D);
+
+    // the dots
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, W, H);
+    gl.useProgram(pass.prog);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, rt.tex);
+    gl.uniform1i(pass.u('uTex'), 0);
+    gl.uniform1f(pass.u('uPitch'), pitch);
+    gl.uniform1f(pass.u('uRows'), rows);
+    gl.uniform2f(pass.u('uRes'), W, H);
+    gl.uniform1f(pass.u('uFade0'), (L.narrow ? L.copyRight - w * 0.3 : L.copyRight - w * 0.015) * dpr);
+    gl.uniform1f(pass.u('uFade1'), (L.copyRight + w * (L.narrow ? 0.1 : 0.1)) * dpr);
+    gl.uniform1f(pass.u('uFadeK'), L.narrow ? 0.55 : 1);
+    gl.uniform1f(pass.u('uDark'), dark ? 1 : 0);
+    const c = (hex) => hexRgb(hex).map((v) => v / 255);
+    gl.uniform3fv(pass.u('uBg'), c(cssVar('--bg')));
+    gl.uniform3fv(pass.u('uInk0'), c(dark ? '#5d5852' : '#d9d3cb'));
+    gl.uniform3fv(pass.u('uInk1'), c(dark ? '#efede9' : '#857f77'));
+    gl.uniform3fv(pass.u('uField'), dark ? [0.92, 0.91, 0.89] : c('#b3ada6'));
+    pass.draw();
+  }
+  animate(draw, { rest: 0 });
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>lockups</title>
+<style>body{margin:0;background:#fff}.r{display:flex;flex-wrap:wrap;gap:40px;padding:30px 40px;align-items:center}.d{background:#0c0c0d}img{height:92px;width:auto;display:block}</style></head>
+<body>
+<div class="r"><img src="../lockup-caps.svg"><img src="../lockup-void.svg"><img src="../lockup-geometric.svg"></div>
+<div class="r d"><img src="../lockup-caps-dark.svg"><img src="../lockup-void-dark.svg"><img src="../lockup-geometric-dark.svg"></div>
+<script>Promise.all([...document.images].map(i=>i.decode())).then(()=>window.__ready=true)</script>
+</body></html>

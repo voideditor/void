@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-90 -103 180 206" width="180" height="206">
+<title>Void</title>
+<style>@media (max-width:130px){.bt{fill:#181818}.gt{opacity:0.18}.bl{fill:#424242}.gl{opacity:0.32}.br{fill:#292929}.gr{opacity:0.2}}</style>
+<defs>
+<clipPath id="vt"><polygon points="0,-100 86.6,-50 0,0 -86.6,-50"/></clipPath>
+<clipPath id="vl"><polygon points="-86.6,-50 0,0 0,100 -86.6,50"/></clipPath>
+<clipPath id="vr"><polygon points="0,0 86.6,-50 86.6,50 0,100"/></clipPath>
+<filter id="vg" filterUnits="userSpaceOnUse" x="-90" y="-102" width="180" height="204" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="3" seed="7"/>
+<feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1.6 0 0 0 -0.4"/>
+<feComponentTransfer><feFuncA type="gamma" exponent="1.6"/></feComponentTransfer>
+</filter>
+<filter id="vb" filterUnits="userSpaceOnUse" x="-100" y="-112" width="200" height="224"><feGaussianBlur stdDeviation="4.2"/></filter>
+<radialGradient id="va1"><stop offset="0" stop-color="#fff" stop-opacity="0.500"/><stop offset="0.1" stop-color="#fff" stop-opacity="0.478"/><stop offset="0.2" stop-color="#fff" stop-opacity="0.418"/><stop offset="0.3" stop-color="#fff" stop-opacity="0.333"/><stop offset="0.4" stop-color="#fff" stop-opacity="0.243"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.162"/><stop offset="0.6" stop-color="#fff" stop-opacity="0.099"/><stop offset="0.7" stop-color="#fff" stop-opacity="0.055"/><stop offset="0.8" stop-color="#fff" stop-opacity="0.028"/><stop offset="0.9" stop-color="#fff" stop-opacity="0.013"/><stop offset="1" stop-color="#fff" stop-opacity="0.006"/></radialGradient>
+<radialGradient id="va2"><stop offset="0" stop-color="#fff" stop-opacity="0.550"/><stop offset="0.1" stop-color="#fff" stop-opacity="0.526"/><stop offset="0.2" stop-color="#fff" stop-opacity="0.459"/><stop offset="0.3" stop-color="#fff" stop-opacity="0.367"/><stop offset="0.4" stop-color="#fff" stop-opacity="0.268"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.179"/><stop offset="0.6" stop-color="#fff" stop-opacity="0.109"/><stop offset="0.7" stop-color="#fff" stop-opacity="0.061"/><stop offset="0.8" stop-color="#fff" stop-opacity="0.031"/><stop offset="0.9" stop-color="#fff" stop-opacity="0.014"/><stop offset="1" stop-color="#fff" stop-opacity="0.006"/></radialGradient></defs>
+<g clip-path="url(#vt)">
+<rect class="bt" x="-90" y="-102" width="180" height="204" fill="#010101"/>
+<rect class="gt" x="-90" y="-102" width="180" height="204" filter="url(#vg)" opacity="0.439"/>
+<path d="M38.11 -18L38.09 -18.28L38.07 -18.92L38.03 -19.93L37.98 -21.3L37.92 -23.05L37.84 -25.16L37.75 -27.64L37.65 -30.48L37.56 -33.36L37.5 -36.16L37.46 -38.89L37.46 -41.53L37.48 -44.1L37.52 -46.59L37.6 -49L37.7 -51.33L37.81 -53.63L37.92 -55.91L38.02 -58.18L38.13 -60.44L38.24 -62.68L38.35 -64.9L38.46 -67.11L38.57 -69.3L38.68 -71.31L38.82 -73.11L38.96 -74.67L39.12 -76.01L39.29 -77.12L39.48 -78L39.68 -78.66L39.89 -79.09L40.09 -79.43L40.26 -79.73L40.4 -79.97L40.51 -80.17L40.6 -80.32L40.66 -80.43L40.7 -80.49L40.7 -80.5" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.17" filter="url(#vb)"/>
+</g>
+<g clip-path="url(#vl)">
+<rect class="bl" x="-90" y="-102" width="180" height="204" fill="#1c1c1c"/>
+<rect class="gl" x="-90" y="-102" width="180" height="204" filter="url(#vg)" opacity="0.789"/>
+<path d="M-90.07 -38L-89.67 -37.76L-88.75 -37.2L-87.3 -36.32L-85.32 -35.12L-82.81 -33.6L-79.78 -31.75L-76.21 -29.59L-72.12 -27.11L-67.94 -24.52L-63.82 -21.91L-59.74 -19.26L-55.72 -16.58L-51.76 -13.87L-47.85 -11.13L-43.99 -8.35L-40.19 -5.55L-36.41 -2.74L-32.65 0.06L-28.89 2.85L-25.16 5.63L-21.43 8.41L-17.72 11.18L-14.02 13.94L-10.34 16.69L-7 19.18L-4.13 21.33L-1.71 23.13L0.24 24.59L1.74 25.71L2.77 26.48L3.35 26.91L3.46 27" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.12" filter="url(#vb)"/>
+</g>
+<g clip-path="url(#vr)">
+<rect class="br" x="-90" y="-102" width="180" height="204" fill="#101010"/>
+<rect class="gr" x="-90" y="-102" width="180" height="204" filter="url(#vg)" opacity="0.508"/>
+<path d="M-3.46 27L-3.29 27.19L-2.89 27.64L-2.26 28.35L-1.39 29.32L-0.3 30.54L1.02 32.03L2.57 33.77L4.36 35.77L6.17 37.81L7.94 39.83L9.66 41.83L11.35 43.8L13 45.76L14.61 47.68L16.17 49.59L17.7 51.47L19.16 52.8L20.56 53.4L21.89 53.28L23.15 52.43L24.35 50.85L25.47 48.55L26.53 45.52L27.52 41.77L28.48 37.63L29.4 33.23L30.3 28.56L31.18 23.63L32.02 18.43L32.84 12.96L33.63 7.23L34.4 1.23L35.09 -4.31L35.69 -9.16L36.21 -13.32L36.64 -16.79L36.98 -19.57L37.23 -21.66L37.39 -23.05L37.47 -23.76L37.52 -24.24L37.56 -24.65L37.6 -25L37.62 -25.29L37.65 -25.5L37.66 -25.65L37.67 -25.73L37.67 -25.75" fill="none" stroke="#fff" stroke-width="8.25" stroke-linecap="round" stroke-linejoin="round" opacity="0.17" filter="url(#vb)"/>
+<ellipse cx="23.38" cy="54.5" rx="6.3" ry="6.3" fill="#fff" opacity="0.07" filter="url(#vb)"/>
+<ellipse cx="66.45" cy="4.95" rx="12.48" ry="6.6" transform="rotate(33.6 66.45 4.95)" fill="url(#va1)"/>
+<ellipse cx="71.6" cy="8.38" rx="6" ry="6" transform="rotate(33.6 71.6 8.38)" fill="url(#va2)"/>
+</g>
+<path d="M0 0L-86.6 -50M0 0L86.6 -50M0 0V100" fill="none" stroke="#c4c4c4" stroke-width="0.52" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

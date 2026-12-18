@@ -1,0 +1,41 @@
+{
+  "date": "2026-11-05",
+  "machine": "Apple M5, macOS 27.2",
+  "git": "2.54.0 (Apple Git-157)",
+  "trackedFiles": 20002,
+  "runs": 3,
+  "results": [
+    {
+      "id": "git",
+      "strategy": "git worktree add",
+      "seconds": 1.798,
+      "diskMB": 374,
+      "statusMs": 173,
+      "includesIgnored": false
+    },
+    {
+      "id": "git-parallel",
+      "strategy": "git worktree add, checkout.workers=0",
+      "seconds": 1.049,
+      "diskMB": 374,
+      "statusMs": 269,
+      "includesIgnored": false
+    },
+    {
+      "id": "git-cp",
+      "strategy": "git worktree add, checkout.workers=0, then cp -c -R the ignored dirs",
+      "seconds": 5.532,
+      "diskMB": 392,
+      "statusMs": 425,
+      "includesIgnored": true
+    },
+    {
+      "id": "cow",
+      "strategy": "create_worktree",
+      "seconds": 0.898,
+      "diskMB": 22,
+      "statusMs": 72,
+      "includesIgnored": true
+    }
+  ]
+}

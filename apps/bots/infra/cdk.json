@@ -1,0 +1,7 @@
+{
+  "app": "node --import tsx app.ts",
+  "context": {
+    "modelId": "global.anthropic.claude-sonnet-5-5",
+    "workerConcurrency": 10
+  }
+}

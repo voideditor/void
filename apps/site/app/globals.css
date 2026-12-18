@@ -1,0 +1,758 @@
+:root {
+  color-scheme: dark;
+  --bg: #0c0c0d;
+  --text: #f2f2f0;
+  --muted: #9a9a96;
+  --line: #2c2c2e;
+  /* a lead paragraph under a page's title (the home page's tagline's color) */
+  --lead: #d6d6d2;
+  /* hints: a field's placeholder, its outline as it's typed in */
+  --faint: #6c6c75;
+  /* a form's fields */
+  --field: #141416;
+  --danger: #f85149;
+  /* the site's column (its header and footer, the enterprise page): this wide at most, this far in from the screen's edges */
+  --column: 1120px;
+  --inset: 24px;
+  /* the site's header's height (site-header.tsx) */
+  --bar: 60px;
+  --blog-width: 45rem;
+  --blog-inset: 1.5rem;
+  --blog-space: 0.25rem;
+  --blog-body: 1rem;
+  --blog-body-line: 1.75rem;
+  --blog-title: 2rem;
+  --blog-title-line: 2.5rem;
+  --blog-heading: 1.5rem;
+  --blog-heading-line: 2rem;
+  --blog-subheading: 1.25rem;
+  --blog-subheading-line: 1.75rem;
+  --blog-detail: 0.875rem;
+  --blog-detail-line: 1.25rem;
+  --blog-radius: 0.5rem;
+  --blog-weight: 600;
+  --blog-diagram-bg: #fff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* The site's header, the page, and the site's footer (layout.tsx), one under another; the footer at the screen's foot on a
+   page shorter than it. */
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+body > main {
+  flex: 1 0 auto;
+}
+
+.site-column {
+  width: 100%;
+  max-width: calc(var(--column) + 2 * var(--inset));
+  margin: 0 auto;
+  padding: 0 var(--inset);
+}
+
+/* ---- The site's header (site-header.tsx) spans the window with a line along its bottom edge. The lockup and account controls
+   sit at the page insets. Pricing, Enterprise and Blog stay centered and highlight on hover or while their page is open. */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--bg);
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+
+.site-header-row {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+  align-items: center;
+  height: var(--bar);
+  padding: 0 var(--inset);
+}
+
+.site-header-links {
+  display: flex;
+  align-items: center;
+}
+
+.site-mobile-menu {
+  display: none;
+}
+
+/* The cube and Void, as voideditor.com has them: its cube picture (brand/cube.png, its logo_cube_noshadow.png) 24 by 27, Void
+   at 20, semibold; a link the header's full height, less the line at its foot, from the window's edge (the cube where the
+   page's inset puts it) to a page's button's padding past Void */
+.site-lockup {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: 10px;
+  margin: 0 auto 1px calc(-1 * var(--inset));
+  padding: 0 20px 0 var(--inset);
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  text-decoration: none;
+}
+
+.site-lockup img {
+  display: block;
+  width: 24px;
+  height: 27px;
+}
+
+/* Match Download's height and keep the labels centered in their original space. */
+.site-header-links a {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  margin-inline: 6px;
+  padding: 0 14px;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.15s;
+}
+
+.site-header-links a:is(:hover, :focus-visible) {
+  background: #161618;
+}
+
+.site-header-links a[aria-current] {
+  background: #1d1d20;
+}
+
+.site-header-actions {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: 16px;
+}
+
+.site-header-social {
+  display: flex;
+  gap: 8px;
+}
+
+.site-header-social a {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  color: var(--lead);
+  font-size: 20px;
+}
+
+.site-header-social a:is(:hover, :focus-visible) {
+  background: #1d1d20;
+  color: var(--text);
+}
+
+/* The platform action uses the smaller header button. */
+.site-header .button {
+  height: 36px;
+  padding: 0 14px;
+  white-space: nowrap;
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+/* ---- Shared footer (site-footer.tsx) */
+.site-footer {
+  position: relative;
+  isolation: isolate;
+  margin-top: clamp(72px, 9vw, 128px);
+}
+
+/* A little of the cube’s grain along the bottom edge, clear of the links above. */
+.site-footer::before {
+  content: "";
+  position: absolute;
+  inset: 50% 0 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url(/footer-grain.svg);
+  opacity: 0.27;
+  mask-image: radial-gradient(ellipse 82% 100% at 50% 100%, #000, rgb(0 0 0 / 0.35) 55%, transparent);
+}
+
+.site-footer .site-column {
+  --inset: clamp(24px, 5vw, 64px);
+}
+
+.site-footer-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 48px 0;
+}
+
+/* Keep the cube centered on the columns, with a small caption just beneath it. */
+.site-footer-brand {
+  position: relative;
+}
+
+.site-footer-legal {
+  position: absolute;
+  top: 100%;
+  width: 100%;
+  margin: 0;
+  color: var(--faint);
+  font-size: 9px;
+  line-height: 14px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.site-footer-nav {
+  display: flex;
+  gap: clamp(56px, 10vw, 144px);
+}
+
+.site-footer-nav h2 {
+  margin: 0 0 16px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.site-footer-nav ul {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+button.site-footer-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.site-footer-nav :is(a, button) {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.site-footer-nav :is(a, button):is(:hover, :focus-visible) {
+  color: var(--text);
+}
+
+@media (max-width: 740px) {
+  :root {
+    --bar: 72px;
+  }
+
+  .site-header-row {
+    display: flex;
+  }
+
+  .site-header-links {
+    display: none;
+  }
+
+  .site-mobile-menu {
+    position: relative;
+    display: flex;
+  }
+
+  .site-header-actions {
+    gap: 8px;
+  }
+
+  .site-header-social a,
+  .site-mobile-menu button {
+    width: 44px;
+    height: 44px;
+    font-size: 24px;
+  }
+
+  .site-mobile-menu button {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .site-mobile-menu button:is(:hover, :focus-visible, [aria-expanded="true"]) {
+    background: #1d1d20;
+  }
+
+  .site-header .button {
+    padding-inline: 10px;
+  }
+
+  .site-lockup {
+    padding-right: 10px;
+  }
+}
+
+/* On phones the cube sits above the two link columns. */
+@media (max-width: 600px) {
+  .site-footer-main {
+    flex-direction: column;
+    gap: 44px;
+    padding: 32px 0 48px;
+  }
+
+  .site-footer-nav {
+    gap: 80px;
+  }
+}
+
+/* Make room for the device action, community links, account and menu on narrow phones. */
+@media (max-width: 480px) {
+  .site-header-row {
+    --inset: 14px;
+  }
+
+  .site-lockup span {
+    display: none;
+  }
+
+  .site-header-social {
+    gap: 4px;
+  }
+
+  .site-header-social a {
+    width: 32px;
+    font-size: 20px;
+  }
+}
+
+@media (max-width: 360px) {
+  .site-header-row {
+    --inset: 8px;
+  }
+
+  .site-header-actions {
+    gap: 4px;
+  }
+
+  .site-header .button {
+    gap: 4px;
+    padding-inline: 6px;
+    font-size: 14px;
+  }
+}
+
+/* The hero, as the big-screen concept "Monolith, through": the sky and the cube fill it, the copy sits in a column on
+   the left, and it ends on a hard edge. Sizes are in container units of the hero (cqw), as in the concept. Till the sky
+   has drawn (sky.tsx), its still, covering the hero from its top left, as the sky is drawn (monolith.js): as tall as the
+   hero, or as wide on a screen wider than the still, the stars where the sky has them. Under the site's header, to the
+   screen's foot. */
+.hero {
+  position: relative;
+  height: calc(100vh - var(--bar));
+  height: calc(100svh - var(--bar));
+  min-height: 560px;
+  overflow: hidden;
+  background: #0d0c0b url(/hero/sky.webp) 0 0 / cover no-repeat;
+  container-type: size;
+}
+
+/* The sky and the cube, fading in over the still once drawn. */
+.sky {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 600ms ease-out;
+}
+
+.sky[data-drawn] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sky { transition: none; }
+}
+
+/* the base of the cube sinks into the dark at its foot, the hero into the page under it, with no edge between them */
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 66%, rgb(12 12 13 / 0.6) 88%, #0c0c0d 100%);
+}
+
+/* The copy: a phone's sizes on a phone, growing with the screen to about 60% past that at most (the name 38 to 72 px).
+   Its right edge just left of the middle, so it stays by the cube however wide the screen, but never nearer the left
+   edge than the site's column (--inset, the header's lockup). */
+.copy {
+  --width: clamp(380px, 27cqw, 520px);
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  left: max(var(--inset), calc(46cqw - var(--width)));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: var(--width);
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(38px, 3.3cqw, 72px);
+  font-weight: 340;
+  line-height: 1.04;
+  letter-spacing: -0.032em;
+  text-wrap: balance;
+}
+
+.tagline {
+  max-width: 30em;
+  margin: max(14px, 1cqw) 0 0;
+  color: #d6d6d2;
+  font-size: clamp(16px, 1.05cqw, 21px);
+  line-height: 1.48;
+  text-wrap: pretty;
+}
+
+.subtext {
+  max-width: 30em;
+  margin: max(8px, 0.5cqw) 0 0;
+  color: var(--muted);
+  font-size: clamp(14px, 0.85cqw, 17px);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.subtext a {
+  color: var(--text);
+  text-underline-offset: 3px;
+}
+
+/* Download and GitHub, stacked, in the middle of the copy's column, 240 wide (less where the column is narrower). */
+.downloads {
+  display: flex;
+  flex-direction: column;
+  align-self: center;
+  width: min(100%, 240px);
+  gap: max(10px, 0.6cqw);
+  margin-top: max(26px, 1.8cqw);
+}
+
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: clamp(40px, 2.6cqw, 50px);
+  border: 1px solid var(--line);
+  border-radius: clamp(8px, 0.45cqw, 10px);
+  background: var(--bg);
+  color: var(--text);
+  font-size: clamp(14px, 0.8cqw, 16px);
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+button.button {
+  font-family: inherit;
+}
+
+.button:hover {
+  border-color: #48484c;
+  background: #1a1a1c;
+}
+
+.button.primary {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
+}
+
+.button.primary:hover {
+  background: #d8d8d4;
+}
+
+/* Narrow screens: the copy takes more of the width; the cube keeps to what's left. Upright, the copy rises over the
+   sky and the cube stays below it. */
+@container (max-width: 860px) {
+  .copy {
+    left: var(--inset);
+    width: min(380px, calc(100cqw - 2 * var(--inset)));
+  }
+}
+
+@container (max-width: 860px) and (orientation: portrait) {
+  .copy {
+    justify-content: flex-start;
+    padding-top: 14cqh;
+  }
+}
+
+/* Under the hero, everything to the page's foot (page.tsx): over stars down its sides (side-stars.tsx). */
+.starry {
+  position: relative;
+  isolation: isolate;
+}
+
+/* The stars: behind the page, as the hero's sky has them (side-stars.tsx): a tile of still ones repeated (public/side-stars.svg,
+   scripts/render-side-stars.mjs), a few twinkling over them. Only along the window's edges, brightest at
+   the edge and thinning out gently, a faint few as far as 145px in; faded in
+   under the hero and out at the foot. None on a phone. */
+.side-stars {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0.7;
+  background: url(/side-stars.svg) 0 0 / 960px 1600px;
+  -webkit-mask-image: linear-gradient(90deg, #000 0px, rgb(0 0 0 / 0.7) 18px, rgb(0 0 0 / 0.43) 42px, rgb(0 0 0 / 0.22) 72px, rgb(0 0 0 / 0.08) 108px, transparent 145px, transparent calc(100% - 145px), rgb(0 0 0 / 0.08) calc(100% - 108px), rgb(0 0 0 / 0.22) calc(100% - 72px), rgb(0 0 0 / 0.43) calc(100% - 42px), rgb(0 0 0 / 0.7) calc(100% - 18px), #000 calc(100% - 0px)), linear-gradient(transparent, #000 360px, #000 calc(100% - 220px), transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, #000 0px, rgb(0 0 0 / 0.7) 18px, rgb(0 0 0 / 0.43) 42px, rgb(0 0 0 / 0.22) 72px, rgb(0 0 0 / 0.08) 108px, transparent 145px, transparent calc(100% - 145px), rgb(0 0 0 / 0.08) calc(100% - 108px), rgb(0 0 0 / 0.22) calc(100% - 72px), rgb(0 0 0 / 0.43) calc(100% - 42px), rgb(0 0 0 / 0.7) calc(100% - 18px), #000 calc(100% - 0px)), linear-gradient(transparent, #000 360px, #000 calc(100% - 220px), transparent);
+  mask-composite: intersect;
+}
+
+.side-stars svg {
+  position: absolute;
+  top: 0;
+  fill: url(#side-star);
+}
+
+.side-stars-left {
+  left: 0;
+}
+
+.side-stars-right {
+  right: 0;
+}
+
+.side-stars circle {
+  opacity: var(--o);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .side-stars circle {
+    animation: twinkle 5s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes twinkle {
+  to {
+    opacity: calc(var(--o) * 0.35);
+  }
+}
+
+@media (max-width: 700px) {
+  .side-stars {
+    display: none;
+  }
+}
+
+/* Under the hero, well clear of it, one after another: what Void does, each its title over its walkthrough (the app's
+   window, app-window.tsx), in the middle of the page with room on either side, always its size. */
+.feature {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 140px clamp(24px, 7vw, 120px) 0;
+  overflow-x: clip;
+}
+
+.feature + .feature {
+  padding-top: 150px;
+}
+
+.feature h2 {
+  margin: 0 0 44px;
+  font-size: clamp(28px, 2.4vw, 40px);
+  font-weight: 340;
+  line-height: 1.1;
+  letter-spacing: -0.028em;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.feature h2 + .feature-line {
+  max-width: 34em;
+  margin: -30px 0 44px;
+  color: var(--muted);
+  font-size: clamp(16px, 1.05vw, 19px);
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.showcase-frame {
+  width: min(1040px, 100%);
+}
+
+/* The closing invitation and its Download and GitHub buttons stack on phones. */
+.closing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 160px clamp(24px, 7vw, 120px) 0;
+}
+
+.closing h2 {
+  margin: 0 0 36px;
+  font-size: clamp(28px, 2.4vw, 40px);
+  font-weight: 340;
+  line-height: 1.1;
+  letter-spacing: -0.028em;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.closing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.closing .button {
+  min-width: 168px;
+  height: 46px;
+  padding: 0 22px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+
+@media (max-width: 600px) {
+  .closing-actions {
+    flex-direction: column;
+    width: min(100%, 320px);
+  }
+}
+
+/* A GitHub button's stars (downloads.tsx): after its words, quieter */
+.gh-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 4px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.gh-stars svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* Under a walkthrough once it's played to its end: Replay, small and quiet, its room kept till then. */
+.replay-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 22px;
+}
+
+.replay {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 13px 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.4s, visibility 0.4s, color 0.15s, background 0.15s, border-color 0.15s;
+}
+
+.replay[data-shown] {
+  opacity: 1;
+  visibility: visible;
+}
+
+.replay:hover {
+  border-color: #48484c;
+  background: #1a1a1c;
+  color: var(--text);
+}
+
+.replay svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* The mark (mark.tsx): a 100 px square, its film in the middle, unseen, under the canvas it's drawn into (screened onto
+   the page's color there, so only its light shows). Tapped, no highlight over the square; held, no selection or menu. */
+.mark {
+  position: relative;
+  display: block;
+  width: 100px;
+  height: 100px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: default;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.mark-media {
+  position: absolute;
+}
+
+.mark-film,
+.mark-canvas,
+.mark-cube {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mark-film {
+  opacity: 0;
+}
+
+/* The canvas only while the film plays; over it, the cube's picture, faded out and back in by the film's time (mark.tsx) */
+.mark-canvas {
+  visibility: hidden;
+}
+
+.mark[data-phase="playing"] .mark-canvas {
+  visibility: visible;
+}

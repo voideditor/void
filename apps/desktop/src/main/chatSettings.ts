@@ -1,0 +1,61 @@
+import type { SettingsChange, SettingsKind } from "../shared/chatSettings";
+import type { ChatDefaults, ChatMode, Effort, MemorySettings, ModelOption } from "../shared/types";
+import { serialized } from "./layout";
+import { readJson, writeJson } from "./store";
+
+// The chats' settings file (chat-settings.json, in the app's folder): the latest picked for each kind of chat, which a new
+// one starts with (shared/chatSettings.ts): a task's chats' at its top, a side chat's in `side`; the app's from before each
+// chat had its own (`before`); and the new task mode (`mode`).
+
+/** A kind's latest, as saved: `fast`, the models whose fast mode is on. */
+type Saved = { model?: string; autoApprove?: boolean; efforts?: Record<string, Effort>; fast?: Record<string, boolean> };
+export type SavedSettings = Saved & {
+  side?: Saved;
+  before?: Saved;
+  mode?: ChatMode;
+  memories?: { defaults?: MemorySettings; projects?: Record<string, MemorySettings> };
+};
+
+let file = "";
+/** Where they're kept: set as the app starts. */
+export const keepSettingsIn = (path: string): void => {
+  file = path;
+};
+
+export const saved = async (): Promise<SavedSettings> => (await readJson<SavedSettings>(file)) ?? {};
+
+export const save = (change: (current: SavedSettings) => SavedSettings) =>
+  serialized(async () => {
+    const current = await saved();
+    await writeJson(file, { ...current, ...change(current) });
+  });
+
+/** Once, as the app first starts with each chat's settings its own: the app's then, which the chats from before go by. */
+export const keepBefore = () =>
+  save(({ before, model, efforts = {}, fast = {}, autoApprove = false }) => (before ? {} : { before: { ...(model !== undefined && { model }), efforts, fast, autoApprove } }));
+
+/** A kind's latest, as the page may know it: the models it names offered; what it hasn't saved, `fallback`'s. */
+export function defaultsOf(kept: Saved, models: ModelOption[], fallback: Pick<ChatDefaults, "model" | "autoApprove">): ChatDefaults {
+  const has = (id: string) => models.find((m) => m.id === id);
+  const efforts = Object.entries(kept.efforts ?? {}).filter(([id, effort]) => has(id)?.efforts.includes(effort));
+  const fast = Object.entries(kept.fast ?? {}).filter(([id, on]) => on && has(id)?.fast);
+  const model = (kept.model !== undefined && has(kept.model)?.id) || fallback.model;
+  return { model, autoApprove: kept.autoApprove ?? fallback.autoApprove, efforts: Object.fromEntries(efforts), fast: Object.fromEntries(fast) };
+}
+
+/** A chat's change, its kind's latest from now on for what it changed (an effort and fast mode by its model, `model`). */
+export const keepLatest = (kind: SettingsKind, model: string, change: SettingsChange) =>
+  save((current) => {
+    const was = (kind === "side" ? current.side : current) ?? {};
+    const latest: Saved = {
+      ...(change.model !== undefined && { model: change.model }),
+      ...(change.effort !== undefined && { efforts: { ...was.efforts, [model]: change.effort } }),
+      ...(change.fast !== undefined && { fast: { ...was.fast, [model]: change.fast } }),
+      ...(change.autoApprove !== undefined && { autoApprove: change.autoApprove }),
+    };
+    return kind === "side" ? { side: { ...was, ...latest } } : latest;
+  });
+
+/** Whether a chat's tool calls run without asking: its own Full access; a chat from before each had its own, the app's then. */
+export const autoApprovedIn = (thread: { autoApprove?: boolean } | null | undefined, kept: SavedSettings): boolean =>
+  thread?.autoApprove ?? (kept.before ?? kept).autoApprove === true;

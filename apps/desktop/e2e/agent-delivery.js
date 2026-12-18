@@ -1,0 +1,116 @@
+// Run after building. Use the real chat store and queue, without opening Electron or connecting to a model.
+const assert = require("node:assert/strict");
+const { randomUUID } = require("node:crypto");
+const { mkdtemp, rm } = require("node:fs/promises");
+const { tmpdir } = require("node:os");
+const path = require("node:path");
+const { test } = require("node:test");
+const { Store } = require("../dist/main/store");
+const { replies } = require("../dist/main/replies");
+
+function fake(name, exports) {
+  const id = require.resolve("../dist/main/" + name);
+  require.cache[id] = { id, filename: id, loaded: true, exports };
+}
+
+const woken = [];
+const metered = [];
+const data = { store: null };
+fake("data", data);
+fake("ipc", { emit() {} });
+fake("ai", { replyTo: (id) => woken.push(id), isBusy: (id) => replies.has(id), replyFailed: () => false, replyingThreads: () => [...replies.keys()] });
+fake("backgroundChats", { runningSubagents: () => ({}) });
+fake("requests", { pendingRequests: () => [] });
+for (const name of ["backgroundWorktrees", "children", "previews"]) fake(name, {});
+fake("tasks", { stopCommandsOf() {} });
+fake("teamSync", { noteTeamSend: (_, message) => metered.push(message) });
+const { deliver } = require("../dist/main/agent/reports");
+const { takeSteers } = require("../dist/main/steering");
+
+async function chat(t, extra = {}) {
+  const dir = await mkdtemp(path.join(tmpdir(), "void-delivery-"));
+  const id = randomUUID();
+  t.after(async () => {
+    replies.delete(id);
+    await rm(dir, { recursive: true, force: true });
+    assert.deepEqual(metered, []);
+  });
+  data.store = new Store(dir);
+  await data.store.saveThread({ id, mode: "chat", role: "background", messages: [], ...extra });
+  return { id, saved: () => new Store(dir).need(id) };
+}
+
+for (const [phase, since, steering] of [["startup", null, null], ["CLI", 1, null], ["SDK", 1, {}]]) {
+  test(phase + " takes each parent instruction once from the saved queue", async (t) => {
+    const { id, saved } = await chat(t);
+    replies.set(id, { state: "going", since, steering });
+    const words = ["Check the build", "Report any errors"];
+    for (const text of words) await deliver(id, text, "parent");
+    const before = await saved();
+    assert.equal(woken.includes(id), false);
+    assert.deepEqual(before.messages, []);
+    assert.equal(before.owed, true);
+    assert.equal(before.parentId, "parent");
+    assert.deepEqual(before.steers.map((s) => s.text), words);
+    assert.ok(before.steers.every((s) => s.app && !s.sender));
+    // A tool finishing and settlement may both check for pending instructions.
+    const sent = (await Promise.all([takeSteers(id), takeSteers(id)])).flat();
+    assert.deepEqual(sent.map((m) => m.id), before.steers.map((s) => s.id));
+    assert.deepEqual(sent.map((m) => m.text), words);
+    assert.ok(sent.every((m) => m.app && m.steered && !m.sender));
+    const after = await saved();
+    assert.equal(after.steers, undefined);
+    assert.deepEqual(after.messages, sent);
+  });
+}
+
+test("a message during settlement is saved for the next turn, outside the drained queue", async (t) => {
+  const { id, saved } = await chat(t);
+  replies.set(id, { state: "going", over: true });
+  await deliver(id, "Next step", "parent");
+  assert.deepEqual(await takeSteers(id), []);
+  assert.deepEqual(woken.filter((chatId) => chatId === id), [id]);
+  const { messages } = await saved();
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].text, "Next step");
+  assert.equal(messages[0].app, true);
+});
+
+test("only a parent instruction wakes a stopped chat", async (t) => {
+  const { id, saved } = await chat(t, { stopped: { at: 1, by: "parent" } });
+  await deliver(id, "[agent report] Finished");
+  assert.equal(woken.includes(id), false);
+  await deliver(id, "Continue", "parent");
+  assert.deepEqual(woken.filter((chatId) => chatId === id), [id]);
+  assert.equal((await saved()).messages.length, 2);
+});
+
+test("a direct message cannot report success after its agent is archived", async (t) => {
+  const { id, saved } = await chat(t, { archivedAt: 1 });
+  await assert.rejects(deliver(id, "Continue", "parent"), /no longer available/);
+  assert.deepEqual((await saved()).messages, []);
+  assert.equal(woken.includes(id), false);
+});
+
+test("a finishing turn cannot consume the report owed for a newer instruction", async (t) => {
+  const { agentTurnEnded } = require("../dist/main/agent/agents");
+  const { id, saved } = await chat(t, {
+    parentId: "parent", owed: true, messages: [{ id: "old", role: "assistant", text: "Old answer", createdAt: 1 }],
+  });
+  // Force the new instruction to land between the old report's read and its write.
+  const store = data.store;
+  const update = store.update.bind(store);
+  let raced = false;
+  store.update = async (key, apply) => {
+    store.update = update;
+    await deliver(id, "New request", "parent");
+    raced = true;
+    return update(key, apply);
+  };
+  await agentTurnEnded(id, "done");
+  assert.equal(raced, true);
+  const current = await saved();
+  assert.equal(current.owed, true);
+  assert.equal(current.messages.at(-1).text, "New request");
+  assert.deepEqual(woken.filter((key) => key === id), [id]);
+});

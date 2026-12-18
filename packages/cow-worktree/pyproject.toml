@@ -1,0 +1,18 @@
+[project]
+name = "cow-worktree"
+version = "0.1.0"
+description = "Create git worktrees by copy-on-write cloning an existing worktree"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+cow-worktree = "cow_worktree:main"
+cow-worktree-claude-hook = "claude_worktree_hook:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = ["cow_worktree", "claude_worktree_hook"]

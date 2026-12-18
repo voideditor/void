@@ -1,0 +1,449 @@
+import { ArchiveRestore, ArrowLeft, ChevronRight, Folder, Trash2, Undo2, type LucideIcon } from "lucide-react";
+import { Dialog, VisuallyHidden } from "radix-ui";
+import { Fragment, Suspense, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+import { lazyWithPreload } from "react-lazy-with-preload";
+import type { AppState, PluginIcons } from "../shared/types";
+import { api } from "./api";
+import { queryClient } from "./queries";
+import { AccountSettings } from "./settings/AccountSettings";
+import { ChatSettings, ProviderSettings } from "./settings/AiSettings";
+import { AppearanceSettings, BrowserSettings, CaffeinateSettings, PrivacySettings, ReviewSettings, TeammateSettings, UpdateSettings } from "./settings/ConfigurationSettings";
+import { GitSettings } from "./settings/GitSettings";
+import { MemoryControls, memoryQuery } from "./settings/MemorySettings";
+import { MemorySetting, projectAccess, ProjectGeneralSettings, type ProjectSettingsProps } from "./settings/ProjectSettings";
+import { ProjectsSettings } from "./settings/ProjectsSettings";
+import { TeamsSettings } from "./settings/ShareSettings";
+import { SkillsSettings } from "./settings/SkillsSettings";
+import type { SettingsLink } from "./settingsLinks";
+import { Tip } from "./Tip";
+import { DialogClose } from "./ui/DialogClose";
+import { NameIn } from "./ui/NameIn";
+
+declare module "react" {
+  interface CSSProperties {
+    "--page-nav-width"?: string;
+  }
+}
+
+// Loaded once the window's first idle, so Settings' Plugins draws with the rest the first time it opens (`lazy` alone draws it
+// a moment after, its section blank meanwhile).
+const PluginsPage = lazyWithPreload(() => import("./plugins/PluginsPage").then((m) => ({ default: m.PluginsPage })));
+requestIdleCallback(() => void PluginsPage.preload());
+
+/** Plugins' logos (theirs, read by the app; not a bundled one's, "logo:"), as Plugins shows them: theirs from its first frame. */
+const readLogos = (all: PluginIcons[]) =>
+  Promise.allSettled(
+    all
+      .flatMap(({ icon, iconDark }) => [icon, iconDark])
+      .filter((url): url is string => !!url && !url.startsWith("logo:"))
+      .map((url) => queryClient.prefetchQuery({ queryKey: ["plugin-logo", url], queryFn: () => api.pluginIcon(url) })),
+  );
+
+/**
+ * What Settings reads that isn't read as the window opens (main.tsx): Plugins' (those added, which it connects to; those in the
+ * user's other apps; the curated ones; their logos), read as Settings is reached (its row pointed at), so it opens whole
+ * (whenSettingsRead).
+ */
+export const readSettings = () =>
+  Promise.allSettled([
+    PluginsPage.preload(),
+    queryClient.prefetchQuery(memoryQuery(null)),
+    queryClient.fetchQuery({ queryKey: ["plugins"], queryFn: api.plugins }).then(readLogos),
+    queryClient.prefetchQuery({ queryKey: ["plugins-importable"], queryFn: api.importableServers }),
+    queryClient
+      .fetchInfiniteQuery({ queryKey: ["plugins-registry", ""], queryFn: ({ pageParam }: { pageParam: string | null }) => api.pluginRegistry("", pageParam), initialPageParam: null })
+      .then((list) => readLogos(list.pages.flatMap((page) => page.servers))),
+  ]);
+
+/** `open` (Settings shown) once it's read (as it mostly is by then: readSettings); not waiting long for a slow read. */
+export function whenSettingsRead(open: () => void): void {
+  void Promise.race([readSettings(), new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(open));
+}
+
+/** Settings' sections (sectionsOf). */
+export type SettingsSection = "account" | "share" | "providers" | "plugins" | "configurations" | "skills" | "archived" | "worktrees" | "project-settings" | "projects";
+type ProjectSection = "general" | "memories" | "git";
+
+/**
+ * Where a link goes (SettingsLink): its section, and the part it points at there, which is shown in the page's middle and lit
+ * (Lit: ui.css's `[data-linked]`): the button it asks to press. Providers' Add a provider is its list's search while the list's
+ * open (with none connected, always); a coding agent's Sign in too, with no such agent to connect.
+ */
+function placeOf(link: SettingsLink): { section: SettingsSection; part: string } {
+  switch (link.to) {
+    case "team-billing":
+      return { section: "share", part: ".team-settings .setting-plan" };
+    case "team-members":
+      return { section: "share", part: `.team-settings[data-team="${CSS.escape(link.teamId)}"] .share-owner` };
+    case "new-team":
+      return { section: "share", part: ".share-new .button" };
+    case "add-provider":
+      return { section: "providers", part: ".connect-another, .connect-list .command-input" };
+    case "sign-in":
+      return { section: "providers", part: `form[aria-label="Connect ${CSS.escape(link.agent)}"] .connect-buttons > .button, .connect-list .command-input` };
+  }
+}
+
+interface Section<Id extends string = SettingsSection> {
+  id: Id;
+  heading?: ReactNode;
+  headingClass?: string;
+  label: string;
+  content: ReactNode;
+}
+
+interface SettingsActions {
+  openProjectSettings: (projectId: string) => void;
+  unarchive: (threadId: string) => void;
+  remove: (threadId: string) => void;
+  restoreWorktree: (projectId: string, worktreePath: string) => void;
+  deleteWorktree: (projectId: string, worktreePath: string) => void;
+}
+
+interface SettingsModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** The section shown; or a link followed, till it's shown (then its section). */
+  section: SettingsSection | SettingsLink;
+  onSectionChange: (section: SettingsSection) => void;
+  state: AppState;
+  actions: SettingsActions;
+}
+
+// Keep both pages aligned with the sidebar underneath them.
+function pageStyle() {
+  const sidebar = document.querySelector<HTMLElement>(".sidebar")?.getBoundingClientRect().width;
+  return sidebar ? { "--page-nav-width": `${Math.round(sidebar)}px` } : undefined;
+}
+
+export function SettingsModal({ open, onOpenChange, section, onSectionChange, state, actions }: SettingsModalProps) {
+  // A provider's sign-in typed but not connected: until it's connected or cancelled, Settings can't close.
+  const [unsaved, setUnsaved] = useState(false);
+  // While a provider's being connected, what Escape does instead of closing Settings: a step back out of that.
+  const stepBack = useRef<(() => void) | null>(null);
+  const onEscapeChange = useCallback((escape: (() => void) | null) => void (stepBack.current = escape), []);
+  const at = typeof section === "string" ? { section, part: null, link: null } : { ...placeOf(section), link: section };
+  // A link to a coding agent's Sign in opens its form there.
+  const signIn = at.link?.to === "sign-in" ? at.link : null;
+  const sections = sectionsOf(state, actions, <ProviderSettings onUnsavedChange={setUnsaved} onEscapeChange={onEscapeChange} signIn={signIn} />);
+  return (
+    // Back, the header × and Escape all respect an unsaved sign-in.
+    <Dialog.Root open={open} onOpenChange={(next) => (next || !unsaved ? onOpenChange(next) : onSectionChange("providers"))}>
+      <Dialog.Portal>
+        <Dialog.Content
+          className="page settings"
+          aria-describedby={undefined}
+          style={open ? pageStyle() : undefined}
+          onEscapeKeyDown={(e) => {
+            // Taken by a field for itself (a name typed: useOwnEscape), it steps nothing back either.
+            if (e.defaultPrevented || !stepBack.current) return;
+            e.preventDefault();
+            stepBack.current();
+          }}
+        >
+          <VisuallyHidden.Root asChild><Dialog.Title>Settings</Dialog.Title></VisuallyHidden.Root>
+          <SettingsPage sections={sections} shown={at.section} part={at.part} onShownChange={onSectionChange} unsaved={unsaved} />
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+/** Keep Settings mounted when following a project link, including its scroll position and unfinished forms. */
+export function ProjectSettingsPage({ project, cloud, onClose, ...props }: ProjectSettingsProps & { cloud: AppState["cloud"]; onClose: () => void }) {
+  const [shown, setShown] = useState<ProjectSection>("general");
+  const access = projectAccess(project, cloud);
+  // The memory API takes the local project ID even when its team entry has a different ID.
+  const scope = project.repo && project.gitScope && (access === "owner" || access === "member")
+    ? { ...project.gitScope, projectId: project.id }
+    : null;
+  const sections: Section<ProjectSection>[] = [
+    {
+      id: "general",
+      label: "General",
+      headingClass: "divider project-settings-title",
+      heading: <Tip label={project.name} cut><span className="label">{project.name}</span></Tip>,
+      content: <ProjectGeneralSettings project={project} {...props} />,
+    },
+    {
+      id: "memories", label: "Memories",
+      content: (
+        <Fragment key={scope ? `${scope.teamId}/${scope.userId}/${project.id}` : "unavailable"}>
+          <MemoryControls scope={scope} />
+          <MemorySetting scope={scope} />
+        </Fragment>
+      ),
+    },
+    { id: "git", label: "AI GitHub instructions", headingClass: "divider git-settings-label", content: <GitSettings project={project} access={access} /> },
+  ];
+  return (
+    <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
+      <Dialog.Portal>
+        <Dialog.Content
+          className="page project-settings"
+          aria-describedby={undefined}
+          style={pageStyle()}
+          onCloseAutoFocus={(event) => {
+            const link = document.querySelector<HTMLButtonElement>(`.page.settings [data-project-id="${CSS.escape(project.id)}"]`);
+            if (!link) return;
+            event.preventDefault();
+            link.focus({ preventScroll: true });
+          }}
+        >
+          <VisuallyHidden.Root asChild><Dialog.Title>Project settings for {project.name}</Dialog.Title></VisuallyHidden.Root>
+          <SettingsPage sections={sections} shown={shown} part={null} onShownChange={setShown} unsaved={false} />
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+function SettingsExit({ back, unsaved }: { back?: boolean; unsaved: boolean }) {
+  const exit = (
+    <Dialog.Close asChild>
+      {back ? (
+        <button type="button" className="page-back" aria-disabled={unsaved || undefined}>
+          <ArrowLeft size={14} />
+          <span className="label">Back</span>
+        </button>
+      ) : <DialogClose aria-disabled={unsaved || undefined} />}
+    </Dialog.Close>
+  );
+  return unsaved ? <Tip label="Save or cancel first">{exit}</Tip> : exit;
+}
+
+/** Every section, in order. */
+function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactNode): Section[] {
+  const archived = state.threads.filter((t) => t.archivedAt).sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0));
+  const worktrees = state.projects.flatMap((project) => project.archived.map((worktree) => ({ project, worktree })));
+  // Where they're from, when they're from more than one project.
+  const chatsApart = new Set(archived.map((t) => t.projectId)).size > 1;
+  const worktreesApart = new Set(worktrees.map(({ project }) => project.id)).size > 1;
+  const projectName = (projectId: string | null) => (chatsApart ? state.projects.find((p) => p.id === projectId)?.name : null);
+  const chats = archived.map((t) => ({
+    key: t.id,
+    label: t.title,
+    where: [projectName(t.projectId), t.worktreeLabel].filter(Boolean).join(" › "),
+    onBack: () => actions.unarchive(t.id),
+    onDelete: () => actions.remove(t.id),
+  }));
+  const trees = worktrees.map(({ project, worktree }) => ({
+    key: `${project.id}:${worktree.path}`,
+    label: worktree.label,
+    where: worktreesApart ? project.name : null,
+    onBack: () => actions.restoreWorktree(project.id, worktree.path),
+    onDelete: () => actions.deleteWorktree(project.id, worktree.path),
+  }));
+  return [
+    { id: "account", label: "Account", content: <AccountSettings me={state.cloud.me?.name ?? null} /> },
+    { id: "share", label: "Team", content: <TeamsSettings cloud={state.cloud} show={showLit} /> },
+    { id: "providers", label: "Providers", content: providers },
+    { id: "plugins", label: "Plugins", content: <Suspense fallback={null}><PluginsPage /></Suspense> },
+    { id: "configurations", label: "Toggles", content: <><ChatSettings /><MemoryControls /><TeammateSettings account={state.cloud.me?.id} /><ReviewSettings /><CaffeinateSettings /><AppearanceSettings /><BrowserSettings /><PrivacySettings /><UpdateSettings /></> },
+    { id: "skills", label: "Skills", content: <SkillsSettings /> },
+    { id: "archived", label: "Closed chats", content: <ArchivedList empty="No closed chats" back={{ label: "Restore", icon: Undo2 }} items={chats} /> },
+    { id: "worktrees", label: "Archived worktrees", content: <ArchivedList empty="No archived worktrees" back={{ label: "Restore", icon: ArchiveRestore }} items={trees} /> },
+    {
+      id: "project-settings",
+      label: "Project settings",
+      content: state.projects.map((project) => (
+        <button
+          key={project.id}
+          type="button"
+          className="list-item project-settings-link"
+          data-project-id={project.id}
+          aria-label={project.name}
+          onClick={() => actions.openProjectSettings(project.id)}
+        >
+          <Folder size={14} />
+          <Tip label={project.name} cut><span className="label">{project.name}</span></Tip>
+          <ChevronRight size={14} />
+        </button>
+      )),
+    },
+    { id: "projects", label: "New projects", content: <ProjectsSettings /> },
+  ];
+}
+
+interface Archived {
+  key: string;
+  label: string;
+  where: string | null;
+  onBack: () => void;
+  onDelete: () => void;
+}
+
+function ArchivedList({ items, empty, back }: { items: Archived[]; empty: string; back: { label: string; icon: LucideIcon } }) {
+  return (
+    <ul className="archived">
+      {items.length === 0 && <li className="empty"><span className="label">{empty}</span></li>}
+      {items.map(({ key, label, where, onBack, onDelete }) => (
+        <li key={key}>
+          <NameIn id={key} className="label" text={label} />
+          {where !== null && <span className="where">{where}</span>}
+          <Tip label={back.label}>
+            <button type="button" className="icon-button small" aria-label={`${back.label} ${label}`} onClick={onBack}><back.icon size={14} /></button>
+          </Tip>
+          <button type="button" className="icon-button small" aria-label={`Delete ${label}`} onClick={onDelete}><Trash2 size={14} /></button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Where the line that picks the section in view is, down the page: a divider's height (ui.css's .divider). */
+const LINE = 36;
+
+/** What's lit, put out by this: one thing at a time. */
+let putOut: (() => void) | null = null;
+
+/**
+ * Lights what a link into Settings points at (Lit: ui.css's `[data-linked]`, its ring flashing three times), as Team's Add
+ * a member lights its invite link (showLit), from its start again if it's lit already; what was lit before goes out at
+ * once. It goes out by itself once its third flash is over. Then nothing's left to light (null).
+ */
+function light(el: HTMLElement): null {
+  putOut?.();
+  // A layout between, so its animation starts over.
+  el.getBoundingClientRect();
+  el.setAttribute("data-linked", "");
+  const out = () => {
+    el.removeAttribute("data-linked");
+    el.removeEventListener("animationend", ended);
+    if (putOut === out) putOut = null;
+  };
+  const ended = (e: AnimationEvent) => e.target === el && out();
+  el.addEventListener("animationend", ended);
+  putOut = out;
+  return null;
+}
+
+const sectionAt = (view: HTMLElement, id: string) => view.querySelector<HTMLElement>(`[data-section="${CSS.escape(id)}"]`);
+const topOf = (view: HTMLElement, el: HTMLElement) => el.getBoundingClientRect().top - view.getBoundingClientRect().top;
+const middleOf = (el: HTMLElement) => {
+  const box = el.getBoundingClientRect();
+  return box.top + box.height / 2;
+};
+
+/** Whether `el` is all in `view`'s sight, clear of its fades (its scroll padding: docs/design.md, Nothing under a fade). */
+function inSight(view: HTMLElement, el: HTMLElement): boolean {
+  const box = el.getBoundingClientRect();
+  const port = view.getBoundingClientRect();
+  const style = getComputedStyle(view);
+  return box.top >= port.top + (parseFloat(style.scrollPaddingTop) || 0) && box.bottom <= port.bottom - (parseFloat(style.scrollPaddingBottom) || 0);
+}
+
+/**
+ * `el`, in Settings' page, shown as what a link points at is (Lit): out of sight, its middle brought to the page's middle
+ * (as near as the page scrolls; at once), and lit. Team's Add a member's: its team's invite link.
+ */
+function showLit(el: HTMLElement) {
+  const view = el.closest<HTMLElement>(".settings-page");
+  if (view && !inSight(view, el)) view.scrollTop += middleOf(el) - middleOf(view);
+  light(el);
+}
+
+/** The section across the line: the last whose top is above it; once scrolled to the end, the last. */
+function sectionAcross<Id extends string>(view: HTMLElement, sections: Section<Id>[]) {
+  const end = view.scrollTop >= view.scrollHeight - view.clientHeight - 1;
+  const line = view.getBoundingClientRect().top + (end ? view.clientHeight : LINE);
+  return sections.filter((s) => (sectionAt(view, s.id)?.getBoundingClientRect().top ?? Infinity) < line).at(-1)?.id ?? sections.at(0)?.id;
+}
+
+/**
+ * Every section, one under the other in a page that scrolls, beside a column of them, the one in view
+ * chosen. Choosing one scrolls to it, as does showing one (as Settings opens), and it stays chosen until the page is
+ * scrolled from there. `part`, a part of the one shown that a link points at (placeOf): its middle at the page's middle, or as
+ * near as the page scrolls, and lit as it's there (it may come once its section's read).
+ */
+function SettingsPage<Id extends string>({ sections, shown, part, onShownChange, unsaved }: { sections: Section<Id>[]; shown: Id; part: string | null; onShownChange: (section: Id) => void; unsaved: boolean }) {
+  const page = useRef<HTMLDivElement>(null);
+  const inView = useRef<Id | null>(null);
+  // The one last scrolled to here, where that left it in the view and down the page: while it's still there, it stays chosen
+  // (the last few can't reach the page's top, where the one in view would be another).
+  const scrolledTo = useRef<{ id: Id; part: string | null; top: number; at: number } | null>(null);
+  // And it's kept there as the sections over it change height (still loading), until something's done in the page.
+  const keeping = useRef(false);
+  // The part a link points at, till it's lit.
+  const toLight = useRef<string | null>(null);
+  // A section: its top just under the page's top fade (the page's scroll padding, styles.css). A part a link points at: its
+  // middle at the page's middle, as near as the page scrolls.
+  const scrollTo = (id: Id, within: string | null = null) => {
+    const view = page.current;
+    const target = view && sectionAt(view, id);
+    if (!view || !target) return;
+    inView.current = id;
+    const shownPart = within ? target.querySelector<HTMLElement>(within) : null;
+    view.scrollTop += shownPart ? middleOf(shownPart) - middleOf(view) : topOf(view, target) - (parseFloat(getComputedStyle(view).scrollPaddingTop) || 0);
+    if (shownPart && toLight.current === within) toLight.current = light(shownPart);
+    scrolledTo.current = { id, part: within, top: topOf(view, target), at: topOf(view, target) + view.scrollTop };
+    keeping.current = true;
+  };
+  useLayoutEffect(() => {
+    if (shown === inView.current && !part) return;
+    toLight.current = part;
+    scrollTo(shown, part);
+    // Shown, it's the section's own again: opened again, Settings shows the section's top.
+    if (part) onShownChange(shown);
+  }, [shown, part, onShownChange]);
+  const ids = sections.map((s) => s.id).join("\n");
+  useLayoutEffect(() => {
+    const view = page.current;
+    if (!view) return;
+    const keep = new ResizeObserver(() => keeping.current && scrolledTo.current && scrollTo(scrolledTo.current.id, scrolledTo.current.part));
+    for (const el of view.querySelectorAll("[data-section]")) keep.observe(el);
+    return () => keep.disconnect();
+  }, [ids]);
+  // The one chosen as it's scrolled: the one across the line (sectionAcross).
+  const onScroll = () => {
+    const view = page.current;
+    if (!view) return;
+    const to = scrolledTo.current;
+    const pinned = to && sectionAt(view, to.id);
+    if (to && pinned) {
+      // Moved down the page with nothing done in it: what's over it grew as it loaded (and the browser, keeping its place,
+      // scrolled): put back, still chosen.
+      if (keeping.current && Math.abs(topOf(view, pinned) + view.scrollTop - to.at) >= 1) return scrollTo(to.id, to.part);
+      if (Math.abs(topOf(view, pinned) - to.top) < 1) return;
+    }
+    scrolledTo.current = null;
+    const current = sectionAcross(view, sections);
+    if (!current || current === inView.current) return;
+    inView.current = current;
+    onShownChange(current);
+  };
+  const stopKeeping = () => (keeping.current = false);
+  const choose = (id: Id) => {
+    scrollTo(id);
+    onShownChange(id);
+  };
+  const state = (id: Id) => (id === shown ? "active" : "inactive");
+
+  return (
+    <>
+      <nav className="page-nav settings-nav" aria-label="Sections">
+        <div className="titlebar" />
+        {sections.map((s) => (
+          <button key={s.id} type="button" className="settings-nav-item" data-state={state(s.id)} aria-current={s.id === shown || undefined} onClick={() => choose(s.id)}>
+            <span className="label">{s.label}</span>
+          </button>
+        ))}
+      </nav>
+      <div className="page-main">
+        <div className="titlebar">
+          <SettingsExit back unsaved={unsaved} />
+          <SettingsExit unsaved={unsaved} />
+        </div>
+        <div className="settings-page" ref={page} onScroll={onScroll} onPointerDown={stopKeeping} onKeyDown={stopKeeping} onWheel={stopKeeping}>
+          {sections.map((s) => (
+            <section key={s.id} className="settings-section" data-section={s.id} data-state={state(s.id)} aria-label={s.label}>
+              <h2 className={s.headingClass ?? "divider"}>{s.heading ?? s.label}</h2>
+              {s.content}
+            </section>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}

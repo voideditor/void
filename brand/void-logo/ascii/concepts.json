@@ -1,0 +1,269 @@
+[
+  {
+    "id": "ascii-terminal",
+    "title": "Terminal",
+    "line": "The cube tumbling in a live character renderer that settles exactly into the icon, with dotted, dashed and wavy faces, _.-' edges and the V-band in brighter glyphs, for CLI splashes and site heroes.",
+    "page": "ascii/terminal.html?mode=ascii",
+    "poster": "ascii/exports/terminal-ascii-poster.png",
+    "video": "ascii/exports/terminal-ascii.mp4",
+    "gif": "ascii/exports/terminal-ascii.gif",
+    "files": [
+      "ascii/terminal.html",
+      "ascii/ascii-core.js",
+      "ascii/ascii-canvas.js",
+      "ascii/exports/terminal-ascii.mp4",
+      "ascii/exports/terminal-ascii.webm",
+      "ascii/exports/terminal-ascii.gif",
+      "ascii/exports/terminal-ascii-poster.png"
+    ],
+    "ground": "dark",
+    "interactive": true
+  },
+  {
+    "id": "ascii-braille",
+    "title": "Braille",
+    "line": "The same renderer drawing a fine dot-matrix cube in 2×4 Braille dots per character, which still copies and pastes as plain text.",
+    "page": "ascii/terminal.html?mode=braille",
+    "poster": "ascii/exports/terminal-braille-poster.png",
+    "video": "ascii/exports/terminal-braille.mp4",
+    "gif": "ascii/exports/terminal-braille.gif",
+    "files": [
+      "ascii/terminal.html",
+      "ascii/logo-braille.txt",
+      "ascii/exports/terminal-braille.mp4",
+      "ascii/exports/terminal-braille-poster.png",
+      "ascii/exports/logo-braille.png",
+      "ascii/exports/terminal-braille.gif"
+    ],
+    "ground": "dark",
+    "interactive": true
+  },
+  {
+    "id": "ascii-blocks",
+    "title": "Blocks",
+    "line": "Two truecolor pixels per character (▀ over a background color) render the icon itself, grain, band and asteroid included, at terminal resolution.",
+    "page": "ascii/terminal.html?mode=blocks",
+    "poster": "ascii/exports/terminal-blocks-poster.png",
+    "video": "ascii/exports/terminal-blocks.mp4",
+    "gif": "ascii/exports/terminal-blocks.gif",
+    "files": [
+      "ascii/terminal.html",
+      "ascii/logo-blocks.ans",
+      "ascii/exports/terminal-blocks.mp4",
+      "ascii/exports/terminal-blocks-poster.png",
+      "ascii/exports/logo-blocks.png",
+      "ascii/exports/terminal-blocks.gif"
+    ],
+    "ground": "dark",
+    "interactive": true
+  },
+  {
+    "id": "ascii-cli",
+    "title": "void.mjs",
+    "line": "A single-file, zero-dependency Node CLI that animates the cube full-window in ascii, braille or blocks, or prints it once with --still for banners and --version screens.",
+    "page": "ascii/view.html?src=exports/cli-still.ans",
+    "poster": "ascii/exports/cli-still.png",
+    "files": [
+      "ascii/void.mjs",
+      "ascii/cli.js",
+      "ascii/build.mjs",
+      "ascii/exports/cli-still.ans",
+      "ascii/exports/cli-still.png"
+    ],
+    "ground": "dark",
+    "interactive": false
+  },
+  {
+    "id": "ascii-cube-c",
+    "title": "cube.c",
+    "line": "A donut.c-style C program whose source is laid out as the cube (airy top, packed left face, a blank Y and an /*@*/ asteroid) and spins the cube when you compile and run it.",
+    "page": "ascii/cube-c.html",
+    "poster": "ascii/exports/cube-c.png",
+    "video": "ascii/exports/cube-c.mp4",
+    "gif": "ascii/exports/cube-c.gif",
+    "files": [
+      "ascii/cube.c",
+      "ascii/cube-c.html",
+      "ascii/exports/cube-c-frames.json",
+      "ascii/exports/cube-source.png",
+      "ascii/exports/cube-source-light.png",
+      "ascii/exports/cube-source.ans",
+      "ascii/exports/cube-c.mp4",
+      "ascii/exports/cube-c.gif"
+    ],
+    "ground": "dark",
+    "interactive": false
+  },
+  {
+    "id": "ascii-source-cube",
+    "title": "Source cube",
+    "line": "A vector poster whose faces are set in the logo's own source code, projected onto each face and lit like the icon so the V-band and asteroid glow through the text.",
+    "page": "ascii/source-cube.svg",
+    "poster": "ascii/exports/source-cube.png",
+    "files": [
+      "ascii/source-cube.svg",
+      "ascii/source-cube-light.svg",
+      "ascii/make-source-cube.mjs",
+      "ascii/exports/source-cube.png",
+      "ascii/exports/source-cube-light.png"
+    ],
+    "ground": "dark",
+    "interactive": false
+  },
+  {
+    "id": "ascii-text-logos",
+    "title": "Text logos",
+    "line": "The logo as plain text in the classic _.-' iso rhythm at three sizes, plus truecolor ANSI for dark and light terminals, for READMEs, code comments and CLI banners.",
+    "page": "ascii/view.html?src=logo-ansi.txt",
+    "poster": "ascii/exports/logo-ansi.png",
+    "files": [
+      "ascii/logo-small.txt",
+      "ascii/logo-medium.txt",
+      "ascii/logo-large.txt",
+      "ascii/logo-ansi.txt",
+      "ascii/logo-ansi-light.txt",
+      "ascii/make-static.mjs",
+      "ascii/exports/logo-small.png",
+      "ascii/exports/logo-medium.png",
+      "ascii/exports/logo-large.png",
+      "ascii/exports/logo-ansi.png",
+      "ascii/exports/logo-ansi-light.png"
+    ],
+    "ground": "dark",
+    "interactive": false
+  },
+  {
+    "id": "ascii-hexdump",
+    "title": "Bytes",
+    "line": "A hex dump of the icon's own PNG streaming up the screen with every digit lit by the logo behind it, so the cube shows through its bytes.",
+    "page": "ascii/hexdump.html",
+    "poster": "ascii/exports/hexdump.png",
+    "video": "ascii/exports/hexdump.mp4",
+    "files": [
+      "ascii/hexdump.html",
+      "ascii/exports/hexdump.png",
+      "ascii/exports/hexdump.mp4",
+      "ascii/exports/hexdump-light.png"
+    ],
+    "ground": "dark",
+    "interactive": false
+  },
+  {
+    "id": "ascii-terminal-through",
+    "title": "Terminal, through",
+    "line": "The Terminal concept with the cube as a translucent volume: the faces keep their texture but drop the painted band, which runs inside instead as a wide, soft glow along the icon's V (in through the left face, down to a rounded low point deep inside, out through the top), with stars and the asteroid inside, all drifting as it turns.",
+    "page": "ascii/terminal-through.html?mode=ascii",
+    "poster": "ascii/exports/terminal-ascii-through-poster.png",
+    "video": "ascii/exports/terminal-ascii-through.mp4",
+    "gif": "ascii/exports/terminal-ascii-through.gif",
+    "files": [
+      "ascii/terminal-through.html",
+      "ascii/ascii-core.js",
+      "ascii/ascii-canvas.js",
+      "ascii/exports/terminal-ascii-through.mp4",
+      "ascii/exports/terminal-ascii-through.webm",
+      "ascii/exports/terminal-ascii-through.gif",
+      "ascii/exports/terminal-ascii-through-poster.png"
+    ],
+    "ground": "dark",
+    "interactive": true
+  },
+  {
+    "id": "ascii-braille-through",
+    "title": "Braille, through",
+    "line": "The Braille concept as a translucent volume: the icon's band becomes a soft glow of denser dots along a V inside the cube, with stars at depth and the back edges faintly dotted while it turns.",
+    "page": "ascii/terminal-through.html?mode=braille",
+    "poster": "ascii/exports/terminal-braille-through-poster.png",
+    "video": "ascii/exports/terminal-braille-through.mp4",
+    "gif": "ascii/exports/terminal-braille-through.gif",
+    "files": [
+      "ascii/terminal-through.html",
+      "ascii/logo-braille-through.txt",
+      "ascii/exports/terminal-braille-through.mp4",
+      "ascii/exports/terminal-braille-through.gif",
+      "ascii/exports/terminal-braille-through-poster.png",
+      "ascii/exports/logo-braille-through.png"
+    ],
+    "ground": "dark",
+    "interactive": true
+  },
+  {
+    "id": "ascii-blocks-through",
+    "title": "Blocks, through",
+    "line": "The Blocks concept as a glass cube in truecolor pixels: the band is a wide, soft glow along a V through the inside, from the left face to the top, with two layers of grain and the stars and asteroid inside.",
+    "page": "ascii/terminal-through.html?mode=blocks",
+    "poster": "ascii/exports/terminal-blocks-through-poster.png",
+    "video": "ascii/exports/terminal-blocks-through.mp4",
+    "gif": "ascii/exports/terminal-blocks-through.gif",
+    "files": [
+      "ascii/terminal-through.html",
+      "ascii/logo-blocks-through.ans",
+      "ascii/exports/terminal-blocks-through.mp4",
+      "ascii/exports/terminal-blocks-through.gif",
+      "ascii/exports/terminal-blocks-through-poster.png",
+      "ascii/exports/logo-blocks-through.png"
+    ],
+    "ground": "dark",
+    "interactive": true
+  },
+  {
+    "id": "ascii-cli-through",
+    "title": "void.mjs --through",
+    "line": "The same single-file CLI with a --through flag that draws the cube as a translucent volume with the band inside, animated or with --still, in every mode and color depth.",
+    "page": "ascii/view.html?src=exports/cli-still-through.ans",
+    "poster": "ascii/exports/cli-still-through.png",
+    "files": [
+      "ascii/void.mjs",
+      "ascii/cli.js",
+      "ascii/build.mjs",
+      "ascii/exports/cli-still-through.ans",
+      "ascii/exports/cli-still-through.png"
+    ],
+    "ground": "dark",
+    "interactive": false
+  },
+  {
+    "id": "ascii-cube-c-through",
+    "title": "cube-through.c",
+    "line": "A second cube-shaped C program, a little larger to hold the extra code, whose spinning cube carries the icon's band as a soft glow along a V through its inside (a short table of points), with stars inside.",
+    "page": "ascii/cube-c-through.html",
+    "poster": "ascii/exports/cube-c-through.png",
+    "video": "ascii/exports/cube-c-through.mp4",
+    "gif": "ascii/exports/cube-c-through.gif",
+    "files": [
+      "ascii/cube-through.c",
+      "ascii/cube-c-through.html",
+      "ascii/exports/cube-c-through-frames.json",
+      "ascii/exports/cube-through-source.ans",
+      "ascii/exports/cube-through-source.esc.txt",
+      "ascii/exports/cube-c-through.mp4",
+      "ascii/exports/cube-c-through.gif"
+    ],
+    "ground": "dark",
+    "interactive": false
+  },
+  {
+    "id": "ascii-text-logos-through",
+    "title": "Text logos, through",
+    "line": "The text logos with the band as a soft glow through the cube's inside and stars inside, at the same three sizes plus ANSI for dark and light terminals, Braille and blocks.",
+    "page": "ascii/view.html?src=logo-ansi-through.txt",
+    "poster": "ascii/exports/logo-ansi-through.png",
+    "files": [
+      "ascii/logo-small-through.txt",
+      "ascii/logo-medium-through.txt",
+      "ascii/logo-large-through.txt",
+      "ascii/logo-ansi-through.txt",
+      "ascii/logo-ansi-light-through.txt",
+      "ascii/logo-braille-through.txt",
+      "ascii/logo-blocks-through.ans",
+      "ascii/make-static-through.mjs",
+      "ascii/exports/logo-small-through.png",
+      "ascii/exports/logo-medium-through.png",
+      "ascii/exports/logo-large-through.png",
+      "ascii/exports/logo-ansi-through.png",
+      "ascii/exports/logo-ansi-light-through.png"
+    ],
+    "ground": "dark",
+    "interactive": false
+  }
+]

@@ -1,0 +1,618 @@
+// The board's task box, filters, order and priorities (docs/design.md, The Kanban): rows not dragged yet newest first in each
+// group, a row's priority changed from its icon (kept, not moving it: dragging orders rows); the title bar's filters (who
+// sees a task, who made it). Its arrows (and they alone: a line more is only a line) open it out: the title, priority and who's making it. The task picker is always available, including
+// Repeats, which runs a task now and again on its schedule.
+// Usage: node e2e/task-box.js
+const { _electron: electron } = require("playwright-core");
+const { execFileSync } = require("node:child_process");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const APP = path.join(__dirname, "..");
+const ELECTRON = require("electron");
+const { TMP } = require("./lib/scratch");
+const { savedChats } = require("./lib/saved");
+const WORK = path.join(TMP, "task-box");
+const DATA = path.join(WORK, "data");
+const BIN = path.join(WORK, "bin");
+const REPO = path.join(WORK, "demo");
+const HOME = path.join(WORK, "home");
+const TASK = path.join(HOME, ".void", "worktrees", "demo", "old");
+
+let failures = 0;
+function check(ok, what, got) {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 800)}`}`);
+  if (!ok) failures++;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+fs.rmSync(WORK, { recursive: true, force: true });
+for (const dir of [DATA, path.join(DATA, "threads"), REPO, BIN, HOME]) fs.mkdirSync(dir, { recursive: true });
+fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
+const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
+const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString().trim();
+fs.writeFileSync(path.join(REPO, "README.md"), "# Demo\n");
+git(REPO, "init", "-qb", "main");
+git(REPO, "add", ".");
+git(REPO, "commit", "-qm", "init");
+// On GitHub: its tasks shared with the team, Just me on its board.
+git(REPO, "remote", "add", "origin", "git@github.com:acme/demo.git");
+git(REPO, "worktree", "add", "-qb", "old", TASK);
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
+const at = Date.now() - 3_600_000;
+const chat = (n, title, extra) => ({
+  id: `aaaaaaaa-0000-4000-8000-00000000000${n}`,
+  projectId: "p-demo",
+  worktreePath: null,
+  worktreeLabel: "",
+  title,
+  createdAt: at + n,
+  updatedAt: at + n,
+  readAt: at + n,
+  mode: "spec",
+  visibility: "shared",
+  messages: [{ id: `m-${n}`, role: "user", text: `[text 1] ${title}`, createdAt: at }],
+  ...extra,
+});
+for (const t of [
+  chat(1, "Old shared task", { worktreePath: TASK, worktreeLabel: "old", creator: { id: "u1", name: "Ann Lee" }, messages: [{ id: "m-1", role: "user", text: "[text 1] Old", createdAt: at }, { id: "r-1", role: "assistant", text: "Done.", createdAt: at }] }),
+  chat(2, "Private chore", { unassigned: true, visibility: "private", creator: { id: "u2", name: "Bo Park" } }),
+  chat(3, "Low thing", { unassigned: true, priority: "low", creator: { id: "u1", name: "Ann Lee" } }),
+  // Made in another team: kept, but on no board of this one's (these checks are in none).
+  chat(4, "Other team's task", { unassigned: true, teamId: "t-other", creator: { id: "u1", name: "Ann Lee" } }),
+])
+  fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
+const saved = () => savedChats(DATA);
+const titled = (title) => saved().find((t) => t.title === title);
+const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON.parse(fs.readFileSync(path.join(DATA, "recurring.json"), "utf8")) : []);
+
+(async () => {
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
+  const page = await app.firstWindow();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 860));
+  const logs = [];
+  page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
+  page.on("console", (m) => m.type() === "error" && logs.push(`[error] ${m.text()}`));
+  await page.waitForSelector(".sidebar");
+  await page.evaluate(() => window.api.saveApiKey("anthropic", "sk-ant-e2e-fake-key-ABCD"));
+  // The page read its settings before the key was saved: again, with it (the box's model, a bot's made with it).
+  await page.reload();
+  await page.waitForSelector(".sidebar");
+  const until = async (fn, ms = 8000) => {
+    const end = Date.now() + ms;
+    let got;
+    while (Date.now() < end) {
+      got = await fn();
+      if (got) return got;
+      await sleep(25);
+    }
+    return got;
+  };
+  const box = ".kanban .composer textarea";
+  const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
+  const shown = () => page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => r.dataset.title));
+  const inGroup = (group) => page.locator(`.kanban-group[data-group="${group}"] .task-row`).evaluateAll((rows) => rows.map((r) => r.dataset.title));
+  const menu = () => page.locator(".menu .menu-item .label").allInnerTexts();
+  const pick = async (pill, option) => {
+    await page.locator(`.kanban .pill[aria-label="${pill}"]`).click();
+    await page.locator(".select-menu .menu-item", { hasText: option }).click();
+    await page.locator(".select-menu").waitFor({ state: "detached" });
+  };
+
+  await page.locator(".tree .row-main", { hasText: "demo" }).click();
+  await row("Low thing").waitFor({ timeout: 15000 });
+  check((await page.locator('.kanban [aria-label="Mode"], .kanban [aria-label="New Task Mode"]').count()) === 0, "the task box has no per-task mode picker");
+
+  // ---- rows not dragged yet newest first in their group; one saved with a priority keeps it
+  const loaded = (await page.evaluate(() => window.api.getState())).threads.find((t) => t.title === "Low thing");
+  check(
+    same(await inGroup("backlog"), ["Low thing", "Private chore"]) && same(await inGroup("in_progress"), ["Old shared task"]) && loaded?.priority === "low",
+    "saved tasks not started are in the Backlog, newest first, the running one In progress; the saved Low priority kept",
+    { order: await inGroup("backlog"), priority: loaded?.priority },
+  );
+  const everyTask = (await page.evaluate(() => window.api.getState())).threads.map((t) => t.title);
+  check(everyTask.includes("Other team's task") && (await row("Other team's task").count()) === 0, "a board shows its team's tasks alone: one made in another team is kept, but not on it", everyTask);
+
+  // ---- its filter: who made a task (no filter of who sees it)
+  const all = await shown();
+  check((await page.locator(".board-filters .segmented").count()) === 0, "no filter of who sees a task (shared, or just yours)");
+  const faces = await page.locator(".board-filters .facepile .avatar").allInnerTexts();
+  // Everyone's E on --added (green), resolved as a color is.
+  const green = await page.evaluate(() => {
+    const e = document.querySelector(".board-filters .facepile .avatar.everyone");
+    const probe = document.createElement("span");
+    probe.style.color = "var(--added)";
+    document.body.append(probe);
+    const want = getComputedStyle(probe).color;
+    probe.remove();
+    return { bg: e && getComputedStyle(e).backgroundColor, want };
+  });
+  await page.locator(".board-filters .facepile").click();
+  const people = await menu();
+  const everyoneInMenu = await page.locator(".menu .menu-item", { hasText: "Everyone" }).locator(".avatar.everyone").count();
+  check(
+    same(faces, ["E"]) && green.bg === green.want && same(people, ["Everyone", "Ann Lee", "Bo Park"]) && everyoneInMenu === 1,
+    "who made them, none picked: Everyone's E alone, on green (no one's face); clicked, Everyone (its E) and each of them",
+    { faces, green, people, everyoneInMenu },
+  );
+  await page.locator(".menu .menu-item", { hasText: "Bo Park" }).click();
+  const picked = await page.locator(".board-filters .facepile .avatar").allInnerTexts();
+  check(same(await shown(), ["Private chore"]) && picked[0] === "BP" && !picked.includes("E"), "Bo Park picked: only theirs; their face first, no E", { shown: await shown(), picked });
+  await page.locator(".board-filters .facepile").click();
+  await page.locator(".menu .menu-item", { hasText: "Everyone" }).click();
+  check(same(await shown(), all), "Everyone: all again", await shown());
+
+  // ---- a row's priority: its icon only once it has one (none, nothing there); clicked, its menu, as every menu: the one
+  // picked by its background, no check, Linear's keys by each (0 none, 1 urgent to 4 low); 1, Urgent: saved, the row
+  // where it was (dragging orders rows, not priority)
+  const icons = { none: await row("Private chore").locator(".task-priority > *").count(), low: await row("Low thing").locator('.task-priority .priority-icon[data-priority="low"]').count() };
+  await row("Low thing").locator(".task-priority button").click();
+  const priorities = await menu();
+  const look = await page.evaluate(() => ({
+    keys: [...document.querySelectorAll(".menu .menu-item .menu-key")].map((k) => k.textContent),
+    checks: document.querySelectorAll(".menu .menu-check, .menu .menu-item > svg.lucide-check").length,
+    picked: [...document.querySelectorAll(".menu .menu-item[data-checked]")].map((i) => i.querySelector(".label")?.textContent),
+  }));
+  await page.keyboard.press("1");
+  const urgent = await until(() => titled("Low thing")?.priority === "urgent");
+  check(
+    icons.none === 0 && icons.low === 1 && same(priorities, ["No priority", "Urgent", "High", "Medium", "Low"]) && same(look.keys, ["0", "1", "2", "3", "4"]) && look.checks === 0 && same(look.picked, ["Low"]) && !!urgent && same(await inGroup("backlog"), ["Low thing", "Private chore"]),
+    "a row's priority icon only once it has one (Private chore's none: nothing there); Low thing's, clicked: No priority to Low, keys 0 to 4, the one picked by its background (no check); 1, Urgent saved, the row where it was",
+    { icons, priorities, look, saved: titled("Low thing")?.priority, order: await inGroup("backlog") },
+  );
+  await row("Private chore").click({ button: "right" });
+  check((await menu())[0] === "Priority", "its right-click menu starts with Priority (where a row with none sets one)", await menu());
+  // Its Priority clicked (its submenu open, the focus still on Priority): 2, High, as in its own menu.
+  await page.locator(".menu .menu-item", { hasText: "Priority" }).first().click();
+  await page.locator(".menu .menu-item", { hasText: "No priority" }).waitFor({ timeout: 3000 });
+  await page.keyboard.press("2");
+  const viaSub = await until(() => titled("Private chore")?.priority === "high", 3000);
+  check(!!viaSub, "its right-click menu's Priority, clicked: 2 picks High there", titled("Private chore")?.priority ?? null);
+  await page.keyboard.press("Escape");
+  // 0, No priority: its menu takes it away, as every other key picks its priority.
+  await row("Low thing").locator(".task-priority button").click();
+  await page.locator(".menu .menu-item", { hasText: "No priority" }).waitFor({ timeout: 3000 });
+  await page.keyboard.press("0");
+  const cleared = await until(() => titled("Low thing") && titled("Low thing").priority === undefined, 3000);
+  check(!!cleared && (await row("Low thing").locator(".task-priority > *").count()) === 0, "0 in its menu: No priority, its icon gone", titled("Low thing")?.priority ?? null);
+  await page.keyboard.press("Escape");
+  // A task's header's Priority, clicked (the word, none set): 3, Medium.
+  await row("Low thing").click();
+  await page.locator(".page-title .task-facts .pill", { hasText: "Priority" }).click();
+  await page.locator(".menu .menu-item", { hasText: "No priority" }).waitFor({ timeout: 3000 });
+  await page.keyboard.press("3");
+  const viaHeader = await until(() => titled("Low thing")?.priority === "medium", 3000);
+  check(!!viaHeader, "a task's header's Priority, clicked: 3 picks Medium", titled("Low thing")?.priority ?? null);
+  await page.keyboard.press("Escape");
+  // 0 there: No priority again, the pill saying so, its icon before it.
+  await page.locator(".page-title .task-facts .pill", { hasText: "Medium" }).click();
+  await page.locator(".menu .menu-item", { hasText: "No priority" }).waitFor({ timeout: 3000 });
+  await page.keyboard.press("0");
+  const headerNone = await until(() => titled("Low thing") && titled("Low thing").priority === undefined, 3000);
+  const headerLabel = (await page.locator(".page-title .task-facts .pill .pill-label").first().innerText()).trim();
+  const headerIcon = await page.locator(".page-title .task-facts .pill").first().locator(".priority-icon").count();
+  check(!!headerNone && headerLabel === "No priority" && headerIcon === 1, "0 in a task's header's Priority: No priority, said so, its icon before it", { priority: titled("Low thing")?.priority ?? null, headerLabel, headerIcon });
+  await page.keyboard.press("Escape");
+  await page.locator(".page-title .crumb").click();
+  await row("Low thing").waitFor({ timeout: 5000 });
+
+  // ---- its placeholder, Session picked: what ↩ and ⌘↩ do (⌘↩ a review bot, whatever's picked)
+  const hint = await page.locator(box).getAttribute("placeholder");
+  check(hint === "↩ to run, ⌘↩ creates a review bot", "the task box's placeholder, Session picked: “↩ to run, ⌘↩ creates a review bot”", hint);
+  const drawnHint = await page.evaluate(() => {
+    const shown = document.querySelector(".new-chat .composer-hint");
+    if (!shown) return null;
+    const box = shown.getBoundingClientRect();
+    const middle = box.top + parseFloat(getComputedStyle(shown).paddingTop) + parseFloat(getComputedStyle(shown).lineHeight) / 2;
+    const icons = [...shown.querySelectorAll(".key-drawn svg")];
+    return {
+      text: shown.textContent,
+      icons: icons.map((svg) => [...svg.classList].find((c) => c.startsWith("lucide-") && c !== "lucide")),
+      centered: icons.every((svg) => Math.abs(svg.getBoundingClientRect().top + svg.getBoundingClientRect().height / 2 - middle) <= 2),
+      own: getComputedStyle(document.querySelector(".new-chat .composer textarea"), "::placeholder").color,
+      over: Math.abs(box.left - document.querySelector(".new-chat .composer textarea").getBoundingClientRect().left) < 1,
+    };
+  });
+  check(
+    drawnHint?.text === hint && drawnHint.icons.join() === "lucide-corner-down-left,lucide-command,lucide-corner-down-left" && drawnHint.centered && drawnHint.own === "rgba(0, 0, 0, 0)" && drawnHint.over,
+    "Both keyboard hints are centered in the placeholder's position",
+    drawnHint,
+  );
+
+  // ---- The task picker stays beside Send when the title and priority fields open.
+  const toggle = page.locator(".kanban .composer-more");
+  const props = page.locator(".kanban .composer-props");
+  const title = page.locator(".kanban .composer-title");
+  const makes = page.locator('.kanban .composer-actions > [aria-label="Makes"]');
+  await page.fill(box, "Write the release notes");
+  const folded = { props: await props.count(), toggle: await toggle.getAttribute("aria-label") };
+  await page.press(box, "Shift+Enter");
+  await page.keyboard.type("Keep them short.");
+  const stillFolded = { props: await props.count(), toggle: await toggle.getAttribute("aria-label") };
+  await toggle.click();
+  await props.waitFor({ timeout: 3000 });
+  check(
+    same(folded, { props: 0, toggle: "Expand" }) && same(stillFolded, folded) && (await page.inputValue(box)) === "Write the release notes\nKeep them short." && (await makes.innerText()).trim() === "Session",
+    "one line, folded (its arrows say Expand); Shift+Enter adds a line, the box still folded (Andrew's way: its arrows alone open it); its arrows open it out, Session still picked",
+    { folded, stillFolded },
+  );
+  // Settled, as its easing ends.
+  await page.locator(".kanban .composer-box").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {}))));
+  const opened = {
+    placeholder: await title.getAttribute("placeholder"),
+    props: (await props.locator(".pill .pill-label").allInnerTexts()).map((t) => t.trim()),
+    toggle: await toggle.getAttribute("aria-label"),
+  };
+  check(
+    same(opened, { placeholder: "Name", props: ["In progress", "No priority", "You"], toggle: "Collapse" }),
+    "opened out: Name atop, its Status (In progress at first), Priority and who's making it (You) along its bottom, its arrows turned in (Collapse)",
+    opened,
+  );
+  await title.fill("Release notes");
+  // Its Priority as the row's: No priority and its icon till one's picked, as every priority's; 2, High.
+  const boxIcons = () => page.locator('.kanban .pill[aria-label="Priority"] .priority-icon').count();
+  const iconBefore = await boxIcons();
+  await page.locator('.kanban .pill[aria-label="Priority"]').click();
+  await page.locator(".select-menu").waitFor();
+  await page.keyboard.press("2");
+  await page.locator(".select-menu").waitFor({ state: "detached" });
+  const boxPicked = { label: (await page.locator('.kanban .pill[aria-label="Priority"] .pill-label').innerText()).trim(), iconBefore, iconAfter: await boxIcons() };
+  check(same(boxPicked, { label: "High", iconBefore: 1, iconAfter: 1 }), "the box's Priority: No priority, its icon, till one's picked; 2, High, as on a row", boxPicked);
+  // 0 there: No priority again (it says so, its icon before it); then 2 again, for what's sent below.
+  await page.locator('.kanban .pill[aria-label="Priority"]').click();
+  await page.locator(".select-menu").waitFor();
+  await page.keyboard.press("0");
+  await page.locator(".select-menu").waitFor({ state: "detached" });
+  const boxNone = { label: (await page.locator('.kanban .pill[aria-label="Priority"] .pill-label').innerText()).trim(), icon: await boxIcons() };
+  check(same(boxNone, { label: "No priority", icon: 1 }), "the box's Priority: 0, No priority again", boxNone);
+  await page.locator('.kanban .pill[aria-label="Priority"]').click();
+  await page.locator(".select-menu").waitFor();
+  await page.keyboard.press("2");
+  await page.locator(".select-menu").waitFor({ state: "detached" });
+  // Each pointed at: what it makes, in its tooltip at its right; Escape, with one showing, shuts the menu at once.
+  const TIPS = { Session: "Adds to In progress", "Review bot": "Reviews new PRs", Repeats: "Runs on a schedule" };
+  const kinds = await (async () => {
+    await makes.click();
+    const got = await page.locator(".select-menu .menu-item .label").allInnerTexts();
+    const tips = {};
+    for (const label of got) {
+      const item = page.locator(".select-menu .menu-item", { hasText: label });
+      await item.hover();
+      let seen = [];
+      await until(async () => {
+        seen = await page.locator(".tooltip").allInnerTexts();
+        return seen.length === 1 && seen[0] === TIPS[label];
+      }, 3000);
+      const [box, tip, list] = await Promise.all([item.boundingBox(), page.locator(".tooltip").first().boundingBox().catch(() => null), page.locator(".select-menu").boundingBox()]);
+      // Beside the menu (at its right where there's room, else its left), 6 from its edge; level with the item.
+      const gap = tip && list && (tip.x >= list.x + list.width ? tip.x - (list.x + list.width) : list.x - (tip.x + tip.width));
+      const off = tip && box && Math.abs(tip.y + tip.height / 2 - (box.y + box.height / 2));
+      tips[label] = { text: seen.join(" | "), gap: gap === null ? null : Math.round(gap), off: off === null ? null : Math.round(off), highlighted: await item.evaluate((el) => el.hasAttribute("data-highlighted")) };
+    }
+    await page.keyboard.press("Escape");
+    const shut = await until(async () => (await page.locator(".select-menu, .tooltip").count()) === 0, 2000);
+    return { got, tips, shut: !!shut };
+  })();
+  check(same(kinds.got, ["Session", "Review bot", "Repeats"]), "The picker offers Session, Review bot and Repeats", kinds.got);
+  check(
+    Object.entries(TIPS).every(([label, text]) => kinds.tips[label]?.text === text && kinds.tips[label].gap === 6 && kinds.tips[label].off <= 1 && kinds.tips[label].highlighted) && kinds.shut,
+    "Each choice shows its tooltip beside the menu, 6px from the edge and level with the item. Escape closes the menu.",
+    kinds,
+  );
+  await page.press(box, "Enter");
+  await page.locator(".page-title .bar-title", { hasText: "Release notes" }).waitFor({ timeout: 15000 });
+  const added = await until(() => {
+    const task = titled("Release notes");
+    return task?.messages[0] && task;
+  });
+  check(
+    !!added && !added.unassigned && added.priority === "high" && added.messages[0].text.endsWith("Write the release notes\nKeep them short."),
+    "Enter starts and opens a Session with the chosen name, priority and multiline description",
+    added && { unassigned: added.unassigned, priority: added.priority, text: added.messages[0].text },
+  );
+  await page.locator(".page-title .crumb").click();
+  await row("Release notes").waitFor({ timeout: 5000 });
+  check((await inGroup("in_progress")).includes("Release notes") && (await row("Release notes").locator(".task-run").count()) === 0, "The new Session appears in In progress and is already running");
+  await props.waitFor({ state: "detached" });
+  check(
+    (await title.count()) === 0 && (await page.inputValue(box)) === "" && (await makes.innerText()).trim() === "Session",
+    "Sending clears the description, hides the extra fields and resets the picker to Session",
+  );
+
+  await page.fill(box, "Check the release notes");
+  await toggle.click();
+  await title.fill("Review notes");
+  // ⌘↩ creates a review bot even when Session is selected.
+  await page.press(box, "Meta+Enter");
+  const madeBot = await until(() => {
+    const file = path.join(DATA, "repo-reviewers.json");
+    if (!fs.existsSync(file)) return null;
+    const bots = JSON.parse(fs.readFileSync(file, "utf8"));
+    return bots.find((b) => b.name === "Review notes");
+  });
+  const botShown = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Bot: Review notes", 5000);
+  check(
+    !!madeBot && madeBot.instructions === "Check the release notes" && typeof madeBot.model === "string" && !!botShown,
+    "⌘↩: a review bot made of what's typed, its Name the bot's, the box's model its own, its page opened",
+    madeBot,
+  );
+  await page.locator(".page-title .crumb").click();
+  await page.locator(".kanban").waitFor();
+  await props.waitFor({ state: "detached" });
+  check(
+    (await title.count()) === 0 && (await page.inputValue(box)) === "" && (await makes.innerText()).trim() === "Session",
+    "Sending clears the description, hides the extra fields and resets the picker to Session",
+  );
+  await toggle.click();
+  await props.waitFor({ timeout: 3000 });
+  const titleEmpty = (await title.inputValue()) === "";
+  await title.press("Backspace");
+  await sleep(300);
+  const stillOut = (await toggle.getAttribute("aria-expanded")) === "true" && (await props.count()) === 1;
+  await toggle.click();
+  await props.waitFor({ state: "detached", timeout: 3000 });
+  check(
+    titleEmpty && stillOut && (await title.count()) === 0 && (await toggle.getAttribute("aria-expanded")) === "false",
+    "the title starts empty again; Backspace in the box fully empty leaves it out (its arrows alone fold it: Andrew's way), and they fold it",
+    { titleEmpty, stillOut },
+  );
+  await toggle.click();
+  await props.waitFor({ timeout: 3000 });
+  // Toggle twice while closing. Once both animations settle, the fields should be fully visible again.
+  await toggle.dblclick();
+  await page.locator(".kanban .composer-box").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {}))));
+  const reopened = { title: await page.locator(".kanban .composer-head").evaluate((el) => Math.round(el.getBoundingClientRect().height)), choices: await props.evaluate((el) => Math.round(el.getBoundingClientRect().height)) };
+  check(reopened.title >= 20 && reopened.choices >= 28, "Reopening options while they close shows the whole title and priority", reopened);
+  await toggle.click();
+  await props.waitFor({ state: "detached" });
+
+  // ---- Repeats: a task as any other (in the board's Repeats group), made now and opened, as a run task is, then asked
+  // its words again on its schedule. Its row a task's (its priority, its icon, Repeats', dragged into order, its menu:
+  // Status, then Repeats, its schedule or Never). Stopping repeats keeps the task. Deleting the task stops repeats too.
+  /** Into a menu's part as a hand goes (a jump straight there closes a submenu, as Radix reads it), then clicked. */
+  const into = async (target) => {
+    await target.waitFor();
+    const at = await target.boundingBox();
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 12 });
+    await target.click();
+  };
+  const schedulePill = page.locator('.kanban .composer-footer .pill[aria-label="How often"]');
+  const panel = page.locator(".menu .schedule").last();
+  /** The schedule's fields, as shown: which period's picked, the week's days on, and its time. */
+  const fieldsOf = () =>
+    panel.evaluate((p) => ({
+      every: [...p.querySelectorAll(".schedule-option")].find((o) => o.dataset.state === "active")?.querySelector(".label")?.textContent ?? null,
+      days: [...p.querySelectorAll(".schedule-day")].filter((d) => d.dataset.state === "on").map((d) => d.getAttribute("aria-label")),
+      at: p.querySelector(".schedule-time")?.value ?? p.querySelector('.schedule-number[aria-label="Minute past the hour"]')?.value ?? null,
+    }));
+  const recur = async (title, period, set = async () => {}) => {
+    await pick("Makes", "Repeats");
+    check(!(await props.count()) && (await schedulePill.isVisible()), "Repeats shows its schedule below the box with options still hidden");
+    await schedulePill.click();
+    await panel.waitFor();
+    await panel.locator(".schedule-option", { hasText: period }).click();
+    await set();
+    await page.keyboard.press("Escape");
+    await panel.waitFor({ state: "detached" });
+    await page.fill(box, title);
+    await page.press(box, "Enter");
+    const task = await until(() => titled(title), 15000);
+    const opened = await until(async () => (await page.locator(".page-title .bar-title").textContent().catch(() => null)) === title, 5000);
+    await page.locator(".page-title .crumb").click();
+    await row(title).waitFor({ timeout: 5000 });
+    return { task, opened: !!opened };
+  };
+  // Weekly, today and tomorrow at 9:30 AM: picked in the pill's menu (its time typed); Hourly then keeps its minute (:30),
+  // Weekly again its days and time, as they were.
+  const today = new Date().getDay();
+  const dayName = (day) => new Intl.DateTimeFormat(undefined, { weekday: "long" }).format(new Date(2024, 0, 7 + day));
+  const carried = {};
+  const weekly = await recur("Update dependencies", "Weekly", async () => {
+    await panel.locator(`.schedule-day[aria-label="${dayName((today + 1) % 7)}"]`).click();
+    await panel.locator(".schedule-time").fill("09:30");
+    carried.weekly = await fieldsOf();
+    await panel.locator(".schedule-option", { hasText: "Hourly" }).click();
+    carried.hourly = { ...(await fieldsOf()), pill: (await schedulePill.innerText()).replace(/\s+/g, " ").trim() };
+    // Every 2 hours: its count typed
+    await panel.locator('.schedule-number[aria-label="How many hours"]').fill("2");
+    carried.twoHours = (await schedulePill.innerText()).replace(/\s+/g, " ").trim();
+    await panel.locator(".schedule-option", { hasText: "Weekly" }).click();
+    carried.back = { ...(await fieldsOf()), pill: (await schedulePill.innerText()).replace(/\s+/g, " ").trim() };
+  });
+  const both = [dayName(today), dayName((today + 1) % 7)];
+  check(
+    carried.weekly?.every === "Weekly" && same([...carried.weekly.days].sort(), [...both].sort()) && carried.weekly.at === "09:30" &&
+      carried.hourly.every === "Hourly" && carried.hourly.at === "30" && carried.hourly.days.length === 0 && carried.hourly.pill === "Every hour at 30 minutes past" && carried.twoHours === "Every 2 hours at 30 minutes past" &&
+      same(carried.back.days, carried.weekly.days) && carried.back.at === "09:30" && carried.back.pill.endsWith(" at 9:30 AM"),
+    "its schedule, in the pill's menu: Weekly, two days, 9:30; Hourly keeps its minute (30 minutes past), every 2 hours typed; Weekly again its days and time",
+    carried,
+  );
+  const listed = recurring().find((r) => r.title === "Update dependencies");
+  const nextDay = (() => {
+    const at = new Date();
+    at.setHours(9, 30, 0, 0);
+    if (at.getTime() <= Date.now()) at.setDate(at.getDate() + 1);
+    return at.getTime();
+  })();
+  check(
+    !!listed && listed.every === "week" && listed.hour === 9 && listed.minute === 30 && same([...listed.days].sort(), [today, (today + 1) % 7].sort()) && listed.nextAt === nextDay,
+    "Repeats, weekly on those days at 9:30: kept, next asked at its first 9:30 on one of them",
+    listed,
+  );
+  check(
+    !!weekly.task && weekly.task.projectId === "p-demo" && !weekly.task.unassigned && weekly.task.recurringId === listed?.id && weekly.opened,
+    "and made now, a task started and opened, as any is",
+    weekly.task && { projectId: weekly.task.projectId, unassigned: weekly.task.unassigned, recurringId: weekly.task.recurringId, opened: weekly.opened },
+  );
+  await recur("Check the logs", "Daily");
+  // Repeats tasks in a group of their own, Repeats, each a task's row, Repeats' icon at its left (nothing says how often).
+  const repeatingOf = () =>
+    page.evaluate(() => {
+      const rows = [...document.querySelectorAll(".kanban .task-row")].filter((r) => r.dataset.every);
+      return {
+        groups: [...new Set(rows.map((r) => r.closest(".kanban-group").dataset.group))],
+        rows: rows.map((r) => `${r.dataset.title} · ${r.dataset.every}`),
+        // Repeats' icon where its status goes; nothing by its title, no tag.
+        status: rows.filter((r) => r.dataset.status && r.querySelector(".task-state > .state-icon")?.dataset.state === "recurring" && ![...r.querySelectorAll(".task-title svg, .tag")].some((icon) => !icon.closest(".task-share-icon"))).length,
+        priority: rows.filter((r) => r.querySelector(".task-priority button")).length,
+        recurringGroup: document.querySelectorAll('.kanban-group[data-group="recurring"]').length,
+      };
+    });
+  const section = await until(async () => {
+    const got = await repeatingOf();
+    return got.rows.length === 2 && got;
+  }, 5000);
+  check(
+    !!section && same(section.groups, ["recurring"]) && same(section.rows, ["Check the logs · day", "Update dependencies · week"]) && section.status === 2 && section.priority === 0 && section.recurringGroup === 1,
+    "on the board, in a Repeats group of their own: each a task's row, as any (no priority set, so none shown; newest first), Repeats' icon where its status goes, nothing by its title, no tag",
+    section,
+  );
+  const from = await row("Update dependencies").locator(".task-title > .label").boundingBox();
+  const onto = await row("Check the logs").boundingBox();
+  await page.mouse.move(from.x + 10, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 10, from.y + from.height / 2 - 8, { steps: 3 });
+  await page.mouse.move(from.x + 10, onto.y + onto.height / 2, { steps: 12 });
+  await sleep(150);
+  await page.mouse.up();
+  // In order at once; its place kept once it's saved.
+  const twoOf = async () => (await inGroup("recurring")).filter((t) => t === "Update dependencies" || t === "Check the logs");
+  const dragged = await until(async () => same(await twoOf(), ["Update dependencies", "Check the logs"]) && typeof titled("Update dependencies")?.rank === "string", 5000);
+  check(!!dragged, "dragged into order, as any task: before the other, its place kept", { order: await twoOf(), rank: titled("Update dependencies")?.rank });
+  await row("Check the logs").click({ button: "right" });
+  const its = await menu();
+  // Repeats: its schedule (Daily picked, now's time), when it's next asked under it. Hourly picked: changed at once, its
+  // minute kept, next within the hour.
+  await page.getByRole("menuitem", { name: "Repeats" }).hover();
+  await panel.waitFor();
+  const daily = await fieldsOf();
+  const options = await panel.locator(".schedule-option .label").allInnerTexts();
+  const nextLine = await panel.locator(".schedule-next").innerText();
+  // Nothing changed yet: no Save
+  const saveFirst = await page.locator(".menu .menu-button", { hasText: "Save" }).count();
+  const dayMinute = recurring().find((r) => r.title === "Check the logs")?.minute;
+  await into(panel.locator(".schedule-option", { hasText: "Hourly" }));
+  // Picked, held till Save: nothing's changed yet (its row stays put under the menu).
+  await sleep(500);
+  const held = recurring().find((r) => r.title === "Check the logs")?.every === "day" && (await page.locator(".menu .menu-button", { hasText: "Save" }).getAttribute("data-disabled")) === null;
+  await into(page.locator(".menu .menu-button", { hasText: "Save" }));
+  const hour = await until(() => recurring().find((r) => r.title === "Check the logs" && r.every === "hour" && r.minute === dayMinute && r.nextAt > Date.now() && r.nextAt <= Date.now() + 60 * 60_000), 5000);
+  await page.keyboard.press("Escape");
+  check(
+    held && its[0] === "Priority" && its[1] === "Status" && its[2] === "Repeats" && !its.includes("Stop repeating") && its.includes("Rename") && its.includes("Delete…") && same(options, ["Never", "Minutes", "Hourly", "Daily", "Weekly", "Monthly"]) && daily.every === "Daily" && /^Next: (Today|Tomorrow) at /.test(nextLine) && !!hour && saveFirst === 0,
+    "its menu: Status, then Repeats, its schedule (its kinds down the left: Never, Minutes, Hourly, Daily picked, Weekly, Monthly; when it's next asked; no Save till something's changed); Hourly picked, nothing changes till Save; saved, its minute kept, next within the hour",
+    { its, options, daily, nextLine, held, hour, saveFirst },
+  );
+  await page.locator(".board-more").click();
+  await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
+  const settings = page.locator(".page.project-settings");
+  await settings.locator(".settings-page").waitFor();
+  check(recurring().length === 2 && !(await settings.locator('.setting-label:text-is("Repeats")').count()), "Project settings omit Repeats even with active schedules");
+  await page.keyboard.press("Escape");
+  await settings.waitFor({ state: "detached" });
+
+  const stopRepeating = async (title) => {
+    await row(title).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Repeats" }).hover();
+    await into(panel.locator(".schedule-option", { hasText: "Never" }));
+    await into(page.locator(".menu .menu-button", { hasText: "Save" }));
+  };
+  await stopRepeating("Update dependencies");
+  const stopped = await until(() => recurring().length === 1 && recurring()[0].title === "Check the logs", 5000);
+  await page.keyboard.press("Escape");
+  const kept = await until(async () => !(await row("Update dependencies").getAttribute("data-every")) && (await shown()).includes("Update dependencies"), 5000);
+  check(!!stopped && !!kept, "Stopping one task's schedule keeps its task and the other schedule", recurring());
+  await stopRepeating("Check the logs");
+  const none = await until(() => recurring().length === 0, 5000);
+  // Moved out of Repeats: its row flashes where it went (a film over it, fading).
+  const flashed = await until(() => row("Check the logs").evaluate((r) => r.getAnimations({ subtree: true }).some((a) => a.effect?.pseudoElement === "::before")).catch(() => false), 1200);
+  await page.keyboard.press("Escape");
+  const gone = await until(async () => !(await row("Check the logs").getAttribute("data-every")) && (await shown()).includes("Check the logs") && (await row("Check the logs").evaluate((r) => r.closest(".kanban-group").dataset.group)) !== "recurring", 5000);
+  check(!!none && !!gone && !!flashed, "Repeats › Never, saved: no longer asked again; a task as any, out of Repeats among the others, its row flashing where it went", { left: recurring(), flashed });
+  await row("Check the logs").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Status" }).waitFor();
+  const stoppedMenu = await menu();
+  check(stoppedMenu.includes("Priority") && stoppedMenu.includes("Status") && !stoppedMenu.includes("Repeats"), "A task loses its Repeats setting when its schedule stops", stoppedMenu);
+  await page.keyboard.press("Escape");
+  await page.locator(".menu").waitFor({ state: "detached" });
+  await recur("Rotate the keys", "Hourly");
+  await row("Rotate the keys").click({ button: "right" });
+  await page.locator(".menu .menu-item", { hasText: "Delete…" }).click();
+  await page.locator(".alert-buttons .button.danger").click();
+  const deleted = await until(() => !titled("Rotate the keys") && recurring().length === 0, 10000);
+  check(!!deleted, "a recurring task deleted, as any task: gone, and not made again", recurring());
+  // Due again (its time come: set so here, then any change to the list runs what's due): asked its words again in its own
+  // chat, and replied to; no task made beside it.
+  const water = await recur("Water the plants", "Hourly");
+  const asked = (t) => (t?.messages ?? []).filter((m) => m.role === "user" && m.text.includes("Water the plants")).length;
+  const before = asked(titled("Water the plants"));
+  // Marked Done meanwhile (its Status): asked again, it stays in Done (only its Status moves it: the user's call, Dec 18).
+  if (water.task) await page.evaluate((id) => window.api.setStatus(id, "done"), water.task.id);
+  const markedDone = await until(() => !!titled("Water the plants")?.doneAt, 5000);
+  fs.writeFileSync(path.join(DATA, "recurring.json"), JSON.stringify(recurring().map((r) => ({ ...r, nextAt: 0 }))));
+  await page.evaluate(() => window.api.deleteRecurring("none"));
+  const again = await until(() => {
+    const t = titled("Water the plants");
+    return asked(t) === before + 1 && t.messages.at(-1)?.role === "assistant" && !!t.doneAt && t;
+  }, 15000);
+  const stayed = await until(async () => (await row("Water the plants").evaluate((r) => r.closest(".kanban-group").dataset.group).catch(() => null)) === "done", 5000);
+  check(
+    !!water.task && !!markedDone && !!again && !!stayed && again.id === water.task.id && saved().filter((t) => t.title === "Water the plants").length === 1,
+    "due again (marked Done meanwhile): asked its words again in its own chat, and replied to, still in Done; no other task made",
+    { before, after: asked(titled("Water the plants")), tasks: saved().filter((t) => t.title === "Water the plants").length },
+  );
+
+  // ---- opened out, a Status (Linear's), In progress at first: picked, the session made starts there, at work all the same
+  // (the user's call, Dec 18: "let the user choose the linear status")
+  if ((await toggle.getAttribute("aria-label")) === "Expand") await toggle.click();
+  const status = page.locator('.kanban .pill[aria-label="Status"]');
+  await status.waitFor({ timeout: 5000 });
+  if ((await makes.innerText()).trim() !== "Session") {
+    await makes.click();
+    await page.locator(".select-menu .menu-item", { hasText: "Session" }).click();
+    await page.locator(".select-menu").waitFor({ state: "detached" });
+  }
+  const first = (await status.locator(".pill-label").innerText()).trim();
+  await status.click();
+  await page.locator(".select-menu").waitFor();
+  const statuses = await page.locator(".select-menu .menu-item .label").allInnerTexts();
+  await page.locator(".select-menu .menu-item", { hasText: "Todo" }).click();
+  await page.locator(".select-menu").waitFor({ state: "detached" });
+  const statusPicked = (await status.locator(".pill-label").innerText()).trim();
+  await page.fill(box, "Sort the spice rack");
+  await page.press(box, "Enter");
+  const todo = await until(() => {
+    const t = saved().find((c) => c.messages?.some((m) => m.role === "user" && m.text.includes("Sort the spice rack")));
+    return t && t.todo === true && t.shelved === true && !t.unassigned && t;
+  }, 10000);
+  check(
+    first === "In progress" && same(statuses, ["Backlog", "Todo", "In progress", "Done", "Canceled"]) && statusPicked === "Todo" && !!todo,
+    "opened out, its Status (In progress at first; Backlog, Todo, In progress, Done, Canceled): Todo picked, the session made starts in Todo, started all the same",
+    { first, statuses, statusPicked, todo: todo && { todo: todo.todo, shelved: todo.shelved, unassigned: todo.unassigned ?? null } },
+  );
+
+  // ---- a review bot made with no Name: its first line's at first, then the model's, as a session's is (the user's call,
+  // Dec 18: "bots are autonamed ... following similar rules to how it works for sessions"), its page's title swapped to it
+  await page.locator(".page-title .crumb").click();
+  await page.locator(".kanban").waitFor();
+  const botsSaved = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewers.json"), "utf8"));
+  await page.fill(box, "Check every change has a test\nAI title: Test coverage");
+  await page.press(box, "Meta+Enter");
+  const firstNamed = await until(() => botsSaved().find((b) => b.instructions.startsWith("Check every change has a test")), 5000);
+  const renamedBot = await until(() => botsSaved().find((b) => b.instructions.startsWith("Check every change has a test") && b.name === "Test coverage"), 8000);
+  const botTitle = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Bot: Test coverage", 5000);
+  check(
+    firstNamed?.name === "Check every change has a test" && !!renamedBot && !!botTitle,
+    "a review bot made with no Name: its first line's at first, then the model's (Test coverage), its page's title swapped to it",
+    { first: firstNamed?.name ?? null, now: botsSaved().find((b) => b.instructions.startsWith("Check every change has a test"))?.name ?? null, botTitle: !!botTitle },
+  );
+
+  check(logs.length === 0, "no errors", logs);
+  await app.close();
+  console.log(failures === 0 ? "\nall passed" : `\n${failures} failed`);
+  process.exit(failures === 0 ? 0 : 1);
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

@@ -1,0 +1,8 @@
+{
+  "name": "@void/cow-worktree",
+  "private": true,
+  "description": "Python core: create_worktree() and the cow-worktree CLI. This file only wires it into the pnpm workspace scripts.",
+  "scripts": {
+    "test": "python3 -m unittest discover -s tests"
+  }
+}

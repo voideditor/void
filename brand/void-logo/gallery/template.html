@@ -1,0 +1,285 @@
+<meta charset="utf-8">
+<title>Void Logo Concepts</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+  /* Layout: one column of families; each a grid of concept cards whose media sits on the concept's own ground. */
+  :root {
+    --bg: #f7f6f4;
+    --surface: #ffffff;
+    --text: #1b1a18;
+    --muted: #6f6962;
+    --faint: #9a948c;
+    --border: #e6e2dc;
+    --chip: #efede9;
+    --ground-light: #ffffff;
+    --ground-dark: #0c0c0d;
+    --scrim: rgb(12 12 13 / 0.94);
+    --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #131211; --surface: #191817; --text: #efede9; --muted: #a19b93; --faint: #6f6a63; --border: #2b2926; --chip: #23211f;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #131211; --surface: #191817; --text: #efede9; --muted: #a19b93; --faint: #6f6a63; --border: #2b2926; --chip: #23211f;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  @media (min-width: 720px) {
+    .wrap { padding-left: max(40px, env(safe-area-inset-left, 0px)); padding-right: max(40px, env(safe-area-inset-right, 0px)); }
+  }
+
+  /* header */
+  header.top { padding-block: 64px 40px; display: grid; gap: 40px; grid-template-columns: minmax(0, 1fr); align-items: end; }
+  @media (min-width: 980px) { header.top { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); } }
+  .eyebrow { font: 500 12px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin: 0 0 18px; }
+  h1 { font-weight: 600; font-size: clamp(40px, 6vw, 68px); line-height: 1.02; letter-spacing: -0.035em; margin: 0 0 20px; text-wrap: balance; }
+  .lede { max-width: 54ch; color: var(--muted); font-size: 17px; margin: 0; }
+  .lede b { color: var(--text); font-weight: 500; }
+  nav.families { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+  nav.families a { font: 500 13px/1 var(--sans); color: var(--text); text-decoration: none; padding: 9px 13px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
+  nav.families a span { color: var(--faint); margin-left: 6px; font-variant-numeric: tabular-nums; }
+  nav.families a:hover { border-color: var(--faint); }
+
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .compare figure { margin: 0; background: var(--ground-light); border: 1px solid var(--border); border-radius: 14px; padding: 14px 14px 12px; }
+  .compare img { width: 100%; height: auto; display: block; aspect-ratio: 1; }
+  .compare figcaption { font: 12px/1.3 var(--mono); color: #6f6962; display: flex; justify-content: space-between; }
+  .specs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 18px; margin: 6px 2px 0; padding: 0; list-style: none; font: 12px/1.5 var(--mono); color: var(--muted); }
+  .specs b { color: var(--text); font-weight: 500; }
+
+  /* sections */
+  section.family { padding-block: 44px 24px; border-top: 1px solid var(--border); scroll-margin-top: 12px; }
+  .fam-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin-bottom: 22px; }
+  h2 { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin: 0; }
+  .fam-head p { margin: 0; color: var(--muted); max-width: 70ch; flex: 1 1 360px; }
+  .count { font: 12px/1 var(--mono); color: var(--faint); }
+
+  .grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+  .card { display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+  .grid { grid-auto-flow: row dense; }
+  .card.wide { grid-column: 1 / -1; }
+  @media (min-width: 980px) { .grid:not(.wides) .card.wide { grid-column: span 2; } }
+  .grid:not(.wides) .card.wide.full { grid-column: 1 / -1; }
+  .card.wide.full .media { aspect-ratio: 2.32; }
+  /* a family of wide screens: two up, each its own card */
+  .grid.wides { grid-template-columns: repeat(auto-fill, minmax(min(100%, 540px), 1fr)); }
+  .grid.wides .card.wide { grid-column: auto; }
+  .media { all: unset; cursor: zoom-in; display: block; position: relative; aspect-ratio: 1; background: var(--ground-light); }
+  .card.wide .media { aspect-ratio: 16 / 10; }
+  .card[data-ground="dark"] .media { background: var(--ground-dark); }
+  .media img, .media video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+  .grid.wides .card.wide .media img, .grid.wides .card.wide .media video { object-fit: cover; }
+  .media:focus-visible { outline: 2px solid var(--muted); outline-offset: -2px; }
+  .badge { position: absolute; top: 12px; right: 12px; font: 500 11px/1 var(--mono); letter-spacing: 0.04em; padding: 6px 8px; border-radius: 6px; background: rgb(255 255 255 / 0.86); color: #1b1a18; backdrop-filter: blur(6px); }
+  .card[data-ground="dark"] .badge { background: rgb(30 29 28 / 0.8); color: #efede9; }
+  .meta { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .meta-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  h3 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+  .live { font: 500 13px/1 var(--sans); color: var(--text); text-decoration: none; white-space: nowrap; border-bottom: 1px solid var(--faint); padding-bottom: 2px; }
+  .live:hover { border-color: var(--text); }
+  .meta p { margin: 0; color: var(--muted); font-size: 14px; }
+  .files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 6px; }
+  .files button { all: unset; cursor: copy; font: 11.5px/1 var(--mono); color: var(--muted); background: var(--chip); padding: 6px 8px; border-radius: 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .files button:hover { color: var(--text); }
+  .files button:focus-visible { outline: 2px solid var(--muted); }
+  .files button.copied::after { content: "  copied"; color: var(--text); }
+  .files button.more { cursor: pointer; background: none; border: 1px dashed var(--border); color: var(--faint); }
+
+  footer { padding-block: 40px 64px; color: var(--faint); font: 12px/1.6 var(--mono); border-top: 1px solid var(--border); }
+  footer code { color: var(--muted); }
+
+  /* viewer */
+  dialog { border: 0; padding: 0; max-width: none; max-height: none; width: 100%; height: 100%; background: transparent; color: #efede9; }
+  dialog::backdrop { background: var(--scrim); }
+  .viewer { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; padding: calc(env(safe-area-inset-top, 0px) + 14px) max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 16px) max(16px, env(safe-area-inset-left, 0px)); gap: 12px; }
+  .vbar { display: flex; align-items: center; gap: 10px; font: 13px/1.3 var(--sans); min-width: 0; }
+  .vbar .t { white-space: nowrap; }
+  .vbar .t { font-weight: 600; font-size: 15px; }
+  .vbar .s { color: #a19b93; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vbar button, .vbar a { all: unset; cursor: pointer; font: 500 13px/1 var(--sans); padding: 9px 12px; border-radius: 8px; border: 1px solid #3a3835; color: #efede9; }
+  .vbar button:hover, .vbar a:hover { background: #2a2826; }
+  .vbar button:focus-visible, .vbar a:focus-visible { outline: 2px solid #a19b93; }
+  .stage { position: relative; min-height: 0; border-radius: 14px; overflow: hidden; }
+  .stage[data-ground="light"] { background: #fff; }
+  .stage[data-ground="dark"] { background: #0c0c0d; }
+  .stage img, .stage video, .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; border: 0; display: block; }
+  .vfiles { display: flex; flex-wrap: wrap; gap: 6px; }
+  .vfiles span { font: 11.5px/1 var(--mono); color: #a19b93; background: #23211f; padding: 6px 8px; border-radius: 6px; }
+
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <p class="eyebrow">Void &middot; logo concepts</p>
+      <h1>The Void cube, in every medium</h1>
+      <p class="lede">Each concept starts from a <b>measured rebuild of the app icon</b>: the same isometric cube, the speckled faces, the band that draws a V across them, and the asteroid on the right face. Click any card to view it large; live pages run in the browser.</p>
+      <nav class="families" id="nav" aria-label="Families"></nav>
+    </div>
+    <div class="compare">
+      <figure><img src="gallery/thumbs/icon-original.webp" alt="The original app icon"><figcaption><span>icon.png</span><span>original</span></figcaption></figure>
+      <figure><img src="gallery/thumbs/icon-rebuild.webp" alt="The rebuilt icon"><figcaption><span>void-core.js</span><span>rebuild</span></figcaption></figure>
+      <ul class="specs">
+        <li><b>isometric</b> 30&deg; / 35.26&deg;</li>
+        <li><b>edge</b> 327 of 1024 px</li>
+        <li><b>faces</b> 33 &middot; 50 &middot; 75 lum</li>
+        <li><b>grain</b> 1 px, log-normal</li>
+        <li><b>band</b> a V, &sigma; 0.056 edge</li>
+        <li><b>asteroid</b> tilted 33.6&deg;</li>
+      </ul>
+    </div>
+  </header>
+  <main id="sections"></main>
+  <footer>
+    Everything lives in <code>brand/void-logo/</code>. The shared geometry, grain, band and asteroid are in <code>lib/void-core.js</code>; every concept draws from it. Click a file name to copy its path.
+  </footer>
+</div>
+
+<dialog id="viewer" aria-label="Concept viewer">
+  <div class="viewer">
+    <div class="vbar">
+      <span class="t" id="vt"></span><span class="s" id="vs"></span>
+      <button id="vlive" type="button" hidden>Live</button>
+      <button id="vprev" type="button" aria-label="Previous concept">&larr;</button>
+      <button id="vnext" type="button" aria-label="Next concept">&rarr;</button>
+      <button id="vclose" type="button">Close</button>
+    </div>
+    <div class="stage" id="stage"></div>
+    <div class="vfiles" id="vfiles"></div>
+  </div>
+</dialog>
+
+<script id="data" type="application/json">/*DATA*/null</script>
+<script>
+  const DATA = JSON.parse(document.getElementById('data').textContent) || { sections: [] };
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = (t, a = {}, ...kids) => {
+    const e = document.createElement(t);
+    for (const [k, v] of Object.entries(a)) {
+      if (v == null || v === false) continue;
+      if (k === 'class') e.className = v;
+      else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const k of kids.flat()) if (k != null) e.append(k);
+    return e;
+  };
+  const all = [];
+  const nav = document.getElementById('nav');
+  const main = document.getElementById('sections');
+  const io = new IntersectionObserver((entries) => {
+    for (const en of entries) {
+      const v = en.target;
+      if (en.isIntersecting && !reduce) v.play().catch(() => {});
+      else v.pause();
+    }
+  }, { threshold: 0.35 });
+
+  async function copy(btn, text) {
+    try { await navigator.clipboard.writeText(text); } catch {
+      const r = document.createRange(); r.selectNodeContents(btn); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    }
+    btn.classList.add('copied');
+    setTimeout(() => btn.classList.remove('copied'), 1200);
+  }
+
+  function fileList(files) {
+    const box = $('div', { class: 'files' });
+    const chips = files.map((f) => {
+      const b = $('button', { type: 'button', title: 'Copy brand/void-logo/' + f }, f);
+      b.addEventListener('click', () => copy(b, 'brand/void-logo/' + f));
+      return b;
+    });
+    const shown = 3;
+    box.append(...chips.slice(0, shown));
+    if (chips.length > shown) {
+      const more = $('button', { type: 'button', class: 'more' }, '+' + (chips.length - shown) + ' more');
+      more.addEventListener('click', () => { more.replaceWith(...chips.slice(shown)); });
+      box.append(more);
+    }
+    return box;
+  }
+
+  for (const sec of DATA.sections) {
+    nav.append($('a', { href: '#' + sec.key }, sec.title, $('span', {}, String(sec.items.length))));
+    const grid = $('div', { class: sec.items.every((c) => c.wide) ? 'grid wides' : 'grid' });
+    for (const c of sec.items) {
+      const i = all.push(c) - 1;
+      let media;
+      if (c.vid) {
+        media = $('video', { src: c.vid, poster: c.thumb, muted: true, loop: true, playsinline: true, preload: 'metadata' });
+        media.muted = true;
+        io.observe(media);
+      } else if (c.thumb) media = $('img', { src: c.thumb, alt: '', loading: 'lazy', decoding: 'async', style: c.pixelated ? 'image-rendering: pixelated' : null });
+      const badge = c.vid ? 'loop' : c.interactive ? 'live' : null;
+      grid.append($('article', { class: 'card' + (c.wide ? ' wide' : '') + (c.full ? ' full' : ''), 'data-ground': c.ground || 'light' },
+        $('button', { class: 'media', type: 'button', 'aria-label': 'View ' + c.title, onclick: () => open(i) }, media, badge ? $('span', { class: 'badge' }, badge) : null),
+        $('div', { class: 'meta' },
+          $('div', { class: 'meta-top' }, $('h3', {}, c.title), c.page ? $('a', { class: 'live', href: c.page, target: '_blank', rel: 'noopener' }, 'Open page') : null),
+          $('p', {}, c.line),
+          c.files?.length ? fileList(c.files) : null)));
+    }
+    main.append($('section', { class: 'family', id: sec.key },
+      $('div', { class: 'fam-head' }, $('h2', {}, sec.title), $('span', { class: 'count' }, sec.items.length + ' concepts'), $('p', {}, sec.blurb)),
+      grid));
+  }
+
+  // viewer
+  const dlg = document.getElementById('viewer');
+  const stage = document.getElementById('stage');
+  let cur = 0;
+  let live = false;
+  function render() {
+    const c = all[cur];
+    document.getElementById('vt').textContent = c.title;
+    document.getElementById('vs').textContent = c.line;
+    stage.dataset.ground = c.ground || 'light';
+    stage.replaceChildren();
+    const lb = document.getElementById('vlive');
+    lb.hidden = !c.page;
+    lb.textContent = live ? 'Still' : 'Live';
+    if (live && c.page) stage.append($('iframe', { src: c.page, title: c.title, allow: 'fullscreen' }));
+    else if (c.vid) { const v = $('video', { src: c.vid, poster: c.thumb, muted: true, loop: true, playsinline: true, autoplay: !reduce, controls: reduce }); v.muted = true; stage.append(v); }
+    else if (c.thumb) stage.append($('img', { src: c.thumb, alt: c.title, style: c.pixelated ? 'image-rendering: pixelated' : null }));
+    document.getElementById('vfiles').replaceChildren(...(c.files || []).map((f) => $('span', {}, f)));
+  }
+  function open(i) { cur = i; live = false; render(); dlg.showModal(); }
+  const step = (d) => { cur = (cur + d + all.length) % all.length; live = false; render(); };
+  document.getElementById('vprev').onclick = () => step(-1);
+  document.getElementById('vnext').onclick = () => step(1);
+  document.getElementById('vclose').onclick = () => dlg.close();
+  document.getElementById('vlive').onclick = () => { live = !live; render(); };
+  dlg.addEventListener('close', () => stage.replaceChildren());
+  dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.classList.contains('viewer')) dlg.close(); });
+  addEventListener('keydown', (e) => {
+    if (!dlg.open) return;
+    if (e.key === 'ArrowRight') step(1);
+    if (e.key === 'ArrowLeft') step(-1);
+  });
+  // a link to one concept opens it: #<family>-<id>, or #<id> alone where that is unique
+  const want = decodeURIComponent(location.hash.slice(1));
+  const linked = Math.max(all.findIndex((c) => c.key === want), all.findIndex((c) => c.id === want && all.filter((d) => d.id === want).length === 1));
+  if (want && linked >= 0) open(linked);
+</script>

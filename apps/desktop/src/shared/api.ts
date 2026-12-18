@@ -1,0 +1,400 @@
+import type { FileUIPart, UIMessageChunk } from "ai";
+import type { SettingsChange } from "./chatSettings";
+import type { DictationUpdate } from "./dictation";
+import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, GitPermissions, GitScope, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, Skill, SkillId, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
+import type { WorkState } from "./kanban";
+import type { BillingTeam, MemorySettings, TeamLimit } from "./teams";
+import type { WorktreeMode } from "./worktreeMode";
+import type { OutgoingMessage, TeammateMessages } from "./types";
+
+/** The ID of the message the page is already showing, and whether the chat's branch was merged. */
+type SendOptions = { id?: string | undefined; pastMerge?: boolean };
+
+/**
+ * What the page can ask of the main process, as `window.api` (renderer/api.ts). Main implements each in a handler of the same
+ * name (main/ipc.ts). A call that answers with the state gets only the threads the page doesn't have yet (`StateDelta`).
+ */
+export interface Api {
+  startDictation: (id: string) => Promise<void>;
+  stopDictation: (id: string, cancel: boolean) => Promise<void>;
+  getState: () => Promise<AppState>;
+  suggestProjects: () => Promise<Suggestion[]>;
+  /** A folder the user picks (the system's picker); null, none (canceled). */
+  pickFolder: () => Promise<string | null>;
+  /** Adds the repo at `path`, or asks for a folder with none; `error` says why the folder can't be a project. */
+  addProject: (path?: string) => Promise<{ state: AppState; projectId: string | null; error?: string }>;
+  /** Takes the project out of the app; adding it again brings its chats back. */
+  removeProject: (projectId: string) => Promise<AppState>;
+  /** A new project: with a private repository on the user's GitHub, or local. `error`: made, but its first push failed. */
+  createProject: (name: string, how: NewProjectKind) => Promise<{ state: AppState; projectId: string; error?: string }>;
+  renameProject: (projectId: string, name: string) => Promise<AppState>;
+  /** The branches its pull requests can go into (its settings' Merge into), its repository's default first, and which that is. */
+  intoBranches: (projectId: string) => Promise<{ branches: string[]; repoDefault: string | null }>;
+  /** Where its pull requests go, merged: `branch`, or null for its repository's default. */
+  setMergeInto: (projectId: string, branch: string | null) => Promise<AppState>;
+  /** Update the scoped team's GitHub instructions or, without a scope, the local project's instructions. */
+  setGitPermissions: (projectId: string, change: Partial<GitPermissions>, scope?: GitScope) => Promise<AppState>;
+  /**
+   * A team's project not on this computer, set up here (main/teamProjects.ts): its repository cloned, or a folder of it chosen
+   * (at `path`, or asked for). `projectId`: the project here (null, none chosen, or `error`: the folder isn't its checkout).
+   */
+  setUpProject: (projectId: string, how: "clone" | "folder", path?: string) => Promise<{ state: AppState; projectId: string | null; error?: string }>;
+  /** The project's folder: the repository `path` is in, a folder asked for with none, or (null) none. */
+  setProjectFolder: (projectId: string, path?: string | null) => Promise<{ state: AppState; error?: string }>;
+  /** Deletes the worktree's folder and branch, then its chats once the folder's gone (`deleted`). */
+  deleteWorktree: (projectId: string, worktreePath: string) => Promise<{ state: AppState; deleted: boolean }>;
+  /** What deleting the worktree would delete, to ask about first. */
+  worktreeDeletion: (projectId: string, worktreePath: string) => Promise<{ label: string; detail: string }>;
+  createThread: (input: CreateThreadInput) => Promise<{ state: AppState; threadId: string }>;
+  /** Who a chat made now is made by, and on which computer (main/origin.ts): the page shows one being made as it'll be saved. */
+  chatOrigin: () => Promise<Pick<Thread, "creator" | "deviceId">>;
+  /** Starts a previously unstarted task saved by an older version. */
+  startThread: (threadId: string) => Promise<AppState>;
+  setThreadVisibility: (threadId: string, visibility: Visibility) => Promise<AppState>;
+  setPriority: (threadId: string, priority: Priority | null) => Promise<AppState>;
+  /** Sets the task's status. Moving an unstarted task to In progress also starts it. */
+  setStatus: (threadId: string, status: WorkState) => Promise<AppState>;
+  /** A chat shown: its task's agents finishing before now aren't new to you (its row's blue dot gone). */
+  setSeen: (threadId: string) => Promise<AppState>;
+  /** Mark as unread: a task's chats (`threadIds`, all of them) as if never shown, its agents' last finish new to you again. */
+  setUnseen: (threadIds: string[]) => Promise<AppState>;
+  /** Where tasks are on their boards, as they were dragged (by a chat's id, or a shared task's): theirs here, and the team's in the cloud. */
+  setTaskRanks: (ranks: { id: string; rank: string }[]) => Promise<AppState>;
+  /** Made now and again on its schedule: its task, made now, too. */
+  addRecurring: (recurring: Omit<Recurring, "id" | "nextAt">) => Promise<{ state: AppState; threadId: string | null }>;
+  deleteRecurring: (id: string) => Promise<AppState>;
+  /** When a recurring task's asked again, changed from Repeats: next as its new schedule has it, from now. */
+  setRecurringSchedule: (id: string, schedule: Schedule) => Promise<AppState>;
+  /**
+   * Any task made to repeat (its row's Repeats): its words asked again on `schedule`, from its next time on (not now: it's
+   * run), in Recurring; one that repeats already, its schedule changed.
+   */
+  repeatTask: (threadId: string, schedule: Schedule) => Promise<AppState>;
+  /** A new agent for the task at `task` (its worktree): a plain chat there; `id`, the page's for it, which shows it at once. */
+  createAgent: (task: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
+  /** A side chat beside the chat `beside` (docs/design.md, A side chat): a plain chat in its worktree; `id`, the page's, which shows it at once. */
+  createSideChat: (beside: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
+  switchTeam: (teamId: string) => Promise<void>;
+  /** Makes a team, its maker its owner, and shows it: its id. */
+  createTeam: (name: string) => Promise<string>;
+  /** The team's invite link, made if there's none. */
+  inviteLink: (teamId: string) => Promise<string>;
+  /** A new invite link: the old one stops working. */
+  resetInvite: (teamId: string) => Promise<string>;
+  teamMembers: (teamId: string) => Promise<TeamMember[]>;
+  billingTeams: () => Promise<BillingTeam[]>;
+  openTeamBilling: (teamId: string, action: "checkout" | "portal" | "handoff") => Promise<void>;
+  reviewTeamRequest: (teamId: string, action: "approve" | "decline", userId: string, seats: number) => Promise<void>;
+  removeMember: (teamId: string, userId: string) => Promise<void>;
+  leaveTeam: (teamId: string) => Promise<void>;
+  /** Its owners': the team gone for everyone, with its members, link, projects and shared tasks; not the account's only one. */
+  deleteTeam: (teamId: string) => Promise<void>;
+  renameTeam: (teamId: string, name: string) => Promise<void>;
+  /** A shared task's chats as they are now. */
+  remoteTask: (taskId: string) => Promise<RemoteChat[]>;
+  sendTeammateMessage: (chatId: string, text: string, requestId: string) => Promise<string>;
+  revokeTeammateMessage: (id: string) => Promise<void>;
+  declinedMessages: (chatId: string, conversation: string) => Promise<OutgoingMessage[]>;
+  respondTeammateMessage: (id: string, accept: boolean) => Promise<void>;
+  getTeammateMessages: () => Promise<TeammateMessages>;
+  setTeammateMessages: (value: TeammateMessages) => Promise<TeammateMessages>;
+  /** Follows the shared task shown (null: none), its changes sent as "cloud:task-changed". */
+  watchRemoteTask: (taskId: string | null, chatIds: string[]) => Promise<void>;
+  /** Null scope selects the app defaults. A project's settings include only its overrides. */
+  getMemorySettings: (scope: MemoryScope | null) => Promise<MemorySettings>;
+  setMemorySettings: (scope: MemoryScope | null, settings: MemorySettings) => Promise<MemorySettings>;
+  viewMemories: (scope: MemoryScope) => Promise<void>;
+  /** The project's PR reviewers, the team's: none outside a GitHub repository, or signed out. */
+  bots: (projectId: string) => Promise<PrBot[]>;
+  deleteBot: (botId: string) => Promise<void>;
+  /** With files (as data URLs), the text can be empty. After a merge, start a new branch only if the send is allowed. */
+  sendMessage: (threadId: string, text: string, files?: FileUIPart[], options?: SendOptions) => Promise<AppState>;
+  renameThread: (threadId: string, title: string) => Promise<AppState>;
+  archiveThread: (threadId: string, archived: boolean) => Promise<AppState>;
+  /** A PR reviewer from words alone (the board's task box): one that runs here, whatever `runs` asks (the cloud's off for now). */
+  addRepoReviewer: (reviewer: { projectId: string; name: string; instructions: string; runs: "local" | "pr"; model?: string; effort?: Effort; fast?: boolean }) => Promise<AppState>;
+  /** What it checks, its page's Instructions (a document, markdown), changed as it's written. */
+  setRepoReviewerInstructions: (id: string, instructions: string) => Promise<AppState>;
+  /** Its reviews stay its tasks' (their Background tabs). */
+  deleteRepoReviewer: (id: string) => Promise<AppState>;
+  /** Its name, as its row's Rename on the board leaves it (trimmed; empty, as it was). */
+  renameRepoReviewer: (id: string, name: string) => Promise<AppState>;
+  /** Its priority, as a task's is set (null, none). */
+  setRepoReviewerPriority: (id: string, priority: Priority | null) => Promise<AppState>;
+  /** The model its reviews reply with, and that model's effort and fast mode (none given, the model's own): its page's picker. */
+  setRepoReviewerSettings: (id: string, settings: { model: string; effort?: Effort | undefined; fast?: boolean | undefined }) => Promise<AppState>;
+  /** A PR reviewer's review's chat, by its run, only to read (its run's page). */
+  reviewChat: (runId: string) => Promise<Message[]>;
+  /** Whether a PR review is canceled once its branch has a newer commit than the one it reviews (Settings › Toggles): on at first. */
+  getCancelStaleReviews: () => Promise<boolean>;
+  setCancelStaleReviews: (on: boolean) => Promise<boolean>;
+
+  /** Whether the computer's kept awake while an agent's at work (Settings › Toggles, main/caffeinate.ts): on at first. */
+  getCaffeinate: () => Promise<boolean>;
+  setCaffeinate: (on: boolean) => Promise<boolean>;
+  /**
+   * A chat's own settings changed (its model, effort, fast mode, Full access): for it alone, and they're its kind's latest,
+   * which a new chat of its kind starts with (shared/chatSettings.ts).
+   */
+  setChatSettings: (threadId: string, change: SettingsChange) => Promise<AppState>;
+  deleteThread: (threadId: string) => Promise<AppState>;
+  /** A task's Main agent (`managerId`, its own chat) replaced: by the agent picked (its conversation moved in, its chat deleted), or, null, a new one. */
+  replaceManager: (managerId: string, agentId: string | null) => Promise<AppState>;
+  /** Git state of each of a project's worktrees, by path. */
+  getStatus: (projectId: string) => Promise<Record<string, WorktreeStatus>>;
+  /** A worktree's changes as a unified diff: uncommitted ones, unless `scope` says otherwise. */
+  getDiff: (worktreePath: string, scope?: ChangesScope) => Promise<string>;
+  /** Commits on a worktree's branch since it left its base, newest first. */
+  branchCommits: (worktreePath: string) => Promise<CommitSummary[]>;
+  /** Other coding agents' chats in a project's worktrees, newest first. */
+  getAgentThreads: (projectId: string) => Promise<AgentThread[]>;
+  readAgentThread: (agent: AgentKind, id: string) => Promise<Message[]>;
+  /** Takes a worktree out of the sidebar, its folder moved into .archived, or puts it back. */
+  archiveWorktree: (projectId: string, worktreePath: string, archived: boolean) => Promise<AppState>;
+  /** Opens or closes an agent chat's tab (`AppState.agentTabs`). */
+  setAgentTab: (agent: AgentKind, id: string, open: boolean) => Promise<AppState>;
+  /** A new order for all projects (parent null), or a project's worktrees. */
+  reorder: (kind: SortableKind, parent: string | null, ids: string[]) => Promise<AppState>;
+  getAiSettings: () => Promise<AiSettings>;
+  /** Connects a provider with an API key, kept encrypted in the main process. */
+  saveApiKey: (provider: string, key: string) => Promise<AiSettings>;
+  providerChoices: () => Promise<ProviderChoice[]>;
+  connectProvider: (id: string, method: ConnectMethod, values: Record<string, string>) => Promise<AiSettings>;
+  /**
+   * Connects a coding agent: at once if it's signed in on this computer already, else once its own sign-in's done, run by the
+   * app (in the browser, or in a terminal Settings shows: "provider:sign-in" says which). Rejects with an AbortError, cancelled.
+   */
+  signInProvider: (id: string) => Promise<AiSettings>;
+  cancelProviderSignIn: () => Promise<void>;
+  /** Keys typed in the sign-in's terminal, and its size. */
+  providerSignInInput: (data: string) => Promise<void>;
+  providerSignInResize: (cols: number, rows: number) => Promise<void>;
+  disconnectProvider: (id: string) => Promise<AiSettings>;
+  setModel: (modelId: string) => Promise<AiSettings>;
+  /** Starts a reply to the thread as saved, streamed as "ai:chunk". */
+  reply: (threadId: string) => Promise<void>;
+  stopReply: (threadId: string) => Promise<void>;
+  /** A chat's background agent's steps or background command's output so far, for its tab (docs/design.md, A run); null once it's gone (the app restarted since). */
+  taskLog: (threadId: string, id: string) => Promise<WorkLog | null>;
+  /** Stops a chat's background agent or background command, as stop_background does: the user's Stop, which its agent isn't told of. */
+  stopTask: (threadId: string, id: string) => Promise<void>;
+  /** The user's /compact: the chat's summary saved as a message, which later replies go on from. */
+  compactChat: (threadId: string) => Promise<Message>;
+  /** Whether the chat's worktree's files are other than when the user's message was sent: if so, an edit asks whether to put them back. */
+  editChanged: (threadId: string, messageId: string) => Promise<boolean>;
+  /**
+   * The chat rewound to before the user's message, and it sent again as `edited`: its words, and its files where given (data URLs
+   * only), else those it was sent with; the worktree's files put back as they were then if `files`; its reply's asked for.
+   */
+  editMessage: (threadId: string, messageId: string, edited: { text: string; files?: FileUIPart[] }, files: boolean) => Promise<AppState>;
+  /** The chat the edit made from the message replaced, back as it was, and its files too if the edit put them back. */
+  undoEdit: (threadId: string, messageId: string) => Promise<AppState>;
+  /** Turning it on allows the tool calls waiting. */
+  setAutoApprove: (on: boolean) => Promise<AiSettings>;
+  setEffort: (model: string, effort: Effort) => Promise<AiSettings>;
+  /** Turns a model's fast mode on or off (`ModelOption.fast`). */
+  setFast: (model: string, on: boolean) => Promise<AiSettings>;
+  setChatMode: (mode: ChatMode) => Promise<AiSettings>;
+  /**
+   * Spec mode: an item, more text on one, or an action ("[text 3] …", "[revoke 3]", "[done 3]"); the agent gets it as soon as it
+   * can. A chat's message while its reply goes: one of its steers (`Thread.steers`), till the reply takes it in.
+   */
+  sendSpec: (threadId: string, text: string, files: FileUIPart[], options?: SendOptions) => Promise<AppState>;
+  /** A steer taken back, unless the reply's taken it in meanwhile: it (`steer`, to put back in the input box), or null. */
+  unsteer: (threadId: string, id: string) => Promise<{ state: AppState; steer: Steer | null }>;
+  /** The chat's steers put in the order of `ids`. */
+  moveSteers: (threadId: string, ids: string[]) => Promise<AppState>;
+  /** Answers a tool call waiting (`AppState.requests`); null skips it. */
+  answerRequest: (id: string, answer: RequestAnswer) => Promise<void>;
+  /** The names (never the values) of the environment variables given to a project's agents. */
+  envVarNames: (projectId: string) => Promise<string[]>;
+  removeEnvVar: (projectId: string, name: string) => Promise<string[]>;
+  listPullRequests: (projectId: string) => Promise<PullRequestSummary[]>;
+  /** A pull request by its URL, or by its number in the project's repository. */
+  getPullRequest: (ref: string, projectId: string | null) => Promise<PullRequestDetails>;
+  /** A pull request's line comments not submitted yet, by its URL. */
+  pendingComments: (url: string) => Promise<PendingComment[]>;
+  addPendingComment: (url: string, comment: Omit<PendingComment, "id">) => Promise<PendingComment[]>;
+  removePendingComment: (url: string, id: string) => Promise<PendingComment[]>;
+  /** Posts the pending comments as one review; resolves to what's left pending (none). */
+  submitReview: (url: string) => Promise<PendingComment[]>;
+  ciConfigs: (worktreePath: string) => Promise<CiConfig[]>;
+  /** The app's own part of every system prompt (Settings › Skills). */
+  ownSystemPrompt: () => Promise<string>;
+  setup: () => Promise<SetupState>;
+  /** `confirm`: the email isn't confirmed yet, and a code's been sent (verifyCode, "signup"). */
+  signIn: (email: string, password: string) => Promise<{ confirm: boolean; state: SetupState }>;
+  signUp: (email: string, password: string) => Promise<void>;
+  verifyCode: (email: string, code: string, kind: CodeKind) => Promise<SetupState>;
+  resendCode: (email: string, kind: CodeKind) => Promise<void>;
+  forgotPassword: (email: string) => Promise<void>;
+  newPassword: (password: string) => Promise<SetupState>;
+  /** In the browser: resolves once signed in; null once cancelled (cancelGoogle). */
+  signInWithGoogle: () => Promise<SetupState | null>;
+  cancelGoogle: () => Promise<void>;
+  /** The GitHub login linked to the Void account, which PR reviewers go by. */
+  gitHubLinked: () => Promise<string | null>;
+  /**
+   * In the browser, GitHub's account picker first (the GitHub CLI's suggested): its login once it's back, the one linked before
+   * unlinked; null once cancelled (cancelGitHub).
+   */
+  connectGitHub: () => Promise<string | null>;
+  cancelGitHub: () => Promise<void>;
+  /** While a sign-in waits in the browser (GitHub's, Google's), its page opened again. */
+  reopenSignIn: () => Promise<void>;
+  /** The Void account's GitHub unlinked, and the GitHub CLI signed out if Void signed it in (one signed in before Void stays). */
+  disconnectGitHub: () => Promise<void>;
+  signOut: () => Promise<SetupState>;
+  finishConnections: () => Promise<SetupState>;
+  finishSetup: () => Promise<SetupState>;
+  skills: () => Promise<Skill[]>;
+  saveSkill: (id: SkillId, content: string) => Promise<Skill[]>;
+  resetSkill: (id: SkillId) => Promise<Skill[]>;
+  /** Which of the paths a reply mentions are files, by each path as written. */
+  findFiles: (worktreePath: string, paths: string[]) => Promise<Record<string, FoundFile>>;
+  fileContents: (file: string) => Promise<FileContents>;
+  editors: () => Promise<Editor[]>;
+  /** Opens a file in an editor, or ("system") in the app the system opens it with. */
+  openInEditor: (editor: string, file: string) => Promise<void>;
+  /** A worktree's files, relative to it, but those git ignores. */
+  listFiles: (worktreePath: string) => Promise<string[]>;
+  saveFile: (file: string, text: string) => Promise<void>;
+  /** Opens a web page in the system's browser. */
+  openExternal: (url: string) => Promise<void>;
+  /** A newer release found (updates.ts); null with none, or run from source. */
+  appUpdate: () => Promise<AppUpdate | null>;
+  /** Puts the downloaded update in: the app quits and opens again. */
+  installUpdate: () => Promise<void>;
+  /** Looks for a newer release now; rejects if it couldn't look. */
+  checkForUpdate: () => Promise<AppUpdate | null>;
+  appVersion: () => Promise<string>;
+  /** The window has drawn what it first shows (main.tsx): show it. */
+  windowDrawn: () => Promise<void>;
+  /** The app is listening for billing links, once loading and sign-in have finished. */
+  settingsReady: (ready: boolean) => Promise<void>;
+  /** Starts the worktree's shell if need be: what it shows so far, up to output chunk `seq`. */
+  terminalOpen: (cwd: string) => Promise<{ screen: string; seq: number }>;
+  terminalInput: (cwd: string, data: string) => Promise<void>;
+  terminalResize: (cwd: string, cols: number, rows: number) => Promise<void>;
+  /**
+   * Types a command into the worktree's terminal and presses Return; rejects while one's running there. From a chat's reply
+   * (`chat`), what it printed goes to that chat once it ends, if its shell marks commands (main/shellMarks.ts).
+   */
+  terminalRun: (cwd: string, command: string, chat?: string) => Promise<void>;
+  /** A new, empty browser tab beside the chat whose tab's key is `owner`: its id. */
+  browserOpen: (owner: string | null) => Promise<string>;
+  browserClose: (id: string) => Promise<void>;
+  /** Where a browser tab shows its page, in window coordinates; null hides it. One shows at a time. */
+  browserBounds: (id: string, rect: { x: number; y: number; width: number; height: number } | null) => Promise<void>;
+  browserState: (id: string) => Promise<BrowserState>;
+  browserNavigate: (id: string, url: string) => Promise<void>;
+  browserBack: (id: string) => Promise<void>;
+  browserForward: (id: string) => Promise<void>;
+  browserReload: (id: string) => Promise<void>;
+  /**
+   * A preview's page (main/previews.ts), its server started again first if it stopped, in front in the column of `chat`, the
+   * chat its link's in, where the user is (none, or gone: the chat whose agent made it): that chat, and the page's address.
+   */
+  previewOpen: (id: string, chat: string | null) => Promise<{ chat: string; url: string }>;
+  getTheme: () => Promise<Theme>;
+  setTheme: (theme: Theme) => Promise<Theme>;
+  getSearchEngine: () => Promise<SearchEngine>;
+  setSearchEngine: (engine: SearchEngine) => Promise<SearchEngine>;
+  /** Sharing's off: the app sends no usage data at all. */
+  getPrivacyMode: () => Promise<boolean>;
+  setPrivacyMode: (on: boolean) => Promise<boolean>;
+  trackPane: (pane: Pane) => Promise<void>;
+  getWorktreesFolder: () => Promise<WorktreesFolder>;
+  /** Asks for a folder with no path; null goes back to the default. */
+  setWorktreesFolder: (path?: string | null) => Promise<WorktreesFolder>;
+  getWorktreeMode: () => Promise<WorktreeMode>;
+  setWorktreeMode: (mode: WorktreeMode) => Promise<WorktreeMode>;
+  getProjectsFolder: () => Promise<FolderSetting>;
+  /** Asks for a folder with no path; null goes back to the default. */
+  setProjectsFolder: (path?: string | null) => Promise<FolderSetting>;
+  gitHubAccount: () => Promise<GitHubAccount>;
+  /** Through the browser, its code sent as "github:code": the account once it's approved. */
+  signInToGitHub: () => Promise<GitHubAccount>;
+  /** signInToGitHub rejects with an AbortError. */
+  cancelGitHubSignIn: () => Promise<void>;
+  /** The curated plugins matching `search`, then the MCP registry's, a page at a time (`cursor`). */
+  pluginRegistry: (search: string, cursor: string | null) => Promise<RegistryPage>;
+  /** An icon (an https address) as a data: URL; null if it can't be read. */
+  pluginIcon: (url: string) => Promise<string | null>;
+  /** The plugins added, each with how it is (connecting to list their tools). */
+  plugins: () => Promise<PluginInfo[]>;
+  /** Adds a registry entry with what it asked for (`values`, by input id), connected or not. */
+  addPlugin: (name: string, values: Record<string, string>) => Promise<PluginInfo>;
+  /** Signs in to the plugin's server in the browser; resolves once it's connected. */
+  signInPlugin: (id: string) => Promise<PluginInfo>;
+  /** signInPlugin rejects with an AbortError. */
+  cancelPluginSignIn: (id: string) => Promise<void>;
+  setPluginKeys: (id: string, values: Record<string, string>) => Promise<PluginInfo>;
+  reconnectPlugin: (id: string) => Promise<PluginInfo>;
+  /** Its sign-in and keys are forgotten. */
+  removePlugin: (id: string) => Promise<void>;
+  setToolPermission: (id: string, tool: string, permission: ToolPermission) => Promise<PluginInfo>;
+  /** MCP servers set up in other apps on this computer (Claude Code, Codex, Cursor, …). */
+  importableServers: () => Promise<ImportableServer[]>;
+  /** Brings those servers over (by key): resolves once each is connected (or not), unless `wait` is false. */
+  importServers: (keys: string[], wait?: boolean) => Promise<PluginInfo[]>;
+}
+
+/** What the main process tells the page unasked, by channel: each event's arguments. */
+export interface Events {
+  "dictation:update": [id: string, update: DictationUpdate];
+  /** The state changed (a reply started or ended, say): fetch it again. */
+  "state:changed": [];
+  /** null once the reply's ended and been saved. */
+  "ai:chunk": [threadId: string, chunk: UIMessageChunk | null];
+  /** A chat's agent changed files in a worktree. */
+  "worktree:changed": [worktreePath: string];
+  /** A notification about a chat was clicked. */
+  "chat:open": [threadId: string];
+  "chat:review": [requestId: string];
+  /** A chat was saved with a message to reply to: reply in it. */
+  "chat:reply": [threadId: string];
+  /** A chat was saved with a message of the app's that starts no reply (a command's output): show it. */
+  "chat:saved": [threadId: string];
+  "update:changed": [update: AppUpdate | null];
+  /** Output from a worktree's shell, numbered per shell. */
+  "terminal:data": [cwd: string, data: string, seq: number];
+  "terminal:exit": [cwd: string];
+  "browser:state": [id: string, state: BrowserState];
+  /** A chat's agent opened a page in a new browser tab. */
+  "browser:opened": [threadId: string, id: string];
+  /** A chat's agent closed a browser tab. */
+  "browser:closed": [id: string];
+  /** A chat's agent is using the terminal. */
+  "panel:show": [panel: "terminal", threadId: string];
+  /** Settings… from the menu (⌘,). */
+  "settings:open": [];
+  "settings:billing": [];
+  /** A keyboard shortcut; `inBrowser` if the browser pane's page had focus. */
+  "app:command": [command: AppCommand, inBrowser: boolean];
+  /** The one-time code to enter on GitHub's page, while signing in. */
+  "github:code": [code: string, url: string];
+  /** How a coding agent's sign-in goes on (signInProvider): in the browser, or in a terminal shown in Settings. */
+  "provider:sign-in": [id: string, way: SignInWay];
+  /** What the sign-in's terminal shows. */
+  "provider:sign-in-data": [data: string];
+  "plugins:changed": [];
+  "cloud:task-changed": [taskId: string];
+  "cloud:team-limit": [limit: TeamLimit];
+  /** A PR reviewer's run started or ended, or a bot changed. */
+  "cloud:bots-changed": [];
+  /** The window's drag area was pressed (a bar's empty room: the press drags the window and never reaches the page). */
+  "window:drag-pressed": [];
+}
+
+/** What the preload script gives the page (`window.bridge`): calls by name (from which page), and events. */
+export interface Bridge {
+  platform: string;
+  dictation: boolean;
+  /** The home folder, shown as ~ in a path. */
+  home: string;
+  /** Where a file given to the page (dropped, say) is on disk; "" for one that isn't (made in the page, dragged from a page). */
+  pathOf: (file: File) => string;
+  invoke: (method: string, args: unknown[], page: string) => Promise<unknown>;
+  on: <E extends keyof Events>(event: E, listener: (...args: Events[E]) => void) => () => void;
+}

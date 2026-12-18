@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Void · Live halftone, glass</title>
+<link rel="stylesheet" href="hero.css">
+</head>
+<body>
+<script type="module">
+  // Live halftone, glass: the cube is glass and the V runs through its middle. The faces are a fine tint of the
+  // smallest dots, heavier toward their rims, the far ones seen through the near ones; the V and the stars inside are
+  // the heaviest dots. Over the dots, the near edges are thin solid lines and the far edges dashed ones that the V
+  // passes in front of. It rests a little turned from the icon's pose, so the box reads as a box, tumbles once and
+  // settles; the dots stay put and only their sizes change.
+  import { shell, animate, hexRgb, cssVar } from './shell.js';
+  import { layout } from './halftone.js';
+  import { target, fullscreen, tumble, axisAngle, mul3 } from './gl-cube.js';
+  import { createGlass, createEdges } from './glass.js';
+
+  const sh = shell({ theme: 'light' });
+  const dark = sh.theme === 'dark';
+  const canvas = sh.canvas();
+  const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true });
+  const glass = createGlass(gl, { stars: 1300 });
+  const edges = createEdges(gl);
+  const K = 4; // samples per cell side: the mip level 2 texel is the cell's average
+  const REST = axisAngle([0, 1, 0], (-14 * Math.PI) / 180);
+  let rt = null;
+
+  const pass = fullscreen(gl, `#version 300 es
+    precision highp float;
+    uniform sampler2D uTex;
+    uniform float uPitch, uRows, uFade0, uFade1, uFadeK, uDark, uGlassK, uVMax;
+    uniform vec2 uRes;
+    uniform vec3 uBg, uInkGlass, uInk0, uInk1, uField;
+    out vec4 o;
+    uint pcg(uint v){ uint s=v*747796405u+2891336453u; uint w=((s>>((s>>28u)+4u))^s)*277803737u; return (w>>22u)^w; }
+    float h(ivec2 p, uint k){ return float(pcg(uint(p.x)*1597334677u ^ pcg(uint(p.y)^k)))/4294967295.0; }
+    void main(){
+      vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
+      vec2 cell = floor(p / uPitch);
+      vec2 local = p - (cell + 0.5) * uPitch;
+      vec4 c = texelFetch(uTex, ivec2(cell.x, uRows - 1.0 - cell.y), 2);
+      float cov = c.a;
+      ivec2 ci = ivec2(cell) + 4096;
+      // the glass: the smallest dots, a little heavier on the near faces
+      float ag = (c.r + 0.6 * c.b) * uGlassK;
+      // the light inside: the V and the stars, up to the heaviest dots
+      float vi = clamp(c.g, 0.0, 1.0);
+      float av = uVMax * pow(vi, 0.85);
+      float area = max(ag, av);
+      float fade = smoothstep(uFade0, uFade1, (cell.x + 0.5) * uPitch) * uFadeK;
+      float field = 0.0;
+      if (uDark < 0.5) field = (1.0 - cov) * 0.006;
+      else if (cov < 0.5 && h(ci, 11u) < 0.022) field = 0.03 + 0.25 * pow(h(ci, 12u), 3.0);
+      bool isField = field > area;
+      area = max(area, field) * fade;
+      float side = uPitch * sqrt(area);
+      vec2 dd = abs(local) - 0.5 * side;
+      float inside = clamp(0.5 - max(dd.x, dd.y), 0.0, 1.0) * step(0.0005, area);
+      vec3 inkV = mix(uInk0, uInk1, smoothstep(0.1, 0.85, vi));
+      vec3 ink = isField ? uField : mix(uInkGlass, inkV, smoothstep(0.0, 0.04, av - ag));
+      o = vec4(mix(uBg, ink, inside), 1.0);
+    }`);
+
+  function draw(t) {
+    const { w, h, dpr } = sh.size();
+    const W = canvas.width, H = canvas.height;
+    const L = layout(w, h, { copy: sh.showCopy });
+    const pitch = Math.round(Math.max(4.5, w / 205) * dpr);
+    const cols = Math.ceil(W / pitch) + 1;
+    const rows = Math.ceil(H / pitch) + 1;
+    if (!rt || rt.w !== cols * K || rt.h !== rows * K) {
+      rt?.dispose();
+      rt = target(gl, cols * K, rows * K);
+    }
+    // at rest, turned 14° from the icon's pose, so the near and far corners part and the box reads as a box
+    const R = mul3(tumble(t, { T: 14, hold: 3.5, axis: [0.3, 1, 0.16] }), REST);
+    // the glass and what is inside it, in cell space
+    const s = (K * dpr) / pitch;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fb);
+    gl.viewport(0, 0, rt.w, rt.h);
+    glass.draw({
+      R,
+      width: rt.w,
+      height: rt.h,
+      camera: { kind: 'ortho', cx: L.cx * s, cy: L.cy * s, edge: L.edge * s },
+      dark,
+      glass: { front: 0.06, back: 0.045, rim: 1.6, rimW: 0.1, shade: 0.6 },
+      lineGain: 6,
+      lineWidth: 0.56,
+      nearGain: 0.9,
+      starGain: dark ? 3 : 4,
+      starSize: 0.004,
+    });
+    gl.bindTexture(gl.TEXTURE_2D, rt.tex);
+    gl.generateMipmap(gl.TEXTURE_2D);
+
+    // the dots
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, W, H);
+    gl.useProgram(pass.prog);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, rt.tex);
+    gl.uniform1i(pass.u('uTex'), 0);
+    gl.uniform1f(pass.u('uPitch'), pitch);
+    gl.uniform1f(pass.u('uRows'), rows);
+    gl.uniform2f(pass.u('uRes'), W, H);
+    gl.uniform1f(pass.u('uFade0'), (L.narrow ? L.copyRight - w * 0.3 : L.copyRight - w * 0.015) * dpr);
+    gl.uniform1f(pass.u('uFade1'), (L.copyRight + w * 0.1) * dpr);
+    gl.uniform1f(pass.u('uFadeK'), L.narrow ? 0.55 : 1);
+    gl.uniform1f(pass.u('uDark'), dark ? 1 : 0);
+    gl.uniform1f(pass.u('uGlassK'), dark ? 0.6 : 0.95);
+    gl.uniform1f(pass.u('uVMax'), 0.6);
+    const c = (hex) => hexRgb(hex).map((v) => v / 255);
+    gl.uniform3fv(pass.u('uBg'), c(cssVar('--bg')));
+    gl.uniform3fv(pass.u('uInkGlass'), c(dark ? '#8f8a83' : '#b9b3ab'));
+    gl.uniform3fv(pass.u('uInk0'), c(dark ? '#8f8a83' : '#a39d95'));
+    gl.uniform3fv(pass.u('uInk1'), c(dark ? '#f4f2ee' : '#3d3934'));
+    gl.uniform3fv(pass.u('uField'), dark ? [0.92, 0.91, 0.89] : c('#b3ada6'));
+    pass.draw();
+
+    // the edges, crisp over the dots: near ones solid, far ones dashed and hidden behind the V
+    edges.draw(
+      { R, width: W, height: H, camera: { kind: 'ortho', cx: L.cx * dpr, cy: L.cy * dpr, edge: L.edge * dpr } },
+      {
+        hair: 1.5 * dpr,
+        hairFar: 1.25 * dpr,
+        dash: 8 * dpr,
+        near: dark ? 0.85 : 0.9,
+        far: dark ? 0.7 : 0.95,
+        inner: 1,
+        outline: 0.8,
+        color: c(dark ? '#efede9' : '#3d3934'),
+        colorFar: c(dark ? '#c9c3bb' : '#57524c'),
+        tex: rt.tex,
+        texScale: [1 / (cols * pitch), 1 / (rows * pitch)],
+        texOff: [0, rows * pitch - H],
+        hide: 0.92,
+        fade: [(L.copyRight - w * 0.015) * dpr, (L.copyRight + w * 0.1) * dpr],
+      },
+    );
+  }
+  animate(draw, { rest: 0 });
+</script>
+</body>
+</html>

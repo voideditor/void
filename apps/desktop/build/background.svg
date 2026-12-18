@@ -1,0 +1,6 @@
+<!-- The installer window's background (electron-builder.yml's dmg): electron-builder's own, its arrow between where the app and
+Applications are, 540×400. background.png and background@2x.png are drawn from it: rsvg-convert -w 540 (and -w 1080). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="540" height="400" viewBox="0 0 540 400">
+  <rect width="540" height="400" fill="#edecec"/>
+  <path d="M243.5 129.5H262.5V111.25L291.75 140.5L262.5 169.75V151.5H243.5Z" fill="none" stroke="#5f5e5e" stroke-width="1.5" stroke-dasharray="4.5 1.5"/>
+</svg>

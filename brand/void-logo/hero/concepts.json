@@ -1,0 +1,358 @@
+[
+  {
+    "id": "glyphs-glass",
+    "title": "Glyph field, glass",
+    "line": "Glyph field with the cube as glass and the V through its middle: the faces a faint dust of the lightest glyphs, the V and the stars the brightest, the near edges solid over the V and the far edges dashed behind it. It rests a little turned so the box reads as a box, then tumbles once, the V turning inside it (?theme=light sets it in ink on paper).",
+    "page": "hero/glyphs-glass.html",
+    "poster": "hero/exports/glyphs-glass.png",
+    "video": "hero/exports/glyphs-glass-web.mp4",
+    "files": [
+      "hero/glyphs-glass.html",
+      "hero/glass.js",
+      "hero/gl-cube.js",
+      "hero/halftone.js",
+      "hero/shell.js",
+      "hero/hero.css",
+      "hero/exports/glyphs-glass.png",
+      "hero/exports/glyphs-glass-turning.png",
+      "hero/exports/glyphs-glass-3840.png",
+      "hero/exports/glyphs-glass.mp4",
+      "hero/exports/glyphs-glass-web.mp4"
+    ],
+    "ground": "dark",
+    "interactive": false
+  },
+  {
+    "id": "live-halftone-glass",
+    "title": "Live halftone, glass",
+    "line": "Live halftone with the cube as glass and the V through its middle: the faces a fine tint of the smallest dots, the V and the stars the heaviest, the near edges solid over the V and the far edges dashed behind it. It rests a little turned so the box reads as a box, tumbles once and settles; the dots stay put (?theme=dark sets it in light on dark).",
+    "page": "hero/live-halftone-glass.html",
+    "poster": "hero/exports/live-halftone-glass.png",
+    "video": "hero/exports/live-halftone-glass-web.mp4",
+    "files": [
+      "hero/live-halftone-glass.html",
+      "hero/glass.js",
+      "hero/gl-cube.js",
+      "hero/halftone.js",
+      "hero/shell.js",
+      "hero/hero.css",
+      "hero/exports/live-halftone-glass.png",
+      "hero/exports/live-halftone-glass-turning.png",
+      "hero/exports/live-halftone-glass-3840.png",
+      "hero/exports/live-halftone-glass.mp4",
+      "hero/exports/live-halftone-glass-web.mp4"
+    ],
+    "ground": "light",
+    "interactive": false
+  },
+  {
+    "id": "halftone",
+    "title": "Halftone",
+    "line": "The icon resampled into a grid of square dots: the three faces, the V-band and the asteroid read through dot size, the edges as clean gaps; Void's light welcome screen in the manner of the reference.",
+    "page": "hero/halftone.html",
+    "poster": "hero/exports/halftone.png",
+    "files": [
+      "hero/halftone.html",
+      "hero/halftone.js",
+      "hero/shell.js",
+      "hero/hero.css",
+      "hero/exports/halftone.png",
+      "hero/exports/halftone-3840.png",
+      "hero/exports/halftone-mark-3840.png"
+    ],
+    "ground": "light",
+    "interactive": false
+  },
+  {
+    "id": "halftone-dark",
+    "title": "Halftone, dark",
+    "line": "The same grid on Void's dark background, where dots stand for light: the V-band glows, the edges become bright dotted lines, and a few stars sit around the cube.",
+    "page": "hero/halftone-dark.html",
+    "poster": "hero/exports/halftone-dark.png",
+    "files": [
+      "hero/halftone-dark.html",
+      "hero/halftone.js",
+      "hero/shell.js",
+      "hero/hero.css",
+      "hero/exports/halftone-dark.png",
+      "hero/exports/halftone-dark-3840.png",
+      "hero/exports/halftone-dark-mark-3840.png"
+    ],
+    "ground": "dark",
+    "interactive": false
+  },
+  {
+    "id": "deep-field",
+    "title": "Deep field",
+    "line": "The cube huge and at full detail, its grain resolving into stars and its band into a milky way; it turns once every 36 seconds and can be dragged, for a dark welcome screen or a launch page.",
+    "page": "hero/deep-field.html",
+    "poster": "hero/exports/deep-field.png",
+    "video": "hero/exports/deep-field-web.mp4",
+    "files": [
+      "hero/deep-field.html",
+      "hero/gl-cube.js",
+      "hero/shell.js",
+      "hero/hero.css",
+      "hero/exports/deep-field.png",
+      "hero/exports/deep-field-turning.png",
+      "hero/exports/deep-field-3840.png",
+      "hero/exports/deep-field.mp4",
+      "hero/exports/deep-field-web.mp4"
+    ],
+    "ground": "dark",
+    "interactive": true
+  },
+  {
+    "id": "exploded",
+    "title": "Exploded",
+    "line": "A spec sheet: the three faces pulled apart over isometric graph paper, with construction lines and the numbers that define the mark (edge, 30°, 35.264°, tones, band, asteroid); it breathes apart and back, and assembles under the pointer.",
+    "page": "hero/exploded.html",
+    "poster": "hero/exports/exploded.png",
+    "video": "hero/exports/exploded.mp4",
+    "files": [
+      "hero/exploded.html",
+      "hero/shell.js",
+      "hero/hero.css",
+      "hero/exports/exploded.png",
+      "hero/exports/exploded-3840.png",
+      "hero/exports/exploded.mp4",
+      "hero/exports/exploded.webm",
+      "hero/exports/exploded.gif"
+    ],
+    "ground": "light",
+    "interactive": true
+  },
+  {
+    "id": "live-halftone",
+    "title": "Live halftone",
+    "line": "The halftone, moving: WebGL renders the cube and turns it into square dots every frame, so it tumbles once and settles back into the icon's pose while the dots stay put.",
+    "page": "hero/live-halftone.html",
+    "poster": "hero/exports/live-halftone.png",
+    "video": "hero/exports/live-halftone.mp4",
+    "files": [
+      "hero/live-halftone.html",
+      "hero/halftone.js",
+      "hero/gl-cube.js",
+      "hero/shell.js",
+      "hero/hero.css",
+      "hero/exports/live-halftone.png",
+      "hero/exports/live-halftone-turning.png",
+      "hero/exports/live-halftone.mp4",
+      "hero/exports/live-halftone.webm",
+      "hero/exports/live-halftone.gif"
+    ],
+    "ground": "light",
+    "interactive": false
+  },
+  {
+    "id": "glyphs",
+    "title": "Glyph field",
+    "line": "The turning cube set in monospace with donut.c's ramp of glyphs, thin vector edges drawn over the type; a dark, code-flavored welcome screen (?theme=light sets it in ink on paper).",
+    "page": "hero/glyphs.html",
+    "poster": "hero/exports/glyphs.png",
+    "video": "hero/exports/glyphs-web.mp4",
+    "files": [
+      "hero/glyphs.html",
+      "hero/halftone.js",
+      "hero/gl-cube.js",
+      "hero/shell.js",
+      "hero/hero.css",
+      "hero/exports/glyphs.png",
+      "hero/exports/glyphs-turning.png",
+      "hero/exports/glyphs.mp4",
+      "hero/exports/glyphs.webm",
+      "hero/exports/glyphs-web.mp4"
+    ],
+    "ground": "dark",
+    "interactive": false
+  },
+  {
+    "id": "monolith",
+    "title": "Monolith",
+    "line": "A low camera and a giant cube rising out of the bottom of the window under a starry sky; the asteroid crosses every 16 seconds at the 33.6° of the icon's smudge.",
+    "page": "hero/monolith.html",
+    "poster": "hero/exports/monolith.png",
+    "video": "hero/exports/monolith-web.mp4",
+    "files": [
+      "hero/monolith.html",
+      "hero/gl-cube.js",
+      "hero/shell.js",
+      "hero/hero.css",
+      "hero/exports/monolith.png",
+      "hero/exports/monolith-3840.png",
+      "hero/exports/monolith.mp4",
+      "hero/exports/monolith.webm",
+      "hero/exports/monolith-web.mp4"
+    ],
+    "ground": "dark",
+    "interactive": false
+  },
+  {
+    "id": "monolith-clear",
+    "title": "Monolith, clear",
+    "line": "Monolith with no asteroid smudge on the cube, since the asteroid already crosses the sky every 16 seconds: the low camera, the giant cube rising out of the bottom of the window, the milky band behind it.",
+    "page": "hero/monolith-clear.html",
+    "poster": "hero/exports/monolith-clear.png",
+    "video": "hero/exports/monolith-clear.mp4",
+    "files": [
+      "hero/monolith-clear.html",
+      "hero/gl-cube.js",
+      "hero/shell.js",
+      "hero/hero.css",
+      "hero/exports/monolith-clear.png",
+      "hero/exports/monolith-clear-3840.png",
+      "hero/exports/monolith-clear.mp4"
+    ],
+    "ground": "dark",
+    "interactive": false
+  },
+  {
+    "id": "halftone-through",
+    "title": "Halftone, through",
+    "line": "The halftone sampled from void-core's drawThrough: the icon's band runs through the inside of the cube as a soft haze, in through the left face, down to a rounded low point deep inside, out through the top, with the stars inside it, and the dots carry both.",
+    "page": "hero/halftone-through.html",
+    "poster": "hero/exports/halftone-through.png",
+    "files": [
+      "hero/halftone-through.html",
+      "hero/halftone.js",
+      "hero/shell.js",
+      "hero/hero.css",
+      "hero/exports/halftone-through.png"
+    ],
+    "ground": "light",
+    "interactive": false
+  },
+  {
+    "id": "halftone-dark-through",
+    "title": "Halftone, dark, through",
+    "line": "The dark halftone from drawThrough: the band is a soft swath of brighter dots along the icon's V through the volume, with stars inside.",
+    "page": "hero/halftone-dark-through.html",
+    "poster": "hero/exports/halftone-dark-through.png",
+    "files": [
+      "hero/halftone-dark-through.html",
+      "hero/halftone.js",
+      "hero/shell.js",
+      "hero/hero.css",
+      "hero/exports/halftone-dark-through.png",
+      "hero/exports/halftone-dark-through-3840.png"
+    ],
+    "ground": "dark",
+    "interactive": false
+  },
+  {
+    "id": "deep-field-through",
+    "title": "Deep field, through",
+    "line": "Deep field with the icon's band as a soft haze through the inside of the cube (in through the left face, down to a rounded low point deep inside, out through the top, each arm bowed gently toward you) instead of light on its faces; stars and the asteroid sit at depth, and one turn every 30 s shows them moving through the volume; drag to turn.",
+    "page": "hero/deep-field-through.html",
+    "poster": "hero/exports/deep-field-through.png",
+    "video": "hero/exports/deep-field-through-web.mp4",
+    "files": [
+      "hero/deep-field-through.html",
+      "hero/gl-cube.js",
+      "hero/shell.js",
+      "hero/hero.css",
+      "hero/exports/deep-field-through.png",
+      "hero/exports/deep-field-through-turning.png",
+      "hero/exports/deep-field-through-3840.png",
+      "hero/exports/deep-field-through.mp4",
+      "hero/exports/deep-field-through-web.mp4"
+    ],
+    "ground": "dark",
+    "interactive": true
+  },
+  {
+    "id": "exploded-through",
+    "title": "Exploded, through",
+    "line": "Assembled, the cube with the icon's band through its inside as a soft haze; as the faces pull apart, the band and the stars stay where they were and hang in the open middle in ink (a soft wash with its centerline), tied by construction lines to where the curve meets the left and top faces, with the entry, exit, low point, center and asteroid labelled.",
+    "page": "hero/exploded-through.html",
+    "poster": "hero/exports/exploded-through.png",
+    "video": "hero/exports/exploded-through.mp4",
+    "files": [
+      "hero/exploded-through.html",
+      "hero/shell.js",
+      "hero/hero.css",
+      "hero/exports/exploded-through.png",
+      "hero/exports/exploded-through-3840.png",
+      "hero/exports/exploded-through.mp4"
+    ],
+    "ground": "light",
+    "interactive": true
+  },
+  {
+    "id": "live-halftone-through",
+    "title": "Live halftone, through",
+    "line": "Live halftone with the icon's band through the inside of the cube and the stars at depth: as the cube tumbles and settles, the band moves through the volume and the dots follow it.",
+    "page": "hero/live-halftone-through.html",
+    "poster": "hero/exports/live-halftone-through.png",
+    "video": "hero/exports/live-halftone-through.mp4",
+    "files": [
+      "hero/live-halftone-through.html",
+      "hero/halftone.js",
+      "hero/gl-cube.js",
+      "hero/shell.js",
+      "hero/hero.css",
+      "hero/exports/live-halftone-through.png",
+      "hero/exports/live-halftone-through-turning.png",
+      "hero/exports/live-halftone-through.mp4"
+    ],
+    "ground": "light",
+    "interactive": false
+  },
+  {
+    "id": "glyphs-through",
+    "title": "Glyph field, through",
+    "line": "Glyph field with the icon's band through the cube's inside: a broad run of denser glyphs that turns through the volume with the cube, stars scattered at depth.",
+    "page": "hero/glyphs-through.html",
+    "poster": "hero/exports/glyphs-through.png",
+    "video": "hero/exports/glyphs-through-web.mp4",
+    "files": [
+      "hero/glyphs-through.html",
+      "hero/halftone.js",
+      "hero/gl-cube.js",
+      "hero/shell.js",
+      "hero/hero.css",
+      "hero/exports/glyphs-through.png",
+      "hero/exports/glyphs-through-turning.png",
+      "hero/exports/glyphs-through.mp4",
+      "hero/exports/glyphs-through-web.mp4"
+    ],
+    "ground": "dark",
+    "interactive": false
+  },
+  {
+    "id": "monolith-through",
+    "title": "Monolith, through",
+    "line": "Monolith with the icon's band through the inside of the giant cube, in through the face in view and out through the top, stars inside; the asteroid still crosses the sky every 16 s.",
+    "page": "hero/monolith-through.html",
+    "poster": "hero/exports/monolith-through.png",
+    "video": "hero/exports/monolith-through.mp4",
+    "files": [
+      "hero/monolith-through.html",
+      "hero/gl-cube.js",
+      "hero/shell.js",
+      "hero/hero.css",
+      "hero/exports/monolith-through.png",
+      "hero/exports/monolith-through.mp4"
+    ],
+    "ground": "dark",
+    "interactive": false
+  },
+  {
+    "id": "monolith-through-clear",
+    "title": "Monolith, through, clear",
+    "line": "Monolith, through without the asteroid inside the cube, since one already crosses the sky; the band runs through the inside and the stars sit at depth.",
+    "page": "hero/monolith-through-clear.html",
+    "poster": "hero/exports/monolith-through-clear.png",
+    "video": "hero/exports/monolith-through-clear.mp4",
+    "files": [
+      "hero/monolith-through-clear.html",
+      "hero/gl-cube.js",
+      "hero/shell.js",
+      "hero/hero.css",
+      "hero/exports/monolith-through-clear.png",
+      "hero/exports/monolith-through-clear.mp4"
+    ],
+    "ground": "dark",
+    "interactive": false
+  }
+]

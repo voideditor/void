@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Void cube, reveal</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0c0c0d; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// A six-second sting: the Y draws out from the front corner, the silhouette closes, the faces fill with their grain,
+// the V-band sweeps along its path, the asteroid streaks into place, and the name arrives. Plays once, then holds.
+// ?bg=light for white; ?word=void|none; ?capture=1 exposes __frame(t).
+import { cubeCanvas, drawShadow, isoPoints, FACES2D, ISO, bandPolyline, ASTEROID, HAIRLINE, C30 } from '../lib/void-core.js';
+
+const q = new URLSearchParams(location.search);
+const light = q.get('bg') === 'light';
+const word = q.get('word') ?? 'void';
+const capture = q.has('capture');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const BG = light ? '#ffffff' : '#0c0c0d';
+const INK = light ? '#1b1a18' : '#efede9';
+const DUR = 6;
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, dpr, edge, cx, cy, layers;
+
+const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+const span = (t, a, b) => ease((t - a) / (b - a));
+const out = (x) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
+
+function off(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+}
+
+function layout() {
+  dpr = capture ? 1 : Math.min(2, devicePixelRatio || 1);
+  W = Math.round(innerWidth * dpr);
+  H = Math.round(innerHeight * dpr);
+  canvas.width = W;
+  canvas.height = H;
+  edge = Math.min(H * 0.27, W * 0.17);
+  const hasWord = word !== 'none';
+  cx = hasWord ? W / 2 - edge * 1.35 : W / 2;
+  cy = H / 2 - edge * 0.06;
+  // the cube's states, rendered once: flat, grained without band or asteroid, with band, and with everything
+  const base = { cx: 0, cy: 0, edge };
+  const make = (o) => {
+    const { canvas: c, x, y } = cubeCanvas({ ...base, ...o });
+    return { c, x, y };
+  };
+  layers = {
+    flat: make({ grainAmount: 0, band: 0, asteroid: 0 }),
+    grain: make({ band: 0, asteroid: 0 }),
+    band: make({ asteroid: 0 }),
+    full: make({}),
+  };
+}
+
+// the band's path in screen space (edge units from C), face by face: left, then right, then top
+const bandPath = ['left', 'right', 'top'].flatMap((f) =>
+  bandPolyline(f)
+    .filter(([u, v]) => u >= 0 && u <= 1 && v >= 0 && v <= 1)
+    .map(([u, v]) => {
+      const { O, U, V } = FACES2D[f];
+      return [O[0] + u * U[0] + v * V[0], O[1] + u * U[1] + v * V[1]];
+    }),
+);
+
+function drawLayer(L, alpha = 1, op = 'source-over') {
+  if (alpha <= 0) return;
+  ctx.globalAlpha = alpha;
+  ctx.globalCompositeOperation = op;
+  ctx.drawImage(L.c, cx + L.x, cy + L.y);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+function render(t) {
+  if (reduce && !capture) t = DUR;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = BG;
+  ctx.fillRect(0, 0, W, H);
+  const P = isoPoints(cx, cy, edge);
+
+  // the floating shadow, on light only
+  if (light) {
+    ctx.globalAlpha = span(t, 1.6, 2.8);
+    drawShadow(ctx, cx, cy, edge);
+    ctx.globalAlpha = 1;
+  }
+
+  // faces: flat tones rise, then the grain comes up like stars
+  const faces = span(t, 0.9, 2.0);
+  const grain = span(t, 1.4, 2.6);
+  drawLayer(layers.flat, faces * (1 - grain));
+  drawLayer(layers.grain, faces * grain);
+
+  // the band sweeps along its path, as a soft mask over the banded render
+  const sweep = out((t - 2.2) / 1.3);
+  if (sweep > 0) {
+    const m = off(W, H);
+    const mc = m.getContext('2d');
+    mc.lineCap = mc.lineJoin = 'round';
+    mc.lineWidth = edge * 0.34;
+    mc.filter = `blur(${edge * 0.07}px)`;
+    mc.strokeStyle = '#000';
+    mc.beginPath();
+    const n = Math.max(2, Math.round(bandPath.length * sweep));
+    bandPath.slice(0, n).forEach(([x, y], i) => (i ? mc.lineTo(cx + x * edge, cy + y * edge) : mc.moveTo(cx + x * edge, cy + y * edge)));
+    mc.stroke();
+    mc.filter = 'none';
+    mc.globalCompositeOperation = 'source-in';
+    mc.drawImage(layers.band.c, cx + layers.band.x, cy + layers.band.y);
+    ctx.drawImage(m, 0, 0);
+    // a bright head on the sweep
+    if (sweep < 1) {
+      const [hx, hy] = bandPath[n - 1];
+      const g = ctx.createRadialGradient(cx + hx * edge, cy + hy * edge, 0, cx + hx * edge, cy + hy * edge, edge * 0.16);
+      g.addColorStop(0, 'rgba(255,255,255,0.28)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = g;
+      ctx.fillRect(cx + hx * edge - edge * 0.2, cy + hy * edge - edge * 0.2, edge * 0.4, edge * 0.4);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  // the asteroid streaks in along its own axis and settles
+  const ka = (t - 3.1) / 0.8;
+  if (ka > 0) {
+    const arrive = out(Math.min(1, ka));
+    ctx.save();
+    ctx.beginPath();
+    FACES2D.right.poly.forEach((k, i) => (i ? ctx.lineTo(...P[k]) : ctx.moveTo(...P[k])));
+    ctx.clip();
+    drawLayer(layers.full, span(ka, 0.82, 1.12), 'source-over'); // the smudge appears as the streak lands, not before
+    ctx.restore();
+    if (ka < 1.2) {
+      const [bx, by] = ASTEROID.head.c;
+      const dx = Math.cos(ASTEROID.angle), dy = Math.sin(ASTEROID.angle);
+      const back = (1 - arrive) * 0.9; // how far up its path it still is
+      const hx = cx + (bx - dx * back) * edge, hy = cy + (by - dy * back) * edge;
+      const len = edge * (0.12 + 0.5 * (1 - arrive));
+      const g = ctx.createLinearGradient(hx - dx * len, hy - dy * len, hx, hy);
+      g.addColorStop(0, 'rgba(255,255,255,0)');
+      g.addColorStop(1, `rgba(255,255,255,${0.75 * (1 - Math.max(0, ka - 0.9) / 0.3)})`);
+      ctx.save();
+      ctx.beginPath();
+      FACES2D.right.poly.forEach((k, i) => (i ? ctx.lineTo(...P[k]) : ctx.moveTo(...P[k])));
+      ctx.clip();
+      ctx.strokeStyle = g;
+      ctx.lineCap = 'round';
+      ctx.lineWidth = edge * 0.035;
+      ctx.filter = `blur(${edge * 0.008}px)`;
+      ctx.beginPath();
+      ctx.moveTo(hx - dx * len, hy - dy * len);
+      ctx.lineTo(hx, hy);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // hairlines: the Y grows out of the front corner, then the silhouette closes around the faces
+  const lw = Math.max(1, edge * HAIRLINE.width);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = lw;
+  const hair = `rgba(${HAIRLINE.lum},${HAIRLINE.lum},${HAIRLINE.lum},0.92)`;
+  ctx.strokeStyle = hair;
+  const y = out((t - 0.15) / 0.9);
+  if (y > 0) {
+    ctx.beginPath();
+    for (const k of ['L', 'R', 'B']) {
+      ctx.moveTo(...P.C);
+      ctx.lineTo(P.C[0] + (P[k][0] - P.C[0]) * y, P.C[1] + (P[k][1] - P.C[1]) * y);
+    }
+    ctx.stroke();
+  }
+  // the outline only while the faces arrive; it gives way to the edge of the grain, like the icon
+  const o = out((t - 0.6) / 1.0) * (light ? 1 - span(t, 2.2, 3.0) : 1 - 0.55 * span(t, 2.6, 3.4));
+  if (o > 0) {
+    ctx.globalAlpha = o;
+    const hex = ['L', 'T', 'R', 'BR', 'B', 'BL'];
+    ctx.beginPath();
+    // two strokes from L, meeting at B: over the top and round the bottom
+    const run = (keys, p) => {
+      const pts = keys.map((k) => P[k]);
+      let total = 0;
+      const seg = [];
+      for (let i = 0; i < pts.length - 1; i++) seg.push(Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]));
+      total = seg.reduce((a, b) => a + b, 0);
+      let left = total * p;
+      ctx.moveTo(...pts[0]);
+      for (let i = 0; i < seg.length && left > 0; i++) {
+        const f = Math.min(1, left / seg[i]);
+        ctx.lineTo(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f);
+        left -= seg[i];
+      }
+    };
+    const p = out((t - 0.6) / 1.1);
+    run(['L', 'T', 'R', 'BR', 'B'], p);
+    run(['L', 'BL', 'B'], p);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // the name
+  if (word !== 'none') {
+    const a = span(t, 4.0, 4.9);
+    if (a > 0) {
+      ctx.globalAlpha = a;
+      ctx.fillStyle = INK;
+      const size = edge * 0.52;
+      ctx.font = `600 ${size}px "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif`;
+      ctx.letterSpacing = `${-0.02 * size}px`;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(word, cx + C30 * edge + edge * 0.42 + (1 - a) * edge * 0.12, cy + edge * 0.02);
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
+layout();
+addEventListener('resize', () => { if (!capture) layout(); });
+if (capture) {
+  window.__frame = (t) => render(t);
+  render(0);
+} else {
+  const t0 = performance.now();
+  const loop = () => {
+    const t = (performance.now() - t0) / 1000;
+    render(Math.min(t, DUR));
+    if (t < DUR) requestAnimationFrame(loop);
+  };
+  loop();
+  canvas.addEventListener('click', () => location.reload());
+}
+window.__ready = true;
+</script>
+</body>
+</html>

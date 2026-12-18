@@ -1,0 +1,242 @@
+/* The welcome screen every hero concept shares: Void's own tokens (apps/desktop/src/renderer/styles.css),
+   a macOS window (or full bleed with ?frame=0), a calm copy column on the left, and a stage for the mark behind it.
+   Sizes are in container units of the window (cqw), so a screen looks the same at 1440 or 3840 wide. */
+
+:root {
+  --bg: #ffffff;
+  --sidebar: #f6f5f3;
+  --text: #1b1a18;
+  --muted: #6f6962;
+  --faint: #9a948c;
+  --border: #e8e4de;
+  --hover: rgb(0 0 0 / 0.045);
+  --accent: #0f766e;
+  --on-accent: #ffffff;
+  --backdrop: #ffffff;
+  --ui-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono-font: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #191817;
+  --sidebar: #131211;
+  --text: #efede9;
+  --muted: #a19b93;
+  --faint: #6f6a63;
+  --border: #2b2926;
+  --hover: rgb(255 255 255 / 0.05);
+  --accent: #2dd4bf;
+  --on-accent: #06302a;
+  --backdrop: #ffffff;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: var(--backdrop);
+  font-family: var(--ui-font);
+  -webkit-font-smoothing: antialiased;
+  cursor: default;
+  user-select: none;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.window {
+  position: relative;
+  width: calc(100vw - 2 * var(--margin));
+  height: calc(100vh - 2 * var(--margin));
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.16),
+    0 2px 6px rgb(0 0 0 / 0.05),
+    0 24px 72px rgb(0 0 0 / 0.2);
+  container-type: size;
+  --margin: clamp(16px, 4.2vmin, 76px);
+}
+
+/* Full bleed: the screen itself, no window. */
+.frameless .window {
+  width: 100vw;
+  height: 100vh;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+}
+
+.stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.titlebar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 48px;
+  padding-left: 18px;
+}
+
+.frameless .titlebar {
+  padding-left: max(18px, 2.2cqw);
+  height: max(48px, 5.4cqh);
+}
+
+.lights {
+  display: flex;
+  gap: 8px;
+}
+
+.frameless .lights {
+  display: none;
+}
+
+.lights i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.18);
+}
+
+.lights i:nth-child(1) { background: #ff5f57; }
+.lights i:nth-child(2) { background: #febc2e; }
+.lights i:nth-child(3) { background: #28c840; }
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: max(15px, 1.12cqw);
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+.brand canvas {
+  width: max(20px, 1.5cqw);
+  height: max(20px, 1.5cqw);
+}
+
+.copy {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  left: clamp(28px, 9.4cqw, 220px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: clamp(280px, 34cqw, 640px);
+}
+
+.copy h1 {
+  margin: 0;
+  font-size: clamp(38px, 5.15cqw, 120px);
+  font-weight: 340;
+  line-height: 1.04;
+  letter-spacing: -0.032em;
+  text-wrap: balance;
+}
+
+.copy p {
+  margin: 1.55cqw 0 0;
+  max-width: 30em;
+  color: var(--muted);
+  font-size: clamp(15px, 1.38cqw, 30px);
+  line-height: 1.48;
+  text-wrap: pretty;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: max(10px, 0.95cqw);
+  margin-top: max(26px, 2.9cqw);
+}
+
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: clamp(40px, 3.45cqw, 76px);
+  border: 1px solid var(--border);
+  border-radius: clamp(8px, 0.62cqw, 14px);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: clamp(14px, 1.16cqw, 25px);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.button.primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 500;
+}
+
+.rule {
+  height: 1px;
+  margin-top: max(28px, 3.3cqw);
+  background: var(--border);
+}
+
+.aside {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  margin-top: max(18px, 2.15cqw);
+  color: var(--muted);
+  font-size: clamp(13px, 1.06cqw, 23px);
+}
+
+.aside svg {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+}
+
+/* Narrow windows: the copy takes more of the width; the mark keeps to what's left. */
+@container (max-width: 860px) {
+  .copy {
+    left: 28px;
+    width: min(380px, calc(100cqw - 56px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

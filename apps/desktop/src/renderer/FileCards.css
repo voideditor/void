@@ -1,0 +1,155 @@
+/*
+ * Attachments (docs/design.md, Attachments): a file as a card, 56 tall, --radius-lg, a --border line round it, the same in an
+ * input box, in an edit box and in the chat. An image is itself, cut to cover the card (56 to 120 wide, as it's shaped),
+ * nothing else; any other file its icon (FileText 16, --muted), then its name (--text-sm, cut short) over where it came from
+ * (--text-xs, --muted, cut short at its start; Local file where that's not known), 160 wide, 10 in. Its color (--card-fill), its ×'s
+ * too: --bubble; in a message's bubble (sent or edited), --raised, a step lighter than the bubble. Pointed at, --hover over
+ * that, so it only shades: never a color of another kind.
+ */
+.file-card {
+  --card-fill: var(--bubble);
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  max-width: 100%;
+  height: 56px;
+}
+
+.message .file-card {
+  --card-fill: var(--raised);
+}
+
+.file-card-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card-fill);
+  color: var(--text);
+  text-align: left;
+}
+
+.file-card:not(.image) > .file-card-open:hover,
+.file-card-remove:hover {
+  background: linear-gradient(var(--hover), var(--hover)), var(--card-fill);
+}
+
+.file-card:not(.image) > .file-card-open {
+  width: 160px;
+  padding: 0 10px;
+}
+
+.file-card.image > .file-card-open {
+  cursor: zoom-in;
+}
+
+/* Open over the window (ImageViewer): hidden here, so it moves out of the card and back, never two of it. */
+.file-card.image img.viewed {
+  visibility: hidden;
+}
+
+.file-card.image img {
+  display: block;
+  width: auto;
+  min-width: 54px;
+  max-width: 118px;
+  height: 100%;
+  object-fit: cover;
+}
+
+.file-card-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.file-card-name {
+  font-size: var(--text-sm);
+  line-height: 16px;
+}
+
+/*
+ * Where it came from: on one line, cut short at its start, so the folder it's in shows (…/shelves/plans). Its words laid
+ * right to left, as words cut at their start are; the path itself, in its <bdi>, left to right still.
+ */
+.file-card-from {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+}
+
+/* Its ×, where it can be taken off: a circle on its top-right corner, 6 out over it, in its card's color; pointed at, --hover over that, so it stays solid. */
+.file-card-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--card-fill);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+/*
+ * A message's: atop it, inside its bubble, over its words, 8 apart, 8 over them (`.message-attachments`); an edit box's just
+ * the same, so nothing moves as it's edited (their ×s in the bubble's padding, over its edge).
+ */
+.message-attachments,
+.message-edit-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+/*
+ * An image opened: over everything, dialogs too, the window dimmed as under a dialog (.overlay), the image on whole pixels
+ * (Viewer), --radius-lg and --shadow-lg, as a dialog is. A click anywhere closes it.
+ */
+.image-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  cursor: zoom-out;
+  outline: none;
+  -webkit-app-region: no-drag;
+}
+
+.image-viewer > .overlay {
+  z-index: 0;
+}
+
+.image-viewer-image {
+  position: fixed;
+  z-index: 1;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  will-change: transform, clip-path;
+}
+
+/* As in a dialog's header, on its own surface so the dimmed window can't obscure the X. */
+.image-viewer > .dialog-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+  background: var(--input);
+  box-shadow: var(--shadow-sm);
+}
+
+.image-viewer > .dialog-close:is(:hover, :focus-visible) {
+  background: linear-gradient(var(--hover) 0 0), var(--input);
+}

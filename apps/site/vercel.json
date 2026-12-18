@@ -1,0 +1,7 @@
+{
+  "framework": "nextjs",
+  "crons": [
+    { "path": "/api/billing/reconcile", "schedule": "*/5 * * * *" },
+    { "path": "/api/billing/team-emails", "schedule": "2-59/5 * * * *" }
+  ]
+}

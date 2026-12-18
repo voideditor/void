@@ -1,0 +1,101 @@
+/* The team demos share a frame, gray until the illustration starts. */
+.card {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 300px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--field);
+  filter: grayscale(1);
+  transition: filter 500ms ease;
+}
+
+.card[data-alive] {
+  filter: none;
+}
+
+/* Matching app windows for the chat and dictation illustrations. */
+.visual {
+  container-type: inline-size;
+}
+
+.pane {
+  --pane-line: #2b2926;
+  --pane-text: #efede9;
+  --pane-muted: #a19b93;
+  --pad: clamp(12px, 4cqw, 24px);
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  width: min(400px, calc(100% - 32px));
+  margin-block: clamp(16px, 7cqw, 36px);
+  overflow: hidden;
+  border: 1px solid var(--pane-line);
+  border-radius: 10px;
+  background: #191817;
+  color: var(--pane-text);
+  box-shadow: 0 18px 44px rgb(0 0 0 / 0.4);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.header,
+.header > span,
+.bubble,
+.composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.header {
+  height: 42px;
+  padding-inline: 16px;
+  border-bottom: 1px solid var(--pane-line);
+  font-size: 13px;
+}
+
+.header > span {
+  margin-left: auto;
+  color: var(--pane-muted);
+}
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 16px;
+  padding: var(--pad);
+  text-wrap: balance;
+}
+
+.bubble {
+  align-self: end;
+  max-width: 92%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #2a2826;
+}
+
+.composer {
+  padding: 10px 12px;
+  border: 1px solid #363330;
+  border-radius: 12px;
+  background: #211f1d;
+}
+
+@container (max-width: 390px) {
+  .pane {
+    font-size: 13px;
+    line-height: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .visual {
+    transition: none;
+  }
+}

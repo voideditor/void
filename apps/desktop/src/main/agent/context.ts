@@ -1,0 +1,115 @@
+import type { anthropic } from "@ai-sdk/anthropic";
+import type { Tool, ToolSet } from "ai";
+import path from "node:path";
+import { SAID_NO } from "../../shared/saidNo";
+import type { Item } from "../../shared/specState";
+import type { Proposal, Question, RequestAnswer, Review } from "../../shared/types";
+import type { ProviderModel } from "../providers";
+
+/** What the system prompt says that's the chat's. */
+export interface PromptContext {
+  /** The chat's worktree; null: the chat has no folder. */
+  cwd: string | null;
+  worktreeLabel: string;
+  instructions: string | null;
+  /** Spec mode: the user reads only what the tools show under each item. */
+  spec: boolean;
+  lead: TaskLead | null;
+  /** One of a task's agents, on a branch of its own: its Main agent reads its report. */
+  branch: boolean;
+  /** A background agent's (a chat with no tab, its parent's helper): whether it only reads, and its own worktree's branch (null: its parent's worktree). */
+  background: { readOnly: boolean; branch: string | null } | null;
+  /** The chat that started it (an agent's, a background agent's): its reports and messages go there. */
+  parent: string | null;
+  review: ReviewAccess | null;
+  /** Signed in to a team: its shared tasks are the agent's to read. */
+  team: TeamPrompt | null;
+  /** The project memory index for this reply. Keep the account and team fixed if the user switches while a tool waits. */
+  memories?: MemoryPrompt | null;
+}
+
+export interface MemoryPrompt {
+  accountId: string;
+  teamId: string;
+  index: string;
+}
+
+/** What the system prompt says of the user's team: in a task's own chat, the check that no teammate is on it (Settings › Skills). */
+export interface TeamPrompt {
+  scan: string | null;
+}
+
+/** What every tool knows of the chat it's working for. */
+export interface ToolContext extends PromptContext {
+  threadId: string;
+  /** A hidden chat waits for permission in the visible chat that started it. */
+  requestTarget: { threadId: string; reviewer?: string };
+  model: ProviderModel;
+  signal: AbortSignal;
+  /** Asks the user before something that changes their machine; false if they decline. */
+  approve: (toolCallId: string, tool: string, summary: string) => Promise<boolean>;
+  /** Questions, a secret or a step proposed (its yes: true), waited for; null if the user skips it or the reply stops. */
+  ask: (toolCallId: string, request: { kind: "questions"; questions: Question[] } | { kind: "env"; name: string; reason: string } | Proposal) => Promise<RequestAnswer>;
+  env: EnvAccess | null;
+  native: NativeTools;
+  plugins: ToolSet;
+  /** Tells the user (in a notification, while they're in another app) that the chat waits on them for `what`. */
+  notify: (what: string) => void;
+  specItems: () => Promise<Item[]>;
+  /** The models a chat can be on, every one the user has (start_agent's and start_background_agent's model). */
+  chatModels: ModelChoice[];
+}
+
+/** A model a chat can be put on: its id and its name. */
+export type ModelChoice = { id: string; label: string };
+
+/** The task a main agent leads: its worktree, in its project's repository, and the model its branches' chats get. */
+export interface TaskLead {
+  repo: string;
+  task: string;
+  projectId: string;
+  model: string;
+  /** The team the task was made in, which its branches' chats are in too. */
+  teamId?: string;
+}
+
+/** A PR reviewer's review of a `commit` (prReviews.ts): it tests in a worktree of its own, checked out at it (`cwd`), and records its verdict. */
+export interface ReviewAccess {
+  cwd: string;
+  instructions: string;
+  commit: { sha: string; subject: string };
+  record: (verdict: Review) => Promise<void>;
+}
+
+/** Tools a provider defines, which its models are trained on. */
+export interface NativeTools {
+  textEditor: typeof anthropic.tools.textEditor_20250728 | null;
+  webSearch: Tool | null;
+}
+
+/** A project's environment variables, which the user gave its agents. */
+export interface EnvAccess {
+  names: () => Promise<string[]>;
+  values: () => Promise<Record<string, string>>;
+  set: (name: string, value: string) => Promise<void>;
+}
+
+/** The AI SDK's `tool()`, which ties a schema's type to `execute`: that package is ESM-only, so CommonJS can't require it. */
+export function tool<INPUT, OUTPUT>(definition: Tool<INPUT, OUTPUT>): Tool<INPUT, OUTPUT> {
+  return definition;
+}
+
+export type WorktreeContext = ToolContext & { cwd: string };
+
+/** Throws (so the model sees why) unless the user allows it. */
+export async function approve(ctx: ToolContext, toolCallId: string, tool: string, summary: string): Promise<void> {
+  if (!(await ctx.approve(toolCallId, tool, summary))) throw new Error(SAID_NO.declined);
+}
+
+/** The absolute path of `file`, which must be inside the worktree. */
+export function inside(ctx: WorktreeContext, file: string): string {
+  const full = path.resolve(ctx.cwd, file);
+  const relative = path.relative(ctx.cwd, full);
+  if (relative.startsWith("..") || path.isAbsolute(relative)) throw new Error(`${file} is outside this worktree (${ctx.cwd}).`);
+  return full;
+}

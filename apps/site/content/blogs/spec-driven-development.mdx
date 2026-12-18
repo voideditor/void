@@ -1,0 +1,101 @@
+---
+title: "Spec-driven development"
+author: "Andrew Pareles"
+publishedAt: "2026-12-12"
+description: "A few ideas regarding coding agent paradigms."
+---
+
+
+
+
+This is a short blog about why we created Void's Spec view.
+
+To start, let's discuss the old coding agent paradigm from 2025, which was to work directly with one chat, or many chats, to build your app. The extreme version of this was to spin up 10+ agents at a time, each on its own worktree with an independent goal, and then merge them all together. There was a large speed advantage working with agents this way, but it came at a cost: context sharding. If two agents overlapped even slightly, or a design changed, syncing the agents had a lot of overhead.
+
+<LabeledImage
+  src="/full-duplex/parallel-agents.png"
+  width="2840"
+  height="620"
+  className="mx-auto mb-0 h-auto w-full rounded-lg"
+  alt="Colored parallel agent paths branching, crossing, and reconnecting."
+>One of many instances where we spun up and merged together many parallel agents.</LabeledImage>
+
+
+
+Void was inspired by modifying this paradigm so that context sharding isn't a problem.
+
+
+
+## New spec-based paradigm 
+
+
+One new paradigm people are starting to work on today is a single "dispatch" agent. You send messages to a top-level agent who coordinates other agents.
+
+We started using this approach to build software, but found ourselves wanting to work in more of a spec-driven development cycle with lots of interruptions. The ideal workflow would be: specify a task to the agent, review the changes on the fly as they are made, and interrupt with new specifications. This is *almost* a dispatch agent, but with a lot of interruption as the AI works, and a focus on the messages sent to the AI rather than the paragraphs of text it wrote back.
+
+We can upgrade a typical dispatch agent's chat to become spec-driven by making it look like this, where each spec item is a new interruption:
+
+<Image
+  src="/full-duplex/full-duplex.svg"
+  width="400"
+  height="454"
+  alt="User on the left, AI on the right. Spec item 1, Spec item 2, Result 2, Spec item 3, Result 3, Result 1. Purple, teal, and orange return paths connect each numbered request and result; item 1 remains in flight while items 2 and 3 complete."
+/>
+ 
+
+This turns the program's specification into a simple chat, where user messages are spec items and the LLM's async responses are the followups. Implementing this idea only requires one new thing: giving each user message an id so that the LLM can respond to each one.
+
+Notice that this is exactly analogous to Tools, but in the reverse direction. Tools look like this:
+
+
+<Image
+  src="/full-duplex/tool-calls.svg"
+  width="400"
+  height="205"
+  alt="User on the left, AI on the right. AI sends a tool call and User returns a result (can have multiple)."
+/>
+
+The spec idea requires this:
+
+
+<Image
+  src="/full-duplex/user-request.svg"
+  width="400"
+  height="210"
+  alt="User on the left, AI on the right. User sends a user request and AI returns a result (multiple chats at once). Both user request and result are marked new."
+/>
+
+Before the standardization of Tools existed (which specified `id`s and JSON grammars), developers would implement tools by simply asking the LLM to output in the shape of a given schema, and parsing the result. 
+
+The implementation of Spec view in Void is done using the same idea. It looks like this:
+
+<Image
+  src="/full-duplex/spec-mode.png"
+  width="765"
+  height="610"
+  className="mx-auto h-auto w-full rounded-lg"
+  alt="Void's Spec view: four spec items. Items 1 to 3 are in progress; under item 3, the agent asked where tokens should go on Linux with no keyring, and under its question, as a followup, the user's answer: An encrypted file. Item 4, sent last, is done, with the agent's result under it. Tabs show the Swarm Manager and Agents 1 to 3."
+/>
+
+An aside: tests are a long-term specification of your project too, so it makes sense to create interfaces for working with them. Void implements an intelligent version called "bots" that review your change after every commit. They're a dynamic version of CI that syncs across your team, runs locally, and integrates naturally into existing PR and CI pipelines.
+
+<Image
+  src="/full-duplex/bots.png"
+  width="527"
+  height="373"
+  className="mx-auto h-auto rounded-lg"
+  alt="A task's Background tab in Void. Running now: UI quality and Code quality reviewing the newest commit. Past: Security failed the commit before it; Code quality, UI quality and Flash passed it."
+/>
+
+
+Swarm intelligence is new, and companies will soon be bottlenecked on their ability to manage software factories that can take advantage of them. We're very excited about this, and think spec view is one small part of the solution. 2026 was a relatively boring year for AI coding interfaces, but 2027 will not be.
+
+
+
+
+
+
+
+
+
+

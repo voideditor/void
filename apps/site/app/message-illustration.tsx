@@ -1,0 +1,73 @@
+"use client";
+
+import { useLayoutEffect, useRef } from "react";
+import { LuArrowUp, LuCopy, LuMessageSquare } from "react-icons/lu";
+import { useBeats } from "./alive";
+import { Avatar, ME, MORGAN, Pointer, movePointer, pressPointer } from "./app-window";
+import card from "./team-card.module.css";
+import styles from "./message-illustration.module.css";
+
+const question = "Can you test guest checkout too?";
+const BEATS = [250, 1400, 2580, 2880, 3650];
+const phases = ["idle", "request", "point", "click", "accepted", "reply"] as const;
+
+export default function MessageIllustration() {
+  const ref = useRef<HTMLDivElement>(null);
+  const pointer = useRef<HTMLSpanElement>(null);
+  const { alive, beat } = useBeats(ref, BEATS);
+  const phase = phases[beat];
+
+  // The origin follows the button, including when the question wraps on a phone.
+  useLayoutEffect(() => {
+    const cursor = pointer.current;
+    if (!cursor) return;
+    const target = { x: 0, y: 0 };
+    const motion = phase === "point" ? movePointer(cursor, { x: -132, y: 68 }, target, 920, [0, 1])
+      : phase === "click" ? pressPointer(cursor, target)
+      : phase === "accepted" ? movePointer(cursor, target, { x: 32, y: 42 }, 320, [1, 0])
+      : null;
+    return () => motion?.cancel();
+  }, [phase]);
+
+  const accepted = phase === "accepted" || phase === "reply";
+  return (
+    <div
+      ref={ref}
+      className={`${card.card} ${card.visual}`}
+      data-phase={phase}
+      data-alive={alive || undefined}
+      role="img"
+      aria-label={`After Alex’s agent fixes checkout for saved cards, Morgan asks, “${question}” Alex clicks Accept and the agent reports that guest checkout passed.`}
+    >
+      <div className={card.pane} aria-hidden="true">
+        <div className={card.header}>
+          <LuMessageSquare /> Checkout
+          <span><Avatar name={ME} /> {ME}</span>
+        </div>
+        <div className={card.chat}>
+          <div className={card.bubble}>Why did checkout fail?</div>
+          <div>The billing ZIP code was missing.</div>
+          <div className={card.bubble}>Use the ZIP from the saved card.</div>
+          <div>Fixed. Checkout passed for signed-in users.</div>
+          <div className={styles.incoming} data-accepted={accepted || undefined}>
+            <div className={`${card.bubble} ${styles.message}`}>
+              <Avatar name={MORGAN} />
+              {question}
+            </div>
+            <div className={styles.actions}>
+              <span className={styles.request}>Chat request</span>
+              <LuCopy />
+              <span className={styles.decline}>Decline</span>
+              <span className={styles.accept}>
+                Accept
+                <span className={styles.target}><Pointer pointerRef={pointer} /></span>
+              </span>
+            </div>
+            <div className={styles.reply}>Guest checkout passed too. No account required.</div>
+          </div>
+          <div className={`${card.composer} ${styles.composer}`}>Reply <LuArrowUp /></div>
+        </div>
+      </div>
+    </div>
+  );
+}

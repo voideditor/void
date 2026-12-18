@@ -1,0 +1,188 @@
+[
+  {
+    "id": "obsidian",
+    "title": "Obsidian",
+    "line": "The icon made real: polished black stone with star flecks under a clear coat, the V glowing through, floating over white on its soft shadow; for press kits, decks and the site.",
+    "page": null,
+    "poster": "renders/obsidian-light.png",
+    "files": [
+      "renders/obsidian-light.png",
+      "renders/obsidian-light-cutout.png",
+      "renders/src/void-obsidian.blend"
+    ],
+    "ground": "light",
+    "interactive": false
+  },
+  {
+    "id": "obsidian-wide",
+    "title": "Obsidian, Wide",
+    "line": "A 3840×2160 hero frame with the cube on the right third and open white space on the left for a headline.",
+    "page": null,
+    "poster": "renders/obsidian-wide.png",
+    "files": [
+      "renders/obsidian-wide.png"
+    ],
+    "ground": "light",
+    "interactive": false
+  },
+  {
+    "id": "obsidian-night",
+    "title": "Obsidian at Night",
+    "line": "The same stone on black, every edge drawn in light like the icon's outline on dark backgrounds; for dark sites and slides.",
+    "page": null,
+    "poster": "renders/obsidian-dark.png",
+    "files": [
+      "renders/obsidian-dark.png"
+    ],
+    "ground": "dark",
+    "interactive": false
+  },
+  {
+    "id": "glass-galaxy",
+    "title": "Glass Galaxy",
+    "line": "A thin-walled glass case holding the V as a glowing nebula among stars, with the asteroid drifting inside; a showpiece for launches and covers.",
+    "page": null,
+    "poster": "renders/glass-galaxy.png",
+    "files": [
+      "renders/glass-galaxy.png",
+      "renders/src/void-glass.blend",
+      "renders/src/galaxy.vdb"
+    ],
+    "ground": "dark",
+    "interactive": false
+  },
+  {
+    "id": "monolith",
+    "title": "Monolith",
+    "line": "A low, close 3840×2160 shot of the cube standing on black glass under a night sky, its V and asteroid glowing on the face toward us; for keynote openers and wallpapers.",
+    "page": null,
+    "poster": "renders/monolith.png",
+    "files": [
+      "renders/monolith.png",
+      "renders/src/void-monolith.blend"
+    ],
+    "ground": "dark",
+    "interactive": false
+  },
+  {
+    "id": "turntable",
+    "title": "Turntable",
+    "line": "One eased turn that rests in the icon's pose at both ends, a seamless 6-second loop; for the site hero, social posts and the README.",
+    "page": null,
+    "poster": "renders/turntable-poster.png",
+    "video": "renders/turntable.mp4",
+    "gif": "renders/turntable.gif",
+    "files": [
+      "renders/turntable.mp4",
+      "renders/turntable.gif",
+      "renders/turntable-poster.png"
+    ],
+    "ground": "light",
+    "interactive": false
+  },
+  {
+    "id": "turntable-night",
+    "title": "Turntable at Night",
+    "line": "The night stone turning once on black, its outline catching the light, as a seamless 6-second loop for dark pages and slides.",
+    "page": null,
+    "poster": "renders/turntable-dark-poster.png",
+    "video": "renders/turntable-dark.mp4",
+    "gif": "renders/turntable-dark.gif",
+    "files": [
+      "renders/turntable-dark.mp4",
+      "renders/turntable-dark.gif",
+      "renders/turntable-dark-poster.png"
+    ],
+    "ground": "dark",
+    "interactive": false
+  },
+  {
+    "id": "glass-turntable",
+    "title": "Glass Galaxy, Turning",
+    "line": "The glass case turning once with its nebula, stars and asteroid parallaxing inside, as a seamless 6-second loop for launch videos and social.",
+    "page": null,
+    "poster": "renders/glass-turntable-poster.png",
+    "video": "renders/glass-turntable.mp4",
+    "gif": "renders/glass-turntable.gif",
+    "files": [
+      "renders/glass-turntable.mp4",
+      "renders/glass-turntable.gif",
+      "renders/glass-turntable-poster.png"
+    ],
+    "ground": "dark",
+    "interactive": false
+  },
+  {
+    "id": "glass-through",
+    "title": "Glass Galaxy, Through",
+    "line": "The glass case holding the icon's band as a soft nebula inside it: in through the left face, down to a rounded low point deep in the volume, out through the top, with stars and the asteroid at depth and nothing outside the glass.",
+    "page": null,
+    "poster": "renders/glass-through.png",
+    "files": [
+      "renders/glass-through.png",
+      "renders/src/void-glass-through.blend",
+      "renders/src/through.vdb",
+      "renders/src/through.json"
+    ],
+    "ground": "dark",
+    "interactive": false
+  },
+  {
+    "id": "glass-through-turntable",
+    "title": "Glass Galaxy, Through, Turning",
+    "line": "The case turning once, so the band's V and its stars show their depth, resting in the icon's pose at both ends of a seamless 6-second loop.",
+    "page": null,
+    "poster": "renders/glass-through-turntable-poster.png",
+    "video": "renders/glass-through-turntable.mp4",
+    "gif": "renders/glass-through-turntable.gif",
+    "files": [
+      "renders/glass-through-turntable.mp4",
+      "renders/glass-through-turntable.gif",
+      "renders/glass-through-turntable-poster.png"
+    ],
+    "ground": "dark",
+    "interactive": false
+  },
+  {
+    "id": "smoked-through",
+    "title": "Smoked Obsidian",
+    "line": "The stone made translucent: dark smoked glass with the grain as a faint dust on its skin and the icon's band glowing softly inside it, dimming with depth, over white.",
+    "page": null,
+    "poster": "renders/smoked-through.png",
+    "files": [
+      "renders/smoked-through.png",
+      "renders/src/void-smoked-through.blend"
+    ],
+    "ground": "light",
+    "interactive": false
+  },
+  {
+    "id": "smoked-through-turntable",
+    "title": "Smoked Obsidian, Turning",
+    "line": "The smoked stone turning once on white with the band glowing inside it, as a seamless 6-second loop.",
+    "page": null,
+    "poster": "renders/smoked-through-turntable-poster.png",
+    "video": "renders/smoked-through-turntable.mp4",
+    "gif": "renders/smoked-through-turntable.gif",
+    "files": [
+      "renders/smoked-through-turntable.mp4",
+      "renders/smoked-through-turntable.gif",
+      "renders/smoked-through-turntable-poster.png"
+    ],
+    "ground": "light",
+    "interactive": false
+  },
+  {
+    "id": "monolith-through",
+    "title": "Monolith, Through",
+    "line": "The monolith in smoked glass on black glass under a night sky, the icon's band glowing softly inside it; a 3840×2160 opener or wallpaper.",
+    "page": null,
+    "poster": "renders/monolith-through.png",
+    "files": [
+      "renders/monolith-through.png",
+      "renders/src/void-monolith-through.blend"
+    ],
+    "ground": "dark",
+    "interactive": false
+  }
+]

@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hypercube 2 · Void</title>
+<style>
+  :root { --ground: #0c0c0d; }
+  :root[data-bg="light"] { --ground: #ffffff; }
+  html, body { margin: 0; height: 100%; background: var(--ground); overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="The Void cube's V and stars, the inner cell of a tesseract drawn without its edges, turning inside out through the fourth dimension"></canvas>
+<script type="module">
+// Hypercube 2: Hypercube with no cube drawn at all, neither edges nor faces. The tesseract is only a faint dust of
+// stars over its other seven cells; the Void cell (the inner one at rest) holds the shared sky and the V as a river of
+// stars through its middle. One turn through the fourth dimension carries it all: the V slides out, grows into the
+// outer cell, and comes back in from the other side, the dust streaming around it. Real perspective in 3D as well as
+// 4D; it rests a little turned from the icon's pose. Drag to turn the 3D view. ?bg=light for ink on white.
+import { createGL, program, FULLSCREEN_VS, quat, run, autosize, params, reducedMotion, clamp, ease, halton } from './gl.js';
+import { rng } from '../lib/void-core.js';
+import { STARS, PATH_IN, ROCK } from './through.js';
+import { REST } from './glass.js';
+
+const bg = params.get('bg') === 'light' ? 'light' : 'dark';
+document.documentElement.dataset.bg = bg;
+const dark = bg === 'dark';
+const canvas = document.getElementById('c');
+const gl = createGL(canvas, { antialias: false, alpha: false });
+gl.getExtension('EXT_color_buffer_float');
+gl.getExtension('EXT_color_buffer_half_float');
+const size = autosize(canvas, 2, 4.2e6);
+
+// ---- motion (8 s): rest · one turn through the fourth dimension (the x–w plane) · rest ----
+const PERIOD = 8;
+const START = 0.9;
+const END = PERIOD - 0.7;
+const D4 = 4; // the 4D eye's distance: the inner cell at 0.8×, the outer at 1.33×
+const D3 = 10; // the 3D eye's
+const VERTICAL = quat.apply(REST, [0, 1, 0]);
+const theta = (t) => 2 * Math.PI * ease.inOut(clamp((t - START) / (END - START)));
+function view(t) {
+  // a breath of turn about the vertical while it is out, so the volume reads in depth
+  const s = clamp((t - START) / (END - START));
+  return quat.mul(quat.axisAngle(VERTICAL, -0.42 * Math.sin(Math.PI * s) ** 2), REST);
+}
+
+// ---- the stars, in 4D: (x, y, z, w), brightness, kind (0 dust, 1 the Void cell's sky, 2 the V, 3 the rock) ----
+function build() {
+  const rand = rng(20261206);
+  const gauss = () => Math.sqrt(-2 * Math.log(Math.max(1e-9, rand()))) * Math.cos(2 * Math.PI * rand());
+  const out = [];
+  const u = () => rand() * 2 - 1;
+  // the other seven cells: faint dust that gives the tesseract its shape without drawing it
+  for (let i = 0; i < 64000; i++) {
+    const a = Math.floor(rand() * 4);
+    const sg = rand() < 0.5 ? -1 : 1;
+    if (a === 3 && sg < 0) continue; // the Void cell gets its own sky
+    const p = [u(), u(), u(), u()];
+    p[a] = sg;
+    out.push(...p, 0.18 + 0.82 * rand() ** 4, 0);
+  }
+  // the Void cell (w = −1): the shared sky inside it, and a fainter sky filling it, so its cube stands out from the dust
+  for (const s of STARS) out.push(...s.p, -1, 0.3 + 0.7 * s.b, 1);
+  for (let i = 0; i < 9000; i++) out.push(u() * 0.99, u() * 0.99, u() * 0.99, -1, 0.12 + 0.3 * rand() ** 3, 1);
+  // the V: a dense river of stars along it
+  for (let i = 0; i < 18000; i++) {
+    const q = PATH_IN[Math.floor(rand() * PATH_IN.length)].p;
+    const r = Math.abs(gauss()) < 1.2 ? 0.045 : 0.085;
+    const p = q.map((c) => c + gauss() * r);
+    if (Math.max(...p.map(Math.abs)) > 0.99) {
+      i--;
+      continue;
+    }
+    out.push(...p, -1, Math.exp(0.4 * gauss()) * 0.55, 2);
+  }
+  // the rock: a small knot with a short tail
+  for (let i = 0; i < 500; i++) {
+    const along = -Math.abs(gauss()) * ROCK.tail * 0.5;
+    const p = ROCK.p.map((c, j) => c + ROCK.dir[j] * along + gauss() * ROCK.width * 0.25);
+    out.push(...p, -1, 0.7 * Math.exp(0.3 * gauss()), 3);
+  }
+  return new Float32Array(out);
+}
+const data = build();
+const count = data.length / 6;
+
+const vs = `#version 300 es
+in vec4 aP; in vec2 aB;
+uniform float uC4, uS4, uD4, uD3, uF, uSize, uGain;
+uniform mat3 uView; uniform vec2 uCtr, uRes;
+out float vI;
+void main() {
+  // turn in the x–w plane, then the 4D eye's perspective, then the 3D view and its perspective
+  float x2 = aP.x * uC4 - aP.w * uS4;
+  float w2 = aP.x * uS4 + aP.w * uC4;
+  float k4 = uD4 / (uD4 - w2);
+  vec3 p = uView * (vec3(x2, aP.y, aP.z) * k4);
+  float s3 = uF / (uD3 - p.z);
+  gl_Position = vec4((p.xy * s3 + uCtr) / (uRes * 0.5) - 1.0, 0.0, 1.0);
+  float kind = aB.y;
+  float sz = uSize * (kind > 1.5 && kind < 2.5 ? 1.1 : kind < 0.5 ? 0.9 : 1.0);
+  gl_PointSize = sz * clamp(k4 * s3 / uF * uD3, 0.5, 3.0);
+  vI = aB.x * uGain * (kind < 0.5 ? 1.1 : kind < 1.5 ? 4.0 : kind < 2.5 ? 1.8 : 2.2);
+}`;
+const fs = `#version 300 es
+precision highp float;
+in float vI; out vec4 o;
+void main() {
+  vec2 d = gl_PointCoord * 2.0 - 1.0;
+  o = vec4(vec3(vI * exp(-3.2 * dot(d, d))), 0.0);
+}`;
+const outFS = `#version 300 es
+precision highp float;
+uniform sampler2D uSrc; uniform vec3 uBg; uniform float uDark;
+in vec2 vNdc; out vec4 o;
+void main() {
+  float x = texture(uSrc, vNdc * 0.5 + 0.5).r;
+  float y = 1.0 - exp(-x * 1.08); // filmic shoulder: faint stars linear, bright knots roll off
+  vec3 ink = vec3(0.106, 0.102, 0.094);
+  o = vec4(uDark > 0.5 ? uBg + y * (1.0 - uBg) : mix(uBg, ink, y * 0.92), 1.0);
+}`;
+const prog = program(gl, vs, fs);
+const out = program(gl, FULLSCREEN_VS, outFS);
+const vao = gl.createVertexArray();
+gl.bindVertexArray(vao);
+const buf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+for (const [name, n, off] of [['aP', 4, 0], ['aB', 2, 16]]) {
+  const loc = gl.getAttribLocation(prog.p, name);
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 24, off);
+}
+gl.bindVertexArray(null);
+const emptyVao = gl.createVertexArray();
+
+// fit the whole turn in frame
+const REACH = (() => {
+  let r = 0;
+  for (let i = 0; i <= 120; i++) {
+    const t = START + ((END - START) * i) / 120;
+    const th = theta(t);
+    const m = quat.mat3(view(t));
+    for (let c = 0; c < 16; c++) {
+      const v = [c & 1 ? 1 : -1, c & 2 ? 1 : -1, c & 4 ? 1 : -1, c & 8 ? 1 : -1];
+      const x2 = v[0] * Math.cos(th) - v[3] * Math.sin(th);
+      const w2 = v[0] * Math.sin(th) + v[3] * Math.cos(th);
+      const k4 = D4 / (D4 - w2);
+      const p = [x2 * k4, v[1] * k4, v[2] * k4];
+      const q = [m[0] * p[0] + m[3] * p[1] + m[6] * p[2], m[1] * p[0] + m[4] * p[1] + m[7] * p[2], m[2] * p[0] + m[5] * p[1] + m[8] * p[2]];
+      const s3 = D3 / (D3 - q[2]);
+      r = Math.max(r, Math.abs(q[0] * s3), Math.abs(q[1] * s3) * 1.02);
+    }
+  }
+  return r;
+})();
+
+let fbW = 0;
+let fbH = 0;
+let fb;
+let fbTex;
+function target(W, H) {
+  if (W === fbW && H === fbH) return;
+  fbW = W;
+  fbH = H;
+  fbTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, fbTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.HALF_FLOAT, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  fb = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fbTex, 0);
+}
+
+let dragQ = null; // the visitor's turn of the 3D view, eased away after release
+const GAIN = +(params.get('gain') || 1);
+/** Adds the stars for time t into the bound float target; weight scales the light (for averaging sub-frames). */
+function drawStars(t, W, H, jitter, weight) {
+  const s = Math.min(W, H);
+  const k = (0.455 * s) / REACH; // px per unit at the center's depth
+  const th = theta(t);
+  const u = prog.u;
+  gl.useProgram(prog.p);
+  gl.uniform1f(u.uC4, Math.cos(th));
+  gl.uniform1f(u.uS4, Math.sin(th));
+  gl.uniform1f(u.uD4, D4);
+  gl.uniform1f(u.uD3, D3);
+  gl.uniform1f(u.uF, k * D3);
+  gl.uniformMatrix3fv(u.uView, false, quat.mat3(dragQ ? quat.mul(dragQ, view(t)) : view(t)));
+  gl.uniform2f(u.uCtr, W / 2 + jitter[0], H / 2 + jitter[1]);
+  gl.uniform2f(u.uRes, W, H);
+  const sizePx = Math.max(1.8, 2.6 * Math.sqrt(k / 200));
+  gl.uniform1f(u.uSize, sizePx);
+  gl.uniform1f(u.uGain, weight * GAIN * 0.42 * (k / 200) ** 2 * (2.0 / sizePx) ** 2 * (dark ? 1 : 1.15));
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE);
+  gl.bindVertexArray(vao);
+  gl.drawArrays(gl.POINTS, 0, count);
+  gl.bindVertexArray(null);
+  gl.disable(gl.BLEND);
+}
+
+function render(t, sub = 1, shutter = 0) {
+  const { W, H } = size();
+  target(W, H);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.viewport(0, 0, W, H);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  for (let i = 0; i < sub; i++) {
+    const ts = (((t + ((i + 0.5) / sub - 0.5) * shutter) % PERIOD) + PERIOD) % PERIOD;
+    drawStars(ts, W, H, sub > 1 ? halton(i) : [0, 0], 1 / sub);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, W, H);
+  gl.useProgram(out.p);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, fbTex);
+  gl.uniform1i(out.u.uSrc, 0);
+  gl.uniform3fv(out.u.uBg, dark ? [12 / 255, 12 / 255, 13 / 255] : [1, 1, 1]);
+  gl.uniform1f(out.u.uDark, dark ? 1 : 0);
+  gl.bindVertexArray(emptyVao);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindVertexArray(null);
+}
+
+const fps = +(params.get('fps') || 30);
+const still = params.has('t') ? +params.get('t') : null;
+let clock = 0;
+let dragFrom = null;
+let release = 0;
+canvas.style.cursor = 'grab';
+canvas.style.touchAction = 'none';
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  dragFrom = [e.clientX, e.clientY];
+  dragQ = dragQ ?? quat.id();
+  canvas.style.cursor = 'grabbing';
+});
+window.addEventListener('pointermove', (e) => {
+  if (!dragFrom) return;
+  const dx = (e.clientX - dragFrom[0]) * 0.0085;
+  const dy = (e.clientY - dragFrom[1]) * 0.0085;
+  dragFrom = [e.clientX, e.clientY];
+  dragQ = quat.norm(quat.mul(quat.mul(quat.axisAngle([0, 1, 0], dx), quat.axisAngle([1, 0, 0], dy)), dragQ));
+});
+window.addEventListener('pointerup', () => {
+  if (!dragFrom) return;
+  dragFrom = null;
+  release = performance.now() / 1000;
+  canvas.style.cursor = 'grab';
+});
+run(
+  (now, dt) => {
+    clock += reducedMotion ? 0 : dt;
+    if (dragQ && !dragFrom) {
+      const k = clamp((now - release - 1.0) / 1.2);
+      if (k > 0) dragQ = quat.slerp(dragQ, quat.id(), ease.smooth(k) * 0.12);
+      if (quat.angle(dragQ, quat.id()) < 0.002) dragQ = null;
+    }
+    render(still ?? clock % PERIOD);
+  },
+  { frame: (t) => render(still ?? t, +(params.get('mb') || 10), 0.35 / fps) },
+);
+</script>
+</body>
+</html>

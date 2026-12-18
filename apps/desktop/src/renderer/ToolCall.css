@@ -1,0 +1,246 @@
+/* A reply: its text and tool calls, in order. */
+.reply {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* A tool call, or a run of them, as one quiet line that opens to more. */
+.tool-call-head,
+.tool-group-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  max-width: 100%;
+  padding: 1px 0;
+  color: var(--muted);
+  line-height: var(--leading-md);
+  text-align: left;
+}
+
+/* Pointed at, --hover behind it, out past its words and icon so they stay where they are (it opens to more). */
+.tool-call-head,
+.tool-group-head {
+  position: relative;
+  isolation: isolate;
+}
+
+:is(.tool-call-head, .tool-group-head):hover::before {
+  position: absolute;
+  z-index: -1;
+  inset: -1px -6px;
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+  content: "";
+}
+
+/* Its icon's middle on its words' lowercase letters' middle (its chevron's, as near as whole pixels go). */
+.tool-call-head > svg,
+.tool-group-head > svg {
+  margin-top: 5px;
+}
+
+.tool-call-head > .tool-call-chevron,
+.tool-group-head > .tool-call-chevron {
+  margin-top: 6px;
+}
+
+.tool-call-title,
+.tool-group-title {
+  min-width: 0;
+}
+
+.tool-call.failed .tool-call-title {
+  color: var(--danger);
+}
+
+/* An opened run of calls, a line each along a thin rule. */
+.tool-group-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0 2px 6px;
+  padding-left: 13px;
+  border-left: 1px solid var(--border);
+}
+
+/* An opened call: what came back that reads as itself; raw text is copied with a right-click instead. */
+.tool-call-body {
+  margin-top: 6px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+}
+
+.tool-call-note,
+.tool-call-error {
+  margin: 0;
+  padding: 8px 10px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.tool-call-note {
+  color: var(--muted);
+}
+
+/* A command's output, as it printed it: its words in --font-mono, scrolling past 320 (a command's runs long). */
+.tool-call-output {
+  max-height: 320px;
+  margin: 0;
+  padding: 8px calc(10px - var(--scrollbar-size)) 8px 10px;
+  overflow: auto;
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.tool-call-output + .tool-call-note {
+  border-top: 1px solid var(--border);
+}
+
+/* A background agent's report (check_background's): its words as a message's. */
+.tool-call-report {
+  padding: 8px 10px;
+  font-size: var(--text-md);
+}
+
+/* A background agent's or command's line: it opens its tab in the side column (A run), the pointer saying so. */
+.tool-call-opens {
+  cursor: pointer;
+}
+
+/* A command's preview after its line's words (Running command), which stay whole: in --font-mono, one line, cut short. */
+.tool-call-opens > .tool-call-title {
+  flex: none;
+}
+
+.tool-call-preview {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool-call-error {
+  color: var(--danger);
+}
+
+.tool-call-image {
+  display: block;
+  max-width: 100%;
+}
+
+.tool-call-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 10px;
+  font-size: var(--text-sm);
+}
+
+.tool-call-answers dt {
+  color: var(--muted);
+}
+
+.tool-call-answers dd {
+  margin: 0;
+  color: var(--text);
+  cursor: auto;
+  user-select: text;
+}
+
+/* A checklist an agent keeps: the step being done a spinner in the spec items' orange, done ones checked and quieter. */
+.todo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0 2px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  list-style: none;
+  font-size: var(--text-md);
+  line-height: 19px;
+}
+
+.todo-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--text);
+}
+
+/* On its first line's lowercase letters' middle. */
+.todo-step > svg {
+  margin-top: 4px;
+  color: var(--faint);
+}
+
+.todo-step.in_progress {
+  font-weight: var(--weight-medium);
+}
+
+.todo-step.in_progress > svg {
+  color: var(--busy);
+}
+
+.todo-step.completed,
+.todo-step.cancelled {
+  color: var(--muted);
+}
+
+.todo-step.completed > svg {
+  color: var(--added);
+}
+
+.todo-step.cancelled > span {
+  text-decoration: line-through;
+}
+
+.tool-call-links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 10px 8px 26px;
+  font-size: var(--text-sm);
+}
+
+.tool-call-links a {
+  overflow-wrap: anywhere;
+}
+
+/* The plan pinned under the chat, over its input box: in the chat's column, its steps scrolling past a point. */
+.pinned-plan {
+  flex: none;
+  padding: 0 32px 6px;
+}
+
+.pinned-plan > .todo {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.pinned-plan .todo-list {
+  max-height: 168px;
+  overflow-y: auto;
+  padding-right: calc(12px - var(--scrollbar-size));
+}
+
+/* What a compacted chat was, an agent's report (a branch's agent's, a subagent's), and what a command run from a reply printed,
+   opened: in a box under its line. */
+.compacted-summary,
+.agent-report-body,
+.terminal-ran-body {
+  margin: 6px 0 2px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-md);
+}

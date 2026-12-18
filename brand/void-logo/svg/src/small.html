@@ -1,0 +1,10 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>small sizes</title>
+<style>body{margin:0;background:#ececea;display:flex;gap:18px;align-items:end;padding:16px}img{display:block}</style></head>
+<body>
+<img src="../void-fractal-icon.svg" width="32" height="32"><img src="../../master/png/void-icon-1024.png" width="32" height="32">
+<img src="../void-fractal-icon.svg" width="64" height="64"><img src="../../master/png/void-icon-1024.png" width="64" height="64">
+<img src="../void-fractal-icon.svg" width="128" height="128"><img src="../../master/png/void-icon-1024.png" width="128" height="128">
+<img src="../void-flat-icon.svg" width="128" height="128">
+<script>Promise.all([...document.images].map(i=>i.decode())).then(()=>window.__ready=true)</script>
+</body></html>

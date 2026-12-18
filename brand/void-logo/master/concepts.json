@@ -1,0 +1,62 @@
+[
+  {
+    "id": "rebuild",
+    "title": "Rebuild",
+    "line": "The icon remade from measurements, at any resolution: true isometric geometry, the per-pixel grain, the V-band and the asteroid fitted to the original.",
+    "page": "master/rebuild.html",
+    "poster": "master/png/void-icon-1024.png",
+    "files": [
+      "master/png/void-icon-4096.png",
+      "master/png/void-icon-1024.png",
+      "master/png/void-mark-4096.png",
+      "master/png/void-mark-shadow-2048.png",
+      "master/png/void-dark-2048.png",
+      "master/png/faces/",
+      "master/png/layers/",
+      "lib/void-core.js"
+    ],
+    "ground": "light",
+    "interactive": false
+  },
+  {
+    "id": "appearances",
+    "title": "App icon appearances",
+    "line": "The icon for each macOS appearance: default, dark (the cube outlined and lifted on a near-black squircle), and a grayscale one for tinted mode.",
+    "page": "master/icons.html",
+    "poster": "master/png/void-icon-dark-1024.png",
+    "files": [
+      "master/png/void-icon-light-1024.png",
+      "master/png/void-icon-dark-1024.png",
+      "master/png/void-icon-tinted-1024.png"
+    ],
+    "ground": "light",
+    "interactive": false
+  },
+  {
+    "id": "through",
+    "title": "Through",
+    "line": "The icon with its band as a curve through the cube instead of light on the faces: at rest it is the icon's V, in through the left face, down to a rounded low point deep inside and out through the top, each arm bowed gently toward you in depth; a wide soft haze among stars at depth.",
+    "page": "master/through.html?mode=icon",
+    "poster": "master/png/through-icon-1024.png",
+    "files": [
+      "master/through.html",
+      "master/png/through-icon-1024.png",
+      "master/png/through-icon-4096.png",
+      "master/png/through-mark-4096.png"
+    ],
+    "ground": "light",
+    "interactive": false
+  },
+  {
+    "id": "through-dark",
+    "title": "Through, dark",
+    "line": "The same band through the volume on black, the silhouette outlined; the curve reads like a nebula inside dark glass.",
+    "page": "master/through.html?mode=dark",
+    "poster": "master/png/through-dark-2048.png",
+    "files": [
+      "master/png/through-dark-2048.png"
+    ],
+    "ground": "dark",
+    "interactive": false
+  }
+]

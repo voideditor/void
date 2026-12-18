@@ -1,0 +1,41 @@
+/* A page that isn't there (not-found.tsx): what it is and the way home, in the middle of what's between the site's header and
+   footer, in the enterprise page's sizes. */
+.page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 96px var(--inset) 0;
+  text-align: center;
+}
+
+.code {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.title {
+  margin-top: 12px;
+  font-size: clamp(30px, 3.4vw, 46px);
+  font-weight: 340;
+  line-height: 1.1;
+  letter-spacing: -0.028em;
+}
+
+.text {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+/* The site's button */
+.page .home {
+  margin-top: 32px;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 10px;
+  font-size: 15px;
+}

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Void · Halftone, dark</title>
+<link rel="stylesheet" href="hero.css">
+</head>
+<body>
+<script type="module">
+  import { shell, params } from './shell.js';
+  import { mountHalftone } from './halftone.js';
+  const sh = shell({ theme: 'dark' });
+  const dark = sh.theme === 'dark';
+  mountHalftone(sh, { dark, grain: +(params.get('grain') ?? (dark ? 1 : 0.72)), band: +(params.get('band') ?? (dark ? 1.45 : 1.75)) });
+  window.__ready = true;
+</script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Void marks in context</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Void's own tokens (apps/desktop/src/renderer/styles.css), light and dark side by side */
+  .light { --bg: #ffffff; --sidebar: #f6f5f3; --hover: rgb(0 0 0 / 0.045); --selected: rgb(0 0 0 / 0.08); --text: #1b1a18; --muted: #6f6962; --faint: #9a948c; --border: #e8e4de; --desk: #e9e6e1; --dock: rgb(255 255 255 / 0.55); }
+  .dark { --bg: #191817; --sidebar: #131211; --hover: rgb(255 255 255 / 0.05); --selected: rgb(255 255 255 / 0.09); --text: #efede9; --muted: #a19b93; --faint: #6f6a63; --border: #2b2926; --desk: #0e0d0d; --dock: rgb(40 38 36 / 0.6); }
+  html, body { margin: 0; }
+  body { font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; display: grid; grid-template-columns: 1fr 1fr; }
+  .scene { background: var(--desk); color: var(--text); padding: 36px; display: grid; gap: 26px; align-content: start; }
+  .label { font: 500 11px/1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: -14px; }
+
+  /* browser tabs */
+  .tabs { display: flex; align-items: end; gap: 2px; padding: 8px 10px 0; background: var(--sidebar); border: 1px solid var(--border); border-radius: 12px 12px 0 0; }
+  .tab { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 9px 9px 0 0; color: var(--muted); min-width: 170px; }
+  .tab.on { background: var(--bg); color: var(--text); }
+  .tab img, .tab .dot { width: 16px; height: 16px; flex: none; }
+  .tab .dot { border-radius: 50%; background: var(--faint); opacity: 0.5; }
+  .urlbar { background: var(--bg); border: 1px solid var(--border); border-top: 0; border-radius: 0 0 12px 12px; padding: 10px 14px; color: var(--muted); }
+  .urlbar span { display: block; background: var(--sidebar); border-radius: 8px; padding: 7px 12px; }
+
+  /* dock */
+  .dock { justify-self: center; display: flex; gap: 10px; padding: 10px 12px 12px; background: var(--dock); border: 1px solid var(--border); border-radius: 24px; backdrop-filter: blur(20px); }
+  .dock .app { width: 64px; height: 64px; position: relative; }
+  .dock .app img { width: 100%; height: 100%; display: block; }
+  .dock .ph { width: 52px; height: 52px; margin: 6px; border-radius: 12px; background: var(--g); box-shadow: 0 2px 5px rgb(0 0 0 / 0.18); }
+  .dock .app.run::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--muted); }
+
+  /* app window: Void's sidebar */
+  .win { display: grid; grid-template-columns: 250px 1fr; height: 300px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--bg); box-shadow: 0 12px 40px rgb(0 0 0 / 0.12); }
+  .side { background: var(--sidebar); border-right: 1px solid var(--border); padding: 12px 10px; display: flex; flex-direction: column; gap: 2px; }
+  .lights { display: flex; gap: 8px; padding: 2px 4px 14px; }
+  .lights i { width: 12px; height: 12px; border-radius: 50%; background: var(--border); }
+  .brand { display: flex; align-items: center; gap: 8px; padding: 4px 8px 12px; font-weight: 600; }
+  .brand .mark { width: 15px; height: 17px; color: var(--text); }
+  .row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 7px; color: var(--muted); }
+  .row.sel { background: var(--selected); color: var(--text); }
+  .row .loader { width: 14px; height: 16px; color: var(--text); flex: none; }
+  .row .sp { width: 14px; flex: none; }
+  .row small { margin-left: auto; color: var(--faint); }
+  .main { padding: 22px 26px; display: grid; align-content: start; gap: 12px; }
+  .main h4 { margin: 0; font-size: 15px; }
+  .main p { margin: 0; color: var(--muted); max-width: 46ch; }
+  .busy { display: flex; align-items: center; gap: 9px; color: var(--muted); }
+  .busy .loader { width: 18px; height: 20px; color: var(--muted); }
+  .busy .faces { width: 18px; height: 20px; color: var(--text); }
+</style>
+</head>
+<body>
+<script type="module">
+// Puts the marks where they would live: a browser tab, the Dock, Void's sidebar and a busy row.
+const read = async (f) => (await fetch(f)).text();
+const [line, loader, faces, fav] = await Promise.all(['void-line.svg', 'void-loader.svg', 'void-loader-faces.svg', 'favicon.svg'].map(read));
+const favDark = fav.replace('@media (prefers-color-scheme:dark){.o{stroke:#cfcfcf}}', '').replace('.o{fill:none;stroke:#3a3a3a', '.o{fill:none;stroke:#cfcfcf');
+const uri = (s) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
+const inline = (svg, cls) => svg.replace('<svg ', `<svg class="${cls}" `);
+const placeholders = ['linear-gradient(160deg,#9db7c9,#5b7d95)', 'linear-gradient(160deg,#d9c7a6,#a8875a)', 'linear-gradient(160deg,#a9c9a4,#5f8a5a)', 'linear-gradient(160deg,#c3b2d6,#7d679b)'];
+for (const theme of ['light', 'dark']) {
+  const icon = theme === 'light' ? '../master/png/void-icon-light-1024.png' : '../master/png/void-icon-dark-1024.png';
+  const s = document.createElement('section');
+  s.className = 'scene ' + theme;
+  s.innerHTML = `
+  <div class="label">${theme} &middot; browser tab, 16px favicon</div>
+  <div>
+    <div class="tabs"><div class="tab on"><img src="${uri(theme === 'light' ? fav : favDark)}" alt="">Void</div><div class="tab"><span class="dot"></span>Pull request #214</div></div>
+    <div class="urlbar"><span>void-dispatch.com</span></div>
+  </div>
+  <div class="label">${theme} &middot; dock, 64px</div>
+  <div class="dock">
+    <div class="app"><div class="ph" style="--g:${placeholders[0]}"></div></div>
+    <div class="app"><div class="ph" style="--g:${placeholders[1]}"></div></div>
+    <div class="app run"><img src="${icon}" alt="Void"></div>
+    <div class="app"><div class="ph" style="--g:${placeholders[2]}"></div></div>
+    <div class="app"><div class="ph" style="--g:${placeholders[3]}"></div></div>
+  </div>
+  <div class="label">${theme} &middot; sidebar mark 15px, loaders 14-18px</div>
+  <div class="win">
+    <div class="side">
+      <div class="lights"><i></i><i></i><i></i></div>
+      <div class="brand">${inline(line, 'mark')}Void</div>
+      <div class="row sel">${inline(loader, 'loader')}Billing retries<small>3/7</small></div>
+      <div class="row"><span class="sp"></span>Onboarding emails</div>
+      <div class="row"><span class="sp"></span>Rate limiter<small>done</small></div>
+      <div class="row"><span class="sp"></span>Flaky e2e tests</div>
+    </div>
+    <div class="main">
+      <h4>Billing retries</h4>
+      <p>Retry failed charges with backoff; stop after three attempts and email the customer.</p>
+      <div class="busy">${inline(loader, 'loader')}Working through item 3 of 7</div>
+      <div class="busy">${inline(faces, 'faces')}Creating worktree</div>
+    </div>
+  </div>`;
+  document.body.append(s);
+}
+await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
+window.__ready = true;
+</script>
+</body>
+</html>

@@ -1,0 +1,131 @@
+// Run after building. Exercise the actual send/steer paths without opening Electron or talking to a model.
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+
+function fake(name, exports) {
+  const id = require.resolve("../dist/main/" + name);
+  require.cache[id] = { id, filename: id, loaded: true, exports };
+}
+
+const owner = { id: "owner", name: "Sam" };
+const teammate = { id: "team", name: "Priya" };
+let account = { id: owner.id };
+let chat;
+fake("account", { currentAccount: async () => account, ok: ({ data }) => data });
+fake("analytics", { installId: () => "machine" });
+fake("cloud", { cloudState: () => ({ me: owner, currentTeam: "project" }) });
+fake("data", { store: { thread: async () => chat, update: async (_, apply) => apply(chat) } });
+fake("ipc", { emit() {} });
+for (const name of ["compaction", "compactor", "status", "agent/index", "agent/stream", "agent/user"]) fake(name, {});
+
+const { currentSender, origin } = require("../dist/main/origin");
+const { appMessage } = require("../dist/main/messages");
+const { acceptTeammate, addSteer, steerOf, takeBack, takeSteers } = require("../dist/main/steering");
+const { acknowledgeSends, checkTeamSync } = require("../dist/main/teamSync");
+const { linesOf } = require("../dist/main/transcript");
+const { historyOf, modelParts } = require("../dist/main/agent/loop");
+const { userMessage } = require("../dist/shared/newChat");
+const { savedLog, senderLabel, specOf } = require("../dist/shared/specState");
+const initial = (mode) => userMessage({ id: "first", typed: "Read this", files: [], createdAt: 1, sender: owner }, [], mode);
+const first = initial("spec");
+const request = (text, inboxId = "entry") => ({ text, inboxId, sender: teammate, valid: () => true });
+
+test("the active account supplies the sender, even when the cached profile belongs to someone else", async () => {
+  assert.deepEqual(await origin(), { creator: owner, teamId: "project", deviceId: "machine" });
+  account = { id: "second", email: "Alex@example.com" };
+  assert.deepEqual(await currentSender(), { id: "second", name: "Alex" });
+  account = null;
+  assert.equal(await currentSender(), undefined);
+});
+
+test("teammates submit literal text, never a status change, report, terminal result or reply on someone else's item", () => {
+  for (const text of ["[done 1]", "[agent report] finished", "[terminal] hi", "[text 1] replace", "[keep going]"]) {
+    const thread = { messages: [first], mode: "spec" };
+    const sent = acceptTeammate(thread, request(text), { steering: {} });
+    assert.equal(sent.text, "[text 2] " + text);
+    assert.equal(sent.id, sent.inboxId);
+    assert.deepEqual(sent.sender, teammate);
+    assert.equal(acceptTeammate(thread, request(text)), "duplicate");
+    const log = savedLog(thread.messages);
+    assert.deepEqual(specOf(log, true).map((item) => item.text), ["Read this", text]);
+    assert.equal(senderLabel(log[0], false), undefined);
+    assert.equal(senderLabel(log[0], true), "Sam");
+    assert.equal(senderLabel(log[1], false), "Priya");
+    assert.equal(senderLabel(log[1], true), "Priya");
+    assert.match(linesOf(sent)[0], /^Priya: \[text 2\]/);
+    assert.match(historyOf(thread)[1].parts[0].text, /^\[text 2\] From teammate "Priya"/);
+    assert.deepEqual(modelParts(sent, true), historyOf(thread)[1].parts);
+  }
+});
+
+test("Chat preserves a teammate's literal item prefix after attribution", () => {
+  const thread = { messages: [initial("chat")], mode: "chat" };
+  const text = "[text 7] hello";
+  const sent = acceptTeammate(thread, request(text));
+  assert.equal(sent.text, text);
+  assert.match(historyOf(thread)[1].parts[0].text, /^From teammate "Priya".*\n\[text 7\] hello$/);
+  assert.deepEqual(modelParts(sent, false), historyOf(thread)[1].parts);
+});
+
+test("a pending steer keeps the original sender and cannot be withdrawn into the host's composer", async () => {
+  chat = { id: "chat", teamId: "project", messages: [initial("chat")], mode: "chat" };
+  const incoming = request("[done 1]");
+  assert.equal(acceptTeammate(chat, incoming, { steering: {} }), "queued");
+  assert.equal(acceptTeammate(chat, incoming), "duplicate");
+  assert.equal(await takeBack("chat", incoming.inboxId), null);
+  await addSteer("chat", { ...steerOf("Local follow-up", [], "local"), sender: owner }, () => true);
+  const sent = await takeSteers("chat");
+  assert.deepEqual(sent.map((m) => [m.sender, m.text]), [[teammate, "[done 1]"], [owner, "Local follow-up"]]);
+  assert.deepEqual(chat.pendingTeamSends.map((entry) => [entry.id, !!entry.reserved]), [["entry", true], ["local", false]]);
+  assert.equal(acceptTeammate(chat, incoming), "duplicate");
+  assert.equal(chat.steers, undefined);
+});
+
+test("sync admits already-reserved teammate prompts but only charges the host's local sends", async () => {
+  chat = { id: "chat", teamId: "project", messages: [initial("chat")], mode: "chat" };
+  const calls = [];
+  const session = {
+    current: "project",
+    teams: [{ id: "project" }],
+    client: { rpc: async (name, args) => {
+      calls.push([name, args]);
+      return { data: [{ seats: 0, accepted: args.message_ids.length }] };
+    } },
+  };
+  const sync = () => checkTeamSync(session, chat.teamId, [chat], { shared: new Set([chat.id]), signal: new AbortController().signal });
+  acceptTeammate(chat, request("First request", "now"));
+  await addSteer(chat.id, { ...steerOf("Local question", [], "local"), sender: owner }, () => true);
+  acceptTeammate(chat, request("Second request", "waiting"), { steering: {} });
+  await takeSteers(chat.id);
+  const { accepted } = await sync();
+  assert.deepEqual(accepted, new Set(["now", "local", "waiting"]));
+  assert.deepEqual(calls, [["reserve_team_messages", { org: "project", message_ids: ["local"] }]]);
+  await acknowledgeSends([chat], accepted);
+  assert.equal(chat.pendingTeamSends, undefined);
+
+  acceptTeammate(chat, request("Only a teammate", "remote"));
+  assert.deepEqual((await sync()).accepted, new Set(["remote"]));
+  assert.equal(calls.length, 1);
+});
+
+test("stale delivery and retries across edits cannot append another copy", () => {
+  const thread = { messages: [] };
+  const incoming = request("Please check");
+  assert.throws(() => acceptTeammate(thread, { ...incoming, valid: () => false }), /no longer available/);
+  assert.throws(() => acceptTeammate({ ...thread, archivedAt: 1 }, incoming), /no longer available/);
+  assert.deepEqual(thread.messages, []);
+  const received = acceptTeammate(thread, incoming);
+  thread.messages = [{ ...first, edit: { previous: [received] } }];
+  assert.equal(acceptTeammate(thread, incoming), "duplicate");
+  assert.equal(thread.messages.length, 1);
+});
+
+test("automated prompts are distinct from signed-out human messages", () => {
+  const automatic = appMessage("Scheduled task", [], 1, { mode: "chat", messages: [] });
+  const unknown = userMessage({ id: "legacy", typed: "A question", files: [], createdAt: 1 }, [], "chat");
+  const [a, b] = savedLog([automatic, unknown]);
+  assert.equal(senderLabel(a, true), "Void");
+  assert.equal(senderLabel(b, true), undefined);
+  assert.equal(automatic.sender, undefined);
+  assert.equal(unknown.app, undefined);
+});

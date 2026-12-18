@@ -1,0 +1,169 @@
+import { z } from "zod";
+import { SAID_NO } from "../../shared/saidNo";
+import { ENV_NAME } from "../envVars";
+import { tool, type ToolContext } from "./context";
+
+/** The tool that ends a chat's reply, waiting on the user. */
+export const ASK_TEXT_TOOL = "ask_user_text";
+
+const itemId = z.number().int().positive().describe("The number of the spec item it's about: it shows under that item");
+
+/** What's said about an item shows under it and nowhere else: an error naming the items there are, unless it's one. */
+async function known(ctx: ToolContext, input: object): Promise<void> {
+  if (!ctx.spec || !("id" in input) || typeof input.id !== "number") return;
+  const ids = (await ctx.specItems()).flatMap((item) => (item.id === null ? [] : [item.id]));
+  if (!ids.includes(input.id)) throw new Error(`There's no item ${input.id}. The spec's items are ${ids.join(", ") || "none yet"}.`);
+}
+
+/** Asking the user things: questions with options, secrets, and that the chat waits on them; in a spec, under its items. */
+export function userTools(ctx: ToolContext) {
+  const { spec } = ctx;
+  const shown = async (input: object) => {
+    await known(ctx, input);
+    return "Shown to the user.";
+  };
+  return {
+    ...askTools(ctx),
+    ...envTool(ctx),
+    show_widget: tool({
+      description: spec
+        ? "Show the user a visual under an item of their spec, when a picture says it better than words: a diagram, a chart, a mockup, options side by side. It's HTML or SVG, drawn in a sandboxed frame as tall as it is, under the item, as tell_user's notes are."
+        : "Show the user a visual in the chat, when a picture says it better than words: a diagram, a chart, a mockup, options side by side. It's HTML or SVG, drawn in a sandboxed frame as tall as it is, where the call is.",
+      inputSchema: z.object({
+        ...(spec && { id: itemId }),
+        html: z
+          .string()
+          .min(1)
+          .max(500_000)
+          .describe(
+            "HTML (a fragment: no <html>, <head> or <body>) or an <svg>. Use the app's colors and font, as CSS variables, so it fits light and dark: --text, --muted, --faint, --bg, --sidebar, --bubble, --border, --accent and --on-accent, --busy, --added, --removed, --danger, and --ui-font. Its background is the chat's. Scripts run; libraries load only from cdnjs.cloudflare.com, cdn.jsdelivr.net, unpkg.com or esm.sh, and nothing else can be fetched. Links open beside the chat",
+          ),
+      }),
+      execute: shown,
+    }),
+    ...(spec && specTools(ctx, shown)),
+  };
+}
+
+/** That the chat waits on the user, a checklist, and questions with options. */
+function askTools(ctx: ToolContext) {
+  const { spec } = ctx;
+  return {
+    [ASK_TEXT_TOOL]: tool({
+      description: spec
+        ? "Ask the user for what you need to go on with an item, to reply to in their own words (the app marks the chat in its sidebar until they do): an answer, a review, a decision, or something only they can do. What you need goes in message, in full: it's what they see, under the item, as they don't read your replies' text; their reply comes as [text <id>]. Not for questions with options to pick: those are ask_user_options. Go on with the other items meanwhile."
+        : "Show the user that this chat is waiting on them (the app marks it in its sidebar until they reply), when you can't go on without them: an answer, a review, a decision, or something only they can do. Say what you need in your reply first; calling this ends your reply.",
+      inputSchema: z.object({
+        ...(spec && {
+          id: itemId,
+          message: z.string().min(1).describe("What you need from them, in full, as Markdown: what to answer (questions with options to pick are ask_user's), or what to look at or do and where. It shows under the item; nothing else of your reply does"),
+        }),
+        awaiting: z.string().describe('What you\'re waiting for, in 4 words or fewer, e.g. "Review the plan"'),
+      }),
+      execute: async (input) => {
+        await known(ctx, input);
+        const awaiting = input.awaiting.trim();
+        if (!awaiting || awaiting.split(/\s+/).length > 4) throw new Error("Say what you're waiting for in 1 to 4 words.");
+        ctx.notify(awaiting);
+        return { shown: true };
+      },
+    }),
+    todo_write: tool({
+      description:
+        "Keep a checklist of a task's steps, which the user sees in the chat: use it for work with several steps. Send the whole list each time it changes, each step pending, in_progress (one at a time) or completed; mark a step completed as soon as it's done.",
+      inputSchema: z.object({
+        todos: z.array(z.object({ content: z.string().describe('The step, in the imperative, e.g. "Add the settings page"'), status: z.enum(["pending", "in_progress", "completed"]) })).min(1).max(30),
+      }),
+      execute: async ({ todos }) => ({ done: todos.filter((t) => t.status === "completed").length, of: todos.length }),
+    }),
+    ask_user_options: tool({
+      description: spec
+        ? "Ask the user 1 to 4 questions, each with 2 to 4 options to pick from, under an item of their spec; they can also type an answer of their own. Use it when a choice is theirs to make and the answer changes what you do. It doesn't wait: their answers come as a [text <id>] message, and you go on with other items meanwhile."
+        : "Ask the user 1 to 4 questions, each with 2 to 4 options to pick from; they can also type an answer of their own. Use it when a choice is theirs to make (an approach, a name, which of several things) and the answer changes what you do. Waits for their answers.",
+      inputSchema: z.object({
+        ...(spec && { id: itemId }),
+        questions: z
+          .array(
+            z.object({
+              question: z.string().describe("The whole question, ending with a question mark"),
+              header: z.string().max(16).describe('A label of a word or two, e.g. "Auth method"'),
+              options: z.array(z.object({ label: z.string().describe("1 to 5 words"), description: z.string().optional().describe("What choosing it means") })).min(2).max(4),
+              multiSelect: z.boolean().optional().describe("Whether they can pick more than one"),
+            }),
+          )
+          .min(1)
+          .max(4),
+      }),
+      execute: async (input, { toolCallId }) => {
+        await known(ctx, input);
+        const { questions } = input;
+        if (new Set(questions.map((q) => q.question)).size < questions.length) throw new Error("Each question must be different.");
+        // A spec's show under their item; the answers are a message of their own.
+        if (spec) {
+          ctx.notify(questions.length === 1 ? "Answer a question" : `Answer ${questions.length} questions`);
+          return { asked: true, note: "Their answers will come as a [text <id>] message." };
+        }
+        const answers = await ctx.ask(toolCallId, { kind: "questions", questions });
+        if (typeof answers !== "object" || answers === null) throw new Error(SAID_NO.skipped);
+        return { answers };
+      },
+    }),
+  };
+}
+
+/** A secret the project's commands need, for a chat with a folder in a project. */
+function envTool(ctx: ToolContext) {
+  const { env, spec } = ctx;
+  if (!env || ctx.cwd === null) return {};
+  return {
+    ask_user_env_var: tool({
+      description: spec
+        ? "Ask the user for a secret your commands need for an item of their spec, like an API key, as an environment variable. It shows under the item, where they type it into a hidden field: you never see it, and from then on every command you run in this project has it (in later chats too), with its value hidden from the output. Never ask for a secret any other way."
+        : "Ask the user for a secret your commands need, like an API key, as an environment variable. They type it into a hidden field: you never see it, and from then on every command you run in this project has it (in later chats too), with its value hidden from the output. Never ask for a secret in the chat instead.",
+      inputSchema: z.object({
+        ...(spec && { id: itemId }),
+        name: z.string().regex(ENV_NAME).describe("e.g. STRIPE_SECRET_KEY"),
+        reason: z.string().describe("What it's for, in a sentence the user sees"),
+        replace: z.boolean().optional().describe("Ask again though it's set, e.g. when the value they gave was wrong"),
+      }),
+      execute: async (input, { toolCallId }) => {
+        await known(ctx, input);
+        const { name, reason, replace } = input;
+        if (!replace && (await env.names()).includes(name)) return { name, set: true, note: "It was already set." };
+        const answer = await ctx.ask(toolCallId, { kind: "env", name, reason });
+        const value = typeof answer === "object" && answer !== null && "value" in answer ? answer.value : undefined;
+        if (!value) throw new Error(SAID_NO.notGiven(name));
+        await env.set(name, value);
+        return { name, set: true };
+      },
+    }),
+  };
+}
+
+/** Spec mode's: what the agent shows the user under each item, which is all they read of its reply. */
+function specTools(ctx: ToolContext, shown: (input: object) => Promise<string>) {
+  return {
+    tell_user: tool({
+      description:
+        "Show the user what they should see about an item of their spec: the answer to what they asked, a decision they'd want to know of, a problem you hit, or something only they can do. They work from a spec and don't read your replies' text; this shows under the item, as your reply to it. Never a question: ask with ask_user_options or ask_user_text. Briefly, and never a summary of routine work.",
+      inputSchema: z.object({ id: itemId, text: z.string().describe("Markdown, shown to the user under the item") }),
+      execute: shown,
+    }),
+    list_items: tool({
+      description:
+        'List the items of the user\'s spec as they see them: each one\'s number, its words, and where it stands: queued (not started, or opened again by more from them), in_progress (you said you\'re on it), done (as you said, or as they marked it), or revoked (they dropped it); and waiting, when what you asked them about it waits for their answer. With states, only those in them, as ["queued", "in_progress"] for what\'s left to do.',
+      inputSchema: z.object({ states: z.array(z.enum(["queued", "in_progress", "done", "revoked"])).optional().describe("Only items in these states; all of them if none") }),
+      execute: async ({ states }) => {
+        const only = states && new Set<string>(states);
+        const items = (await ctx.specItems()).filter((item) => item.id !== null && (!only || only.has(item.state)));
+        return items.map((item) => ({ id: item.id, state: item.state, ...(item.awaiting.length > 0 && { waiting: true }), text: item.text }));
+      },
+    }),
+    item_status: tool({
+      description:
+        "Show the user what you're doing with an item of their spec: in_progress when you start on it, hand it off, or go back to it (after [text <id>], say), done as soon as it's finished (each time, not once all are), and done too when it no longer needs doing (what came after it replaced or undid it, say) or wanted only a word from you (a question you've answered with tell_user, a greeting). It shows as done only once you say so, whatever you tell_user or show_widget about it, and more from them about it ([text <id>]) opens it again.",
+      inputSchema: z.object({ id: z.number().int().positive().describe("The item's number"), status: z.enum(["in_progress", "done"]) }),
+      execute: shown,
+    }),
+  };
+}

@@ -1,0 +1,222 @@
+name: Release
+
+# The app built for each platform and published as one GitHub release, v<version> from apps/desktop/package.json: on a version
+# bump pushed to main, or run by hand; a version that's out already is left as it is. Each platform's built on a machine of its
+# own (Linux on one of each chip, as node-pty brings no Linux builds and is compiled as it installs); the release is made once
+# they all are. The Mac app's signed and notarized as Void was, with its secrets (CERTIFICATE_OSX_*: the Developer ID
+# certificate and its password, and the Apple ID, app-specific password and team that notarize); without them, signed ad hoc.
+# Windows' is signed with Azure Artifact Signing, as kube.new's is: signed in to Azure as this run (OIDC, as the signing app,
+# AZURE_CLIENT_ID in the directory AZURE_TENANT_ID, which trusts this repo's release environment), with Glass Devtools'
+# certificate (ARTIFACT_SIGNING_*: the signing service's endpoint, its account and its certificate profile). Linux's is
+# unsigned (see apps/desktop/scripts/dist.mjs).
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the release (off, it builds every platform without publishing, to see that they build)
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths: [apps/desktop/package.json]
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      make: ${{ steps.version.outputs.make }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The release to make
+        id: version
+        run: |
+          tag="v$(node -p "require('./apps/desktop/package.json').version")"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          if [ "$PUBLISH" != "true" ]; then
+            echo "make=true" >> "$GITHUB_OUTPUT"
+            echo "Building $tag for every platform, not publishing it." >> "$GITHUB_STEP_SUMMARY"
+          elif gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag is out already." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "make=true" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # true on a push; run by hand, as asked
+          PUBLISH: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
+
+  build:
+    needs: version
+    if: needs.version.outputs.make == 'true'
+    strategy:
+      # each platform built to the end, so one run shows every one that fails
+      fail-fast: false
+      matrix:
+        include:
+          - name: mac
+            runs-on: macos-26
+            files: |
+              apps/desktop/release/Void-*.dmg
+              apps/desktop/release/Void-*.zip
+              apps/desktop/release/Void-*.zip.blockmap
+              apps/desktop/release/latest-mac.yml
+          - name: windows
+            runs-on: windows-latest
+            files: |
+              apps/desktop/release/Void-Setup.exe
+              apps/desktop/release/Void-Setup.exe.blockmap
+              apps/desktop/release/latest.yml
+          # Ubuntu 22.04: node-pty's compiled against its older glibc, so it loads on older systems too
+          - name: linux-x64
+            runs-on: ubuntu-22.04
+            files: |
+              apps/desktop/release/Void-*.AppImage
+              apps/desktop/release/Void-*.deb
+              apps/desktop/release/latest-linux.yml
+          - name: linux-arm64
+            runs-on: ubuntu-22.04-arm
+            files: |
+              apps/desktop/release/Void-*.AppImage
+              apps/desktop/release/Void-*.deb
+              apps/desktop/release/latest-linux-arm64.yml
+    name: build (${{ matrix.name }})
+    runs-on: ${{ matrix.runs-on }}
+    # the environment Azure lets sign Windows' app
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # electron-builder's own fpm, which makes the .deb, is for x64 only: on Arm, the system's. And a display for the smoke test.
+      - name: fpm, for the .deb on Arm
+        if: matrix.name == 'linux-arm64'
+        run: sudo apt-get update && sudo apt-get install -y ruby ruby-dev && sudo gem install fpm --no-document
+
+      - name: A display, for the smoke test
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # Windows' app is signed as it's built, as the Azure CLI's sign-in (dist.mjs). The token GitHub signs in with lasts
+      # minutes, and the build signs for longer, so the signing service's token's fetched now, for the build to find.
+      - name: Sign in to Azure
+        if: matrix.name == 'windows'
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+
+      - name: The signing service's token
+        if: matrix.name == 'windows'
+        run: az account get-access-token --resource https://codesigning.azure.net --output none
+
+      - name: Build
+        run: pnpm --filter @void/desktop dist
+        env:
+          CSC_LINK: ${{ matrix.name == 'mac' && secrets.CERTIFICATE_OSX_P12_DATA || '' }}
+          CSC_KEY_PASSWORD: ${{ matrix.name == 'mac' && secrets.CERTIFICATE_OSX_P12_PASSWORD || '' }}
+          APPLE_ID: ${{ matrix.name == 'mac' && secrets.CERTIFICATE_OSX_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ matrix.name == 'mac' && secrets.CERTIFICATE_OSX_APP_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ matrix.name == 'mac' && secrets.CERTIFICATE_OSX_TEAM_ID || '' }}
+          ARTIFACT_SIGNING_ENDPOINT: ${{ matrix.name == 'windows' && secrets.ARTIFACT_SIGNING_ENDPOINT || '' }}
+          ARTIFACT_SIGNING_ACCOUNT: ${{ matrix.name == 'windows' && secrets.ARTIFACT_SIGNING_ACCOUNT || '' }}
+          ARTIFACT_SIGNING_PROFILE: ${{ matrix.name == 'windows' && secrets.ARTIFACT_SIGNING_PROFILE || '' }}
+          USE_SYSTEM_FPM: ${{ matrix.name == 'linux-arm64' && 'true' || '' }}
+
+      - name: What it made
+        shell: bash
+        run: ls -la apps/desktop/release
+
+      # Every program Windows' app ships, and its installer, signed by Glass Devtools; and Claude Code and Codex, which are
+      # signed too, still run.
+      - name: Signed
+        if: matrix.name == 'windows'
+        working-directory: apps/desktop/release
+        run: |
+          $unsigned = 0
+          foreach ($file in @(Get-Item Void-Setup.exe) + @(Get-ChildItem win-unpacked, win-arm64-unpacked -Recurse -Filter *.exe)) {
+            $signature = Get-AuthenticodeSignature $file.FullName
+            "$($signature.Status)  $($signature.SignerCertificate.Subject)  $(Resolve-Path -Relative $file.FullName)"
+            if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notlike 'CN="Glass Devtools, Inc.",*') { $unsigned++ }
+          }
+          if ($unsigned) { throw "$unsigned of them aren't signed by Glass Devtools." }
+          foreach ($agent in "claude-code/claude.exe", "codex/codex.exe") {
+            & "./win-unpacked/resources/$agent" --version
+            if ($LASTEXITCODE) { throw "$agent doesn't run." }
+          }
+
+      # The app as built, run as it's packaged, on this system: its window renders, its terminal's shell starts, a command
+      # runs, and a worktree's made (main.ts's smoke test), on data of its own
+      - name: Smoke test
+        shell: bash
+        timeout-minutes: 10
+        working-directory: apps/desktop/release
+        run: |
+          export VOID_DATA_DIR="$RUNNER_TEMP/void-data"
+          case "${{ matrix.name }}" in
+            mac) apps=(mac-arm64/Void.app/Contents/MacOS/Void mac-universal/Void.app/Contents/MacOS/Void) ;;
+            windows) apps=(win-unpacked/void-desktop.exe) ;;
+            linux-x64) apps=(linux-unpacked/void-desktop) ;;
+            linux-arm64) apps=(linux-arm64-unpacked/void-desktop) ;;
+          esac
+          for app in "${apps[@]}"; do
+            echo "== $app"
+            rm -rf "$VOID_DATA_DIR"
+            if [ "$RUNNER_OS" = Linux ]; then
+              xvfb-run -a "./$app" --smoke-test --no-sandbox
+            else
+              "./$app" --smoke-test
+            fi
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+
+  publish:
+    needs: [version, build]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: built
+          merge-multiple: true
+
+      - name: Publish
+        run: |
+          ls -la built
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
+          notes="Download for the Mac ([Apple silicon]($url/Void-arm64.dmg), [Intel]($url/Void-x64.dmg), or [either]($url/Void-universal.dmg)), [Windows]($url/Void-Setup.exe), or Linux (the AppImage or .deb for your chip, below)."
+          notes="$notes"$'\n\n'"On Linux, make the AppImage executable (chmod +x) to run it."
+          if [ -z "$SIGNED" ]; then
+            notes="$notes"$'\n\n'"The Mac's isn't notarized: if macOS won't open it, allow it in System Settings › Privacy & Security (Open Anyway)."
+          fi
+          # Each platform's installers, and what the app updates itself from (src/main/updates.ts): latest-mac.yml, latest.yml
+          # and latest-linux(-arm64).yml, which say which version's newest, and the files they name, with their blockmaps,
+          # so an update downloads only what changed.
+          gh release create "$TAG" built/* --title "Void $TAG" --notes "$notes" --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+          SIGNED: ${{ secrets.CERTIFICATE_OSX_P12_DATA != '' && 'yes' || '' }}

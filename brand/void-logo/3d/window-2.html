@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Window 2 · Void</title>
+<style>
+  :root { --ground: #0c0c0d; }
+  :root[data-bg="light"] { --ground: #ffffff; }
+  html, body { margin: 0; height: 100%; background: var(--ground); overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="The Void cube as clear glass with deep space inside, the V glowing through its middle"></canvas>
+<script type="module">
+// Window 2: Window in the glass view (glass.js). Clear glass with deep space inside: the whole shared sky, a faint
+// nebula gathered along the V, the V glowing through the middle, and the asteroid orbiting once a loop through its
+// place in the icon. A softbox's reflection slides across the glass as it turns; the near edges cross over the V and
+// the far ones, dashed, pass behind it, all through a real perspective camera. It rests a little turned from the
+// icon's pose; drag to spin it. ?bg=light for ink on white.
+import { createGL, quat, EDGE_PROJ, Spinner, run, autosize, params, reducedMotion, turn, clamp, makeAccumulator } from './gl.js';
+import { ASTEROID3D } from '../lib/void-core.js';
+import { ROCK } from './through.js';
+import { createGlassCube, REST } from './glass.js';
+
+const bg = params.get('bg') === 'light' ? 'light' : 'dark';
+document.documentElement.dataset.bg = bg;
+const dark = bg === 'dark';
+const canvas = document.getElementById('c');
+const gl = createGL(canvas, { antialias: false });
+const size = autosize(canvas, 2, 3.2e6);
+const scale = +(params.get('scale') || 1);
+
+// ---- the loop (8 s): rest, a slow full turn with a breath of elevation, rest ----
+const PERIOD = 8;
+const START = 0.8;
+const END = PERIOD - 0.8;
+const VERTICAL = quat.apply(REST, [0, 1, 0]);
+function pose(t) {
+  const p = turn((t - START) / (END - START), { over: 0.006, back: 0.12 });
+  const spin = quat.axisAngle(VERTICAL, -2 * Math.PI * p);
+  const lift = quat.axisAngle([1, 0, 0], ((16 * Math.PI) / 180) * Math.sin(Math.PI * clamp(p)) ** 2);
+  return quat.mul(lift, quat.mul(spin, REST));
+}
+
+// ---- the asteroid: once around a loop inside the cube, through its place in the icon (ASTEROID3D) at rest ----
+const orbit = (() => {
+  const P0 = ASTEROID3D.p;
+  const vn = ROCK.dir;
+  const toC = P0.map((c) => -c);
+  const d = toC[0] * vn[0] + toC[1] * vn[1] + toC[2] * vn[2];
+  const radial = toC.map((c, i) => c - d * vn[i]);
+  const rl = Math.hypot(...radial);
+  const rad = 0.42;
+  const C0 = P0.map((c, i) => c + (radial[i] / rl) * rad);
+  return { C0, A: P0.map((c, i) => c - C0[i]), B: vn.map((c) => c * rad) };
+})();
+
+const cube = createGlassCube(gl, { nebula: true });
+const accumulate = makeAccumulator(gl);
+
+function drawScene(q, t, W, H, jitter = [0, 0], seed = 0) {
+  const s = Math.min(W, H);
+  const edge = (327 / 1024) * s * scale;
+  const ph = (2 * Math.PI * t) / PERIOD;
+  const at = [0, 1, 2].map((i) => orbit.C0[i] + orbit.A[i] * Math.cos(ph) + orbit.B[i] * Math.sin(ph));
+  const vel = [0, 1, 2].map((i) => -orbit.A[i] * Math.sin(ph) + orbit.B[i] * Math.cos(ph));
+  const vl = Math.hypot(...vel) || 1;
+  cube.draw({
+    q,
+    W,
+    H,
+    cx: W / 2 + jitter[0],
+    cy: H / 2 + (15 / 1024) * s * scale + jitter[1],
+    k: edge / EDGE_PROJ,
+    D: 9,
+    dark,
+    t,
+    seed,
+    glass: dark ? [0.055, 0.035, 1.6, 0.18] : [0.05, 0.03, 1.6, 0.06],
+    v: dark ? 1.1 : 1.05,
+    nebula: dark ? 1 : 0.7,
+    glint: 1,
+    stars: 2400,
+    starGain: dark ? 0.95 : 0.7,
+    rock: { at, dir: vel.map((v) => v / vl), spin: ph * 3 },
+    shadow: !dark,
+  });
+}
+
+function render(q, t) {
+  const { W, H } = size();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, W, H);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  drawScene(q, t, W, H, [0, 0], (t * 7.31) % 1);
+}
+const fps = +(params.get('fps') || 30);
+const subframes = +(params.get('mb') || 10);
+function renderCapture(t) {
+  const { W, H } = size();
+  const shutter = 0.35 / fps;
+  accumulate(W, H, subframes, (j, i) => {
+    const ts = (((t + ((i + 0.5) / subframes - 0.5) * shutter) % PERIOD) + PERIOD) % PERIOD;
+    drawScene(pose(ts), ts, W, H, j, i / subframes);
+  });
+}
+
+const still = params.has('t') ? +params.get('t') : null;
+const spinner = new Spinner(canvas, { pose, period: PERIOD, home: REST });
+let clock = 0;
+run(
+  (now, dt) => {
+    clock += reducedMotion ? 0 : dt;
+    if (still !== null) return render(pose(still), still);
+    render(spinner.step(now, dt, reducedMotion).q, clock % PERIOD);
+  },
+  { frame: (t) => renderCapture(still ?? t) },
+);
+</script>
+</body>
+</html>

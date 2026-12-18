@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "website",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@void/website", "dev", "--port", "5317", "--strictPort"],
+      "port": 5317
+    },
+    {
+      "name": "site",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@void/site", "dev", "--port", "5318"],
+      "port": 5318
+    },
+    {
+      "name": "void-logo",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "5340", "--bind", "127.0.0.1", "--directory", "brand/void-logo"],
+      "port": 5340
+    }
+  ]
+}

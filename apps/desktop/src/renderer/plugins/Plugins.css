@@ -1,0 +1,90 @@
+.plugins-page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.plugins-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* None found: the line in a row's place, its words where a row's name is (past its logo). */
+.list-item.plugins-empty {
+  padding-left: calc(var(--inset-row) + 16px + 8px);
+}
+
+.plugin-row > .list-detail,
+.plugin-open > .list-detail {
+  flex: 1 1 0;
+}
+
+/* An added one's part that opens its tools: its logo, name, caret and detail. */
+.plugin-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 100%;
+  text-align: left;
+}
+
+/* Its ⋯ as far in from the row's end as from its top and bottom (docs/design.md, Hover buttons). */
+.plugin-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-right: calc((var(--control-lg) - var(--control-sm)) / 2 - var(--inset-row));
+  margin-left: auto;
+}
+
+.plugin-spinner {
+  color: var(--muted);
+}
+
+.plugin-note {
+  color: var(--faint);
+  font-size: var(--text-sm);
+}
+
+.plugin-failed {
+  color: var(--danger);
+}
+
+.plugin-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+  padding-left: 24px;
+}
+
+.plugins-more {
+  display: grid;
+  place-items: center;
+  min-height: var(--control-lg);
+  color: var(--muted);
+}
+
+/* The first run's step, as the Welcome screen's other steps are. */
+.connect-step {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* A part: its section label over its rows, 4 apart; parts 24 apart (the Plugins page's first 24 under its search). */
+.plugins-part,
+.connect-step-part {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 24px;
+}
+
+.connect-step-about + .connect-step-part {
+  margin-top: 32px;
+}

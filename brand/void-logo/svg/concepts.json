@@ -1,0 +1,195 @@
+[
+  {
+    "id": "fractal",
+    "title": "Fractal",
+    "line": "The icon in pure vector: one fractal-noise field (feTurbulence) under all three faces, tuned to the icon's speckle, with the V-band and asteroid as soft light. 5 KB at any size.",
+    "page": null,
+    "poster": "svg/png/void-fractal-icon.png",
+    "files": [
+      "svg/void-fractal.svg",
+      "svg/void-fractal-icon.svg",
+      "svg/void-fractal-dark.svg",
+      "svg/void-fractal-outlined.svg"
+    ],
+    "ground": "light",
+    "interactive": false
+  },
+  {
+    "id": "flat",
+    "title": "Flat",
+    "line": "No filters at all: three tones, a band built from stacked strokes, and a sparse star field, so it renders the same in email, Figma, slides and print.",
+    "page": null,
+    "poster": "svg/png/void-flat-icon.png",
+    "files": [
+      "svg/void-flat.svg",
+      "svg/void-flat-icon.svg",
+      "svg/void-flat-dark.svg"
+    ],
+    "ground": "light",
+    "interactive": false
+  },
+  {
+    "id": "through-vector",
+    "title": "Through, vector",
+    "line": "The band through the cube as SVG: the fractal faces, the V inside as a soft haze that is brightest near the glass and dims as it runs deep, and stars at depth with the far ones blurred. Light and dark versions.",
+    "page": null,
+    "poster": "svg/png/void-through.png",
+    "files": [
+      "svg/void-through.svg",
+      "svg/void-through-dark.svg"
+    ],
+    "ground": "light",
+    "interactive": false
+  },
+  {
+    "id": "stipple",
+    "title": "Stipple",
+    "line": "6,500 stars placed by weighted Voronoi stippling, denser where the icon is brighter, with a few brighter ones: the grain becomes real points.",
+    "page": null,
+    "poster": "svg/png/void-stipple-dark.png",
+    "files": [
+      "svg/void-stipple.svg",
+      "svg/void-stipple-dark.svg"
+    ],
+    "ground": "dark",
+    "interactive": false
+  },
+  {
+    "id": "engraving",
+    "title": "Engraving",
+    "line": "Ink dots on paper, densest on the dark top face; the band and asteroid show as paper. A print and merch mark with no fills at all.",
+    "page": null,
+    "poster": "svg/png/void-engraving.png",
+    "files": [
+      "svg/void-engraving.svg"
+    ],
+    "ground": "light",
+    "interactive": false
+  },
+  {
+    "id": "droste",
+    "title": "Droste",
+    "line": "The logo printed on its own faces, four levels deep: each face carries the whole mark through that face's projection, so every cube holds cubes. 2 KB of nested use elements.",
+    "page": null,
+    "poster": "svg/png/void-droste.png",
+    "files": [
+      "svg/void-droste.svg"
+    ],
+    "ground": "light",
+    "interactive": false
+  },
+  {
+    "id": "1bit",
+    "title": "1-bit",
+    "line": "The cube Atkinson-dithered to pure black and white like a classic Mac icon: the dither becomes the stars, and the asteroid and Y survive as white pixels. 48, 96 and 160 px, plus an SVG of pixel runs.",
+    "page": null,
+    "poster": "svg/png/void-1bit-160-x8.png",
+    "files": [
+      "svg/void-1bit.svg",
+      "svg/png/void-1bit-48.png",
+      "svg/png/void-1bit-96.png",
+      "svg/png/void-1bit-160.png"
+    ],
+    "ground": "light",
+    "interactive": false,
+    "pixelated": true
+  },
+  {
+    "id": "line",
+    "title": "Line",
+    "line": "A monoline mark in currentColor for UI: the outline, the Y, the band and the asteroid as strokes. Takes the color of the text around it.",
+    "page": null,
+    "poster": "svg/png/void-line-ink.png",
+    "files": [
+      "svg/void-line.svg"
+    ],
+    "ground": "light",
+    "interactive": false
+  },
+  {
+    "id": "glyph",
+    "title": "Glyph",
+    "line": "A solid one-color cube with the Y, the band and the asteroid cut out: for stamps, embossing, single-color print and dark mode.",
+    "page": null,
+    "poster": "svg/png/void-glyph-ink.png",
+    "files": [
+      "svg/void-glyph.svg"
+    ],
+    "ground": "light",
+    "interactive": false
+  },
+  {
+    "id": "tones",
+    "title": "Tones",
+    "line": "The three faces as three strengths of one ink, the cut-outs kept: the icon's shading in any single color.",
+    "page": null,
+    "poster": "svg/png/void-tones-ink.png",
+    "files": [
+      "svg/void-tones.svg"
+    ],
+    "ground": "light",
+    "interactive": false
+  },
+  {
+    "id": "favicon",
+    "title": "Favicon",
+    "line": "Drawn on a 32px grid so edges land on pixels; the SVG adds its own outline in dark mode. PNGs from 16 to 512 and a .ico.",
+    "page": null,
+    "poster": "svg/png/favicon-512.png",
+    "files": [
+      "svg/favicon.svg",
+      "svg/favicon.ico",
+      "svg/png/favicon-16.png",
+      "svg/png/favicon-32.png",
+      "svg/png/favicon-180.png",
+      "svg/png/favicon-512.png"
+    ],
+    "ground": "light",
+    "interactive": false
+  },
+  {
+    "id": "loader",
+    "title": "Loaders",
+    "line": "Animated SVG for busy states: a comet of light runs along the V-band at one steady speed, its tail fading behind it, while the asteroid streaks by, or the three faces light in turn. CSS inside the file, so it animates in an img tag and stops for reduced motion.",
+    "page": null,
+    "poster": "svg/void-loader.svg",
+    "files": [
+      "svg/void-loader.svg",
+      "svg/void-loader-faces.svg"
+    ],
+    "ground": "light",
+    "interactive": false
+  },
+  {
+    "id": "lockups",
+    "title": "Lockups",
+    "line": "The cube with VOID and void set in Inter (as outlines, kerned), and a VOID drawn from the cube's own 60° geometry.",
+    "page": null,
+    "poster": "svg/png/lockup-caps.png",
+    "files": [
+      "svg/lockup-caps.svg",
+      "svg/lockup-void.svg",
+      "svg/lockup-geometric.svg",
+      "svg/lockup-caps-dark.svg",
+      "svg/lockup-void-dark.svg",
+      "svg/lockup-geometric-dark.svg"
+    ],
+    "ground": "light",
+    "interactive": false
+  },
+  {
+    "id": "in-context",
+    "title": "In context",
+    "line": "The marks where they would live, at their real sizes and in both themes: the favicon in a browser tab, the icon in the Dock, the line mark and loaders in Void's sidebar.",
+    "page": "svg/in-context.html",
+    "poster": "svg/png/in-context.png",
+    "files": [
+      "svg/in-context.html",
+      "svg/png/in-context.png"
+    ],
+    "ground": "light",
+    "interactive": false,
+    "wide": true,
+    "full": true
+  }
+]

@@ -1,0 +1,241 @@
+/*
+ * Reviewer agents (review-demo.tsx), across the page's column: the commit, lines out to its three reviewers, lines on from
+ * them to the merge. Gray till it comes to life (alive.ts). Every line one gray, and one light over it once lit; every box one
+ * outline; color only where it means something: the bots, a pass (status-mark.tsx), the merge.
+ */
+.panel {
+  width: min(1040px, 100%);
+  container-type: inline-size;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--field);
+  font-size: 14px;
+  filter: grayscale(1);
+  transition: filter 500ms ease;
+}
+
+.panel[data-alive] {
+  filter: none;
+}
+
+.diagram {
+  display: grid;
+  grid-template-columns: minmax(244px, 1.85fr) minmax(0, 1fr) minmax(244px, 1.85fr) minmax(0, 1fr) 56px;
+  align-items: center;
+  padding: 58px 6cqw 40px;
+}
+
+.commit,
+.row {
+  padding-inline: 16px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+}
+
+.commit {
+  padding-block: 16px;
+  line-height: 20px;
+}
+
+.details,
+.row,
+.status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.details {
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.added {
+  margin-left: auto;
+  color: #3fb950;
+}
+
+.removed {
+  color: var(--danger);
+}
+
+/* The lines: to the middles of the three 48px rows, 10px apart. */
+.branches {
+  width: 100%;
+  height: 118px;
+  stroke: #333337;
+  stroke-width: 1.25;
+}
+
+.join {
+  transform: scaleX(-1);
+}
+
+.lit {
+  stroke: #8d8d93;
+  opacity: 0;
+  transition: opacity 500ms ease;
+}
+
+.lit[data-on] {
+  opacity: 1;
+}
+
+.reviewers {
+  position: relative;
+  display: grid;
+  gap: 10px;
+}
+
+.label {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.row {
+  height: 48px;
+}
+
+.status {
+  gap: 8px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Keep the ring and icon the same size as the change becomes ready to merge. */
+.merge {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  font-size: 13px;
+}
+
+.merge svg {
+  width: 56px;
+  height: 56px;
+  padding: 14px;
+  border: 2px solid #39393e;
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--muted);
+  stroke-width: 1.65;
+  transition: color 450ms ease, background-color 450ms ease, border-color 450ms ease, box-shadow 450ms ease;
+}
+
+.merge[data-on] svg {
+  border-color: rgb(163 113 247 / 0.85);
+  background: #1f1829;
+  color: #c4a2fa;
+  box-shadow: 0 0 24px rgb(163 113 247 / 0.16);
+}
+
+.merge span {
+  position: absolute;
+  top: calc(100% + 10px);
+  color: #c4a2fa;
+  font-weight: 500;
+  opacity: 0;
+  translate: 0 4px;
+  transition: opacity 300ms ease, translate 300ms ease;
+}
+
+.merge[data-on] span {
+  opacity: 1;
+  translate: none;
+}
+
+/* On narrow screens each reviewer lights its horizontal line as it passes.
+   The first pass lights the whole vertical rail to the merge. */
+@container (max-width: 720px) {
+  .diagram {
+    --rail: 16px;
+    grid-template-columns: minmax(0, 350px);
+    justify-content: center;
+    padding: 24px calc(4cqw + var(--rail)) 52px 4cqw;
+  }
+
+  .branches {
+    display: none;
+  }
+
+  .reviewers::before {
+    content: "";
+    justify-self: center;
+    height: 24px;
+    border-left: 1px solid #333337;
+  }
+
+  .label {
+    position: static;
+    margin-bottom: 4px;
+    text-align: center;
+  }
+
+  .row {
+    position: relative;
+    gap: 8px;
+    padding-inline: 10px;
+  }
+
+  .row::after,
+  .merge::before {
+    box-sizing: border-box;
+  }
+
+  .row::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: calc(100% + 1px);
+    width: var(--rail);
+    height: 58px;
+    border-top: 1px solid #333337;
+    border-right: 1px solid #333337;
+    transition: border-color 500ms ease;
+  }
+
+  .row[data-passed]::after {
+    border-top-color: #8d8d93;
+  }
+
+  .diagram[data-joined] .row::after {
+    border-right-color: #8d8d93;
+  }
+
+  .row:nth-last-child(3)::after {
+    border-top-right-radius: 10px;
+  }
+
+  .row:last-child::after {
+    height: 0;
+  }
+
+  .merge {
+    margin-top: 24px;
+  }
+
+  .merge::before {
+    content: "";
+    position: absolute;
+    right: calc(-1 * var(--rail));
+    bottom: 50%;
+    width: calc(50% + var(--rail) - 28px);
+    height: 76px;
+    border-right: 1px solid;
+    border-bottom: 1px solid;
+    border-bottom-right-radius: 10px;
+    color: #333337;
+    transition: color 500ms ease;
+  }
+
+  .diagram[data-joined] .merge::before {
+    color: #8d8d93;
+  }
+}

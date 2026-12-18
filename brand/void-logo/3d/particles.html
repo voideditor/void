@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Particles · Void</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0c0c0d; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="The Void cube, made of stars, dissolving into a galaxy and back"></canvas>
+<script type="module">
+import { createGL, program, FULLSCREEN_VS, quat, ISO, LIGHT, EDGE_PROJ, run, autosize, params, reducedMotion, clamp, ease, halton } from './gl.js';
+import { FACES3D, bandField, asteroidField, rng, BAND } from '../lib/void-core.js';
+
+const canvas = document.getElementById('c');
+const gl = createGL(canvas, { antialias: false, alpha: false });
+gl.getExtension('EXT_color_buffer_float');
+gl.getExtension('EXT_color_buffer_half_float');
+gl.getExtension('EXT_float_blend');
+const size = autosize(canvas, 2, 4.2e6);
+const scale = +(params.get('scale') || 1);
+const count = +(params.get('n') || 360000);
+
+// ---- the loop (8 s): rest as the icon · dissolve into a galaxy while turning · the galaxy wheels · fold back ----
+const PERIOD = 8;
+const T_OUT = [0.9, 3.3]; // dissolving
+const T_IN = [4.9, 7.3]; // re-forming
+function progress(t) {
+  if (t < T_OUT[0]) return 0;
+  if (t < T_OUT[1]) return (t - T_OUT[0]) / (T_OUT[1] - T_OUT[0]);
+  if (t < T_IN[0]) return 1;
+  if (t < T_IN[1]) return 1 - (t - T_IN[0]) / (T_IN[1] - T_IN[0]);
+  return 0;
+}
+const VERTICAL = quat.apply(ISO, [0, 1, 0]);
+function cubePose(t) {
+  // a full turn about its own vertical spread over the whole trip, so it comes home in the icon's pose
+  const s = clamp((t - T_OUT[0]) / (T_IN[1] - T_OUT[0]));
+  return quat.mul(quat.axisAngle(VERTICAL, -2 * Math.PI * ease.smoother(s)), ISO);
+}
+
+// ---- particles: each star has a home on the cube and one in a galaxy that lies in the cube's own horizontal
+// plane, so the turn carries straight through: the cube spins, flattens, and winds out into two arms ----
+function build() {
+  const rand = rng(20261205);
+  const gauss = () => Math.sqrt(-2 * Math.log(Math.max(1e-9, rand()))) * Math.cos(2 * Math.PI * rand());
+  const cube = new Float32Array(count * 3);
+  const gal = new Float32Array(count * 4); // galaxy target in cylindrical coords: r, angle, height, kind
+  const info = new Float32Array(count * 4); // brightness, delay, face (0-5; 6+ edges), seed
+  const faces = ['top', 'left', 'right', 'back', 'rear', 'bottom'];
+  const M = 256;
+  const bands = faces.map((f) => bandField(f, M));
+  const ast = asteroidField('right', M);
+  const astMax = ast.reduce((a, b) => Math.max(a, b), 0);
+  let i = 0;
+  const onFace = (fi, u, v) => {
+    const { O, U, V } = FACES3D[faces[fi]];
+    return [0, 1, 2].map((k) => O[k] + 2 * (u * U[k] + v * V[k]));
+  };
+  const sample = (arr, u, v) => arr[Math.min(M - 1, Math.floor(v * M)) * M + Math.min(M - 1, Math.floor(u * M))];
+  const nEdge = Math.round(count * 0.04);
+  const nAst = Math.round(count * 0.018);
+  const nBand = Math.round(count * 0.15);
+  const nFace = count - nEdge - nAst - nBand;
+  const ARMS = 2;
+  const PITCH = 0.3;
+  const R0 = 0.14;
+  const armAngle = (r, arm) => arm * Math.PI + Math.log(r / R0) / Math.tan(PITCH);
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  // the arm angle at radius r nearest to azimuth phi
+  const nearestArm = (r, phi) => {
+    let best = 0;
+    let bd = 9;
+    for (let arm = 0; arm < ARMS; arm++) {
+      const d = Math.abs(wrap(armAngle(r, arm) - phi));
+      if (d < bd) {
+        bd = d;
+        best = phi + wrap(armAngle(r, arm) - phi);
+      }
+    }
+    return best;
+  };
+  // exponential disk, as a quantile so stars that leave first settle nearest the core (it grows outward)
+  const diskQ = (u) => 0.05 - 0.5 * Math.log(1 - clamp(u, 0, 1) * 0.982);
+  const order = (d) => clamp(0.82 * d + 0.18 * rand() + gauss() * 0.06);
+  // star-forming knots strung along the arms: a radius and an arm each
+  const knots = Array.from({ length: 30 }, () => ({ r: 0.3 + rand() * 1.3, arm: Math.floor(rand() * ARMS) }));
+  // the cube melts from the top down, in drifts
+  const delayAt = (p) => clamp(0.55 * (1 - (p[1] + 1) / 2) + 0.45 * (0.5 + 0.5 * Math.sin(p[0] * 2.3 + 1.1) * Math.cos(p[2] * 1.9 - 0.3)));
+  const push = (p, b, delay, face, kind, r, a, h) => {
+    cube.set(p, i * 3);
+    gal.set([r, a, h, kind], i * 4);
+    info.set([b, delay, face, rand()], i * 4);
+    i++;
+  };
+  const phiOf = (p) => Math.atan2(p[2], p[0]);
+  // faces → the disk, a little over half of it gathered into the arms
+  for (let k = 0; k < nFace; k++) {
+    const fi = k % 6;
+    const p = onFace(fi, rand(), rand());
+    const b = Math.exp(0.45 * gauss() - 0.1);
+    const d = delayAt(p);
+    const r = diskQ(order(d));
+    const phi = phiOf(p);
+    const a = rand() < 0.62 ? nearestArm(r, phi) + gauss() * 0.3 : phi + gauss() * 0.25;
+    push(p, b, d, fi, 0, r, a, gauss() * 0.045 * Math.exp(-r));
+  }
+  // the band → the arms' bright lanes
+  const mass = bands.map((bf) => bf.reduce((x, y) => x + y, 0));
+  const total = mass.reduce((x, y) => x + y, 0);
+  for (let fi = 0; fi < 6; fi++) {
+    const n = Math.round((nBand * mass[fi]) / total);
+    let made = 0;
+    while (made < n && i < count - nEdge - nAst) {
+      const u = rand();
+      const v = rand();
+      const g = sample(bands[fi], u, v) / (BAND[faces[fi]].gain || 1);
+      if (rand() > g * g) continue;
+      const p = onFace(fi, u, v);
+      const d = delayAt(p) * 0.8;
+      if (rand() < 0.24) {
+        // a knot: clustered in radius and angle
+        const kn = knots[Math.floor(rand() * knots.length)];
+        const r = kn.r + gauss() * 0.022;
+        push(p, Math.exp(0.4 * gauss()) * 1.3, d, fi, 1, r, armAngle(r, kn.arm) + gauss() * 0.045, gauss() * 0.015);
+      } else {
+        // feathered arms: a little wider outward
+        const r = 0.2 + Math.pow(order(d / 0.8), 0.85) * 1.55;
+        push(p, Math.exp(0.45 * gauss()) * 1.1, d, fi, 1, r, nearestArm(r, phiOf(p)) + gauss() * (0.1 + 0.08 * r), gauss() * 0.02);
+      }
+      made++;
+    }
+  }
+  // the asteroid → a small companion cluster at its own azimuth
+  for (let k = 0; k < nAst && i < count - nEdge; k++) {
+    let u;
+    let v;
+    do {
+      u = rand();
+      v = rand();
+    } while (rand() > sample(ast, u, v) / astMax);
+    const p = onFace(2, u, v);
+    const rr = Math.abs(gauss()) * 0.075;
+    const th = rand() * 2 * Math.PI;
+    const phi = phiOf(p);
+    // place the cluster at radius 1.5 on the asteroid's azimuth, as a little ball
+    const cx = 1.5 * Math.cos(phi) + rr * Math.cos(th);
+    const cz = 1.5 * Math.sin(phi) + rr * Math.sin(th);
+    push(p, Math.exp(0.4 * gauss()) * 1.6, 0.2, 2, 2, Math.hypot(cx, cz), Math.atan2(cz, cx), gauss() * 0.05);
+  }
+  // the edges → the bulge
+  const corners = [];
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) corners.push([x, y, z]);
+  const edges = [];
+  for (let a = 0; a < 8; a++) for (let b = a + 1; b < 8; b++) if (corners[a].filter((v, k) => v !== corners[b][k]).length === 1) edges.push([corners[a], corners[b]]);
+  let e = 0;
+  while (i < count) {
+    const [ea, eb] = edges[e % 12];
+    const t = rand();
+    const p = ea.map((v, k) => v + (eb[k] - v) * t + gauss() * 0.002);
+    const r = Math.abs(gauss()) * 0.21 + 0.01;
+    push(p, 0.8 + rand() * 0.3, delayAt(p) * 0.4, 6 + (e % 12), 3, r, phiOf(p) + gauss() * 0.4, gauss() * 0.1 * Math.exp(-r * 4));
+    e++;
+  }
+  const edgeN = new Float32Array(12 * 6);
+  edges.forEach(([a, b], k) => {
+    const axes = [0, 1, 2].filter((c) => a[c] === b[c]);
+    axes.forEach((c, j) => edgeN.set([0, 1, 2].map((d) => (d === c ? a[c] : 0)), k * 6 + j * 3));
+  });
+  return { cube, gal, info, edgeN };
+}
+
+const data = build();
+
+const vs = `#version 300 es
+in vec3 aCube; in vec4 aGal; in vec4 aInfo;
+uniform mat3 uCube;
+uniform float uMorph; uniform float uK; uniform vec2 uC; uniform vec2 uRes;
+uniform vec3 uL; uniform float uA; uniform float uSize; uniform float uGain;
+uniform vec3 uEdgeN[24];
+const vec3 FN[6] = vec3[6](vec3(0,1,0), vec3(0,0,1), vec3(1,0,0), vec3(0,0,-1), vec3(-1,0,0), vec3(0,-1,0));
+out float vI; out vec3 vTint;
+float sstep(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
+float smoother(float m) { m = clamp(m, 0.0, 1.0); return m * m * m * (m * (m * 6.0 - 15.0) + 10.0); }
+void main() {
+  float face = aInfo.z;
+  float seed = aInfo.w;
+  float m = clamp((uMorph - aInfo.y * 0.45) / 0.55, 0.0, 1.0);
+  // flatten first, then spread and wind
+  float sh = smoother(m * 1.3);
+  float sr = smoother(m * 1.15 - 0.1);
+  float sa = smoother(m * 1.1 - 0.05);
+  float s = smoother(m);
+  // cylindrical around the cube's own vertical
+  vec3 pc = aCube;
+  float rc = length(pc.xz);
+  float ac = atan(pc.z, pc.x);
+  float da = aGal.y - ac;
+  da = atan(sin(da), cos(da));
+  float r = mix(rc, aGal.x, sr);
+  float ang = ac + da * sa + 0.9 * sin(3.14159265 * s) * (0.6 + 0.4 * seed) * (1.2 - min(r, 1.2));
+  float h = mix(pc.y, aGal.z, sh);
+  vec3 local = vec3(r * cos(ang), h, r * sin(ang));
+  vec3 p = uCube * local;
+
+  // light: on the cube, the face's tone (and faint if it faces away); in the galaxy, its own glow
+  float facing; float tone;
+  if (face < 5.5) {
+    vec3 n = uCube * FN[int(face + 0.5)];
+    facing = sstep(-0.05, 0.3, n.z);
+    tone = (uA + dot(uL, n)) / 75.0;
+  } else {
+    int e = int(face - 6.0 + 0.5);
+    vec3 n1 = uCube * uEdgeN[e * 2], n2 = uCube * uEdgeN[e * 2 + 1];
+    facing = max(sstep(-0.05, 0.2, n1.z), sstep(-0.05, 0.2, n2.z));
+    tone = 1.0;
+  }
+  float kind = aGal.w;
+  float b = aInfo.x;
+  float onCube = tone * mix(0.045, 1.0, facing);
+  float inGalaxy = kind < 0.5 ? 0.3 * (0.38 + 0.62 * exp(-aGal.x * 1.2)) * smoothstep(2.15, 1.2, aGal.x) : kind < 1.5 ? 0.36 : kind < 2.5 ? 0.26 : 0.36;
+  // squeezed but not yet spread out, the light piles up: ease it down in transit
+  float transit = 1.0 - 0.45 * sh * (1.0 - s);
+  // a star keeps its place in the cube's light until it is well on its way
+  float sl = smoother((s - 0.35) / 0.65);
+  vI = b * mix(onCube, inGalaxy, sl) * uGain * transit * (face > 5.5 ? mix(1.0, 0.6, s) : 1.0);
+  vec3 warm = vec3(1.0, 0.9, 0.78), cool = vec3(0.84, 0.91, 1.0);
+  vTint = mix(vec3(1.0), mix(warm, cool, clamp(aGal.x / 1.3, 0.0, 1.0)), s * 0.4);
+  gl_Position = vec4((p.xy * uK + uC) / (uRes * 0.5) - 1.0, -p.z * 0.1, 1.0);
+  gl_PointSize = uSize * (face > 5.5 ? 0.85 : 1.0);
+}`;
+const fs = `#version 300 es
+precision highp float;
+in float vI; in vec3 vTint; out vec4 o;
+void main() {
+  vec2 d = gl_PointCoord * 2.0 - 1.0;
+  float g = exp(-3.2 * dot(d, d));
+  o = vec4(vTint * vI * g, 0.0);
+}`;
+const outFS = `#version 300 es
+precision highp float;
+uniform sampler2D uSrc; uniform vec3 uBg;
+in vec2 vNdc; out vec4 o;
+void main() {
+  vec3 x = texture(uSrc, vNdc * 0.5 + 0.5).rgb;
+  // filmic shoulder: linear for faint stars, bright knots roll off instead of clipping
+  vec3 y = 1.0 - exp(-x * 1.08);
+  o = vec4(uBg + y * (1.0 - uBg), 1.0);
+}`;
+
+const prog = program(gl, vs, fs);
+const out = program(gl, FULLSCREEN_VS, outFS);
+const vao = gl.createVertexArray();
+gl.bindVertexArray(vao);
+for (const [name, arr, n] of [['aCube', data.cube, 3], ['aGal', data.gal, 4], ['aInfo', data.info, 4]]) {
+  const b = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog.p, name);
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 0, 0);
+}
+gl.bindVertexArray(null);
+const emptyVao = gl.createVertexArray();
+
+let fbW = 0;
+let fbH = 0;
+let fb;
+let fbTex;
+function target(W, H) {
+  if (W === fbW && H === fbH) return;
+  fbW = W;
+  fbH = H;
+  fbTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, fbTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.HALF_FLOAT, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  fb = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fbTex, 0);
+}
+
+/** Adds the stars for time t into the bound float target. weight scales the light (for averaging sub-frames). */
+function drawStars(t, W, H, jitter, weight, qOverride) {
+  const s = Math.min(W, H);
+  const edge = (327 / 1024) * s * scale;
+  const k = edge / EDGE_PROJ;
+  gl.useProgram(prog.p);
+  const u = prog.u;
+  gl.uniformMatrix3fv(u.uCube, false, quat.mat3(qOverride ?? cubePose(t)));
+  gl.uniform1f(u.uMorph, progress(t));
+  gl.uniform1f(u.uK, k);
+  gl.uniform2f(u.uC, W / 2 + jitter[0], H / 2 + (15 / 1024) * s * scale + jitter[1]);
+  gl.uniform2f(u.uRes, W, H);
+  gl.uniform3f(u.uL, ...LIGHT.L);
+  gl.uniform1f(u.uA, LIGHT.A);
+  gl.uniform3fv(u.uEdgeN, data.edgeN);
+  const sizePx = Math.max(1.9, 2.8 * Math.sqrt(k / 200));
+  gl.uniform1f(u.uSize, sizePx);
+  // keep the light per unit of cube area the same at any size and count
+  gl.uniform1f(u.uGain, weight * GAIN * (k / 200) ** 2 * (2.0 / sizePx) ** 2 * (360000 / count));
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE);
+  gl.bindVertexArray(vao);
+  gl.drawArrays(gl.POINTS, 0, count);
+  gl.bindVertexArray(null);
+  gl.disable(gl.BLEND);
+}
+
+function present(W, H) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, W, H);
+  gl.useProgram(out.p);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, fbTex);
+  gl.uniform1i(out.u.uSrc, 0);
+  gl.uniform3f(out.u.uBg, 12 / 255, 12 / 255, 13 / 255);
+  gl.bindVertexArray(emptyVao);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+function render(t, q, sub = 1, shutter = 0) {
+  const { W, H } = size();
+  target(W, H);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.viewport(0, 0, W, H);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  for (let i = 0; i < sub; i++) {
+    const ts = (((t + ((i + 0.5) / sub - 0.5) * shutter) % PERIOD) + PERIOD) % PERIOD;
+    drawStars(ts, W, H, sub > 1 ? halton(i) : [0, 0], 1 / sub, q);
+  }
+  present(W, H);
+}
+
+const GAIN = +(params.get('gain') || 0.5);
+const fps = +(params.get('fps') || 30);
+const still = params.has('t') ? +params.get('t') : null;
+// drag to turn whatever shape it's in; it eases back when let go
+let dragQ = null;
+let dragFrom = null;
+let release = 0;
+canvas.style.cursor = 'grab';
+canvas.style.touchAction = 'none';
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  dragFrom = [e.clientX, e.clientY];
+  dragQ = dragQ ?? quat.id();
+  canvas.style.cursor = 'grabbing';
+});
+window.addEventListener('pointermove', (e) => {
+  if (!dragFrom) return;
+  const dx = (e.clientX - dragFrom[0]) * 0.0085;
+  const dy = (e.clientY - dragFrom[1]) * 0.0085;
+  dragFrom = [e.clientX, e.clientY];
+  dragQ = quat.norm(quat.mul(quat.mul(quat.axisAngle([0, 1, 0], dx), quat.axisAngle([1, 0, 0], dy)), dragQ));
+});
+window.addEventListener('pointerup', () => {
+  if (!dragFrom) return;
+  dragFrom = null;
+  release = performance.now() / 1000;
+  canvas.style.cursor = 'grab';
+});
+let clock = 0;
+run(
+  (now, dt) => {
+    if (!dragFrom) clock += reducedMotion ? 0 : dt;
+    const t = still ?? clock % PERIOD;
+    let q = null;
+    if (dragQ) {
+      const k = dragFrom ? 0 : clamp((now - release - 0.8) / 1.2);
+      dragQ = k > 0 ? quat.slerp(dragQ, quat.id(), ease.smooth(k) * 0.12) : dragQ;
+      if (quat.angle(dragQ, quat.id()) < 0.002 && !dragFrom) dragQ = null;
+      else q = quat.mul(dragQ, cubePose(t));
+    }
+    render(t, q);
+  },
+  { frame: (t) => render(still ?? t, null, +(params.get('mb') || 8), 0.35 / fps) },
+);
+</script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Void cube, as text</title>
+<style>
+  html, body { margin: 0; background: #0c0c0d; }
+  body { min-height: 100vh; display: grid; place-items: center; }
+  canvas { display: block; max-width: 100vw; max-height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="The Void cube as text"></canvas>
+<script type="module">
+  // Renders a text or ANSI file (truecolor / 256-color SGR) the way a terminal would, for previews.
+  // ?src=logo-medium.txt  &bg=dark|light  &fs=14 (font px)  &pad=48  &w=&h= (fixed canvas size, art centered)
+  import { MONO, cellMetrics } from './ascii-canvas.js';
+  const q = new URLSearchParams(location.search);
+  const light = q.get('bg') === 'light';
+  const bg = light ? '#f7f6f3' : '#0c0c0d';
+  const fg = light ? [44, 42, 39] : [214, 211, 206];
+  document.body.style.background = bg;
+  const text = await (await fetch(q.get('src') || 'logo-medium.txt')).text();
+
+  const xterm = (n) => {
+    if (n < 16) return [[0,0,0],[205,49,49],[13,188,121],[229,229,16],[36,114,200],[188,63,188],[17,168,205],[229,229,229],[102,102,102],[241,76,76],[35,209,139],[245,245,67],[59,142,234],[214,112,214],[41,184,219],[255,255,255]][n];
+    if (n >= 232) { const v = 8 + (n - 232) * 10; return [v, v, v]; }
+    const k = n - 16, L = [0, 95, 135, 175, 215, 255];
+    return [L[Math.floor(k / 36)], L[Math.floor(k / 6) % 6], L[k % 6]];
+  };
+  // parse into rows of cells {ch, fg, bg}
+  const rows = [];
+  let row = [], cur = { fg: null, bg: null };
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '\x1b' && text[i + 1] === '[') {
+      const m = /^\x1b\[([0-9;]*)m/.exec(text.slice(i));
+      if (m) {
+        const p = m[1] === '' ? [0] : m[1].split(';').map(Number);
+        for (let j = 0; j < p.length; j++) {
+          if (p[j] === 0) cur = { fg: null, bg: null };
+          else if (p[j] === 38 && p[j + 1] === 2) { cur = { ...cur, fg: p.slice(j + 2, j + 5) }; j += 4; }
+          else if (p[j] === 48 && p[j + 1] === 2) { cur = { ...cur, bg: p.slice(j + 2, j + 5) }; j += 4; }
+          else if (p[j] === 38 && p[j + 1] === 5) { cur = { ...cur, fg: xterm(p[j + 2]) }; j += 2; }
+          else if (p[j] === 48 && p[j + 1] === 5) { cur = { ...cur, bg: xterm(p[j + 2]) }; j += 2; }
+          else if (p[j] === 39) cur = { ...cur, fg: null };
+          else if (p[j] === 49) cur = { ...cur, bg: null };
+        }
+        i += m[0].length - 1;
+        continue;
+      }
+    }
+    if (c === '\n') { rows.push(row); row = []; continue; }
+    row.push({ ch: c, fg: cur.fg, bg: cur.bg });
+  }
+  if (row.length) rows.push(row);
+  while (rows.length && rows[rows.length - 1].length === 0) rows.pop();
+
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const fs = +(q.get('fs') || 14);
+  const m = cellMetrics(ctx, fs, 1.2);
+  const cols = Math.max(...rows.map((r) => r.length));
+  const pad = +(q.get('pad') || 48);
+  const artW = cols * m.cw, artH = rows.length * m.ch;
+  const W = +(q.get('w') || Math.ceil(artW + pad * 2)), H = +(q.get('h') || Math.ceil(artH + pad * 2));
+  const dpr = Math.max(1, Math.min(3, +(q.get('dpr') || window.devicePixelRatio || 1)));
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  const x0 = Math.round((W - artW) / 2), y0 = Math.round((H - artH) / 2);
+  ctx.font = `${fs}px ${MONO}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  rows.forEach((r, j) => r.forEach((cell, i) => {
+    const x = x0 + i * m.cw, y = y0 + j * m.ch;
+    if ((cell.ch === '▀' || cell.ch === '▄') && cell.fg) {
+      const upper = cell.ch === '▀';
+      ctx.fillStyle = `rgb(${cell.fg})`; ctx.fillRect(x, y + (upper ? 0 : m.ch / 2), m.cw + 0.5, m.ch / 2 + 0.5);
+      if (upper && cell.bg) { ctx.fillStyle = `rgb(${cell.bg})`; ctx.fillRect(x, y + m.ch / 2, m.cw + 0.5, m.ch / 2 + 0.5); }
+      return;
+    }
+    if (cell.bg) { ctx.fillStyle = `rgb(${cell.bg})`; ctx.fillRect(x, y, m.cw + 0.5, m.ch + 0.5); }
+    if (cell.ch === ' ') return;
+    ctx.fillStyle = `rgb(${cell.fg || fg})`;
+    ctx.fillText(cell.ch, x + m.cw / 2, y + m.ch / 2 + fs * 0.04);
+  }));
+  window.__ready = true;
+</script>
+</body>
+</html>

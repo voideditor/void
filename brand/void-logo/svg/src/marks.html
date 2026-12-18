@@ -1,0 +1,25 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>marks</title>
+<style>
+body{margin:0;font:13px ui-sans-serif,system-ui;background:#fff;color:#1b1a18}
+.row{display:flex;gap:28px;align-items:end;padding:18px 24px}
+.dark{background:#191817;color:#efede9}
+img,object{display:block}
+.svg{color:inherit}
+</style></head><body>
+<script type="module">
+const files=['void-line.svg','void-glyph.svg','void-tones.svg','favicon.svg'];
+const sizes=[16,24,32,64,128];
+for (const dark of [false,true]) {
+  const row=document.createElement('div'); row.className='row'+(dark?' dark':''); document.body.append(row);
+  for (const f of files) {
+    const txt=await (await fetch('../'+f)).text();
+    for (const s of sizes) {
+      const d=document.createElement('div'); d.innerHTML=txt; const svg=d.firstElementChild;
+      svg.setAttribute('width',s); svg.setAttribute('height',Math.round(s*(f==='favicon.svg'?1:27/24)));
+      row.append(svg);
+    }
+  }
+}
+window.__ready=true;
+</script></body></html>

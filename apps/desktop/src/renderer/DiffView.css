@@ -1,0 +1,237 @@
+/*
+ * Over Changes (ChangesBar): one bar, as tall as a pane's tabs' bar, its line under it. At its left, 6 in, 4 apart, the
+ * picker of which changes show and the picker of its files: pills as the task box's are, their words --text, the first
+ * cut short (a long commit's subject) before the second is. At its right, as far in as a row's words, the lines what it
+ * shows adds and removes, all told (--text-sm, digits tabular). The changes under it take all of the column's width.
+ */
+.review-totals {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  margin-left: auto;
+  padding-left: 12px;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * A file's folder in the files' menu, before its lines (+N −M): the first thing in its entry cut short, at its start, so the
+ * folder it's in shows (…/screenshots/iphone-6.3); its name then, never its lines (docs/design.md, Menu). Its words laid
+ * right to left, as words cut at their start are; the path itself, in its <bdi>, left to right still.
+ */
+.review-bar-folder {
+  justify-self: end;
+  min-width: 0;
+  max-width: 100%;
+  margin-right: 2px;
+  padding-left: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+}
+
+.review-bar-lines {
+  flex: none;
+}
+
+/* react-diff-view's tables, in the app's colors: a line added or removed has one across its numbers and code, translucent to read on light and dark alike. */
+.changes {
+  --diff-font-family: var(--font-mono);
+  --diff-text-color: var(--text);
+  --diff-selection-background-color: rgb(47 111 237 / 0.25);
+  --diff-gutter-insert-background-color: rgb(46 160 67 / 0.14);
+  --diff-code-insert-background-color: rgb(46 160 67 / 0.14);
+  --diff-gutter-delete-background-color: rgb(248 81 73 / 0.14);
+  --diff-code-delete-background-color: rgb(248 81 73 / 0.14);
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  font-size: var(--text-sm);
+}
+
+/* A file's row stays in view while its lines scroll under it; its buttons as far in from its end as from its top (docs/design.md, Hover buttons). */
+.changed-file-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--control-md);
+  padding-right: calc((var(--control-md) - var(--control-sm)) / 2);
+  background: var(--sidebar);
+  font-size: var(--text-md);
+}
+
+.changed-file-header:is(:hover, :has([aria-haspopup][aria-expanded="true"])) {
+  background: linear-gradient(var(--hover) 0 0) var(--sidebar);
+}
+
+/* Its ↗ and ⋯ only while it's pointed at, tabbed to, or its menu's open: a click on it never leaves them showing. */
+.changed-file-header .row-button {
+  opacity: 0;
+}
+
+.changed-file-header:is(:hover, :has(:focus-visible)) .row-button,
+.changed-file-header .row-button[aria-expanded="true"] {
+  opacity: 1;
+}
+
+.changed-file-toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 6px 0 10px;
+  text-align: left;
+}
+
+.changed-file-chevron {
+  color: var(--muted);
+}
+
+/* Its name, then its folder: with too little room for both, the folder wraps onto a second line, which doesn't show, so it goes whole. */
+.changed-file-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
+  min-width: 0;
+  height: 1.45em;
+  overflow: hidden;
+}
+
+.changed-file-name {
+  display: flex;
+  min-width: 0;
+  white-space: pre;
+}
+
+/* Too long, a name's start gives way with an ellipsis; its end stays. */
+.changed-file-name-start {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.changed-file-name-end,
+.changed-file-header .row-button {
+  flex: none;
+}
+
+:is(.changed-file)[data-type="add"] .changed-file-name {
+  color: var(--added);
+}
+
+:is(.changed-file)[data-type="delete"] .changed-file-name {
+  color: var(--removed);
+}
+
+.changed-file-folder {
+  flex: none;
+  color: var(--faint);
+  white-space: pre;
+}
+
+.changed-file-counts {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+  margin-left: auto;
+  padding-left: 12px;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-sm);
+}
+
+.changed-file-header .row-button:disabled {
+  background: none;
+}
+
+.changed-file-note {
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--muted);
+}
+
+.changes .diff-gutter {
+  color: var(--muted);
+  cursor: default;
+}
+
+.changes .diff-gutter-col {
+  width: 6ch;
+}
+
+.changes .diff-gutter-insert:first-child {
+  box-shadow: inset 3px 0 var(--added);
+}
+
+.changes .diff-gutter-delete:first-child {
+  box-shadow: inset 3px 0 var(--removed);
+}
+
+/*
+ * A line that takes a comment (a pull request's files), pointed at anywhere along it: a + at its gutter's end, by its code,
+ * as GitHub's is (docs/design.md, Add a comment), in a lane of its own there (its new number's cell 20 wider) so it covers
+ * neither the number nor the code: 16 square, --radius-xs, --accent with its + (14) in --on-accent, a primary button's;
+ * its numbers or it clicked, a comment's written under the line. Pointed at itself (or its numbers), the film a filled
+ * button has. Drawn by the line's new number's cell, so a click on it is that cell's.
+ */
+.changes .commentable .diff-gutter {
+  cursor: pointer;
+}
+
+.changes .commentable .diff-gutter-col + .diff-gutter-col {
+  width: calc(6ch + 20px);
+}
+
+.changes .commentable .diff-line > .diff-gutter + .diff-gutter {
+  position: relative;
+  padding-right: calc(1ch + 20px);
+}
+
+.changes .commentable .diff-line:hover > .diff-gutter + .diff-gutter::before,
+.changes .commentable .diff-line:hover > .diff-gutter + .diff-gutter::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  width: 16px;
+  height: 16px;
+}
+
+.changes .commentable .diff-line:hover > .diff-gutter + .diff-gutter::before {
+  border-radius: var(--radius-xs);
+  background: var(--accent);
+}
+
+.changes .commentable .diff-line > .diff-gutter + .diff-gutter:hover::before {
+  background-image: linear-gradient(color-mix(in srgb, var(--on-accent) 12%, transparent) 0 0);
+}
+
+/* Lucide's Plus, as the app's icons are drawn (1.75 wide). */
+.changes .commentable .diff-line:hover > .diff-gutter + .diff-gutter::after {
+  background: var(--on-accent);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round'%3E%3Cpath d='M5 12h14M12 5v14'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
+}
+
+.changes .diff-widget-content {
+  padding: 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.changes .diff-decoration-content {
+  padding: 2px 12px;
+  background: var(--bubble);
+  color: var(--muted);
+}
+
+/* A piece of a long file's lines: laid out and drawn only near the view; until then, as tall as it'd be unwrapped. */
+.diff-chunk {
+  content-visibility: auto;
+}

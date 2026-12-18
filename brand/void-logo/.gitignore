@@ -1,0 +1,17 @@
+# Rendered output, kept out of git: tools/export.sh makes all of it again from the pages and scripts here (README).
+*/exports/*.png
+*/exports/*.mp4
+*/exports/*.webm
+*/exports/*.gif
+gallery/thumbs/
+gallery/video/
+renders/*.png
+renders/*.mp4
+renders/*.gif
+renders/src/textures/
+renders/src/*.vdb
+renders/src/*.blend
+renders/src/*.blend1
+renders/src/through.json
+renders/src/__pycache__/
+tools/node_modules/

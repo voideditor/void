@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Void · Monolith</title>
+<link rel="stylesheet" href="hero.css">
+<style>
+  :root[data-theme="dark"] { --bg: #0f0e0d; }
+  /* the base of the cube sinks into a low haze, as if into a horizon below the window */
+  .stage::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(180deg, transparent 62%, rgb(30 27 24 / 0.38) 86%, rgb(34 31 28 / 0.62) 100%);
+  }
+</style>
+</head>
+<body>
+<script type="module">
+  // Monolith: the camera low, the cube enormous and rising out of the bottom of the window, a faint milky band
+  // across the sky behind it. Every sixteen seconds the asteroid crosses, at the 33.6° its smudge has on the icon.
+  import { shell, animate, params } from './shell.js';
+  import { createCube, fullscreen, I3 } from './gl-cube.js';
+
+  const sh = shell({ theme: 'dark' });
+  const canvas = sh.canvas();
+  const gl = canvas.getContext('webgl2', { antialias: true, preserveDrawingBuffer: true });
+  const cube = createCube(gl);
+  const T = 16;
+
+  const sky = fullscreen(gl, `#version 300 es
+    precision highp float;
+    uniform vec2 uRes; uniform float uDpr, uT, uAst; uniform vec2 uA0, uA1; uniform vec2 uGlow;
+    out vec4 o;
+    uint pcg(uint v){ uint s=v*747796405u+2891336453u; uint w=((s>>((s>>28u)+4u))^s)*277803737u; return (w>>22u)^w; }
+    float h(ivec2 p, uint k){ return float(pcg(uint(p.x)*1597334677u ^ pcg(uint(p.y)^k)))/4294967295.0; }
+    float vn(vec2 x, uint k){ vec2 i=floor(x), f=x-i; vec2 w=f*f*(3.0-2.0*f); ivec2 c=ivec2(i)+4096;
+      return mix(mix(h(c,k),h(c+ivec2(1,0),k),w.x), mix(h(c+ivec2(0,1),k),h(c+ivec2(1,1),k),w.x), w.y); }
+    float fbm(vec2 x){ float s=0.0, a=0.5; for(int i=0;i<5;i++){ s+=a*vn(x, uint(i)*31u); x*=2.03; a*=0.5; } return s; }
+    void main(){
+      vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y); // top-left origin, device px
+      vec2 q = p / uRes.y; // height units
+      // night, warming toward the horizon under the frame
+      vec3 c = mix(vec3(13.0,12.0,11.0), vec3(30.0,27.0,24.0), smoothstep(0.25, 1.15, q.y)) / 255.0;
+      float g = length((p - uGlow) / vec2(uRes.y * 0.9, uRes.y * 0.45));
+      c += vec3(0.055, 0.048, 0.04) * exp(-g * g * 2.2);
+      // a milky band, rising left to right, like the icon's
+      vec2 dir = normalize(vec2(1.0, -0.42));
+      float across = dot(q - vec2(0.9, 0.55), vec2(-dir.y, dir.x));
+      float band = exp(-across * across / 0.016) * (0.55 + 0.9 * fbm(q * 3.0 + 1.7));
+      float dust = smoothstep(0.42, 0.78, fbm(q * 5.5 + 9.1));
+      c += vec3(0.05, 0.047, 0.044) * band * (1.0 - 0.6 * dust);
+      // stars, denser in the band
+      float cell = 9.0 * uDpr;
+      vec2 gc = p / cell; ivec2 c0 = ivec2(floor(gc));
+      float st = 0.0;
+      for (int j=-1;j<=1;j++) for (int i=-1;i<=1;i++){
+        ivec2 cc = c0 + ivec2(i,j) + 4096;
+        float dens = 0.07 + 0.22 * band;
+        if (h(cc, 3u) > dens) continue;
+        vec2 sp = vec2(cc - 4096) + vec2(h(cc,4u), h(cc,5u));
+        float b = pow(h(cc,6u), 7.0);
+        float tw = 0.8 + 0.2 * sin(6.2831853 * uT / ${T.toFixed(1)} * floor(2.0 + 7.0*h(cc,7u)) + 6.283*h(cc,8u)); // whole cycles per loop
+        float r = (0.5 + 1.1*b) * uDpr;
+        float d = length((gc - sp) * cell);
+        st += (0.12 + 1.1*b) * tw * exp(-d*d/(2.0*r*r));
+      }
+      c += vec3(0.95, 0.93, 0.9) * st * 0.7;
+      // the asteroid: a streak with a bright head, tail behind it along its path
+      if (uAst > 0.0) {
+        vec2 a = mix(uA0, uA1, uAst);
+        vec2 v = normalize(uA1 - uA0);
+        vec2 d = p - a;
+        float along = dot(d, v), side = dot(d, vec2(-v.y, v.x));
+        float L = 0.11 * uRes.y, Wd = 0.0042 * uRes.y;
+        float tail = along < 0.0 ? exp(-pow(along / L, 2.0) * 1.4) * (1.0 + along / (L * 3.0)) : exp(-pow(along / (Wd * 1.4), 2.0));
+        float body = tail * exp(-side * side / (2.0 * Wd * Wd * (1.0 + max(0.0, -along) / L)));
+        float head = exp(-dot(d, d) / (2.0 * pow(Wd * 1.5, 2.0)));
+        float life = smoothstep(0.0, 0.08, uAst) * smoothstep(1.0, 0.86, uAst);
+        c += vec3(0.86, 0.84, 0.8) * (0.55 * max(body, 0.0) + 0.9 * head) * life;
+      }
+      o = vec4(c, 1.0);
+    }`);
+
+  function draw(t) {
+    const { w, h, dpr } = sh.size();
+    const W = canvas.width, H = canvas.height;
+    const narrow = w < 860;
+    gl.viewport(0, 0, W, H);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const tt = ((t % T) + T) % T;
+    // the asteroid crosses between 3 s and 12 s of each loop, high over the cube, at 33.6°
+    const ang = (33.6 * Math.PI) / 180;
+    const ax = (narrow ? 0.55 : 0.5) * W, ay = 0.06 * H;
+    const len = 0.62 * W;
+    const a0 = [ax, ay], a1 = [ax + Math.cos(ang) * len, ay + Math.sin(ang) * len];
+    const ast = tt > 3 && tt < 12 ? (tt - 3) / 9 : 0;
+    gl.useProgram(sky.prog);
+    gl.uniform2f(sky.u('uRes'), W, H);
+    gl.uniform1f(sky.u('uDpr'), dpr);
+    gl.uniform1f(sky.u('uT'), tt);
+    gl.uniform1f(sky.u('uAst'), ast);
+    gl.uniform2f(sky.u('uA0'), a0[0], a0[1]);
+    gl.uniform2f(sky.u('uA1'), a1[0], a1[1]);
+    gl.uniform2f(sky.u('uGlow'), (narrow ? 0.8 : 0.74) * W, 1.02 * H);
+    sky.draw();
+
+    // a low camera; it drifts a few degrees around the cube and back each loop
+    const yaw = Math.PI / 4 + 0.05 * Math.sin((2 * Math.PI * tt) / T);
+    const dist = 6.4;
+    const eye = [Math.sin(yaw) * dist, -0.32, Math.cos(yaw) * dist];
+    // aim the camera off to the left so the cube sits right of center and rises from the bottom edge
+    cube.draw({
+      R: I3,
+      width: W,
+      height: H,
+      camera: { kind: 'persp', eye, target: [0, 0.55, 0], fov: narrow ? 0.62 : 0.5, shift: [narrow ? 0.62 : 0.5 * (h / w) * 1.6 + 0.0, -0.32] },
+      cells: 520,
+      grain: 0.85,
+      stars: 1.3,
+      band: 1.5,
+      outline: 0.55,
+      hairLum: 200,
+      gain: 0.95,
+      seed: 11,
+    });
+  }
+  animate(draw, { rest: 6 });
+</script>
+</body>
+</html>

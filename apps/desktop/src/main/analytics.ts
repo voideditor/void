@@ -1,0 +1,161 @@
+import { app } from "electron";
+import { randomUUID } from "node:crypto";
+import path from "node:path";
+import { PostHog } from "posthog-node";
+import { userCall } from "../shared/spec";
+import type { ConnectMethod, ModelOption, Pane } from "../shared/types";
+import type { Tokens } from "./agent/loop";
+import type { Handlers } from "./ipc";
+import { readJson, writeJson } from "./store";
+
+/** The PostHog project's (US Cloud). It's public: it can only send events. */
+const TOKEN = "phc_o3UHwx4BQsSnYWnQiKaoynfBZaGtgAo448XjwxpuGWXh";
+
+type MessageKind = "item" | "reply" | "message" | "revoke" | "unrevoke" | "done" | "undone" | "keep_going" | "report" | "terminal";
+
+/** All each event says: kinds, counts, the app's own names for things. Never what the user wrote, a name they gave, or a path. */
+interface Events {
+  app_opened: { first_open: boolean };
+  welcome_completed: Record<string, never>;
+  provider_connected: { provider: string; method: ConnectMethod };
+  project_added: { how: "existing_folder" | "new_project" | "team_set_up" };
+  chat_created: { mode: "spec" | "chat"; new_worktree: boolean; with_files: boolean };
+  message_sent: { mode: "spec" | "chat"; kind: MessageKind; with_files: boolean };
+  /** Its input tokens over all its calls, and of those, read from its provider's cache and written to it (not a coding agent's, which keeps its own). */
+  reply_finished: { provider: string; model?: string; outcome: "done" | "stopped" | "error"; steps: number; seconds: number; input_tokens?: number; cache_read_tokens?: number; cache_write_tokens?: number };
+  branch_started: Record<string, never>;
+  pane_opened: { pane: Pane };
+}
+
+const PANES: readonly string[] = ["changes", "files", "terminal", "browser", "pull_request", "ci", "tests", "side_chat", "running"] satisfies Pane[];
+const isPane = (value: string): value is Pane => PANES.includes(value);
+
+/** Runtimes on this computer (providers/local.ts): their models are whatever the user has, so unnamed. */
+const LOCAL = new Set(["ollama", "lmstudio", "vllm"]);
+
+const SYSTEMS: Partial<Record<NodeJS.Platform, string>> = { darwin: "Mac OS X", win32: "Windows", linux: "Linux" };
+
+/**
+ * analytics.json: `privacy`, Analytics at Don’t share; `asked`, getting started's old last step answered here; `merged`,
+ * the account the install's own ID went into (PostHog merges an ID into one person only).
+ */
+interface Saved {
+  id: string;
+  privacy: boolean;
+  asked?: boolean;
+  merged?: string;
+}
+
+type Person = { id: string; email: string | null };
+
+let saved: Saved = { id: "", privacy: false };
+let file = "";
+let made = false;
+let sending = false;
+let client: PostHog | null = null;
+let person: Person | null = null;
+/** The account told to PostHog this run (its email, and the install's ID merged in once): before its first event. */
+let identified = "";
+const privacyListeners: ((on: boolean) => void)[] = [];
+
+/** The model too, if the app lists it: a custom provider's are the user's own. */
+export function modelOf(option: Pick<ModelOption, "id" | "provider">): { provider: string; model?: string } {
+  if (option.provider.startsWith("custom-")) return { provider: "custom" };
+  return LOCAL.has(option.provider) ? { provider: option.provider } : { provider: option.provider, model: option.id };
+}
+
+/** A reply's reply_finished: its model, how it ended, its steps and seconds, and (a provider's model's) its input tokens, of those read from its cache and written to it. */
+export function trackReply(option: ModelOption, { outcome, steps, began, used }: { outcome: Events["reply_finished"]["outcome"]; steps: number; began: number; used: Tokens | undefined }): void {
+  const cache = used && { input_tokens: used.input, cache_read_tokens: used.cacheRead, cache_write_tokens: used.cacheWrite };
+  track("reply_finished", { ...modelOf(option), outcome, steps, seconds: Math.round((Date.now() - began) / 1000), ...cache });
+}
+
+/** By its text as saved (numbered): `items`, the spec's item numbers before it. */
+export function messageKind(text: string, items: number[]): MessageKind {
+  const call = userCall(text);
+  if (call.name === "text") return items.includes(call.id) ? "reply" : "item";
+  return call.name === "keep going" ? "keep_going" : call.name;
+}
+
+export const providerOf = (id: string): string => (id === "custom" || id.startsWith("custom-") ? "custom" : id);
+export const newInstall = (): boolean => made;
+export const installId = (): string => saved.id;
+export const privacyMode = (): boolean => saved.privacy;
+export const usageAsked = (): boolean => saved.asked === true;
+
+export function onPrivacyChange(listener: (on: boolean) => void): void {
+  privacyListeners.push(listener);
+}
+
+/** Who's signed in (account.ts), or no one: their events are theirs from then on. */
+export function identify(account: Person | null): void {
+  person = account;
+}
+
+/** The signed-in account's person: its email, and the first time on this install, what was done before signing in. */
+function identifyPerson(posthog: PostHog, account: Person): void {
+  const merge = saved.merged === undefined;
+  posthog.identify({
+    distinctId: account.id,
+    properties: { ...(account.email && { $set: { email: account.email } }), ...(merge && { $anon_distinct_id: saved.id }) },
+  });
+  identified = account.id;
+  if (!merge) return;
+  saved.merged = account.id;
+  void writeJson(file, saved).catch(() => {});
+}
+
+/** By the signed-in account's ID, to its person in PostHog; signed out, by the install's random ID, with no person of its own. */
+export function track<E extends keyof Events>(event: E, ...[properties]: Events[E] extends Record<string, never> ? [] : [Events[E]]): void {
+  if (!sending || saved.privacy) return;
+  client ??= new PostHog(TOKEN, { host: process.env.VOID_ANALYTICS_HOST || "https://us.i.posthog.com", flushAt: 20, flushInterval: 10_000 });
+  if (person && identified !== person.id) identifyPerson(client, person);
+  client.capture({
+    distinctId: person?.id ?? saved.id,
+    event,
+    properties: {
+      ...properties,
+      $app_version: app.getVersion(),
+      $os: SYSTEMS[process.platform] ?? process.platform,
+      $os_version: process.getSystemVersion(),
+      arch: process.arch,
+    },
+    ...(!person && { options: { process_person_profile: false } }),
+  });
+}
+
+export async function flushAnalytics(): Promise<void> {
+  const sent = client;
+  client = null;
+  await sent?.shutdown(3000).catch(() => {});
+}
+
+/**
+ * Only the packaged app sends, and not for the smoke test or the checks that drive it (--hidden, --mock-ai); VOID_ANALYTICS=1
+ * makes any run send, to VOID_ANALYTICS_HOST if given (a check's own server). Call it before anything's tracked.
+ */
+export async function registerAnalytics(dir: string) {
+  file = path.join(dir, "analytics.json");
+  const read = await readJson<Partial<Saved>>(file).catch(() => null);
+  const id = typeof read?.id === "string" ? read.id : "";
+  made = !id;
+  saved = { ...read, id: id || randomUUID(), privacy: read?.privacy === true };
+  if (made) await writeJson(file, saved);
+  const checks = ["--smoke-test", "--hidden", "--mock-ai"].some((flag) => process.argv.includes(flag));
+  sending = process.env.VOID_ANALYTICS === "1" || (app.isPackaged && !checks && !process.env.VOID_DATA_DIR);
+  return {
+    getPrivacyMode: () => saved.privacy,
+    // Off, what was captured before it goes, and nothing after.
+    setPrivacyMode: async (on) => {
+      saved.privacy = on;
+      await writeJson(file, saved);
+      if (on) await flushAnalytics();
+      for (const listener of privacyListeners) listener(on);
+      return saved.privacy;
+    },
+    // Only a pane's name: never anything else the page sends (a path, say).
+    trackPane: (pane) => {
+      if (isPane(pane)) track("pane_opened", { pane });
+    },
+  } satisfies Partial<Handlers>;
+}

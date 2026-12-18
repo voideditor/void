@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Void · Deep field</title>
+<link rel="stylesheet" href="hero.css">
+<style>
+  /* the window is the night: a shade under Void's dark background */
+  :root[data-theme="dark"] { --bg: #121110; }
+  .stage::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(90deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 94%, transparent) 33%, color-mix(in srgb, var(--bg) 55%, transparent) 46%, transparent 60%);
+  }
+  .stage canvas { cursor: grab; }
+  .stage canvas:active { cursor: grabbing; }
+</style>
+</head>
+<body>
+<script type="module">
+  import { shell, animate, params } from './shell.js';
+  import { createCube, fullscreen, tumble, axisAngle, mul3 } from './gl-cube.js';
+
+  const sh = shell({ theme: 'dark' });
+  const canvas = sh.canvas();
+  const gl = canvas.getContext('webgl2', { antialias: true, preserveDrawingBuffer: true });
+  const cube = createCube(gl);
+
+  // the sky: a faint warm glow behind the cube, and stars that barely move
+  const sky = fullscreen(gl, `#version 300 es
+    precision highp float;
+    uniform vec2 uRes; uniform vec2 uC; uniform float uR; uniform float uT; uniform float uDpr;
+    out vec4 o;
+    uint pcg(uint v){ uint s=v*747796405u+2891336453u; uint w=((s>>((s>>28u)+4u))^s)*277803737u; return (w>>22u)^w; }
+    float h(ivec2 p, uint k){ return float(pcg(uint(p.x)*1597334677u ^ pcg(uint(p.y)^k)))/4294967295.0; }
+    void main(){
+      vec2 p = gl_FragCoord.xy;
+      vec3 bg = vec3(18.0,17.0,16.0)/255.0;
+      float d = length((p - uC) / uR);
+      bg += vec3(0.020,0.018,0.016) * exp(-d*d*1.6);
+      // stars on a grid of 18 css px cells
+      float cell = 18.0 * uDpr;
+      vec2 g = p / cell; ivec2 c0 = ivec2(floor(g));
+      float s = 0.0;
+      for (int j=-1;j<=1;j++) for (int i=-1;i<=1;i++){
+        ivec2 c = c0 + ivec2(i,j) + 2048;
+        if (h(c, 3u) > 0.16) continue;
+        vec2 q = vec2(c - 2048) + vec2(h(c,4u), h(c,5u));
+        float b = pow(h(c,6u), 5.0);
+        float tw = 0.75 + 0.25 * sin(6.2831853 * (uT / 36.0) * floor(4.0 + 10.0*h(c,7u)) + 6.283*h(c,8u)); // whole cycles per loop
+        float r = (0.55 + 0.9*b) * uDpr;
+        float dd = length((g - q) * cell);
+        s += (0.10 + 0.9*b) * tw * exp(-dd*dd/(2.0*r*r));
+      }
+      o = vec4(bg + vec3(0.92,0.9,0.86) * s * 0.75, 1.0);
+    }`);
+
+  // drag to turn it; it eases back into its loop when let go
+  let drag = null, offset = { yaw: 0, pitch: 0 }, settle = null;
+  canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, yaw: offset.yaw, pitch: offset.pitch }; settle = null; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', (e) => { if (!drag) return; offset.yaw = drag.yaw + (e.clientX - drag.x) * 0.008; offset.pitch = Math.max(-0.6, Math.min(0.6, drag.pitch + (e.clientY - drag.y) * 0.006)); });
+  addEventListener('pointerup', () => { if (drag) { drag = null; settle = { t0: performance.now(), yaw: offset.yaw, pitch: offset.pitch }; } });
+
+  function draw(t) {
+    const { w, h, dpr } = sh.size();
+    const W = canvas.width, H = canvas.height;
+    gl.viewport(0, 0, W, H);
+    const narrow = w < 860;
+    const e = narrow ? Math.min(h * 0.5, w * 0.62) : Math.min(h * 0.7, w * 0.44);
+    // its left corner clears the copy; the rest runs off the right edge
+    const cx = (narrow ? w * 0.86 : Math.max(w * 0.47 + e * 0.866, w - e * 0.5)) * dpr;
+    const cy = h * (narrow ? 0.66 : 0.52) * dpr;
+    const edge = e * dpr;
+    if (settle) {
+      const k = Math.min(1, (performance.now() - settle.t0) / 1600);
+      const e = 1 - (1 - k) ** 3;
+      offset.yaw = settle.yaw * (1 - e);
+      offset.pitch = settle.pitch * (1 - e);
+      if (k >= 1) settle = null;
+    }
+    const R = mul3(axisAngle([1, 0, -1], offset.pitch), mul3(axisAngle([0, 1, 0], offset.yaw), tumble(t, { T: 36, hold: 6, axis: [0, 1, 0] })));
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(sky.prog);
+    gl.uniform2f(sky.u('uRes'), W, H);
+    gl.uniform2f(sky.u('uC'), cx, H - cy);
+    gl.uniform1f(sky.u('uR'), edge * 1.3);
+    gl.uniform1f(sky.u('uT'), t);
+    gl.uniform1f(sky.u('uDpr'), dpr);
+    sky.draw();
+    cube.draw({ R, width: W, height: H, camera: { kind: 'ortho', cx, cy, edge }, cells: +(params.get('cells') ?? 600), grain: +(params.get('grain') ?? 0.8), stars: 1.35, band: 1.5, outline: 0.5, hairLum: 206, gain: +(params.get('gain') ?? 0.92), seed: 7 });
+  }
+  animate(draw, { rest: 0 });
+</script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+/*
+ * Spec mode (docs/design.md, A spec's messages): a chat, each of the user's messages with its followups under it,
+ * spaced as a chat's are.
+ */
+.spec-view,
+.spec-item {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* As in Chat, draw older items as they come into view. */
+.spec-view > .spec-item {
+  contain-intrinsic-block-size: auto 60px;
+  margin: -1px -6px;
+  padding: 1px 6px;
+}
+
+.spec-view > .spec-item:nth-last-child(n + 51) {
+  content-visibility: auto;
+}
+
+/* While a message is edited, what sending it takes away: what's under it in its item; an item's own, the items after it too.
+   By its class (styles.css, .user-message.editing), not a :has() looking in each item. */
+.spec-item > .user-message.editing ~ *,
+.spec-item:has(> .user-message.editing:first-child) ~ .spec-item {
+  opacity: var(--dimmed);
+}
+
+/* The same bubble and hover controls as Chat. Put the mark beside the bubble's grid area
+   without including it in the measured width of the message or its edit box. */
+.spec-message {
+  position: relative;
+}
+
+.spec-mark {
+  position: absolute;
+  grid-area: message;
+  right: calc(100% + 8px);
+  align-self: center;
+  color: var(--faint);
+}
+
+.spec-mark.done {
+  color: var(--added);
+}
+
+.spec-mark.spin {
+  color: var(--busy);
+}
+
+/* Waiting on the user: an orange dot centered in the same 14px as the other marks. */
+.spec-dot {
+  padding: 2px;
+}
+
+.spec-dot::after {
+  content: "";
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  background: var(--busy);
+}
+
+.spec-followups {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* A followup: its icon, then its words, in --muted as a call's line is; the user's in --text, theirs, the icon too. */
+.spec-followup {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 1px 0;
+  color: var(--muted);
+  line-height: var(--leading-md);
+}
+
+.spec-followup.theirs {
+  color: var(--text);
+}
+
+/* Its middle on its words' first line's lowercase letters' middle, as a call's line's icon is. */
+.spec-followup > svg {
+  flex: none;
+  margin-top: 5px;
+}
+
+/* Its words as they went, every line, to select; a visual as wide as what's left of the line. */
+.spec-followup-body {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: auto;
+  user-select: text;
+}
+
+/* A note's (and what an ask waited for in full): in the line's size, not a reply's. */
+.spec-followup-body .markdown {
+  font-size: inherit;
+  line-height: inherit;
+  white-space: normal;
+}
+
+.spec-view > .todo-list {
+  margin: 0;
+}

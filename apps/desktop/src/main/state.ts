@@ -1,0 +1,236 @@
+import { existsSync, realpathSync } from "node:fs";
+import path from "node:path";
+import type { FileUIPart } from "ai";
+import { isHiddenChat, type AppState, type Message, type Project, type Thread, type WorkItem, type Worktree } from "../shared/types";
+import { backgroundWork, owing } from "./agent/agents";
+import { interrupt, isGoing, replyingThreads, replyStarts, replyTo, specSent } from "./ai";
+import { runningSubagents } from "./backgroundChats";
+import { isBackgroundWorktree } from "./backgroundWorktrees";
+import { cloudState, remoteTasks } from "./cloud";
+import { teammateRequests } from "./chatInbox";
+import { projectRepo } from "./cloudSync";
+import { store } from "./data";
+import { archivedFrom, worktreesOf } from "./git";
+import { forgetPullRequests } from "./github";
+import { emit, stateAnswer } from "./ipc";
+import { arrange, inPlaces, serialized } from "./layout";
+import { appMessage } from "./messages";
+import * as recurring from "./recurring";
+import * as repoReviewers from "./repoReviewers";
+import { pendingRequests } from "./requests";
+import * as reviewRuns from "./reviewRuns";
+import { gitInstructions } from "./gitPermissions";
+import { branchFor } from "./status";
+import { addSteer, steerOf } from "./steering";
+import type { Layout, StoredProject } from "./store";
+import { stopTasksOf, workOf } from "./tasks";
+import { listedIn, teamProjects, type Listed } from "./teamProjects";
+
+/** Each chat's background commands and background agents, its commands first, as its Background tab lists them. */
+function withBackground(commands: Record<string, WorkItem[]>, agents: Record<string, WorkItem[]>): Record<string, WorkItem[]> {
+  const work = { ...commands };
+  for (const [chat, items] of Object.entries(agents)) work[chat] = [...(work[chat] ?? []), ...items];
+  return work;
+}
+
+/**
+ * A project's worktrees in the sidebar: git's (not the repo's own checkout, unless chats are in it, nor a PR review's or a
+ * background agent's own), and
+ * any a chat still points at after git forgot them (not a review chat's, gone once it's done). Archived: marked so (or its
+ * task is), or its folder moved into .archived beside where it was (the path it goes back to), unless another's there now.
+ */
+async function projectWorktrees(project: StoredProject, threads: Thread[], layout: Layout) {
+  const found = project.path ? await worktreesOf(project.path) : { git: false, worktrees: [] as Worktree[] };
+  const { git } = found;
+  const worktrees = found.worktrees.filter((w) => !reviewRuns.isReviewWorktree(w.path) && !isBackgroundWorktree(w.path));
+  const away = new Set<string>();
+  const taken = new Set<string>();
+  for (const w of worktrees) {
+    const from = archivedFrom(w.path);
+    if (!from) continue;
+    if (worktrees.some((other) => other.path === from)) taken.add(from);
+    else w.path = from;
+    away.add(w.path);
+  }
+  const chats = threads.filter((t) => t.projectId === project.id && !isHiddenChat(t));
+  for (const t of chats) {
+    if (t.worktreePath !== null && !worktrees.some((w) => w.path === t.worktreePath)) worktrees.push({ path: t.worktreePath, label: t.worktreeLabel, branch: null, isMain: false });
+  }
+  const marked = new Set(layout.archivedWorktrees);
+  for (const [branch, task] of Object.entries(layout.branches)) if (marked.has(task)) marked.add(branch);
+  const listed = worktrees.filter((w) => !w.isMain || chats.some((t) => t.worktreePath === w.path));
+  // Each branch a task started marked as that task's, while the task's among them.
+  for (const w of listed) {
+    const task = layout.branches[w.path];
+    if (task && listed.some((t) => t.path === task)) w.task = task;
+    const past = layout.pastBranches[w.path];
+    if (past?.length) w.past = past;
+  }
+  return { git, branch: ownBranch(project.path, found.worktrees), worktrees: listed, archived: (w: Worktree) => away.has(w.path) || (marked.has(w.path) && !taken.has(w.path)) };
+}
+
+/** The branch its own checkout's on, as a worktree's label has it (Project.branch); none with no folder, or its folder gone. */
+const ownBranch = (dir: string | undefined, worktrees: Worktree[]): string | null => (dir && existsSync(dir) ? (worktrees.find((w) => w.isMain)?.label ?? null) : null);
+
+/** A project's worktrees as the sidebar shows them, not archived. */
+export async function shownWorktrees(project: StoredProject): Promise<Worktree[]> {
+  const [threads, layout] = await Promise.all([store.threads(), store.layout()]);
+  const { worktrees, archived } = await projectWorktrees(project, threads, layout);
+  return worktrees.filter((w) => !archived(w));
+}
+
+/** Void's own worktrees: in a folder it makes worktrees in (`Worktree.own`). */
+export async function ownWorktrees(): Promise<(worktreePath: string) => boolean> {
+  const roots = (await store.ownWorktreeFolders()).flatMap((folder) => {
+    const resolved = path.resolve(folder);
+    try {
+      return [resolved, realpathSync(resolved)];
+    } catch {
+      return [resolved];
+    }
+  });
+  return (worktreePath) => roots.some((root) => worktreePath.startsWith(root + path.sep));
+}
+
+/**
+ * A project as the page has it, by its name in the team's list (one of it not on this computer, `remote`: its repository's),
+ * its worktrees in their saved order (anything new on top) and that order kept in `layout`.
+ */
+async function shownProject({ project, name, remote }: Listed, threads: Thread[], layout: Layout, own: (worktreePath: string) => boolean): Promise<Project> {
+  const instructions = await gitInstructions(project);
+  const [{ git, branch, worktrees, archived }, defaultBranch, repo] = await Promise.all([
+    projectWorktrees(project, threads, layout),
+    project.path ? branchFor(project.path, instructions.mergeInto) : null,
+    projectRepo(project),
+  ]);
+  for (const w of worktrees) if (!w.isMain && own(w.path)) w.own = true;
+  worktrees.sort((a, b) => a.label.localeCompare(b.label));
+  const arranged = arrange(worktrees, (w) => w.path, layout.worktrees[project.id]);
+  layout.worktrees[project.id] = arranged.order;
+  const { teams, detachedRepo, mergeInto, gitPermissions, ...shown } = project;
+  // Archived ones keep their place in the order, for when they're back.
+  const listed = { ...shown, name, path: project.path ?? null, git, defaultBranch, ...instructions, branch, repo: remote ?? repo, worktrees: arranged.items.filter((w) => !archived(w)), archived: arranged.items.filter(archived) };
+  return remote === null ? listed : { ...listed, remote: true };
+}
+
+/** Projects and worktrees in the order the user dragged them into, anything new placed and that order saved; chats oldest first. */
+export function loadState(): Promise<AppState> {
+  return serialized(async () => {
+    const [allProjects, allThreads, layout] = await Promise.all([store.projects(), store.threads(), store.layout()]);
+    // Removed projects stay on file, chats and all, in case they're added again.
+    const stored = allProjects.filter((p) => !p.removedAt);
+    const shown = new Set(stored.map((p) => p.id));
+    const inShown = <T extends { projectId: string }>(items: T[]) => items.filter((item) => shown.has(item.projectId));
+    const before = JSON.stringify([layout.projects, layout.worktrees]);
+    // The team shown's (main/teamProjects.ts); signed out, every project here.
+    const team = cloudState().currentTeam;
+    const listed = team ? await listedIn(team, stored) : stored.map((project): Listed => ({ project, name: project.name, remote: null }));
+    // New projects go under the others, in the order they were added; other teams' keep their places, for when they're shown.
+    // Each project here has its place from the first, in the order added, whichever team's shown then (none yet, signed in
+    // or not): a team shown later finds its own where they were added, not under the first team's.
+    const placed = [...layout.projects, ...stored.map((p) => p.id).filter((id) => !layout.projects.includes(id))];
+    const ordered = arrange(listed, (l) => l.project.id, placed, true);
+    const known = new Set([...shown, ...teamProjects().map((r) => r.id)]);
+    layout.projects = inPlaces(placed.filter((id) => known.has(id)), ordered.order);
+    const own = await ownWorktrees();
+    // A PR review's chat shows only on its run's page (Background, a bot's Runs); a background agent's, on its card's page (its
+    // parent's Background tab); a reviewer agent's from before, nowhere.
+    const threads = allThreads.filter((t) => (t.projectId === null || shown.has(t.projectId)) && !isHiddenChat(t) && t.role !== "background").sort((a, b) => a.createdAt - b.createdAt);
+    const projects = await Promise.all(ordered.items.map((l) => shownProject(l, threads, layout, own)));
+    if (JSON.stringify([layout.projects, layout.worktrees]) !== before) await store.saveLayout(layout);
+    const [recurrings, reviewers, runs, background] = await Promise.all([recurring.list(), repoReviewers.list(), reviewRuns.list(), backgroundWork(store)]);
+    return stateAnswer({
+      projects,
+      threads: store.restoreAgentModes(threads, new Set(projects.filter((p) => p.git).map((p) => p.id)), layout.branches),
+      agentTabs: layout.agentTabs,
+      replying: replyingThreads(),
+      replyingSince: replyStarts(),
+      subagents: runningSubagents(),
+      owing: owing(allThreads),
+      work: withBackground(workOf(), background),
+      requests: pendingRequests(),
+      cloud: cloudState(),
+      remoteTasks: remoteTasks(),
+      teammateRequests: teammateRequests(),
+      recurring: inShown(recurrings),
+      // Those that ran in the cloud (made before it was off) are kept, but out of the app for now: it shows its own. So are
+      // those saved from a task's reviewer agent, from while tasks had those (`when`).
+      repoReviewers: inShown(reviewers.filter((r) => r.runs.kind === "local" && !r.when)),
+      reviewRuns: inShown(runs),
+    });
+  });
+}
+
+/** What's done, then the state. */
+export async function stated(done: Promise<unknown>): Promise<AppState> {
+  await done;
+  return loadState();
+}
+
+/** Changes the layout, saved one change at a time with every other file of the app's. */
+export const editLayout = (change: (layout: Layout) => void): Promise<void> =>
+  serialized(async () => {
+    const layout = await store.layout();
+    change(layout);
+    await store.saveLayout(layout);
+  });
+
+export const projectOf = async (id: string | null): Promise<StoredProject | undefined> => (await store.projects()).find((p) => p.id === id && !p.removedAt);
+
+/** A project to make a chat in (null: none), its folder still there. */
+export async function liveProject(id: string | null): Promise<StoredProject | null> {
+  const project = id === null ? null : await projectOf(id);
+  if (project === undefined) throw new Error("Project not found.");
+  if (project?.path && !existsSync(project.path)) throw new Error(`${project.path} isn’t there any more.`);
+  return project;
+}
+
+export function stateChanged(): void {
+  // A reply that just ended may have opened or merged a pull request.
+  forgetPullRequests();
+  emit("state:changed");
+}
+
+/** A chat deleted or archived: its reply and what it had working in the background, stopped. */
+export function stopChat(threadId: string): void {
+  void interrupt(threadId);
+  stopTasksOf(threadId);
+}
+
+/**
+ * What's sent a chat in Chat mode while its reply goes: one of its steers (steering.ts), true; sent as a message, and replied
+ * to, if the reply's ended meanwhile. False for what's sent as any message is (Spec mode, or no reply going). The app's words
+ * (`app`) stay the app's (Message.app).
+ */
+export async function steered(threadId: string, value: string, files: FileUIPart[], options: Pick<Message, "sender" | "app"> & { id?: string }): Promise<boolean> {
+  if (!isGoing(threadId) || (await store.need(threadId)).mode === "spec") return false;
+  const steer = steerOf(value, files, options.id);
+  if (!(await addSteer(threadId, { ...steer, ...options }, () => isGoing(threadId)))) replyTo(threadId);
+  stateChanged();
+  return true;
+}
+
+/** Says `text` in the chat as the user (a review's round, a recurring task's words again), and has it replied to. */
+export async function say(threadId: string, text: string): Promise<void> {
+  if (await steered(threadId, text, [], { app: true }).catch(() => false)) return;
+  const sent = await store
+    .update(threadId, (thread) => {
+      const now = Date.now();
+      // The app's words, not the user's (Message.app).
+      const message = appMessage(text, [], now, thread);
+      thread.messages.push(message);
+      thread.updatedAt = now;
+      return message;
+    })
+    .catch(() => null);
+  if (!sent) return;
+  stateChanged();
+  await specSent(threadId, sent);
+}
+
+/** A name: one line, not empty. */
+export function oneLine(value: string): string {
+  const name = value.replace(/\s+/g, " ").trim().slice(0, 200);
+  if (!name) throw new Error("Name is empty.");
+  return name;
+}

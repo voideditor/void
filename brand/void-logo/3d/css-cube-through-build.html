@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CSS cube, through · build</title>
+</head>
+<body>
+<!-- Bakes the CSS-only "through" cube: css-cube-through.html, css-cube-through/void-cube-through.css and its faces.
+     Run headless: snap.mjs "3d/css-cube-through-build.html" --export 3d
+     The faces are translucent glass over dark inner linings; inside, every star, the V (a chain of glowing dots)
+     and the rock are billboards that one shared counter-rotation keeps facing the viewer while the cube turns. -->
+<script type="module">
+import { faceLuminance, lumToCanvas, FACES3D, interiorStars, throughPath, ASTEROID3D } from '../lib/void-core.js';
+import { quat, ISO, LIGHT, turn, clamp } from './gl.js';
+
+const FACES = ['top', 'left', 'right', 'back', 'rear', 'bottom'];
+const PERIOD = 8;
+const START = 0.6;
+const END = PERIOD - 0.6;
+const VERTICAL = quat.apply(ISO, [0, 1, 0]);
+const BREATH = (13 * Math.PI) / 180;
+function pose(t) {
+  const p = turn((t - START) / (END - START));
+  const spin = quat.axisAngle(VERTICAL, -2 * Math.PI * p);
+  const lift = quat.axisAngle([1, 0, 0], BREATH * Math.sin(Math.PI * clamp(p)) ** 2);
+  return quat.mul(lift, quat.mul(spin, ISO));
+}
+const NEUTRAL = 60;
+const OPACITY = 0.6; // how much of the face is glass texture; the rest shows what is behind it
+const BOOST = 1.3; // so the faces keep the icon's tones over the dark lining
+const F = (v) => [v[0], -v[1], v[2]];
+const n6 = (x) => +x.toFixed(6);
+const f4 = (x) => +x.toFixed(4);
+
+window.__export = async () => {
+  const out = {};
+  const toUrl = async (canvas) => {
+    const blob = await canvas.convertToBlob({ type: 'image/webp', quality: 0.9 });
+    return await new Promise((r) => {
+      const fr = new FileReader();
+      fr.onload = () => r(fr.result);
+      fr.readAsDataURL(blob);
+    });
+  };
+  // the glass: grain and tone only (the V and the rock are inside)
+  // translucent in the image itself (alpha), so the faces' hairlines stay at full strength
+  for (const [i, f] of FACES.entries()) {
+    const src = lumToCanvas(faceLuminance(f, 512, { tone: NEUTRAL, band: 0, asteroid: 0, grain: { seed: 7 + i * 101 } }), 512);
+    const glass = new OffscreenCanvas(512, 512);
+    const g = glass.getContext('2d');
+    g.globalAlpha = OPACITY;
+    g.drawImage(src, 0, 0);
+    out[`css-cube-through/faces/${f}.webp`] = await toUrl(glass);
+  }
+
+  const steps = 100;
+  const rows = { turn: [], facing: [], ...Object.fromEntries(FACES.map((f) => [f, []])), shadow: [] };
+  for (let k = 0; k <= steps; k++) {
+    const t = (k / steps) * PERIOD;
+    const q = pose(t);
+    const m = quat.mat3(q);
+    const col = (c) => F([m[c * 3], m[c * 3 + 1], m[c * 3 + 2]]);
+    const c0 = col(0);
+    const c1 = col(1).map((v) => -v);
+    const c2 = col(2);
+    const R = [...c0, 0, ...c1, 0, ...c2, 0, 0, 0, 0, 1].map(n6);
+    // its inverse (the transpose) turns billboards back to face us
+    const RT = [c0[0], c1[0], c2[0], 0, c0[1], c1[1], c2[1], 0, c0[2], c1[2], c2[2], 0, 0, 0, 0, 1].map(n6);
+    rows.turn.push(`  ${n6(k)}% { transform: matrix3d(${R.join(', ')}); }`);
+    rows.facing.push(`  ${n6(k)}% { transform: matrix3d(${RT.join(', ')}); }`);
+    for (const f of FACES) {
+      const n = quat.apply(q, FACES3D[f].n);
+      const tone = LIGHT.A + LIGHT.L[0] * n[0] + LIGHT.L[1] * n[1] + LIGHT.L[2] * n[2];
+      rows[f].push(`  ${n6(k)}% { filter: brightness(${((tone / NEUTRAL) * BOOST).toFixed(4)}); }`);
+    }
+    let ext = 0;
+    for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) ext = Math.max(ext, Math.abs(quat.apply(q, [x, y, z])[0]));
+    const fx = ext / Math.SQRT2;
+    rows.shadow.push(`  ${n6(k)}% { transform: translate(-50%, -50%) scale(${fx.toFixed(4)}, ${(0.85 + 0.15 * fx).toFixed(4)}); opacity: ${(1 / Math.sqrt(fx)).toFixed(4)}; }`);
+  }
+  const faceRules = FACES.map((f) => {
+    const { O, U, V, n } = FACES3D[f];
+    const [fu, fv, fn, fo] = [F(U), F(V), F(n), F(O)];
+    const face = [...fu, 0, ...fv, 0, ...fn, 0, 0, 0, 0, 1];
+    const lining = [...fv, 0, ...fu, 0, ...fn.map((x) => -x), 0, 0, 0, 0, 1];
+    const at = `translate3d(calc(${fo[0]} * var(--s)), calc(${fo[1]} * var(--s)), calc(${fo[2]} * var(--s)))`;
+    // the lining sits a hair inside its face, so the two never share a plane (no seams)
+    const inset = fn.map((x) => -x * 0.006);
+    const atIn = `translate3d(calc(${fo[0] + inset[0]} * var(--s)), calc(${fo[1] + inset[1]} * var(--s)), calc(${fo[2] + inset[2]} * var(--s)))`;
+    return `.void-cube-through .face.${f} { transform: ${at} matrix3d(${face.join(', ')}); background-image: url(faces/${f}.webp); animation-name: void-through-${f}; }
+.void-cube-through .lining.${f} { transform: ${atIn} matrix3d(${lining.join(', ')}); }`;
+  }).join('\n');
+
+  // the inside, as billboards: stars (the shared sky), the V as glowing dots, the rock
+  const items = [];
+  for (const s of interiorStars(170)) items.push({ cls: 's', p: s.p, r: 1.6 + 2.2 * s.r, a: 0.5 + 0.5 * s.b });
+  // the band: wide soft dots along the winding curve, wider and dimmer the deeper they sit behind the glass (as
+  // seen in the icon's pose), so together they read as the icon's haze, not a line
+  const path = throughPath({ outside: 0, step: 0.05 });
+  const view = [1, 1, 1].map((x) => x / Math.sqrt(3));
+  const glass = (p) => {
+    let t0 = 0;
+    let t1 = Infinity;
+    for (let i = 0; i < 3; i++) {
+      let a = (-1 - p[i]) / view[i];
+      let b = (1 - p[i]) / view[i];
+      if (a > b) [a, b] = [b, a];
+      t0 = Math.max(t0, a);
+      t1 = Math.min(t1, b);
+    }
+    return t1 > t0 ? t1 - t0 : 0;
+  };
+  const S = 240 / 1.633; // px per cube unit at --size 240
+  for (const q of path) {
+    const deep = Math.min(1, glass(q.p) / 1.34);
+    items.push({ cls: 'v', p: q.p, r: 3 * (0.101 + 0.074 * deep) * S, a: 0.17 * (1 - deep) + 0.1 * deep });
+  }
+  items.push({ cls: 'k', p: ASTEROID3D.p, r: 10, a: 0.8 });
+  const html = items
+    .map((it) => `<i class="${it.cls}" style="--x:${f4(it.p[0])};--y:${f4(-it.p[1])};--z:${f4(it.p[2])};--r:${f4(it.r)};--a:${f4(it.a)}"><b></b></i>`)
+    .join('');
+
+  const css = `/* The Void cube, "through": the same turning CSS cube, its faces now translucent glass over dark linings, and
+   inside it the shared sky, the icon's band as a soft haze along a winding curve, and the asteroid, at their depths. Everything inside is a
+   billboard: one counter-rotation (void-through-facing) keeps it facing the viewer. No JavaScript, no WebGL.
+   Size it with --size (the projected edge). */
+.void-cube-through { --size: 240px; --s: calc(var(--size) / 1.633); --u: calc(var(--size) / 240); --hair: max(1px, calc(var(--size) * 0.0052)); position: relative; width: calc(var(--size) * 1.74); height: calc(var(--size) * 2.3); }
+.void-cube-through .rig { position: absolute; left: 50%; top: 45%; width: 0; height: 0; transform-style: preserve-3d; animation: void-through-turn 8s linear infinite; }
+.void-cube-through .face, .void-cube-through .lining { position: absolute; left: 0; top: 0; width: calc(var(--s) * 2); height: calc(var(--s) * 2); transform-origin: 0 0; backface-visibility: hidden; }
+.void-cube-through .face { background-size: cover; box-shadow: inset 0 0 0 calc(var(--hair) / 2) rgb(196 196 196 / 0.9); animation-duration: 8s; animation-timing-function: linear; animation-iteration-count: infinite; }
+.void-cube-through .lining { background: rgb(26 26 26); }
+.void-cube-through i { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-style: preserve-3d; transform: translate3d(calc(var(--x) * var(--s)), calc(var(--y) * var(--s)), calc(var(--z) * var(--s))); }
+.void-cube-through i b { position: absolute; left: calc(var(--r) * var(--u) * -1); top: calc(var(--r) * var(--u) * -1); width: calc(var(--r) * var(--u) * 2); height: calc(var(--r) * var(--u) * 2); border-radius: 50%; animation: void-through-facing 8s linear infinite; }
+.void-cube-through i.s b { background: radial-gradient(closest-side, rgb(255 255 255 / var(--a)), rgb(255 255 255 / calc(var(--a) * 0.25)) 45%, transparent); }
+.void-cube-through i.v b { background: radial-gradient(closest-side, rgb(255 255 255 / var(--a)), rgb(255 255 255 / calc(var(--a) * 0.6)) 33%, rgb(255 255 255 / calc(var(--a) * 0.2)) 60%, transparent); }
+.void-cube-through i.k b { border-radius: 50% / 40%; background: radial-gradient(closest-side, rgb(255 250 240 / var(--a)), rgb(255 250 240 / calc(var(--a) * 0.35)) 45%, transparent); }
+.void-cube-through .shadow { position: absolute; left: 50%; top: calc(45% + var(--size) * 1.074); width: calc(var(--size) * 0.245 * 6); height: calc(var(--size) * 0.09 * 6); border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / 0.235), rgb(0 0 0 / 0.17) 30%, rgb(0 0 0 / 0.06) 62%, transparent); animation: void-through-shadow 8s linear infinite; }
+.void-cube-through.dark .shadow { display: none; }
+${faceRules}
+@keyframes void-through-turn {
+${rows.turn.join('\n')}
+}
+@keyframes void-through-facing {
+${rows.facing.join('\n')}
+}
+${FACES.map((f) => `@keyframes void-through-${f} {\n${rows[f].join('\n')}\n}`).join('\n')}
+@keyframes void-through-shadow {
+${rows.shadow.join('\n')}
+}
+@media (prefers-reduced-motion: reduce) {
+  .void-cube-through .rig, .void-cube-through .face, .void-cube-through b, .void-cube-through .shadow { animation-play-state: paused; animation-delay: 0s; }
+}
+`;
+  const page = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSS cube, through · Void</title>
+<link rel="stylesheet" href="css-cube-through/void-cube-through.css">
+<style>
+  :root { --ground: #ffffff; }
+  :root.dark { --ground: #0c0c0d; }
+  html, body { margin: 0; height: 100%; background: var(--ground); overflow: hidden; }
+  body { display: grid; place-items: center; }
+  .void-cube-through { --size: min(31.9vmin, 420px); }
+  :root.paused .void-cube-through * { animation-play-state: paused !important; animation-delay: calc(-1s * var(--t, 0)) !important; }
+</style>
+</head>
+<body>
+<!-- Generated by css-cube-through-build.html. The drop-in is this element plus css-cube-through/. -->
+<div class="void-cube-through" role="img" aria-label="The Void cube, turning, with a soft band of light and stars inside">
+  <div class="rig">
+    <div class="lining top"></div><div class="lining left"></div><div class="lining right"></div><div class="lining back"></div><div class="lining rear"></div><div class="lining bottom"></div>
+    ${html}
+    <div class="face top"></div><div class="face left"></div><div class="face right"></div><div class="face back"></div><div class="face rear"></div><div class="face bottom"></div>
+  </div>
+  <div class="shadow"></div>
+</div>
+<script>
+  // Only for previews: ?bg=dark, ?t=seconds (freeze at a moment). The cube itself needs no script.
+  const q = new URLSearchParams(location.search);
+  const dark = q.get('bg') ? q.get('bg') === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  document.documentElement.classList.toggle('dark', dark);
+  document.querySelector('.void-cube-through').classList.toggle('dark', dark);
+  if (q.has('t')) {
+    document.documentElement.classList.add('paused');
+    document.documentElement.style.setProperty('--t', q.get('t'));
+  }
+<\/script>
+</body>
+</html>
+`;
+  const enc = (str) => btoa(unescape(encodeURIComponent(str)));
+  out['css-cube-through/void-cube-through.css'] = 'data:text/css;base64,' + enc(css);
+  out['css-cube-through.html'] = 'data:text/html;base64,' + enc(page);
+  return out;
+};
+window.__ready = true;
+</script>
+</body>
+</html>

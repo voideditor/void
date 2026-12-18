@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Void cube textures for Blender</title></head>
+<body>
+<script type="module">
+  // Exports the six face layer maps at 2048² for the Blender scene (see void_scene.py):
+  // R = grain z as 128 + 32·z, G = band glow 0..1, B = asteroid light / 200.
+  // Each face gets its own grain seed: similar speckle everywhere, no pattern repeating as the cube turns.
+  import { faceLayers } from '../../lib/void-core.js';
+  async function toUrl(oc) {
+    const blob = await oc.convertToBlob({ type: 'image/png' });
+    return await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
+  }
+  window.__export = async () => {
+    const out = {};
+    const N = +(new URLSearchParams(location.search).get('n') || 2048);
+    const seeds = { top: 7, left: 11, right: 23, back: 31, rear: 43, bottom: 59 };
+    for (const f of ['top', 'left', 'right', 'back', 'rear', 'bottom']) {
+      const cv = new OffscreenCanvas(N, N);
+      cv.getContext('2d').putImageData(new ImageData(faceLayers(f, N, { grain: { seed: seeds[f] } }), N, N), 0, 0);
+      out[`${f}-${N}.png`] = await toUrl(cv);
+    }
+    return out;
+  };
+  window.__ready = true;
+</script>
+</body>
+</html>

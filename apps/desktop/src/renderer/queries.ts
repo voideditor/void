@@ -1,0 +1,431 @@
+import { hashKey, QueryClient, queryOptions, replaceEqualDeep, skipToken, useMutation, useQuery, type QueryKey } from "@tanstack/react-query";
+import { useEffect, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { changedSettings, withSettings, type SettingsChange } from "../shared/chatSettings";
+import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, ChatMode, Effort, PendingComment, RequestAnswer, Suggestion, Thread, WorktreeStatus } from "../shared/types";
+import { api, errorMessage, on } from "./api";
+import type * as CodeEditor from "./CodeEditor";
+import { useMaking, withMaking } from "./making";
+import { report, showError } from "./ui/ErrorPopups";
+
+// Data only changes through the app's own calls, which update the cache; git status polls. Kept, not dropped once unseen
+// for a while: shown again, it's there at once, not read again from nothing.
+export const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, gcTime: Infinity, retry: false, refetchOnWindowFocus: false } } });
+
+export const stateKey = ["state"] as const;
+export const aiSettingsQuery = queryOptions({ queryKey: ["ai-settings"], queryFn: api.getAiSettings });
+export const aiSettingsKey = aiSettingsQuery.queryKey;
+
+// Draws as the data changes, with whatever else changed in the same click or answer: the query's own notice comes a task
+// later, so a frame could show the rest without it (a dropped row back in its old place, a renamed row's old name), or a
+// click as if it did nothing (a setting's switch as it was).
+export function useDrawnWithChanges(queryKey: QueryKey) {
+  const [, draw] = useReducer((n: number) => n + 1, 0);
+  const hash = hashKey(queryKey);
+  useLayoutEffect(
+    () =>
+      queryClient.getQueryCache().subscribe((event) => {
+        if (event.type === "updated" && event.action.type === "success" && event.query.queryHash === hash) draw();
+      }),
+    [hash],
+  );
+}
+
+/** The team shown's chats alone (each's the team it was made in): every board, the sidebar and a task's page show those. */
+const ofTeam = (state: AppState): AppState => ({ ...state, threads: state.threads.filter((t) => (t.teamId ?? null) === state.cloud.currentTeam) });
+
+/** The state, the chats being made in it as they'll be saved, and without the worktrees being deleted (making.ts). */
+export function useAppState(): AppState | undefined {
+  useDrawnWithChanges(stateKey);
+  const making = useMaking();
+  const state = useQuery({ queryKey: stateKey, queryFn: () => api.getState(), structuralSharing: shareState, select: ofTeam }).data;
+  return useMemo(() => state && withMaking(state, making), [state, making]);
+}
+
+const isState = (data: unknown): data is AppState => typeof data === "object" && data !== null && "threads" in data;
+
+// Threads compared by reference (api.ts keeps an unchanged thread the same object), not through all their messages.
+function shareState(old: unknown, next: unknown): unknown {
+  if (!isState(old) || !isState(next)) return next;
+  const { threads: oldThreads, ...oldRest } = old;
+  const { threads, ...rest } = next;
+  const sharedRest = replaceEqualDeep(oldRest, rest);
+  const sharedThreads = threads.length === oldThreads.length && threads.every((t, i) => t === oldThreads[i]) ? oldThreads : threads;
+  return sharedRest === oldRest && sharedThreads === oldThreads ? old : { ...sharedRest, threads: sharedThreads };
+}
+
+export function useAiSettings(): AiSettings | undefined {
+  useDrawnWithChanges(aiSettingsKey);
+  return useQuery(aiSettingsQuery).data;
+}
+
+/** AI settings changes made so far: an earlier one's answer, coming once a later one's shown, would undo the later one a moment. */
+let aiChanges = 0;
+
+/**
+ * An AI setting changed: shown at once (useAiSettings draws it with the click), then saved, and the answer shown, unless a
+ * later change has been shown since (its answer, after, has this one in it too: saves go one at a time). Failed, it says
+ * so, and the settings are read again.
+ */
+const aiSetting =
+  <A extends unknown[]>(save: (...args: A) => Promise<AiSettings>, change: (settings: AiSettings, ...args: A) => AiSettings) =>
+  (...args: A) => {
+    const made = ++aiChanges;
+    // A read already on its way has the settings from before this change.
+    void queryClient.cancelQueries({ queryKey: aiSettingsKey }, { revert: false });
+    queryClient.setQueryData(aiSettingsKey, (settings) => settings && change(settings, ...args));
+    save(...args).then(
+      (next) => {
+        if (made === aiChanges) queryClient.setQueryData(aiSettingsKey, next);
+      },
+      (err: unknown) => {
+        showError("Couldn’t save the change", err);
+        void queryClient.invalidateQueries({ queryKey: aiSettingsKey });
+      },
+    );
+  };
+
+export const setDefaultModel = aiSetting(api.setModel, (s, model: string) => ({ ...s, model }));
+export const setEffort = aiSetting(api.setEffort, (s, model: string, effort: Effort) => ({ ...s, efforts: { ...s.efforts, [model]: effort } }));
+export const setFast = aiSetting(api.setFast, (s, model: string, on: boolean) => ({ ...s, fast: { ...s.fast, [model]: on } }));
+export const setChatMode = aiSetting(
+  async (mode: ChatMode) => {
+    const next = await api.setChatMode(mode);
+    void queryClient.invalidateQueries({ queryKey: ["own-system-prompt"] });
+    return next;
+  },
+  (s, mode) => ({ ...s, mode }),
+);
+export const setAutoApprove = aiSetting(api.setAutoApprove, (s, autoApprove: boolean) => ({ ...s, autoApprove }));
+
+export function refreshWorktree(client: QueryClient, worktree: string): void {
+  const has = (data: unknown) => typeof data === "object" && data !== null && worktree in data;
+  void client.invalidateQueries({ queryKey: ["status"], predicate: (query) => has(query.state.data) });
+  for (const kind of ["diff", "commits", "files", "tests"]) void client.invalidateQueries({ queryKey: [kind, worktree] });
+  void client.invalidateQueries({ queryKey: ["file"], predicate: (query) => String(query.queryKey[1]).startsWith(`${worktree}/`) });
+}
+
+export const fileQuery = (file: string) => queryOptions({ queryKey: ["file", file], queryFn: () => api.fileContents(file) });
+
+/** A worktree's files, as the Files tab's tree lists them. */
+export const filesQuery = (cwd: string) => queryOptions({ queryKey: ["files", cwd], queryFn: () => api.listFiles(cwd) });
+
+/** A pull request's page, as its tab shows it. */
+export const prQuery = (url: string, projectId: string | null) => queryOptions({ queryKey: ["pr", url], queryFn: () => api.getPullRequest(url, projectId), staleTime: 30_000 });
+/** A pull request read as what opens it is reached (pointed at, or by the keyboard). */
+export const readPr = (url: string, projectId: string | null) => queryClient.ensureQueryData({ ...prQuery(url, projectId), revalidateIfStale: true });
+
+/**
+ * Keep the choice in place until we can draw the whole result. A slow read marks only the item picked. Picking
+ * something else or dismissing its menu leaves the read in the cache without opening it later.
+ */
+export function useReadChoice() {
+  const [loading, setLoading] = useState<string | null>(null);
+  const current = useRef<number | null>(null);
+  const cancel = () => {
+    if (current.current === null) return;
+    window.clearTimeout(current.current);
+    current.current = null;
+    setLoading(null);
+  };
+  useLayoutEffect(() => () => {
+    if (current.current !== null) window.clearTimeout(current.current);
+    current.current = null;
+  }, []);
+  const pick = (key: string, reading: Promise<unknown>, open: () => void) => {
+    cancel();
+    const timer = window.setTimeout(() => setLoading(key), 400);
+    current.current = timer;
+    void reading.then(
+      () => {
+        if (current.current !== timer) return;
+        flushSync(() => {
+          cancel();
+          open();
+        });
+      },
+      (err: unknown) => {
+        if (current.current !== timer) return;
+        cancel();
+        report(err);
+      },
+    );
+  };
+  return { loading, pick, cancel };
+}
+
+/** A menu closes in the same frame as the chosen page appears. */
+export function useReadMenu() {
+  const [open, setOpen] = useState(false);
+  const choice = useReadChoice();
+  const onOpenChange = (next: boolean) => {
+    choice.cancel();
+    setOpen(next);
+  };
+  const entry = (key: string, read: () => Promise<unknown>, show: () => void) => ({
+    keep: true,
+    read: () => void read().catch(() => {}),
+    run: () => choice.pick(key, read(), () => {
+      setOpen(false);
+      show();
+    }),
+  });
+  return { menu: { open, onOpenChange }, entry, loading: choice.loading };
+}
+
+/**
+ * The editor's module (CodeMirror, its languages), once it's loaded kept here: what's read already is then there at once, in
+ * the click that opens a file (an import's answer, even of a module loaded, comes a task or two after: a frame late).
+ */
+let editorModule: typeof CodeEditor | null = null;
+const codeEditor = async () => (editorModule ??= await import("./CodeEditor"));
+
+/**
+ * What a file opened shows: the file, its language, and the files of the worktree whose Files tab it opens in (`cwd`, its tree
+ * beside it). Read as what opens it is reached (pointed at, or by the keyboard), it opens in the frame it's clicked in.
+ */
+export function readFile(client: QueryClient, file: string, cwd: string | null = null): Promise<unknown> {
+  const language = codeEditor().then((editor) => editor.loadLanguage(file));
+  const tree = cwd === null ? [] : [client.prefetchQuery(filesQuery(cwd))];
+  return Promise.allSettled([client.prefetchQuery(fileQuery(file)), language, ...tree]);
+}
+
+// Shown once it's read (readFile), drawn at once (CodeMirror makes its view in an effect, which a sync render runs before the
+// frame): no blank frame, no plain text turning colored, no tree coming in after.
+export function openWhenRead(client: QueryClient, file: string, open: () => void, cwd: string | null = null): void {
+  void readFile(client, file, cwd).finally(() => flushSync(open));
+}
+
+export const accountQuery = queryOptions({ queryKey: ["github-account"], queryFn: () => api.gitHubAccount() });
+/** The GitHub account linked to the Void account (PR reviewers go by it): its login, or null. */
+export const linkedQuery = queryOptions({ queryKey: ["github-linked"], queryFn: () => api.gitHubLinked() });
+/** Who a chat made now is made by (main/origin.ts): read as the window opens, so a chat sent shows as it'll be saved. */
+export const chatOriginQuery = queryOptions({ queryKey: ["chat-origin"], queryFn: () => api.chatOrigin(), staleTime: 0 });
+/**
+ * How often a project's git status is read again while it's shown (its board, a task's page), a git command or more for each
+ * of its worktrees. Read since, it's fresh: shown again meanwhile (another of a task's tabs, its board again), it isn't read again.
+ */
+export const STATUS_EVERY = 5000;
+export const statusQuery = (projectId: string) => queryOptions({ queryKey: ["status", projectId], queryFn: () => api.getStatus(projectId), staleTime: STATUS_EVERY });
+export const agentThreadQuery = (thread: Pick<AgentThread, "agent" | "id">) =>
+  queryOptions({
+    queryKey: ["agent-thread", thread.agent, thread.id],
+    queryFn: async () => ({ readAt: Date.now(), messages: await api.readAgentThread(thread.agent, thread.id) }),
+    staleTime: Infinity,
+  });
+
+/**
+ * An agent's branch's status as it'll be, while it's made and till it's read: a copy of its task's worktree (`task`),
+ * uncommitted changes too (main/agent/agentTools.ts), so its lines are what the task hasn't committed, no commits of its
+ * own (its branch at the task's commit).
+ */
+export const copiedStatus = (task: WorktreeStatus | undefined): WorktreeStatus | undefined =>
+  task && { added: task.added, removed: task.removed, total: { added: task.added, removed: task.removed }, merge: "none", pushed: false, pushes: [], prs: [], activeAt: task.activeAt };
+
+export function useProjectStatus(projectId: string | null): Record<string, WorktreeStatus> | undefined {
+  return useQuery({ ...statusQuery(projectId ?? ""), enabled: projectId !== null, refetchInterval: STATUS_EVERY, refetchOnWindowFocus: true }).data;
+}
+
+export function useAppUpdate(): AppUpdate | null {
+  useEffect(() => on("update:changed", (update) => queryClient.setQueryData(["update"], update)), []);
+  return useQuery({ queryKey: ["update"], queryFn: () => api.appUpdate() }).data ?? null;
+}
+
+const none: never[] = [];
+
+export const agentThreadsQuery = (projectId: string) => queryOptions({ queryKey: ["agent-threads", projectId], queryFn: () => api.getAgentThreads(projectId) });
+
+export function useAgentThreads(projectId: string | null): AgentThread[] {
+  return useQuery({ ...agentThreadsQuery(projectId ?? ""), enabled: projectId !== null, refetchInterval: 10_000, refetchOnWindowFocus: true }).data ?? none;
+}
+
+export function useBrowserState(id: string | null): BrowserState | undefined {
+  return useQuery({ queryKey: ["browser", id], queryFn: id === null ? skipToken : () => api.browserState(id), staleTime: Infinity, retry: false }).data;
+}
+
+export function usePendingComments(url: string | null): PendingComment[] {
+  return useQuery({ queryKey: ["pending", url], queryFn: url === null ? skipToken : () => api.pendingComments(url) }).data ?? none;
+}
+
+export function useSubmitReview(url: string | null) {
+  return useMutation({
+    mutationFn: async () => (url === null ? none : api.submitReview(url)),
+    onSuccess: (left) => {
+      queryClient.setQueryData(["pending", url], left);
+      void queryClient.invalidateQueries({ queryKey: ["pr", url] });
+    },
+  });
+}
+
+export function useSuggestions(): Suggestion[] {
+  return useQuery({ queryKey: ["suggestions"], queryFn: api.suggestProjects }).data ?? none;
+}
+
+const pending = new Map<number, (state: AppState) => AppState>();
+let asked = 0;
+
+/**
+ * Makes a project of the folder at `path`, or of one the system's folder picker asks for: its ID, or null if none was made
+ * (why, in an error popup; none picked, nothing). Made, it's no longer suggested.
+ */
+export const addProject = (path?: string): Promise<string | null> =>
+  api.addProject(path).then(
+    ({ state, projectId, error }) => {
+      if (error) {
+        showError("Couldn’t add that folder", error);
+        return null;
+      }
+      queryClient.setQueryData(stateKey, state);
+      const projects = new Set(state.projects.map((p) => p.path));
+      queryClient.setQueryData<Suggestion[]>(["suggestions"], (current) => current?.filter((s) => !projects.has(s.path)));
+      return projectId;
+    },
+    (err: unknown) => {
+      showError("Couldn’t add that folder", err);
+      return null;
+    },
+  );
+
+/**
+ * Shows `optimistic` at once, then the state the main process answers with, the optimistic changes still on their way laid
+ * over it: an answer to an earlier change can come after a later one was shown, and mustn't undo it for a frame. Failed, the
+ * state's read again.
+ */
+export async function updateState(request: () => Promise<AppState>, optimistic?: (state: AppState) => AppState): Promise<void> {
+  const id = ++asked;
+  // A read already on its way has the state from before this change.
+  void queryClient.cancelQueries({ queryKey: stateKey }, { revert: false });
+  if (optimistic) {
+    pending.set(id, optimistic);
+    queryClient.setQueryData<AppState>(stateKey, (state) => state && optimistic(state));
+  }
+  try {
+    const next = await request();
+    pending.delete(id);
+    queryClient.setQueryData(stateKey, [...pending.values()].reduce((state, change) => change(state), next));
+  } catch (err) {
+    pending.delete(id);
+    void queryClient.invalidateQueries({ queryKey: stateKey });
+    throw err;
+  }
+}
+
+export const useUpdateState = () => updateState;
+
+/** A change shown at once (`optimistic`), then saved; failed, it says so. */
+export const save = (request: () => Promise<AppState>, optimistic?: (state: AppState) => AppState) => void updateState(request, optimistic).catch(report);
+
+export const editThread = (id: string, request: () => Promise<AppState>, change: (thread: Thread) => Thread) =>
+  save(request, (s) => ({ ...s, threads: s.threads.map((t) => (t.id === id ? change(t) : t)) }));
+
+/**
+ * A chat's own settings changed by its pickers: shown at once, as the main process makes them (shared/chatSettings.ts), then
+ * saved; the latest new chats start with read again after, as the change made them its kind's.
+ */
+export function changeSettings(id: string, change: SettingsChange): void {
+  const ai = queryClient.getQueryData(aiSettingsKey);
+  const shown = (t: Thread): Thread => {
+    try {
+      return ai ? withSettings(t, changedSettings(t, ai, change)) : t;
+    } catch {
+      return t;
+    }
+  };
+  const request = () => api.setChatSettings(id, change).finally(() => void queryClient.invalidateQueries({ queryKey: aiSettingsKey }));
+  editThread(id, request, shown);
+}
+
+const unseen = ({ seenAt: _, ...thread }: Thread): Thread => thread;
+
+/** Mark as unread: the task's chats (`ids`) as if never shown, its blue dot back at once, then saved. */
+export const markUnread = (ids: readonly string[]) => save(() => api.setUnseen([...ids]), (s) => ({ ...s, threads: s.threads.map((t) => (ids.includes(t.id) ? unseen(t) : t)) }));
+
+/** Mark as read: the task's chat `id` seen now, its blue dot gone at once, then saved. */
+export const markRead = (id: string) => save(() => api.setSeen(id), (s) => ({ ...s, threads: s.threads.map((t) => (t.id === id ? { ...t, seenAt: Date.now() } : t)) }));
+
+export const renameThread = (threadId: string, title: string | null) => {
+  if (title) editThread(threadId, () => api.renameThread(threadId, title), (t) => ({ ...t, title }));
+};
+
+/** A review bot's model, and that model's effort and fast mode, picked on its page: saved, shown as they're picked. */
+export const setReviewerSettings = (id: string, settings: { model: string; effort?: Effort | undefined; fast?: boolean | undefined }) =>
+  save(
+    () => api.setRepoReviewerSettings(id, settings),
+    (s) => ({
+      ...s,
+      repoReviewers: s.repoReviewers.map((r) => {
+        if (r.id !== id) return r;
+        const { model: _model, effort: _effort, fast: _fast, ...rest } = r;
+        return { ...rest, model: settings.model, ...(settings.effort && { effort: settings.effort }), ...(settings.fast && { fast: true as const }) };
+      }),
+    }),
+  );
+
+export const renameProject = (projectId: string, name: string) =>
+  save(() => api.renameProject(projectId, name), (s) => ({ ...s, projects: s.projects.map((p) => (p.id === projectId ? { ...p, name } : p)) }));
+
+export const reorderProjects = (ids: string[]) =>
+  save(() => api.reorder("project", null, ids), (s) => ({ ...s, projects: [...s.projects].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)) }));
+
+/** A recurring task taken out (its row's Repeats › Never): gone at once, then saved. */
+export const removeRecurring = (id: string) => save(() => api.deleteRecurring(id), (s) => ({ ...s, recurring: s.recurring.filter((r) => r.id !== id) }));
+
+export const unarchive = (threadId: string) => save(() => api.archiveThread(threadId, false));
+export const restoreWorktree = (projectId: string, worktreePath: string) => save(() => api.archiveWorktree(projectId, worktreePath, false));
+export const answer = (id: string, value: RequestAnswer) => void api.answerRequest(id, value).catch(report);
+export const switchTeam = (teamId: string) => void api.switchTeam(teamId).then(() => queryClient.invalidateQueries({ queryKey: stateKey }), report);
+
+/**
+ * A team's project not on this computer, set up here (its repository cloned, or a folder of it chosen): the project here's
+ * id; null, no folder chosen, or it couldn't be (why, in an error popup).
+ */
+export const setUpProject = (projectId: string, how: "clone" | "folder"): Promise<string | null> =>
+  api.setUpProject(projectId, how).then(
+    ({ state, projectId: here, error }) => {
+      queryClient.setQueryData(stateKey, state);
+      if (error) showError("Couldn’t use that folder", error);
+      return here;
+    },
+    (err: unknown) => {
+      showError("Couldn’t set up the project", err);
+      return null;
+    },
+  );
+
+/** Its settings' Add folder…, for a team's project not on this computer: set up by the folder chosen; why it can't be, if it can't. */
+export const setUpFolder = (projectId: string, path?: string): Promise<string | undefined> =>
+  api.setUpProject(projectId, "folder", path).then(({ state, error }) => {
+    queryClient.setQueryData(stateKey, state);
+    return error;
+  }, errorMessage);
+
+/** A project's folder set, or unset: resolves to why it can't be, if it can't. */
+export async function setProjectFolder(projectId: string, path?: string | null): Promise<string | undefined> {
+  const { state: next, error } = await api.setProjectFolder(projectId, path);
+  queryClient.setQueryData(stateKey, next);
+  void queryClient.invalidateQueries({ queryKey: ["status", projectId] });
+  void queryClient.invalidateQueries({ queryKey: ["agent-threads", projectId] });
+  return error;
+}
+
+const isFunction = (value: unknown): value is (...args: unknown[]) => unknown => typeof value === "function";
+
+function stableCallbacks<T extends object>(callbacks: T) {
+  let latest = callbacks;
+  const stable = { ...callbacks };
+  for (const key of Object.keys(stable)) {
+    Reflect.set(stable, key, (...args: unknown[]) => {
+      const fn: unknown = Reflect.get(latest, key);
+      return isFunction(fn) ? fn(...args) : undefined;
+    });
+  }
+  return { stable, update: (next: T) => void (latest = next) };
+}
+
+/** Callbacks that keep their identity, each running its latest version: memoized rows don't draw again for new closures. */
+export function useStableCallbacks<T extends object>(callbacks: T): T {
+  const [{ stable, update }] = useState(() => stableCallbacks(callbacks));
+  // Before any effect runs, so each sees the version drawn with it.
+  useInsertionEffect(() => update(callbacks));
+  return stable;
+}

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSS cube · Void</title>
+<link rel="stylesheet" href="css-cube/void-cube.css">
+<style>
+  :root { --ground: #ffffff; }
+  :root.dark { --ground: #0c0c0d; }
+  html, body { margin: 0; height: 100%; background: var(--ground); overflow: hidden; }
+  body { display: grid; place-items: center; }
+  .void-cube { --size: min(31.9vmin, 420px); }
+  :root.paused .void-cube * { animation-play-state: paused !important; animation-delay: calc(-1s * var(--t, 0)) !important; }
+</style>
+</head>
+<body>
+<!-- The whole drop-in is this element plus css-cube/void-cube.css and css-cube/faces/. -->
+<div class="void-cube" role="img" aria-label="The Void cube, turning">
+  <div class="rig">
+    <div class="face top"></div><div class="face left"></div><div class="face right"></div>
+    <div class="face back"></div><div class="face rear"></div><div class="face bottom"></div>
+  </div>
+  <div class="shadow"></div>
+</div>
+<script>
+  // Only for previews: ?bg=dark, ?t=seconds (freeze at a moment). The cube itself needs no script.
+  const q = new URLSearchParams(location.search);
+  const dark = q.get('bg') ? q.get('bg') === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  document.documentElement.classList.toggle('dark', dark);
+  document.querySelector('.void-cube').classList.toggle('dark', dark);
+  if (q.has('t')) {
+    document.documentElement.classList.add('paused');
+    document.documentElement.style.setProperty('--t', q.get('t'));
+  }
+</script>
+</body>
+</html>

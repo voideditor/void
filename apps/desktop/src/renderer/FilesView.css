@@ -1,0 +1,119 @@
+.file-tree {
+  height: 100%;
+  overflow: hidden;
+}
+
+/* In from the column's edges as Changes' rows are, with as much room before its chevron as after its last part. Pointed at, or
+   while its right-click menu is open, --hover behind it (ui.css). */
+.file-node {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: var(--control-sm);
+  margin: 0 0 0 6px;
+  padding-right: var(--inset-row);
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+  cursor: default;
+}
+
+.file-node > svg {
+  color: var(--muted);
+}
+
+.file-node-chevron {
+  margin-left: 8px;
+}
+
+.file-node-chevron.leaf {
+  visibility: hidden;
+}
+
+/* Lifted a pixel (styles.css): its lowercase letters' middle on its icons' and dot's, in the row's middle. */
+.file-node-name {
+  min-width: 0;
+}
+
+/* Unsaved edits: in the file, or in a folder's. */
+.file-node-unsaved,
+.file-tab-unsaved {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.file-node-unsaved {
+  margin-left: auto;
+}
+
+.file-editor-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.file-tabs {
+  display: flex;
+  flex: none;
+  height: calc(var(--tab-bar) + 1px);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: none;
+}
+
+/* An open file's tab, as every tab: --hover behind it pointed at, --selected the one in front; its words never darker. */
+.file-tab {
+  max-width: 180px;
+  padding-right: 4px;
+}
+
+/* Its words on a 19px line, which puts them as high on a 1x screen as on a 2x one. */
+.file-tab-main {
+  gap: 5px;
+  min-width: 0;
+  padding: 0 4px 0 10px;
+  font-size: var(--text-sm);
+  line-height: 19px;
+}
+
+/* Shown only while its tab's pointed at (or has the focus), its room kept meanwhile; pointed at, --selected behind it (ui.css). */
+.file-tab-close {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-xs);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.file-editor {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.code-editor {
+  height: 100%;
+}
+
+.file-image {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+}
+
+.file-image > img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}

@@ -1,0 +1,93 @@
+/* The enterprise sky behind the title and the tops of the cards. */
+.page > header {
+  padding: clamp(48px, 6vw, 80px) 0 120px;
+}
+
+.page h1 {
+  margin-top: 0;
+}
+
+.page .plans {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  max-width: 1248px;
+  margin-top: -88px;
+}
+
+.plan {
+  display: flex;
+  flex-direction: column;
+}
+
+.plan h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.price {
+  margin: 16px 0 0;
+  font-size: clamp(40px, 4vw, 48px);
+  letter-spacing: -0.032em;
+  font-weight: 340;
+  font-variant-numeric: tabular-nums;
+}
+
+.price span {
+  display: inline-block;
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 16px;
+  letter-spacing: normal;
+  font-weight: 400;
+}
+
+.features {
+  display: grid;
+  gap: 12px;
+  margin: 24px 0 28px;
+  padding: 24px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--lead);
+}
+
+.features li {
+  display: flex;
+  gap: 10px;
+  text-wrap: pretty;
+}
+
+.features svg {
+  flex: none;
+  margin-top: 4px;
+}
+
+.plan .action {
+  height: 46px;
+  margin-top: auto;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 15px;
+}
+
+@media (min-width: 901px) {
+  .plans .plan {
+    padding: 28px 24px;
+  }
+}
+
+@media (max-width: 900px) {
+  .page .plans {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 488px;
+  }
+}

@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Void cube, through, in a terminal</title>
+<style>
+  :root {
+    --bg: #0c0c0d; --fg: #efede9; --muted: #6f6a63; --faint: #3a3835; --accent: #efede9;
+    --mono: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+  :root[data-theme="light"] { --bg: #f7f6f3; --fg: #1b1a18; --muted: #9a948c; --faint: #d9d4cc; --accent: #1b1a18; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  canvas.dragging { cursor: grabbing; }
+  .prompt, .keys { position: fixed; font: 13px/1.4 var(--mono); letter-spacing: 0; white-space: pre; user-select: none; }
+  .prompt { top: max(18px, env(safe-area-inset-top)); left: max(22px, env(safe-area-inset-left)); color: var(--muted); }
+  .prompt b { color: var(--fg); font-weight: 400; }
+  .keys { bottom: max(16px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; gap: 18px; color: var(--muted); }
+  .keys button { all: unset; cursor: pointer; color: var(--muted); }
+  .keys button span { color: var(--faint); margin-right: 6px; }
+  .keys button[aria-pressed="true"] { color: var(--fg); }
+  .keys button:focus-visible { text-decoration: underline; text-underline-offset: 4px; }
+  .keys button:hover { color: var(--fg); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="screen" aria-label="The Void cube as a translucent volume, drawn in characters, turning, its band winding through the inside"></canvas>
+<div class="prompt" id="prompt">~/void ❯ <b id="cmd">node void.mjs --through</b></div>
+<nav class="keys" id="keys" aria-label="Render mode">
+  <button data-mode="ascii"><span>1</span>ascii</button>
+  <button data-mode="braille"><span>2</span>braille</button>
+  <button data-mode="blocks"><span>3</span>blocks</button>
+  <button id="themeBtn"><span>t</span>theme</button>
+  <button id="copyBtn"><span>c</span>copy</button>
+</nav>
+<script type="module">
+  import { renderFrame, poseAt, dragRotation, mul, IDENTITY, toText, toAnsi, THEMES, bestNudge } from './ascii-core.js';
+  import { cellMetrics, drawFrame } from './ascii-canvas.js';
+
+  const q = new URLSearchParams(location.search);
+  const capture = q.has('capture');
+  let mode = q.get('mode') || 'ascii';
+  let theme = q.get('bg') === 'light' ? 'light' : 'dark';
+  const still = q.has('still') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const rowsFor = { ascii: +(q.get('rows') || 46), braille: +(q.get('rows') || 40), blocks: +(q.get('rows') || 66) };
+
+  const canvas = document.getElementById('screen');
+  const ctx = canvas.getContext('2d');
+  const prompt = document.getElementById('prompt');
+  const keys = document.getElementById('keys');
+  if (capture || q.get('chrome') === '0') {
+    keys.hidden = true;
+    if (!q.has('prompt')) prompt.hidden = true;
+  }
+
+  let W = 0, H = 0, dpr = 1, metrics, grid, nudgeTimer;
+  function layout() {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = innerWidth;
+    H = innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    const chromeH = prompt.hidden ? 0 : 44;
+    const avail = Math.min(W, H - chromeH * 2) * (capture ? 0.9 : 0.86);
+    const cubeRows = rowsFor[mode];
+    const ch = avail / cubeRows; // cell height so the tumbling cube's circle spans `cubeRows` rows
+    metrics = cellMetrics(ctx, ch / 1.2, 1.2);
+    const cols = Math.ceil(W / metrics.cw) + 1;
+    const rows = Math.ceil(H / metrics.ch) + 1;
+    grid = {
+      cols, rows,
+      aspect: metrics.aspect,
+      scale: cubeRows / (2 * Math.sqrt(3)),
+      cx: W / 2 / metrics.cw,
+      cy: H / 2 / metrics.ch,
+    };
+    // nudge the cube by a fraction of a cell so the resting logo's corners land on their best glyphs
+    // (a few dozen trial renders, so after a resize settles rather than on every resize event)
+    clearTimeout(nudgeTimer);
+    const nudge = () => {
+      if (mode !== 'ascii') return;
+      const { cx, cy } = bestNudge(grid, { theme, through: true });
+      grid.cx = cx;
+      grid.cy = cy;
+    };
+    if (capture) nudge();
+    else nudgeTimer = setTimeout(nudge, 150);
+  }
+
+  // drag to turn it yourself; let go and it eases back into the logo
+  let yaw = 0, pitch = 0, dragging = false, lastX = 0, lastY = 0, paused = false;
+  canvas.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; canvas.setPointerCapture(e.pointerId); canvas.classList.add('dragging'); });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    yaw += (e.clientX - lastX) * 0.008;
+    pitch += (e.clientY - lastY) * 0.008;
+    lastX = e.clientX; lastY = e.clientY;
+  });
+  const endDrag = () => { dragging = false; canvas.classList.remove('dragging'); };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+
+  let frame;
+  function draw(R) {
+    const th = THEMES[theme];
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = `rgb(${th.bg})`;
+    ctx.fillRect(0, 0, W, H);
+    frame = renderFrame(R, { ...grid, mode, theme, through: true });
+    drawFrame(ctx, frame, 0, 0, metrics);
+  }
+
+  function setMode(m) {
+    mode = m;
+    document.getElementById('cmd').textContent = `node void.mjs --through${m === 'ascii' ? '' : ' --' + m}${theme === 'light' ? ' --light' : ''}`;
+    for (const b of keys.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === m));
+    layout();
+  }
+  function setTheme(t) {
+    theme = t;
+    document.documentElement.dataset.theme = t;
+    setMode(mode);
+  }
+  keys.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.mode) setMode(b.dataset.mode);
+    else if (b.id === 'themeBtn') setTheme(theme === 'dark' ? 'light' : 'dark');
+    else if (b.id === 'copyBtn') copy();
+  });
+  addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === '1') setMode('ascii');
+    else if (e.key === '2') setMode('braille');
+    else if (e.key === '3') setMode('blocks');
+    else if (e.key === 't') setTheme(theme === 'dark' ? 'light' : 'dark');
+    else if (e.key === 'c') copy();
+    else if (e.key === ' ') { paused = !paused; e.preventDefault(); }
+  });
+  async function copy() {
+    if (!frame) return;
+    const text = frame.mode === 'blocks' ? toAnsi(frame, 'truecolor', { trim: true }) : toText(frame);
+    const btn = document.getElementById('copyBtn');
+    try {
+      await navigator.clipboard.writeText(text);
+      btn.lastChild.textContent = 'copied';
+    } catch {
+      btn.lastChild.textContent = 'copy failed';
+    }
+    setTimeout(() => (btn.lastChild.textContent = 'copy'), 1200);
+  }
+
+  setTheme(theme);
+  addEventListener('resize', layout);
+
+  let clock = 0;
+  let last = performance.now();
+  function tick(now) {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (!dragging) {
+      if (!paused && !still) clock += dt;
+      const k = Math.exp(-dt * 3.2);
+      yaw *= k;
+      pitch *= k;
+    }
+    draw(mul(dragRotation(yaw, pitch), still ? IDENTITY : poseAt(clock)));
+    requestAnimationFrame(tick);
+  }
+
+  window.__frame = (t) => draw(poseAt(t));
+  if (capture) {
+    window.__frame(+(q.get('t') || 0));
+  } else {
+    requestAnimationFrame(tick);
+  }
+  window.__ready = true;
+</script>
+</body>
+</html>

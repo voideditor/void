@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Void cube, through</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #ececea; }
+  body { display: grid; place-items: center; }
+  canvas { width: min(90vmin, 1024px); height: auto; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+  // The icon with its band as a curve through the cube. ?mode=icon | dark | mark
+  import { drawThrough, squirclePath, ICON } from '../lib/void-core.js';
+  const q = new URLSearchParams(location.search);
+  const mode = q.get('mode') || 'icon';
+  const size = +(q.get('size') || 1024);
+  const c = document.getElementById('c');
+  c.width = c.height = size;
+  function render(cv, mode, size) {
+    const ctx = cv.getContext('2d');
+    const k = size / 1024;
+    ctx.clearRect(0, 0, size, size);
+    if (mode === 'icon') {
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.3)';
+      ctx.shadowBlur = 12 * k;
+      ctx.shadowOffsetY = 5 * k;
+      squirclePath(ctx, 100 * k, 100 * k, 824 * k);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      squirclePath(ctx, 100 * k, 100 * k, 824 * k);
+      ctx.clip();
+      drawThrough(ctx, { cx: ICON.cx * k, cy: ICON.cy * k, edge: ICON.edge * k });
+      ctx.restore();
+    } else if (mode === 'mark') {
+      drawThrough(ctx, { cx: 512 * k, cy: 497 * k, edge: 327 * k, shadow: false });
+    } else if (mode === 'dark') {
+      ctx.fillStyle = '#0c0c0d';
+      ctx.fillRect(0, 0, size, size);
+      drawThrough(ctx, { cx: 512 * k, cy: 512 * k, edge: 400 * k, shadow: false, outline: true, stars: 1100 });
+    }
+  }
+  render(c, mode, size);
+  window.__export = async () => {
+    const out = {};
+    for (const [m, s] of [['icon', 1024], ['icon', 4096], ['mark', 4096], ['dark', 2048]]) {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = s;
+      render(cv, m, s);
+      out[`through-${m}-${s}.png`] = cv.toDataURL('image/png');
+    }
+    return out;
+  };
+  window.__ready = true;
+</script>
+</body>
+</html>

@@ -1,0 +1,170 @@
+import { execFile, spawn, spawnSync, type ChildProcess, type ExecFileOptions, type SpawnOptions } from "node:child_process";
+import { setPriority } from "node:os";
+import path from "node:path";
+import type { Writable } from "node:stream";
+import { isProgram, pathDirs } from "./which";
+
+/**
+ * Every process the app starts, so that none outlives it. A command and a terminal's shell each lead a process group of their
+ * own, stopped with whatever they start; a short one (git, gh) is just itself. The app stops them all as it quits; killed
+ * outright (SIGKILL, a crash), it can't, so the reaper (reaper.ts) does once its pipe from the app closes.
+ * Windows has no process groups or signals: a process is stopped with its tree by taskkill, and nothing's started detached
+ * (each would open a console window of its own).
+ */
+const windows = process.platform === "win32";
+const children = new Map<number, { group: boolean; stop: NodeJS.Signals }>();
+let reaper: Writable | null = null;
+
+const tell = (line: string) => reaper?.writable && reaper.write(`${line}\n`);
+const added = (pid: number, group: boolean, stop: NodeJS.Signals) => `+ ${pid} ${group ? "g" : "p"} ${stop}`;
+
+/** Signals a process, and the group it leads (or just it, if that's gone); on Windows, stops it and its tree. */
+export function signal(pid: number | undefined, group: boolean, sig: NodeJS.Signals = "SIGTERM"): void {
+  if (pid === undefined) return;
+  if (windows) {
+    spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true, timeout: 10_000 });
+    return;
+  }
+  try {
+    process.kill(group ? -pid : pid, sig);
+  } catch {
+    if (group) signal(pid, false, sig);
+  }
+}
+
+/** First thing, before anything else is started. */
+export function startReaper(): void {
+  const child = spawn(process.execPath, [path.join(__dirname, "reaper.js")], {
+    stdio: ["pipe", "ignore", "ignore"],
+    detached: true,
+    windowsHide: true,
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+  });
+  child.on("error", () => (reaper = null));
+  child.stdin.on("error", () => {});
+  child.unref();
+  reaper = child.stdin;
+  for (const [pid, { group, stop }] of children) tell(added(pid, group, stop));
+}
+
+/** A process the app's started, stopped with the app (by `stop`): the group it leads, if `group`. */
+export function adopt(pid: number | undefined, group: boolean, stop: NodeJS.Signals = "SIGTERM"): void {
+  if (pid === undefined) return;
+  children.set(pid, { group, stop });
+  tell(added(pid, group, stop));
+}
+
+export function release(pid: number | undefined): void {
+  if (pid !== undefined && children.delete(pid)) tell(`- ${pid}`);
+}
+
+/** The reaper SIGKILLs any still there a moment after the app's gone. */
+export function stopChildren(): void {
+  for (const [pid, { group, stop }] of children) signal(pid, group, stop);
+}
+
+/** spawn, leading a process group of its own (on Windows, the tree it starts), adopted until it exits. */
+export function spawnChild(file: string, args: readonly string[], options: SpawnOptions): ChildProcess {
+  const child = spawn(file, args, { ...options, detached: !windows, windowsHide: true });
+  adopt(child.pid, true);
+  child.once("exit", () => release(child.pid));
+  child.once("error", () => release(child.pid));
+  return child;
+}
+
+/** A command that failed: its exit code (or the error's, as ENOENT), and what it printed. */
+export class ExecError extends Error {
+  constructor(
+    message: string,
+    readonly code: number | string | undefined,
+    readonly stdout: string,
+    readonly stderr: string,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * Programs named alone, by the PATH they were looked for in, and where they were found. Started by its name, a program's
+ * looked for in each of PATH's folders in turn, every folder without it a failed start on the main thread (a terminal's PATH
+ * has dozens, git's often far down it); looked for once, it's started where it is.
+ */
+const programs = new Map<string, string>();
+const programKey = (file: string, PATH: string | undefined) => `${PATH ?? ""}\0${file}`;
+
+/** The program in the first of PATH's folders that has it, as a start would find it; none past a relative folder (looked in from the start's own). */
+function lookUp(file: string, PATH: string | undefined): string | null {
+  for (const dir of pathDirs(PATH)) {
+    if (!path.isAbsolute(dir)) return null;
+    try {
+      if (isProgram(path.join(dir, file))) return path.join(dir, file);
+    } catch {
+      // A folder that can't be looked in: the next, as a start goes on.
+    }
+  }
+  return null;
+}
+
+/** Where a program named alone is: found once, it's started from there. Not on Windows, which looks for it without starting it. */
+function programFile(file: string, PATH: string | undefined): string {
+  if (windows || file.includes(path.sep)) return file;
+  const key = programKey(file, PATH);
+  const found = programs.get(key) ?? lookUp(file, PATH);
+  if (!found) return file;
+  programs.set(key, found);
+  return found;
+}
+
+/**
+ * What's to be started, started one a task, in turn. Starting a program holds the main thread a moment, and the window's input
+ * waits on that thread, which passes it on to the page: started all at once, a burst (a project's git status asks for dozens)
+ * held it long enough that pointing at things showed nothing.
+ */
+const starts: (() => void)[] = [];
+let starting = false;
+function startInTurn(start: () => void): void {
+  starts.push(start);
+  if (starting) return;
+  starting = true;
+  setImmediate(startNext);
+}
+function startNext(): void {
+  try {
+    starts.shift()?.();
+  } finally {
+    starting = starts.length > 0;
+    if (starting) setImmediate(startNext);
+  }
+}
+
+/**
+ * A helper the app runs for itself (git, mostly) gives way to the window: a project's status asks git dozens of times at once,
+ * and on a computer with few cores they'd take the CPU the window draws with, pointing at things showing nothing a moment.
+ */
+const HELPER_PRIORITY = 10;
+
+/** execFile, promised, started in turn (startInTurn), at a helper's priority, adopted until it exits. */
+export function exec(file: string, args: readonly string[], options: ExecFileOptions = {}): Promise<{ stdout: string; stderr: string }> {
+  return new Promise((resolve, reject) =>
+    startInTurn(() => {
+      const PATH = options.env ? options.env.PATH : process.env.PATH;
+      try {
+        const child = execFile(programFile(file, PATH), args, { windowsHide: true, ...options, encoding: "utf8" }, (err, stdout, stderr) => {
+          release(child.pid);
+          // Gone from where it was found (uninstalled, moved): looked for again next time.
+          if (err?.code === "ENOENT") programs.delete(programKey(file, PATH));
+          if (err) reject(new ExecError(err.message, err.code ?? undefined, stdout, stderr));
+          else resolve({ stdout, stderr });
+        });
+        adopt(child.pid, false);
+        try {
+          if (child.pid !== undefined) setPriority(child.pid, HELPER_PRIORITY);
+        } catch {
+          // Gone already: nothing to give way.
+        }
+      } catch (err) {
+        reject(err instanceof Error ? err : new Error(String(err)));
+      }
+    }),
+  );
+}

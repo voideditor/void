@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CSS cube · build</title>
+</head>
+<body>
+<!-- Bakes css-cube/: six face textures and void-cube.css (orientation and per-face light keyframes,
+     sampled from Monolith's turn). Run headless: snap.mjs "3d/css-cube-build.html" --export 3d/css-cube -->
+<script type="module">
+import { faceLuminance, lumToCanvas, FACES3D } from '../lib/void-core.js';
+import { quat, ISO, LIGHT, turn, clamp } from './gl.js';
+
+const FACES = ['top', 'left', 'right', 'back', 'rear', 'bottom'];
+const PERIOD = 8;
+const START = 0.6;
+const END = PERIOD - 0.6;
+const VERTICAL = quat.apply(ISO, [0, 1, 0]);
+const BREATH = (13 * Math.PI) / 180;
+function pose(t) {
+  const p = turn((t - START) / (END - START));
+  const spin = quat.axisAngle(VERTICAL, -2 * Math.PI * p);
+  const lift = quat.axisAngle([1, 0, 0], BREATH * Math.sin(Math.PI * clamp(p)) ** 2);
+  return quat.mul(lift, quat.mul(spin, ISO));
+}
+const NEUTRAL = 60; // textures are baked at this tone; brightness() scales them to the lit tone
+const F = (v) => [v[0], -v[1], v[2]]; // GL y-up → CSS y-down
+const n6 = (x) => +x.toFixed(6);
+
+window.__export = async () => {
+  const out = {};
+  const toUrl = async (canvas) => {
+    const blob = await canvas.convertToBlob({ type: 'image/webp', quality: 0.9 });
+    return await new Promise((r) => {
+      const fr = new FileReader();
+      fr.onload = () => r(fr.result);
+      fr.readAsDataURL(blob);
+    });
+  };
+  for (const [i, f] of FACES.entries()) out[`faces/${f}.webp`] = await toUrl(lumToCanvas(faceLuminance(f, 512, { tone: NEUTRAL, grain: { seed: 7 + i * 101 } }), 512));
+
+  // keyframes every 1% of the loop (and exact rest frames)
+  const steps = 100;
+  const rows = { cube: [], ...Object.fromEntries(FACES.map((f) => [f, []])), shadow: [] };
+  for (let k = 0; k <= steps; k++) {
+    const t = (k / steps) * PERIOD;
+    const q = pose(t);
+    const m = quat.mat3(q); // column-major, GL
+    // CSS rotation = F·R·F: columns F·R0, −F·R1, F·R2
+    const col = (c) => F([m[c * 3], m[c * 3 + 1], m[c * 3 + 2]]);
+    const c1 = col(1).map((v) => -v);
+    const mat = [...col(0), 0, ...c1, 0, ...col(2), 0, 0, 0, 0, 1].map(n6);
+    rows.cube.push(`  ${n6(k)}% { transform: matrix3d(${mat.join(', ')}); }`);
+    for (const f of FACES) {
+      const n = quat.apply(q, FACES3D[f].n);
+      const tone = LIGHT.A + LIGHT.L[0] * n[0] + LIGHT.L[1] * n[1] + LIGHT.L[2] * n[2];
+      rows[f].push(`  ${n6(k)}% { filter: brightness(${(tone / NEUTRAL).toFixed(4)}); }`);
+    }
+    let ext = 0;
+    for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
+      const v = quat.apply(q, [x, y, z]);
+      ext = Math.max(ext, Math.abs(v[0]));
+    }
+    const fx = ext / Math.SQRT2;
+    rows.shadow.push(`  ${n6(k)}% { transform: translate(-50%, -50%) scale(${fx.toFixed(4)}, ${(0.85 + 0.15 * fx).toFixed(4)}); opacity: ${(1 / Math.sqrt(fx)).toFixed(4)}; }`);
+  }
+  // each face's place on the cube: its texture's u, v axes and origin, in px of the half-edge --s
+  const faceRules = FACES.map((f) => {
+    const { O, U, V, n } = FACES3D[f];
+    const fu = F(U);
+    const fv = F(V);
+    const fn = F(n);
+    const fo = F(O);
+    const m = [...fu, 0, ...fv, 0, ...fn, 0, 0, 0, 0, 1];
+    return `.void-cube .${f} { transform: translate3d(calc(${fo[0]} * var(--s)), calc(${fo[1]} * var(--s)), calc(${fo[2]} * var(--s))) matrix3d(${m.join(', ')}); background-image: url(faces/${f}.webp); animation-name: void-${f}; }`;
+  }).join('\n');
+  const css = `/* The Void cube in pure CSS: six faces, one turn every 8 s, resting in the icon's pose.
+   Lit like the icon (top darkest, left lightest) by per-face brightness keyframes baked from the same
+   light rig as the WebGL version. Size it with --size (the projected edge); orthographic, no perspective. */
+.void-cube { --size: 240px; --s: calc(var(--size) / 1.633); --hair: max(1px, calc(var(--size) * 0.0052)); position: relative; width: calc(var(--size) * 1.74); height: calc(var(--size) * 2.3); }
+.void-cube .rig { position: absolute; left: 50%; top: 45%; width: 0; height: 0; transform-style: preserve-3d; animation: void-turn 8s linear infinite; }
+.void-cube .face { position: absolute; left: 0; top: 0; width: calc(var(--s) * 2); height: calc(var(--s) * 2); transform-origin: 0 0; background-size: cover; backface-visibility: hidden; box-shadow: inset 0 0 0 calc(var(--hair) / 2) rgb(196 196 196 / 0.9); animation-duration: 8s; animation-timing-function: linear; animation-iteration-count: infinite; }
+.void-cube .shadow { position: absolute; left: 50%; top: calc(45% + var(--size) * 1.074); width: calc(var(--size) * 0.245 * 6); height: calc(var(--size) * 0.09 * 6); border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / 0.235), rgb(0 0 0 / 0.17) 30%, rgb(0 0 0 / 0.06) 62%, transparent); animation: void-shadow 8s linear infinite; }
+.void-cube.dark .shadow { display: none; }
+${faceRules}
+@keyframes void-turn {
+${rows.cube.join('\n')}
+}
+${FACES.map((f) => `@keyframes void-${f} {\n${rows[f].join('\n')}\n}`).join('\n')}
+@keyframes void-shadow {
+${rows.shadow.join('\n')}
+}
+@media (prefers-reduced-motion: reduce) {
+  .void-cube .rig, .void-cube .face, .void-cube .shadow { animation-play-state: paused; animation-delay: 0s; }
+}
+`;
+  out['void-cube.css'] = 'data:text/css;base64,' + btoa(unescape(encodeURIComponent(css)));
+  return out;
+};
+window.__ready = true;
+</script>
+</body>
+</html>

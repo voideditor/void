@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monolith, through · Void</title>
+<style>
+  :root { --ground: #ffffff; }
+  :root[data-bg="dark"] { --ground: #0c0c0d; }
+  html, body { margin: 0; height: 100%; background: var(--ground); overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="The Void cube as dark glass, its band a soft haze of light winding through the inside"></canvas>
+<script type="module">
+import { createGL, program, FULLSCREEN_VS, faceTextureArray, FACES_GLSL, SHADE_GLSL, cubeMesh, quat, ISO, LIGHT, EDGE_PROJ, HAIRLINE_WIDTH, Spinner, run, autosize, bgMode, params, reducedMotion, turn, clamp, makeAccumulator, FACE_ORDER } from './gl.js';
+import { makeLights, interiorLights, towardViewer, apply3 } from './through.js';
+
+const bg = bgMode();
+document.documentElement.dataset.bg = bg;
+const dark = bg === 'dark';
+const canvas = document.getElementById('c');
+const gl = createGL(canvas);
+const size = autosize(canvas);
+const scale = +(params.get('scale') || 1);
+
+// ---- the same loop as Monolith: rest in the icon, one turn with a breath of elevation, settle, rest ----
+const PERIOD = 8;
+const START = 0.6;
+const END = PERIOD - 0.6;
+const motion = params.get('motion') || 'turn';
+const VERTICAL = quat.apply(ISO, [0, 1, 0]);
+const LEAN = (() => {
+  const v = [VERTICAL[0] + 0.55, VERTICAL[1] - 0.1, VERTICAL[2] + 0.5];
+  const l = Math.hypot(...v);
+  return v.map((x) => x / l);
+})();
+const BREATH = (13 * Math.PI) / 180;
+function pose(t) {
+  const p = turn((t - START) / (END - START));
+  if (motion === 'tumble') return quat.mul(quat.axisAngle(LEAN, -2 * Math.PI * p), ISO);
+  const spin = quat.axisAngle(VERTICAL, -2 * Math.PI * p);
+  const lift = quat.axisAngle([1, 0, 0], BREATH * Math.sin(Math.PI * clamp(p)) ** 2);
+  return quat.mul(lift, quat.mul(spin, ISO));
+}
+
+// ---- the glass: the icon's tones and its grain, nothing painted on; light from inside is added after ----
+const cubeVS = `#version 300 es
+in vec3 aPos; in vec2 aUv; in float aFace;
+uniform mat3 uRot; uniform float uScale; uniform vec2 uCenter; uniform vec2 uRes;
+out vec2 vUv; flat out int vFace;
+void main() {
+  vec3 p = uRot * aPos;
+  vUv = aUv; vFace = int(aFace + 0.5);
+  gl_Position = vec4((p.xy * uScale + uCenter) / (uRes * 0.5) - 1.0, -p.z * 0.3, 1.0);
+}`;
+const cubeFS = `#version 300 es
+precision highp float;
+precision highp sampler2DArray;
+uniform sampler2DArray uTex;
+uniform mat3 uRot; uniform vec3 uL; uniform float uA;
+uniform float uLine; uniform float uOutline; uniform float uLineLum; uniform float uLineAlpha; uniform float uGrain;
+in vec2 vUv; flat in int vFace;
+out vec4 o;
+${FACES_GLSL}
+${SHADE_GLSL}
+float lineCov(float d, float w) { return clamp(w - d + 0.5, 0.0, 1.0); }
+float edge(float d, vec3 neighbor) {
+  float inner = smoothstep(-0.02, 0.02, (uRot * neighbor).z);
+  return max(inner * lineCov(d, uLine * 0.5), (1.0 - inner) * uOutline * lineCov(d, uLine));
+}
+void main() {
+  vec3 n = uRot * FACE_N[vFace];
+  float tone = uA + dot(uL, n);
+  vec4 L = texture(uTex, vec3(vUv, float(vFace)));
+  L.g = 0.0; L.b = 0.0; // no band or asteroid on the glass: they are inside now
+  float lum = voidLum(L, tone, uGrain);
+  float pu = 1.0 / max(length(vec2(dFdx(vUv.x), dFdy(vUv.x))), 1e-6);
+  float pv = 1.0 / max(length(vec2(dFdx(vUv.y), dFdy(vUv.y))), 1e-6);
+  vec3 U = FACE_U[vFace], V = FACE_V[vFace];
+  float cov = max(max(edge(vUv.x * pu, -U), edge((1.0 - vUv.x) * pu, U)), max(edge(vUv.y * pv, -V), edge((1.0 - vUv.y) * pv, V)));
+  lum = mix(lum, uLineLum, cov * uLineAlpha);
+  o = vec4(vec3(lum), 1.0);
+}`;
+const shadowFS = `#version 300 es
+precision highp float;
+uniform vec2 uC; uniform vec2 uSig; uniform float uAlpha;
+out vec4 o;
+void main() {
+  vec2 p = (gl_FragCoord.xy - uC) / uSig;
+  o = vec4(0.0, 0.0, 0.0, uAlpha * exp(-0.5 * dot(p, p)));
+}`;
+
+const cube = program(gl, cubeVS, cubeFS);
+const shadow = program(gl, FULLSCREEN_VS, shadowFS);
+const mesh = cubeMesh();
+const vao = gl.createVertexArray();
+gl.bindVertexArray(vao);
+for (const [name, data, n] of [['aPos', mesh.pos, 3], ['aUv', mesh.uv, 2], ['aFace', mesh.face, 1]]) {
+  const b = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(cube.p, name);
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 0, 0);
+}
+gl.bindVertexArray(null);
+const emptyVao = gl.createVertexArray();
+const tex = faceTextureArray(gl, 1024);
+const accumulate = makeAccumulator(gl);
+const lights = makeLights(gl);
+const SIGMA = +(params.get('sigma') || 0.6);
+const GRAIN = +(params.get('grain') || 0.7);
+
+const corners = [];
+for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) corners.push([x, y, z]);
+
+function drawScene(q, t, W, H, jitter = [0, 0], grainGain = 1.1) {
+  const s = Math.min(W, H);
+  const edge = (327 / 1024) * s * scale;
+  const k = edge / EDGE_PROJ;
+  const cx = W / 2 + jitter[0];
+  const cy = H / 2 + (15 / 1024) * s * scale + jitter[1];
+  const m = quat.mat3(q);
+  if (!dark) {
+    let ext = 0;
+    for (const c of corners) ext = Math.max(ext, Math.abs(m[0] * c[0] + m[3] * c[1] + m[6] * c[2]));
+    const f = ext / Math.SQRT2;
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(shadow.p);
+    gl.uniform2f(shadow.u.uC, cx, cy - 1.074 * edge);
+    gl.uniform2f(shadow.u.uSig, 0.245 * edge * f, 0.09 * edge * (0.85 + 0.15 * f));
+    gl.uniform1f(shadow.u.uAlpha, 0.235 / Math.sqrt(f));
+    gl.bindVertexArray(emptyVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.BLEND);
+  }
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LESS);
+  gl.enable(gl.CULL_FACE);
+  gl.frontFace(gl.CW);
+  gl.cullFace(gl.BACK);
+  gl.useProgram(cube.p);
+  gl.uniformMatrix3fv(cube.u.uRot, false, m);
+  gl.uniform1f(cube.u.uScale, k);
+  gl.uniform2f(cube.u.uCenter, cx, cy);
+  gl.uniform2f(cube.u.uRes, W, H);
+  gl.uniform3f(cube.u.uL, ...LIGHT.L);
+  gl.uniform1f(cube.u.uA, LIGHT.A);
+  gl.uniform1f(cube.u.uLine, Math.max(1, HAIRLINE_WIDTH * edge));
+  gl.uniform1f(cube.u.uOutline, dark ? 1 : 0);
+  gl.uniform1f(cube.u.uLineLum, 196 / 255);
+  gl.uniform1f(cube.u.uLineAlpha, 0.9);
+  gl.uniform1f(cube.u.uGrain, grainGain * GRAIN);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
+  gl.uniform1i(cube.u.uTex, 0);
+  gl.bindVertexArray(vao);
+  gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+  gl.bindVertexArray(null);
+  gl.disable(gl.DEPTH_TEST);
+  gl.disable(gl.CULL_FACE);
+
+  // what's inside, seen through the dark glass
+  const project = (p) => {
+    const v = apply3(m, p);
+    return [cx + v[0] * k, cy + v[1] * k];
+  };
+  const { sprites, strips } = interiorLights({
+    project,
+    dLocal: towardViewer(m),
+    sigma: SIGMA,
+    k,
+    stars: 900,
+    time: t,
+    spin: (2 * Math.PI * 2 * t) / PERIOD,
+  });
+  lights(W, H, sprites, strips);
+}
+
+function render(q, t) {
+  const { W, H } = size();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, W, H);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  drawScene(q, t, W, H);
+}
+const fps = +(params.get('fps') || 30);
+const subframes = +(params.get('mb') || 12);
+function renderCapture(t) {
+  const { W, H } = size();
+  const shutter = 0.35 / fps;
+  accumulate(W, H, subframes, (j, i) => {
+    const ts = (((t + ((i + 0.5) / subframes - 0.5) * shutter) % PERIOD) + PERIOD) % PERIOD;
+    drawScene(pose(ts), ts, W, H, j, 1.21);
+  });
+}
+
+const still = params.has('t') ? +params.get('t') : null;
+const spinner = new Spinner(canvas, { pose, period: PERIOD });
+let clock = 0;
+run(
+  (now, dt) => {
+    clock += reducedMotion ? 0 : dt;
+    if (still !== null) return render(pose(still), still);
+    render(spinner.step(now, dt, reducedMotion).q, clock % PERIOD);
+  },
+  { frame: (t) => renderCapture(still ?? t) },
+);
+</script>
+</body>
+</html>

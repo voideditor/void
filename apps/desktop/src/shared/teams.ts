@@ -1,0 +1,116 @@
+import type { TaskStatus } from "./kanban";
+import type { ChatMode, Message } from "./types";
+
+/** A team (a team, to the database): everyone starts as the owner of their own, and an invite link joins someone else's. */
+export type Team = { id: string; name: string; role: "owner" | "member" };
+
+/** Sync paused on this team, even if another one is selected while the prompt is open. */
+export type TeamLimit = { seats: number; team: Team };
+
+/** The total monthly price in dollars. The roster includes the team's first, free member. */
+export const monthlyTeamPrice = (seats: number) => `$${(Math.max(0, seats - 1) * 20).toLocaleString("en-US")}`;
+
+/** Owner-visible plan details. The website counts current members and rechecks them before charging for another seat. */
+export interface BillingTeam {
+  id: string;
+  name: string;
+  seats: number;
+  status: "free" | "checkout" | "active" | "attention" | "manual";
+  trialEndsAt?: string | null | undefined;
+  freeMessagesLeft?: number | null | undefined;
+  requests: { userId: string; name: string }[];
+}
+
+/** Someone in a team, as Settings › Team lists them. */
+export interface TeamMember {
+  userId: string;
+  name: string;
+  githubLogin: string | null;
+  role: "owner" | "member";
+}
+
+/** The account's teams and the one picked: whose shared tasks the Kanban shows, and where tasks shared from now on go. */
+export interface CloudState {
+  /** Signed in to an account that can share (not the checks' stand-in), its teams read. */
+  available: boolean;
+  me: { id: string; name: string } | null;
+  teams: Team[];
+  currentTeam: string | null;
+}
+
+/** A project as the user opened it. A team or account switch must never redirect a pending write. */
+export interface MemoryScope {
+  projectId: string;
+  teamId: string;
+  userId: string;
+}
+
+/** Local preferences. Missing project fields inherit their global values. A null model follows the task. */
+export interface MemorySettings {
+  enabled?: boolean;
+  model?: string | null;
+}
+
+/** Shared project knowledge. The database assigns the author, timestamps and revision. */
+export interface ProjectMemory {
+  id: string;
+  name: string;
+  content: string;
+  author: string;
+  createdBy: string;
+  mine: boolean;
+  version: number;
+  createdAt: number;
+  updatedAt: number;
+  origin: "manual" | "automatic";
+  sourceTaskId: string | null;
+}
+
+export type TeammateMessages = "ask" | "immediate";
+
+/** The owner sees these before they enter the chat or reach any model. */
+export interface TeammateRequest {
+  id: string;
+  chatId: string;
+  chatTitle: string;
+  teamId: string;
+  senderName: string;
+  text: string;
+}
+
+export type OutgoingMessage = {
+  id: string;
+  text: string;
+  senderName?: string;
+  status: "pending" | "accepted" | "declined" | "delivered";
+};
+
+/** A task shared with the team picked by someone else (or by this account on another computer). */
+export interface RemoteTask {
+  id: string;
+  canMessage?: boolean;
+  /** The project here with its repository, whose Kanban shows it; null with none. */
+  projectId: string | null;
+  repo: string;
+  title: string;
+  status: TaskStatus;
+  creatorName: string;
+  prNumber: number | null;
+  prUrl: string | null;
+  /** When it was made (its place on the board, not dragged yet), and when it last changed (what its row says). */
+  createdAt: number;
+  updatedAt: number;
+  /** Where it is on its board, as the team dragged it (Thread's rank); null, not dragged yet. */
+  rank: string | null;
+}
+
+/** One of a shared task's chats, as the team's cloud has it now. */
+export interface RemoteChat {
+  mode?: ChatMode;
+  id: string;
+  outbox?: OutgoingMessage[];
+  kind: "manager" | "agent";
+  ordinal: number;
+  title: string;
+  messages: Message[];
+}

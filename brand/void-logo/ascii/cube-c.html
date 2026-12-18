@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cube.c</title>
+<style>
+  :root {
+    --bg: #0c0c0d; --pane: #121213; --line: #232224; --fg: #efede9; --muted: #6f6a63;
+    --top: #78746c; --right: #a8a39c; --left: #ece9e4;
+    --mono: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); }
+  body { display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); box-sizing: border-box; }
+  .pair { display: flex; gap: clamp(16px, 3vw, 48px); align-items: stretch; justify-content: center; flex-wrap: wrap; }
+  .pane { background: var(--pane); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+  .bar { font: 12px/1 var(--mono); color: var(--muted); padding: 11px 14px; border-bottom: 1px solid var(--line); white-space: pre; }
+  .bar b { color: var(--fg); font-weight: 400; }
+  pre { margin: 0; padding: clamp(14px, 2vw, 26px); font: var(--fs, 12px)/1.2 var(--mono); flex: 1; display: flex; align-items: center; justify-content: center; }
+  pre code { display: block; white-space: pre; font: inherit; }
+  #src span.t { color: var(--top); } #src span.r { color: var(--right); } #src span.l { color: var(--left); } #src span.a { color: #fff; }
+  #out { color: #d9d6d1; }
+</style>
+</head>
+<body>
+<div class="pair">
+  <section class="pane" aria-label="The source of cube.c, laid out as the Void cube">
+    <div class="bar"><b>cube.c</b></div>
+    <pre><code id="src"></code></pre>
+  </section>
+  <section class="pane" aria-label="What cube.c prints: the cube, turning">
+    <div class="bar">~/void ❯ <b>cc cube.c -o cube -lm &amp;&amp; ./cube</b></div>
+    <pre><code id="out"></code></pre>
+  </section>
+</div>
+<script type="module">
+  // Left: cube.c, its text set in the logo's three tones by face. Right: frames recorded from the compiled program.
+  const q = new URLSearchParams(location.search);
+  if (q.has('capture')) document.documentElement.classList.add('capture');
+  const [src, ansi, frames] = await Promise.all([
+    fetch('cube.c').then((r) => r.text()),
+    // the face-colored copy, with each ESC stored as ␛ so it travels as plain text; put the escapes back
+    fetch('exports/cube-source.esc.txt').then((r) => r.text()).then((t) => t.replaceAll('\u241b', '\x1b')),
+    fetch('exports/cube-c-frames.json').then((r) => r.json()),
+  ]);
+  // tone classes from the face-colored ANSI copy of the same text
+  const toneOf = { '118;114;108': 't', '168;163;156': 'r', '236;233;228': 'l', '255;255;255': 'a' };
+  let html = '';
+  let cls = 'l';
+  const esc = (c) => (c === '<' ? '&lt;' : c === '>' ? '&gt;' : c === '&' ? '&amp;' : c);
+  for (let i = 0; i < ansi.length; i++) {
+    if (ansi[i] === '\x1b') {
+      const m = /^\x1b\[(?:38;2;(\d+;\d+;\d+)|0)m/.exec(ansi.slice(i));
+      if (m) { if (m[1]) cls = toneOf[m[1]] ?? 'l'; i += m[0].length - 1; continue; }
+    }
+    const c = ansi[i];
+    html += c === '\n' || c === ' ' ? c : `<span class="${cls}">${esc(c)}</span>`;
+  }
+  document.getElementById('src').innerHTML = html.replace(/\n+$/, '');
+  const out = document.getElementById('out');
+  // size: both panes the same height, filling the viewport
+  function fit() {
+    const rows = Math.max(src.split('\n').length, 22);
+    const fs = Math.max(7, Math.min((innerHeight * 0.72) / rows / 1.2, (innerWidth * 0.9) / 150 / 0.6));
+    document.documentElement.style.setProperty('--fs', fs.toFixed(2) + 'px');
+  }
+  fit();
+  addEventListener('resize', fit);
+  // the program draws on an 80-column screen with the cube at its center: trim the margin every frame shares
+  const lead = Math.min(...frames.flatMap((f) => f.split('\n').filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length)));
+  const width = 2 * (40 - lead);
+  const shown = frames.map((f) => f.split('\n').map((l) => l.slice(lead).padEnd(width)).join('\n'));
+  const show = (i) => (out.textContent = shown[((i % shown.length) + shown.length) % shown.length]);
+  window.__frame = (t) => show(Math.floor(t * 30));
+  if (q.has('capture')) show(+(q.get('f') || 0));
+  else {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let i = 0;
+    show(0);
+    if (!reduce) setInterval(() => show(++i), 1000 / 30);
+  }
+  window.__ready = true;
+</script>
+</body>
+</html>

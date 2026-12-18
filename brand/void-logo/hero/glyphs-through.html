@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Void · Glyph field, through</title>
+<link rel="stylesheet" href="hero.css">
+</head>
+<body>
+<script type="module">
+  // Glyph field, through: the icon's band winds through the cube's volume as a soft haze and the stars sit inside
+  // it, so in type the band is a broad run of denser glyphs moving through the cube as it turns. Otherwise as Glyph field:
+  // the turning cube, set in monospace. WebGL renders the cube into a buffer of two by four samples
+  // a character cell, and each cell takes the glyph whose ink matches the light there, from donut.c's ramp.
+  // The edges cut through as gaps; the sky is a scatter of dots.
+  import { shell, animate, params, hexRgb, cssVar } from './shell.js';
+  import { layout } from './halftone.js';
+  import { createCube, createInterior, target, fullscreen, tumble } from './gl-cube.js';
+
+  const sh = shell({ theme: 'dark' });
+  const dark = sh.theme === 'dark';
+  const canvas = sh.canvas({ onResize: () => (atlas = null) });
+  const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true });
+  const cube = createCube(gl);
+  const inside = createInterior(gl, { stars: 1100 });
+  const MONO = getComputedStyle(document.documentElement).getPropertyValue('--mono-font');
+  // the ramp donut.c made famous, darkest to brightest
+  const RAMP = ' .,-~:;=!*#$@';
+  let rt = null;
+  let atlas = null;
+
+  /** The ramp's glyphs, drawn once into a strip of cells. */
+  function buildAtlas(cw, ch, fontPx) {
+    const out = new OffscreenCanvas(cw * RAMP.length, ch);
+    const o = out.getContext('2d');
+    o.font = `${fontPx}px ${MONO}`;
+    o.textAlign = 'center';
+    o.textBaseline = 'middle';
+    o.fillStyle = '#fff';
+    [...RAMP].forEach((g, i) => o.fillText(g, i * cw + cw / 2, ch / 2 + fontPx * 0.04));
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, out);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    return { tex, N: RAMP.length };
+  }
+
+  const pass = fullscreen(gl, `#version 300 es
+    precision highp float;
+    uniform sampler2D uCube, uAtlas;
+    uniform vec2 uCell, uRes;
+    uniform float uRows, uN, uFade0, uFade1, uFadeK, uDark;
+    uniform vec3 uBg, uInk0, uInk1;
+    out vec4 o;
+    uint pcg(uint v){ uint s=v*747796405u+2891336453u; uint w=((s>>((s>>28u)+4u))^s)*277803737u; return (w>>22u)^w; }
+    float h(ivec2 p, uint k){ return float(pcg(uint(p.x)*1597334677u ^ pcg(uint(p.y)^k)))/4294967295.0; }
+    void main(){
+      vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
+      vec2 cell = floor(p / uCell);
+      ivec2 lp = ivec2(p - cell * uCell);
+      int r = int(uRows - 1.0 - cell.y) * 2;
+      vec4 c = 0.5 * (texelFetch(uCube, ivec2(cell.x, r), 1) + texelFetch(uCube, ivec2(cell.x, r + 1), 1));
+      float cov = c.a;
+      float lum = cov > 0.004 ? c.r * 255.0 / cov : 0.0;
+      float v;
+      // every face keeps some ink, so the top (lum 33) still reads against the empty sky
+      if (uDark > 0.5) v = pow(clamp((lum - 5.0) / 115.0, 0.0, 1.0), 0.8) * cov;
+      else v = pow(clamp((140.0 - lum) / 118.0, 0.0, 1.0), 0.8) * cov;
+      ivec2 ci = ivec2(cell) + 4096;
+      // the sky: a few dots and plus signs where there's no cube
+      float sky = (cov < 0.3 && h(ci, 21u) < 0.022) ? 0.1 + 0.55 * pow(h(ci, 22u), 3.0) : 0.0;
+      float fade = smoothstep(uFade0, uFade1, (cell.x + 0.5) * uCell.x) * uFadeK;
+      v = max(v, sky) * fade;
+      // a little ordered jitter so flat faces don't band
+      v += (h(ci, 23u) - 0.5) * 0.06 * step(0.01, v);
+      float idx = clamp(floor(v * (uN - 1.0) + 0.5), 0.0, uN - 1.0);
+      float g = texelFetch(uAtlas, ivec2(int(idx) * int(uCell.x) + lp.x, lp.y), 0).a;
+      vec3 ink = mix(uInk0, uInk1, smoothstep(0.05, 0.9, v));
+      o = vec4(mix(uBg, ink, g), 1.0);
+    }`);
+
+  function draw(t) {
+    const { w, h, dpr } = sh.size();
+    const W = canvas.width, H = canvas.height;
+    const L = layout(w, h, { scale: 0.9, copy: sh.showCopy });
+    const fontCss = Math.max(9, Math.min(15, w / 128));
+    const cw = Math.round(fontCss * 0.6 * dpr);
+    const ch = cw * 2;
+    const fontPx = (ch / 1.2);
+    if (!atlas || atlas.cw !== cw) atlas = { ...buildAtlas(cw, ch, fontPx), cw };
+    const cols = Math.ceil(W / cw) + 1;
+    const rows = Math.ceil(H / ch) + 1;
+    if (!rt || rt.w !== cols * 2 || rt.h !== rows * 4) {
+      rt?.dispose();
+      rt = target(gl, cols * 2, rows * 4);
+    }
+    const s = 2 / cw; // target px per device px (x and y alike: 2 per cw, 4 per ch = 2·cw)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fb);
+    gl.viewport(0, 0, rt.w, rt.h);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const state = {
+      R: tumble(t, { T: 20, hold: 4, axis: [0.22, 1, 0.3] }),
+      width: rt.w,
+      height: rt.h,
+      camera: { kind: 'ortho', cx: L.cx * dpr * s, cy: L.cy * dpr * s, edge: L.edge * dpr * s },
+      band: 0,
+      asteroid: 0,
+      grain: 0.8,
+      cells: Math.min(330, L.edge * dpr * s),
+      // no hairlines in the type: they're drawn over it, crisp, after
+      inner: 0,
+      outline: 0,
+    };
+    cube.draw(state);
+    inside.draw({ ...state, starGain: 1.4, starSize: 0.004, lineGain: 1.7 });
+    gl.bindTexture(gl.TEXTURE_2D, rt.tex);
+    gl.generateMipmap(gl.TEXTURE_2D);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, W, H);
+    gl.useProgram(pass.prog);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, rt.tex);
+    gl.uniform1i(pass.u('uCube'), 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, atlas.tex);
+    gl.uniform1i(pass.u('uAtlas'), 1);
+    gl.uniform2f(pass.u('uCell'), cw, ch);
+    gl.uniform2f(pass.u('uRes'), W, H);
+    gl.uniform1f(pass.u('uRows'), rows);
+    gl.uniform1f(pass.u('uN'), atlas.N);
+    gl.uniform1f(pass.u('uFade0'), (L.narrow ? L.copyRight - w * 0.3 : L.copyRight - w * 0.02) * dpr);
+    gl.uniform1f(pass.u('uFade1'), (L.copyRight + w * (L.narrow ? 0.1 : 0.16)) * dpr);
+    gl.uniform1f(pass.u('uFadeK'), L.narrow ? 0.55 : 1);
+    gl.uniform1f(pass.u('uDark'), dark ? 1 : 0);
+    const c = (hex) => hexRgb(hex).map((v) => v / 255);
+    gl.uniform3fv(pass.u('uBg'), c(cssVar('--bg')));
+    gl.uniform3fv(pass.u('uInk0'), c(dark ? '#5a554f' : '#c9c3bb'));
+    gl.uniform3fv(pass.u('uInk1'), c(dark ? '#f4f2ee' : '#3d3934'));
+    pass.draw();
+    gl.activeTexture(gl.TEXTURE0);
+
+    // the cube's edges, as thin lines over the type: the inner Y and, faintly, the silhouette
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    cube.draw({
+      R: tumble(t, { T: 20, hold: 4, axis: [0.22, 1, 0.3] }),
+      width: W,
+      height: H,
+      camera: { kind: 'ortho', cx: L.cx * dpr, cy: L.cy * dpr, edge: L.edge * dpr },
+      linesOnly: true,
+      // dark: light lines over the type; light: the edges cut through it in the paper's color
+      lineColor: dark ? c('#efede9') : c(cssVar('--bg')),
+      hair: ((dark ? 1.25 : 4) * dpr) / (L.edge * dpr),
+      inner: dark ? 0.85 : 1,
+      outline: dark ? 0.42 : 0,
+      lineFade: [(L.copyRight + w * 0.01) * dpr, (L.copyRight + w * 0.14) * dpr],
+    });
+    gl.disable(gl.BLEND);
+  }
+  animate(draw, { rest: 0 });
+</script>
+</body>
+</html>

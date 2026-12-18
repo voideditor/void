@@ -1,0 +1,70 @@
+[
+  {
+    "id": "recursion",
+    "title": "Recursion",
+    "line": "Each face shows the previous frame, which shows the cube, whose faces show the frame before: an endless cube of cubes, each level a frame behind, so the nested ones trail the turning one. Drag to turn it.",
+    "page": "lab/recursion.html",
+    "poster": "lab/exports/recursion-poster.png",
+    "video": "lab/exports/recursion.mp4",
+    "gif": "lab/exports/recursion.gif",
+    "files": [
+      "lab/recursion.html",
+      "lab/exports/recursion.mp4",
+      "lab/exports/recursion.webm",
+      "lab/exports/recursion.gif"
+    ],
+    "ground": "dark",
+    "interactive": true
+  },
+  {
+    "id": "recursion-through",
+    "title": "Recursion, through",
+    "line": "Recursion with the V inside: the cube is dark glass holding the V as a line through its middle, stars at depth and the asteroid, so every nested cube on its faces carries its own line. Drag to turn it.",
+    "page": "lab/recursion-through.html",
+    "poster": "lab/exports/recursion-through-poster.png",
+    "video": "lab/exports/recursion-through.mp4",
+    "gif": "lab/exports/recursion-through.gif",
+    "files": [
+      "lab/recursion-through.html",
+      "lab/exports/recursion-through.mp4",
+      "lab/exports/recursion-through.webm",
+      "lab/exports/recursion-through.gif"
+    ],
+    "ground": "dark",
+    "interactive": true
+  },
+  {
+    "id": "reveal",
+    "title": "Reveal",
+    "line": "A six-second sting for launch videos and socials: the Y draws out of the front corner, the faces fill with their grain, the V-band sweeps its path, the asteroid streaks in, and the name arrives. Dark and light, 1080p.",
+    "page": "lab/reveal.html",
+    "poster": "lab/exports/reveal-dark-end.png",
+    "video": "lab/exports/reveal-dark.mp4",
+    "files": [
+      "lab/reveal.html",
+      "lab/exports/reveal-dark.mp4",
+      "lab/exports/reveal-light.mp4"
+    ],
+    "ground": "dark",
+    "interactive": false,
+    "wide": true,
+    "section": "hero"
+  },
+  {
+    "id": "reveal-through",
+    "title": "Reveal, through",
+    "line": "The sting with the band inside the cube: the dark faces arrive and stars come up inside, then the band grows along its V from the left face, down to its low point and up to the top face, and the name arrives. Dark and light, 1080p.",
+    "page": "lab/reveal-through.html",
+    "poster": "lab/exports/reveal-through-dark-end.png",
+    "video": "lab/exports/reveal-through-dark.mp4",
+    "files": [
+      "lab/reveal-through.html",
+      "lab/exports/reveal-through-dark.mp4",
+      "lab/exports/reveal-through-light.mp4"
+    ],
+    "ground": "dark",
+    "interactive": false,
+    "wide": true,
+    "section": "hero"
+  }
+]

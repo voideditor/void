@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Radix's scroll lock and xterm inject <style> tags, hence 'unsafe-inline' for styles (scripts stay
+         'self'); data: images are the agent's browser screenshots; frames, the agent's visuals, each a page of
+         its own with a policy of its own (src/main/widget.ts). -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src void-widget:"
+    />
+    <title>Void</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,6 @@
+/* A visual an agent drew: as wide as the reply, as tall as what's in it, with no frame of its own. */
+.widget {
+  display: block;
+  width: 100%;
+  border: 0;
+}

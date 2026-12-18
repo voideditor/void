@@ -1,0 +1,386 @@
+.setting.project-folder-row {
+  height: auto;
+  padding: 6px 0;
+}
+
+.project-folder-setting,
+.project-folder-drop {
+  display: grid;
+  flex: 1;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-content: center;
+  align-items: center;
+  min-width: 0;
+  height: 60px;
+  padding: 0 8px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  text-align: left;
+}
+
+:is(.project-folder-setting, .project-folder-drop) > svg {
+  grid-row: 1 / 3;
+  color: var(--muted);
+}
+
+.project-folder-row :is(.folder-name, .folder-path) {
+  grid-column: 2;
+}
+
+.project-folder-setting > .icon-button {
+  grid-area: 1 / 3 / 3;
+}
+
+.project-folder-drop {
+  border-style: dashed;
+}
+
+/* A drag stays on the panel while it crosses the icon or either line. Keep the cut path’s tooltip otherwise. */
+.project-folder-drop > *,
+.folder-setting.dropping > * {
+  pointer-events: none;
+}
+
+:is(.project-folder-drop, .folder-setting):is(:hover, .dropping) {
+  background: var(--hover);
+}
+
+:is(.project-folder-drop, .folder-setting).dropping {
+  border-color: var(--accent);
+}
+
+.project-settings .setting-label {
+  min-width: max-content;
+}
+
+.setting-choice > .setting-label,
+.setting-label:has(.setting-info) {
+  width: auto;
+}
+
+.setting-label:has(.setting-info) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  overflow: visible;
+}
+
+.setting-info,
+.setting-scope {
+  display: inline-flex;
+  flex: none;
+  color: var(--faint);
+}
+
+.setting-info:is(:hover, :focus-visible) {
+  color: var(--text);
+}
+
+/* The variables list starts 6px above its label. Center the icon on the first variable. */
+.list-setting > .setting-scope {
+  margin-top: -6px;
+  height: var(--control-md);
+  align-items: center;
+}
+
+.git-readonly {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.saved-merge-target {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.folder-name {
+  min-width: 0;
+}
+
+.folder-path {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--faint);
+  font-size: var(--text-sm);
+}
+
+.settings-page {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  --settings-side: max(32px, calc((100% - 640px) / 2));
+  /* Split an odd spare pixel between the margins without putting the column on half pixels. */
+  padding: 0 calc(round(up, var(--settings-side), 1px) - var(--scrollbar-size)) 32px round(down, var(--settings-side), 1px);
+}
+
+.project-settings-link > svg:last-child {
+  margin-left: auto;
+}
+
+.project-settings-title > .label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.settings-section + .settings-section {
+  margin-top: 24px;
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+}
+
+.setting-label {
+  flex: none;
+  width: 104px;
+}
+
+/* A picker that's a setting's value: at the row's right, as a button is (its menu lined up with its right). */
+.setting > .pill {
+  margin-left: auto;
+}
+
+/* A setting's value, or how a provider's signed in. */
+.setting-value,
+.provider-how {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+}
+
+.list-setting {
+  align-items: flex-start;
+  height: auto;
+  padding-top: 8px;
+}
+
+.setting-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin: -6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Pointed at, or while a menu in it is open, --hover behind it (ui.css). */
+.setting-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--control-md);
+  padding: 0 2px 0 8px;
+  border-radius: var(--radius-sm);
+}
+
+/* A pixel up, as words beside icons are. */
+.setting-list-name {
+  position: relative;
+  top: -1px;
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.setting input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  user-select: text;
+}
+
+.setting:has(.provider-how) > .setting-label,
+.connect .setting-label,
+.projects-settings .setting-label {
+  width: 150px;
+}
+
+.connect {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+/* Its room under its list is the list's own (.command-list), so the list's fade runs to its border. */
+.connect-list {
+  padding: 4px 4px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.connect-list .command-list {
+  max-height: 260px;
+}
+
+.connect-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -6px;
+}
+
+/* A pixel up, as words beside icons are: on the back button's middle. */
+.connect-title {
+  position: relative;
+  top: -1px;
+}
+
+.connect-methods {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+
+/* Lines of whole pixels, so the ways of signing in sit on whole pixels; its radio on the first line's lowercase letters. */
+.connect-method {
+  padding: 5px 6px;
+  line-height: var(--leading-md);
+}
+
+.connect-method > .radio {
+  margin-top: 4px;
+}
+
+.setting-optional {
+  color: var(--faint);
+}
+
+/* Providers' buttons, at the left: Add a provider under those connected; a form's Connect, Sign in, or the wait and Cancel. */
+.connect-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* A setting picked at the row's right, its label as long as it is (Toggles' views, its on-or-off ones). */
+.setting-choice {
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* A dependent setting (Push under Commits): its label 16 in. */
+.setting-sub {
+  padding-left: 16px;
+}
+
+.skill {
+  display: flex;
+  flex-direction: column;
+}
+
+.skill-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+
+.skill-trigger {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 28px;
+  text-align: left;
+}
+
+.skill-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 0 12px 18px;
+}
+
+/* Shut, nothing: Radix keeps it there, hidden, where its padding would leave a gap under its name. */
+.skill-body[hidden] {
+  display: none;
+}
+
+.skill-name {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A whole pixel tall a line, so the sections under Skills, taller than the page, start on whole pixels. */
+.skill-about {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 15px;
+}
+
+.skill-editor {
+  min-height: 72px;
+  max-height: 360px;
+  padding: 8px calc(10px - var(--scrollbar-size)) 8px 10px;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  field-sizing: content;
+  resize: vertical;
+  user-select: text;
+}
+
+.share-person {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.share-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+}
+
+.share-detail {
+  flex: none;
+  color: var(--faint);
+  font-size: var(--text-sm);
+}
+
+/* A team or project's name typed over in place (its Edit's), as every name is (docs/design.md): its text where its words were, no box or
+   background. */
+.setting > .setting-rename {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* Settings › Team's Add a member: under the team's members, at their left, as Providers' Add a provider is under those. */
+.share-add {
+  margin-top: 4px;
+}
+
+/* Settings › Team's New team: a button under the teams, a little apart, at their left (its form in its place). */
+.share-new {
+  margin-top: 16px;
+}
+
+/* New team's form: a field for the team's name, Create team beside it. */
+.share-new-form {
+  display: flex;
+  gap: 8px;
+}
+
+/* Settings › Team's teams, each its rows, apart from the one before it. */
+.team-settings + .team-settings {
+  margin-top: 16px;
+}

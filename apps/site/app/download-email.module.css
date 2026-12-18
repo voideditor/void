@@ -1,0 +1,100 @@
+.dialog {
+  width: min(384px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--field);
+  color: var(--text);
+  box-shadow: 0 16px 80px rgb(0 0 0 / 45%);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 66%);
+  backdrop-filter: blur(5px);
+}
+
+.content,
+.content form {
+  display: grid;
+  gap: 12px;
+}
+
+.content {
+  padding: 28px 24px 22px;
+}
+
+.content h2 {
+  margin: 0 22px 0 0;
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+.content p {
+  margin: 0 0 8px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.content [role="alert"] {
+  color: var(--danger);
+  font-size: 14px;
+  margin: 0;
+}
+
+.content input,
+.content :global(.button) {
+  height: 44px;
+  font-size: 16px;
+}
+
+.content input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 12px;
+  background: var(--bg);
+  font-family: inherit;
+  color: var(--text);
+}
+
+.content input:focus {
+  outline: 1px solid var(--faint);
+}
+
+.content :disabled { opacity: 0.65; }
+
+.close,
+.copy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  font-size: 20px;
+}
+
+.copy {
+  min-height: 32px;
+  font-size: 14px;
+}
+
+.close:hover,
+.copy:hover { color: var(--text); }

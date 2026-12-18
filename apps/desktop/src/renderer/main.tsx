@@ -1,0 +1,160 @@
+// The design tokens and components first, so each screen's own styles (imported with it) place them.
+import "./tokens.css";
+import "./ui.css";
+import { QueryClientProvider } from "@tanstack/react-query";
+import clsx from "clsx";
+import { LucideProvider } from "lucide-react";
+import { Tooltip } from "radix-ui";
+import { StrictMode, useEffect, useRef, useState, type ComponentType } from "react";
+import { createRoot } from "react-dom/client";
+import type { SetupState } from "../shared/types";
+import { api, on, platform } from "./api";
+import { App } from "./App";
+import { ConfirmProvider } from "./ConfirmDialog";
+import { TeamLimitDialog } from "./TeamLimitDialog";
+import { ConnectGitHubProvider } from "./ConnectGitHub";
+import { onGettingStarted } from "./gettingStarted";
+import { installTextUndo } from "./textUndo";
+import { accountQuery, agentThreadsQuery, aiSettingsQuery, linkedQuery, queryClient, stateKey, statusQuery } from "./queries";
+import { ErrorPopups } from "./ui/ErrorPopups";
+import { VoidBraille } from "./ui/VoidBraille";
+import "./styles.css";
+
+document.documentElement.dataset.platform = platform;
+// Every text field's undo, a run of typing at a time (textUndo.ts).
+installTextUndo();
+// A press on a bar's empty room (the window's drag area, which the page never hears of) leaves the text field typed in, as
+// a press anywhere else does (the user's call, Dec 18: "I'm clicking out of text in header etc and it's not unfocusing").
+on("window:drag-pressed", () => {
+  const field = document.activeElement;
+  if (field instanceof HTMLElement && field.matches("textarea, input, [contenteditable='true']")) field.blur();
+});
+
+interface Welcome {
+  screen: ComponentType<{ state: SetupState; onDone: () => void }>;
+  setup: SetupState;
+}
+const welcomeFor = async (setup: SetupState): Promise<Welcome> => ({ screen: (await import("./welcome/Welcome")).Welcome, setup });
+
+/**
+ * What the window first shows, read before it's drawn: on the first run, the Welcome screen; the GitHub account, the app's
+ * state, its projects' git status and other agents' chats, and the models (the task box's pickers), each until it's read or
+ * fails, for 4s at most. So the window shows with them, nothing popping in after.
+ */
+async function readFirst(): Promise<Welcome | null> {
+  const setup = await api.setup().catch(() => null);
+  // Kept for Settings › Account, whose email and Sign out show with it from its first frame.
+  if (setup) queryClient.setQueryData(["setup"], setup);
+  const welcome = setup?.needed ? await welcomeFor(setup) : null;
+  const account = queryClient.prefetchQuery(accountQuery);
+  // The GitHub account linked, not waited for: what asks for GitHub (Create PR, New GitHub Repo) then knows at once it's connected.
+  void queryClient.prefetchQuery(linkedQuery);
+  // The state asked for first, as before: the settings read after it never hold it up.
+  const stateRead = queryClient.fetchQuery({ queryKey: stateKey, queryFn: () => api.getState() }).catch(() => null);
+  // Settings' values, read now (not waited for), so its rows are all there as it opens, none coming in after.
+  const settings: [string, () => Promise<unknown>][] = [
+    ["Theme", api.getTheme],
+    ["Search engine", api.getSearchEngine],
+    ["privacy-mode", api.getPrivacyMode],
+    ["cancel-stale-reviews", api.getCancelStaleReviews],
+    ["caffeinate", api.getCaffeinate],
+    ["Project folder", api.getProjectsFolder],
+    ["Worktree folder", api.getWorktreesFolder],
+    ["Worktree mode", api.getWorktreeMode],
+    ["skills", api.skills],
+    // Providers' Add provider: its list there as it opens, not Loading providers… first.
+    ["provider-choices", api.providerChoices],
+  ];
+  for (const [key, get] of settings) void queryClient.prefetchQuery({ queryKey: [key], queryFn: get });
+  // An update ready: its button there from the first frame.
+  const update = queryClient.prefetchQuery({ queryKey: ["update"], queryFn: () => api.appUpdate() });
+  const state = await stateRead;
+  // The system prompt as Settings shows it, by the team it's read for (its team's part comes with one).
+  void queryClient.prefetchQuery({ queryKey: ["own-system-prompt", state?.cloud.currentTeam ?? null], queryFn: api.ownSystemPrompt });
+  const projects = (state?.projects ?? []).flatMap((project) => [queryClient.prefetchQuery(statusQuery(project.id)), queryClient.prefetchQuery(agentThreadsQuery(project.id))]);
+  await Promise.race([Promise.all([...projects, account, update, queryClient.prefetchQuery(aiSettingsQuery)]), new Promise((wait) => setTimeout(wait, 4000))]);
+  return welcome;
+}
+const reading = readFirst().catch(() => null);
+
+// Once (main.ts waits for it), the frame after next: by then this one's painted.
+let windowShown = false;
+function showWindow(): void {
+  if (windowShown) return;
+  windowShown = true;
+  requestAnimationFrame(() => requestAnimationFrame(() => void api.windowDrawn()));
+}
+
+// The loader fades in only after 300ms (a quick start shows none), then stays 600ms at least, so it never flashes, and
+// fades out in 200ms.
+const LOADER_AFTER = 300;
+const LOADER_AT_LEAST = 600;
+const LOADER_FADE = 200;
+
+/**
+ * Once what it shows is read, the window showing with it: getting started, till it's done, then the app; signed out of
+ * Void (Settings › Account), getting started again. Meanwhile, if reading takes a moment, the loader.
+ */
+function Boot() {
+  const [screen, setScreen] = useState<Welcome | "app" | null>(null);
+  const [loader, setLoader] = useState<"hidden" | "shown" | "going">("hidden");
+  const since = useRef(0);
+  useEffect(() => {
+    let done = false;
+    void reading.then((welcome) => {
+      done = true;
+      setScreen(welcome ?? "app");
+    });
+    const later = setTimeout(() => {
+      if (done) return;
+      since.current = performance.now();
+      setLoader("shown");
+    }, LOADER_AFTER);
+    const off = onGettingStarted((setup) => void welcomeFor(setup).then(setScreen));
+    return () => {
+      clearTimeout(later);
+      off();
+    };
+  }, []);
+  useEffect(() => {
+    if (screen || loader === "shown") showWindow();
+    if (!screen || loader === "hidden") return;
+    const going = loader === "shown";
+    const next = setTimeout(() => setLoader(going ? "going" : "hidden"), going ? Math.max(0, LOADER_AT_LEAST - (performance.now() - since.current)) : LOADER_FADE);
+    return () => clearTimeout(next);
+  }, [screen, loader]);
+  return (
+    <>
+      {screen === "app" ? <App /> : screen && <screen.screen state={screen.setup} onDone={() => setScreen("app")} />}
+      {loader !== "hidden" && (
+        <div className={clsx("loading", loader === "going" && "going")} role="progressbar" aria-label="Loading">
+          <div className="loading-main">
+            <span className="loading-mark">
+              <VoidBraille />
+            </span>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+createRoot(document.getElementById("root") ?? document.body).render(
+  <StrictMode>
+    <QueryClientProvider client={queryClient}>
+      {/* Icons' lines 1.75 wide, finer than lucide's 2; an icon that sets its own keeps it. */}
+      <LucideProvider strokeWidth={1.75}>
+        {/* Tooltips have nothing to click: closed as soon as the pointer leaves, or one on a hover-only button lingers. */}
+        <Tooltip.Provider delayDuration={400} skipDelayDuration={200} disableHoverableContent>
+          <ConfirmProvider>
+            <ConnectGitHubProvider>
+              <Boot />
+              <TeamLimitDialog />
+              <ErrorPopups />
+            </ConnectGitHubProvider>
+          </ConfirmProvider>
+        </Tooltip.Provider>
+      </LucideProvider>
+    </QueryClientProvider>
+  </StrictMode>,
+);

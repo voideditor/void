@@ -1,0 +1,110 @@
+import { useQuery } from "@tanstack/react-query";
+import { CircleCheck, CircleX, LoaderCircle } from "lucide-react";
+import { isToolUIPart, type UIMessage } from "ai";
+import type { ReactNode } from "react";
+import type { WorkItem } from "../shared/types";
+import { api } from "./api";
+import { useChatScroll } from "./chatScroll";
+import { CommandTerminal } from "./CommandTerminal";
+import { useShown } from "./kept";
+import { elapsed, Stopwatch } from "./Stopwatch";
+import { ChatPane, MessageList } from "./ThreadView";
+
+type OpenFile = (file: string, line: number | null) => void;
+
+/**
+ * A run's page in the side column's Background tab (docs/design.md, A run): a background agent's or a review's, only to read, as a
+ * chat with no input box: its line (how it stands, Stop while it goes), then what it did, kept at its bottom as it grows (a
+ * review's, `fromTop`, at its top: read from its start); quiet (Page loading) till it's read. A background command's is its
+ * terminal instead (WorkView).
+ */
+export function RunView({ head, cwd, onOpenFile, loading, fromTop = false, children }: { head?: ReactNode; cwd: string | null; onOpenFile: OpenFile; loading: boolean; fromTop?: boolean; children: ReactNode }) {
+  const scroll = useChatScroll(!loading, false, fromTop);
+  return (
+    <div className="thread run-view">
+      <ChatPane scroll={scroll} worktree={cwd} onOpenFile={onOpenFile}>
+        {head !== undefined && <div className="run-head">{head}</div>}
+        {children}
+      </ChatPane>
+      {loading && (
+        <div className="page-loading" role="status" aria-label="Reading it">
+          <LoaderCircle size={14} className="spin" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** How it stands, in words: at it; or, ended, done, stopped, failed, or (a command) the code it exited with. */
+export function standing(item: WorkItem): string {
+  if (item.endedAt === null) return item.kind === "agent" ? "Working" : "Running";
+  if (item.stopped) return "Stopped";
+  if (item.exitCode === 0) return "Done";
+  return item.kind === "agent" ? "Failed" : `Exited with ${item.exitCode ?? "?"}`;
+}
+
+/** Its state's icon: the spinner while it's at it; then a check, done, or a cross, stopped or failed. */
+export function StateIcon({ item }: { item: WorkItem }) {
+  if (item.endedAt === null) return <LoaderCircle size={14} className="spin" aria-hidden />;
+  if (item.exitCode === 0 && !item.stopped) return <CircleCheck size={14} className="run-state" data-ok="true" aria-hidden />;
+  return <CircleX size={14} className="run-state" data-ok="false" aria-hidden />;
+}
+
+/**
+ * Its line, under its page's crumb (Background › what it is, which names it; a command's whole is in its terminal): its state's
+ * icon, how it stands, and for how long (Stop is on its card, in the Background tab's list).
+ */
+export function WorkHead({ item }: { item: WorkItem }) {
+  const going = item.endedAt === null;
+  return (
+    <>
+      <StateIcon item={item} />
+      <span className="list-detail">{standing(item)}</span>
+      {going ? <Stopwatch since={item.startedAt} className="list-time" /> : <span className="list-time">{elapsed((item.endedAt ?? item.startedAt) - item.startedAt)}</span>}
+    </>
+  );
+}
+
+/** A background agent's reply once it's ended: a call it was still making then, ended too (stopped, or cut off by its failing), so nothing in it turns. */
+function settled(log: UIMessage, item: WorkItem): UIMessage {
+  if (item.endedAt === null) return log;
+  const errorText = item.stopped ? "Stopped." : "It didn't finish.";
+  const parts = log.parts.map((part): UIMessage["parts"][number] => (isToolUIPart(part) && (part.state === "input-streaming" || part.state === "input-available") ? { ...part, state: "output-error", input: part.input, errorText } : part));
+  return { ...log, parts };
+}
+
+/**
+ * A background agent's or command's page: its chat (what it was asked, its turns, the one going as it's written), read each
+ * second while it goes; or its terminal (read four times a second).
+ */
+export function WorkView({ chat, id, cwd, onOpenFile }: { chat: string; id: string; cwd: string | null; onOpenFile: OpenFile }) {
+  const { data } = useQuery({
+    queryKey: ["task-log", chat, id],
+    queryFn: () => api.taskLog(chat, id),
+    // Not while it's kept out of sight (its tab's), till it's shown again.
+    enabled: useShown(),
+    refetchInterval: (query) => {
+      const item = query.state.data?.item;
+      return item?.endedAt === null && (item.kind === "command" ? 250 : 1000);
+    },
+  });
+  // Its task's gone (a link from before the app restarted): nothing to show.
+  if (data === null) return null;
+  if (data?.item.kind === "command") {
+    return (
+      <div className="run-view command-run">
+        <div className="run-head">
+          <WorkHead item={data.item} />
+        </div>
+        <CommandTerminal command={data.item.title} output={data.output} />
+      </div>
+    );
+  }
+  // Its chat (agent/agents.ts), its last reply settled once it's ended; or, from before agents were chats, its one reply.
+  const turns = data?.chat?.map((m, i, all) => (i === all.length - 1 && m.role === "assistant" ? settled(m, data.item) : m));
+  return (
+    <RunView head={data && <WorkHead item={data.item} />} cwd={cwd} onOpenFile={onOpenFile} loading={data === undefined}>
+      {turns ? <MessageList messages={turns} openCalls /> : data?.log && <MessageList messages={[settled(data.log, data.item)]} openCalls />}
+    </RunView>
+  );
+}

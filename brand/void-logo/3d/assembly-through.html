@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assembly, through · Void</title>
+<style>
+  :root { --ground: #ffffff; }
+  :root[data-bg="dark"] { --ground: #0c0c0d; }
+  html, body { margin: 0; height: 100%; background: var(--ground); overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="The Void cube coming apart around its band of light and its stars, and closing around them again"></canvas>
+<script type="module">
+import { createGL, program, FULLSCREEN_VS, faceTextureArray, FACES_GLSL, SHADE_GLSL, cubeMesh, quat, ISO, LIGHT, EDGE_PROJ, HAIRLINE_WIDTH, run, autosize, bgMode, params, reducedMotion, clamp, ease, makeAccumulator, FACE_ORDER } from './gl.js';
+import { FACES3D, rng } from '../lib/void-core.js';
+import { makeLights, interiorLights, towardViewer, apply3 } from './through.js';
+
+const bg = bgMode();
+document.documentElement.dataset.bg = bg;
+const dark = bg === 'dark';
+const canvas = document.getElementById('c');
+const gl = createGL(canvas);
+const size = autosize(canvas);
+const scale = +(params.get('scale') || 0.64);
+
+// ---- choreography (8 s, rests in the icon at both ends) ----
+// 0–0.9 rest · 0.9–2.7 the faces burst out and tumble · 2.7–3.6 they drift, the frame keeps turning ·
+// 3.6–6.3 they come home, hidden faces first, the icon's three last · 6.3 click: the hairlines flash · rest
+const PERIOD = 8;
+const OUT = [0.9, 2.7];
+const BACK = [3.6, 6.3];
+const LOCK = 6.3;
+const VERTICAL = quat.apply(ISO, [0, 1, 0]);
+const order = { top: 0, left: 1, right: 2, back: 3, rear: 4, bottom: 5 };
+const outDelay = { top: 0.0, right: 0.08, left: 0.16, back: 0.22, rear: 0.28, bottom: 0.34 };
+const inDelay = { bottom: 0.0, rear: 0.09, back: 0.18, top: 0.42, right: 0.53, left: 0.64 };
+const rand = rng(77);
+const spinAxis = {};
+const spinAmt = {};
+const swirl = {};
+for (const f of FACE_ORDER) {
+  const a = [rand() - 0.5, rand() - 0.5, rand() - 0.5];
+  spinAxis[f] = a;
+  spinAmt[f] = (0.55 + rand() * 0.45) * Math.PI * (rand() < 0.5 ? -1 : 1);
+  swirl[f] = 0.5 + rand() * 0.6;
+}
+function frameAt(t) {
+  // the whole cube turns once about its own vertical across the act, landing back in the icon's pose
+  const s = clamp((t - OUT[0]) / (LOCK - OUT[0]));
+  return quat.mul(quat.axisAngle(VERTICAL, -2 * Math.PI * ease.smoother(s)), ISO);
+}
+/** How far apart a face is, 0 (home) … 1 (fully out). */
+function apart(f, t) {
+  const o = clamp((t - OUT[0] - outDelay[f]) / (OUT[1] - OUT[0] - 0.34));
+  const out = 1 - (1 - o) ** 3; // fast out, easing
+  if (t < BACK[0]) return out + 0.06 * clamp((t - OUT[1]) / (BACK[0] - OUT[1])); // keep drifting
+  const span = BACK[1] - BACK[0] - 0.64;
+  const i = clamp((t - BACK[0] - inDelay[f]) / span);
+  return 1.06 * (1 - ease.inOutQuint(i));
+}
+function faceXform(f, t) {
+  const a = apart(f, t);
+  const n = FACES3D[f].n;
+  // out along the face's normal, swung around the vertical a little (a spiral), tumbling about its own axis
+  const dist = 1.0 * a;
+  const sw = swirl[f] * a * 0.75;
+  const c = Math.cos(sw);
+  const s = Math.sin(sw);
+  const off = [n[0] * dist, n[1] * dist * 0.85, n[2] * dist];
+  const offSw = [off[0] * c - off[2] * s, off[1], off[0] * s + off[2] * c];
+  const rot = quat.axisAngle(spinAxis[f], spinAmt[f] * a);
+  return { rot, off: offSw, lock: 1 - clamp(a * 12) };
+}
+function flashAt(t) {
+  const d = t - LOCK;
+  return d < 0 ? 0 : Math.exp(-d * 5.5) * clamp(d * 30);
+}
+
+// ---- programs ----
+const vs = `#version 300 es
+in vec3 aPos; in vec2 aUv; in float aFace;
+uniform mat3 uRot; uniform float uScale; uniform vec2 uCenter; uniform vec2 uRes;
+uniform mat3 uFaceRot[6]; uniform vec3 uFaceOff[6];
+out vec2 vUv; flat out int vFace;
+${FACES_GLSL}
+void main() {
+  int f = int(aFace + 0.5);
+  vec3 c = FACE_N[f];
+  vec3 p = uFaceRot[f] * (aPos - c) + c + uFaceOff[f];
+  p = uRot * p;
+  vUv = aUv; vFace = f;
+  gl_Position = vec4((p.xy * uScale + uCenter) / (uRes * 0.5) - 1.0, -p.z * 0.12, 1.0);
+}`;
+const fs = `#version 300 es
+precision highp float;
+precision highp sampler2DArray;
+uniform sampler2DArray uTex;
+uniform mat3 uRot; uniform mat3 uFaceRot[6]; uniform float uLock[6];
+uniform vec3 uL; uniform float uA;
+uniform float uLine; uniform float uOutline; uniform float uFlash; uniform float uGrain;
+uniform float uDraw[6];
+in vec2 vUv; flat in int vFace;
+out vec4 o;
+${FACES_GLSL}
+${SHADE_GLSL}
+float lineCov(float d, float w) { return clamp(w - d + 0.5, 0.0, 1.0); }
+void main() {
+  if (uDraw[vFace] < 0.5) discard;
+  mat3 R = uRot * uFaceRot[vFace];
+  vec3 n = R * FACE_N[vFace];
+  float lock = uLock[vFace];
+  float pu = 1.0 / max(length(vec2(dFdx(vUv.x), dFdy(vUv.x))), 1e-6);
+  float pv = 1.0 / max(length(vec2(dFdx(vUv.y), dFdy(vUv.y))), 1e-6);
+  vec3 U = FACE_U[vFace], V = FACE_V[vFace];
+  float d[4] = float[4](vUv.x * pu, (1.0 - vUv.x) * pu, vUv.y * pv, (1.0 - vUv.y) * pv);
+  vec3 nb[4] = vec3[4](-U, U, -V, V);
+  float cov = 0.0;
+  for (int i = 0; i < 4; i++) {
+    // home: the icon's rule (edges between faces that face us; an outline on dark grounds)
+    float inner = smoothstep(-0.02, 0.02, (uRot * nb[i]).z);
+    float home = max(inner * lineCov(d[i], uLine * 0.5), (1.0 - inner) * uOutline * lineCov(d[i], uLine));
+    // apart: each face is a tile with its own fine border
+    float tile = lineCov(d[i], uLine * 0.55);
+    cov = max(cov, mix(tile, home, lock));
+  }
+  float lum;
+  if (gl_FrontFacing) {
+    float tone = uA + dot(uL, n);
+    vec4 Lt = texture(uTex, vec3(vUv, float(vFace)));
+    Lt.g = 0.0; Lt.b = 0.0; // nothing painted on: the V and the rock are inside
+    lum = voidLum(Lt, tone, uGrain * 0.7);
+  } else {
+    lum = 0.1; // the back of a tile
+  }
+  float lineLum = mix(196.0 / 255.0, 1.0, uFlash);
+  lum = mix(lum, lineLum, min(1.0, cov * (0.9 + 0.1 * uFlash)));
+  o = vec4(vec3(lum), 1.0);
+}`;
+const shadowFS = `#version 300 es
+precision highp float;
+uniform vec2 uC; uniform vec2 uSig; uniform float uAlpha;
+out vec4 o;
+void main() {
+  vec2 p = (gl_FragCoord.xy - uC) / uSig;
+  o = vec4(0.0, 0.0, 0.0, uAlpha * exp(-0.5 * dot(p, p)));
+}`;
+
+const prog = program(gl, vs, fs);
+const shadow = program(gl, FULLSCREEN_VS, shadowFS);
+const mesh = cubeMesh();
+const vao = gl.createVertexArray();
+gl.bindVertexArray(vao);
+for (const [name, data, n] of [['aPos', mesh.pos, 3], ['aUv', mesh.uv, 2], ['aFace', mesh.face, 1]]) {
+  const b = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog.p, name);
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 0, 0);
+}
+gl.bindVertexArray(null);
+const emptyVao = gl.createVertexArray();
+const tex = faceTextureArray(gl, 1024);
+const accumulate = makeAccumulator(gl);
+const lights = makeLights(gl);
+
+function drawScene(t, W, H, jitter = [0, 0], grain = 1.1) {
+  const s = Math.min(W, H);
+  const edge = (327 / 1024) * s * scale;
+  const k = edge / EDGE_PROJ;
+  const cx = W / 2 + jitter[0];
+  const cy = H / 2 + (15 / 1024) * s * scale + jitter[1];
+  const q = frameAt(t);
+  const m = quat.mat3(q);
+  const rots = new Float32Array(54);
+  const offs = new Float32Array(18);
+  const locks = new Float32Array(6);
+  let spread = 0;
+  for (const f of FACE_ORDER) {
+    const x = faceXform(f, t);
+    rots.set(quat.mat3(x.rot), order[f] * 9);
+    offs.set(x.off, order[f] * 3);
+    locks[order[f]] = x.lock;
+    spread = Math.max(spread, apart(f, t));
+  }
+  const flash = flashAt(t);
+  if (!dark) {
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(shadow.p);
+    // the shadow spreads and fades while the faces are apart
+    const f = 1 + 1.1 * spread;
+    gl.uniform2f(shadow.u.uC, cx, cy - 1.074 * edge - 0.15 * edge * spread);
+    gl.uniform2f(shadow.u.uSig, 0.245 * edge * f, 0.09 * edge * (1 + 0.6 * spread));
+    gl.uniform1f(shadow.u.uAlpha, 0.235 / (f * 1.1) ** 1.2);
+    gl.bindVertexArray(emptyVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.BLEND);
+  }
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LESS);
+  gl.disable(gl.CULL_FACE);
+  gl.frontFace(gl.CW); // the mesh winds clockwise seen from outside
+  gl.useProgram(prog.p);
+  const u = prog.u;
+  gl.uniformMatrix3fv(u.uRot, false, m);
+  gl.uniformMatrix3fv(u.uFaceRot, false, rots);
+  gl.uniform3fv(u.uFaceOff, offs);
+  gl.uniform1fv(u.uLock, locks);
+  // a tiny settle of the whole cube as it clicks shut
+  const settle = 1 + 0.018 * flash;
+  gl.uniform1f(u.uScale, k * settle);
+  gl.uniform2f(u.uCenter, cx, cy);
+  gl.uniform2f(u.uRes, W, H);
+  gl.uniform3f(u.uL, ...LIGHT.L);
+  gl.uniform1f(u.uA, LIGHT.A);
+  gl.uniform1f(u.uLine, Math.max(1, HAIRLINE_WIDTH * edge * (1 + 0.9 * flash)));
+  gl.uniform1f(u.uOutline, dark ? 1 : 0);
+  gl.uniform1f(u.uFlash, flash);
+  gl.uniform1f(u.uGrain, grain);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
+  gl.uniform1i(u.uTex, 0);
+  // faces at home (glass) or behind the middle go under the light; faces flying in front go over it
+  const over = new Float32Array(6);
+  for (const f of FACE_ORDER) {
+    const x = faceXform(f, t);
+    const c = FACES3D[f].n.map((v, j) => v + x.off[j]);
+    const zc = m[2] * c[0] + m[5] * c[1] + m[8] * c[2];
+    over[order[f]] = x.lock < 0.5 && zc > 0 ? 1 : 0;
+  }
+  gl.uniform1fv(u.uDraw, over.map((v) => 1 - v));
+  gl.bindVertexArray(vao);
+  gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+  gl.disable(gl.DEPTH_TEST);
+  // the V, the stars and the rock hang in the middle; the glass only dims them once it has closed around them
+  const closed = FACE_ORDER.reduce((a, f) => a + faceXform(f, t).lock, 0) / 6;
+  const inside = (gain) =>
+    interiorLights({
+      project: (p) => {
+        const v = apply3(m, p);
+        return [cx + v[0] * k * settle, cy + v[1] * k * settle];
+      },
+      dLocal: towardViewer(m),
+      sigma: 0.6 * closed,
+      deepScale: closed,
+      k: k * settle,
+      stars: 900,
+      time: t,
+      spin: (2 * Math.PI * 2 * t) / PERIOD,
+      gain,
+    });
+  // on a light ground, what hangs in open air is drawn as ink; it turns back to light as the glass closes
+  const open = dark ? 0 : 1 - ease.smooth(closed);
+  if (open > 0.002) {
+    const ink = inside(0.85 * open);
+    lights(W, H, ink.sprites, ink.strips, { ink: true });
+  }
+  const { sprites, strips } = inside((1 + 0.5 * flash) * (1 - open));
+  lights(W, H, sprites, strips);
+  if (over.some((v) => v)) {
+    gl.enable(gl.DEPTH_TEST);
+    gl.useProgram(prog.p);
+    gl.uniform1fv(u.uDraw, over);
+    gl.bindVertexArray(vao);
+    gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+    gl.disable(gl.DEPTH_TEST);
+  }
+  gl.bindVertexArray(null);
+}
+
+function render(t) {
+  const { W, H } = size();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, W, H);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  drawScene(t, W, H);
+}
+const fps = +(params.get('fps') || 30);
+const subframes = +(params.get('mb') || 12);
+function renderCapture(t) {
+  const { W, H } = size();
+  const shutter = 0.35 / fps;
+  accumulate(W, H, subframes, (j, i) => drawScene((((t + ((i + 0.5) / subframes - 0.5) * shutter) % PERIOD) + PERIOD) % PERIOD, W, H, j, 1.21));
+}
+const still = params.has('t') ? +params.get('t') : null;
+let clock = 0;
+// click to replay from the burst
+canvas.addEventListener('pointerdown', () => {
+  if ((clock % PERIOD) > LOCK + 0.3 || (clock % PERIOD) < OUT[0]) clock = OUT[0] - 0.05;
+});
+run(
+  (now, dt) => {
+    clock += reducedMotion ? 0 : dt;
+    render(still ?? (reducedMotion ? 0 : clock % PERIOD));
+  },
+  { frame: (t) => renderCapture(still ?? t) },
+);
+</script>
+</body>
+</html>

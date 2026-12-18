@@ -1,0 +1,13 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>smooth light</title></head>
+<body><script type="module">
+// The cube's smooth light (tone + band + asteroid, no grain) and its coverage, for stippling and halftones.
+import { cubeCanvas } from '../../lib/void-core.js';
+const S = 1024, edge = 400;
+const c = document.createElement('canvas'); c.width = c.height = S;
+const ctx = c.getContext('2d');
+const { canvas, x, y } = cubeCanvas({ cx: S / 2, cy: S / 2, edge, grainAmount: 0 });
+ctx.drawImage(canvas, x, y);
+window.__export = async () => ({ 'smooth-1024.png': c.toDataURL('image/png') });
+window.__ready = true;
+</script></body></html>

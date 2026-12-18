@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Void · Glyph field, glass</title>
+<link rel="stylesheet" href="hero.css">
+</head>
+<body>
+<script type="module">
+  // Glyph field, glass: the cube is glass and the V runs through its middle. The faces are a faint scatter of the
+  // lightest glyphs, brighter toward their rims, the far ones seen through the near ones; the V and the stars inside
+  // are set in the bright end of donut.c's ramp. Over the type, the near edges are thin solid lines and the far edges
+  // dashed ones that the V passes in front of. It rests a little turned from the icon's pose, so the box reads as a
+  // box, then tumbles once and settles, the V turning inside it.
+  import { shell, animate, hexRgb, cssVar } from './shell.js';
+  import { layout } from './halftone.js';
+  import { target, fullscreen, tumble, axisAngle, mul3 } from './gl-cube.js';
+  import { createGlass, createEdges } from './glass.js';
+
+  const sh = shell({ theme: 'dark' });
+  const dark = sh.theme === 'dark';
+  const canvas = sh.canvas({ onResize: () => (atlas = null) });
+  const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true });
+  const glass = createGlass(gl, { stars: 1100 });
+  const edges = createEdges(gl);
+  const MONO = getComputedStyle(document.documentElement).getPropertyValue('--mono-font');
+  const RAMP = ' .,-~:;=!*#$@'; // donut.c's, darkest to brightest
+  const REST = axisAngle([0, 1, 0], (-14 * Math.PI) / 180);
+  let rt = null;
+  let atlas = null;
+
+  /** The ramp's glyphs, drawn once into a strip of cells. */
+  function buildAtlas(cw, ch, fontPx) {
+    const out = new OffscreenCanvas(cw * RAMP.length, ch);
+    const o = out.getContext('2d');
+    o.font = `${fontPx}px ${MONO}`;
+    o.textAlign = 'center';
+    o.textBaseline = 'middle';
+    o.fillStyle = '#fff';
+    [...RAMP].forEach((g, i) => o.fillText(g, i * cw + cw / 2, ch / 2 + fontPx * 0.04));
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, out);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    return { tex, N: RAMP.length };
+  }
+
+  const pass = fullscreen(gl, `#version 300 es
+    precision highp float;
+    uniform sampler2D uCube, uAtlas;
+    uniform vec2 uCell, uRes;
+    uniform float uRows, uN, uFade0, uFade1, uFadeK, uGlassK, uGlassMax;
+    uniform vec3 uBg, uInkGlass, uInk0, uInk1;
+    out vec4 o;
+    uint pcg(uint v){ uint s=v*747796405u+2891336453u; uint w=((s>>((s>>28u)+4u))^s)*277803737u; return (w>>22u)^w; }
+    float h(ivec2 p, uint k){ return float(pcg(uint(p.x)*1597334677u ^ pcg(uint(p.y)^k)))/4294967295.0; }
+    void main(){
+      vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
+      vec2 cell = floor(p / uCell);
+      ivec2 lp = ivec2(p - cell * uCell);
+      int r = int(uRows - 1.0 - cell.y) * 2;
+      vec4 c = 0.5 * (texelFetch(uCube, ivec2(cell.x, r), 1) + texelFetch(uCube, ivec2(cell.x, r + 1), 1));
+      float cov = c.a;
+      ivec2 ci = ivec2(cell) + 4096;
+      // the glass: a sparse dust of the ramp's lightest glyphs, thicker toward the rims, dimmer on the far faces
+      float pg = clamp((c.r + c.b) * uGlassK, 0.0, 1.0);
+      float near = (c.r + 0.45 * c.b) / max(c.r + c.b, 1e-4);
+      float vg = h(ci, 31u) < pg ? uGlassMax * (0.5 + 0.5 * h(ci, 32u)) * near : 0.0;
+      // the light inside: the V and the stars, up to the brightest glyph
+      float vi = pow(clamp(c.g, 0.0, 1.0), 0.8);
+      float v = max(vg, vi);
+      // the sky: a few dots and plus signs where there's no cube
+      float sky = (cov < 0.3 && h(ci, 21u) < 0.022) ? 0.1 + 0.55 * pow(h(ci, 22u), 3.0) : 0.0;
+      float fade = smoothstep(uFade0, uFade1, (cell.x + 0.5) * uCell.x) * uFadeK;
+      v = max(v, sky) * fade;
+      v += (h(ci, 23u) - 0.5) * 0.05 * step(0.01, v);
+      float idx = clamp(floor(v * (uN - 1.0) + 0.5), 0.0, uN - 1.0);
+      float g = texelFetch(uAtlas, ivec2(int(idx) * int(uCell.x) + lp.x, lp.y), 0).a;
+      vec3 ink = mix(uInkGlass, mix(uInk0, uInk1, smoothstep(0.2, 0.9, vi)), smoothstep(0.0, 0.25, vi - 0.5 * vg));
+      o = vec4(mix(uBg, ink, g), 1.0);
+    }`);
+
+  function draw(t) {
+    const { w, h, dpr } = sh.size();
+    const W = canvas.width, H = canvas.height;
+    const L = layout(w, h, { scale: 0.9, copy: sh.showCopy });
+    const fontCss = Math.max(9, Math.min(15, w / 128));
+    const cw = Math.round(fontCss * 0.6 * dpr);
+    const ch = cw * 2;
+    const fontPx = ch / 1.2;
+    if (!atlas || atlas.cw !== cw) atlas = { ...buildAtlas(cw, ch, fontPx), cw };
+    const cols = Math.ceil(W / cw) + 1;
+    const rows = Math.ceil(H / ch) + 1;
+    if (!rt || rt.w !== cols * 2 || rt.h !== rows * 4) {
+      rt?.dispose();
+      rt = target(gl, cols * 2, rows * 4);
+    }
+    // at rest, turned 14° from the icon's pose, so the near and far corners part and the box reads as a box
+    const R = mul3(tumble(t, { T: 20, hold: 4, axis: [0.22, 1, 0.3] }), REST);
+    const s = 2 / cw; // target px per device px
+    gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fb);
+    gl.viewport(0, 0, rt.w, rt.h);
+    glass.draw({
+      R,
+      width: rt.w,
+      height: rt.h,
+      camera: { kind: 'ortho', cx: L.cx * dpr * s, cy: L.cy * dpr * s, edge: L.edge * dpr * s },
+      dark,
+      glass: { front: 0.06, back: 0.04, rim: 2.5, rimW: 0.1, shade: 0.6 },
+      lineGain: 7,
+      lineWidth: 0.62,
+      nearGain: 0.9,
+      starGain: 7,
+      starSize: 0.006,
+    });
+    gl.bindTexture(gl.TEXTURE_2D, rt.tex);
+    gl.generateMipmap(gl.TEXTURE_2D);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, W, H);
+    gl.useProgram(pass.prog);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, rt.tex);
+    gl.uniform1i(pass.u('uCube'), 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, atlas.tex);
+    gl.uniform1i(pass.u('uAtlas'), 1);
+    gl.uniform2f(pass.u('uCell'), cw, ch);
+    gl.uniform2f(pass.u('uRes'), W, H);
+    gl.uniform1f(pass.u('uRows'), rows);
+    gl.uniform1f(pass.u('uN'), atlas.N);
+    gl.uniform1f(pass.u('uFade0'), (L.narrow ? L.copyRight - w * 0.3 : L.copyRight - w * 0.02) * dpr);
+    gl.uniform1f(pass.u('uFade1'), (L.copyRight + w * (L.narrow ? 0.1 : 0.16)) * dpr);
+    gl.uniform1f(pass.u('uFadeK'), L.narrow ? 0.55 : 1);
+    gl.uniform1f(pass.u('uGlassK'), 2.2);
+    gl.uniform1f(pass.u('uGlassMax'), 0.24);
+    const c = (hex) => hexRgb(hex).map((v) => v / 255);
+    gl.uniform3fv(pass.u('uBg'), c(cssVar('--bg')));
+    gl.uniform3fv(pass.u('uInkGlass'), c(dark ? '#8a847c' : '#a39d95'));
+    gl.uniform3fv(pass.u('uInk0'), c(dark ? '#b8b2aa' : '#6b665f'));
+    gl.uniform3fv(pass.u('uInk1'), c(dark ? '#f6f4f0' : '#2c2925'));
+    pass.draw();
+    gl.activeTexture(gl.TEXTURE0);
+
+    // the edges, crisp over the type: near ones solid, far ones dashed and hidden behind the V
+    edges.draw(
+      { R, width: W, height: H, camera: { kind: 'ortho', cx: L.cx * dpr, cy: L.cy * dpr, edge: L.edge * dpr } },
+      {
+        hair: 1.25 * dpr,
+        hairFar: 1.2 * dpr,
+        dash: 8 * dpr,
+        near: dark ? 0.9 : 0.85,
+        far: 0.75,
+        inner: 1,
+        outline: 0.75,
+        color: c(dark ? '#efede9' : '#3d3934'),
+        colorFar: c(dark ? '#c9c3bb' : '#6b665f'),
+        tex: rt.tex,
+        texScale: [1 / (cols * cw), 1 / (rows * ch)],
+        texOff: [0, rows * ch - H],
+        hide: 0.92,
+        fade: [(L.copyRight + w * 0.01) * dpr, (L.copyRight + w * 0.14) * dpr],
+      },
+    );
+  }
+  animate(draw, { rest: 0 });
+</script>
+</body>
+</html>

@@ -1,0 +1,379 @@
+/*
+ * Self-steering's stars (stars.tsx): a scene in its own units, scaled to fit its frame (--k), on the hero's sky (its still,
+ * public/hero/sky.webp, as big as the hero shows it, so its stars are too: its middle, where the milky band crosses); its
+ * suns, in deep blues; its spaceships, in black and white; and what they pick up (a spec's item, a PR reviewer, a task, a
+ * bot checking its work, as the app draws them). Its edges fade into the page, so it has no box.
+ */
+/* Its very edges fade, so a ship crossing one has no hard cut; everything inside, each sun and ship, is drawn as bright as the
+   rest (an oval fade here had dimmed the suns out at the corners). The sky fades into the page by itself, below. At most 500px
+   tall: wider than that wants, the scene's scaled to the height, in the middle, with more sky to its sides (stars.tsx). */
+.stars {
+  position: relative;
+  width: min(1100px, 100%);
+  max-height: 500px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent), linear-gradient(to bottom, transparent, #000 8%, #000 92%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent), linear-gradient(to bottom, transparent, #000 8%, #000 92%, transparent);
+  mask-composite: intersect;
+}
+
+/* The sky, fading out gradually from its middle to nothing at every edge, into the page. */
+.stars::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url(/hero/sky.webp) 50% 50% / auto 900px no-repeat;
+  -webkit-mask-image: radial-gradient(closest-side, #000 35%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 35%, transparent 100%);
+}
+
+/* The tree across a screen, and down a phone's (stars.tsx): both drawn, the one that fits shown. Down a phone, as tall as
+   its width wants, up to the screen's height under the header. */
+.stars-wide {
+  display: contents;
+}
+
+.stars-tall {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .stars-wide {
+    display: none;
+  }
+
+  .stars-tall {
+    display: contents;
+  }
+
+  .stars-tall .stars {
+    max-height: calc(100svh - var(--bar) - 32px);
+  }
+
+  /* A ship over what it picks up: down a phone, a long item beside a way down the middle can reach over the way. */
+  .stars-tall .ship {
+    z-index: 6;
+  }
+}
+
+.stars-world {
+  --k: 1;
+  --x: 0px;
+  position: absolute;
+  top: 0;
+  left: var(--x);
+  transform: scale(var(--k));
+  transform-origin: 0 0;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Back to its start (played again): nothing in it animates there. */
+.stars.resetting *,
+.stars.resetting *::before,
+.stars.resetting *::after {
+  transition: none !important;
+}
+
+/*
+ * A star (a sun, in stars.tsx), as Galcon draws one: a ball of light, a bright rim round it, its surface of light cells
+ * slowly turning (two layers of them, turning each its own way, so it seethes); no glow round it. Gray and unlit till it's
+ * ours; then it lights up, a flash brighter than it'll stay, settling into its blue; and a ship of ours parked on top of
+ * it, nose up.
+ */
+.sun {
+  --r: 20;
+  --h: 220;
+  --d: 0;
+  position: absolute;
+  translate: -50% -50%;
+}
+
+.sun > i {
+  position: absolute;
+  display: block;
+}
+
+/* Cut to its circle by clip-path, not overflow: Safari cuts what turns on a layer of its own (its surfaces) to an overflow's
+   box, not its rounded corners, so the coarser surface, bigger than the sun, showed as a square round it. */
+.sun-body {
+  z-index: 1;
+  inset: 0;
+  clip-path: circle(50%);
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, hsl(var(--h) 80% 24%) 0%, hsl(var(--h) 88% 38%) 55%, hsl(var(--h) 95% 54%) 88%, hsl(var(--h) 100% 66%) 100%);
+  filter: grayscale(1) brightness(0.55);
+  transition: filter 0.6s ease;
+}
+
+.sun.ours .sun-body {
+  filter: none;
+  animation: sun-ignite 1.2s ease-out;
+}
+
+.sun-body > i {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: 50%;
+}
+
+.sun-surface {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='turbulence' baseFrequency='0.075' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 2.4 0 0 0 -0.55'/%3E%3C/filter%3E%3Crect width='100' height='100' filter='url(%23f)'/%3E%3C/svg%3E") center / cover;
+  mix-blend-mode: screen;
+  opacity: 0.5;
+  animation: sun-turn 46s linear calc(var(--d) * -46s) infinite;
+}
+
+.sun-surface.two {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.05' numOctaves='3' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 2.2 0 0 0 -0.8'/%3E%3C/filter%3E%3Crect width='100' height='100' filter='url(%23f)'/%3E%3C/svg%3E");
+  scale: 1.4;
+  opacity: 0.45;
+  animation-duration: 64s;
+  animation-direction: reverse;
+}
+
+.sun-rim {
+  box-shadow: inset 0 0 0 1.5px hsl(var(--h) 100% 84% / 0.95), inset 0 0 calc(var(--r) * 0.45px) hsl(var(--h) 100% 74% / 0.8);
+}
+
+@keyframes sun-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* Lighting up: from gray, a flash brighter than it'll stay, then its blue. */
+@keyframes sun-ignite {
+  0% {
+    filter: grayscale(1) brightness(0.55);
+  }
+
+  30% {
+    filter: grayscale(0) brightness(1.9);
+  }
+
+  100% {
+    filter: grayscale(0) brightness(1);
+  }
+}
+
+/* Parked on top of it, nose up, as big as every ship; there once it's ours. */
+.sun-ship {
+  z-index: 2;
+  top: 0;
+  left: 50%;
+  width: 41px;
+  height: 24px;
+  translate: -50% calc(-50% - 17.5px);
+  rotate: -90deg;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.sun.ours .sun-ship {
+  opacity: 1;
+}
+
+.sun-ship svg,
+.ship svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* A spaceship, in black and white: a light hull shaded below, gray fins, a dark cockpit; its engine's flame, pale. */
+.ship {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  width: 41px;
+  height: 24px;
+  margin: -12px 0 0 -20.5px;
+  will-change: transform, opacity;
+}
+
+.ship svg {
+  position: relative;
+  filter: drop-shadow(0 0 3px rgb(255 255 255 / 0.25));
+}
+
+.ship-fin {
+  fill: #8b8b87;
+}
+
+.ship-hull {
+  fill: #f3f3f1;
+}
+
+.ship-belly {
+  fill: #b9b9b5;
+}
+
+.ship-glass {
+  fill: #2b2b2e;
+}
+
+.ship-shine {
+  fill: #fff;
+  opacity: 0.8;
+}
+
+.ship-engine {
+  fill: #5a5a57;
+}
+
+.ship-flame {
+  position: absolute;
+  top: 50%;
+  right: calc(100% - 6px);
+  width: 18px;
+  height: 8px;
+  translate: 0 -50%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 100% 50%, #fff 0%, #fff1d6 30%, rgb(255 214 160 / 0.6) 55%, transparent 78%);
+}
+
+/*
+ * A ship's aim (stars.tsx): a dashed line ahead of it to where it'd pass nearest its sun, a crosshair there,
+ * dim while it'd miss, bright once it's on it; and where what it picks up hits it, a ring going out from it, once.
+ */
+.stars-aims {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.aim-line {
+  stroke: rgb(255 255 255 / 0.38);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 6;
+  stroke-linecap: round;
+  transition: opacity 0.3s;
+}
+
+.aim {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  color: rgb(255 255 255 / 0.5);
+  transition: opacity 0.3s, color 0.3s;
+}
+
+.aim.on {
+  color: #fff;
+}
+
+/* Placed by its transform (where the ship is); its ring grows inside it, so growing never moves it. */
+.hit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.hit::before {
+  content: "";
+  position: absolute;
+  top: -23px;
+  left: -23px;
+  width: 46px;
+  height: 46px;
+  border: 1.5px solid rgb(255 255 255 / 0.75);
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.hit.on::before {
+  animation: hit 0.55s ease-out forwards;
+}
+
+@keyframes hit {
+  from {
+    opacity: 0.9;
+    scale: 0.5;
+  }
+
+  to {
+    opacity: 0;
+    scale: 1.6;
+  }
+}
+
+/*
+ * What a ship picks up, as the app draws it (a spec item with a check; a PR reviewer, its robot; a task, its
+ * title and who made it), big enough to read: shown over its ship's way, then dropping straight into it.
+ */
+.item {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 34px;
+  padding: 0 16px 0 14px;
+  border: 1px solid #3a3835;
+  border-radius: 999px;
+  background: rgb(25 24 23 / 0.96);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.55);
+  color: #f2f0ec;
+  font-size: 15px;
+  line-height: 1;
+  white-space: nowrap;
+  will-change: transform, opacity;
+}
+
+.item svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: #d6d3cd;
+}
+
+/* Leave space for the check as the outer ships take it at the edge of the phone layout. */
+.stars-tall .item:has(.check-running) {
+  gap: 6px;
+  padding-inline: 10px;
+}
+
+/* A bot finishes its check just before the ship picks it up. Both icons take the same space. */
+.item .check-running {
+  animation: check-spin 0.9s linear infinite;
+}
+
+.item .check-passed {
+  color: #3fb950;
+}
+
+.item:not(.passed) .check-passed,
+.item.passed .check-running {
+  display: none;
+}
+
+@keyframes check-spin {
+  to { rotate: 1turn; }
+}
+
+.item .aw-avatar {
+  width: 22px;
+  height: 22px;
+  margin-right: -8px;
+  font-size: 9.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item .check-running,
+  .sun-surface,
+  .sun.ours .sun-body {
+    animation: none;
+  }
+}

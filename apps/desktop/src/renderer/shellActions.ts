@@ -1,0 +1,487 @@
+import type { FileUIPart } from "ai";
+import { useEffect, useState } from "react";
+import { isSideChat, type AgentThread, type AppCommand, type BrowserState, type Project, type RepoReviewer, type Thread } from "../shared/types";
+import { api, on, platform } from "./api";
+import { attachmentKey } from "./attachmentFiles";
+import { useBackKeys } from "./backKeys";
+import { showSaved } from "./chat";
+import { openChatRequest } from "./ChatRequests";
+import { makeTask } from "./boxTasks";
+import { WHY } from "./ConnectGitHub";
+import { dictationShortcut } from "./Dictation";
+import { whenSettingsRead } from "./SettingsModal";
+import { closeFileTab } from "./fileDrafts";
+import { startDeleting } from "./making";
+import type { NewTask } from "./NewChat";
+import { addFolder, created, makeProject } from "./projectMaking";
+import type { NewProjectAsk } from "./newProject";
+import { chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
+import { botPage, boxAt, showing, tabNames, type Box, type Shell } from "./shell";
+import { focusSideChat, newSideChat } from "./SideChats";
+import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, type Panes, type SideTab } from "./sideTabs";
+import { projectTarget, type Target } from "./target";
+import { report, showError } from "./ui/ErrorPopups";
+
+declare global {
+  interface WindowEventMap {
+    /** A link clicked in an agent's visual (Widget): beside the chat, or (`outside`) in the system's browser. */
+    "void:open-link": CustomEvent<{ url: string; outside: boolean }>;
+    /** A chat a reply links (Markdown's ChatLink). */
+    "void:open-chat": CustomEvent<string>;
+  }
+}
+
+const PR_URL = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/;
+
+/** A page's address as browsers tell pages apart: the same page written two ways is one (a bare host gets its /). */
+const address = (url: string) => URL.parse(url)?.href ?? url;
+
+const reopened = ({ archivedAt: _, ...chat }: Thread): Thread => chat;
+
+async function agentChatFile(agentThread: AgentThread): Promise<FileUIPart> {
+  const [messages, { chatFile }] = await Promise.all([api.readAgentThread(agentThread.agent, agentThread.id), import("./chatFile")]);
+  return chatFile(agentThread, messages);
+}
+
+function boxActions(s: Shell) {
+  /** The box's files changed (the box shown as it is). */
+  const changeFiles = (change: (files: FileUIPart[]) => FileUIPart[]) =>
+    s.setView((current) => {
+      const shown = current ?? s.view;
+      if (shown.kind !== "new") return shown;
+      const files = change(shown.files);
+      return files === shown.files ? shown : { ...shown, files };
+    });
+  return {
+    changeFiles,
+    attachAgentChat: (agentThread: AgentThread) =>
+      void agentChatFile(agentThread).then((file) => changeFiles((files) => (files.some((f) => f.filename === file.filename) ? files : [...files, file])), report),
+    /** Another place picked in the box, what it sends and its files going with it; on every project's board, it stays, its box in the project picked. */
+    moveBox: (target: Target) => {
+      const { view } = s;
+      if (view.kind === "all") return s.setView({ kind: "all", pick: target });
+      if (view.kind !== "new") return;
+      s.markBox(view.target, false);
+      s.markBox(target, true);
+      s.setView({ ...view, target });
+    },
+    makeTask: (box: Box, target: Target, text: string, task: NewTask) => makeTask(s, box, target, { text, task }),
+  };
+}
+
+/** Asked first: a worktree deleted (and with it what its detail says), its name if it's to go. */
+/**
+ * Asked first: "Delete Agent 1?" (`name`, its tab's), or a task's "Delete “its title”?"; under it what goes with it, its
+ * branch by name (main's worktreeDeletion). Its folder's name (its label) is what it's reported by, if it fails.
+ */
+async function deletion(s: Shell, projectId: string, worktreePath: string, name?: string) {
+  const { label, detail } = await api.worktreeDeletion(projectId, worktreePath);
+  // Its task's title (its first chat's, archived or not), as its row says it; its folder's name only with none.
+  const title = s.state.threads.filter((t) => t.worktreePath === worktreePath && !isSideChat(t)).sort((a, b) => a.createdAt - b.createdAt)[0]?.title;
+  const what = name ?? `“${title ?? label}”`;
+  return (await s.confirm({ title: `Delete ${what}?`, description: detail, action: "Delete", danger: true })) ? label : null;
+}
+
+function projectActions(s: Shell) {
+  return {
+    openKanban: (projectId: string | null) => s.startNew(projectTarget(projectId)),
+    /**
+     * New project's choice (the sidebar's menu's, the task box's project picker's): its name asked for in the sidebar's list,
+     * or a folder added; its page shows as soon as it's to be made. Asked from a box (`from`), what's in it goes with it.
+     */
+    askNewProject: (what: NewProjectAsk, from?: Box) => {
+      if ("name" in what) return s.setNaming({ kind: what.name, from });
+      void addFolder(s, what.add, from).catch(report);
+    },
+    /** The new project's name, typed in the sidebar's list (null, none); one on GitHub, made once GitHub's connected. */
+    nameProject: (name: string | null) => {
+      const asked = s.naming;
+      s.setNaming(null);
+      if (!name || !asked) return;
+      const make = () => makeProject(s, name, created(name, asked.kind), asked.from);
+      if (asked.kind === "local") return make();
+      void s.connectGitHub(WHY.newRepo(name)).then((connected) => connected && make());
+    },
+    /**
+     * Nothing on disk goes: a project with a folder comes back, chats and all, when that folder's added again. One on GitHub,
+     * while a team shows, goes from its list, for everyone in it.
+     */
+    removeProject: (projectId: string) =>
+      void (async () => {
+        const project = s.state.projects.find((p) => p.id === projectId);
+        const team = project?.repo ? s.state.cloud.teams.find((t) => t.id === s.state.cloud.currentTeam) : undefined;
+        const description = team ? `Removes it for everyone in ${team.name}. Nothing on disk is deleted.` : "Removes it from the sidebar. Nothing on disk is deleted.";
+        if (!project || !(await s.confirm({ title: `Remove “${project.name}”?`, description, action: "Remove" }))) return;
+        // What's shown there goes with it, not after: the first project's board, as at the start.
+        s.setView((current) => (showing(s.state, current, projectId) ? null : current));
+        await updateState(
+          () => api.removeProject(projectId),
+          (st) => ({ ...st, projects: st.projects.filter((p) => p.id !== projectId), threads: st.threads.filter((t) => t.projectId !== projectId) }),
+        );
+      })().catch(report),
+    /** A team's project not on this computer, set up here (its Set up's Clone or Choose folder…): then the board of the project here. */
+    setUpProject: (projectId: string, how: "clone" | "folder") =>
+      setUpProject(projectId, how).then((here) => {
+        if (here && here !== projectId) s.startNew(projectTarget(here));
+      }),
+    openPendingProject: (key: string) => s.setView({ kind: "making-project", key }),
+    openAll: () => s.setView({ kind: "all" }),
+    openRemote: (taskId: string) => s.setView({ kind: "remote", taskId }),
+    /** A bot's row, clicked: its page (docs/design.md, A bot). */
+    openBot: (bot: RepoReviewer) => s.setView(botPage(bot)),
+    /** A bot deleted from its row's ⋯ on the board, asked first, as a task is. */
+    removeBot: (bot: RepoReviewer) =>
+      void (async () => {
+        if (!(await s.confirm({ title: `Delete “${bot.name}”?`, description: "Deletes the bot. Can’t be undone.", action: "Delete", danger: true }))) return;
+        await updateState(() => api.deleteRepoReviewer(bot.id), (st) => ({ ...st, repoReviewers: st.repoReviewers.filter((r) => r.id !== bot.id) }));
+      })().catch(report),
+    /** A bot renamed in its row on the board: at once, then saved. */
+    renameBot: (id: string, name: string) =>
+      void updateState(() => api.renameRepoReviewer(id, name), (st) => ({ ...st, repoReviewers: st.repoReviewers.map((r) => (r.id === id ? { ...r, name } : r)) })).catch(report),
+    openProjectSettings: (projectId: string) => {
+      // A sidebar shortcut to a different project returns to its board. Preserve a task already open in this one.
+      if (!s.settingsOpen && s.at?.projectId !== projectId) s.startNew(projectTarget(projectId));
+      s.setProjectSettingsFor(projectId);
+    },
+    openSettings: () => whenSettingsRead(() => s.setSettingsOpen(true)),
+    // Add provider (the model menu's, the input box's): Settings › Providers, its Add a provider lit (with none connected, its
+    // list's search).
+    openApiKeys: () => s.settingsAt({ to: "add-provider" }),
+    openShare: () => s.setInviting(true),
+    openChatRequests: () => void openChatRequest(s).catch(report),
+    reviewRequest: (id: string) => void openChatRequest(s, id).catch(report),
+    /** Invite people…'s New team: Settings › Team, its New team lit. */
+    openNewTeam: () => s.settingsAt({ to: "new-team" }),
+    openBilling: () => s.settingsAt({ to: "team-billing" }),
+    newTask: s.newTask,
+    newTaskIn: s.newTaskIn,
+    // Settings' (its Closed chats, Worktrees and Projects).
+    renameProject, setProjectFolder, restoreWorktree, unarchive,
+  };
+}
+
+/**
+ * Has the worktree's agent do `text`, with `files` (in spec mode, as a new item): the chat shown, if it's there, else the one
+ * there written in last. With none there, a box sends it (keeping what's open beside the chat shown, if it's there).
+ */
+const instructing = (s: Shell) => (projectId: string, worktreePath: string, text: string, files: FileUIPart[]) => {
+  const there = (t: Thread | undefined): t is Thread => !!t && t.projectId === projectId && t.worktreePath === worktreePath && !t.archivedAt && !isSideChat(t);
+  const chat = there(s.thread) ? s.thread : s.state.threads.filter(there).sort((a, b) => b.updatedAt - a.updatedAt).at(0);
+  const here = s.at?.projectId === projectId && s.at.worktreePath === worktreePath;
+  if (!chat) return s.startNew({ projectId, worktreePath }, { id: Date.now(), text, worktreeName: "" }, files, here ? s.panes : undefined);
+  // In either mode: the agent gets it in its reply going, or in one of its own.
+  void updateState(() => api.sendSpec(chat.id, text, files)).catch(report);
+};
+
+/**
+ * A task's Main agent's × (its own chat's tab), asked first as a tab's × is: with agents, its red button a menu of them,
+ * opening as it's pointed at, the one picked taking over (its conversation the Main agent's, its own chat and tab gone);
+ * with none, Start new, a new Main agent there. Either way the old one's chat goes; the task stays as it was.
+ */
+function closeManager(s: Shell) {
+  void (async () => {
+    const root = s.taskRoot;
+    if (!root) return;
+    const names = tabNames(s.agentChats ?? []);
+    const agents = s.agentChats ?? [];
+    let picked: string | null;
+    if (agents.length > 0) {
+      const choices = agents.map((a) => ({ value: a.chat.id, label: names.get(a.chat.id) ?? a.chat.title }));
+      picked = await s.choose({ title: "Close Main agent?", description: "Deletes its chat. The agent you pick takes over.", action: "Replace", danger: true, choices });
+    } else {
+      picked = (await s.confirm({ title: "Close Main agent?", description: "Deletes its chat and starts a new one. Can’t be undone.", action: "Start new", danger: true })) ? "" : null;
+    }
+    if (picked === null) return;
+    await updateState(() => api.replaceManager(root.id, picked || null), (st) => ({ ...st, threads: st.threads.filter((t) => t.id !== picked) }));
+    // Its conversation as now saved: the one picked's, or none.
+    void showSaved(root.id);
+  })().catch(report);
+}
+
+function taskActions(s: Shell) {
+  const instructIn = instructing(s);
+  return {
+    instructIn,
+    mergeBranches: (projectId: string, task: string) =>
+      void (async () => {
+        const project = s.state.projects.find((p) => p.id === projectId);
+        const worktree = project?.worktrees.find((w) => w.path === task);
+        const skill = (await queryClient.ensureQueryData({ queryKey: ["skills"], queryFn: api.skills })).find((k) => k.id === "merge-worktrees");
+        if (!project || !worktree || !skill) return;
+        const message = skill.content.replaceAll("{branch}", worktree.branch ?? worktree.label).replaceAll("{base}", project.defaultBranch ?? "the default branch");
+        instructIn(projectId, task, message.trim(), []);
+      })().catch(report),
+    archiveWorktree: (projectId: string, worktreePath: string) =>
+      void (async () => {
+        const worktree = s.state.projects.find((p) => p.id === projectId)?.worktrees.find((w) => w.path === worktreePath);
+        if (!worktree) return;
+        // With uncommitted changes, ask first (they stay in its folder either way), as the window has them: reading them
+        // again here would leave its row a frame after its menu's gone.
+        const status = queryClient.getQueryData(statusQuery(projectId).queryKey)?.[worktreePath];
+        const description = `Its uncommitted changes (+${status?.added} −${status?.removed}) stay in its folder.`;
+        if (status && status.added + status.removed > 0 && !(await s.confirm({ title: `Archive “${worktree.label}”?`, description, action: "Archive" }))) return;
+        if (showing(s.state, s.view, projectId, worktreePath)) s.startNew(projectTarget(projectId));
+        const archive = (p: Project) => ({ ...p, worktrees: p.worktrees.filter((w) => w.path !== worktreePath), archived: [...p.archived, worktree] });
+        await updateState(() => api.archiveWorktree(projectId, worktreePath, true), (st) => ({ ...st, projects: st.projects.map((p) => (p.id === projectId ? archive(p) : p)) }));
+      })().catch(report),
+    /** A task's Delete…: it and its branches (its agents') gone at once, asked first, as their folders are deleted. */
+    deleteWorktree: (projectId: string, worktreePath: string) =>
+      void (async () => {
+        const label = await deletion(s, projectId, worktreePath);
+        if (label === null) return;
+        const branches = s.state.projects.find((p) => p.id === projectId)?.worktrees.filter((w) => w.task === worktreePath).map((w) => w.path) ?? [];
+        s.setView((current) => (showing(s.state, current, projectId, worktreePath) ? boxAt(projectTarget(projectId)) : current));
+        const done = startDeleting([worktreePath, ...branches]);
+        try {
+          const { state: next } = await api.deleteWorktree(projectId, worktreePath);
+          queryClient.setQueryData(stateKey, next);
+        } catch (err) {
+          void queryClient.invalidateQueries({ queryKey: stateKey });
+          showError(`Couldn’t delete “${label}”`, err);
+        } finally {
+          done();
+          void queryClient.invalidateQueries({ queryKey: ["status", projectId] });
+        }
+      })().catch(report),
+    /** An agent on a branch's ×: its branch deleted, asking first, its tab gone at once; if it was shown, its task's own chat shows. */
+    removeAgent: (projectId: string, branch: string, name: string) =>
+      void (async () => {
+        const { thread, taskRoot } = s;
+        if ((await deletion(s, projectId, branch, name)) === null) return;
+        if (thread?.worktreePath === branch && taskRoot) s.openThread(taskRoot.id);
+        const done = startDeleting([branch]);
+        try {
+          const { state: next } = await api.deleteWorktree(projectId, branch);
+          queryClient.setQueryData(stateKey, next);
+        } finally {
+          done();
+          void queryClient.invalidateQueries({ queryKey: ["status", projectId] });
+        }
+      })().catch(report),
+    openChat: (threadId: string) => {
+      const chat = s.state.threads.find((t) => t.id === threadId);
+      if (!chat) return;
+      if (chat.archivedAt) editThread(chat.id, () => api.archiveThread(chat.id, false), reopened);
+      // With its changes beside it, whole, from its first frame.
+      s.pickThread(threadId);
+    },
+    /** A chat deleted, asked first: "Delete Agent 1?" (`name`, its tab's), or "Delete “its title”?". */
+    remove: (threadId: string, name?: string) => {
+      const gone = s.state.threads.find((t) => t.id === threadId);
+      if (!gone) return;
+      void (async () => {
+        if (!(await s.confirm({ title: `Delete ${name ?? `“${gone.title}”`}?`, description: "Deletes its chat. Can’t be undone.", action: "Delete", danger: true }))) return;
+        const next = await api.deleteThread(threadId);
+        s.leaveChat(gone.id);
+        queryClient.setQueryData(stateKey, next);
+      })().catch(report);
+    },
+  };
+}
+
+function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
+  return {
+    /** A command from a reply, run in the terminal beside the chat: from a chat's (`chat`), what it printed goes to that chat as it ends. */
+    runCommand: (command: string, chat?: string) => {
+      if (!s.cwd) return;
+      s.openBeside((p) => openSide(p, "terminal"));
+      void api.terminalRun(s.cwd, command, chat).catch((err: unknown) => showError("Couldn’t run the command", err));
+    },
+    /** A file a reply linked: its tab beside the chat, at the line, for the task shown now, wherever the user is once it's read. */
+    openFile: (file: string, line: number | null) => {
+      const key = s.sideKey;
+      openWhenRead(queryClient, file, () => s.openBeside((p) => openFile(p, file, line), key), s.cwd);
+    },
+    /** A pull request in a PR tab beside the chat shown, any other page in a browser tab of its own; either way in front. */
+    openUrl: (url: string) => {
+      if (PR_URL.test(url)) return s.openBeside((p) => openSide(p, "pr", url));
+      const owner = s.sideKey;
+      const link = `${owner}\n${address(url)}`;
+      const made = linkTabs.get(link);
+      // Open already beside this chat (the tab this link opened, or another on its page): that tab to the front. Still being
+      // made (a double click's second): it shows once it's made.
+      const tabs = tabsOf((s.sides[owner] ?? closedSide).panes).flatMap((t) => (t.kind === "browser" ? [t] : []));
+      const open = tabs.find((t) => t.id === made?.id) ?? tabs.find((t) => address(queryClient.getQueryData<BrowserState>(["browser", t.id])?.url ?? "") === address(url));
+      s.openBeside((p) => (open && made?.id !== null ? showKey(p, open.key) : p));
+      if (open || made?.id === null) return;
+      const tab: { id: string | null } = { id: null };
+      linkTabs.set(link, tab);
+      void api.browserOpen(s.shownKey).then(
+        (id) => {
+          tab.id = id;
+          void api.browserNavigate(id, url).catch(() => {});
+          s.updatePanes((p) => openBrowser(p, id), owner);
+        },
+        (err: unknown) => {
+          linkTabs.delete(link);
+          report(err);
+        },
+      );
+    },
+    openAttachment: (file: FileUIPart) => s.openBeside((p) => openFile(p, attachmentKey(file), null)),
+    /** What a chat's agent opens beside it, in its own column (a side chat's, its chat's), wherever the user is when it does. */
+    openBesideChat: (threadId: string, change: (panes: Panes) => Panes) => s.openBeside(change, s.state.threads.find((t) => t.id === threadId)?.sideOf ?? threadId),
+    continueChat: (file: FileUIPart) => s.view.kind === "agent" && s.at && s.startNew(s.at, null, [file]),
+    command: (command: AppCommand, inBrowser: boolean) => commandsOf(s)[command](inBrowser),
+  };
+}
+
+/** Where the user last clicked or moved the focus: the column beside the chat, or anywhere else. ⌘W closes a tab there. */
+let lastArea: "side" | "main" = "main";
+const noteArea = (event: Event) => {
+  lastArea = event.target instanceof Element && event.target.closest('[data-pane="side"]') ? "side" : "main";
+};
+
+/**
+ * The column's tab in front where the user is (docs/design.md, The side column): split, the one shown in the half with the
+ * focus (a browser tab's page having it, the half showing a page); else, or with the focus elsewhere, the top half's.
+ */
+function frontTab(s: Shell, inBrowser: boolean): SideTab | undefined {
+  const { low } = s.panes;
+  const shownIn = (half: { side: SideTab[]; shown: string | null }) => half.side.find((t) => t.key === half.shown);
+  const focused = document.activeElement?.closest<HTMLElement>('[data-pane="side"] [data-place]')?.dataset.place;
+  const below = low && (inBrowser ? shownIn(low)?.kind === "browser" && shownIn(s.panes)?.kind !== "browser" : focused === "low");
+  return shownIn(below ? low : s.panes);
+}
+
+function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> {
+  return {
+    "next-chat": () => s.openNeighbor(1),
+    "previous-chat": () => s.openNeighbor(-1),
+    // The terminal's tab in front, the column shown; once it's there, the column hides.
+    "toggle-terminal": () => {
+      if (s.cwd === null) return;
+      if (s.sideShown && frontTab(s, false)?.kind === "terminal") s.hideSide();
+      else s.openBeside((p) => openSide(p, "terminal"));
+    },
+    "toggle-side": s.toggleSide,
+    "new-task": s.newTask,
+    "new-agent": s.addAgent,
+    // The column beside the chat, when it has the focus (a browser tab's page has it outside this page).
+    "close-pane": (inBrowser) => {
+      const pane = inBrowser ? "side" : document.activeElement?.closest<HTMLElement>("[data-pane]")?.dataset.pane;
+      const front = frontTab(s, inBrowser);
+      if (pane === "side" && s.sideShown && front) s.closeSideTab(front.key);
+    },
+    // The tab in front where the user is: beside the chat, its tab (in Files, the file in front); over a task, the tab
+    // shown, as its × does (asking first: an agent and its branch, or the Main agent, go); elsewhere (or on a tab with
+    // no ×) a page goes back, as its Back does.
+    "close-tab": (inBrowser) => {
+      const front = frontTab(s, inBrowser);
+      if ((inBrowser || lastArea === "side") && s.sideShown && front) {
+        if (front.kind === "files" && front.active) void closeFileTab(front.active, s.confirm, (file) => s.updatePanes((p) => closeFile(p, file)));
+        else s.closeSideTab(front.key);
+        return;
+      }
+      const shownTab = document.querySelector<HTMLButtonElement>(".main-header .main-tab-item.selected .main-tab-close");
+      if (shownTab) shownTab.click();
+      else s.goBack();
+    },
+  };
+}
+
+// Typing with nothing to type into focused (the page, or a button, like a sidebar row's) types into the chat's input box.
+function typeIntoChat(event: KeyboardEvent) {
+  dictationShortcut(event);
+  if ([event.defaultPrevented, event.isComposing, event.metaKey, event.ctrlKey, event.altKey, event.key.length !== 1].some(Boolean)) return;
+  const focused = document.activeElement;
+  const onButton = focused instanceof HTMLButtonElement || focused instanceof HTMLAnchorElement;
+  if (focused && focused !== document.body && !onButton) return;
+  // A button takes Space as a click; menus, dialogs and lists take keys of their own.
+  if (onButton && (event.key === " " || focused.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="tree"]'))) return;
+  const box = document.querySelector<HTMLTextAreaElement>(".conversation .composer textarea, .kanban .composer textarea, .remote-task .composer textarea");
+  // Focused as the key goes down, the box gets the character.
+  if (box && !box.disabled) box.focus();
+}
+
+function listen<K extends keyof WindowEventMap>(type: K, handler: (event: WindowEventMap[K]) => void, capture = false) {
+  window.addEventListener(type, handler, capture);
+  return () => window.removeEventListener(type, handler, capture);
+}
+
+/** Each column without the tab of browser tab `id`, which its agent closed. */
+const withoutBrowser = (s: Shell, id: string) =>
+  s.setSides((sides) => {
+    const key = `browser:${id}`;
+    const has = (side: (typeof sides)[string]) => tabsOf(side.panes).some((t) => t.key === key);
+    if (!Object.values(sides).some(has)) return sides;
+    return Object.fromEntries(Object.entries(sides).map(([k, side]) => [k, has(side) ? { ...side, panes: closeSide(side.panes, key) } : side]));
+  });
+
+export function useShellActions(s: Shell) {
+  // The tab each link opened beside each chat (by the chat's key and the link's address; its page's id, null while it's
+  // made): clicked again, the link brings that tab to the front, as a browser goes to a page that's open.
+  const [linkTabs] = useState(() => new Map<string, { id: string | null }>());
+  const actions = useStableCallbacks({ ...projectActions(s), ...taskActions(s), ...besideActions(s, linkTabs), ...boxActions(s), closeBrowser: (id: string) => withoutBrowser(s, id), closeManager: () => closeManager(s) });
+  // ⌘← and ⌘→: back and forward, wherever the keys aren't a field's or a menu's.
+  useBackKeys(s);
+  const sideActions = useStableCallbacks({
+    /** A tab of the column's, picked: in front; a side chat's, its input box ready to type in. */
+    show: (key: string) => {
+      s.updatePanes((p) => showKey(p, key));
+      if (tabsOf(s.panes).some((t) => t.key === key && t.kind === "chat")) focusSideChat();
+    },
+    /** The column shown changed; or the one `key` (a tab kept drawn's, which may be shown elsewhere by the time it's changed). */
+    update: (change: (panes: Panes) => Panes, key?: string) => s.updatePanes(change, key),
+    close: s.closeSideTab,
+    /** The new tab `key` a browser tab, its page made first, for the tab shown now, wherever the user is by then. */
+    openBrowser: (key: string) => {
+      const owner = s.sideKey;
+      void api.browserOpen(s.shownKey).then((id) => s.updatePanes((p) => chooseBrowser(p, key, id), owner), report);
+    },
+    newChat: (key: string) => newSideChat(s, key),
+    /**
+     * A bot's page, from a review of its in the Background tasks tab (its crumb there), on its Runs (the user's call, Dec 18:
+     * "it should link u to Runs not instructions tab"): ⌘← back to where it was.
+     */
+    openBot: (botId: string) => {
+      const bot = s.state.repoReviewers.find((r) => r.id === botId);
+      if (bot) s.openFrom(botPage(bot, "runs"));
+    },
+  });
+  useEffect(() => {
+    const offs = [
+      // A reply started or ended, or a tool call started or stopped waiting: the state's read again; now too, for what
+      // changed while the window read what it first shows.
+      on("state:changed", () => void queryClient.invalidateQueries({ queryKey: stateKey })),
+      on("worktree:changed", (worktree) => refreshWorktree(queryClient, worktree)),
+      on("browser:state", (id, browser) => queryClient.setQueryData(["browser", id], browser)),
+      on("panel:show", (_panel, threadId) => actions.openBesideChat(threadId, (p) => openSide(p, "terminal"))),
+      on("browser:opened", (threadId, id) => actions.openBesideChat(threadId, (p) => openBrowser(p, id))),
+      on("browser:closed", (id) => actions.closeBrowser(id)),
+      on("chat:open", (threadId) => actions.openChat(threadId)),
+      on("chat:review", (id) => actions.reviewRequest(id)),
+      on("chat:reply", (threadId) => void import("./chat").then((chat) => chat.replyToSaved(threadId)).catch(report)),
+      on("chat:saved", (threadId) => void import("./chat").then((chat) => chat.showSaved(threadId)).catch(report)),
+      on("settings:open", () => actions.openSettings()),
+      on("settings:billing", () => actions.openBilling()),
+      on("app:command", (command, inBrowser) => actions.command(command, inBrowser)),
+      listen("pointerdown", noteArea, true),
+      listen("focusin", noteArea, true),
+      listen("keydown", typeIntoChat, true),
+      // A web link clicked anywhere opens beside the chat; ⌘-clicked (Ctrl, off a Mac), in the system's browser.
+      listen("click", (event) => {
+        const href = event.target instanceof Element ? event.target.closest("a[href]")?.getAttribute("href") : null;
+        if (!href || !/^https?:\/\//i.test(href) || event.defaultPrevented || event.button !== 0) return;
+        event.preventDefault();
+        if (platform === "darwin" ? event.metaKey : event.ctrlKey) void api.openExternal(href).catch(report);
+        else actions.openUrl(href);
+      }),
+      listen("void:open-link", ({ detail }) => (detail.outside ? void api.openExternal(detail.url).catch(report) : actions.openUrl(detail.url))),
+      listen("void:open-chat", ({ detail }) => actions.openChat(detail)),
+    ];
+    void api.settingsReady(true);
+    void queryClient.invalidateQueries({ queryKey: stateKey });
+    // Read as the window opens (again after signing in), for the chats it makes.
+    void queryClient.prefetchQuery(chatOriginQuery);
+    return () => {
+      void api.settingsReady(false);
+      for (const off of offs) off();
+    };
+  }, [actions]);
+  return { actions, sideActions };
+}
+
+export type ShellActions = ReturnType<typeof useShellActions>["actions"];
+
+export type SideActions = ReturnType<typeof useShellActions>["sideActions"];

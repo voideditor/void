@@ -1,0 +1,132 @@
+.shell {
+  width: 100%;
+  max-width: calc(var(--blog-width) + 2 * var(--blog-inset));
+  margin: 0 auto;
+  padding: calc(var(--blog-space) * 16) var(--blog-inset) 0;
+}
+
+.postLink {
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* Pointed at: a rounded gray behind it, as a tab's in the app (the header's links' gray), its words where they were. */
+.postLink:hover {
+  background: #161618;
+}
+
+.title {
+  font-size: var(--blog-title);
+  line-height: var(--blog-title-line);
+  font-weight: var(--blog-weight);
+  letter-spacing: normal;
+}
+
+.date {
+  display: block;
+  margin-top: calc(var(--blog-space) * 3);
+  color: var(--muted);
+  font-size: var(--blog-detail);
+  line-height: var(--blog-detail-line);
+}
+
+.posts {
+  list-style: none;
+  padding: 0;
+  margin: calc(var(--blog-space) * 10) 0 0;
+}
+
+.posts li {
+  padding: var(--blog-space) 0;
+}
+
+/* As far in as its gray reaches out, so its words line up with the page's; posts a little apart, no line between. */
+.postLink {
+  display: block;
+  margin: 0 calc(var(--blog-space) * -3);
+  padding: calc(var(--blog-space) * 5) calc(var(--blog-space) * 3);
+  border-radius: var(--blog-radius);
+}
+
+.postLink h2 {
+  margin: 0;
+  font-size: var(--blog-heading);
+  line-height: var(--blog-heading-line);
+  font-weight: var(--blog-weight);
+}
+
+.content {
+  margin-top: calc(var(--blog-space) * 10);
+  font-size: var(--blog-body);
+  line-height: var(--blog-body-line);
+  overflow-wrap: anywhere;
+}
+
+.content p {
+  margin: 0 0 calc(var(--blog-space) * 6);
+}
+
+.content h2,
+.content h3 {
+  margin: calc(var(--blog-space) * 12) 0 calc(var(--blog-space) * 5);
+  font-weight: var(--blog-weight);
+}
+
+.content h2 {
+  font-size: var(--blog-heading);
+  line-height: var(--blog-heading-line);
+}
+
+.content h3 {
+  font-size: var(--blog-subheading);
+  line-height: var(--blog-subheading-line);
+}
+
+.content a {
+  color: var(--text);
+  text-underline-offset: var(--blog-space);
+}
+
+.content code {
+  padding: 0 var(--blog-space);
+  border-radius: var(--blog-space);
+  background: var(--line);
+  font-size: var(--blog-detail);
+}
+
+.content pre {
+  overflow-x: auto;
+  padding: var(--blog-inset);
+  border: 1px solid var(--line);
+  border-radius: var(--blog-radius);
+}
+
+.image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: calc(var(--blog-space) * 8) auto;
+  border-radius: var(--blog-radius);
+}
+
+/*
+ * A diagram, drawn on nothing: on white, as it was drawn. A picture's opaque, so nothing's behind it: a background there
+ * would show through its rounded corners' edge (the two are smoothed apart), a light line round a dark screenshot's.
+ */
+.image[src$=".svg"] { background: var(--blog-diagram-bg); }
+
+.image[class~="w-full"] { width: 100%; }
+.image[class~="max-w-[380px]"] { max-width: min(100%, 380px); }
+
+.figure {
+  margin: calc(var(--blog-space) * 8) 0;
+}
+
+.figure .image { margin-bottom: calc(var(--blog-space) * 3); }
+
+.figure figcaption {
+  color: var(--muted);
+  text-align: center;
+  font-size: var(--blog-detail);
+  line-height: var(--blog-detail-line);
+}

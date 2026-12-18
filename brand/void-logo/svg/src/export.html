@@ -1,0 +1,41 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>export</title></head>
+<body><script type="module">
+// Rasterizes the SVGs: each at 2× its drawing size for previews, the icons at their real sizes, favicons pixel by pixel.
+const jobs = [
+  ['void-fractal.svg', 1024], ['void-fractal-dark.svg', 1024], ['void-fractal-outlined.svg', 1024], ['void-fractal-icon.svg', 1024],
+  ['void-flat.svg', 1024], ['void-flat-dark.svg', 1024], ['void-flat-icon.svg', 1024],
+  ['void-stipple.svg', 1024], ['void-stipple-dark.svg', 1024], ['void-engraving.svg', 1024],
+  ['void-line.svg', 512], ['void-glyph.svg', 512], ['void-tones.svg', 512],
+  ['lockup-caps.svg', 2000], ['lockup-caps-dark.svg', 2000], ['lockup-void.svg', 2000], ['lockup-void-dark.svg', 2000],
+  ['lockup-geometric.svg', 2000], ['lockup-geometric-dark.svg', 2000],
+  ['void-through.svg', 1024], ['void-through-dark.svg', 1024],
+];
+const fav = [16, 32, 48, 64, 180, 192, 512];
+async function load(src) { const i = new Image(); i.src = '../' + src; await i.decode(); return i; }
+function draw(img, w, h, ink) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, w, h);
+  return c.toDataURL('image/png');
+}
+window.__export = async () => {
+  const out = {};
+  for (const [f, w] of jobs) {
+    const img = await load(f);
+    const h = Math.round(w * img.naturalHeight / img.naturalWidth);
+    out['png/' + f.replace('.svg', '.png')] = draw(img, w, h);
+  }
+  // the one-color marks, inked for light and dark grounds
+  for (const f of ['void-line.svg', 'void-glyph.svg', 'void-tones.svg']) {
+    for (const [name, ink] of [['ink', '#1b1a18'], ['paper', '#efede9']]) {
+      const txt = (await (await fetch('../' + f)).text()).replaceAll('currentColor', ink);
+      const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(txt); await img.decode();
+      out[`png/${f.replace('.svg', '')}-${name}.png`] = draw(img, 512, Math.round(512 * 27 / 24));
+    }
+  }
+  const fi = await load('favicon.svg');
+  for (const s of fav) out[`png/favicon-${s}.png`] = draw(fi, s, s);
+  return out;
+};
+window.__ready = true;
+</script></body></html>

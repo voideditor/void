@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monolith 2 · Void</title>
+<style>
+  :root { --ground: #ffffff; }
+  :root[data-bg="dark"] { --ground: #0c0c0d; }
+  html, body { margin: 0; height: 100%; background: var(--ground); overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="The Void cube as glass, the V running through its middle, turning in 3D"></canvas>
+<script type="module">
+// Monolith 2: Monolith in the glass view (glass.js). The cube is glass with the icon's grain as a dust on it, the V
+// runs through its middle, the near edges cross over the V and the far ones, dashed, pass behind it; a real
+// perspective camera. It rests a little turned from the icon's pose, turns once with a breath of elevation, and
+// settles; drag to spin it. ?bg=dark for near-black.
+import { createGL, quat, EDGE_PROJ, Spinner, run, autosize, bgMode, params, reducedMotion, turn, clamp, makeAccumulator } from './gl.js';
+import { createGlassCube, REST } from './glass.js';
+
+const bg = bgMode();
+document.documentElement.dataset.bg = bg;
+const dark = bg === 'dark';
+const canvas = document.getElementById('c');
+const gl = createGL(canvas, { antialias: false });
+const size = autosize(canvas, 2, 3.2e6);
+const scale = +(params.get('scale') || 1);
+
+// ---- the loop (8 s): rest, one turn about the cube's own vertical while the camera eases up and back, settle ----
+const PERIOD = 8;
+const START = 0.6;
+const END = PERIOD - 0.6;
+const VERTICAL = quat.apply(REST, [0, 1, 0]);
+const BREATH = (14 * Math.PI) / 180;
+function pose(t) {
+  const p = turn((t - START) / (END - START));
+  const spin = quat.axisAngle(VERTICAL, -2 * Math.PI * p);
+  const lift = quat.axisAngle([1, 0, 0], BREATH * Math.sin(Math.PI * clamp(p)) ** 2);
+  return quat.mul(lift, quat.mul(spin, REST));
+}
+
+const cube = createGlassCube(gl);
+const accumulate = makeAccumulator(gl);
+
+function drawScene(q, t, W, H, jitter = [0, 0], seed = 0) {
+  const s = Math.min(W, H);
+  const edge = (327 / 1024) * s * scale; // the icon's projected edge
+  cube.draw({
+    q,
+    W,
+    H,
+    cx: W / 2 + jitter[0],
+    cy: H / 2 + (15 / 1024) * s * scale + jitter[1],
+    k: edge / EDGE_PROJ,
+    D: 10,
+    dark,
+    t,
+    seed,
+    glass: dark ? [0.1, 0.06, 1.3, 0.4] : [0.085, 0.05, 1.3, 0.12],
+    v: dark ? 1.35 : 1.15,
+    stars: 700,
+    starGain: dark ? 1 : 0.8,
+    shadow: !dark,
+  });
+}
+
+function render(q, t) {
+  const { W, H } = size();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, W, H);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  drawScene(q, t, W, H);
+}
+// captures: N jittered sub-frames over a 180° shutter, for motion blur and clean edges
+const fps = +(params.get('fps') || 30);
+const subframes = +(params.get('mb') || 10);
+function renderCapture(t) {
+  const { W, H } = size();
+  const shutter = 0.35 / fps;
+  accumulate(W, H, subframes, (j, i) => {
+    const ts = (((t + ((i + 0.5) / subframes - 0.5) * shutter) % PERIOD) + PERIOD) % PERIOD;
+    drawScene(pose(ts), ts, W, H, j, i / subframes);
+  });
+}
+
+const still = params.has('t') ? +params.get('t') : null;
+const spinner = new Spinner(canvas, { pose, period: PERIOD, home: REST });
+let clock = 0;
+run(
+  (now, dt) => {
+    clock += reducedMotion ? 0 : dt;
+    if (still !== null) return render(pose(still), still);
+    render(spinner.step(now, dt, reducedMotion).q, clock % PERIOD);
+  },
+  { frame: (t) => renderCapture(still ?? t) },
+);
+</script>
+</body>
+</html>

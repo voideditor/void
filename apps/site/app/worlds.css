@@ -1,0 +1,140 @@
+/*
+ * The swarms demo's worlds (worlds.ts, placed by previews-sims.ts over its canvas), in CSS as Self-steering's suns are
+ * (stars.css). --r is its radius, set as its page is sized; its transform puts it where it is, each frame.
+ */
+.pv-sim-bodies {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* What's drawn in front of a world (Rings' near side, over its planet): a canvas over the whole page, as its own is */
+.pv-sim-front {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/*
+ * A world: a round window on its surface (--surface), which runs twice round a strip four times its width, sliding left a
+ * turn each --day, on a loop; over it, its shade, turned (rotate, each frame) so its lit side faces its light: its night
+ * side dark past a soft edge, its limb darker, its air (--air) a thin light along its lit limb and a haze past it.
+ */
+.pv-world {
+  --r: 10px;
+  --air: transparent;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -1);
+  border-radius: 50%;
+  will-change: transform;
+}
+
+.pv-world > i {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: 50%;
+}
+
+.pv-world-face {
+  overflow: hidden;
+}
+
+/* Tint the rim with each planet's atmosphere and scale it down for the little gas giant in Orbits. */
+.pv-world-rim {
+  background: var(--air);
+}
+
+.pv-world-rim > .pv-world-face {
+  inset: min(1px, calc(var(--r) * 0.045));
+}
+
+.pv-world-face > i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 400%;
+  height: 100%;
+  background: var(--surface) 0 0 / 50% 100% repeat-x;
+  animation: pv-world-turn var(--day, 24s) linear infinite;
+}
+
+.pv-world-shade {
+  background: radial-gradient(circle at 30% 36%, rgb(255 255 255 / 0.16), transparent 46%);
+  box-shadow:
+    inset calc(var(--r) * -0.95) 0 calc(var(--r) * 0.75) rgb(2 2 6 / 0.94),
+    inset 0 0 calc(var(--r) * 0.32) rgb(0 0 0 / 0.55),
+    inset calc(var(--r) * 0.1) 0 calc(var(--r) * 0.14) var(--air),
+    calc(var(--r) * -0.06) 0 calc(var(--r) * 0.3) var(--air);
+}
+
+@keyframes pv-world-turn {
+  to {
+    translate: -50% 0;
+  }
+}
+
+/*
+ * A star: a ball of light, white-hot in its middle to orange at its limb, a bright rim round it, its face of light cells
+ * seething (two layers of them, turning each its own way), in its corona.
+ */
+.pv-star {
+  --r: 12px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -1);
+  overflow: hidden;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, #fffaf0 0%, #ffeec4 40%, #ffc46a 74%, #f08a30 92%, #d0581c 100%);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 236 200 / 0.8),
+    0 0 calc(var(--r) * 0.5) rgb(255 214 150 / 0.9),
+    0 0 calc(var(--r) * 1.8) rgb(255 160 80 / 0.5),
+    0 0 calc(var(--r) * 5) rgb(255 130 50 / 0.22);
+  will-change: transform;
+}
+
+.pv-star > i {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: 50%;
+  background: center / cover;
+  mix-blend-mode: soft-light;
+  animation: pv-star-turn 50s linear infinite;
+}
+
+/* Coarser by its cells' size, never by being bigger than the star: Safari cuts what blends and turns on a layer of its own
+   to the star's box, not its circle, so a layer past the star showed as a square round it. Inside it, its own corners cut
+   it round; the star itself isn't cut, which would cut its corona too. */
+.pv-star > i.two {
+  background-size: 140%;
+  mix-blend-mode: multiply;
+  opacity: 0.55;
+  animation-duration: 70s;
+  animation-direction: reverse;
+}
+
+@keyframes pv-star-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pv-world-face > i,
+  .pv-star > i {
+    animation: none;
+  }
+}

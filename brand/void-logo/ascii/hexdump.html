@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Void cube, in its own bytes</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0c0c0d; overflow: hidden; }
+  :root[data-theme="light"] body, :root[data-theme="light"] { background: #f7f6f3; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="A hex dump of the Void icon's PNG, its bytes lit to draw the cube"></canvas>
+<script type="module">
+  // xxd of the icon's own PNG; each glyph is lit by the logo behind it, so the cube shows through its bytes.
+  // ?bg=dark|light  ?cols=32 (bytes per line)  ?scroll=1 (bytes stream upward)  ?capture=1
+  import { drawLogo } from '../lib/void-core.js';
+  import { MONO, cellMetrics } from './ascii-canvas.js';
+
+  const q = new URLSearchParams(location.search);
+  const light = q.get('bg') === 'light';
+  document.documentElement.dataset.theme = light ? 'light' : 'dark';
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const scrolling = q.get('scroll') !== '0' && !reduce;
+  const perLine = +(q.get('cols') || 64);
+  const bytes = new Uint8Array(await (await fetch('../master/png/void-icon-1024.png')).arrayBuffer());
+
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  let W, H, dpr, m, rows, cols, lum, x0, y0;
+  const hex = (n, w) => n.toString(16).padStart(w, '0');
+
+  function line(i) {
+    // xxd -c perLine: offset, groups of two bytes, then the bytes as text
+    const off = (((i * perLine) % bytes.length) + bytes.length) % bytes.length;
+    let h = '';
+    let t = '';
+    for (let k = 0; k < perLine; k++) {
+      const b = bytes[(off + k) % bytes.length];
+      h += hex(b, 2) + (k % 2 ? ' ' : '');
+      t += b >= 32 && b < 127 ? String.fromCharCode(b) : '.';
+    }
+    return `${hex(off, 8)}: ${h} ${t}`;
+  }
+
+  function layout() {
+    dpr = Math.min(2, devicePixelRatio || 1);
+    W = innerWidth;
+    H = innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    // fit one line's width to the viewport with a margin
+    const chars = line(0).length;
+    const probe = cellMetrics(ctx, 100, 1.25);
+    const fs = Math.max(6, (W * 0.92) / chars / (probe.cw / 100));
+    m = cellMetrics(ctx, fs, 1.25);
+    cols = chars;
+    rows = Math.ceil(H / m.ch) + 1;
+    x0 = Math.round((W - cols * m.cw) / 2);
+    y0 = 0;
+    // the light behind the text: the logo, drawn big on black, averaged per character cell
+    const off = new OffscreenCanvas(cols, rows * 2);
+    const o = off.getContext('2d');
+    o.fillStyle = '#000';
+    o.fillRect(0, 0, cols, rows * 2);
+    // cells are taller than wide: draw squashed so the cube comes out true on screen
+    o.save();
+    o.scale(1, m.cw / (m.ch / 2));
+    const hpx = (rows * 2 * (m.ch / 2)) / m.cw; // height in cell-width units
+    // centered on the hex columns (between the offset and the text column)
+    const hexStart = 10;
+    const hexEnd = 10 + perLine * 2 + perLine / 2;
+    const edge = Math.min(hpx * 0.31, (hexEnd - hexStart) * 0.29);
+    drawLogo(o, { cx: (hexStart + hexEnd) / 2, cy: hpx / 2, edge, shadow: false, outline: true, hairlineWidth: 0.026, grainCells: 150, grainAmount: 0.45 });
+    o.restore();
+    const px = o.getImageData(0, 0, cols, rows * 2).data;
+    lum = new Float32Array(cols * rows);
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++) {
+        const a = px[((r * 2) * cols + c) * 4];
+        const b = px[((r * 2 + 1) * cols + c) * 4];
+        lum[r * cols + c] = (a + b) / 2;
+      }
+  }
+
+  // glyph brightness for the logo's light, through the icon's face tones: top 33, right 50, left 75
+  const ANCHORS = [[0, 34], [33, 66], [50, 116], [75, 200], [112, 255]];
+  function tone(l) {
+    for (let i = 1; i < ANCHORS.length; i++) {
+      const [a, ga] = ANCHORS[i - 1];
+      const [b, gb] = ANCHORS[i];
+      if (l <= b) return ga + ((l - a) / (b - a)) * (gb - ga);
+    }
+    return 255;
+  }
+
+  function draw(t) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = light ? '#f7f6f3' : '#0c0c0d';
+    ctx.fillRect(0, 0, W, H);
+    ctx.font = `${m.fontSize}px ${MONO}`;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    const first = Math.floor(t * 6);
+    const buckets = new Map();
+    for (let r = 0; r < rows; r++) {
+      const s = line(first + r);
+      for (let c = 0; c < s.length; c++) {
+        const ch = s[c];
+        if (ch === ' ') continue;
+        const L = lum[r * cols + c] / 255;
+        // the offset column and the text column stay quiet; the hex carries the picture
+        const quiet = c < 9 || c > s.length - perLine - 1;
+        let g;
+        // light: the negative, ink as dark as the logo is bright there
+        if (light) g = Math.round(quiet ? 212 : L > 0.01 ? 214 - (194 * (tone(L * 255) - 34)) / 221 : 218);
+        else g = Math.round(quiet ? 40 : L > 0.01 ? tone(L * 255) : 34);
+        g = Math.max(0, Math.min(255, g));
+        // the hairlines and the asteroid set in bold, so the cube's drawing holds at a distance
+        const key = `${g}|${!quiet && L > 0.5 ? 700 : 400}`;
+        if (!buckets.has(key)) buckets.set(key, []);
+        buckets.get(key).push([c, r, ch]);
+      }
+    }
+    for (const [key, cells] of buckets) {
+      const [g, weight] = key.split('|');
+      ctx.font = `${weight} ${m.fontSize}px ${MONO}`;
+      ctx.fillStyle = `rgb(${g},${g},${g})`;
+      for (const [c, r, ch] of cells) ctx.fillText(ch, x0 + (c + 0.5) * m.cw, y0 + (r + 0.5) * m.ch);
+    }
+  }
+
+  layout();
+  addEventListener('resize', () => { layout(); draw(clock); });
+  let clock = +(q.get('t') || 0);
+  window.__frame = (t) => draw(t);
+  if (q.has('capture') || !scrolling) draw(clock);
+  else {
+    let last = performance.now();
+    const tick = (now) => {
+      clock += Math.max(0, now - last) / 1000;
+      last = now;
+      draw(clock);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  window.__ready = true;
+</script>
+</body>
+</html>

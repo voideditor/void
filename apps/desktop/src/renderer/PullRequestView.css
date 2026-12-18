@@ -1,0 +1,328 @@
+.pr-header {
+  flex: none;
+  padding: 12px var(--inset);
+  border-bottom: 1px solid var(--border);
+}
+
+.pr-title {
+  overflow-wrap: anywhere;
+  cursor: auto;
+  user-select: text;
+}
+
+.pr-number {
+  color: var(--faint);
+  font-weight: 400;
+}
+
+.pr-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.pr-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--control-sm);
+  padding: 0 8px;
+  border-radius: var(--radius-full);
+  background: var(--banner-create);
+  color: var(--on-banner);
+  font-weight: var(--weight-medium);
+}
+
+.pr-state .pr-icon {
+  color: inherit;
+}
+
+.pr-state.draft {
+  background: var(--faint);
+}
+
+.pr-state.merged {
+  background: var(--banner-merge);
+}
+
+.pr-state.closed {
+  background: var(--pr-closed);
+}
+
+.pr-branches {
+  max-width: 100%;
+}
+
+.pr-branches b,
+.pr-comment-head b {
+  color: var(--text);
+  font-weight: var(--weight-medium);
+}
+
+.pr-branches code,
+.pr-comment code {
+  padding: 1px 5px;
+  border-radius: var(--radius-xs);
+  background: var(--bubble);
+  font-size: var(--text-xs);
+}
+
+.pr-counts {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Its title, a link to it on GitHub: pointed at, underlined, the hand over it, its words' color as it was (as a link's). */
+.pr-title-link {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pr-title-link:hover {
+  text-decoration: underline;
+}
+
+/* View on GitHub, right after its title's last word, on its line's middle. */
+.pr-github {
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  margin-left: 4px;
+  vertical-align: -5px;
+}
+
+.pr-tab-content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.pr-conversation {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: var(--inset) calc(var(--inset) - var(--scrollbar-size)) var(--inset) var(--inset);
+}
+
+.pr-comment,
+.pr-thread {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.pr-comment {
+  font-family: var(--ui-font);
+  white-space: normal;
+}
+
+.pr-comment-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-md);
+  padding: 4px 6px 4px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bubble);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.pr-comment-head b {
+  min-width: 0;
+}
+
+.pr-verdict,
+.pr-comment-time {
+  flex: none;
+  white-space: nowrap;
+}
+
+.pr-comment-time {
+  margin-left: auto;
+  padding-right: 4px;
+  color: var(--faint);
+}
+
+.pr-comment > .markdown,
+.pr-comment > .empty {
+  padding: 8px 10px;
+  font-size: var(--text-md);
+}
+
+.pr-verdict {
+  color: var(--muted);
+}
+
+.pr-verdict.approved {
+  color: var(--pr-open);
+}
+
+.pr-verdict.changes_requested {
+  color: var(--pr-closed);
+}
+
+/* The tab scrolls, so file names stick under its top. */
+.pr-files {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.pr-files > .changes {
+  flex: none;
+  overflow: visible;
+}
+
+/* Over its files while comments wait to be sent: how many, and Submit review; on the page with a line under it, as the
+   Changes pane's bar is (no strip of a gray of its own). */
+.pr-review-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.pr-pending-count {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.pr-line-comments,
+.pr-outdated {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.pr-thread {
+  display: flex;
+  flex-direction: column;
+}
+
+.pr-thread > .pr-comment {
+  border: 0;
+  border-radius: 0;
+}
+
+.pr-thread > .pr-comment + .pr-comment {
+  border-top: 1px solid var(--border);
+}
+
+/* Not on GitHub yet: until the review is submitted. */
+.pr-comment.pending {
+  border-color: var(--banner-review);
+}
+
+.pr-pending-badge {
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--banner-review);
+  color: var(--on-banner);
+}
+
+.pr-comment-delete {
+  width: 18px;
+  height: 18px;
+  margin-left: auto;
+}
+
+.pr-comment-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: var(--ui-font);
+  font-size: var(--text-md);
+}
+
+.pr-comment-editor textarea,
+.pr-choose-input {
+  border-radius: var(--radius-sm);
+  user-select: text;
+}
+
+/* As tall as its text: three lines at least, 240px at most, then it scrolls, its scrollbar's room kept as the chat's input box keeps it. */
+.pr-comment-editor textarea {
+  width: 100%;
+  min-height: 64px;
+  max-height: 240px;
+  field-sizing: content;
+  scrollbar-gutter: stable;
+  padding: 8px calc(10px - var(--scrollbar-size)) 8px 10px;
+  resize: vertical;
+}
+
+.pr-comment-editor-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+/* Comments whose lines have changed since. */
+.pr-outdated {
+  padding-bottom: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.pr-outdated-label {
+  margin: 0;
+  color: var(--faint);
+  font-family: var(--ui-font);
+  font-size: var(--text-xs);
+}
+
+/* Choosing one: by number or URL, or from the project's newest, in the middle of the tab. */
+.pr-choose {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 0;
+  padding: 24px calc(16px - var(--scrollbar-size)) 24px 16px;
+  overflow: auto;
+}
+
+.pr-choose-form,
+.pr-list {
+  width: min(420px, 100%);
+}
+
+.pr-choose-form {
+  display: flex;
+  gap: 6px;
+}
+
+.pr-choose-input {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-md);
+  padding: 0 10px;
+}
+
+.pr-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pr-list-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.pr-list-number {
+  flex: none;
+  color: var(--faint);
+  font-size: var(--text-sm);
+}

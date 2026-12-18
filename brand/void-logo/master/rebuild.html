@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Void cube, rebuilt</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #ececea; }
+  body { display: grid; place-items: center; }
+  canvas { width: min(90vmin, 1024px); height: auto; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+  import { drawIcon, drawLogo, faceLuminance, faceLayers, lumToCanvas } from '../lib/void-core.js';
+  const q = new URLSearchParams(location.search);
+  const size = +(q.get('size') || 1024);
+  const mode = q.get('mode') || 'icon'; // icon | mark | dark
+  const c = document.getElementById('c');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+
+  function render(canvas, mode, size) {
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, size, size);
+    const k = size / 1024;
+    if (mode === 'icon') drawIcon(ctx, size);
+    else if (mode === 'mark') drawLogo(ctx, { cx: 512 * k, cy: 497 * k, edge: 327 * k, shadow: false });
+    else if (mode === 'mark-shadow') drawLogo(ctx, { cx: 512 * k, cy: 497 * k, edge: 327 * k });
+    else if (mode === 'dark') {
+      ctx.fillStyle = '#0c0c0d';
+      ctx.fillRect(0, 0, size, size);
+      drawLogo(ctx, { cx: 512 * k, cy: 512 * k, edge: 400 * k, shadow: false, outline: true });
+    }
+  }
+  render(c, mode, size);
+  async function toUrl(oc) {
+    const blob = await oc.convertToBlob({ type: 'image/png' });
+    return await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
+  }
+  window.__export = async () => {
+    const out = {};
+    for (const [m, s] of [['icon', 1024], ['icon', 4096], ['mark', 4096], ['mark-shadow', 2048], ['dark', 2048]]) {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = s;
+      render(cv, m, s);
+      out[`void-${m}-${s}.png`] = cv.toDataURL('image/png');
+    }
+    for (const s of [16, 32, 64, 128, 256, 512]) {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 1024;
+      render(cv, 'icon', 1024);
+      const small = document.createElement('canvas');
+      small.width = small.height = s;
+      const sc = small.getContext('2d');
+      sc.imageSmoothingQuality = 'high';
+      // step down by halves for a clean downsample
+      let src = cv;
+      while (src.width / 2 >= s * 1.01) {
+        const h = document.createElement('canvas');
+        h.width = h.height = src.width / 2;
+        const hc = h.getContext('2d');
+        hc.imageSmoothingQuality = 'high';
+        hc.drawImage(src, 0, 0, h.width, h.height);
+        src = h;
+      }
+      sc.drawImage(src, 0, 0, s, s);
+      out[`void-icon-${s}.png`] = small.toDataURL('image/png');
+    }
+    for (const f of ['top', 'left', 'right']) out[`faces/${f}-2048.png`] = await toUrl(lumToCanvas(faceLuminance(f, 2048), 2048));
+    for (const f of ['top', 'left', 'right', 'back', 'rear', 'bottom']) {
+      const N = 1024;
+      const cv = new OffscreenCanvas(N, N);
+      const ctx = cv.getContext('2d');
+      const img = new ImageData(faceLayers(f, N), N, N);
+      ctx.putImageData(img, 0, 0);
+      out[`layers/${f}-1024.png`] = await toUrl(cv);
+    }
+    return out;
+  };
+  window.__ready = true;
+</script>
+</body>
+</html>

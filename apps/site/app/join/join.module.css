@@ -1,0 +1,125 @@
+/* An invite's page (join/[token]/page.tsx): one column in the middle of what's between the site's header and footer, in
+   the site's colors, its buttons the hero's (.button). */
+.page {
+  display: grid;
+  place-items: center;
+  padding: 48px var(--inset);
+}
+
+.column,
+.confirmation {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.column {
+  width: min(100%, 360px);
+}
+
+.confirmation {
+  width: fit-content;
+}
+
+.confirmation .links {
+  justify-content: center;
+}
+
+.title {
+  overflow-wrap: anywhere;
+  margin: 0;
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.text {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.text strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.input {
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #141416;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.input:focus {
+  border-color: #6c6c75;
+}
+
+/* A button (the site's .button), as a <button> */
+.action {
+  font-family: inherit;
+}
+
+.action:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* "or", between Google and the email form, on a line */
+.or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.or::before,
+.or::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+
+.error {
+  margin: 0;
+  color: #f85149;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}

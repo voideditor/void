@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Void cube, recursion through</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0c0c0d; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// Recursion with the V inside: the cube is dark glass holding the V as a line through its middle (THROUGH), stars at
+// depth and the asteroid, found per pixel by the ray's distance to each. The faces still show the previous frame, so
+// every nested cube carries its own line. Drag to turn it; it rests in the icon's pose.
+import { TONE, HAIRLINE, faceLayers, THROUGH, interiorStars, ASTEROID3D, throughPath } from '../lib/void-core.js';
+
+const q = new URLSearchParams(location.search);
+const capture = q.has('capture');
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl2', { antialias: true, preserveDrawingBuffer: capture });
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const N = 1024; // the feedback buffer
+
+function sh(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+function prog(vs, fs) {
+  const p = gl.createProgram();
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, vs));
+  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  return p;
+}
+
+// cube: position, face uv (u right, v down from outside), face index (0 top, 1 left/+z, 2 right/+x, 3 back, 4 rear, 5 bottom)
+const F = [
+  { n: [0, 1, 0], O: [-1, 1, -1], U: [1, 0, 0], V: [0, 0, 1] },
+  { n: [0, 0, 1], O: [-1, 1, 1], U: [1, 0, 0], V: [0, -1, 0] },
+  { n: [1, 0, 0], O: [1, 1, 1], U: [0, 0, -1], V: [0, -1, 0] },
+  { n: [0, 0, -1], O: [1, 1, -1], U: [-1, 0, 0], V: [0, -1, 0] },
+  { n: [-1, 0, 0], O: [-1, 1, -1], U: [0, 0, 1], V: [0, -1, 0] },
+  { n: [0, -1, 0], O: [-1, -1, 1], U: [1, 0, 0], V: [0, 0, -1] },
+];
+const verts = [];
+F.forEach((f, i) => {
+  const P = (u, v) => [f.O[0] + 2 * (u * f.U[0] + v * f.V[0]), f.O[1] + 2 * (u * f.U[1] + v * f.V[1]), f.O[2] + 2 * (u * f.U[2] + v * f.V[2])];
+  for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) verts.push(...P(u, v), u, v, i);
+});
+const vbo = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+
+const cubeProg = prog(`#version 300 es
+in vec3 aPos; in vec2 aUV; in float aFace;
+uniform mat3 uRot; uniform float uScale; uniform float uAspect;
+out vec2 vUV; out vec3 vN; out vec3 vObj; flat out int vFace;
+const vec3 NS[6] = vec3[6](vec3(0,1,0), vec3(0,0,1), vec3(1,0,0), vec3(0,0,-1), vec3(-1,0,0), vec3(0,-1,0));
+void main() {
+  vec3 p = uRot * aPos;
+  vUV = aUV; vFace = int(aFace); vN = uRot * NS[int(aFace)]; vObj = aPos;
+  // orthographic, like the icon; y up in clip space
+  gl_Position = vec4(p.x * uScale / uAspect, p.y * uScale + 0.03, -p.z * 0.1, 1.0);
+}`, `#version 300 es
+precision highp float;
+in vec2 vUV; in vec3 vN; in vec3 vObj; flat in int vFace;
+uniform sampler2D uPrev; uniform highp sampler2DArray uLayers; uniform float uHair; uniform vec3 uTone; uniform float uTime;
+uniform vec3 uView; uniform vec3 uV[24]; uniform vec4 uStars[72]; uniform vec3 uAst;
+// closest distance between the view ray (o + t d, 0 <= t <= tmax) and segment ab; also returns t at the closest point
+vec2 raySeg(vec3 o, vec3 d, float tmax, vec3 a, vec3 b) {
+  vec3 u = b - a, w = o - a;
+  float A = dot(d, d), B = dot(d, u), C = dot(u, u), D = dot(d, w), E = dot(u, w);
+  float den = A * C - B * B;
+  float t = den > 1e-6 ? clamp((B * E - C * D) / den, 0.0, tmax) : 0.0;
+  float s = clamp((B * t + E) / C, 0.0, 1.0);
+  t = clamp((B * s - D) / A, 0.0, tmax);
+  return vec2(length(o + d * t - (a + u * s)), t);
+}
+float rayPoint(vec3 o, vec3 d, float tmax, vec3 p, out float t) {
+  t = clamp(dot(p - o, d), 0.0, tmax);
+  return length(o + d * t - p);
+}
+out vec4 o;
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+void main() {
+  // light solved so the iso pose gives the icon's tones, top 33 : right 50 : left 75 (left brightest)
+  vec3 L = vec3(-0.337, -0.458, 0.995);
+  float lit = 0.3 + 0.7 * max(dot(normalize(vN), L), 0.0);
+  float tone = uTone.x * lit; // the face's own dark: 75/255 at full light
+  // the previous frame, flipped to texture space, seen through a slight inset so each level reads as a decal
+  vec2 uv = vec2(vUV.x, 1.0 - vUV.y);
+  vec3 prev = texture(uPrev, (uv - 0.5) * 1.04 + 0.5).rgb;
+  vec3 col = vec3(tone) + prev * (0.35 + 0.4 * lit);
+  // inside: march nothing, just measure. The ray enters at this face point and leaves the cube at tmax.
+  vec3 ro = vObj, rd = normalize(uView);
+  vec3 inv = 1.0 / rd;
+  vec3 t1 = (vec3(-1.0) - ro) * inv, t2 = (vec3(1.0) - ro) * inv;
+  float tmax = min(min(max(t1.x, t2.x), max(t1.y, t2.y)), max(t1.z, t2.z));
+  float light = 0.0;
+  // the band: the shared winding curve as 23 short segments; a wide soft haze, dimmer the deeper it runs
+  float near = 1e3, nearT = 0.0;
+  for (int i = 0; i < 23; i++) {
+    vec2 r = raySeg(ro, rd, tmax, uV[i], uV[i + 1]);
+    if (r.x < near) { near = r.x; nearT = r.y; }
+  }
+  float depthK = exp(-nearT * 0.55);
+  light += (exp(-near * near / 0.022) * 0.34 + exp(-near * near / 0.005) * 0.16) * (0.45 + 0.55 * depthK);
+  for (int i = 0; i < 72; i++) {
+    float t;
+    float dd = rayPoint(ro, rd, tmax, uStars[i].xyz, t);
+    light += uStars[i].w * exp(-dd * dd / 0.00018) * exp(-t * 0.4) * 0.9;
+  }
+  { float t; float dd = rayPoint(ro, rd, tmax, uAst, t); light += exp(-dd * dd / 0.0035) * exp(-t * 0.4) * 0.35; }
+  col += vec3(light) * 0.85;
+  // grain, per pixel, like the icon: an amplitude of 13 + 0.24 x tone (in 0-255)
+  float g = hash(gl_FragCoord.xy) + hash(gl_FragCoord.yx + 17.0) - 1.0;
+  col += g * (13.0 / 255.0 + 0.24 * tone) * 1.2;
+  // hairline at the face border, anti-aliased
+  vec2 d = min(vUV, 1.0 - vUV);
+  float e = min(d.x, d.y);
+  float w = fwidth(e);
+  float h = 1.0 - smoothstep(uHair - w, uHair + w, e);
+  col = mix(col, vec3(${(HAIRLINE.lum / 255).toFixed(3)}), h * 0.9);
+  o = vec4(col, 1.0);
+}`);
+
+const blitProg = prog(`#version 300 es
+out vec2 vUV;
+void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vUV = p; gl_Position = vec4(p * 2.0 - 1.0, 0, 1); }`, `#version 300 es
+precision highp float;
+in vec2 vUV; uniform sampler2D uTex; uniform vec2 uView; out vec4 o;
+void main() {
+  // fit the square buffer, centered, in the viewport
+  vec2 a = uView / min(uView.x, uView.y);
+  vec2 uv = (vUV - 0.5) * a + 0.5;
+  vec3 bg = vec3(0.047, 0.047, 0.051);
+  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) { o = vec4(bg, 1); return; }
+  o = vec4(texture(uTex, uv).rgb, 1);
+}`);
+
+function target() {
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const ext = gl.getExtension('EXT_texture_filter_anisotropic');
+  if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+  const depth = gl.createRenderbuffer();
+  gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, N, N);
+  const fb = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+  gl.clearColor(0.047, 0.047, 0.051, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  return { t, fb };
+}
+const bufs = [target(), target()];
+// the band's curve, 24 points evenly along it
+const CURVE = (() => {
+  const p = throughPath({ outside: 0, step: 0.005 }).filter((q) => q.inside);
+  return new Float32Array(Array.from({ length: 24 }, (_, i) => p[Math.round((i * (p.length - 1)) / 23)].p).flat());
+})();
+// the brightest of the shared interior stars, packed for the shader
+const STARS = new Float32Array(
+  interiorStars(900, { seed: 11 })
+    .sort((a, b) => b.b - a.b)
+    .slice(0, 72)
+    .flatMap((s) => [...s.p, Math.min(1, s.b * 1.4)]),
+);
+
+// the six faces' layer maps in one array texture, in FACES3D order: top, left, right, back, rear, bottom
+const LN = 512;
+const layers = gl.createTexture();
+gl.activeTexture(gl.TEXTURE1);
+gl.bindTexture(gl.TEXTURE_2D_ARRAY, layers);
+gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, LN, LN, 6, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+['top', 'left', 'right', 'back', 'rear', 'bottom'].forEach((f, i) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, LN, LN, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(faceLayers(f, LN).buffer)));
+gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+gl.activeTexture(gl.TEXTURE0);
+let cur = 0;
+
+// rotation: quaternions, so we can ease into the icon's pose exactly
+const qmul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+const qaxis = (ax, ang) => { const s = Math.sin(ang / 2), l = Math.hypot(...ax); return [ax[0] / l * s, ax[1] / l * s, ax[2] / l * s, Math.cos(ang / 2)]; };
+const qnorm = (a) => { const l = Math.hypot(...a); return a.map((x) => x / l); };
+function slerp(a, b, t) {
+  let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+  if (d < 0) { b = b.map((x) => -x); d = -d; }
+  if (d > 0.9995) return qnorm(a.map((x, i) => x + (b[i] - x) * t));
+  const th = Math.acos(d), s = Math.sin(th);
+  return a.map((x, i) => (x * Math.sin((1 - t) * th) + b[i] * Math.sin(t * th)) / s);
+}
+function mat3(qq) {
+  const [x, y, z, w] = qq;
+  return [1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w), 2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w), 2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)];
+}
+// the icon's pose: turn -45° about y (so +z is left, +x right), then tip forward 35.264° about x
+const ISO = qmul(qaxis([1, 0, 0], Math.atan(1 / Math.SQRT2)), qaxis([0, 1, 0], -Math.PI / 4));
+
+const PERIOD = 8; // seconds: a tumble, then the pose, held
+function poseAt(t) {
+  const k = (t % PERIOD) / PERIOD;
+  if (k > 0.72) return ISO; // hold
+  const e = 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, k / 0.72)); // ease in and out
+  // one full turn about a tilted axis, starting and ending at the pose
+  return qmul(ISO, qaxis([0.35, 1, 0.2], e * Math.PI * 2));
+}
+
+let drag = null;
+let user = null; // a pose the user dragged to, decaying back to the motion
+let userT = 0;
+canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); user = user ?? cur3; });
+canvas.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag = { x: e.clientX, y: e.clientY };
+  user = qnorm(qmul(qaxis([dy, dx, 0], Math.hypot(dx, dy) * 0.008 + 1e-9), user));
+  userT = performance.now();
+});
+canvas.addEventListener('pointerup', () => { drag = null; });
+let cur3 = ISO;
+
+const loc = (p, n) => gl.getUniformLocation(p, n);
+function frame(t) {
+  let pose = reduce ? ISO : poseAt(t);
+  if (user) {
+    const since = (performance.now() - userT) / 1000;
+    const back = drag ? 0 : Math.min(1, Math.max(0, (since - 1.5) / 2.5));
+    pose = slerp(user, pose, back * back * (3 - 2 * back));
+    if (back >= 1) user = null;
+  }
+  cur3 = pose;
+  const next = 1 - cur;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, bufs[next].fb);
+  gl.viewport(0, 0, N, N);
+  gl.clearColor(0.047, 0.047, 0.051, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+  gl.useProgram(cubeProg);
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  const stride = 24;
+  const aPos = gl.getAttribLocation(cubeProg, 'aPos'), aUV = gl.getAttribLocation(cubeProg, 'aUV'), aFace = gl.getAttribLocation(cubeProg, 'aFace');
+  gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, stride, 0);
+  gl.enableVertexAttribArray(aUV); gl.vertexAttribPointer(aUV, 2, gl.FLOAT, false, stride, 12);
+  gl.enableVertexAttribArray(aFace); gl.vertexAttribPointer(aFace, 1, gl.FLOAT, false, stride, 20);
+  const m = mat3(pose);
+  gl.uniformMatrix3fv(loc(cubeProg, 'uRot'), false, m);
+  // the view direction (0,0,-1) taken back into the cube's own frame: R^T (0,0,-1) is minus R's third row,
+  // which in column-major storage is m[2], m[5], m[8]
+  gl.uniform3f(loc(cubeProg, 'uView'), -m[2], -m[5], -m[8]);
+  gl.uniform3fv(loc(cubeProg, 'uV[0]'), CURVE);
+  gl.uniform4fv(loc(cubeProg, 'uStars[0]'), STARS);
+  gl.uniform3fv(loc(cubeProg, 'uAst'), ASTEROID3D.p);
+  gl.uniform1f(loc(cubeProg, 'uScale'), 0.5);
+  gl.uniform1f(loc(cubeProg, 'uAspect'), 1);
+  gl.uniform1f(loc(cubeProg, 'uHair'), HAIRLINE.width * 0.6);
+  gl.uniform3f(loc(cubeProg, 'uTone'), TONE.left / 255, 0, 0);
+  gl.uniform1f(loc(cubeProg, 'uTime'), t);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, bufs[cur].t);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.uniform1i(loc(cubeProg, 'uPrev'), 0);
+  gl.uniform1i(loc(cubeProg, 'uLayers'), 1);
+  gl.drawArrays(gl.TRIANGLES, 0, 36);
+  gl.disable(gl.DEPTH_TEST);
+  // to the screen
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  const W = Math.round(canvas.clientWidth * dpr), H = Math.round(canvas.clientHeight * dpr);
+  if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, W, H);
+  gl.useProgram(blitProg);
+  gl.bindTexture(gl.TEXTURE_2D, bufs[next].t);
+  gl.uniform1i(loc(blitProg, 'uTex'), 0);
+  gl.uniform2f(loc(blitProg, 'uView'), W, H);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  cur = next;
+}
+
+if (capture) {
+  // warm the feedback up: a second of frames before t = 0 fills every visible level, so the loop is seamless
+  for (let i = 30; i > 0; i--) frame(PERIOD - i / 30);
+  window.__frame = (t) => frame(PERIOD + t);
+  window.__ready = true;
+} else {
+  const t0 = performance.now();
+  const loop = () => { frame((performance.now() - t0) / 1000); requestAnimationFrame(loop); };
+  loop();
+  window.__ready = true;
+}
+</script>
+</body>
+</html>

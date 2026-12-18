@@ -1,0 +1,43 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>App icon appearances</title>
+<style>html,body{margin:0;background:#d8d6d2}body{display:flex;gap:24px;padding:24px;flex-wrap:wrap}canvas{width:300px;height:300px}</style></head>
+<body><script type="module">
+// The app icon in macOS's appearances: default (light), dark, and a monochrome one for tinted mode.
+import { drawIcon, drawLogo, squirclePath, ICON, isoPoints, FACES2D, C30 } from '../lib/void-core.js';
+const S = 1024;
+function canvas() { const c = document.createElement('canvas'); c.width = c.height = S; document.body.append(c); return c; }
+function squircle(ctx, fill) {
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.3)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 5;
+  squirclePath(ctx, 100, 100, 824); ctx.fillStyle = fill; ctx.fill(); ctx.restore();
+}
+const light = canvas(); drawIcon(light.getContext('2d'), S);
+
+const dark = canvas();
+{
+  const ctx = dark.getContext('2d');
+  const g = ctx.createLinearGradient(0, 100, 0, 924); g.addColorStop(0, '#232325'); g.addColorStop(1, '#0d0d0e');
+  squircle(ctx, g);
+  ctx.save(); squirclePath(ctx, 100, 100, 824); ctx.clip();
+  // a faint cool glow where the icon has its shadow, so the cube floats on the dark too
+  const gl = ctx.createRadialGradient(512, 860, 0, 512, 860, 260); gl.addColorStop(0, 'rgba(255,255,255,0.07)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = gl; ctx.fillRect(100, 600, 824, 324);
+  drawLogo(ctx, { cx: ICON.cx, cy: ICON.cy, edge: ICON.edge, shadow: false, outline: true, tones: { top: 40, left: 88, right: 60 }, hairlineLum: 214 });
+  ctx.restore();
+}
+
+const tint = canvas();
+{
+  const ctx = tint.getContext('2d');
+  squircle(ctx, '#1c1c1e');
+  ctx.save(); squirclePath(ctx, 100, 100, 824); ctx.clip();
+  // grayscale only: the system tints it. Faces as three whites, the band and asteroid cut in as darker strokes.
+  drawLogo(ctx, { cx: ICON.cx, cy: ICON.cy, edge: ICON.edge, shadow: false, outline: true, tones: { top: 110, left: 235, right: 170 }, grainAmount: 0.55, hairlineColor: 'rgba(28,28,30,0.9)', hairlineWidth: 0.012 });
+  ctx.restore();
+}
+window.__export = async () => ({
+  'png/void-icon-light-1024.png': light.toDataURL('image/png'),
+  'png/void-icon-dark-1024.png': dark.toDataURL('image/png'),
+  'png/void-icon-tinted-1024.png': tint.toDataURL('image/png'),
+});
+window.__ready = true;
+</script></body></html>

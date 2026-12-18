@@ -1,0 +1,250 @@
+/*
+ * The enterprise page (enterprise/page.tsx), in the site's colors, buttons and column (globals.css): the hero over the sky's
+ * still (the home page's, without its cube), and under it, Contact sales over the contact form (contact-form.tsx).
+ */
+
+/* Contact us scrolls down to the form, rather than jumping there. */
+@media (prefers-reduced-motion: no-preference) {
+  :global(html):has(.page) {
+    scroll-behavior: smooth;
+  }
+}
+
+/* ---- The hero: centered over the sky's still, under the site's header, fading into the page at its foot */
+.hero {
+  position: relative;
+  padding: 136px 0 128px;
+  background: #0d0c0b url(/hero/sky.webp) 50% 0 / cover no-repeat;
+  text-align: center;
+}
+
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 50%, var(--bg));
+  pointer-events: none;
+}
+
+.hero > * {
+  position: relative;
+  z-index: 1;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.title {
+  max-width: 13em;
+  margin: 24px auto 0;
+  font-size: clamp(40px, 5.6vw, 76px);
+  font-weight: 340;
+  line-height: 1.04;
+  letter-spacing: -0.032em;
+  text-wrap: balance;
+}
+
+.lead {
+  max-width: 34em;
+  margin: 24px auto 0;
+  color: var(--lead);
+  font-size: clamp(17px, 1.4vw, 20px);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 40px;
+}
+
+/* The site's buttons, side by side */
+.hero .cta {
+  min-width: 168px;
+  height: 46px;
+  padding: 0 22px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+
+.trusted {
+  margin: 32px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.trusted strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* ---- Under the hero: Contact sales */
+.section {
+  padding-top: 64px;
+}
+
+.heading {
+  max-width: 18em;
+  margin: 0 auto;
+  font-size: clamp(30px, 3.4vw, 46px);
+  font-weight: 340;
+  line-height: 1.1;
+  letter-spacing: -0.028em;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* ---- Contact sales: its heading over the form, in the middle; arrived at by Contact us, clear of the header */
+.contact {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 40px;
+  scroll-margin-top: calc(var(--bar) + 48px);
+}
+
+.card {
+  width: min(100%, 560px);
+  padding: 32px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--field) 50%, var(--bg));
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.label {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.optional {
+  margin-left: 4px;
+  color: var(--faint);
+  font-weight: 400;
+}
+
+.input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.input::placeholder {
+  color: var(--faint);
+}
+
+.input:focus {
+  border-color: var(--faint);
+}
+
+textarea.input {
+  display: block;
+  height: auto;
+  min-height: 112px;
+  padding: 12px 14px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+/* The site's primary button, across the form */
+.form .submit {
+  width: 100%;
+  height: 46px;
+  margin-top: 4px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 15px;
+}
+
+.form .submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* Sent: their thanks, where the form was */
+.sent {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sent svg {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 8px;
+}
+
+.sent h3 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+.sent p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.sent strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* A phone: the hero's buttons across it, one under the other */
+@media (max-width: 600px) {
+  .hero {
+    padding: 88px 0 96px;
+  }
+
+  .actions {
+    flex-direction: column;
+  }
+
+  .card {
+    padding: 24px 20px;
+  }
+}

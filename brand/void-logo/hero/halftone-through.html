@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Void · Halftone, through</title>
+<link rel="stylesheet" href="hero.css">
+</head>
+<body>
+<script type="module">
+  // The halftone, sampling void-core's drawThrough: the V is a line through the cube's volume, the stars sit inside,
+  // and the dots carry both.
+  import { shell, params } from './shell.js';
+  import { mountHalftone } from './halftone.js';
+  const sh = shell({ theme: 'light' });
+  const dark = sh.theme === 'dark';
+  mountHalftone(sh, { dark, through: true, fade: 0.1, grain: +(params.get('grain') ?? (dark ? 1 : 0.72)) });
+  window.__ready = true;
+</script>
+</body>
+</html>

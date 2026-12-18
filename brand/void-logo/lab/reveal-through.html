@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Void cube, reveal through</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0c0c0d; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// The sting with the band as a curve through the cube: the Y draws out, the dark faces arrive, stars come up inside,
+// then the band grows along its V from where it crosses the left face, down to its low point deep inside and up to
+// the top face, all within the glass, and the name arrives. ?bg=light, ?word=void|none, ?capture=1.
+import { cubeCanvas, drawThrough, isoPoints, HAIRLINE, C30 } from '../lib/void-core.js';
+
+const q = new URLSearchParams(location.search);
+const light = q.get('bg') === 'light';
+const word = q.get('word') ?? 'void';
+const capture = q.has('capture');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const BG = light ? '#ffffff' : '#0c0c0d';
+const INK = light ? '#1b1a18' : '#efede9';
+const DUR = 7;
+const OUT = 0; // the band stays inside the cube
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, edge, cx, cy, faces, flat, rest, base;
+
+const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+const span = (t, a, b) => ease((t - a) / (b - a));
+const out = (x) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
+const off = () => Object.assign(document.createElement('canvas'), { width: W, height: H });
+
+function layout() {
+  const dpr = capture ? 1 : Math.min(2, devicePixelRatio || 1);
+  W = Math.round(innerWidth * dpr);
+  H = Math.round(innerHeight * dpr);
+  canvas.width = W;
+  canvas.height = H;
+  edge = Math.min(H * 0.26, W * 0.16);
+  cx = word !== 'none' ? W / 2 - edge * 1.35 : W / 2;
+  cy = H / 2 + edge * 0.08;
+  faces = cubeCanvas({ cx: 0, cy: 0, edge, band: 0, asteroid: 0 });
+  flat = cubeCanvas({ cx: 0, cy: 0, edge, band: 0, asteroid: 0, grainAmount: 0 });
+  // the resting mark: the line inside, no outside runs
+  rest = off();
+  const rc = rest.getContext('2d');
+  rc.fillStyle = BG;
+  rc.fillRect(0, 0, W, H);
+  drawThrough(rc, { cx, cy, edge, faces, shadow: light, outline: !light });
+}
+
+function render(t) {
+  if (reduce && !capture) t = DUR;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const P = isoPoints(cx, cy, edge);
+  const settle = span(t, 4.6, 5.6); // the outside runs fade into the resting mark
+  if (settle >= 1) {
+    ctx.drawImage(rest, 0, 0);
+  } else {
+    ctx.fillStyle = BG;
+    ctx.fillRect(0, 0, W, H);
+    // faces: flat dark first, then the grain comes up
+    const a = span(t, 0.7, 1.7);
+    const g = span(t, 1.2, 2.2);
+    if (a > 0) {
+      ctx.globalAlpha = a * (1 - g);
+      ctx.drawImage(flat.canvas, cx + flat.x, cy + flat.y);
+      ctx.globalAlpha = 1;
+    }
+    const progress = out((t - 2.5) / 2.1);
+    drawThrough(ctx, {
+      cx, cy, edge, faces,
+      facesAlpha: a * g,
+      shadow: false,
+      hairline: false,
+      outside: OUT,
+      progress: Math.max(0.0001, progress),
+      starsAlpha: span(t, 1.8, 2.8),
+      beam: progress > 0 ? 1 : 0,
+    });
+    if (settle > 0) {
+      ctx.globalAlpha = settle;
+      ctx.drawImage(rest, 0, 0);
+      ctx.globalAlpha = 1;
+    }
+    // the Y grows out of the front corner, the silhouette closes
+    const lw = Math.max(1, edge * HAIRLINE.width);
+    ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.lineWidth = lw;
+    ctx.strokeStyle = `rgba(${HAIRLINE.lum},${HAIRLINE.lum},${HAIRLINE.lum},${0.92 * (1 - settle)})`;
+    const y = out((t - 0.1) / 0.9);
+    ctx.beginPath();
+    for (const k of ['L', 'R', 'B']) {
+      ctx.moveTo(...P.C);
+      ctx.lineTo(P.C[0] + (P[k][0] - P.C[0]) * y, P.C[1] + (P[k][1] - P.C[1]) * y);
+    }
+    ctx.stroke();
+    const o = out((t - 0.5) / 1.0);
+    if (!light && o > 0) {
+      ctx.globalAlpha = 1 - settle;
+      const run = (keys, p) => {
+        const pts = keys.map((k) => P[k]);
+        const seg = pts.slice(1).map((b, i) => Math.hypot(b[0] - pts[i][0], b[1] - pts[i][1]));
+        let left = seg.reduce((x, y) => x + y, 0) * p;
+        ctx.moveTo(...pts[0]);
+        for (let i = 0; i < seg.length && left > 0; i++) {
+          const f = Math.min(1, left / seg[i]);
+          ctx.lineTo(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f);
+          left -= seg[i];
+        }
+      };
+      ctx.beginPath();
+      run(['L', 'T', 'R', 'BR', 'B'], o);
+      run(['L', 'BL', 'B'], o);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+  if (word !== 'none') {
+    const a = span(t, 5.2, 6.1);
+    if (a > 0) {
+      ctx.globalAlpha = a;
+      ctx.fillStyle = INK;
+      const size = edge * 0.52;
+      ctx.font = `600 ${size}px "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif`;
+      ctx.letterSpacing = `${-0.02 * size}px`;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(word, cx + C30 * edge + edge * 0.42 + (1 - a) * edge * 0.12, cy + edge * 0.02);
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
+layout();
+addEventListener('resize', () => { if (!capture) layout(); });
+if (capture) {
+  window.__frame = (t) => render(t);
+  render(0);
+} else {
+  const t0 = performance.now();
+  const loop = () => {
+    const t = (performance.now() - t0) / 1000;
+    render(Math.min(t, DUR));
+    if (t < DUR) requestAnimationFrame(loop);
+  };
+  loop();
+  canvas.addEventListener('click', () => location.reload());
+}
+window.__ready = true;
+</script>
+</body>
+</html>

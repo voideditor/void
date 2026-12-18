@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hypercube, through · Void</title>
+<style>
+  :root { --ground: #0c0c0d; }
+  :root[data-bg="light"] { --ground: #ffffff; }
+  html, body { margin: 0; height: 100%; background: var(--ground); overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="The Void cube, its band and stars inside it, as the inner cell of a tesseract turning inside out through the fourth dimension"></canvas>
+<script type="module">
+import { createGL, program, faceTextureArray, FACES_GLSL, SHADE_GLSL, quat, ISO, LIGHT, HAIRLINE_WIDTH, run, autosize, params, reducedMotion, clamp, ease, makeAccumulator, FACE_ORDER } from './gl.js';
+import { FACES3D } from '../lib/void-core.js';
+import { makeLights, interiorLights, towardViewer } from './through.js';
+
+const bg = params.get('bg') === 'light' ? 'light' : 'dark';
+document.documentElement.dataset.bg = bg;
+const dark = bg === 'dark';
+const canvas = document.getElementById('c');
+const gl = createGL(canvas, { antialias: true });
+const size = autosize(canvas);
+
+// ---- the tesseract ----
+const D = 4; // the 4D eye's distance: inner cell at 0.8×, outer at 1.33×
+const V4 = [];
+for (let i = 0; i < 16; i++) V4.push([i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1, i & 8 ? 1 : -1]);
+const idx = (x, y, z, w) => (x > 0 ? 1 : 0) | (y > 0 ? 2 : 0) | (z > 0 ? 4 : 0) | (w > 0 ? 8 : 0);
+const EDGES = [];
+for (let i = 0; i < 16; i++) for (let b = 0; b < 4; b++) if (!(i & (1 << b))) EDGES.push([i, i | (1 << b)]);
+// the Void cube: the cell at w = −1, its faces laid out like the icon's (FACES3D)
+const CELL = FACE_ORDER.map((f) => {
+  const { O, U, V } = FACES3D[f];
+  const c = (u, v) => idx(O[0] + 2 * (u * U[0] + v * V[0]), O[1] + 2 * (u * U[1] + v * V[1]), O[2] + 2 * (u * U[2] + v * V[2]), -1);
+  return [c(0, 0), c(1, 0), c(1, 1), c(0, 1)];
+});
+const cellEdge = new Set();
+for (const [a, b] of EDGES) if (V4[a][3] < 0 && V4[b][3] < 0) cellEdge.add(`${a}-${b}`);
+
+// ---- motion (8 s): rest as the icon in its frame · one turn through the fourth dimension, the cube sliding out,
+// becoming the outer cell, and coming back in from the other side · rest ----
+const PERIOD = 8;
+const START = 0.9;
+const END = PERIOD - 0.7;
+const VERTICAL = quat.apply(ISO, [0, 1, 0]);
+function theta(t) {
+  const s = clamp((t - START) / (END - START));
+  return 2 * Math.PI * ease.inOut(s);
+}
+function view(t) {
+  // a breath of turn about the vertical so the frame reads in depth, back to the icon's pose at rest
+  const s = clamp((t - START) / (END - START));
+  return quat.mul(quat.axisAngle(VERTICAL, -0.42 * Math.sin(Math.PI * s) ** 2), ISO);
+}
+let dragQ = null; // the visitor's turn of the 3D view, eased away after release
+function project(t) {
+  const th = theta(t);
+  const c = Math.cos(th);
+  const s = Math.sin(th);
+  const m = quat.mat3(dragQ ? quat.mul(dragQ, view(t)) : view(t));
+  return V4.map(([x, y, z, w]) => {
+    const x2 = x * c - w * s;
+    const w2 = x * s + w * c;
+    const W = D - w2;
+    const k = D / W;
+    const p = [x2 * k, y * k, z * k];
+    return { v: [m[0] * p[0] + m[3] * p[1] + m[6] * p[2], m[1] * p[0] + m[4] * p[1] + m[7] * p[2], m[2] * p[0] + m[5] * p[1] + m[8] * p[2]], iw: 1 / W, w2 };
+  });
+}
+// fit the whole turn in frame
+const REACH = (() => {
+  let r = 0;
+  for (let i = 0; i <= 200; i++) for (const p of project(START + ((END - START) * i) / 200)) r = Math.max(r, Math.abs(p.v[0]), Math.abs(p.v[1]) * 1.02);
+  return r;
+})();
+
+// ---- programs ----
+const faceVS = `#version 300 es
+in vec2 aPos; in float aZ; in vec3 aUvw; in float aFace;
+uniform vec2 uRes;
+out vec3 vUvw; flat out int vFace;
+void main() {
+  vUvw = aUvw; vFace = int(aFace + 0.5);
+  gl_Position = vec4(aPos / (uRes * 0.5) - 1.0, -aZ * 0.1, 1.0);
+}`;
+const faceFS = `#version 300 es
+precision highp float;
+precision highp sampler2DArray;
+uniform sampler2DArray uTex;
+uniform vec3 uN[6]; uniform vec3 uL; uniform float uA; uniform float uAlpha; uniform float uGrain;
+in vec3 vUvw; flat in int vFace;
+out vec4 o;
+${SHADE_GLSL}
+void main() {
+  vec2 uv = vUvw.xy / vUvw.z; // projective: the fourth dimension's perspective makes each face a trapezoid
+  float tone = uA + dot(uL, uN[vFace]);
+  vec4 Lt = texture(uTex, vec3(uv, float(vFace)));
+  Lt.g = 0.0; Lt.b = 0.0; // nothing painted on: the V and the rock are inside
+  float lum = voidLum(Lt, tone, uGrain * 0.7);
+  o = vec4(vec3(lum) * uAlpha, uAlpha);
+}`;
+const lineVS = `#version 300 es
+in vec2 aPos; in float aZ; in float aAcross; in float aBright;
+uniform vec2 uRes;
+out float vAcross; out float vBright;
+void main() {
+  vAcross = aAcross; vBright = aBright;
+  gl_Position = vec4(aPos / (uRes * 0.5) - 1.0, -aZ * 0.1 - 0.002, 1.0);
+}`;
+const lineFS = `#version 300 es
+precision highp float;
+uniform float uHalf; uniform vec3 uColor;
+in float vAcross; in float vBright;
+out vec4 o;
+void main() {
+  float cov = clamp(uHalf - abs(vAcross) + 0.5, 0.0, 1.0) * vBright;
+  o = vec4(uColor * cov, cov);
+}`;
+const face = program(gl, faceVS, faceFS);
+const line = program(gl, lineVS, lineFS);
+const tex = faceTextureArray(gl, 1024);
+const accumulate = makeAccumulator(gl);
+const lights = makeLights(gl);
+
+function buffer(prog, layout) {
+  const vao = gl.createVertexArray();
+  const buf = gl.createBuffer();
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  const stride = layout.reduce((a, [, n]) => a + n, 0) * 4;
+  let off = 0;
+  for (const [name, n] of layout) {
+    const loc = gl.getAttribLocation(prog.p, name);
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, n, gl.FLOAT, false, stride, off);
+    off += n * 4;
+  }
+  gl.bindVertexArray(null);
+  return { vao, buf, floats: stride / 4 };
+}
+const faceBuf = buffer(face, [['aPos', 2], ['aZ', 1], ['aUvw', 3], ['aFace', 1]]);
+const lineBuf = buffer(line, [['aPos', 2], ['aZ', 1], ['aAcross', 1], ['aBright', 1]]);
+
+function draw(t, W, H, jitter = [0, 0], grain = 1.1) {
+  const P = project(t);
+  const s = Math.min(W, H);
+  const k = (0.455 * s) / REACH;
+  const cx = W / 2 + jitter[0];
+  const cy = H / 2 + jitter[1];
+  const scr = P.map((p) => [cx + p.v[0] * k, cy + p.v[1] * k]);
+  const th = theta(t);
+  // the cube is solid in the icon's pose, glass while it is out turning
+  const away = Math.min(1, Math.abs(Math.sin(th / 2)) * 2.2);
+  const alpha = 1 - 0.5 * ease.smooth(away);
+
+  // faces of the Void cell: front-facing only, with their projected normals for the light
+  const fv = [];
+  const normals = new Float32Array(18);
+  const facing = [];
+  const center = [0, 0, 0];
+  for (const i of new Set(CELL.flat())) for (let c = 0; c < 3; c++) center[c] += P[i].v[c] / 8;
+  CELL.forEach((q, fi) => {
+    const [a, b, , d] = q.map((i) => P[i].v);
+    const eu = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const ev = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+    let n = [eu[1] * ev[2] - eu[2] * ev[1], eu[2] * ev[0] - eu[0] * ev[2], eu[0] * ev[1] - eu[1] * ev[0]].map((x) => -x);
+    const l = Math.hypot(...n) || 1;
+    n = n.map((x) => x / l);
+    normals.set(n, fi * 3);
+    facing[fi] = n[2] > 0;
+    if (!facing[fi]) return;
+    const uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    for (const j of [0, 1, 2, 0, 2, 3]) {
+      const p = P[q[j]];
+      fv.push(scr[q[j]][0], scr[q[j]][1], p.v[2], uv[j][0] * p.iw, uv[j][1] * p.iw, p.iw, fi);
+    }
+  });
+  // edges: behind the cube first, then the cube, then the rest; brighter nearer the 4D eye
+  const hw = Math.max(1, HAIRLINE_WIDTH * (327 / 1024) * s) * 0.6;
+  const behind = [];
+  const front = [];
+  const cellFaceOf = (a, b) => CELL.map((q, fi) => (q.includes(a) && q.includes(b) ? fi : -1)).filter((x) => x >= 0);
+  for (const [a, b] of EDGES) {
+    const A = scr[a];
+    const B = scr[b];
+    const dx = B[0] - A[0];
+    const dy = B[1] - A[1];
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len;
+    const uy = dy / len;
+    const nx = -uy * (hw + 1.5);
+    const ny = ux * (hw + 1.5);
+    const ex = ux * 1.0;
+    const ey = uy * 1.0;
+    const bright = clamp(0.35 + 0.75 * ((P[a].iw + P[b].iw) / 2 - 1 / (D + 1.414)) / (1 / (D - 1.414) - 1 / (D + 1.414)), 0.25, 1);
+    let into = front;
+    if (cellEdge.has(`${a}-${b}`)) {
+      // the cube's own edges: in front unless both its faces turn away
+      const fs = cellFaceOf(a, b);
+      if (fs.every((fi) => !facing[fi])) into = behind;
+    } else if ((P[a].v[2] + P[b].v[2]) / 2 < center[2]) into = behind;
+    const za = P[a].v[2];
+    const zb = P[b].v[2];
+    const quad = [
+      [A[0] - ex + nx, A[1] - ey + ny, za, hw + 1.5], [A[0] - ex - nx, A[1] - ey - ny, za, -(hw + 1.5)],
+      [B[0] + ex + nx, B[1] + ey + ny, zb, hw + 1.5], [B[0] + ex - nx, B[1] + ey - ny, zb, -(hw + 1.5)],
+    ];
+    for (const j of [0, 1, 2, 1, 3, 2]) into.push(...quad[j], bright);
+  }
+
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  const lineColor = dark ? [0.77, 0.77, 0.77] : [0.16, 0.16, 0.16];
+  const drawLines = (arr) => {
+    if (!arr.length) return;
+    gl.useProgram(line.p);
+    gl.uniform2f(line.u.uRes, W, H);
+    gl.uniform1f(line.u.uHalf, hw);
+    gl.uniform3f(line.u.uColor, ...lineColor);
+    gl.bindVertexArray(lineBuf.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf.buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.DYNAMIC_DRAW);
+    gl.drawArrays(gl.TRIANGLES, 0, arr.length / lineBuf.floats);
+  };
+  drawLines(behind);
+  if (fv.length) {
+    gl.useProgram(face.p);
+    gl.uniform2f(face.u.uRes, W, H);
+    gl.uniform3fv(face.u.uN, normals);
+    gl.uniform3f(face.u.uL, ...LIGHT.L);
+    gl.uniform1f(face.u.uA, LIGHT.A);
+    gl.uniform1f(face.u.uAlpha, alpha);
+    gl.uniform1f(face.u.uGrain, grain);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
+    gl.uniform1i(face.u.uTex, 0);
+    gl.bindVertexArray(faceBuf.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, faceBuf.buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(fv), gl.DYNAMIC_DRAW);
+    gl.drawArrays(gl.TRIANGLES, 0, fv.length / faceBuf.floats);
+  }
+  // inside the Void cell: the same 4D turn and perspective carry the V, the stars and the rock
+  {
+    const th2 = theta(t);
+    const c2 = Math.cos(th2);
+    const s2 = Math.sin(th2);
+    const mv = quat.mat3(dragQ ? quat.mul(dragQ, view(t)) : view(t));
+    const project4 = ([x, y, z]) => {
+      const x2 = x * c2 - -1 * s2;
+      const w2 = x * s2 + -1 * c2;
+      const kk = D / (D - w2);
+      const p = [x2 * kk, y * kk, z * kk];
+      const v = [mv[0] * p[0] + mv[3] * p[1] + mv[6] * p[2], mv[1] * p[0] + mv[4] * p[1] + mv[7] * p[2]];
+      return [cx + v[0] * k, cy + v[1] * k];
+    };
+    const solid = alpha; // 1 at rest, glass while it is out turning
+    const { sprites, strips } = interiorLights({
+      project: project4,
+      dLocal: towardViewer(mv),
+      sigma: 0.6 * (2 * solid - 1),
+      deepScale: 2 * solid - 1,
+      k: k * (D / (D + 1)),
+      stars: 900,
+      time: t,
+      spin: (2 * Math.PI * 2 * t) / PERIOD,
+    });
+    lights(W, H, sprites, strips);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  }
+  drawLines(front);
+  gl.bindVertexArray(null);
+  gl.disable(gl.BLEND);
+}
+
+function render(t) {
+  const { W, H } = size();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, W, H);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  draw(t, W, H);
+}
+const fps = +(params.get('fps') || 30);
+const subframes = +(params.get('mb') || 12);
+function renderCapture(t) {
+  const { W, H } = size();
+  const shutter = 0.35 / fps;
+  accumulate(W, H, subframes, (j, i) => draw((((t + ((i + 0.5) / subframes - 0.5) * shutter) % PERIOD) + PERIOD) % PERIOD, W, H, j, 1.21));
+}
+const still = params.has('t') ? +params.get('t') : null;
+let clock = 0;
+let dragFrom = null;
+let release = 0;
+canvas.style.cursor = 'grab';
+canvas.style.touchAction = 'none';
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  dragFrom = [e.clientX, e.clientY];
+  dragQ = dragQ ?? quat.id();
+  canvas.style.cursor = 'grabbing';
+});
+window.addEventListener('pointermove', (e) => {
+  if (!dragFrom) return;
+  const dx = (e.clientX - dragFrom[0]) * 0.0085;
+  const dy = (e.clientY - dragFrom[1]) * 0.0085;
+  dragFrom = [e.clientX, e.clientY];
+  dragQ = quat.norm(quat.mul(quat.mul(quat.axisAngle([0, 1, 0], dx), quat.axisAngle([1, 0, 0], dy)), dragQ));
+});
+window.addEventListener('pointerup', () => {
+  if (!dragFrom) return;
+  dragFrom = null;
+  release = performance.now() / 1000;
+  canvas.style.cursor = 'grab';
+});
+run(
+  (now, dt) => {
+    clock += reducedMotion ? 0 : dt;
+    if (dragQ && !dragFrom) {
+      const k = clamp((now - release - 1.0) / 1.2);
+      if (k > 0) dragQ = quat.slerp(dragQ, quat.id(), ease.smooth(k) * 0.12);
+      if (quat.angle(dragQ, quat.id()) < 0.002) dragQ = null;
+    }
+    render(still ?? clock % PERIOD);
+  },
+  { frame: (t) => renderCapture(still ?? t) },
+);
+</script>
+</body>
+</html>

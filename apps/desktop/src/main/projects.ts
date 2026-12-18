@@ -1,0 +1,394 @@
+import { dialog } from "electron";
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { stat } from "node:fs/promises";
+import path from "node:path";
+import { NO_PROJECT, type AppState, type FolderSetting, type Thread, type Worktree } from "../shared/types";
+import { track } from "./analytics";
+import { findAgentThreads, readAgentThread } from "./chats";
+import { ciConfigs } from "./ci";
+import { cloudSession, cloudState, projectsChanged } from "./cloud";
+import { projectRepo, repoOf } from "./cloudSync";
+import { store } from "./data";
+import { fileContents, findFiles, listFiles, saveFile } from "./files";
+import { archivedFrom, archiveFolder, deleteWorktree, listWorktrees, moveWorktree, projectRoot, worktreesOf } from "./git";
+import { createProjectRepo, pullRequest, repoName, repoPullRequests } from "./github";
+import { gitChange } from "./gitPermissions";
+import { saveTeamGit } from "./gitSettings";
+import { appWindow, type Handlers } from "./ipc";
+import { inPlaces, serialized } from "./layout";
+import { forgetTask } from "./prReviews";
+import { stopRepeating } from "./recurring";
+import { editLayout, loadState, oneLine, ownWorktrees, projectOf, shownWorktrees, stated, stopChat } from "./state";
+import { branchCommits, defaultBranchOf, intoBranches, isCommit, projectStatus, reviewDiff } from "./status";
+import type { Layout, StoredProject } from "./store";
+import { suggestProjects } from "./suggestions";
+import { attachFolder, joinTeam, leaveTeam, listedIn, renameInTeam, setUpHere } from "./teamProjects";
+import { closeTerminal } from "./terminal";
+
+/** `dir`, or a folder the user picks; null if they cancel. */
+async function folderFor(dir?: string): Promise<string | null> {
+  if (dir) return dir;
+  const win = appWindow();
+  const options = { properties: ["openDirectory" as const] };
+  const choice = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+  return choice.canceled ? null : (choice.filePaths[0] ?? null);
+}
+
+/** A dropped path, unlike a native folder pick, can point to a file or a folder that no longer exists. */
+async function projectFolder(dir?: string): Promise<string | null> {
+  if (!dir) return folderFor();
+  const directory = path.isAbsolute(dir) && await stat(dir).then((info) => info.isDirectory(), () => false);
+  if (!directory) throw new Error("Choose an existing folder.");
+  return dir;
+}
+
+/** Where new worktrees or projects go: a folder the user picks, or (null) the default one again. */
+async function chooseFolder(dir: string | null | undefined, current: () => Promise<FolderSetting>, save: (folder: string | null) => Promise<FolderSetting>): Promise<FolderSetting> {
+  if (dir === null) return save(null);
+  const folder = await projectFolder(dir);
+  return folder ? save(folder) : current();
+}
+
+
+const changeProject = (id: string, change: (project: StoredProject) => void | Promise<void>, removed = false): Promise<AppState> =>
+  stated(
+    serialized(async () => {
+      const projects = await store.projects();
+      const project = projects.find((p) => p.id === id && (removed || !p.removedAt));
+      if (!project) throw new Error("Project not found.");
+      await change(project);
+      await store.saveProjects(projects);
+    }),
+  );
+
+/** A worktree that can be deleted (not the main one), with its chats; an archived one as git lists it, in .archived. */
+async function deletable(projectId: string, worktreePath: string) {
+  const project = (await store.projects()).find((p) => p.id === projectId);
+  if (!project) throw new Error("Project not found.");
+  const listed = project.path ? (await worktreesOf(project.path)).worktrees : [];
+  const worktree = listed.find((w) => w.path === worktreePath) ?? listed.find((w) => w.path === archiveFolder(worktreePath));
+  if (worktree?.isMain) throw new Error("The main worktree can't be deleted.");
+  const chats = (await store.threads()).filter((t) => t.projectId === project.id && t.worktreePath === worktreePath);
+  const label = worktree?.label ?? chats[0]?.worktreeLabel;
+  if (label === undefined) throw new Error(NOT_FOUND);
+  return { project, worktree, chats, label };
+}
+
+const NOT_FOUND = "Worktree not found.";
+
+/** A task's branches (its agents' worktrees: `layout.branches`). */
+const branchesOf = async (task: string) => Object.entries((await store.layout()).branches).flatMap(([branch, of]) => (of === task ? [branch] : []));
+
+/** Deletes the worktree, its chats going with its folder; a task's, its branches first (its agents', one gone already skipped). */
+export async function deleteTask(projectId: string, where: string): Promise<boolean> {
+  for (const branch of await branchesOf(where)) {
+    await deleteOne(projectId, branch).catch((err: unknown) => {
+      if (!(err instanceof Error && err.message === NOT_FOUND)) throw err;
+    });
+  }
+  return deleteOne(projectId, where);
+}
+
+/** Deletes one worktree; its chats go with the folder. */
+async function deleteOne(projectId: string, where: string): Promise<boolean> {
+  const { project, worktree, chats } = await deletable(projectId, where);
+  closeTerminal(where);
+  const failure = worktree && project.path ? await deleteWorktree(project.path, worktree).then(() => null, (err: unknown) => (err instanceof Error ? err : new Error("Couldn’t delete the worktree."))) : null;
+  const remaining = project.path ? await listWorktrees(project.path).catch(() => null) : [];
+  const deleted = remaining !== null && !remaining.some((w) => w.path === (worktree?.path ?? where));
+  if (deleted) await forget(where, worktree, chats);
+  // Thrown once the chats are settled, for the app to show.
+  if (failure) throw failure;
+  return deleted;
+}
+
+/** A deleted worktree's chats gone with it (its PR reviews too), and its marks in the layout (a branch of its left, deleteTask's deleted first, a task of its own). */
+async function forget(where: string, worktree: Worktree | undefined, chats: Thread[]): Promise<void> {
+  for (const t of chats) stopChat(t.id);
+  await Promise.all(chats.map((t) => store.deleteThread(t.id)));
+  await stopRepeating(chats);
+  await forgetTask(where);
+  await editLayout((layout) => {
+    // One whose folder was in .archived was marked archived at the path it went back to.
+    const home = worktree ? archivedFrom(worktree.path) : null;
+    const archived = !!home || layout.archivedWorktrees.includes(where);
+    for (const [branch, task] of Object.entries(layout.branches)) {
+      if (task === where && archived && !layout.archivedWorktrees.includes(branch)) layout.archivedWorktrees.push(branch);
+      if (branch === where || task === where) delete layout.branches[branch];
+    }
+    layout.archivedWorktrees = layout.archivedWorktrees.filter((p) => p !== where && p !== home);
+  });
+}
+
+/** What's moved, archiving or bringing back `asked`: it and its task's branches; back, a branch whose task's archived brings its task (it shows under it). */
+function moving(layout: Layout, asked: string, archived: boolean, folderOf: (w: string) => string | undefined): string[] {
+  const task = layout.branches[asked];
+  const first = !archived && task && (layout.archivedWorktrees.includes(task) || archivedFrom(folderOf(task) ?? "")) ? task : asked;
+  return [first, ...Object.keys(layout.branches).filter((branch) => layout.branches[branch] === first)];
+}
+
+/** Moves each worktree (where git has it, or in .archived beside it) to where `to` says: the first must move, or nothing's archived; the others as best they can. */
+async function moveAll(repo: string, folderOf: (w: string) => string | undefined, worktrees: string[], to: (folder: string) => string | null): Promise<void> {
+  for (const w of worktrees) {
+    const folder = folderOf(w);
+    const dest = folder && to(folder);
+    if (!folder || !dest) continue;
+    try {
+      await moveWorktree(repo, folder, dest);
+    } catch (err) {
+      if (w === worktrees[0]) throw err;
+    }
+  }
+}
+
+/** Moves the worktree (and a task's branches) into .archived beside it, or back, as one change to the layout. */
+async function archive(projectId: string, worktreePath: string, archived: boolean): Promise<void> {
+  const project = (await store.projects()).find((p) => p.id === projectId);
+  if (!project) throw new Error("No such worktree.");
+  const repo = project.path;
+  // The main worktree is the repository itself; another app's worktree is that app's to put away.
+  if (repo && path.resolve(worktreePath) === path.resolve(repo)) throw new Error("The default working tree stays.");
+  if (archived && !(await ownWorktrees())(worktreePath)) throw new Error("Only worktrees Void made can be archived.");
+  const layout = await store.layout();
+  const folders = repo ? (await worktreesOf(repo)).worktrees.map((w) => w.path) : [];
+  const folderOf = (w: string) => [w, archiveFolder(w)].find((folder) => folders.includes(folder));
+  const moved = moving(layout, worktreePath, archived, folderOf);
+  if (archived) {
+    for (const t of await store.threads()) if (t.projectId === project.id && moved.includes(t.worktreePath ?? "")) stopChat(t.id);
+    moved.forEach(closeTerminal);
+  }
+  if (repo) await moveAll(repo, folderOf, moved, archived ? (folder) => (archivedFrom(folder) ? null : archiveFolder(folder)) : archivedFrom);
+  const others = layout.archivedWorktrees.filter((p) => !moved.includes(p));
+  layout.archivedWorktrees = archived ? [...others, worktreePath] : others;
+  await store.saveLayout(layout);
+}
+
+/** The branch a worktree's work started from: its task's, for a task's branch; else its repository's default one. */
+async function baseBranchOf(worktreePath: string): Promise<string | null> {
+  for (const project of await store.projects()) {
+    if (!project.path || project.removedAt) continue;
+    const worktrees = await shownWorktrees(project);
+    const worktree = worktrees.find((w) => w.path === worktreePath);
+    if (!worktree) continue;
+    const task = worktrees.find((w) => w.path === worktree.task);
+    return task ? task.branch : defaultBranchOf(project.path);
+  }
+  return null;
+}
+
+/**
+ * No project: a project as any other, its own local repository in the app's folder (its tasks' worktrees, agents, files and
+ * terminal as any project's, and any PR reviewers made for it), made the first time the app runs without it on file; chats
+ * saved in none are its (store.ts).
+ */
+export async function ensureNoProject(): Promise<void> {
+  if ((await store.projects()).some((p) => p.id === NO_PROJECT)) return;
+  const folder = path.join(store.dir, "no-project");
+  // Its repository, made where it can be; else a project with no folder, its chats still its.
+  const made =
+    existsSync(folder) ||
+    (await createProjectRepo("No project", folder, false).then(
+      () => true,
+      (err: unknown) => {
+        console.error("couldn't make No project's folder:", err);
+        return false;
+      },
+    ));
+  await serialized(async () => store.saveProjects([...(await store.projects()), { id: NO_PROJECT, name: "No project", ...(made && { path: folder }) }]));
+}
+
+/** Where a task sent with no project picked goes: No project, made if it isn't on file, back if it was removed (as any project added again). */
+export async function noProject(): Promise<string> {
+  await ensureNoProject();
+  await serialized(async () => {
+    const projects = await store.projects();
+    const project = projects.find((p) => p.id === NO_PROJECT);
+    if (!project?.removedAt) return;
+    delete project.removedAt;
+    await store.saveProjects(projects);
+  });
+  return NO_PROJECT;
+}
+
+/** Git's state of each of a project's worktrees, by path. */
+export async function projectWorktreeStatus(projectId: string) {
+  const project = await projectOf(projectId);
+  return project?.path ? projectStatus(project.path, await shownWorktrees(project)) : {};
+}
+
+const projectPath = async (projectId: string | null) => (await projectOf(projectId))?.path;
+const shownTeam = () => cloudState().currentTeam;
+
+/** Put in the team shown (added, made or set up while it shows), its list in the cloud too: not reached, it's put on it later. */
+async function joinShown(projectId: string): Promise<void> {
+  await joinTeam(cloudSession(), shownTeam(), projectId).catch((err: unknown) => console.error("couldn't put a project on its team's list:", err));
+  await projectsChanged();
+}
+
+/** Folders of projects shown (the team shown's; signed out, all): another team's is suggested, to add to this one too. */
+async function shownFolders(): Promise<string[]> {
+  const stored = (await store.projects()).filter((p) => !p.removedAt);
+  const team = shownTeam();
+  const shown = team ? (await listedIn(team, stored)).map((l) => l.project) : stored;
+  return shown.flatMap((p) => (p.path ? [p.path] : []));
+}
+
+export const projectHandlers = {
+  getState: loadState,
+  suggestProjects: async () => suggestProjects(await shownFolders()),
+  pickFolder: () => folderFor(),
+  addProject: async (dir) => {
+    const folder = await folderFor(dir);
+    if (!folder) return { state: await loadState(), projectId: null };
+    const root = await projectRoot(folder);
+    const projects = await store.projects();
+    const repo = await repoOf(root, true);
+    let project = projects.find((p) => p.path === root) ?? projects.find((p) => p.detachedRepo === repo);
+    if (!project?.path || project.removedAt) {
+      // Reopening a disconnected repository through Add project also keeps its settings and chats.
+      if (project) {
+        delete project.removedAt;
+        attachFolder(project, root);
+      } else projects.push((project = { id: randomUUID(), name: path.basename(root), path: root }));
+      await store.saveProjects(projects);
+      track("project_added", { how: "existing_folder" });
+    }
+    await joinShown(project.id);
+    return { state: await loadState(), projectId: project.id };
+  },
+  // A folder of its name where new projects go, with a first commit; unless it's local, a private repository on GitHub.
+  createProject: async (value, how) => {
+    const name = oneLine(value);
+    const folder = path.join((await store.projectsFolder()).path, repoName(name));
+    const { pushError } = await createProjectRepo(name, folder, how !== "local");
+    const project: StoredProject = { id: randomUUID(), name, path: folder };
+    await serialized(async () => store.saveProjects([...(await store.projects()), project]));
+    await joinShown(project.id);
+    track("project_added", { how: "new_project" });
+    const error = pushError === null ? {} : { error: `It’s made, and on GitHub, but pushing its first commit there didn’t work: ${pushError}` };
+    return { state: await loadState(), projectId: project.id, ...error };
+  },
+  // On the team's list, renamed there, for everyone in it; and here (signed out, its name), unless it isn't on this computer.
+  renameProject: async (projectId, value) => {
+    const name = oneLine(value);
+    const team = shownTeam();
+    const listed = team !== null && (await renameInTeam(cloudSession(), team, projectId, name));
+    if (listed && !(await projectOf(projectId))) return loadState();
+    return changeProject(projectId, (project) => void (project.name = name));
+  },
+  intoBranches: async (projectId) => {
+    const repo = await projectPath(projectId);
+    return repo ? intoBranches(repo) : { branches: [], repoDefault: null };
+  },
+  setMergeInto: (projectId, branch) =>
+    changeProject(projectId, (project) => {
+      if (branch) project.mergeInto = oneLine(branch);
+      else delete project.mergeInto;
+    }),
+  setGitPermissions: (projectId, change, scope) => {
+    const kept = gitChange(change);
+    if (scope) return saveTeamGit(projectId, scope, kept);
+    return changeProject(projectId, (project) => void (project.gitPermissions = { ...project.gitPermissions, ...kept }));
+  },
+  setUpProject: async (projectId, how, dir) => {
+    const team = shownTeam();
+    if (!team) throw new Error("Project not found.");
+    const folder = how === "folder" ? await projectFolder(dir) : null;
+    if (how === "folder" && !folder) return { state: await loadState(), projectId: null };
+    const done = await setUpHere(cloudSession(), team, projectId, folder);
+    if ("error" in done) return { state: await loadState(), projectId: null, error: done.error };
+    track("project_added", { how: "team_set_up" });
+    await projectsChanged();
+    return { state: await loadState(), projectId: done.projectId };
+  },
+  setProjectFolder: async (projectId, dir) => {
+    if (dir === null) {
+      const state = await changeProject(projectId, async (project) => {
+        const repo = await projectRepo(project);
+        if (repo) project.detachedRepo = repo;
+        delete project.path;
+      });
+      return { state };
+    }
+    const folder = await projectFolder(dir);
+    if (!folder) return { state: await loadState() };
+    const root = await projectRoot(folder);
+    const other = (await store.projects()).find((p) => p.path === root && p.id !== projectId && !p.removedAt);
+    if (other) return { state: await loadState(), error: `That folder is already ${other.name}’s.` };
+    await repoOf(root, true);
+    const state = await changeProject(projectId, (project) => attachFolder(project, root));
+    await projectsChanged();
+    return { state };
+  },
+  // Any project but No project while it has tasks (its sidebar menu's Remove… is off then too). While a team shows, out of
+  // that team (off its list, for everyone in it), No project from every team.
+  removeProject: async (projectId) => {
+    if (projectId === NO_PROJECT && (await store.threads()).some((t) => t.projectId === NO_PROJECT && !t.archivedAt)) throw new Error("No project has sessions in it: delete them first.");
+    const team = shownTeam();
+    if (!team || projectId === NO_PROJECT) return changeProject(projectId, (project) => void (project.removedAt = Date.now()), true);
+    await leaveTeam(cloudSession(), team, projectId);
+    await projectsChanged();
+    return loadState();
+  },
+  getProjectsFolder: () => store.projectsFolder(),
+  setProjectsFolder: (dir) => chooseFolder(dir, store.projectsFolder, store.saveProjectsFolder),
+  getWorktreesFolder: () => store.worktreesFolder(),
+  setWorktreesFolder: (dir) => chooseFolder(dir, store.worktreesFolder, store.saveWorktreesFolder),
+  getWorktreeMode: () => store.worktreeMode(),
+  setWorktreeMode: (mode) => store.saveWorktreeMode(mode),
+
+  worktreeDeletion: async (projectId, worktreePath) => {
+    const { worktree, chats, label } = await deletable(projectId, worktreePath);
+    const agents = (await branchesOf(worktreePath)).length;
+    // What goes with it, its branch by name: "Deletes branch fix-totals, its 2 chats and its agent’s branch. Can’t be undone."
+    const some = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
+    const has = [
+      ...(worktree?.branch ? [`branch ${worktree.branch}`] : []),
+      ...(chats.length ? [`its ${some(chats.length, "chat", "chats")}`] : []),
+      ...(agents ? [`its ${some(agents, "agent’s branch", "agents’ branches")}`] : []),
+    ];
+    const listed = has.length > 1 ? `${has.slice(0, -1).join(", ")} and ${has.at(-1)}` : (has[0] ?? "its folder");
+    return { label, detail: `Deletes ${listed}. Can’t be undone.` };
+  },
+  deleteWorktree: async (projectId, where) => {
+    const deleted = await deleteTask(projectId, where);
+    return { state: await loadState(), deleted };
+  },
+  archiveWorktree: (projectId, worktreePath, archived) => stated(serialized(() => archive(projectId, worktreePath, archived))),
+  reorder: (kind, parent, ids) =>
+    stated(
+      editLayout((layout) => {
+        // The team shown's, in their places: other teams' keep theirs.
+        if (kind === "project") layout.projects = inPlaces(layout.projects, ids);
+        else if (parent) layout.worktrees[parent] = ids;
+        else throw new Error("Invalid list.");
+      }),
+    ),
+  setAgentTab: (agent, id, open) => {
+    if (!/^[\w.:-]+$/.test(id)) throw new Error("No such chat.");
+    return stated(editLayout((layout) => void (layout.agentTabs[`${agent}:${id}`] = open)));
+  },
+
+  getStatus: projectWorktreeStatus,
+  getAgentThreads: async (projectId) => {
+    const project = await projectOf(projectId);
+    return project?.path ? findAgentThreads((await shownWorktrees(project)).map((w) => w.path)) : [];
+  },
+  readAgentThread,
+  getDiff: async (worktreePath, scope = "uncommitted") => {
+    if (!(scope === "all" || scope === "uncommitted" || isCommit(scope))) throw new Error("No such changes.");
+    return reviewDiff(worktreePath, scope, scope === "all" ? await baseBranchOf(worktreePath) : null);
+  },
+  branchCommits: async (worktreePath) => branchCommits(worktreePath, await baseBranchOf(worktreePath)),
+  ciConfigs,
+  findFiles: (worktreePath, paths) => findFiles(worktreePath, paths.filter((p) => p.length > 0 && p.length < 1024)),
+  fileContents,
+  listFiles,
+  saveFile,
+  listPullRequests: async (projectId) => {
+    const folder = await projectPath(projectId);
+    return folder ? (await repoPullRequests(folder)).slice(0, 30) : [];
+  },
+  getPullRequest: async (ref, projectId) => pullRequest(ref, (await projectPath(projectId)) ?? null),
+} satisfies Partial<Handlers>;

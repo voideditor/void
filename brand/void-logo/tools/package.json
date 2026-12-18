@@ -1,0 +1,9 @@
+{
+  "name": "void-logo-tools",
+  "private": true,
+  "type": "module",
+  "description": "Drives the installed Google Chrome to re-render brand/void-logo's stills, loops and file exports (export.sh).",
+  "dependencies": {
+    "playwright-core": "^1.65.2"
+  }
+}

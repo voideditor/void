@@ -1,0 +1,455 @@
+/* Organized swarms shows the Swarm Manager’s chat with a live browser beside it. */
+.aw.pv {
+  --pv-side: 380px;
+  grid-template-columns: 220px minmax(0, 1fr) 0px;
+}
+
+.aw.pv.open {
+  grid-template-columns: 220px minmax(0, 1fr) var(--pv-side);
+}
+
+/* Keep the task tabs in the chat column while the preview opens. */
+.aw.pv .aw-main > .aw-tabs {
+  overflow: hidden;
+}
+
+/* Match the app's Chat view. The conversation and composer share a column. */
+.aw.pv .aw-main {
+  container-type: inline-size;
+}
+
+.pv-chat,
+.aw.pv .aw-composer {
+  width: min(720px, calc(100% - clamp(24px, 12cqw, 64px)));
+  margin: 0 auto;
+  font-size: 14px;
+}
+
+.pv-chat {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 8px 0 24px;
+  line-height: 22px;
+}
+
+.pv-outgoing {
+  width: fit-content;
+  max-width: 85%;
+  margin: 0 0 12px auto;
+}
+
+.pv-message {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--a-bubble);
+  line-height: 21px;
+}
+
+.pv-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+  margin-top: 4px;
+  padding: 6px;
+  color: var(--a-muted);
+  opacity: 0;
+}
+
+.pv-outgoing:hover .pv-actions {
+  opacity: 1;
+}
+
+.aw .pv-actions svg {
+  width: 12px;
+  height: 12px;
+}
+
+.pv-reply {
+  display: grid;
+  gap: 8px;
+}
+
+.aw.live .pv-reply,
+.aw.live .pv-note {
+  animation: aw-rise 320ms ease-out both;
+}
+
+.pv-tools {
+  color: var(--a-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.pv-tools summary,
+.pv-tools > div > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-block: 1px;
+}
+
+.pv-tools summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.pv-tools summary::-webkit-details-marker {
+  display: none;
+}
+
+.pv-tools summary:hover {
+  color: var(--a-text);
+}
+
+.pv-tools[open] summary svg:last-child {
+  transform: rotate(90deg);
+}
+
+.pv-tools > div {
+  margin: 6px 0 2px 6px;
+  padding-left: 13px;
+  border-left: 1px solid var(--a-border);
+}
+
+.pv-chat:has(details[open]) {
+  overflow-y: auto;
+}
+
+.aw.pv .aw-pills {
+  gap: 10px;
+  color: var(--a-text);
+  font-size: 13px;
+}
+
+.aw.pv .aw-pills > span:nth-last-child(2) {
+  min-width: 0;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aw.pv .pv-stop {
+  width: 12px;
+  height: 12px;
+  margin-inline: 6px;
+}
+
+/* Its line at its left only while it's open. */
+.aw.pv .aw-side {
+  overflow: hidden;
+  border-left: 0;
+  box-shadow: inset 1px 0 var(--a-border);
+}
+
+.pv-panel {
+  container-type: inline-size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The browser's tabs, a preview's each: clicked, it shows; pointed at, --hover behind it, as the app's. Narrower than they all
+   fit (the column on a small screen), the others give up some of their words to an ellipsis, as a browser's do, all in
+   sight; the one shown, whole. */
+.pv-tabs {
+  padding-left: 4px;
+}
+
+.pv-tabs .aw-tab {
+  flex: 0 1 auto;
+  min-width: 52px;
+  cursor: pointer;
+}
+
+.pv-tabs .aw-tab.selected {
+  flex-shrink: 0;
+}
+
+.pv-tabs .aw-tab:not(.selected):hover {
+  background: var(--a-hover);
+}
+
+.pv-tab-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Keep all three agent and preview names readable in narrow panes. */
+@container (max-width: 420px) {
+  .aw.pv .aw-main > .aw-tabs {
+    padding-inline: 4px;
+  }
+
+  .aw.pv .aw-main > .aw-tabs .aw-tab {
+    padding-inline: 6px;
+  }
+
+  .aw.pv .aw-main > .aw-tabs .aw-bar-icon {
+    display: none;
+  }
+}
+
+@container (max-width: 360px) {
+  .aw.pv .aw-main > .aw-tabs :is(.aw-back, .aw-tab-add),
+  .pv-tabs .aw-tab-close {
+    display: none;
+  }
+
+  .aw.pv .aw-tabs {
+    font-size: 12px;
+  }
+
+  .aw.pv .aw-main > .aw-tabs .aw-tab,
+  .pv-tabs .aw-tab {
+    padding-inline: 4px;
+  }
+
+  .aw.pv .aw-pills {
+    gap: 6px;
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+}
+
+/* The browser's bar, as the app's: Back and Forward (off: nothing to go back or forward to), Reload, then the address. */
+.pv-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 33px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--a-border);
+  color: var(--a-muted);
+}
+
+.aw .pv-bar svg {
+  width: 15px;
+  height: 15px;
+}
+
+.aw .pv-bar .pv-off {
+  color: var(--a-faint);
+  opacity: 0.6;
+}
+
+/* Reload, turning while the page loads: in the bar's gray, as the app's is (its icon button's color), not the busy orange. */
+.aw .pv-bar .aw-spin {
+  color: inherit;
+}
+
+.pv-address {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  margin-left: 2px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 1px solid var(--a-border);
+  border-radius: 6px;
+  background: var(--a-input);
+  color: var(--a-text);
+  font-size: 12px;
+  line-height: 22px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The page under the bar: black till it's drawn, as space is. */
+.pv-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #000;
+}
+
+/* A tab's page, all of the page; only the shown tab's in sight (the others hidden). */
+.pv-tab-page {
+  height: 100%;
+}
+
+/* A preview link includes the agent tab and the simulation title. */
+.pv-crumb {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--a-faint);
+  background: none;
+  color: var(--a-text);
+  font: inherit;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pv-crumb:hover,
+.pv-crumb.over {
+  border-bottom-color: currentColor;
+}
+
+.aw.pv .pv-crumb svg {
+  display: inline;
+  width: 12px;
+  height: 12px;
+  margin: 0 4px 0 0;
+  color: inherit;
+  vertical-align: -1.5px;
+}
+
+.aw.pv .pv-crumb svg.pv-crumb-sep {
+  margin: 0 4px;
+}
+
+.pv-note {
+  margin-top: 4px;
+}
+
+/* ---- An agent's page: its simulation across the whole of it (previews-sims.ts), and over it, small, as a page's words are in
+   a narrow window: its name and what it is at its top left; its controls along its foot, its readout at the right of them. */
+.pv-sim {
+  position: relative;
+  height: 100%;
+  color: var(--text);
+  line-height: 1;
+}
+
+.pv-sim-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pv-sim-head {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pv-sim-head b {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.pv-sim-head span {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.pv-sim-foot {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  font-size: 8.5px;
+}
+
+/* A control: on a glass of the page's black, a faint line round it. */
+.pv-sim-button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 5px;
+  background: rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(4px);
+}
+
+.aw .pv-sim-button svg {
+  width: 9px;
+  height: 9px;
+}
+
+/* A slider: its name over its track, the track filled to its knob. */
+.pv-sim-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 72px;
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+.pv-sim-track {
+  position: relative;
+  height: 2px;
+  border-radius: 1px;
+  background: rgb(255 255 255 / 0.18);
+}
+
+.pv-sim-track span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 1px;
+  background: var(--text);
+}
+
+.pv-sim-track span::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text);
+}
+
+/* Its readout, as the simulation keeps it: at the right, its figures all one width, so they don't jump as they change. */
+.pv-sim-stat {
+  margin-left: auto;
+  padding-bottom: 1px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Narrower: the sidebar gone (app-window.css), the browser a little narrower; narrower still, narrower again. */
+@media (max-width: 1060px) {
+  .aw.pv:not(.board) {
+    --pv-side: 360px;
+    grid-template-columns: minmax(0, 1fr) 0px;
+  }
+
+  .aw.pv.open:not(.board) {
+    grid-template-columns: minmax(0, 1fr) var(--pv-side);
+  }
+}
+
+@media (max-width: 860px) {
+  .aw.pv:not(.board) {
+    --pv-side: 300px;
+  }
+}
+
+/* A phone: an agent's browser under its chat, as wide as it. */
+@media (max-width: 680px) {
+  .aw.pv:not(.board),
+  .aw.pv.open:not(.board) {
+    grid-template: "title" 45px "main" minmax(0, 1fr) "side" auto / minmax(0, 1fr);
+  }
+
+  .aw.pv:not(.board) .aw-side {
+    display: flex;
+    height: 0;
+    box-shadow: inset 0 1px var(--a-border);
+  }
+
+  .aw.pv.open:not(.board) .aw-side {
+    height: 400px;
+  }
+}

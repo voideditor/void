@@ -1,0 +1,12 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>svg view</title>
+<style>html,body{margin:0;background:#ececea}img{display:block}</style></head>
+<body><img id="i"><script>
+const q=new URLSearchParams(location.search);
+const i=document.getElementById('i');
+i.width=+(q.get('w')||1024); i.height=+(q.get('h')||i.width);
+if(q.get('bg')) document.body.style.background=q.get('bg');
+i.onload=()=>{window.__ready=true};
+i.src='../'+q.get('file');
+window.__ready=false;
+</script></body></html>

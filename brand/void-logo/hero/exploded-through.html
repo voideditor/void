@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Void · Exploded, through</title>
+<link rel="stylesheet" href="hero.css">
+</head>
+<body>
+<script type="module">
+  // Exploded, through: assembled, the cube is the through-icon: dark glass with the icon's band winding through its
+  // inside as a soft haze and stars at depth. As the faces pull apart along their normals, what was inside stays
+  // where it was: the band and the stars hang in the open middle, drawn in ink on the isometric graph paper (the band
+  // as a soft wash with its centerline), with construction lines from where the curve meets each face to that spot on
+  // the face, and the entry, exit, low point, center and asteroid labelled. Light still shows through the faces wherever one covers the interior.
+  // Breathes on a 12 s loop; hold the pointer over the drawing to assemble it.
+  import { shell, animate, params, smoothstep, cssVar } from './shell.js';
+  import { cubeCanvas, C30, TONE, isoPoints, project3, throughPath, interiorStars, THROUGH, ASTEROID3D, ASTEROID } from '../lib/void-core.js';
+
+  const sh = shell({ theme: 'light' });
+  const canvas = sh.canvas({ onResize: () => (cache = null) });
+  const ctx = canvas.getContext('2d');
+  let cache = null;
+  let hover = 0;
+  let hoverTarget = 0;
+  canvas.addEventListener('pointermove', (e) => {
+    const r = canvas.getBoundingClientRect();
+    hoverTarget = e.clientX - r.left > r.width * 0.5 ? 1 : 0;
+  });
+  canvas.addEventListener('pointerleave', () => (hoverTarget = 0));
+
+  const MONO = getComputedStyle(document.documentElement).getPropertyValue('--mono-font');
+  const NORMAL2D = { top: [0, -1], left: [-C30, 0.5], right: [C30, 0.5] }; // the faces' normals, projected
+  const POLY = { top: ['T', 'R', 'C', 'L'], left: ['L', 'C', 'B', 'BL'], right: ['C', 'R', 'BR', 'B'] };
+  const fmt = (v) => (Math.abs(v) < 0.005 ? '0.00' : v.toFixed(2)).replace('-', '−');
+  const xyz = (p) => `(${p.map(fmt).join(', ')})`;
+
+  function geometry() {
+    const { w, h, dpr } = sh.size();
+    const narrow = w < 860;
+    const e = (narrow ? Math.min(h * 0.13, (w - 420) / 2.7) : Math.min(h * 0.228, w * 0.152)) * dpr;
+    const cx = (narrow ? w - (e / dpr) * 1.42 : w * 0.69) * dpr;
+    const cy = (narrow ? h * 0.5 : h * 0.468) * dpr;
+    return { w, h, dpr, e, cx, cy, narrow };
+  }
+
+  function build() {
+    const g = geometry();
+    const { e, cx, cy, dpr } = g;
+    const W = canvas.width, H = canvas.height;
+    const at = (p) => {
+      const [x, y, d] = project3(p);
+      return [cx + x * e, cy + y * e, (d + Math.sqrt(3)) / (2 * Math.sqrt(3))]; // nearness 0..1
+    };
+    // the faces, dark and grained, with nothing painted on them
+    const cube = cubeCanvas({ cx, cy, edge: e, grainAmount: 0.85, band: 0, asteroid: 0, grainCells: Math.min(330, e * 1.05) });
+
+    // isometric graph paper, fading toward the copy
+    const paper = new OffscreenCanvas(W, H);
+    const p = paper.getContext('2d');
+    const step = e / 6;
+    p.strokeStyle = cssVar('--border');
+    p.lineWidth = Math.max(1, dpr * 0.75);
+    const t30 = Math.tan(Math.PI / 6);
+    p.beginPath();
+    for (let x = cx % (step * C30) - step * C30 * 2; x < W; x += step * C30) {
+      p.moveTo(x, 0);
+      p.lineTo(x, H);
+    }
+    const span = W * t30 + H;
+    for (let k = -Math.ceil(span / step); k < Math.ceil(span / step); k++) {
+      const b = cy + k * step - cx * t30;
+      p.moveTo(0, b);
+      p.lineTo(W, b + W * t30);
+      const b2 = cy + k * step + cx * t30;
+      p.moveTo(0, b2);
+      p.lineTo(W, b2 - W * t30);
+    }
+    p.stroke();
+    p.globalCompositeOperation = 'destination-in';
+    const fx = p.createLinearGradient(W * (g.narrow ? 0.35 : 0.42), 0, W * (g.narrow ? 0.6 : 0.62), 0);
+    fx.addColorStop(0, 'rgba(0,0,0,0)');
+    fx.addColorStop(1, 'rgba(0,0,0,1)');
+    p.fillStyle = fx;
+    p.fillRect(0, 0, W, H);
+    const rg = p.createRadialGradient(cx, cy, e * 1.2, cx, cy, e * 4.2);
+    rg.addColorStop(0, 'rgba(0,0,0,1)');
+    rg.addColorStop(1, 'rgba(0,0,0,0.25)');
+    p.fillStyle = rg;
+    p.fillRect(0, 0, W, H);
+
+    // what is inside, twice: as light (seen through the glass) and as ink (on the paper, once the glass is gone)
+    const stars = interiorStars(760, { seed: 11 }).map((s) => ({ ...s, q: at(s.p) })).sort((a, b) => a.q[2] - b.q[2]);
+    const path = throughPath({ outside: 0, step: 0.008 }).map((q) => ({ ...q, q: at(q.p) }));
+    const ast = at(ASTEROID3D.p);
+
+    const light = new OffscreenCanvas(W, H);
+    const l = light.getContext('2d');
+    l.globalCompositeOperation = 'lighter';
+    const glow = (c, x, y, r, a, soft = 0.4) => {
+      if (a <= 0.003 || r <= 0) return;
+      const gr = c.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, `rgba(255,255,255,${a})`);
+      gr.addColorStop(soft, `rgba(255,255,255,${a * 0.35})`);
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = gr;
+      c.fillRect(x - r, y - r, r * 2, r * 2);
+    };
+    // a Gaussian dot, for the band's haze
+    const gauss = (c, x, y, sd, a, rgb = '255,255,255') => {
+      if (a <= 0.0005) return;
+      const r = sd * 3;
+      const g = c.createRadialGradient(x, y, 0, x, y, r);
+      for (let i = 0; i <= 8; i++) {
+        const u = i / 8;
+        g.addColorStop(u, `rgba(${rgb},${(a * Math.exp(-((3 * u) ** 2) / 2)).toFixed(4)})`);
+      }
+      c.fillStyle = g;
+      c.fillRect(x - r, y - r, r * 2, r * 2);
+    };
+    for (const s of stars) glow(l, s.q[0], s.q[1], e * 0.009 * s.r * (0.6 + 0.8 * s.q[2]), s.b * (0.3 + 0.7 * s.q[2]), 0.3);
+    // the band: void-core's drawThrough look, a wide soft haze, wider and dimmer the deeper it runs
+    for (const q of path) {
+      const [x, y, k] = q.q;
+      const deep = 1 - k;
+      gauss(l, x, y, e * (0.062 + 0.045 * deep), 0.0052 * (0.5 + 0.5 * k));
+      gauss(l, x, y, e * (0.028 + 0.02 * deep), 0.0032 * (0.35 + 0.65 * k));
+    }
+    l.save();
+    l.translate(ast[0], ast[1]);
+    l.rotate(ASTEROID.angle);
+    l.scale(1, 0.48);
+    glow(l, 0, 0, e * 0.075, 0.5 * (0.5 + 0.5 * ast[2]));
+    l.restore();
+    // soften it once, as dark glass would
+    const soft = new OffscreenCanvas(W, H);
+    const sc = soft.getContext('2d');
+    sc.filter = `blur(${Math.max(0.5, e * 0.004)}px)`;
+    sc.drawImage(light, 0, 0);
+
+    const ink = new OffscreenCanvas(W, H);
+    const n = ink.getContext('2d');
+    const text = cssVar('--text');
+    n.fillStyle = text;
+    for (const s of stars) {
+      n.globalAlpha = (0.18 + 0.6 * s.b) * (0.4 + 0.6 * s.q[2]);
+      n.beginPath();
+      n.arc(s.q[0], s.q[1], Math.max(0.6 * dpr, e * 0.0042 * s.r * (0.7 + 0.6 * s.q[2])), 0, Math.PI * 2);
+      n.fill();
+    }
+    n.globalAlpha = 1;
+    // the band as an even, soft wash of ink about as wide as its light: one blurred stroke along the curve
+    n.save();
+    n.filter = `blur(${e * 0.045}px)`;
+    n.globalAlpha = 0.11;
+    n.strokeStyle = text;
+    n.lineWidth = e * 0.13;
+    n.lineCap = 'round';
+    n.lineJoin = 'round';
+    n.beginPath();
+    path.forEach((q, i) => (i ? n.lineTo(q.q[0], q.q[1]) : n.moveTo(q.q[0], q.q[1])));
+    n.stroke();
+    n.restore();
+    // and its centerline, fine, heavier where it is nearer
+    n.lineCap = 'round';
+    n.lineJoin = 'round';
+    n.strokeStyle = text;
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1].q, b = path[i].q;
+      const k = (a[2] + b[2]) / 2;
+      n.globalAlpha = 0.35 + 0.4 * k;
+      n.lineWidth = (0.8 + 0.6 * k) * dpr;
+      n.beginPath();
+      n.moveTo(a[0], a[1]);
+      n.lineTo(b[0], b[1]);
+      n.stroke();
+    }
+    n.save();
+    n.translate(ast[0], ast[1]);
+    n.rotate(ASTEROID.angle);
+    n.scale(1, 0.45);
+    const ag = n.createRadialGradient(0, 0, 0, 0, 0, e * 0.06);
+    ag.addColorStop(0, 'rgba(27,26,24,0.55)');
+    ag.addColorStop(1, 'rgba(27,26,24,0)');
+    n.globalAlpha = 1;
+    n.fillStyle = ag;
+    n.fillRect(-e * 0.06, -e * 0.06, e * 0.12, e * 0.12);
+    n.restore();
+
+    return { g, cube, paper, soft, ink, at, ast };
+  }
+
+  function draw(t) {
+    if (!cache) cache = build();
+    const { g, cube, paper, soft, ink, at, ast } = cache;
+    const { dpr, e, cx, cy } = g;
+    const W = canvas.width, H = canvas.height;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = cssVar('--bg');
+    ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(paper, 0, 0);
+
+    const T = 12;
+    const tt = ((t % T) + T) % T;
+    let k = tt < 1.5 ? 0 : tt < 4.5 ? smoothstep(1.5, 4.5, tt) : tt < 9.5 ? 1 : 1 - smoothstep(9.5, 12, tt);
+    if (params.has('t') || params.get('capture') === '1') hover = 0;
+    else hover += (hoverTarget - hover) * 0.08;
+    k *= 1 - hover;
+    const d = e * 0.5 * k;
+    const P = isoPoints(cx, cy, e);
+    const muted = cssVar('--muted');
+    const faint = cssVar('--faint');
+    const text = cssVar('--text');
+    const lw = Math.max(1, dpr * 0.9);
+    const off = (f) => [NORMAL2D[f][0] * d, NORMAL2D[f][1] * d];
+
+    // the assembled cube, as a dashed ghost
+    ctx.save();
+    ctx.setLineDash([4 * dpr, 4 * dpr]);
+    ctx.strokeStyle = faint;
+    ctx.lineWidth = lw;
+    ctx.globalAlpha = k;
+    ctx.beginPath();
+    ['T', 'R', 'BR', 'B', 'BL', 'L'].forEach((n, i) => (i ? ctx.lineTo(...P[n]) : ctx.moveTo(...P[n])));
+    ctx.closePath();
+    ctx.moveTo(...P.C); ctx.lineTo(...P.L);
+    ctx.moveTo(...P.C); ctx.lineTo(...P.R);
+    ctx.moveTo(...P.C); ctx.lineTo(...P.B);
+    ctx.stroke();
+    ctx.setLineDash([1.5 * dpr, 3.5 * dpr]);
+    ctx.beginPath();
+    for (const f of ['top', 'left', 'right']) {
+      const [ox, oy] = off(f);
+      for (const n of POLY[f]) {
+        ctx.moveTo(...P[n]);
+        ctx.lineTo(P[n][0] + ox, P[n][1] + oy);
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // the interior, in ink, hanging where it was
+    ctx.save();
+    ctx.globalAlpha = smoothstep(0.08, 0.6, k);
+    ctx.drawImage(ink, 0, 0);
+    ctx.restore();
+
+    // the faces, moved out along their normals
+    const facePath = (f) => {
+      const [ox, oy] = off(f);
+      ctx.beginPath();
+      POLY[f].forEach((n, i) => (i ? ctx.lineTo(P[n][0] + ox, P[n][1] + oy) : ctx.moveTo(P[n][0] + ox, P[n][1] + oy)));
+      ctx.closePath();
+    };
+    for (const f of ['top', 'left', 'right']) {
+      const [ox, oy] = off(f);
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.beginPath();
+      POLY[f].forEach((n, i) => (i ? ctx.lineTo(...P[n]) : ctx.moveTo(...P[n])));
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(cube.canvas, cube.x, cube.y);
+      ctx.restore();
+    }
+    // light from inside, wherever a face still covers it (all of it, assembled)
+    ctx.save();
+    ctx.beginPath();
+    for (const f of ['top', 'left', 'right']) {
+      const [ox, oy] = off(f);
+      POLY[f].forEach((n, i) => (i ? ctx.lineTo(P[n][0] + ox, P[n][1] + oy) : ctx.moveTo(P[n][0] + ox, P[n][1] + oy)));
+      ctx.closePath();
+    }
+    ctx.clip();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.9;
+    ctx.drawImage(soft, 0, 0);
+    ctx.restore();
+    // hairlines: the inner Y assembled, each face's outline apart
+    ctx.save();
+    ctx.lineWidth = Math.max(1, e * 0.0052);
+    if (k < 0.02) {
+      ctx.strokeStyle = 'rgba(196,196,196,0.9)';
+      ctx.beginPath();
+      ctx.moveTo(...P.C); ctx.lineTo(...P.L);
+      ctx.moveTo(...P.C); ctx.lineTo(...P.R);
+      ctx.moveTo(...P.C); ctx.lineTo(...P.B);
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = `rgba(196,196,196,${0.35 + 0.55 * (1 - k)})`;
+      for (const f of ['top', 'left', 'right']) {
+        facePath(f);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // where the line meets each face, and that spot on the face as it travels
+    const holes = [
+      { p: THROUGH.left, face: 'left' },
+      { p: THROUGH.right, face: 'top' },
+    ].map((h) => {
+      const [x, y] = at(h.p);
+      const [ox, oy] = off(h.face);
+      return { ...h, at: [x, y], hole: [x + ox, y + oy] };
+    });
+    // construction: each crossing in the middle, tied to its spot on the face; the low point and the center marked
+    const ka = smoothstep(0.35, 0.9, k);
+    ctx.save();
+    ctx.globalAlpha = ka;
+    ctx.strokeStyle = text;
+    ctx.lineWidth = lw;
+    ctx.setLineDash([2 * dpr, 3 * dpr]);
+    ctx.beginPath();
+    for (const h of holes) {
+      ctx.moveTo(...h.at);
+      ctx.lineTo(...h.hole);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // the V's low point, deep inside: a small construction cross
+    const v = at(THROUGH.vertex);
+    ctx.beginPath();
+    const c4 = 3.2 * dpr;
+    ctx.moveTo(v[0] - c4, v[1] - c4); ctx.lineTo(v[0] + c4, v[1] + c4);
+    ctx.moveTo(v[0] - c4, v[1] + c4); ctx.lineTo(v[0] + c4, v[1] - c4);
+    ctx.stroke();
+    const o = at([0, 0, 0]);
+    ctx.strokeStyle = faint;
+    ctx.beginPath();
+    ctx.moveTo(o[0] - 6 * dpr, o[1]); ctx.lineTo(o[0] + 6 * dpr, o[1]);
+    ctx.moveTo(o[0], o[1] - 6 * dpr); ctx.lineTo(o[0], o[1] + 6 * dpr);
+    ctx.stroke();
+    ctx.restore();
+
+    if (!g.narrow) {
+      // labels, each in its own slot around the drawing
+      const fs = Math.max(10, Math.min(13, g.w / 112)) * dpr;
+      ctx.save();
+      ctx.font = `${fs}px ${MONO}`;
+      ctx.textBaseline = 'middle';
+      ctx.globalAlpha = ka;
+      ctx.strokeStyle = faint;
+      ctx.fillStyle = faint;
+      ctx.lineWidth = lw;
+      const pad = fs * 0.7;
+      // labels knock out the lines behind them, as on a drawing
+      const label = (x, y, lines, align = 'left') => {
+        ctx.textAlign = align;
+        const bg = cssVar('--bg');
+        lines.forEach((s, i) => {
+          const wdt = ctx.measureText(s).width;
+          const x0 = align === 'center' ? x - wdt / 2 : align === 'right' ? x - wdt : x;
+          ctx.fillStyle = bg;
+          ctx.fillRect(x0 - 3 * dpr, y + i * fs * 1.45 - fs * 0.62, wdt + 6 * dpr, fs * 1.24);
+          ctx.fillStyle = i === 0 ? muted : faint;
+          ctx.fillText(s, x, y + i * fs * 1.45);
+        });
+      };
+      // a line to the label, from a small dot on what it names (none at the band's ends, which stay unmarked)
+      const leader = (x0, y0, x1, y1, dot = true) => {
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+        if (!dot) return;
+        ctx.beginPath();
+        ctx.arc(x0, y0, 1.7 * dpr, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      const E = (x, y) => [cx + x * e, cy + y * e];
+      // the faces' offsets now, in edge units, so the labels ride with them
+      const [lx, ly] = [(-C30 * d) / e, (0.5 * d) / e];
+      const [rx, ry] = [(C30 * d) / e, (0.5 * d) / e];
+      const ty = -d / e;
+      // the faces
+      {
+        const [x0, y0] = E(-0.42, -0.62 + ty);
+        const [x1, y1] = E(-0.86, -1.02 + ty);
+        leader(x0, y0, x1, y1);
+        label(x1 - pad, y1, ['TOP  +Y', `lum ${TONE.top} / 255`], 'right');
+      }
+      {
+        const [x0, y0] = E(-0.7 + lx, 0.55 + ly);
+        const [x1, y1] = E(-0.7 + lx, 1.36 + ly);
+        leader(x0, y0, x1, y1);
+        label(x1, y1 + pad * 1.6, ['LEFT  +Z', `lum ${TONE.left} / 255`], 'center');
+      }
+      {
+        const [x0, y0] = E(0.7 + rx, 0.55 + ry);
+        const [x1, y1] = E(0.7 + rx, 1.36 + ry);
+        leader(x0, y0, x1, y1);
+        label(x1, y1 + pad * 1.6, ['RIGHT  +X', `lum ${TONE.right} / 255`], 'center');
+      }
+      // the line: in through the left face, out through the top
+      {
+        const h = holes[0];
+        const [x1, y1] = [h.hole[0] - e * 0.2, h.hole[1] - e * 0.62];
+        leader(h.hole[0], h.hole[1], x1, y1, false);
+        label(x1 - pad * 0.4, y1 - fs * 0.6, ['IN  +Z', xyz(THROUGH.left)], 'right');
+      }
+      {
+        const h = holes[1];
+        const [x1, y1] = [h.hole[0] + e * 0.05, h.hole[1] - e * 0.66];
+        leader(h.hole[0], h.hole[1], x1, y1, false);
+        label(x1, y1 - fs * 2.2, ['OUT  +Y', xyz(THROUGH.right)], 'center');
+      }
+      {
+        // centered in the gap between the left and right faces, under the low point
+        const [x1, y1] = [cx, v[1] + e * 0.42];
+        leader(v[0], v[1], x1, y1);
+        label(x1, y1 + pad * 1.5, ['LOW POINT', xyz(THROUGH.vertex)], 'center');
+      }
+      {
+        ctx.textAlign = 'right';
+        ctx.fillStyle = faint;
+        ctx.fillText('O', o[0] - 10 * dpr, o[1]);
+      }
+      {
+        const [x1, y1] = E(0.86 + rx, -0.36 + ry);
+        leader(ast[0], ast[1], x1, y1);
+        label(x1 + pad, y1, ['ASTEROID', xyz(ASTEROID3D.p)]);
+      }
+      // dimension a, along the left face's outer edge
+      {
+        const [xa, ya] = E(-C30 + lx, -0.5 + ly);
+        const [xb, yb] = E(-C30 + lx, 0.5 + ly);
+        const ox = -e * 0.14;
+        ctx.beginPath();
+        ctx.moveTo(xa - e * 0.03, ya); ctx.lineTo(xa + ox * 1.3, ya);
+        ctx.moveTo(xb - e * 0.03, yb); ctx.lineTo(xb + ox * 1.3, yb);
+        ctx.moveTo(xa + ox, ya); ctx.lineTo(xb + ox, yb);
+        ctx.stroke();
+        const tick = (x, y) => { ctx.beginPath(); ctx.moveTo(x - 3.5 * dpr, y + 3.5 * dpr); ctx.lineTo(x + 3.5 * dpr, y - 3.5 * dpr); ctx.stroke(); };
+        tick(xa + ox, ya); tick(xb + ox, yb);
+        ctx.save();
+        ctx.translate(xa + ox - fs * 0.95, (ya + yb) / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = muted;
+        ctx.fillText('a = 2, cube [−1, 1]³', 0, 0);
+        ctx.restore();
+      }
+      // 30°, under the middle
+      {
+        const [bx, by] = E(0, 1.66);
+        const r = e * 0.3;
+        ctx.beginPath();
+        ctx.moveTo(bx - e * 0.55, by); ctx.lineTo(bx + e * 0.55, by);
+        ctx.moveTo(bx, by); ctx.lineTo(bx - C30 * e * 0.5, by - 0.5 * e * 0.5);
+        ctx.moveTo(bx, by); ctx.lineTo(bx + C30 * e * 0.5, by - 0.5 * e * 0.5);
+        ctx.moveTo(bx, by); ctx.lineTo(bx, by - e * 0.42);
+        ctx.stroke();
+        ctx.beginPath(); ctx.arc(bx, by, r, -Math.PI / 6, 0); ctx.stroke();
+        ctx.beginPath(); ctx.arc(bx, by, r, Math.PI, Math.PI + Math.PI / 6); ctx.stroke();
+        ctx.fillStyle = muted;
+        ctx.textAlign = 'left';
+        ctx.fillText('30°', bx + r + pad * 0.6, by - r * 0.22);
+        ctx.textAlign = 'right';
+        ctx.fillText('30°', bx - r - pad * 0.6, by - r * 0.22);
+      }
+      // elevation, far up and right
+      {
+        const [ex, ey] = E(1.0, -1.38);
+        const Lr = e * 0.5;
+        const el = Math.atan(1 / Math.SQRT2);
+        ctx.beginPath();
+        ctx.moveTo(ex, ey); ctx.lineTo(ex + Lr, ey);
+        ctx.moveTo(ex, ey); ctx.lineTo(ex + Lr * Math.cos(el), ey - Lr * Math.sin(el));
+        ctx.stroke();
+        ctx.beginPath(); ctx.arc(ex, ey, Lr * 0.62, -el, 0); ctx.stroke();
+        ctx.beginPath(); ctx.arc(ex + Lr * Math.cos(el), ey - Lr * Math.sin(el), 2.3 * dpr, 0, Math.PI * 2); ctx.fill();
+        ctx.textAlign = 'left';
+        ctx.fillStyle = muted;
+        ctx.fillText('35.264°', ex + Lr + pad, ey - fs * 0.75);
+        ctx.fillStyle = faint;
+        ctx.fillText('arctan 1/√2', ex + Lr + pad, ey + fs * 0.7);
+      }
+      ctx.restore();
+
+      // title block
+      const bw = 272 * dpr, bh = 56 * dpr;
+      const x0 = W - bw - 30 * dpr, y0 = H - bh - 28 * dpr;
+      ctx.save();
+      ctx.strokeStyle = cssVar('--border');
+      ctx.lineWidth = lw;
+      ctx.strokeRect(x0, y0, bw, bh);
+      ctx.beginPath();
+      ctx.moveTo(x0, y0 + bh / 2); ctx.lineTo(x0 + bw, y0 + bh / 2);
+      ctx.moveTo(x0 + bw * 0.5, y0); ctx.lineTo(x0 + bw * 0.5, y0 + bh);
+      ctx.stroke();
+      ctx.font = `${fs * 0.92}px ${MONO}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      const cell = (s, i, j, c = muted) => { ctx.fillStyle = c; ctx.fillText(s, x0 + 12 * dpr + i * bw * 0.5, y0 + bh * 0.25 + j * bh * 0.5); };
+      cell('VOID  ·  CUBE', 0, 0, text);
+      cell('ISOMETRIC  1:1', 1, 0);
+      cell('BAND  THROUGH', 0, 1);
+      cell('SHEET  02 / 02', 1, 1);
+      ctx.restore();
+    }
+  }
+  animate(draw, { rest: 6 });
+</script>
+</body>
+</html>

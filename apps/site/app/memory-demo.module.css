@@ -1,0 +1,210 @@
+/* A light moves between the two memory lists when a new memory syncs. */
+.sync {
+  --pane: #191817;
+  --pane-line: #2b2926;
+  --pane-muted: #a19b93;
+  --head: 37px;
+  --pad: 10px;
+  --row-height: 30px;
+  --row-gap: 6px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px minmax(0, 1fr);
+  width: min(456px, calc(100% - 32px));
+}
+
+.pane {
+  grid-row: 1;
+  grid-column: 1;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--pane-line);
+  border-radius: 10px;
+  background: var(--pane);
+  box-shadow: 0 18px 44px rgb(0 0 0 / 0.4);
+}
+
+.pane + .pane {
+  grid-column: 3;
+}
+
+/* Whose Void it is: their circle and name, as a window's title. */
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--head);
+  padding: 0 12px;
+  border-bottom: 1px solid var(--pane-line);
+  color: var(--pane-muted);
+  font-size: 12px;
+}
+
+/* Keep the four most recent memories in view. */
+.items {
+  height: calc(2 * var(--pad) + 4 * var(--row-height) + 3 * var(--row-gap));
+  padding: var(--pad);
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(transparent, #000 var(--pad));
+  mask-image: linear-gradient(transparent, #000 var(--pad));
+}
+
+.list {
+  --scrolled: 0;
+  display: grid;
+  grid-auto-rows: var(--row-height);
+  gap: var(--row-gap);
+  translate: 0 calc(-1 * var(--scrolled) * (var(--row-height) + var(--row-gap)));
+  transition: translate 500ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 9px;
+  border-radius: 8px;
+  color: #d9d5cf;
+  box-shadow: inset 0 0 0 1px var(--pane-line);
+  font-size: 12px;
+  opacity: 0;
+  translate: 0 6px;
+  transition: opacity 400ms ease, translate 500ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 1.4s ease;
+}
+
+.item[data-shown] {
+  opacity: 1;
+  translate: none;
+}
+
+.item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--pane-muted);
+}
+
+/* Just come: a light round it, fading over a second or so. */
+.item[data-fresh] {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.32), 0 0 24px rgb(255 255 255 / 0.12);
+  transition-duration: 400ms, 500ms, 300ms;
+}
+
+/* The wires, between the windows, at the last row's middle (the window's line, its title, its padding, the rows over it),
+   where what's new comes. */
+.wires {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.wire {
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  top: calc(1px + var(--head) + var(--pad) + 3 * (var(--row-height) + var(--row-gap)) + var(--row-height) / 2);
+  height: 1px;
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.36), rgb(255 255 255 / 0.12));
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+
+.wire[data-on] {
+  opacity: 1;
+}
+
+.wire i {
+  position: absolute;
+  top: -2.5px;
+  left: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 10px 2px rgb(255 255 255 / 0.5);
+  opacity: 0;
+}
+
+.wire[data-on] i {
+  animation: cross 550ms cubic-bezier(0.5, 0, 0.5, 1) both;
+}
+
+.wire[data-on][data-from="right"] i {
+  animation-direction: reverse;
+}
+
+@keyframes cross {
+  from {
+    left: -3px;
+    opacity: 1;
+  }
+
+  to {
+    left: calc(100% - 3px);
+    opacity: 1;
+  }
+}
+
+/* Narrow (a phone): Alex's window over Morgan's, the wire running down between them, so each row's words fit. */
+.stack {
+  container-type: inline-size;
+  width: 100%;
+  display: grid;
+  justify-items: center;
+}
+
+@container (max-width: 470px) {
+  .sync {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 28px auto;
+    width: min(320px, calc(100% - 32px));
+    margin-block: 24px;
+  }
+
+  .pane + .pane {
+    grid-row: 3;
+    grid-column: 1;
+  }
+
+  .wires {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .wire {
+    top: -1px;
+    bottom: -1px;
+    left: 50%;
+    right: auto;
+    width: 1px;
+    height: auto;
+    background: linear-gradient(rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.36), rgb(255 255 255 / 0.12));
+  }
+
+  .wire i {
+    top: -3px;
+    left: -2.5px;
+  }
+
+  .wire[data-on] i {
+    animation-name: cross-down;
+  }
+}
+
+@keyframes cross-down {
+  from {
+    top: -3px;
+    opacity: 1;
+  }
+
+  to {
+    top: calc(100% - 3px);
+    opacity: 1;
+  }
+}

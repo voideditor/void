@@ -155,10 +155,9 @@ export function useBoardOrder(rows: Ordered[]) {
 
 
 interface GroupProps<R extends Ordered> {
-  /** Its status (Kanban.tsx, Linear's), and that status's icon. */
+  /** Its status (Kanban.tsx, Linear's). */
   id: string;
   label: string;
-  icon: ReactNode;
   rows: R[];
   folded: boolean;
   order: ReturnType<typeof useBoardOrder>;
@@ -171,10 +170,10 @@ interface GroupProps<R extends Ordered> {
 }
 
 /**
- * A group of the board: its heading, a row as its tasks' are (its caret, which folds it, its state's icon, its name and
- * count); its tasks, dragged into order in it.
+ * A group of the board: its heading, a row as its tasks' are (its caret, which folds it, its name and count; no icon: its rows
+ * have theirs, the user's call, Dec 17), its name over its rows' icons; its tasks, dragged into order in it.
  */
-export function Group<R extends Ordered>({ id, label, icon, rows, folded, order, renaming, layer, row, onFold }: GroupProps<R>) {
+export function Group<R extends Ordered>({ id, label, rows, folded, order, renaming, layer, row, onFold }: GroupProps<R>) {
   // What's dragged: the task held; it picked, those picked with it too, folded into it (out of the list till it's let go), so
   // only the rest make way as it goes, and they land together, in their order, where it does.
   const held = rows.find((r) => r.key === order.dragging);
@@ -184,7 +183,6 @@ export function Group<R extends Ordered>({ id, label, icon, rows, folded, order,
     <section className="kanban-group" data-group={id}>
       <button type="button" className="kanban-heading" aria-expanded={!folded} onClick={onFold}>
         <Caret open={!folded} />
-        {icon}
         <span className="label">{label}</span>
         <span className="kanban-count">{rows.length}</span>
       </button>

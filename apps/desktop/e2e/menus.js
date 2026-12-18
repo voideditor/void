@@ -587,10 +587,9 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   for (const [name, makes] of [["Swarm", "Swarm"], ["Backlog item", "Backlog"], ["Review bot", "Review bot"], ["Recurring", "Recurring"]]) {
     await pickNew(at, name);
     picked[name] = await boxNow();
-    check(same(picked[name], { out: false, makes, text: "", focused: true }), `New › ${name}: ${makes} selected, extra options hidden, description focused`, picked[name]);
+    check(same(picked[name], { out: true, makes, text: "", focused: true }), `New › ${name}: ${makes} selected, the box opened out, description focused`, picked[name]);
   }
-  // When the optional fields are already open, picking a type keeps them open and preserves the draft.
-  await box.getByRole("button", { name: "Expand" }).click();
+  // The box out already (New › opened it): picking a kind keeps it out and keeps what's typed.
   await box.locator(".composer-title").waitFor();
   await page.locator(`${boxOf} textarea`).fill("Add a receipt page");
   await pickNew(await emptyOn(".kanban"), "Recurring");
@@ -604,7 +603,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "No project");
   await pickNew(await emptyOn(".kanban"), "Swarm");
   const noProject = await boxNow();
-  check(same(noProject, { out: false, makes: "Swarm", text: "", focused: true }), "New › Swarm on No project's board: Swarm selected, extra options hidden, description focused", noProject);
+  check(same(noProject, { out: true, makes: "Swarm", text: "", focused: true }), "New › Swarm on No project's board: Swarm selected, the box opened out, description focused", noProject);
 
   // All projects opens the app's settings instead of a single project's modal.
   await page.locator(".sidebar-head-label").click();

@@ -378,7 +378,7 @@ const short = (sha) => sha.slice(0, 7);
       listed.slice(0, 4).every((r) => r.verdict === "failed" && r.commit === commitOf(held, "Hold the notes")) &&
       listed.slice(4, 8).every((r) => r.verdict === "passed" && r.commit === commitOf(side, "Add a side note")) &&
       listed.slice(8).every((r) => r.verdict === "passed" && [commitOf(first, "Add the notes"), commitOf(before, "Start the notes")].includes(r.commit)) &&
-      same([...new Set(listed.map((r) => r.name))].sort(), ALL) &&
+      same([...new Set(listed.map((r) => r.name))].sort(), ALL.map((name) => `Bot: ${name}`)) &&
       listed.every((r) => r.key.startsWith("run:") && r.robot && /ago|just now/.test(r.when ?? "")),
     "its Background tab, under Past: its reviews newest first (its agent's commit's too), each its verdict (failed, passed), its bot's robot and name, the commit and when",
     listed,
@@ -408,8 +408,8 @@ const short = (sha) => sha.slice(0, 7);
   }));
   const firstName = listed[0]?.name;
   check(
-    opened.tab === "Background" && opened.crumb === "Background" && opened.title === firstName && opened.robot && opened.verdict?.outcome === "Failed" && opened.verdict.said === "It says do not ship" && opened.verdict.text.includes("Take out what says do not ship.") && opened.verdict.after && opened.given.includes("Hold the notes") && opened.given.includes("notes.md") && !opened.given.includes("do not ship yet") && opened.calls >= 1 && opened.composer === 0,
-    "a review picked: its page in the side column's Background tab (Background › its bot, its robot), its review chat from its first message, then at its end its Verdict (Failed, what it found, all of it) (the commit and its files, what it read, its finish_review), nothing to type in",
+    opened.tab === "Background tasks" && opened.crumb === "Background tasks" && opened.title === firstName && /^Bot: /.test(firstName ?? "") && opened.robot && opened.verdict?.outcome === "Failed" && opened.verdict.said === "It says do not ship" && opened.verdict.text.includes("Take out what says do not ship.") && opened.verdict.after && opened.given.includes("Hold the notes") && opened.given.includes("notes.md") && !opened.given.includes("do not ship yet") && opened.calls >= 1 && opened.composer === 0,
+    "a review picked: its page in the side column's Background tasks tab (Background tasks › Bot: its bot, its robot), its review chat from its first message, then at its end its Verdict (Failed, what it found, all of it) (the commit and its files, what it read, its finish_review), nothing to type in",
     { ...opened, firstName, given: opened.given.slice(0, 160) },
   );
   // What it did, a line each (a run's calls opened): it read the commit's changes, then its verdict (finish_review's).
@@ -428,7 +428,7 @@ const short = (sha) => sha.slice(0, 7);
     const all = await listedRuns();
     return all.length === 4 && all;
   }, 5000)) || (await listedRuns());
-  check(solos.length === 4 && solos.every((r) => r.verdict === "passed" && r.commit === commitOf(lone, "Tidy alone")) && same(solos.map((r) => r.name).sort(), ALL), "a task with no pull request: its Background tab, its commit reviewed by all four", solos);
+  check(solos.length === 4 && solos.every((r) => r.verdict === "passed" && r.commit === commitOf(lone, "Tidy alone")) && same(solos.map((r) => r.name).sort(), ALL.map((name) => `Bot: ${name}`)), "a task with no pull request: its Background tab, its commit reviewed by all four", solos);
   await openTask("Plan quietly");
   // Its page drawn (its tabs with it, from the same state).
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Plan quietly", null, { polling: 25, timeout: 10000 });

@@ -115,7 +115,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     return got.length === 2 && got;
   }, 5000);
   check(
-    (await runningTab.innerText()).trim() === "Background" &&
+    (await runningTab.innerText()).trim() === "Background tasks" &&
       now?.[0]?.key === `work:${agent}` && now[0].label === "Look around" && now[0].preview === null &&
       now[1]?.key === `work:${command}` && now[1].label === "Running command" && now[1].preview?.startsWith("for i in $(seq 1 20)") && /mono|Menlo|monospace/i.test(now[1].mono ?? "") &&
       now.every((c) => c.stop && /^\d+s$/.test(c.time ?? "") && c.height === 36) && now[1].top - now[0].bottom === 0 && (await page.locator('.side-body .running-part[data-part="Bots"] > .kanban-heading .kanban-count').innerText()) === "0",
@@ -170,8 +170,8 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     };
   }, terminal);
   check(
-    !!output && page1.crumb === "Background" && page1.title?.startsWith("for i in") && page1.back && page1.head.includes("Running") && !page1.head.includes("Stop") && page1.buttons === 0 && JSON.stringify(page1.tabs) === JSON.stringify(["Background"]) && page1.rows === 14 && Math.abs(page1.tall ?? 99) <= 2 && (page1.room ?? 0) > 100,
-    "its card clicked: its page in the Background tab (Back, Background › the command), Running (no Stop), then its terminal: its output as it prints it, its box 14 rows tall at most (21 lines here), the page not grown",
+    !!output && page1.crumb === "Background tasks" && page1.title?.startsWith("for i in") && page1.back && page1.head.includes("Running") && !page1.head.includes("Stop") && page1.buttons === 0 && JSON.stringify(page1.tabs) === JSON.stringify(["Background tasks"]) && page1.rows === 14 && Math.abs(page1.tall ?? 99) <= 2 && (page1.room ?? 0) > 100,
+    "its card clicked: its page in the Background tasks tab (Back, Background tasks › the command), Running (no Stop), then its terminal: its output as it prints it, its box 14 rows tall at most (21 lines here), the page not grown",
     { output: output && output.slice(-120), ...page1 },
   );
   // Back, to the list.
@@ -232,7 +232,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   // ---- the New tab offers Running; one open already, it shows, and the new tab goes
   await page.click('.side-tabs button[aria-label="New tab"]');
   await page.locator(".side-new-option", { hasText: "Background" }).click();
-  check(JSON.stringify(await page.locator(".side-tabs .side-tab .label").allInnerTexts()) === JSON.stringify(["Background"]) && (await page.locator(".side-body .running-page").count()) === 1, "the New tab's Background, with one open: it shows, on its list, and the new tab goes", await page.locator(".side-tabs .side-tab .label").allInnerTexts());
+  check(JSON.stringify(await page.locator(".side-tabs .side-tab .label").allInnerTexts()) === JSON.stringify(["Background tasks"]) && (await page.locator(".side-body .running-page").count()) === 1, "the New tab's Background, with one open: it shows, on its list, and the new tab goes", await page.locator(".side-tabs .side-tab .label").allInnerTexts());
 
   // ---- a short command: its page, the command after a prompt, what it printed, Done; its box only as tall as those lines
   await ask(tool("bash", { command: "echo short-one", run_in_background: true }));

@@ -218,7 +218,7 @@ function NewTab({ column, tabKey, cwd, projectId, canRun, canChat, coming, actio
       {(canChat || coming || canRun) && (
         <div className="side-new-group">
           {(canChat || coming) && <Choice icon={MessageSquare} label="Side Chat" onChoose={newChat} />}
-          {canRun && <Choice icon={Layers} label="Background" onChoose={running} />}
+          {canRun && <Choice icon={Layers} label="Background tasks" onChoose={running} />}
         </div>
       )}
       {groups.map((group) => (

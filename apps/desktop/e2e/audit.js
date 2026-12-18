@@ -133,11 +133,13 @@ const byId = (id) => saved().find((t) => t.id === id);
     return {
       // A row with no priority (these checks' tasks have none): nothing where its priority goes.
       noPriority: r?.querySelector(".task-priority")?.childElementCount === 0,
-      // A task's state is its row's dot (or none), never an icon by its title; its group's heading has its icon.
+      // A task's state is its row's, in its first column: in progress, its dot (or none); else its group's icon. Never an icon
+      // by its title, nor on a heading (the user's call, Dec 17).
       onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-run")).length,
       states: document.querySelectorAll(".kanban .task-row > .task-state").length,
       rows: document.querySelectorAll(".kanban .task-row").length,
-      onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !!h.querySelector(".state-icon")),
+      onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !h.querySelector(".state-icon")),
+      rowIcons: [...document.querySelectorAll(".kanban .task-row")].every((r) => (["backlog", "todo", "done", "canceled", "recurring"].includes(r.dataset.status) ? !!r.querySelector(".task-state > .state-icon") : !r.querySelector(".task-state > .state-icon"))),
       // A heading's background is its ::before's, 1 in from its top and bottom, as its rows' are.
       headings: [...document.querySelectorAll(".kanban-heading")].map((h) => getComputedStyle(h, "::before").backgroundColor),
     };
@@ -146,23 +148,20 @@ const byId = (id) => saved().find((t) => t.id === id);
     looks.noPriority &&
       looks.rows > 0 && looks.onRows === 0 && looks.states === looks.rows &&
       looks.onHeadings &&
+      looks.rowIcons &&
       looks.headings.length > 1 &&
       looks.headings[0] !== "rgba(0, 0, 0, 0)" &&
       looks.headings.slice(1).every((bg) => bg === "rgba(0, 0, 0, 0)"),
-    "3. The board: a row's priority only once it has one (none, nothing there); its state its first column's (a dot, or Start), no icon by its title; only the hovered heading is highlighted",
+    "3. The board: a row's priority only once it has one (none, nothing there); its state its first column's (in progress, its dot; else its group's icon), no icon by its title nor on a heading; only the hovered heading is highlighted",
     looks,
   );
-  // The board's statuses, each its icon in its color: Working, Needs you (it waits on you), Ready, In PR, Backlog, Bots, Done.
+  // The board's groups top to bottom, no icon on any heading (its rows have theirs: the user's call, Dec 17).
   const statuses = await page.evaluate(() =>
-    [...document.querySelectorAll(".kanban-heading")].map((h) => {
-      const icon = h.querySelector(".state-icon");
-      const caret = h.querySelector(".caret");
-      return [h.querySelector(".label")?.textContent, icon?.dataset.state, icon && getComputedStyle(icon).color, caret && getComputedStyle(caret).color];
-    }),
+    [...document.querySelectorAll(".kanban-heading")].map((h) => [h.querySelector(".label")?.textContent, h.closest(".kanban-group")?.dataset.group, h.querySelectorAll(".state-icon").length]),
   );
   const GROUPS = { Done: "done", "In progress": "in_progress", Todo: "todo", Backlog: "backlog", Recurring: "recurring", Canceled: "canceled", Bots: "bots" };
-  // Light or dark: every heading's but Done's the one shade, --muted (Backlog's and Canceled's, Bots' too); Done the check,
-  // --added (green). A row's dot: one asking you
+  // Light or dark: every row's icon but Done's the one shade, --muted (Backlog's and Canceled's, Recurring's too); Done the
+  // check, --added (green). An In progress row's dot: one asking you
   // --busy (orange), one new to you --unread (blue), one at work the void's static on --faint.
   const COLOR = {
     todo: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
@@ -177,19 +176,23 @@ const byId = (id) => saved().find((t) => t.id === id);
     running: ["rgb(154, 148, 140)", "rgb(111, 106, 99)"],
   };
   const names = Object.keys(GROUPS);
-  // No row has its group's icon (that's its heading's alone); a row's dot (one doing something) in its color.
+  // Each row its group's icon, in its color, where its status goes; an In progress one its dot instead (one doing something,
+  // in its color), as the sidebar's rows.
   const rowIcons = await page.evaluate(() =>
+    [...document.querySelectorAll(".kanban .task-row .task-state .state-icon")].map((i) => [i.dataset.state, getComputedStyle(i).color, i.closest(".kanban-group").dataset.group]),
+  );
+  const dots = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban .task-row .activity-dot")].map((d) => [d.dataset.activity, getComputedStyle(d).backgroundColor, d.closest(".kanban-group").dataset.group]),
   );
-  const sameAsHeading = await page.evaluate(() => document.querySelectorAll(".kanban .task-row .state-icon, .kanban .bot-row .state-icon").length === 0);
   check(
     statuses.length > 1 &&
-      statuses.every(([name, status, color, caret]) => GROUPS[name] === status && (!COLOR[status] || COLOR[status].includes(color)) && (status === "done" || color === caret)) &&
+      statuses.every(([name, group, icons]) => GROUPS[name] === group && icons === 0) &&
       statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)) &&
-      rowIcons.every(([state, color]) => COLOR[state]?.includes(color)) &&
-      sameAsHeading,
-    "45. The board's groups and Bots, each its icon in its color, top to bottom: Done, In progress, Todo, Backlog, Recurring, Canceled, Bots; no row with an icon, only its dot in its color (asking you orange, new to you blue)",
-    { statuses, rowIcons, sameAsHeading },
+      rowIcons.length > 0 &&
+      rowIcons.every(([state, color, group]) => state === group && group !== "in_progress" && COLOR[state]?.includes(color)) &&
+      dots.every(([state, color, group]) => group === "in_progress" && COLOR[state]?.includes(color)),
+    "45. The board's groups and Bots top to bottom, no icon on a heading: Done, In progress, Todo, Backlog, Recurring, Canceled, Bots; each row its group's icon in its color (Done's green), an In progress one its dot in its color (asking you orange, new to you blue)",
+    { statuses, rowIcons, dots },
   );
   // A row with none: its priority's menu from its right-click menu's Priority.
   await page.locator(".kanban .task-row").first().click({ button: "right" });
@@ -313,7 +316,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     pills: (await props.locator(".pill .pill-label").allInnerTexts()).map((p) => p.trim()),
     maker: await page.locator('.kanban .composer [aria-label="Made by you"]').count(),
   };
-  check(box.titles === 1 && box.placeholder === "Title" && same(box.pills, ["No priority", "You"]) && box.maker === 1, "11. Opened out: the title atop, its Priority and who's making it (You) along its bottom", box);
+  check(box.titles === 1 && box.placeholder === "Name" && same(box.pills, ["No priority", "You"]) && box.maker === 1, "11. Opened out: the title atop, its Priority and who's making it (You) along its bottom", box);
   await toggle.click();
   await props.waitFor({ state: "detached" });
   const afterFold = await optionsState();
@@ -507,7 +510,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await start.hover();
   const startTip = await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null);
   const startLook = await start.evaluate((b) => {
-    const icon = b.closest(".kanban-group").querySelector(".kanban-heading .state-icon").getBoundingClientRect();
+    const icon = b.closest(".kanban-group").querySelector(".kanban-heading .label").getBoundingClientRect();
     const box = b.getBoundingClientRect();
     const label = b.closest(".task-title")?.querySelector(":scope > .label")?.getBoundingClientRect();
     return { words: b.textContent.trim(), icon: b.querySelector("svg")?.getAttribute("class") ?? null, afterTitle: !!label && box.left > label.right && box.left - label.right <= 8.5, heading: Math.round(icon.left) };

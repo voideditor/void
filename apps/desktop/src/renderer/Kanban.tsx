@@ -22,7 +22,6 @@ import { editThread, markRead, markUnread, renameProject, renameThread, STATUS_E
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import type { ShellActions } from "./shellActions";
 import { openSide } from "./sideTabs";
-import { StateIcon } from "./stateIcons";
 import { taskChats } from "./seen";
 import { chatsIn } from "./target";
 import { historyOf, linesOfRow, remoteHistory, TaskRow, type Row } from "./TaskRow";
@@ -247,7 +246,8 @@ function useBoardMenu(project: Project | null, justMeFor: string | null, actions
  * one picked, its box asked for it (askBox). Remote boards offer settings without the New submenu.
  */
 function BoardMenu({ project, menu, children }: { menu: MenuEntry[]; project: Project | null; children: ReactNode }) {
-  const kinds = newEntries((kind) => askBox(kind));
+  // New › on the board: its box making that, opened out, as every New opens it.
+  const kinds = newEntries((kind) => askBox(kind, undefined, true));
   return (
     <RightClickMenu entries={project?.remote ? menu : [{ label: "New", submenu: kinds }, "separator", ...menu]}>
       {children}
@@ -305,7 +305,6 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
                 key={id}
                 id={id}
                 label={label}
-                icon={<StateIcon state={id} />}
                 rows={inGroup}
                 folded={folded.has(id)}
                 order={order}

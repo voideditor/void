@@ -194,8 +194,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   });
   check(
     // History's icon, lucide's RotateCcwClock now (History its old name).
-    same(opened, { crumb: "demo", title: "Tests", facts: 0, backs: 0, arrows: 1, tabs: ["Instructions", "Runs"], icons: [[], []], picked: "Instructions", adds: 0, settings: 0, composer: 0 }),
-    "a bot clicked: its page (not its project's settings): ← demo › Tests (Back's arrow in its crumb), no Back under it, Instructions (picked) and Runs; no text box",
+    same(opened, { crumb: "demo", title: "Bot: Tests", facts: 0, backs: 0, arrows: 1, tabs: ["Instructions", "Runs"], icons: [[], []], picked: "Instructions", adds: 0, settings: 0, composer: 0 }),
+    "a bot clicked: its page (not its project's settings): ← demo › Bot: Tests (Back's arrow in its crumb), no Back under it, Instructions (picked) and Runs; no text box",
     opened,
   );
   check(same(await pickedOut(), ["demo"]), "its project picked out in the sidebar, as a task's page has it", await pickedOut());
@@ -233,10 +233,10 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const runsPicked = await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent();
   check(
     same(listed.map(({ when: _, ...r }) => r), [
-      { run: "run:run-totals", verdict: "failed", robot: false, group: "Fix the totals", task: "Round totals to cents", commit: "f0e1d2c", tall: 36 },
-      { run: "run:run-receipt", verdict: "passed", robot: false, group: "Add the receipt", task: "Add the receipt page", commit: "a1b2c3d", tall: 36 },
-    ]) && listed.every((r) => / ago$/.test(r.when ?? "")) && same(parts, [["Fix the totals", "true"], ["Add the receipt", "true"]]) && runsPicked === "Runs",
-    "Runs (picked): its swarms, each under its name (open), the latest run's first; under each, a row a review of its commits (36 tall): its verdict, the commit's subject and short id, when; no robot by a swarm's name",
+      { run: "run:run-totals", verdict: "failed", robot: false, group: "Swarm: Fix the totals", task: "Round totals to cents", commit: "f0e1d2c", tall: 36 },
+      { run: "run:run-receipt", verdict: "passed", robot: false, group: "Swarm: Add the receipt", task: "Add the receipt page", commit: "a1b2c3d", tall: 36 },
+    ]) && listed.every((r) => / ago$/.test(r.when ?? "")) && same(parts, [["Swarm: Fix the totals", "true"], ["Swarm: Add the receipt", "true"]]) && runsPicked === "Runs",
+    "Runs (picked): its swarms, each under its name (open, Swarm: before it), the latest run's first; under each, a row a review of its commits (36 tall): its verdict, the commit's subject and short id, when; no robot by a swarm's name",
     { listed, parts, runsPicked },
   );
 
@@ -259,7 +259,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     page: document.querySelector(".page-title .bar-title")?.textContent ?? null,
   }));
   check(
-    same({ ...shown, verdict: shown.verdict && { outcome: shown.verdict.outcome, said: shown.verdict.said, label: shown.verdict.label, after: shown.verdict.after } }, { tab: "Transcript", right: true, cards: 2, picked: ["run:run-totals"], verdict: { outcome: "Failed", said: "Nothing tests the rounding", label: "Verdict", after: true }, said: true, page: "Tests" }),
+    same({ ...shown, verdict: shown.verdict && { outcome: shown.verdict.outcome, said: shown.verdict.said, label: shown.verdict.label, after: shown.verdict.after } }, { tab: "Transcript", right: true, cards: 2, picked: ["run:run-totals"], verdict: { outcome: "Failed", said: "Nothing tests the rounding", label: "Verdict", after: true }, said: true, page: "Bot: Tests" }),
     "a run clicked: its Transcript at the list's right (its review chat from its first message, then at its end its Verdict: Failed, what it found), the list staying, its row picked out, the bot's page still",
     shown,
   );
@@ -283,7 +283,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     const go = document.querySelector(".bot-page .bot-transcript .side-body > .sub-bar > .crumb.go-to");
     return { words: go?.textContent ?? null, arrow: !!go?.querySelector(":scope > svg.lucide-arrow-up-right"), first: !!go && go.closest(".side-body")?.firstElementChild === go.parentElement };
   });
-  check(same(goTo, { words: "Go to Fix the totals", arrow: true, first: true }), "atop the Transcript, a bar: Go to its task, ArrowUpRight after it", goTo);
+  check(same(goTo, { words: "Go to Swarm: Fix the totals", arrow: true, first: true }), "atop the Transcript, a bar: Go to Swarm: its task, ArrowUpRight after it", goTo);
 
   // ---- it stays as the tabs change, as a task's column does: Instructions beside it; back on Runs, its card still picked out
   await tab("Instructions").click();
@@ -303,12 +303,12 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     run: document.querySelector('[data-pane="side"] .running-item .sub-bar .bar-title')?.textContent ?? null,
     said: document.querySelector('[data-pane="side"] .running-item .run-view .message')?.textContent?.includes("Review commit f0e1d2c") ?? false,
   }));
-  check(same(went, { page: "Fix the totals", tab: "Background", run: "Tests", said: true }), "Go to: the task's page, its column on its Background tab, open on the run (its review chat)", went);
+  check(same(went, { page: "Fix the totals", tab: "Background tasks", run: "Bot: Tests", said: true }), "Go to: the task's page, its column on its Background tasks tab, open on the run (its review chat, Bot: its bot)", went);
   // No Back button (the crumbs and ⌘←): ⌘← with nothing focused goes back.
   await goBack();
   await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor({ timeout: 5000 });
   const returned = await page.evaluate(() => ({ page: document.querySelector(".bot-page .page-title .bar-title")?.textContent ?? null, picked: [...document.querySelectorAll(".bot-page .running-row.selected")].map((c) => c.dataset.running) }));
-  check(same(returned, { page: "Tests", picked: ["run:run-totals"] }), "⌘←: the bot's page, on Runs, the run's Transcript open as it was, its card picked out", returned);
+  check(same(returned, { page: "Bot: Tests", picked: ["run:run-totals"] }), "⌘←: the bot's page, on Runs, the run's Transcript open as it was, its card picked out", returned);
 
   await page.locator(".bot-page .bot-transcript .side-tab").hover();
   await page.locator('.bot-page .bot-transcript button[aria-label="Close Transcript"]').click();
@@ -394,7 +394,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.keyboard.press("Shift+Enter");
   await page.keyboard.type("No jargon.");
   await page.keyboard.press("Enter");
-  const madeShown = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent().catch(() => null)) === "Check the copy reads well", 10000);
+  const madeShown = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent().catch(() => null)) === "Bot: Check the copy reads well", 10000);
   const made = reviewers().find((r) => r.name === "Check the copy reads well");
   const madePage = await page.evaluate(() => ({
     picked: document.querySelector(".bot-page .main-header .main-tab-item.selected .label")?.textContent ?? null,

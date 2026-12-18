@@ -349,8 +349,8 @@ const savedThreads = () => savedChats(DATA);
     })),
   );
   check(
-    headings.some((h) => h.name === "In progress") && !headings.some((h) => h.name === "Done") && headings.every((h) => h.caret && h.icon && h.count === h.rows) && (await page.locator(".kanban-bots").count()) === 0,
-    "the board's groups' headings: each its caret at its left, then its icon, name and count; no PR Reviewers",
+    headings.some((h) => h.name === "In progress") && !headings.some((h) => h.name === "Done") && headings.every((h) => h.caret && !h.icon && h.count === h.rows) && (await page.locator(".kanban-bots").count()) === 0,
+    "the board's groups' headings: each its caret at its left, then its name and count, no icon (its rows have theirs); no PR Reviewers",
     headings,
   );
   check((await page.locator(".sidebar .tree :is(.line-counts, .pr-step)").count()) === 0, "the sidebar's project rows show no line counts or next steps (a board's rows do: board-steps.js)");

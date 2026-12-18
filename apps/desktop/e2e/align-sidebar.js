@@ -317,6 +317,8 @@ function kanbanRows() {
       label: text(title?.querySelector(":scope > .label")),
       // Its state's dot, in its first column; its pull requests' button.
       dot: box(row.querySelector(":scope > .task-state .activity-dot")),
+      // Not in progress, its group's icon there instead (the user's call, Dec 17: icons on rows, none on headings).
+      icon: box(row.querySelector(":scope > .task-state .state-icon")),
       prs: box(row.querySelector(":scope > .task-prs .row-pr svg")),
       person: box(row.querySelector(":scope > .task-person .avatar")),
       personName: text(row.querySelector(":scope > .task-person .label")),
@@ -329,7 +331,6 @@ function kanbanRows() {
   });
   const headings = [...document.querySelectorAll(".kanban .kanban-heading")].map((heading) => {
     const caret = heading.querySelector(":scope > .caret");
-    const icon = heading.querySelector(":scope > .state-icon");
     const b = box(heading);
     return {
       group: heading.closest(".kanban-group")?.dataset.group,
@@ -338,8 +339,8 @@ function kanbanRows() {
       // Its edges and height, its rows' too.
       edges: { x: b.x, r: b.r, h: b.h },
       caret: box(caret),
-      // Its icon's middle.
-      icon: icon && { cx: box(icon).cx, cy: box(icon).cy },
+      // No icon of its own (its rows have theirs).
+      icons: heading.querySelectorAll(":scope > .state-icon").length,
       label: words(heading.querySelector(":scope > .label")),
       count: words(heading.querySelector(":scope > .kanban-count")),
     };
@@ -626,8 +627,9 @@ function checkKanban(theme, { rows, headings }) {
     const middle = (h.background.y + h.background.b) / 2;
     return [
       // On its name's capitals' middle (Needs you, Ready: what the eye goes by), not its lowercase letters' as a row's.
-      ...offBy([[`${h.group}'s caret off its name's capitals' middle`, h.caret.cy, h.label.capMid], [`${h.group}'s icon off its name's capitals' middle`, h.icon.cy, h.label.capMid]]),
-      ...offBy([[`${h.group}'s caret off its middle`, h.caret.cy, middle], [`${h.group}'s icon off its middle`, h.icon.cy, middle]], 0.01),
+      ...offBy([[`${h.group}'s caret off its name's capitals' middle`, h.caret.cy, h.label.capMid]]),
+      ...offBy([[`${h.group}'s caret off its middle`, h.caret.cy, middle]], 0.01),
+      ...(h.icons ? [`${h.group}'s heading has an icon`] : []),
       ...offBy(
         under.flatMap((r) => [
           [`${h.group}'s left off ${named(r)}'s`, h.edges.x, r.row.x],
@@ -635,15 +637,15 @@ function checkKanban(theme, { rows, headings }) {
           [`${h.group}'s height off ${named(r)}'s`, h.edges.h, r.row.h],
         ]),
       ),
-      // Its rows in under its name: their titles start where its name does, their dots under its icon (by their middles).
-      ...offBy(under.map((r) => [`${h.group}'s name over ${named(r)}'s title`, h.label.left, r.label?.left ?? 0])),
-      ...offBy(under.filter((r) => r.dot).map((r) => [`${h.group}'s icon over ${named(r)}'s dot`, h.icon.cx, r.dot.cx])),
-      ...(under.some((r) => h.icon.cx + 7 > (r.label?.left ?? 0)) ? [`${h.group}'s icon not left of its rows' titles`] : []),
+      // Its name over its rows' icons: theirs start where its name does (a dot, 8 across, by its middle: 7 in), their titles past them.
+      ...offBy(under.filter((r) => r.icon).map((r) => [`${h.group}'s name over ${named(r)}'s icon`, h.label.left, r.icon.x])),
+      ...offBy(under.filter((r) => r.dot).map((r) => [`${h.group}'s name over ${named(r)}'s dot`, h.label.left + 7, r.dot.cx])),
+      ...(under.some((r) => (r.label?.left ?? 0) < h.label.left + 14) ? [`${h.group}'s rows' titles not past their icons`] : []),
       ...offPixels([[`${h.group}'s caret`, h.caret]]),
       ...(h.count ? offBy([[`${h.group}'s count off its name's baseline`, h.count.baseline, h.label.baseline]]) : [`${h.group}'s count missing`]),
     ];
   });
-  check(shown.length > 0 && heads.length === 0, at("each group's heading: its caret and icon on its name's capitals' middle, its count on its name's baseline, in its middle; as tall and wide as its rows; their titles under its name, their dots under its icon"), heads);
+  check(shown.length > 0 && heads.length === 0, at("each group's heading: its caret on its name's capitals' middle, no icon, its count on its name's baseline, in its middle; as tall and wide as its rows; its name over its rows' icons (or dots), their titles past them"), heads);
 }
 
 /**

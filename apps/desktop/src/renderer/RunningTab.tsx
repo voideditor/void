@@ -84,7 +84,8 @@ export function runEntry(run: ReviewRun, bots: readonly RepoReviewer[]): Entry {
     going,
     since: run.at,
     ended: going ? null : run.at,
-    title: run.reviewer,
+    // "Bot: " before its name, "Swarm: " before a swarm's (the user's call, Dec 17: "so i can even follow").
+    title: `Bot: ${run.reviewer}`,
     // The commit by its short id alone: its subject a second name by the bot's, read as a task's (the user's call, Dec 17).
     detail: run.commit.sha.slice(0, 7),
     state: reviewerIcon(run.review),
@@ -233,7 +234,7 @@ export function RunningList({ entries, by, bots = false, folds, picked, onFold, 
 }
 
 /**
- * One's page, as a task's is from its board: Background (its tab's icon, `Layers`, and its name: one button, which goes back
+ * One's page, as a task's is from its board: Background tasks (its tab's icon, `Layers`, and its name: one button, which goes back
  * to the list) › what it is, then what it did (A run).
  */
 function RunningItem({ pick, entry, cwd, onBack, onOpenFile }: { pick: Pick; entry: Entry | undefined; cwd: string | null; onBack: () => void; onOpenFile: OpenFile }) {
@@ -242,7 +243,7 @@ function RunningItem({ pick, entry, cwd, onBack, onOpenFile }: { pick: Pick; ent
       <div className="bar sub-bar">
         <button type="button" className="crumb" onClick={onBack}>
           <Layers size={14} className="crumb-icon" aria-hidden />
-          Background
+          Background tasks
         </button>
         <ChevronRight size={14} className="crumb-sep" aria-hidden />
         {entry?.bot}

@@ -38,6 +38,11 @@ const ICONS: Record<BoardState, LucideIcon> = {
 /** Those with a dot in them: In progress's ring, Recurring's cycle. */
 const DOTTED: ReadonlySet<BoardState> = new Set(["in_progress", "recurring"]);
 
+/**
+ * A board state's icon: on a row where its status goes (a task's not in progress: its group's; a bot's, Bots'), as the
+ * sidebar's rows have it, and in a Status menu; never on a group's heading (the user's call, Dec 17: "only the items should
+ * get an icon").
+ */
 export function StateIcon({ state }: { state: BoardState }) {
   const Icon = ICONS[state];
   return (

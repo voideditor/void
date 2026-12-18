@@ -772,7 +772,8 @@ svg {
   pointer-events: none;
 }
 
-/* Its rows' titles start where its headings' names do: past a caret, an icon and their gaps (12, 14, 8 each), 8 in. */
+/* Its rows' titles past their icons (where its headings' names start, over those icons: a caret and its gap, 12 and 8), the
+   icon and its gap (14 and 8), 8 in. */
 .kanban-tasks,
 .drag-stack {
   --title-in: calc(var(--inset-row) + 12px + 8px + 14px + 8px);
@@ -783,7 +784,7 @@ svg {
   display: flex;
   align-items: center;
   height: 36px;
-  padding-left: var(--title-in);
+  padding-left: calc(var(--inset-row) + 12px + 8px);
 }
 
 .kanban-group {

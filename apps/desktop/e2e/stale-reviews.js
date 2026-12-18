@@ -322,7 +322,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   // Its commit by its short id (a row shows no subject: the user's call, Dec 17), looked up by the commit's subject.
   const shortOf = (subject) => runs().find((r) => r.commit.subject === subject)?.commit.sha.slice(0, 7) ?? subject;
   const canceledCard = (subject, name) =>
-    page.locator(pastCards, { has: page.locator('.reviewer-icon[data-verdict="canceled"]') }).filter({ hasText: shortOf(subject) }).filter({ has: page.locator(`.label:text-is("${name}")`) }).first();
+    page.locator(pastCards, { has: page.locator('.reviewer-icon[data-verdict="canceled"]') }).filter({ hasText: shortOf(subject) }).filter({ has: page.locator(`.label:text-is("Bot: ${name}")`) }).first();
   // One stopped as it went (one of the first two at the polish), with its chat.
   await canceledCard("Polish the notes", (polishing || [])[0]?.reviewer ?? "").click();
   // Its page in the tab's place (A run), as pr-reviews.js opens one.

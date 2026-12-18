@@ -171,12 +171,11 @@ const reviewers = () => {
     order,
   );
 
-  // ---- a started task's state: its dot alone (no group icon on a row: that's its heading's), blue while its agents finished
-  // since it was last shown, 8 across (Claude's), under its heading's icon; none on one seen; no icons by any title
+  // ---- a started task's state: its dot alone (in progress, no group icon: the sidebar's rows' way), blue while its agents
+  // finished since it was last shown, 8 across (Claude's), under its heading's name's start (no icon on a heading); none on
+  // one seen; no icons by any title
   const states = { receipt: await statusOf("Add the receipt"), totals: await statusOf("Fix the totals") };
   const under = await row("Add the receipt").evaluate((r) => {
-    const heading = r.closest(".kanban-group").querySelector(".kanban-heading .state-icon");
-    const icon = heading.getBoundingClientRect();
     const mine = r.querySelector(".task-state .activity-dot");
     const dot = mine.getBoundingClientRect();
     const [title, name] = [r.querySelector(".task-title .label").getBoundingClientRect(), r.closest(".kanban-group").querySelector(".kanban-heading .label").getBoundingClientRect()];
@@ -186,7 +185,7 @@ const reviewers = () => {
     const blue = getComputedStyle(probe).color;
     probe.remove();
     return {
-      centered: Math.abs(icon.left + icon.width / 2 - (dot.left + dot.width / 2)) <= 0.5,
+      centered: Math.abs(name.left + 7 - (dot.left + dot.width / 2)) <= 0.5,
       alone: r.querySelectorAll(".task-state > :not(.row-buttons)").length === 1 && !r.querySelector(".task-state > :not(.row-buttons) svg"),
       size: Math.round(dot.width),
       titleIn: Math.round(title.left - name.left),
@@ -194,8 +193,8 @@ const reviewers = () => {
     };
   });
   check(
-    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, alone: true, size: 8, titleIn: 0, blue: true }),
-    "a task done since it was last shown: its dot alone (no ring, no group icon), blue, 8 across, under its heading's icon, its title where its heading's name is; one seen, no dot; no icons by titles",
+    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, alone: true, size: 8, titleIn: 22, blue: true }),
+    "a task done since it was last shown: its dot alone (no ring, no group icon), blue, 8 across, under its heading's name's start, its title past it; one seen, no dot; no icons by titles",
     { states, under },
   );
 
@@ -446,15 +445,16 @@ const reviewers = () => {
   await moveBy("Tidy the logs", "Canceled");
   const canceled = await until(async () => (await headings()).includes("Canceled") && !!thread("Tidy the logs")?.canceledAt, 3000);
   const canceledFolded = (await row("Tidy the logs").count()) === 0;
-  const canceledIcon = await page.evaluate(() => document.querySelector('.kanban-group[data-group="canceled"] .kanban-heading .state-icon svg')?.getAttribute("class") ?? null);
   await page.locator('.kanban-group[data-group="canceled"] .kanban-heading').click();
   await row("Tidy the logs").waitFor({ timeout: 3000 });
+  // Its row's icon, where its status goes (no heading has one).
+  const canceledIcon = await row("Tidy the logs").evaluate((r) => r.querySelector(".task-state .state-icon svg")?.getAttribute("class") ?? null);
   const canceledGroup = (await statusOf("Tidy the logs")).group;
   await moveBy("Tidy the logs", "In progress");
   const uncanceled = await until(async () => (await statusOf("Tidy the logs")).group === "in_progress" && !thread("Tidy the logs")?.canceledAt && thread("Tidy the logs")?.worktreePath === canceledTree, 3000);
   check(
     !!canceled && canceledFolded && /circle-x|x-circle/.test(canceledIcon ?? "") && canceledGroup === "canceled" && !!uncanceled,
-    "Canceled by a row's Status (Linear's): in Canceled, folded at first, its heading's icon a ring with an x; back to In progress, not canceled, its worktree kept",
+    "Canceled by a row's Status (Linear's): in Canceled, folded at first, its row's icon a ring with an x; back to In progress, not canceled, its worktree kept",
     { canceled: !!canceled, canceledFolded, canceledIcon, canceledGroup, uncanceled: !!uncanceled },
   );
   // The same Status on every task, Linear's keys by them: 0 Backlog, 1 Todo, 2 In progress, 3 Done, 4 Canceled, the one
@@ -525,7 +525,9 @@ const reviewers = () => {
     page.evaluate(() => {
       const group = document.querySelector('.kanban-group[data-group="bots"]');
       return group && {
-        icon: group.querySelector(".kanban-heading .state-icon svg")?.getAttribute("class") ?? null,
+        // Its heading's none; a bot's row its robot.
+        headingIcon: !!group.querySelector(".kanban-heading .state-icon"),
+        icon: group.querySelector(".bot-row .task-state svg")?.getAttribute("class") ?? null,
         count: group.querySelector(".kanban-count")?.textContent ?? null,
         // Its own, not its rows' (a bot's ⋯): no +.
         buttons: [...group.querySelectorAll("button:not(.kanban-heading)")].filter((b) => !b.closest(".list-item")).length,
@@ -574,15 +576,15 @@ const reviewers = () => {
     };
   });
   check(
-    made?.runs?.kind === "local" && itsPage === "Check every change has a test" && same(bot, { name: "Check every change has a test", shared: "Shared with team", columns: ["task-state", "task-title", "task-prs", "task-lines", "task-priority", "task-share", "task-person", "task-time", "row-buttons task-more"], where: null, person: true, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    made?.runs?.kind === "local" && itsPage === "Bot: Check every change has a test" && same(bot, { name: "Bot: Check every change has a test", shared: "Shared with team", columns: ["task-state", "task-title", "task-prs", "task-lines", "task-priority", "task-share", "task-person", "task-time", "row-buttons task-more"], where: null, person: true, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
     "sent: a local review bot of the project's, its page opened (its first line its name); back on its board, in Bots, in a task's columns (no where tag: it runs here; shared, and who made it; its ⋯ at its right end), GitHub not asked for",
     { made, itsPage, bot },
   );
   const withOne = await botsGroup();
-  check(/lucide-bot/.test(withOne?.icon ?? "") && withOne?.count === "1" && withOne.buttons === 0 && withOne.last, "Bots, once there's one: our robot's head and its count, no +, last of all", withOne);
+  check(/lucide-bot|bot-icon/.test(withOne?.icon ?? "") && !withOne.headingIcon && withOne?.count === "1" && withOne.buttons === 0 && withOne.last, "Bots, once there's one: its count (no icon on its heading), its row our robot's head, no +, last of all", withOne);
   // Clicked, its page, not its project's settings.
   await page.locator(".bot-row").click();
-  const botOpened = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Check every change has a test", 5000);
+  const botOpened = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Bot: Check every change has a test", 5000);
   check(!!botOpened && (await page.locator(".project-settings-modal").count()) === 0, "a bot clicked: its page, not its project's settings");
 
   check(logs.length === 0, "no errors", logs);

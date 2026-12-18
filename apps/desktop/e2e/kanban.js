@@ -207,8 +207,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await modal.waitFor({ state: "detached" });
 
   // ---- a row, as Linear's: its state (Send, on hover, for a backlog one), its title, its pull requests, its lines, its
-  // priority, who sees it, who made it (their face), when; Send and ⋯ only on hover; its group's name with a count, its title
-  // starting where that name does
+  // priority, who sees it, who made it (their face), when; Send and ⋯ only on hover; its group's name with a count (no icon),
+  // over its row's icon (Backlog's, where its status goes), its title past that
   await page.mouse.move(2, 400);
   const rowLook = await page.evaluate(() => {
     const r = [...document.querySelectorAll(".kanban .task-row")].find((el) => el.dataset.title === "Write the docs");
@@ -216,6 +216,9 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     return {
       columns: [...r.children].map((c) => c.getAttribute("class")),
       under: Math.round(r.querySelector(".task-title > .label").getBoundingClientRect().left - group.querySelector(".kanban-heading .label").getBoundingClientRect().left),
+      icon: r.querySelector(".task-state > .state-icon")?.dataset.state ?? null,
+      iconUnder: Math.round((r.querySelector(".task-state > .state-icon")?.getBoundingClientRect().left ?? -99) - group.querySelector(".kanban-heading .label").getBoundingClientRect().left),
+      headingIcons: group.querySelectorAll(".kanban-heading .state-icon").length,
       avatar: r.querySelector(".task-person .avatar")?.textContent ?? null,
       height: Math.round(r.getBoundingClientRect().height),
       buttons: getComputedStyle(r.querySelector(".row-buttons")).visibility,
@@ -226,14 +229,17 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   });
   check(
     JSON.stringify(rowLook.columns) === JSON.stringify(["task-state", "task-title", "task-prs", "task-lines", "task-priority", "task-share", "task-person", "task-time", "row-buttons task-more"]) &&
-      rowLook.under === 0 &&
+      rowLook.under === 22 &&
+      rowLook.icon === "backlog" &&
+      rowLook.iconUnder === 0 &&
+      rowLook.headingIcons === 0 &&
       rowLook.avatar === "S" &&
       rowLook.height === 36 &&
       rowLook.buttons === "hidden" &&
       rowLook.step === "none" &&
       rowLook.heading === "Backlog" &&
       rowLook.count === "2",
-    "a row: its state (Start), its title where its group's name is, its pull requests, its lines, its priority, who sees it, who made it (their face), when; Start and ⋯ only on hover; under Backlog, with its count",
+    "a row: its state (Backlog's icon, under its group's name; none on the heading), its title past it, its pull requests, its lines, its priority, who sees it, who made it (their face), when; Start and ⋯ only on hover; under Backlog, with its count",
     rowLook,
   );
   await row("Write the docs").hover();

@@ -14,7 +14,7 @@ import { PullRequestIcon } from "./PullRequestIcon";
 import { readPr, startTask, useReadMenu } from "./queries";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { RowPeople } from "./RowPeople";
-import { ActivityDot, type Activity } from "./stateIcons";
+import { ActivityDot, StateIcon, type Activity } from "./stateIcons";
 import { useNow } from "./clock";
 import { Tip } from "./Tip";
 import { NameIn } from "./ui/NameIn";
@@ -127,9 +127,8 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
         onOpen();
       }}
     >
-      <span className="task-state">
-        <ActivityDot activity={activityOf(row)} />
-      </span>
+      {/* Where its status goes, as a sidebar row's: in progress, its dot (what its agents are doing); else its group's icon. */}
+      <span className="task-state">{row.group === "in_progress" ? <ActivityDot activity={activityOf(row)} /> : <StateIcon state={row.group} />}</span>
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
         {!renaming && <RunButton row={row} />}

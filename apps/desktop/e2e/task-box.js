@@ -238,7 +238,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     props: (await props.locator(".pill .pill-label").allInnerTexts()).map((t) => t.trim()),
     toggle: await toggle.getAttribute("aria-label"),
   };
-  check(same(opened, { placeholder: "Title", props: ["No priority", "You"], toggle: "Collapse" }), "opened out: Title atop, Priority and who's making it (You) along its bottom, its arrows turned in (Collapse)", opened);
+  check(same(opened, { placeholder: "Name", props: ["No priority", "You"], toggle: "Collapse" }), "opened out: Name atop, Priority and who's making it (You) along its bottom, its arrows turned in (Collapse)", opened);
   await title.fill("Release notes");
   // Its Priority as the row's: No priority and its icon till one's picked, as every priority's; 2, High.
   const boxIcons = () => page.locator('.kanban .pill[aria-label="Priority"] .priority-icon').count();
@@ -404,7 +404,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
       return {
         groups: [...new Set(rows.map((r) => r.closest(".kanban-group").dataset.group))],
         rows: rows.map((r) => `${r.dataset.title} · ${r.dataset.every}`),
-        status: rows.filter((r) => r.dataset.status && !r.querySelector(".state-icon, .task-title svg, .tag")).length,
+        // Recurring's icon where its status goes; nothing by its title, no tag.
+        status: rows.filter((r) => r.dataset.status && r.querySelector(".task-state > .state-icon")?.dataset.state === "recurring" && !r.querySelector(".task-title svg, .tag")).length,
         priority: rows.filter((r) => r.querySelector(".task-priority button")).length,
         recurringGroup: document.querySelectorAll('.kanban-group[data-group="recurring"]').length,
       };
@@ -415,7 +416,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   }, 5000);
   check(
     !!section && same(section.groups, ["recurring"]) && same(section.rows, ["Check the logs · day", "Update dependencies · week"]) && section.status === 2 && section.priority === 0 && section.recurringGroup === 1,
-    "on the board, in a Recurring group of their own: each a task's row, as any (no priority set, so none shown; newest first), no icon (Recurring's is its heading's), no tag",
+    "on the board, in a Recurring group of their own: each a task's row, as any (no priority set, so none shown; newest first), Recurring's icon where its status goes, nothing by its title, no tag",
     section,
   );
   const from = await row("Update dependencies").locator(".task-title > .label").boundingBox();

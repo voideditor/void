@@ -115,12 +115,12 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
     return shows("board demo");
   };
-  const BOT_RUNS = "bot Tests / Runs";
+  const BOT_RUNS = "bot Bot: Tests / Runs";
   const RUN = "task Fix the totals / Swarm Manager";
   /** The bot's page from the board shown, on Runs. */
   const openRuns = async () => {
     await page.locator('.kanban .bot-row[data-bot="Tests"]').click();
-    await shows("bot Tests / Instructions");
+    await shows("bot Bot: Tests / Instructions");
     await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
     return shows(BOT_RUNS);
   };

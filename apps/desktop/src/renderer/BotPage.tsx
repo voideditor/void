@@ -48,7 +48,8 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
       <header className="bar page-title">
         {crumb}
         <BotIcon color={botColor(bot.id, state.repoReviewers)} />
-        <span className="bar-title">{bot.name}</span>
+        {/* "Bot: " before its name, "Swarm: " before a swarm's (the user's call, Dec 17: "so i can even follow"). */}
+        <span className="bar-title">Bot: {bot.name}</span>
       </header>
       <Group orientation="horizontal" className="main-split">
         <Panel id="bot" minSize="360px" className="main-pane bot-main">
@@ -198,7 +199,7 @@ function Runs({ runs, bots, picked, onPick }: { runs: BotRun[]; bots: RepoReview
   // Its robot's in the page's title, not again by each run: a run is a commit of its task's, under the task's name.
   const entries = useMemo(() => runs.map(({ run, title }) => {
     const { bot: _bot, kind: _kind, kindName: _name, ...entry } = runEntry(run, bots);
-    return { ...entry, title: run.commit.subject, detail: run.commit.sha.slice(0, 7), group: { id: run.task, label: title } };
+    return { ...entry, title: run.commit.subject, detail: run.commit.sha.slice(0, 7), group: { id: run.task, label: `Swarm: ${title}` } };
   }), [runs, bots]);
   const [folds, setFolds] = useState<Folds>({});
   return <RunningList by="own" entries={entries} folds={folds} picked={picked && `run:${picked}`} onFold={setFolds} onPick={(pick) => onPick(pick.id)} />;
@@ -232,7 +233,7 @@ function Transcript({ run, task, onGo, onClose, onOpenFile }: { run: ReviewRun; 
             {task !== null && (
               <div className="bar sub-bar">
                 <button type="button" className="crumb go-to" onClick={onGo}>
-                  <NameIn id={run.task} className="label" text={`Go to ${task}`} />
+                  <NameIn id={run.task} className="label" text={`Go to Swarm: ${task}`} />
                   <ArrowUpRight size={14} />
                 </button>
               </div>

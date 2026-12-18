@@ -239,7 +239,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
           onRemoveFile={(file) => actions.changeFiles((all) => all.filter((f) => f !== file))}
           onAttach={(added) => actions.changeFiles((all) => [...all, ...added])}
           onError={setError}
-          head={box.shown && <input className="composer-title" aria-label="Title" value={box.fields.title} placeholder="Title" onChange={(e) => box.change({ title: e.target.value })} />}
+          head={box.shown && <input className="composer-title" aria-label="Name" value={box.fields.title} placeholder="Name" onChange={(e) => box.change({ title: e.target.value })} />}
           props={box.shown && <TaskOptions priority={box.fields.priority} onPriority={(priority) => box.change({ priority })} me={state.cloud.me?.name} justMe={justMe.pill} />}
           beside={!box.shown && justMe.pill}
           trailing={

@@ -25,17 +25,17 @@ import { Avatar } from "./ui/Avatar";
 
 const NEW_WORKTREE = "__new_worktree__";
 
-/** What the box makes: a Session, a Review bot or a Recurring one, those three alone (the user's calls, Dec 17: no Backlog; every row a session). */
+/** What the box makes: a Session, a Review bot or Repeats (a session on a schedule), those three alone (the user's calls, Dec 17: no Backlog; every row a session; "rename recurring to repeats everywhere"). */
 export type Kind = "run" | "reviewer" | "recurring";
 // Each its tooltip in Makes' menu: what it makes.
 const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
   run: { label: "Session", icon: <Play size={14} />, tip: "Adds to In progress" },
   reviewer: { label: "Review bot", icon: <BotIcon size={14} />, tip: "Reviews new PRs" },
-  recurring: { label: "Recurring", icon: <RotateCw size={14} />, tip: "Runs on a schedule" },
+  recurring: { label: "Repeats", icon: <RotateCw size={14} />, tip: "Runs on a schedule" },
 };
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
 /** What the board's right-click menu's New › calls each: what it makes. */
-const NEW: Record<Kind, string> = { run: "Session", reviewer: "Review bot", recurring: "Recurring" };
+const NEW: Record<Kind, string> = { run: "Session", reviewer: "Review bot", recurring: "Repeats" };
 
 /** New ›'s entries (docs/design.md, The board): what the box makes, in Makes' order, each with Makes' icon; one picked, `pick` told which. */
 export const newEntries = (pick: (kind: Kind) => void): MenuEntry[] => Object.keys(KIND).filter(isKind).map((kind) => ({ label: NEW[kind], icon: KIND[kind].icon, run: () => pick(kind) }));

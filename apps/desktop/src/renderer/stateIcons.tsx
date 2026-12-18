@@ -22,7 +22,7 @@ export const BotIcon = createLucideIcon("Bot", [
   ["path", { d: "M9.25 13.25v1.5M14.75 13.25v1.5", key: "eyes" }],
 ]);
 
-const NAMES: Record<BoardState, string> = { done: "Done", in_progress: "In progress", todo: "Todo", backlog: "Backlog", recurring: "Recurring", canceled: "Canceled", bots: "Bots" };
+const NAMES: Record<BoardState, string> = { done: "Done", in_progress: "In progress", todo: "Todo", backlog: "Backlog", recurring: "Repeats", canceled: "Canceled", bots: "Bots" };
 const ACTIVITY: Record<Activity, string> = { running: "Running", asking: "Needs feedback", new: "New" };
 
 const ICONS: Record<BoardState, LucideIcon> = {

@@ -8,6 +8,9 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 
 - **Quiet.** Text and alignment carry the layout, not boxes. A border or a fill marks something you can act on, something
   floating over the page (a menu, a dialog), or a block of content (code, a tool call). Nothing else gets one.
+- **Recurring is Repeats.** Wherever the app names sessions asked again on a schedule (Makes, New ›, the board's group,
+  its icon's name, what's said when one can't be made) it says Repeats, or repeating in a sentence (the user's call,
+  Dec 17: "rename recurring to repeats everywhere"); the code still says recurring (`kind: "recurring"`, `addRecurring`).
 - **Every row is a session.** What the board and the sidebar list, and the box makes, is a session in every word the app
   shows: New session, Session (Makes, New ›), "Session: " (a bot's runs), No sessions (the user's call, Dec 17: "everywhere
   we call rows a swarm or a task or anything else we should now refer to rows as a session"). The code and this doc still
@@ -530,7 +533,7 @@ request has only what's new (GitHub takes no more commits on a merged one); its 
 The board's states, each one icon, in one place (stateIcons.tsx), drawn the same wherever it's shown: on its group's
 heading, on each row under it, and by its name in a Status menu; 14, in its color. Done's `CircleCheck` (`--added`); In
 progress's ring (`Circle`, `--muted`) with a dot in it; Todo's `Circle` (`--muted`); Backlog's `CircleDashed` (`--muted`);
-Recurring's cycle (`RotateCw`, `--muted`) with a dot in it; Canceled's `CircleX` (a ring with an x in it, Linear's; `--muted`): every one but Done's in one shade,
+Repeats' cycle (`RotateCw`, `--muted`) with a dot in it; Canceled's `CircleX` (a ring with an x in it, Linear's; `--muted`): every one but Done's in one shade,
 so no heading looks brighter than another; Bots' robot, our own (one
 soft rounded head, a short antenna with a dot on it, two upright eyes, round caps and joins, lucide's weight, drawn as
 Claude's icons are), `--muted`. The dot (`--dot`, 6, round, inside its ring) says what a task's agents are doing: at work,
@@ -987,32 +990,38 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   goes, as the sidebar's rows have them: an In progress task its dot
   (what its agents are doing: at work, asking you, done since you last looked; seen, nothing, its place blank: the user's
   call, Dec 17, after a day with a faint dot there); any other its group's State
-  icon (Todo's ring, Backlog's dashed one, Done's check, Canceled's x, Recurring's cycle); a bot its robot; their titles a
+  icon (Todo's ring, Backlog's dashed one, Done's check, Canceled's x, Repeats' cycle); a bot its robot; their titles a
   level past its name (22). Its groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those
   marked done (its Status; In progress takes one back, and so does writing to it); In progress, every started task, its
-  icon's dot saying what its agents are doing, its history a button (its newest's icon alone, no tooltip: its pushes and pull requests); Todo, those moved there;
+  icon's dot saying what its agents are doing, its history a button (its newest's icon alone, no tooltip: its pushes and pull requests); right under
+  it Bots, then Repeats (the user's calls, Dec 17: "bots immediately below in progress", "recurring immediately below
+  bots"); Todo, those moved there;
   Backlog, those not started, and those moved back there. A row's Status (a submenu under its Priority) is the same on
   every task's menu, recurring ones' too, as Linear's, its keys by them: 0 Backlog, 1 Todo, 2 In progress, 3 Done,
-  4 Canceled, each with its group's icon, the one it's in picked out (a recurring one in Recurring, In progress).
+  4 Canceled, each with its group's icon, the one it's in picked out (a recurring one in Repeats, In progress).
   Any task goes to any of them: one started, moved to Backlog or Todo, is shelved there (`shelved`: its worktree, chats
   and work kept as they are; Run there, In progress, or writing to it, and it's in progress as it was); one not started,
   moved to In progress, starts as Run starts it; Done and Canceled mark it so (`doneAt`, `canceledAt`: its worktree and
-  work kept; writing to it, it's in progress again). Then those out of that line: Recurring, the tasks asked again on a
+  work kept; writing to it, it's in progress again). Out of that line: Repeats (under Bots), the tasks asked again on a
   schedule (in progress: one moved to Done, Canceled, Backlog or Todo shows there till it's next asked, and comes back);
-  Canceled, those marked so (Linear's: closed, not done); then Bots. Done and Canceled are folded at first. An archived
+  Canceled, last, those marked so (Linear's: closed, not done). Done and Canceled are folded at first; a folded group opens
+  as something's added to it, so it shows there: a row new on the board or come from another group (its Status picked, Run,
+  a teammate's moved), a bot made; not as a board's first shown, nor for a teammate's task first synced in (the user's call,
+  Dec 17: "if something gets added to a category ... it should always do this"). The sidebar's lists go in the board's
+  order (In progress, Repeats, Todo, Backlog, then Done and Canceled). An archived
   task (its menu's Archive: its worktree archived, the app's, or its own chat closed) isn't on the board, nor in the
   sidebar: Settings has them, to restore or delete (Archived worktrees, Closed chats); one shown (from a link) opens only to
   read, a bar in its input box's place (its icon, Archived, and Restore, its task's worktree back, or its own chat). A task moves on its own only from Backlog (or Todo) to In progress, as
   it's started; Done and Canceled are only ever yours to mark. Its state as it's worked out and shared with the team (`TaskStatus`:
   working, needs you, ready, in PR, backlog, done) stays the same; Todo, Done and shelved are this computer's. A recurring task is a task as any other (its row a task's: its
   priority, dragged into order, opened, its whole menu), asked its words again in its chat on its schedule, in
-  Recurring; its menu's Repeats, after its Status, is its schedule (Schedule: Never, Hourly, Daily, Weekly, then its
+  Repeats; its menu's Repeats, after its Status, is its schedule (Schedule: Never, Hourly, Daily, Weekly, then its
   days and time, and when it's next asked, then Save; changed, next as the new one has it, from now); Never (as its × in the
-  project's settings) makes it a task as any, out of Recurring into its own group; deleted, it's gone, not made again.
+  project's settings) makes it a task as any, out of Repeats into its own group; deleted, it's gone, not made again.
   Every task's menu has Repeats (Never, till it repeats; opened, Daily is picked as if just clicked, and Save makes it so):
   Hourly, Daily or Weekly picked, it repeats from then on,
-  at now's minute, time and day till they're changed, in Recurring, asked its words (its first message) again at the
-  schedule's next time, not now (it's run); so one taken out of Recurring is put back the same way. Then Bots, its project's review bots (every
+  at now's minute, time and day till they're changed, in Repeats, asked its words (its first message) again at the
+  schedule's next time, not now (it's run); so one taken out of Repeats is put back the same way. Then Bots, its project's review bots (every
   project's, on All projects, each with its project's name), only while there are any, as any group: its heading a group's (Bots' robot, State icon; one's
   made in the box, its Makes Review bot); each bot a row as a task's is, in its columns (Task row): its robot where a task's dot is
   (Bot icon, `--muted`, as its heading's: no row brighter than another), its name where a title is, its priority where a
@@ -1023,13 +1032,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Can’t be undone."); clicked, its page (A bot). Right-clicked anywhere with no menu of its own (its empty room, a
   group's heading; not a row, a task's or a bot's, whose menu is its own, nor a teammate's task's, which has none; nor
   its box), its own menu, at the pointer as every right-click menu (2 right of it): New, a submenu of what its box makes,
-  in Makes' order, each with Makes' icon: Session (`Play`), Review bot (Bots' robot), Recurring (`RotateCw`). Picking one keeps the draft and focuses the description, the box making it, folded or out as it
+  in Makes' order, each with Makes' icon: Session (`Play`), Review bot (Bots' robot), Repeats (`RotateCw`). Picking one keeps the draft and focuses the description, the box making it, folded or out as it
   was, never opened out (the user's call, Dec 17: "it should not open expanded mode but instead just focus the chat and
   choose the correct setting"). A project's row's New session and New review bot do the same on its board, making a Session
   or a Review bot (named by its first line, or its Name with the box out). Project settings and Just me follow New on project boards.
   The column
   beside it doesn't show. Under the column, kept at the bottom, the task box, as wide as it and as far in (each at least 28 from
-  the board's sides, `--kanban-inset`; `--text-md`): one line at first, "↩ to run, ⌘↩ creates a review bot" while Session's picked (its keys drawn, Keys, centered on its words; "Enter", "Ctrl+Enter" off a Mac; Recurring picked, "⌘↩ creates a review bot" alone; a review bot's, "Check each PR for…"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
+  the board's sides, `--kanban-inset`; `--text-md`): one line at first, "↩ to run, ⌘↩ creates a review bot" while Session's picked (its keys drawn, Keys, centered on its words; "Enter", "Ctrl+Enter" off a Mac; Repeats picked, "⌘↩ creates a review bot" alone; a review bot's, "Check each PR for…"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
   restart too. Switching boards restores the draft immediately.
   Shift+Enter adds a line, and a line more (typed, or pasted) is only that: the box opens out by its arrows alone (Andrew's
   way, the user's call, Dec 17, after a day of Shift+Enter opening it). Its arrows at the left under the box (`Maximize2`,
@@ -1046,11 +1055,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   immediately.
   Under the box, from its left: its arrows, the Worktree picker, the Project picker where there is one. At its right, the
   task type (Makes), then the model picker, then permissions. These controls move together to the next line if space runs out. Session
-  (`Play`) is the default. The other choices are Review bot (`BotIcon`) and Recurring (`RotateCw`), those three alone: no
+  (`Play`) is the default. The other choices are Review bot (`BotIcon`) and Repeats (`RotateCw`), those three alone: no
   Backlog (the user's call, Dec 17; a task still goes to Backlog by its Status). ⌘↩ creates a review bot of what's typed,
   whatever's picked. The menu shows ↩ by the selection and ⌘↩ by Review bot. The respective tooltips read "Adds to In
   progress", "Reviews new PRs" and "Runs on a schedule". A review bot uses the title or first line as its name and
-  the description as its instructions. Recurring shows its schedule just before the task type, initially every day at
+  the description as its instructions. Repeats shows its schedule just before the task type, initially every day at
   the current time. Both run on this computer.
   Just me is available from the board's ⋯ or by right-clicking the board. While enabled, its pill (`User`, "Just me", × to turn it off) sits by Send,
   on the priority row when the box is open. Sending folds the box and resets the title, priority and task type: a session's at once (its page shows at once); a review bot's or a recurring one's once it's made and its page shows, the box keeping what's typed till then (no frame of the board with its box emptied).
@@ -1568,7 +1577,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   until when (`list_chats`), what was said and run in them (`search_chats`), and a chat's messages with its tool calls,
   paged (`read_chat`); of the team the task is shared with, unless it asks for every team the user's in; never the chat
   itself, nor a team the user isn't in. Each task listed says its group on its project's board (`board`: Backlog, Todo, In
-  progress, Done, Canceled or Recurring, as its board has it: `shared/kanban.ts` boardGroupOf), so the user's backlog is a
+  progress, Done, Canceled or Repeats, as its board has it: `shared/kanban.ts` boardGroupOf), so the user's backlog is a
   board's Backlog, not every task not started; a project removed from the app is on no board, so its chats are left out as
   archived ones are, unless those are asked for, then said "removed" after its name (the user's call, Dec 17: their swarm
   counted 4 in the backlog where their board had 1). They ask no one: their calls are lines as any other's, `MessagesSquare` their

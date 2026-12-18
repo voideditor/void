@@ -160,8 +160,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   const statuses = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban-heading")].map((h) => [h.querySelector(".label")?.textContent, h.closest(".kanban-group")?.dataset.group, h.querySelectorAll(".state-icon").length]),
   );
-  const GROUPS = { Done: "done", "In progress": "in_progress", Todo: "todo", Backlog: "backlog", Recurring: "recurring", Canceled: "canceled", Bots: "bots" };
-  // Light or dark: every row's icon but Done's the one shade, --muted (Backlog's and Canceled's, Recurring's too); Done the
+  const GROUPS = { Done: "done", "In progress": "in_progress", Bots: "bots", Repeats: "recurring", Todo: "todo", Backlog: "backlog", Canceled: "canceled" };
+  // Light or dark: every row's icon but Done's the one shade, --muted (Backlog's and Canceled's, Repeats' too); Done the
   // check, --added (green). An In progress row's dot: one asking you
   // --busy (orange), one new to you --unread (blue), one at work the void's static on --faint.
   const COLOR = {
@@ -192,7 +192,7 @@ const byId = (id) => saved().find((t) => t.id === id);
       rowIcons.length > 0 &&
       rowIcons.every(([state, color, group]) => state === group && group !== "in_progress" && COLOR[state]?.includes(color)) &&
       dots.every(([state, color, group]) => group === "in_progress" && COLOR[state]?.includes(color)),
-    "45. The board's groups and Bots top to bottom, no icon on a heading (its arrow there): Done, In progress, Todo, Backlog, Recurring, Canceled, Bots; each row its group's icon in its color (Done's green), an In progress one its dot in its color (asking you orange, new to you blue)",
+    "45. The board's groups and Bots top to bottom, no icon on a heading (its arrow there): Done, In progress, Bots, Repeats, Todo, Backlog, Canceled (Bots and Repeats under In progress); each row its group's icon in its color (Done's green), an In progress one its dot in its color (asking you orange, new to you blue)",
     { statuses, rowIcons, dots },
   );
   // A row with none: its priority's menu from its right-click menu's Priority.
@@ -345,7 +345,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await makePicker.click();
   const kinds = await page.locator(".select-menu .menu-item").evaluateAll((items) => items.map((i) => [i.querySelector(".label")?.textContent, i.querySelector(".menu-key")?.textContent ?? null]));
   // The one picked shown by its background, darker than the one pointed at's; no check.
-  await page.locator(".select-menu .menu-item", { hasText: "Recurring" }).hover();
+  await page.locator(".select-menu .menu-item", { hasText: "Repeats" }).hover();
   const shades = await page.evaluate(() => {
     const bg = (q) => (document.querySelector(q) ? getComputedStyle(document.querySelector(q)).backgroundColor : null);
     return { checks: document.querySelectorAll(".select-menu .menu-check").length, picked: bg('.select-menu .menu-item[data-state="checked"]'), pointed: bg(".select-menu .menu-item[data-highlighted]") };
@@ -399,7 +399,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   // Out still, for Just me in its options.
   check(
-    makes === "Session" && same(kinds, [["Session", "↩"], ["Review bot", "⌘↩"], ["Recurring", null]]),
+    makes === "Session" && same(kinds, [["Session", "↩"], ["Review bot", "⌘↩"], ["Repeats", null]]),
     "13. The task menu defaults to Session and shows its choices and keyboard shortcuts",
     { makes, kinds },
   );

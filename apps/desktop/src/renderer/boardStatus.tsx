@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { BOARD_GROUPS, boardGroupOf, moveTo, type BoardGroup, type TaskStatus, type WorkState } from "../shared/kanban";
 import { isSideChat, type AppState, type Project, type Thread } from "../shared/types";
 import { api } from "./api";
@@ -19,14 +20,43 @@ export const STATUS: Record<TaskStatus, Status> = { needs_you: "needs_you", work
 /**
  * The board's groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those marked so (by
  * its Main agent, set_task_status, once all asked in it is finished; or by you, its Status), back In progress as it's
- * written to; In progress; Todo; Backlog. Then those out of that line: Recurring, those asked again on a schedule (in
- * progress); Canceled, those you marked so (Linear's: closed, not done); then Bots (BoardBots: its review bots). Done and
- * Canceled folded at first, as Linear folds what's finished. An archived task isn't on it: Settings has those (Archived
- * worktrees, Closed chats), to restore.
+ * written to; In progress; then Bots (BoardBots: its review bots) and Recurring, those asked again on a schedule (in
+ * progress), right under it (the user's calls, Dec 17: "bots immediately below in progress", "recurring immediately below
+ * bots"); Todo; Backlog; Canceled, those you marked so (Linear's: closed, not done). Done and Canceled folded at first, as
+ * Linear folds what's finished; a folded group opens as something's added to it (useOpenAdded). An archived task isn't on
+ * it: Settings has those (Archived worktrees, Closed chats), to restore.
  */
 export const GROUPS = BOARD_GROUPS;
 export type GroupId = BoardGroup;
 export const FOLDED: GroupId[] = ["done", "canceled"];
+/** The groups over Bots: In progress and those over it. */
+export const OVER_BOTS: ReadonlySet<GroupId> = new Set(GROUPS.slice(0, GROUPS.findIndex(([id]) => id === "in_progress") + 1).map(([id]) => id));
+
+type Fold = GroupId | "bots";
+
+/**
+ * A folded group something's added to, opened (`unfold`) so it shows there (the user's call, Dec 17: "if something gets added
+ * to a category ... it should always do this"): a row new on the board or come from another group (its Status picked, Run, a
+ * teammate's moved), a bot made. Not as a board's first drawn, or another board's shown in its place (`scope`), nor for a
+ * teammate's task first seen (synced in as the app opens).
+ */
+export function useOpenAdded(
+  scope: string,
+  rows: readonly { key: string; group: GroupId; kind: "local" | "remote" }[],
+  bots: readonly { id: string }[],
+  board: { folded: ReadonlySet<Fold>; unfold: (groups: ReadonlySet<Fold>) => void },
+): void {
+  const now = new Map<string, Fold>([...rows.map((r) => [r.key, r.group] as const), ...bots.map((b) => [`bot:${b.id}`, "bots"] as const)]);
+  const sig = [scope, ...[...now].map(([key, group]) => `${key}:${group}`)].join("\n");
+  const [seen, setSeen] = useState({ scope, sig, groups: now });
+  if (seen.sig === sig) return;
+  setSeen({ scope, sig, groups: now });
+  if (seen.scope !== scope) return;
+  const remote = new Set(rows.filter((r) => r.kind === "remote").map((r) => r.key));
+  const moved = ([key, group]: [string, Fold]) => seen.groups.get(key) !== group && (seen.groups.has(key) || !remote.has(key));
+  const added = new Set([...now].filter((entry) => moved(entry) && board.folded.has(entry[1])).map(([, group]) => group));
+  if (added.size > 0) board.unfold(added);
+}
 /** Its group (shared/kanban.ts boardGroupOf, as the agents' tools have it too): Backlog, its Status's not started. */
 export const groupOf = (status: Status, chat?: Thread, repeats = false): GroupId => boardGroupOf(status === "backlog" ? "unassigned" : status, chat, repeats);
 

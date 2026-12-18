@@ -95,7 +95,7 @@ export async function makeTask(s: Shell, box: Box, target: Target, sent: { text:
   const input = { ...target, text, files: box.files, spec: s.aiSettings?.startInSpec.manager ?? true, ...made, ...(s.aiSettings && newSettings(s.aiSettings, "main")) };
   // A PR reviewer or a recurring task: a project's.
   const inProject = () => {
-    if (!target.projectId) throw new Error("Review bots and recurring sessions are a project's: make one on its board.");
+    if (!target.projectId) throw new Error("Review bots and repeating sessions are a project's: make one on its board.");
     return target.projectId;
   };
   switch (task.kind) {

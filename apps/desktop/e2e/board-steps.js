@@ -394,6 +394,8 @@ const reviewers = () => {
   await page.press(".thread-composer textarea", "Enter");
   const bubble = page.locator(".messages:not([hidden]) .message", { hasText: "line 30 of a long message" });
   await bubble.waitFor({ timeout: 8000 });
+  // Laid out (a long chat lays a message out once it's near the view: till then its words measure 0 tall).
+  await until(() => bubble.evaluate((m) => m.querySelector(".message-text").getBoundingClientRect().height > 0), 5000);
   const folded = await bubble.evaluate((m) => ({ long: m.classList.contains("long"), height: Math.round(m.querySelector(".message-text").getBoundingClientRect().height), fade: getComputedStyle(m.querySelector(".message-text")).maskImage !== "none", button: m.querySelector(".message-more")?.textContent ?? null }));
   await bubble.locator(".message-more").click();
   const unfolded = await bubble.evaluate((m) => ({ height: Math.round(m.querySelector(".message-text").getBoundingClientRect().height), fade: getComputedStyle(m.querySelector(".message-text")).maskImage !== "none", button: m.querySelector(".message-more")?.textContent ?? null }));
@@ -408,7 +410,7 @@ const reviewers = () => {
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
 
   // ---- Todo and Done, by a row's Status (a submenu, as Linear's): a task not started to Todo and back; a started one to
-  // Done (folded at first) and back to In progress. Each kept on the task.
+  // Done (folded at first, opened as it's added to) and back to In progress. Each kept on the task.
   const thread = (title) => savedChats(DATA).find((t) => t.title === title);
   const moveBy = async (title, status) => {
     await row(title).click({ button: "right" });
@@ -428,34 +430,32 @@ const reviewers = () => {
   const backAgain = await until(async () => (await statusOf("Write the docs")).group === "backlog" && !thread("Write the docs")?.todo, 3000);
   await moveBy("Tidy the logs", "Done");
   const marked = await until(async () => (await headings()).includes("Done") && !!thread("Tidy the logs")?.doneAt, 3000);
-  const foldedAtFirst = (await row("Tidy the logs").count()) === 0;
-  await page.locator('.kanban-group[data-group="done"] .kanban-heading').click();
-  await row("Tidy the logs").waitFor({ timeout: 3000 });
+  // Done, folded at first, opened as it's added to (the user's call, Dec 17): its row there.
+  const openedOnAdd = await row("Tidy the logs").waitFor({ timeout: 3000 }).then(() => true, () => false);
   const doneGroup = (await statusOf("Tidy the logs")).group;
   await moveBy("Tidy the logs", "In progress");
   const undone = await until(async () => (await statusOf("Tidy the logs")).group === "in_progress" && !thread("Tidy the logs")?.doneAt, 3000);
   check(
-    !!inTodo && todoSend === 1 && !!backAgain && !!marked && foldedAtFirst && doneGroup === "done" && !!undone,
-    "Todo and Done by a row's Status: a task not started to Todo (its Run still there) and back; a started one to Done (folded at first) and back to In progress",
-    { inTodo: !!inTodo, todoSend, backAgain: !!backAgain, marked: !!marked, foldedAtFirst, doneGroup, undone: !!undone },
+    !!inTodo && todoSend === 1 && !!backAgain && !!marked && openedOnAdd && doneGroup === "done" && !!undone,
+    "Todo and Done by a row's Status: a task not started to Todo (its Run still there) and back; a started one to Done (folded at first, opened as it's added to, its row there) and back to In progress",
+    { inTodo: !!inTodo, todoSend, backAgain: !!backAgain, marked: !!marked, openedOnAdd, doneGroup, undone: !!undone },
   );
   // Canceled by its Status (4, Linear's): in Canceled, folded at first, its heading's icon a ring with an x; marked so
   // (canceledAt), its worktree kept; back to In progress, not canceled any more.
   const canceledTree = thread("Tidy the logs")?.worktreePath;
   await moveBy("Tidy the logs", "Canceled");
   const canceled = await until(async () => (await headings()).includes("Canceled") && !!thread("Tidy the logs")?.canceledAt, 3000);
-  const canceledFolded = (await row("Tidy the logs").count()) === 0;
-  await page.locator('.kanban-group[data-group="canceled"] .kanban-heading').click();
-  await row("Tidy the logs").waitFor({ timeout: 3000 });
+  // Canceled, folded at first, opened as it's added to: its row there.
+  const canceledShown = await row("Tidy the logs").waitFor({ timeout: 3000 }).then(() => true, () => false);
   // Its row's icon, where its status goes (no heading has one).
   const canceledIcon = await row("Tidy the logs").evaluate((r) => r.querySelector(".task-state .state-icon svg")?.getAttribute("class") ?? null);
   const canceledGroup = (await statusOf("Tidy the logs")).group;
   await moveBy("Tidy the logs", "In progress");
   const uncanceled = await until(async () => (await statusOf("Tidy the logs")).group === "in_progress" && !thread("Tidy the logs")?.canceledAt && thread("Tidy the logs")?.worktreePath === canceledTree, 3000);
   check(
-    !!canceled && canceledFolded && /circle-x|x-circle/.test(canceledIcon ?? "") && canceledGroup === "canceled" && !!uncanceled,
-    "Canceled by a row's Status (Linear's): in Canceled, folded at first, its row's icon a ring with an x; back to In progress, not canceled, its worktree kept",
-    { canceled: !!canceled, canceledFolded, canceledIcon, canceledGroup, uncanceled: !!uncanceled },
+    !!canceled && canceledShown && /circle-x|x-circle/.test(canceledIcon ?? "") && canceledGroup === "canceled" && !!uncanceled,
+    "Canceled by a row's Status (Linear's): in Canceled (folded at first, opened as it's added to), its row's icon a ring with an x; back to In progress, not canceled, its worktree kept",
+    { canceled: !!canceled, canceledShown, canceledIcon, canceledGroup, uncanceled: !!uncanceled },
   );
   // The same Status on every task, Linear's keys by them: 0 Backlog, 1 Todo, 2 In progress, 3 Done, 4 Canceled, the one
   // it's in picked out. A started one moved to Backlog is shelved there, its worktree kept; Run brings it back to In
@@ -531,7 +531,8 @@ const reviewers = () => {
         count: group.querySelector(".kanban-count")?.textContent ?? null,
         // Its own, not its rows' (a bot's ⋯): no +.
         buttons: [...group.querySelectorAll("button:not(.kanban-heading)")].filter((b) => !b.closest(".list-item")).length,
-        last: document.querySelector(".kanban-tasks")?.lastElementChild === group,
+        // Right under In progress (the user's call, Dec 17: "bots immediately below in progress").
+        above: group.previousElementSibling?.dataset.group ?? null,
       };
     });
   check((await botsGroup()) === null, "Bots: with none, no group (as a group with no tasks)", await botsGroup());
@@ -581,7 +582,7 @@ const reviewers = () => {
     { made, itsPage, bot },
   );
   const withOne = await botsGroup();
-  check(/lucide-bot|bot-icon/.test(withOne?.icon ?? "") && !withOne.headingIcon && withOne?.count === "1" && withOne.buttons === 0 && withOne.last, "Bots, once there's one: its count (its arrow where an icon would be), its row our robot's head, no +, last of all", withOne);
+  check(/lucide-bot|bot-icon/.test(withOne?.icon ?? "") && !withOne.headingIcon && withOne?.count === "1" && withOne.buttons === 0 && withOne.above === "in_progress", "Bots, once there's one: its count (its arrow where an icon would be), its row our robot's head, no +, right under In progress", withOne);
   // Clicked, its page, not its project's settings.
   await page.locator(".bot-row").click();
   const botOpened = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Bot: Check every change has a test", 5000);

@@ -7,7 +7,7 @@ import { House } from "lucide-react";
 import { isSideChat, type AppState, type Project, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { BoardBots } from "./BoardBots";
-import { FOLDED, GROUPS, groupOf, STATUS, statusMenu, type GroupId } from "./boardStatus";
+import { FOLDED, GROUPS, groupOf, OVER_BOTS, STATUS, statusMenu, useOpenAdded, type GroupId } from "./boardStatus";
 import { byOrder, Group, useBoardOrder, type Drag } from "./boardOrder";
 import { useOpenIn } from "./fileMenu";
 import { setIncognito, useIncognito } from "./incognito";
@@ -288,10 +288,46 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
   const groups = GROUPS.map(([id, label]) => ({ id, label, rows: rows.filter((r) => r.group === id && (!person || r.person === person)) })).filter((g) => g.rows.length > 0);
   const fold = (id: GroupId | "bots") => () => setFolded((was) => new Set(was.has(id) ? [...was].filter((g) => g !== id) : [...was, id]));
   const placeOf = (projectId: string) => (scope.kind === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
-  // Its projects' PR reviewers, after its tasks, while there are any, as a group of tasks is (one's made in the box: its Makes, PR reviewer).
+  // Its projects' review bots, right under In progress, while there are any, as a group of tasks is (one's made in the box: Review bot).
   const reviewers = state.repoReviewers.filter((r) => projects.some((p) => p.id === r.projectId));
+  useOpenAdded(scopeKey, rows, reviewers, { folded, unfold: (added) => setFolded((was) => new Set([...was].filter((g) => !added.has(g)))) });
   const bots = reviewers.length > 0 && (
     <BoardBots key="bots" bots={reviewers} me={state.cloud.me?.name ?? null} placeOf={placeOf} folded={folded.has("bots")} onFold={fold("bots")} renaming={renaming} setRenaming={setRenaming} actions={actions} />
+  );
+  // Each group, Bots right under In progress (OVER_BOTS).
+  const groupView = ({ id, label, rows: inGroup }: (typeof groups)[number]) => (
+    <Group
+      key={id}
+      id={id}
+      label={label}
+      rows={inGroup}
+      folded={folded.has(id)}
+      order={order}
+      renaming={renaming}
+      layer={board}
+      row={(row: Row, drag?: Drag) => (
+        <TaskRow
+          key={row.key}
+          row={row}
+          menu={menuOf(row, context)}
+          renaming={renaming === row.key}
+          selected={order.selected.has(row.key)}
+          {...(drag && { drag })}
+          onRenamed={(title) => {
+            setRenaming(null);
+            renameThread(row.key, title);
+          }}
+          onOpen={(e) => {
+            if (e && order.pick(inGroup, row.key, e)) return;
+            openRow(row, actions);
+          }}
+          onOpenPr={(url) => openPr(row, url, actions)}
+          onOpenChanges={() => openChanges(row, actions)}
+          lines={linesOfRow(row, projects, statuses)}
+        />
+      )}
+      onFold={fold(id)}
+    />
   );
   return (
     <div ref={root} className={clsx("kanban", incognito && "incognito")}>
@@ -300,41 +336,9 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
         <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()} onContextMenu={offRows}>
           <div className="kanban-tasks">
             {groups.length === 0 && (rows.length > 0 ? <p className="empty kanban-empty">No sessions match</p> : <EmptyState>Send a message to start a session</EmptyState>)}
-            {groups.map(({ id, label, rows: inGroup }) => (
-              <Group
-                key={id}
-                id={id}
-                label={label}
-                rows={inGroup}
-                folded={folded.has(id)}
-                order={order}
-                renaming={renaming}
-                layer={board}
-                row={(row: Row, drag?: Drag) => (
-                  <TaskRow
-                    key={row.key}
-                    row={row}
-                    menu={menuOf(row, context)}
-                    renaming={renaming === row.key}
-                    selected={order.selected.has(row.key)}
-                    {...(drag && { drag })}
-                    onRenamed={(title) => {
-                      setRenaming(null);
-                      renameThread(row.key, title);
-                    }}
-                    onOpen={(e) => {
-                      if (e && order.pick(inGroup, row.key, e)) return;
-                      openRow(row, actions);
-                    }}
-                    onOpenPr={(url) => openPr(row, url, actions)}
-                    onOpenChanges={() => openChanges(row, actions)}
-                    lines={linesOfRow(row, projects, statuses)}
-                  />
-                )}
-                onFold={fold(id)}
-              />
-            ))}
+            {groups.filter((g) => OVER_BOTS.has(g.id)).map(groupView)}
             {bots}
+            {groups.filter((g) => !OVER_BOTS.has(g.id)).map(groupView)}
           </div>
         </div>
       </BoardMenu>

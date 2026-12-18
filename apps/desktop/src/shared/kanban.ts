@@ -43,7 +43,7 @@ export function taskStatus(
  * A board's groups, Linear's, top to bottom as a task goes up them (renderer/boardStatus.tsx GROUPS, which says more), by
  * their headings' names: the board's, and the agents' tools' (list_chats' `board`), alike.
  */
-export const BOARD_GROUPS = [["done", "Done"], ["in_progress", "In progress"], ["todo", "Todo"], ["backlog", "Backlog"], ["recurring", "Recurring"], ["canceled", "Canceled"]] as const;
+export const BOARD_GROUPS = [["done", "Done"], ["in_progress", "In progress"], ["recurring", "Repeats"], ["todo", "Todo"], ["backlog", "Backlog"], ["canceled", "Canceled"]] as const;
 export type BoardGroup = (typeof BOARD_GROUPS)[number][0];
 
 /**

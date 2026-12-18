@@ -533,7 +533,7 @@ const savedThreads = () => savedChats(DATA);
   await page.locator(".select-menu").waitFor({ state: "detached" });
   await page.locator(".kanban .composer-more").click();
   check(
-    same(noProjectBox, { props: ["No priority", "You"], makes: ["Session", "Review bot", "Recurring"] }),
+    same(noProjectBox, { props: ["No priority", "You"], makes: ["Session", "Review bot", "Repeats"] }),
     "No project has the same priority and task kinds as a project board",
     noProjectBox,
   );

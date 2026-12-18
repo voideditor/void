@@ -512,7 +512,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   );
 
   // ---- the board's own right-click menu, anywhere on it with none of its own (not a row, nor its box), at the pointer: New ›,
-  // what its box makes (Session, Review bot, Recurring, each with Makes' icon, in Makes' order); one picked, the
+  // what its box makes (Session, Review bot, Repeats, each with Makes' icon, in Makes' order); one picked, the
   // box keeps its options and its draft, with the chosen type and focus in the description. No project's board's too.
   const boxOf = ".kanban .new-chat";
   /** A point on the board `root` (its selector) with nothing on it: under its groups, else in its margin; `on`, nothing there but the board. */
@@ -570,8 +570,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const sub = await openNew(at);
   const kinds = await sub.getByRole("menuitem").evaluateAll((items) => items.map((item) => [item.textContent, [...(item.querySelector("svg")?.classList ?? [])].find((c) => c.startsWith("lucide-")) ?? null]));
   check(
-    same(kinds, [["Session", "lucide-play"], ["Review bot", "lucide-bot"], ["Recurring", "lucide-rotate-cw"]]),
-    "New ›: Session (▶), Review bot (the bots' robot), Recurring (↻): what the box makes, as Makes has them (no Backlog item)",
+    same(kinds, [["Session", "lucide-play"], ["Review bot", "lucide-bot"], ["Repeats", "lucide-rotate-cw"]]),
+    "New ›: Session (▶), Review bot (the bots' robot), Repeats (↻): what the box makes, as Makes has them (no Backlog item)",
     kinds,
   );
   await page.keyboard.press("Escape");
@@ -584,7 +584,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await closeMenu();
   // Picking a type focuses the description and leaves extra options hidden.
   const picked = {};
-  for (const [name, makes] of [["Session", "Session"], ["Review bot", "Review bot"], ["Recurring", "Recurring"]]) {
+  for (const [name, makes] of [["Session", "Session"], ["Review bot", "Review bot"], ["Repeats", "Repeats"]]) {
     await pickNew(at, name);
     picked[name] = await boxNow();
     check(same(picked[name], { out: false, makes, text: "", focused: true }), `New › ${name}: ${makes} selected, the box folded (never opened out), description focused`, picked[name]);
@@ -593,7 +593,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await box.getByRole("button", { name: "Expand" }).click();
   await box.locator(".composer-title").waitFor();
   await page.locator(`${boxOf} textarea`).fill("Add a receipt page");
-  await pickNew(await emptyOn(".kanban"), "Recurring");
+  await pickNew(await emptyOn(".kanban"), "Repeats");
   await pickNew(await emptyOn(".kanban"), "Review bot");
   const typed = await boxNow();
   check(same(typed, { out: true, makes: "Review bot", text: "Add a receipt page", focused: true }), "New › on the box opened out by its arrows, with words typed: it stays out, they're kept, focused, what it makes changed (Review bot)", typed);

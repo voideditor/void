@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * void-dispatch.com/enterprise: Void for teams. The hero over the sky's still, and under it, Contact sales: a form kept in
+ * voideditor.com/enterprise: Void for teams. The hero over the sky's still, and under it, Contact sales: a form kept in
  * Supabase (contact-form.tsx). Between the site's header and footer (layout.tsx).
  */
 export default function Enterprise() {

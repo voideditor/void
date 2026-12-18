@@ -1,6 +1,6 @@
 /**
  * A link to a chat in this app, as an agent writes one for the user: [its title](void-desktop://chat/<its id>), which opens it.
- * Not void://, the Void editor's (voideditor.com): that one's registered with the OS, which would open the editor with it.
+ * Not void://, the original Void editor's (legacy.voideditor.com): that one's registered with the OS, which would open the editor with it.
  */
 export const chatLink = (title: string, id: string) => `[${title.replace(/[\\[\]]/g, "\\$&")}](void-desktop://chat/${id})`;
 

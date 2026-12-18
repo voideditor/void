@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { POST } from "../app/api/download-email/route";
 
-const origin = "https://void-dispatch.com";
+const origin = "https://voideditor.com";
 const email = "alex+desktop@example.test";
 const network = "192.0.2.1";
 const reserve = "/rest/v1/rpc/reserve_download_email";

@@ -1,6 +1,13 @@
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
+  // Existing editor downloads and release notes stay with the original editor.
+  async redirects() {
+    return [
+      { source: "/download-beta", destination: "https://legacy.voideditor.com/download-beta", permanent: true },
+      { source: "/changelog", destination: "https://legacy.voideditor.com/changelog", permanent: true },
+    ];
+  },
   // PostHog's, through the site (instrumentation-client.ts): its scripts, then its API.
   async rewrites() {
     return [

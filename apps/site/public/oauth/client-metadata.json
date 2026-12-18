@@ -1,8 +1,8 @@
 {
-  "client_id": "https://void-dispatch.com/oauth/client-metadata.json",
+  "client_id": "https://voideditor.com/oauth/client-metadata.json",
   "client_name": "Void",
-  "client_uri": "https://void-dispatch.com",
-  "logo_uri": "https://void-dispatch.com/icon.png",
+  "client_uri": "https://voideditor.com",
+  "logo_uri": "https://voideditor.com/icon.png",
   "redirect_uris": ["http://127.0.0.1:38317/callback", "http://127.0.0.1:38318/callback", "http://127.0.0.1:38319/callback"],
   "grant_types": ["authorization_code", "refresh_token"],
   "response_types": ["code"],

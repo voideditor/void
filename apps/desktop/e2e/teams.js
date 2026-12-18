@@ -266,7 +266,7 @@ const mutedNow = (page) => page.evaluate(() => {
     addMember: await team(SIDE).locator(".share-add .button").allTextContents(),
   };
   check(
-    same(joined, { name: "Side project", inputs: 0, edit: 0, newLink: 0, removes: 0, leave: 1, members: ["Lee Park", "Andrew"], link: `https://void-dispatch.com/join/invite-${SIDE.slice(-4)}`, addMember: ["Add a member"] }),
+    same(joined, { name: "Side project", inputs: 0, edit: 0, newLink: 0, removes: 0, leave: 1, members: ["Lee Park", "Andrew"], link: `https://voideditor.com/join/invite-${SIDE.slice(-4)}`, addMember: ["Add a member"] }),
     "the one it was invited to: its name and Leave, its link to copy, Add a member; no Edit, no Reset link, no Remove",
     joined,
   );

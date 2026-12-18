@@ -4,7 +4,7 @@ name: Release
 # bump pushed to main, or run by hand; a version that's out already is left as it is. Each platform's built on a machine of its
 # own (Linux on one of each chip, as node-pty brings no Linux builds and is compiled as it installs); the release is made once
 # they all are. The Mac app's signed and notarized as Void was, with its secrets (CERTIFICATE_OSX_*: the Developer ID
-# certificate and its password, and the Apple ID, app-specific password and team that notarize); without them, signed ad hoc.
+# certificate and its password, and the Apple ID, app-specific password and team that notarize). Publishing requires both.
 # Windows' is signed with Azure Artifact Signing, as kube.new's is: signed in to Azure as this run (OIDC, as the signing app,
 # AZURE_CLIENT_ID in the directory AZURE_TENANT_ID, which trusts this repo's release environment), with Glass Devtools'
 # certificate (ARTIFACT_SIGNING_*: the signing service's endpoint, its account and its certificate profile). Linux's is
@@ -95,6 +95,36 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Verify the configured notarization account before packaging the three Mac builds.
+      # Only the settings group name passes to the build, never credentials or submission history.
+      - name: Check Apple notarization
+        id: apple
+        if: matrix.name == 'mac'
+        env:
+          PRIMARY_ID: ${{ secrets.CERTIFICATE_OSX_ID }}
+          PRIMARY_PASSWORD: ${{ secrets.CERTIFICATE_OSX_APP_PASSWORD }}
+          PRIMARY_TEAM: ${{ secrets.CERTIFICATE_OSX_TEAM_ID }}
+          NEW_ID: ${{ secrets.CERTIFICATE_OSX_NEW_ID }}
+          NEW_PASSWORD: ${{ secrets.CERTIFICATE_OSX_NEW_APP_PASSWORD }}
+          NEW_TEAM: ${{ secrets.CERTIFICATE_OSX_NEW_TEAM_ID }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_APP_PWD }}
+          APPLE_TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for group in PRIMARY NEW APPLE; do
+            account="${group}_ID"
+            password="${group}_PASSWORD"
+            team="${group}_TEAM"
+            [[ -n "${!account}" && -n "${!password}" && "${!team}" == ZUZ6WG9BCN ]] || continue
+            if xcrun notarytool history --apple-id "${!account}" --password "${!password}" --team-id "${!team}" > /dev/null 2>&1; then
+              echo "group=$group" >> "$GITHUB_OUTPUT"
+              echo "Apple verified the $group notarization account."
+              exit 0
+            fi
+          done
+          echo "::error::No configured account could access Apple's notarization service for Glass Devtools."
+          exit 1
+
       - uses: pnpm/action-setup@v4
 
       - uses: actions/setup-node@v4
@@ -133,9 +163,9 @@ jobs:
         env:
           CSC_LINK: ${{ matrix.name == 'mac' && secrets.CERTIFICATE_OSX_P12_DATA || '' }}
           CSC_KEY_PASSWORD: ${{ matrix.name == 'mac' && secrets.CERTIFICATE_OSX_P12_PASSWORD || '' }}
-          APPLE_ID: ${{ matrix.name == 'mac' && secrets.CERTIFICATE_OSX_ID || '' }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ matrix.name == 'mac' && secrets.CERTIFICATE_OSX_APP_PASSWORD || '' }}
-          APPLE_TEAM_ID: ${{ matrix.name == 'mac' && secrets.CERTIFICATE_OSX_TEAM_ID || '' }}
+          APPLE_ID: ${{ steps.apple.outputs.group == 'NEW' && secrets.CERTIFICATE_OSX_NEW_ID || steps.apple.outputs.group == 'APPLE' && secrets.APPLE_ID || matrix.name == 'mac' && secrets.CERTIFICATE_OSX_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ steps.apple.outputs.group == 'NEW' && secrets.CERTIFICATE_OSX_NEW_APP_PASSWORD || steps.apple.outputs.group == 'APPLE' && secrets.APPLE_APP_PWD || matrix.name == 'mac' && secrets.CERTIFICATE_OSX_APP_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ matrix.name == 'mac' && 'ZUZ6WG9BCN' || '' }}
           ARTIFACT_SIGNING_ENDPOINT: ${{ matrix.name == 'windows' && secrets.ARTIFACT_SIGNING_ENDPOINT || '' }}
           ARTIFACT_SIGNING_ACCOUNT: ${{ matrix.name == 'windows' && secrets.ARTIFACT_SIGNING_ACCOUNT || '' }}
           ARTIFACT_SIGNING_PROFILE: ${{ matrix.name == 'windows' && secrets.ARTIFACT_SIGNING_PROFILE || '' }}
@@ -144,6 +174,16 @@ jobs:
       - name: What it made
         shell: bash
         run: ls -la apps/desktop/release
+
+      - name: Verify Developer ID and notarization before publishing
+        if: matrix.name == 'mac' && needs.version.outputs.publish == 'true'
+        working-directory: apps/desktop/release
+        run: |
+          for app in mac/Void.app mac-arm64/Void.app mac-universal/Void.app; do
+            codesign --verify --deep --strict "$app"
+            codesign --display --verbose=2 "$app" 2>&1 | grep -Fx 'TeamIdentifier=ZUZ6WG9BCN'
+            xcrun stapler validate "$app"
+          done
 
       # Every program Windows' app ships, and its installer, signed by Glass Devtools; and Claude Code and Codex, which are
       # signed too, still run.
@@ -206,6 +246,9 @@ jobs:
       - name: Publish
         run: |
           ls -la built
+          for file in Void-{arm64,x64,universal}.dmg Void-{arm64,x64}.zip Void-Setup.exe Void-{arm64,x86_64}.AppImage latest{,-mac,-linux,-linux-arm64}.yml; do
+            test -s "built/$file" || { echo "Missing $file"; exit 1; }
+          done
           url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
           notes="Download for the Mac ([Apple silicon]($url/Void-arm64.dmg), [Intel]($url/Void-x64.dmg), or [either]($url/Void-universal.dmg)), [Windows]($url/Void-Setup.exe), or Linux (the AppImage or .deb for your chip, below)."
           notes="$notes"$'\n\n'"On Linux, make the AppImage executable (chmod +x) to run it."
@@ -215,7 +258,7 @@ jobs:
           # Each platform's installers, and what the app updates itself from (src/main/updates.ts): latest-mac.yml, latest.yml
           # and latest-linux(-arm64).yml, which say which version's newest, and the files they name, with their blockmaps,
           # so an update downloads only what changed.
-          gh release create "$TAG" built/* --title "Void $TAG" --notes "$notes" --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
+          gh release create "$TAG" built/* --latest --title "Void $TAG" --notes "$notes" --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}

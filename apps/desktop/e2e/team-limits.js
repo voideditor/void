@@ -441,13 +441,13 @@ async function billingSettings(app, page, { db, billing }) {
     await assert.rejects(page.evaluate((id) => window.api.openTeamBilling(id, "checkout"), ACME), /Invalid Stripe link/);
   }
   const token = "a".repeat(43);
-  for (const prefix of ["http://void-dispatch.com/billing", "https://void-dispatch.com.example.org/billing", "https://user@void-dispatch.com/billing",
-    "https://void-dispatch.com/other", "https://void-dispatch.com/a/../billing", "https://void-dispatch.com/billing?next=other"]) {
+  for (const prefix of ["http://voideditor.com/billing", "https://voideditor.com.example.org/billing", "https://user@voideditor.com/billing",
+    "https://voideditor.com/other", "https://voideditor.com/a/../billing", "https://voideditor.com/billing?next=other"]) {
     billing.redirect = prefix + "#handoff=" + token;
     await assert.rejects(page.evaluate((id) => window.api.openTeamBilling(id, "handoff"), ACME), /Invalid billing link/);
   }
   for (const invalid of [token.slice(1), token + "A", token + "&other", token.slice(1) + "/", token.slice(1) + "="]) {
-    billing.redirect = "https://void-dispatch.com/billing#handoff=" + invalid;
+    billing.redirect = "https://voideditor.com/billing#handoff=" + invalid;
     await assert.rejects(page.evaluate((id) => window.api.openTeamBilling(id, "handoff"), ACME), /Invalid billing link/);
   }
   billing.redirect = null;
@@ -621,7 +621,7 @@ async function offlineRestart() {
         globalThis.opened = [];
         shell.openExternal = async (url) => {
           if (globalThis.failOpen) throw new Error("OS failed to open " + url);
-          globalThis.opened.push(url.startsWith("https://void-dispatch.com/billing#handoff=") ? "handoff" : url);
+          globalThis.opened.push(url.startsWith("https://voideditor.com/billing#handoff=") ? "handoff" : url);
         };
       });
       await limits(app, page, cloud.db, world.DATA);

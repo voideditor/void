@@ -1,6 +1,6 @@
 {
   "name": "void-swarm",
-  "url": "https://void-dispatch.com",
+  "url": "https://voideditor.com",
   "description": "Void's review bots: each bot a project's team sets up in Void reviews the project's pull requests, answering with a check and, when it fails one, a comment.",
   "hook_attributes": {
     "url": "https://REPLACE-WITH-THE-STACK-WebhookUrl.lambda-url.us-east-1.on.aws/",

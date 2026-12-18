@@ -1,4 +1,8 @@
-See the [website](https://void-dispatch.com) and [blog](https://void-dispatch.com/blogs/swarm-driven-development) for details.
+See the [website](https://voideditor.com) and [blog](https://voideditor.com/blogs/spec-driven-development) for details.
+
+Looking for the original Void editor? Visit the [legacy site](https://legacy.voideditor.com) or browse
+[its repository](https://github.com/voideditor/void-legacy). The [legacy tag](https://github.com/voideditor/void/tree/legacy)
+preserves the last editor commit on this repository’s main branch.
 
 
 <details>
@@ -8,8 +12,8 @@ See the [website](https://void-dispatch.com) and [blog](https://void-dispatch.co
 A desktop app for chats with coding agents, each working in its own git worktree. Write what you want as a spec, an item a
 line, and the agent works through it, showing under each item what it did and what it needs from you.
 
-[Download for Mac](https://github.com/andrewpareles/void/releases/latest/download/Void-arm64.dmg) (Apple silicon) ·
-[Intel](https://github.com/andrewpareles/void/releases/latest/download/Void-x64.dmg) · [void-dispatch.com](https://void-dispatch.com)
+[Download for Mac](https://github.com/voideditor/void/releases/latest/download/Void-arm64.dmg) (Apple silicon) ·
+[Intel](https://github.com/voideditor/void/releases/latest/download/Void-x64.dmg) · [voideditor.com](https://voideditor.com)
 
 Its worktrees are made by copy-on-write cloning your checkout instead of writing out every file: the new worktree comes with
 your `node_modules`, `.env` and build caches, in a fraction of the time and disk of `git worktree add` (on a 100k-file repo,
@@ -18,7 +22,7 @@ your `node_modules`, `.env` and build caches, in a fraction of the time and disk
 | Path | What it is |
 |---|---|
 | [`packages/cow-worktree`](packages/cow-worktree) | The core, in Python: `create_worktree()`, the `cow-worktree` CLI, a Claude Code hook adapter, tests and benchmarks. Its [README](packages/cow-worktree/README.md) explains how it works and its caveats. |
-| [`apps/site`](apps/site) | void-dispatch.com (Next.js): the app's screenshots and its download. |
+| [`apps/site`](apps/site) | voideditor.com (Next.js): the app's screenshots and its download. |
 | [`apps/website`](apps/website) | Demo site (Vite, React, TypeScript) that replays measured benchmark runs as a race against `git worktree add`. |
 | [`apps/desktop`](apps/desktop) | Electron app (React renderer): a sidebar of projects, each with a folder (a git repository) or none, and their folders' worktrees; a worktree's chats are tabs over the chat, with the chats Claude Code, Codex, OpenCode, Cursor and Copilot had in it (to read). A chat started on "New worktree" creates one with `cow-worktree`. A chat in a project without a folder has no folder: no files, commands or terminal. No project is a project as any other, its own repository in the app's data folder; any task gets more agents from its +. The project picker suggests repos you've used with Claude Code, Codex or OpenCode. Chats reply through the Vercel AI SDK from any provider in [models.dev](https://models.dev)'s catalog, connected as OpenCode connects them: an API key, or for Amazon Bedrock an AWS profile (SSO included) or access keys, for Google Vertex AI Google Cloud credentials, for Azure the Azure CLI's Entra ID; keys in the environment, Ollama, LM Studio and vLLM running locally, and any OpenAI-compatible API work too. Secrets are encrypted with Electron `safeStorage`. The model works as an agent in the chat's worktree: it reads and edits files, runs shell commands and background tasks, uses the terminal (`node-pty` + xterm.js) and browser panels beside the chat, starts subagents, and reads your other chats. Commands and file changes ask first, unless Settings says not to. A Changes panel shows a worktree's uncommitted diff (`react-diff-view`). Projects and chats are saved as JSON in the OS app-data folder (`~/Library/Application Support/dispatch` on macOS). |
 
@@ -139,7 +143,7 @@ read and change only their own rows, and only the columns the migration grants.
 ### Sharing (Supabase)
 
 Each account starts with a team. Use **Settings › Team** or **Invite people…** in the sidebar’s team switcher
-to copy the invite link (`https://void-dispatch.com/join/<token>`). Private sessions stay off the team.
+to copy the invite link (`https://voideditor.com/join/<token>`). Private sessions stay off the team.
 
 Open a teammate’s shared session from the board or sidebar, choose **Main agent** or an agent tab and send up to
 16,000 characters of text. The message goes to that chat on the computer running the session. If that computer
@@ -223,7 +227,7 @@ that rolls back all test rows.
 
 ### Enterprise inquiries (Supabase)
 
-The site's enterprise page (`https://void-dispatch.com/enterprise`, `apps/site/app/enterprise`) has a contact form: a
+The site's enterprise page (`https://voideditor.com/enterprise`, `apps/site/app/enterprise`) has a contact form: a
 name, a work email, a role, and why they're interested, if they say. Each one sent is a row in `enterprise_inquiries`, made by
 [`supabase/migrations/20261211000000_enterprise_inquiries.sql`](supabase/migrations/20261211000000_enterprise_inquiries.sql).
 Anyone can add one, signed in or not, but only through `send_enterprise_inquiry()`, which trims what's sent, keeps the email
@@ -241,15 +245,15 @@ creator and its last editor can both read the repository on GitHub; each account
 [`apps/bots`](apps/bots) (CDK), in us-east-1; its README says how it's deployed and set up.
 
 The project's settings, in Supabase's dashboard: Authentication › URL Configuration has the site URL
-(`https://void-dispatch.com`) and the redirect URLs, `http://127.0.0.1:*/auth/callback` and the join page,
-`https://void-dispatch.com/join/**`;
+(`https://voideditor.com`) and the redirect URLs `http://127.0.0.1:*/auth/callback`, `https://voideditor.com/login`,
+`https://voideditor.com/billing` and `https://voideditor.com/join/**`.
 Sign In / Providers › Google, the OAuth client "Dispatch (Supabase sign-in)" of the Google Cloud project "App - Dispatch"
 (useglass.ai), its redirect Supabase's `…/auth/v1/callback`; Sign In / Providers › GitHub, the GitHub OAuth app "Void"
 (voideditor), its callback Supabase's `…/auth/v1/callback`; Sign In / Providers › User Signups, Allow manual linking on,
 so Connect GitHub can link a person's GitHub account, which PR reviewers go by;
 Emails › Templates, Confirm sign up and Reset password showing
-the code (`{{ .Token }}`); Emails › SMTP Settings, Resend's `smtp.resend.com`, sending from `auth@void-dispatch.com`
-(void-dispatch.com verified in Resend, its DKIM, SPF and DMARC records in Vercel's DNS).
+the code (`{{ .Token }}`); Emails › SMTP Settings, Resend's `smtp.resend.com`, sending from `auth@voideditor.com`
+(voideditor.com verified in Resend, its DKIM, SPF and DMARC records in Vercel's DNS).
 
 ## Setup
 
@@ -270,7 +274,7 @@ pnpm desktop    # build and open the Electron app
 pnpm test       # the Python core's tests
 pnpm e2e        # build the desktop app and run its end-to-end tests (apps/desktop/e2e)
 pnpm build      # build the websites (apps/site, apps/website) and the desktop app
-pnpm site       # void-dispatch.com's dev server
+pnpm site       # voideditor.com's dev server
 pnpm typecheck
 ```
 

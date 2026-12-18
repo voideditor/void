@@ -2,7 +2,7 @@
   "name": "@void/site",
   "private": true,
   "version": "0.0.0",
-  "description": "void-dispatch.com: Void's screenshots and its download.",
+  "description": "voideditor.com: Void's screenshots and its download.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

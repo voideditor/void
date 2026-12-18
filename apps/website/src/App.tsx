@@ -1,7 +1,7 @@
 import { datasets, ratio, result } from "./benchmarks";
 import { Race } from "./Race";
 
-const REPO_URL = "https://github.com/andrewpareles/void";
+const REPO_URL = "https://github.com/voideditor/void";
 
 const large = datasets.find((d) => d.id === "large")!;
 const medium = datasets.find((d) => d.id === "medium")!;

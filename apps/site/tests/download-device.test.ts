@@ -1,12 +1,24 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { downloadFor, isMobileDevice, LATEST } from "../lib/download-device";
-import { NAMED } from "../lib/github";
+import { gitHubStars, latestFiles, NAMED } from "../lib/github";
 
 const mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15";
 const linux = "Mozilla/5.0 (X11; Linux aarch64; rv:136.0) Gecko/20100101 Firefox/136.0";
 const windows = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; Touch) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const installer = (name: keyof typeof NAMED) => `${LATEST}/download/${NAMED[name]}`;
+
+test("count stars once and serve installers from the same official repository", async t => {
+  const requests: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    requests.push(url);
+    return Response.json(url.endsWith("/releases/latest") ? { assets: [{ name: "Void-Setup.exe" }] } : { stargazers_count: 123 });
+  });
+  assert.equal(await gitHubStars(), 123);
+  const files = await latestFiles();
+  assert.deepEqual(requests, ["https://api.github.com/repos/voideditor/void", "https://api.github.com/repos/voideditor/void/releases/latest"]);
+  assert.equal(downloadFor(windows, null, false, files), "https://github.com/voideditor/void/releases/latest/download/Void-Setup.exe");
+});
 
 test("phones, tablets and in-app browsers offer email even without client hints", () => {
   for (const ua of [

@@ -2,14 +2,14 @@
 
 ## Mobile download links
 
-Phones and tablets show **Send email**. A signed-in visitor can edit the suggested email before sending. No login is required. The link opens [Void](https://void-dispatch.com/) on the receiving computer, where Download chooses the installer for its OS and processor. Browser platform hints and the user agent distinguish mobile devices from desktops, including ARM desktops. The iPad fallback uses a Mac user agent with multiple touch points. Window width only affects layout.
+Phones and tablets show **Send email**. A signed-in visitor can edit the suggested email before sending. No login is required. The link opens [Void](https://voideditor.com/) on the receiving computer, where Download chooses the installer for its OS and processor. Browser platform hints and the user agent distinguish mobile devices from desktops, including ARM desktops. The iPad fallback uses a Mac user agent with multiple touch points. Window width only affects layout.
 
 The website calls `POST /api/download-email` with a single `email` field. The server reserves a send in Postgres and calls [Resend](https://resend.com/docs/api-reference/emails/send-email) directly. The UI shows success only after Resend accepts the email. Inbox delivery can still fail. Use the Resend dashboard to check bounces and suppressions.
 
 ### Enable automatic delivery
 
 1. Apply the [quota migration](../supabase/migrations/20261218080002_download_email_limits.sql) to the site's Supabase database after the database guardrails and Data API concurrency migrations. Verify it with [the quota tests](../supabase/tests/download_email_limits.sql) in a disposable database.
-2. Use a [verified Resend domain](https://resend.com/domains) and create a [sending-only API key](https://resend.com/api-keys) scoped to that domain. The website uses `notifications@void-dispatch.com`.
+2. Use a [verified Resend domain](https://resend.com/domains) and create a [sending-only API key](https://resend.com/api-keys) scoped to that domain. The website uses `notifications@voideditor.com`.
 3. In the [site's Vercel environment](https://vercel.com/glass-devtools/void-dispatch/settings/environment-variables), set the following values before building and deploying. Use separate test credentials and a separate database for previews.
 
 | Name | Value |

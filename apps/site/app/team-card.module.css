@@ -33,7 +33,6 @@
   width: min(400px, calc(100% - 32px));
   margin-block: clamp(16px, 7cqw, 36px);
   overflow: hidden;
-  border: 1px solid var(--pane-line);
   border-radius: 10px;
   background: #191817;
   color: var(--pane-text);

@@ -17,7 +17,6 @@
   grid-column: 1;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--pane-line);
   border-radius: 10px;
   background: var(--pane);
   box-shadow: 0 18px 44px rgb(0 0 0 / 0.4);
@@ -96,8 +95,7 @@
   transition-duration: 400ms, 500ms, 300ms;
 }
 
-/* The wires, between the windows, at the last row's middle (the window's line, its title, its padding, the rows over it),
-   where what's new comes. */
+/* The wires meet the middle of the last row, where new memories appear. */
 .wires {
   position: relative;
   grid-column: 2;
@@ -106,9 +104,9 @@
 
 .wire {
   position: absolute;
-  left: -1px;
-  right: -1px;
-  top: calc(1px + var(--head) + var(--pad) + 3 * (var(--row-height) + var(--row-gap)) + var(--row-height) / 2);
+  left: 0;
+  right: 0;
+  top: calc(var(--head) + var(--pad) + 3 * (var(--row-height) + var(--row-gap)) + var(--row-height) / 2);
   height: 1px;
   background: linear-gradient(90deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.36), rgb(255 255 255 / 0.12));
   opacity: 0;
@@ -178,8 +176,8 @@
   }
 
   .wire {
-    top: -1px;
-    bottom: -1px;
+    top: 0;
+    bottom: 0;
     left: 50%;
     right: auto;
     width: 1px;

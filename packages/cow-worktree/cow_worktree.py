@@ -868,6 +868,14 @@ def create_worktree(
         _git(src, "check-ref-format", "--branch", branch)
         remotes = [] if base is not None else _git(
             src, "for-each-ref", "--format=%(refname:short)", f"refs/remotes/*/{branch}").split()
+        if len(remotes) > 1:
+            # As git: on several remotes, checkout.defaultRemote may choose one; else it's ambiguous.
+            default = _git(src, "config", "checkout.defaultRemote", check=False).strip()
+            chosen = f"{default}/{branch}" if default else ""
+            if chosen not in remotes:
+                raise WorktreeError(f"branch {branch!r} exists on several remotes ({', '.join(remotes)}); "
+                                    f"pass --base <remote>/{branch}, or set checkout.defaultRemote")
+            remotes = [chosen]
         if len(remotes) == 1:
             checkout = ["checkout", "-q", "-b", branch, "--track", remotes[0]]
             plain = ["--track", "-b", branch], [remotes[0]]

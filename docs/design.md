@@ -1018,7 +1018,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   title from the row's start, nothing before it; at its right end, in its ⋯'s box (24, 4 from the row's end), its status,
   as its board row's (`RowState`): its dot alone while it's In progress, else its group's icon, Backlog's, Todo's and
   Repeats' with its dot over it, Done's and Canceled's alone (`.row-end`, `.row-mark`). The ⋯ takes the status's place
-  while the row's pointed at or right-clicked, a teammate's too. The first menu item is Edit in project
+  while the row's pointed at or right-clicked, a teammate's too; while a teammate's session opens, its spinner (Opening
+  session) keeps that place, pointed at or not, the ⋯ after it. The first menu item is Edit in project
   board (`ArrowUpRight` before it, E): its board, the task's row there scrolled to and flashing, as a moved row does (its
   group opened if it was folded, let through the board's filter); then Mark as unread (as on its board), Rename, Archive
   (wherever it can be archived) and Delete…; nothing that only its board shows (Priority, Status, Repeats). A teammate’s

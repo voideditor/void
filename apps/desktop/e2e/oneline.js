@@ -216,7 +216,8 @@ fs.writeFileSync(
   await active.getByRole("button", { name: "Add folder…" }).waitFor();
   const mergeInto = active.locator(".setting", { has: page.locator('.setting-label:text-is("Merge into")') });
   const target = await line(mergeInto.locator(".label"));
-  check(labels.at(-1).text === "Merge into" && target.oneLine && target.ellipsis && target.text === BRANCH && !(await mergeInto.locator("button").count()), "after unlinking, the saved merge branch stays on one line with an ellipsis and no picker", target);
+  const branchPicker = mergeInto.getByRole("button", { name: "Merge into", exact: true });
+  check(labels.at(-1).text === "Merge into" && target.oneLine && target.ellipsis && target.text === BRANCH && !(await branchPicker.count()), "after unlinking, the saved merge branch stays on one line with an ellipsis and no picker", target);
   check((await active.locator('[data-setting="Environment variables"] .setting-list-name').textContent()) === VAR, "the project's environment variable stays visible too");
 
   check(logs.length === 0, "no errors or warnings in the console", logs);

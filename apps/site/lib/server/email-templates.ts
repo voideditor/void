@@ -5,7 +5,7 @@ export function downloadEmail() {
   return message({
     subject: "Your Void download link",
     heading: "Download Void",
-    body: "You asked us to send you a reminder email to download Void, so here we are! Whenever you're ready to download Void on your computer, just follow the link below.",
+    body: "You asked us to send you a reminder email to download Void, so here we are! Whenever you’re ready, just follow the link below.",
     button: "Go to download",
     url: siteUrl + "/",
     footer: "If you didn’t request this link, you can ignore this email.",

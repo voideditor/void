@@ -27,5 +27,5 @@ This repo contains Void's full sourcecode. If you're new, welcome!
 
 Void was previously built on VS Code. You can see that past version on [this commit](https://github.com/voideditor/void/tree/legacy), or backed up [here](https://github.com/voideditor/void-legacy). 
 
-The past version also has a few continuations - see [Void Forks](http://github.com/voideditor/void-forks/).
+The past version also has a few community continuations - see [Void Forks](http://github.com/voideditor/void-forks/).
 

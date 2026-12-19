@@ -11,9 +11,9 @@ const path = require("node:path");
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const APP = path.join(__dirname, "..");
-const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const { TMP } = require("./lib/scratch");
+const { TMP, shotPrefix } = require("./lib/scratch");
+const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "prs");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
 const HOME = path.join(WORK, "home");

@@ -12,6 +12,7 @@ import argparse
 import math
 import os
 import sys
+import tempfile
 
 import bmesh
 import bpy
@@ -43,7 +44,7 @@ def parse():
     ap.add_argument('--shot', default='obsidian_light')
     ap.add_argument('--res', type=int, nargs=2, default=[1024, 1024])
     ap.add_argument('--samples', type=int, default=128)
-    ap.add_argument('--out', default='/tmp/void.png')
+    ap.add_argument('--out', help='output path (default: void.png in a new private temporary directory)')
     ap.add_argument('--frames', default=None, help='a-b: render an animation (turntable)')
     ap.add_argument('--blend', default=None, help='also save the scene here')
     ap.add_argument('--norender', action='store_true')
@@ -1156,6 +1157,9 @@ def main():
         bpy.ops.wm.save_mainfile(compress=True)
     if args.norender:
         return
+    if args.out is None:
+        args.out = os.path.join(tempfile.mkdtemp(prefix='void-render-'), 'void.png')
+        print('Render output:', args.out)
     if args.frames:
         a, b = map(int, args.frames.split('-'))
         sc.frame_start, sc.frame_end = a, b

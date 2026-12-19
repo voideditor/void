@@ -16,7 +16,7 @@ const TEAM = "ZUZ6WG9BCN";
 const run = (file, args) => execFileSync(file, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 /** codesign -d's word on it (said on stderr): its identifier and team. */
 const signed = (app) => {
-  const said = spawnSync("codesign", ["-dv", app], { encoding: "utf8" });
+  const said = spawnSync("/usr/bin/codesign", ["-dv", app], { encoding: "utf8" });
   const all = `${said.stdout}${said.stderr}`;
   return { id: /^Identifier=(.*)$/m.exec(all)?.[1], team: /^TeamIdentifier=(.*)$/m.exec(all)?.[1] };
 };
@@ -26,11 +26,11 @@ if (process.platform !== "darwin" || process.env.CI) process.exit(0);
 const app = path.resolve(createRequire(import.meta.url)("electron"), "..", "..", "..");
 const now = signed(app);
 if (now.id === ID && now.team === TEAM) process.exit(0);
-const identity = /^\s*\d+\)\s+([0-9A-F]{40})\s+"Developer ID Application: .*\(ZUZ6WG9BCN\)"$/m.exec(run("security", ["find-identity", "-v", "-p", "codesigning"]))?.[1];
+const identity = /^\s*\d+\)\s+([0-9A-F]{40})\s+"Developer ID Application: .*\(ZUZ6WG9BCN\)"$/m.exec(run("/usr/bin/security", ["find-identity", "-v", "-p", "codesigning"]))?.[1];
 if (!identity) process.exit(0);
 const running = (() => {
   try {
-    return run("pgrep", ["-f", path.join(app, "Contents", "MacOS", "Electron")]).trim() !== "";
+    return run("/usr/bin/pgrep", ["-f", path.join(app, "Contents", "MacOS", "Electron")]).trim() !== "";
   } catch {
     return false;
   }
@@ -40,8 +40,8 @@ if (running) {
   process.exit(0);
 }
 // What's in it first (its helpers, frameworks and libraries, each its own identifier), then the app itself as Void.
-run("codesign", ["--force", "--deep", "--timestamp=none", "--sign", identity, app]);
-run("codesign", ["--force", "--timestamp=none", "--sign", identity, "--identifier", ID, app]);
+run("/usr/bin/codesign", ["--force", "--deep", "--timestamp=none", "--sign", identity, app]);
+run("/usr/bin/codesign", ["--force", "--timestamp=none", "--sign", identity, "--identifier", ID, app]);
 const after = signed(app);
 if (after.id !== ID || after.team !== TEAM) throw new Error(`dev-sign: Electron still signed as ${after.id ?? "?"} (${after.team ?? "?"})`);
 console.log(`dev-sign: ${path.relative(process.cwd(), app)} signed as Void (${ID}, ${TEAM})`);

@@ -15,9 +15,9 @@ const path = require("node:path");
 const zlib = require("node:zlib");
 
 const APP = path.join(__dirname, "..");
-const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const { TMP } = require("./lib/scratch");
+const { TMP, shotPrefix } = require("./lib/scratch");
+const PREFIX = shotPrefix();
 const { savedChats } = require("./lib/saved");
 const WORK = path.join(TMP, "attachments");
 const DATA = path.join(WORK, "data");

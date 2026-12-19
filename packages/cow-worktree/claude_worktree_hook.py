@@ -29,7 +29,6 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import shutil
 import sys
 from pathlib import Path
 
@@ -37,19 +36,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cow_worktree import WorktreeError, _git, _git_ok, _utf8_io, _worktrees, create_worktree  # noqa: E402
 
 
-def _main_worktree(path: str | Path) -> Path:
-    return _worktrees(Path(path))[0][0]
+def _hook_path(main: Path, name: str) -> Path:
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name):
+        raise WorktreeError(f"refusing unexpected worktree name {name!r}")
+    dest = main / ".claude" / "worktrees" / name
+    if dest.resolve() != dest:
+        raise WorktreeError(f"refusing a link in worktree path {dest}")
+    return dest
 
 
 def create(event: dict, base_ref: str) -> Path:
     name = event["name"]
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name):
-        raise WorktreeError(f"refusing unexpected worktree name {name!r}")
     cwd = event.get("cwd") or "."
-    main = _main_worktree(cwd)
-    dest = main / ".claude" / "worktrees" / name
-    if dest.resolve() in {wt for wt, _ in _worktrees(main)}:
-        return dest.resolve()  # Claude Code reopens an existing worktree with the same name
+    worktrees = _worktrees(Path(cwd))
+    main = worktrees[0][0]
+    dest = _hook_path(main, name)
+    if dest in dict(worktrees):
+        return dest  # Claude Code reopens an existing worktree with the same name
 
     branch = f"worktree-{name}"
     base = None
@@ -62,20 +65,19 @@ def create(event: dict, base_ref: str) -> Path:
 
 
 def remove(event: dict) -> None:
-    path = Path(event["worktree_path"])
+    # Look up the hook's repository independently of the path being requested for removal.
+    worktrees = _worktrees(Path.cwd())
+    main = worktrees[0][0]
+    requested = Path(event["worktree_path"])
+    path = _hook_path(main, requested.name)
+    if path != requested:
+        raise WorktreeError(f"refusing unexpected worktree path {requested}")
     if not path.exists():
         return
-    path = path.resolve()
-    main = _main_worktree(path)
-    registered = {wt: br for wt, br in _worktrees(main)}
-    if path == main:
-        raise WorktreeError(f"refusing to remove the main worktree {path}")
-    if path in registered:
-        _git(main, "worktree", "remove", "--force", "--force", str(path))
-    elif (main / ".claude" / "worktrees") in path.parents:
-        shutil.rmtree(path)
-    else:
+    registered = dict(worktrees)
+    if path not in registered:
         raise WorktreeError(f"{path} is not a worktree of {main}; not removing it")
+    _git(main, "worktree", "remove", "--force", "--force", str(path))
 
     # Claude Code never deletes a hook-created worktree's branch, so we do -- but only
     # our own `worktree-<name>` branch, and only if every commit on it is still reachable

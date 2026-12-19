@@ -12,9 +12,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
-const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const { TMP } = require("./lib/scratch");
+const { TMP, shotPrefix } = require("./lib/scratch");
+const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "connect-github");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");

@@ -30,6 +30,8 @@ if (webhook) manifest.hook_attributes.url = webhook;
 const state = randomBytes(16).toString("hex");
 const create = `https://github.com/${org ? `organizations/${encodeURIComponent(org)}/` : ""}settings/apps/new?state=${state}`;
 const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+// Keep service messages on one line and strip terminal controls, including escape sequences' introducers.
+const terminalLine = (text: string) => text.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, " ");
 const page = (body: string) => `<!doctype html><meta charset="utf-8"><title>void-swarm</title><body style="font:15px/22px system-ui,sans-serif;margin:40px">${body}`;
 
 const server = createServer(async (request, response) => {
@@ -48,18 +50,22 @@ const server = createServer(async (request, response) => {
       method: "POST",
       headers: { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "void-swarm-setup" },
     });
-    if (!conversion.ok) throw new Error(`GitHub didn’t give the app’s keys: ${conversion.status} ${await conversion.text()}`);
-    const app = (await conversion.json()) as { id: number; slug: string; html_url: string; pem: string; webhook_secret: string | null };
-    if (!app.webhook_secret) throw new Error(`GitHub gave no webhook secret: set one in ${app.html_url}, then put it in ${secretId} as webhookSecret.`);
+    // The response can contain credentials. Even a JSON parse error can quote part of it.
+    if (!conversion.ok) throw new Error(`GitHub didn’t give the app’s keys (HTTP ${conversion.status}).`);
+    const app = (await conversion.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!app || !Number.isSafeInteger(app.id) || typeof app.slug !== "string" || !app.slug || typeof app.pem !== "string" || !app.pem) {
+      throw new Error("GitHub returned an invalid app registration.");
+    }
+    if (!app.webhook_secret || typeof app.webhook_secret !== "string") throw new Error(`GitHub gave no webhook secret: set one in the app’s settings, then put it in ${secretId} as webhookSecret.`);
+    const install = `https://github.com/apps/${encodeURIComponent(app.slug)}/installations/new`;
     await new SecretsManagerClient({}).send(new PutSecretValueCommand({ SecretId: secretId, SecretString: JSON.stringify({ appId: String(app.id), privateKey: app.pem, webhookSecret: app.webhook_secret }) }));
-    const install = `https://github.com/apps/${app.slug}/installations/new`;
     response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
     response.end(page(`<p>${escape(app.slug)} is made, and its keys are in ${escape(secretId)}.</p><p><a href="${escape(install)}">Install it on a repository</a>.</p>`));
-    console.log(`Made ${app.slug} (app ${app.id}); its id, private key and webhook secret are in ${secretId}. Install it on a repository: ${install}`);
+    console.log(terminalLine(`Made ${app.slug} (app ${app.id}); its id, private key and webhook secret are in ${secretId}. Install it on a repository: ${install}`));
   } catch (error) {
     response.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
-    response.end(error instanceof Error ? error.message : String(error));
-    console.error(error instanceof Error ? error.message : error);
+    response.end("App setup failed. See the terminal for details.");
+    console.error(terminalLine(error instanceof Error ? error.message : "App setup failed."));
     process.exitCode = 1;
   }
   server.close();

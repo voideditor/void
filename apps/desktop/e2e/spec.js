@@ -7,10 +7,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
-const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
 const { pickSpecView } = require("./lib/specMenu");
-const { TMP } = require("./lib/scratch");
+const { TMP, shotPrefix } = require("./lib/scratch");
+const PREFIX = shotPrefix();
 const { savedChats } = require("./lib/saved");
 const WORK = path.join(TMP, "spec");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.

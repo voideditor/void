@@ -91,6 +91,11 @@ def _warn(msg: str) -> None:
 #   _ATOMIC                     whether a directory clone that fails leaves nothing behind.
 
 _PROBE = ".cow-worktree-probe"
+_TAG_MOUNT_POINT = 0xA0000003  # a Windows junction (pnpm's and npm's links, always absolute)
+
+
+def _is_link(st: os.stat_result) -> bool:
+    return stat.S_ISLNK(st.st_mode) or getattr(st, "st_reparse_tag", 0) == _TAG_MOUNT_POINT
 
 
 def _a_file(src: Path) -> str | None:
@@ -195,7 +200,6 @@ elif sys.platform == "win32":
     _SUPPORTS_BLOCK_REFCOUNTING = 0x08000000
     _ATTR_DIRECTORY, _ATTR_SPARSE = 0x10, 0x200
     _ATTRS_KEPT = 0x2027  # read-only, hidden, system, archive, not content indexed
-    _TAG_MOUNT_POINT = 0xA0000003  # a junction (pnpm's and npm's links, always absolute)
 
     class _BasicInfo(ctypes.Structure):  # FILE_BASIC_INFO
         _fields_ = [("CreationTime", ctypes.c_longlong), ("LastAccessTime", ctypes.c_longlong),
@@ -238,9 +242,6 @@ elif sys.platform == "win32":
         if path.startswith("\\\\?\\UNC\\"):
             return "\\\\" + path[8:]
         return path[4:] if path.startswith("\\\\?\\") else path
-
-    def _is_link(st: os.stat_result) -> bool:
-        return stat.S_ISLNK(st.st_mode) or st.st_reparse_tag == _TAG_MOUNT_POINT
 
     class _StandardInfo(ctypes.Structure):  # FILE_STANDARD_INFO
         _fields_ = [("AllocationSize", ctypes.c_longlong), ("EndOfFile", ctypes.c_longlong),
@@ -436,7 +437,8 @@ def _remove(path: str | os.PathLike) -> None:
     """Delete a file, link or folder tree (with read-only files, on Windows), never following a
     link: a symlink, or a junction, which os.unlink takes away without what it points at."""
     def writable(func, p, _exc) -> None:
-        os.chmod(p, stat.S_IWRITE)
+        if not _is_link(os.lstat(p)):  # chmod can follow a link to an unrelated file
+            os.chmod(p, stat.S_IWRITE)
         func(p)
 
     if sys.platform == "win32":
@@ -445,12 +447,12 @@ def _remove(path: str | os.PathLike) -> None:
         st = os.lstat(path)
     except FileNotFoundError:
         return
-    link = stat.S_ISLNK(st.st_mode) or getattr(st, "st_reparse_tag", 0) == 0xA0000003  # a junction
+    link = _is_link(st)
     if stat.S_ISDIR(st.st_mode) and not link:
         handler = {"onexc" if sys.version_info >= (3, 12) else "onerror": writable} if sys.platform == "win32" else {}
         shutil.rmtree(path, **handler)
     else:
-        if sys.platform == "win32" and not st.st_mode & stat.S_IWRITE:
+        if sys.platform == "win32" and not link and not st.st_mode & stat.S_IWRITE:
             os.chmod(path, stat.S_IWRITE)
         os.unlink(path)
 
@@ -700,6 +702,9 @@ def _venv_files(venv: Path) -> Iterator[Path]:
     direct_url.json) and links (flit's --symlink)."""
     def entries(folder: Path) -> list[os.DirEntry]:
         try:
+            folder = folder.resolve()
+            if not folder.is_relative_to(venv):
+                return []
             with os.scandir(folder) as it:
                 return list(it)
         except OSError:
@@ -711,7 +716,8 @@ def _venv_files(venv: Path) -> Iterator[Path]:
     for site in [*venv.glob("lib*/*/site-packages"), venv / "Lib" / "site-packages"]:
         for e in entries(site):
             if e.name.endswith(".dist-info"):
-                yield Path(e.path, "direct_url.json")
+                if not _is_link(e.stat(follow_symlinks=False)):
+                    yield Path(e.path, "direct_url.json")
             elif (e.is_symlink() or e.name.endswith((".pth", ".egg-link"))
                   or (e.name.startswith("__editable__") and e.name.endswith(".py"))):
                 yield Path(e.path)
@@ -720,6 +726,10 @@ def _venv_files(venv: Path) -> Iterator[Path]:
 def _repoint_virtualenv(src: Path, dest: Path, rel: str) -> None:
     """Make the clone of the venv at `rel` name the new worktree wherever it names the source."""
     venv, windows = dest / rel, os.sep == "\\"
+    # The clone can contain links back to the source or a shared environment. Only rewrite
+    # files in this venv, which must itself be a real directory inside the new worktree.
+    if venv.resolve() != venv or not venv.is_relative_to(dest):
+        return
 
     def fold(b: bytes) -> bytes:  # Windows' paths are any case
         return b.lower() if windows else b
@@ -729,7 +739,10 @@ def _repoint_virtualenv(src: Path, dest: Path, rel: str) -> None:
         roots.add(str(src)[len("/private"):])  # /tmp and /var, as a venv made there spells them
     for recorded in ("pyvenv.cfg", "bin/activate", "Scripts/activate"):
         try:
-            text = (venv / recorded).read_bytes()
+            path = (venv / recorded).resolve()
+            if not path.is_relative_to(venv):
+                continue
+            text = path.read_bytes()
         except OSError:
             continue
         for match in _MADE_AT.finditer(text):  # made in the source, perhaps through a symlink to it
@@ -761,6 +774,8 @@ def _repoint_virtualenv(src: Path, dest: Path, rel: str) -> None:
                 at, prefix = os.path.normcase(target), os.path.normcase(root)
                 if at == prefix or at.startswith(prefix + os.sep):
                     new_target = str(dest) + target[len(root):]
+                    if not Path(new_target).resolve().is_relative_to(dest):
+                        break
                     os.unlink(path)
                     os.symlink(new_target, path, target_is_directory=os.path.isdir(new_target))
                     changed += 1

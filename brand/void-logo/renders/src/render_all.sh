@@ -1,19 +1,20 @@
 #!/bin/zsh
 # Renders every shot in this folder's concepts.json. Run from anywhere:
-#   PY=<python with Pillow+numpy> RAW=/tmp/void-raw ./render_all.sh [stills|light-dark|turntable|extras|through|through-turntables|all]
+#   PY=<python with Pillow+numpy> ./render_all.sh [stills|light-dark|turntable|extras|through|through-turntables|all]
 # (stills: the five stills; light-dark: just the two obsidian stills; turntable: the white turntable;
 #  extras: the night and glass turntables; through: the V-through-the-cube stills (needs node for the export);
 #  through-turntables: their two turntables.) Render times on an Apple M5 with a free GPU: stills 30-110 s each,
 #  turntable ~6 min, each extra turntable 5-15 min. The face textures come from textures.html, the VDB from galaxy.py.
-# Raw 16-bit renders go to $RAW; finished files land in renders/ (this script's parent folder).
+# Raw 16-bit renders go to a new private temporary directory unless you set $RAW. Finished files land in renders/.
 set -e
 HERE=${0:A:h}
 OUT=${HERE:h}
 PY=${PY:-python3}
-RAW=${RAW:-/tmp/void-raw}
+RAW=${RAW:-$(mktemp -d)}
 B=/Applications/Blender.app/Contents/MacOS/Blender
 WHAT=${1:-all}
 mkdir -p $RAW
+echo "Raw renders: $RAW"
 render() { # shot w h samples out [extra args]
   local shot=$1 w=$2 h=$3 spp=$4 out=$5; shift 5
   local t0=$SECONDS
@@ -24,7 +25,8 @@ render() { # shot w h samples out [extra args]
 if [[ $WHAT == stills || $WHAT == light-dark || $WHAT == all ]]; then
   render obsidian_light 2048 2048 256 $RAW/obsidian-light.png --blend $HERE/void-obsidian.blend
   $PY $HERE/composite.py $RAW/obsidian-light.png $OUT/obsidian-light.png
-  $PY -c "from PIL import Image; Image.open('$RAW/obsidian-light.png').convert('RGBA').save('$OUT/obsidian-light-cutout.png')"
+  $PY -c "import sys; from PIL import Image; Image.open(sys.argv[1]).convert('RGBA').save(sys.argv[2])" \
+    "$RAW/obsidian-light.png" "$OUT/obsidian-light-cutout.png"
   render obsidian_dark 2048 2048 256 $RAW/obsidian-dark.png
   $PY $HERE/composite.py $RAW/obsidian-dark.png $OUT/obsidian-dark.png --bg 000000 --bloom 0.22
 fi

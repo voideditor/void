@@ -198,8 +198,10 @@ Code's built-in `git worktree add`. Per its docs, that covers `claude --worktree
 
 It keeps Claude Code's layout: `.claude/worktrees/<name>` on branch `worktree-<name>`,
 based on `origin/HEAD`. Use `create --base-ref head` to branch from your current HEAD.
-`.worktreeinclude` isn't needed, because every ignored file comes along. On removal it
-deletes the `worktree-<name>` branch only if that loses no commits.
+`.worktreeinclude` isn't needed, because every ignored file comes along. Run the removal
+hook from the repository. It only removes registered worktrees directly under the main
+checkout's `.claude/worktrees` and refuses links in that path. It deletes the
+`worktree-<name>` branch only if that loses no commits.
 
 Notes from the docs:
 - Claude Code doesn't remove hook-created worktrees for subagents and workflow agents.

@@ -269,8 +269,10 @@ async function dropUnusedBranch(thread: Thread): Promise<void> {
 }
 
 /**
- * Older unstarted tasks get their own worktree when started in a repository. Start session clears the
- * saved status. Sending a message directly keeps it.
+ * A backlog task, started (a message sent to it, or its Status moved to In progress): in a worktree of its own (in a
+ * repository), a task as any. Sent to, it stays where its Status put it (Backlog or Todo, shelved there at work, or Done or
+ * Canceled; the user's call, Dec 18: "running it doesnt automatically bring it to in progress"); its Status moved to In
+ * progress (`to`), in progress. One started already: only moved, if it's to be.
  */
 async function start(threadId: string, to?: "in_progress") {
   const thread = await store.need(threadId);
@@ -332,7 +334,7 @@ export const threadHandlers = {
     await saving;
     return { state: await loadState(), threadId: id };
   },
-  // Sending another message preserves the saved task status.
+  // Written to, a task stays where its Status put it: only the user moves one (the user's call, Dec 18).
   sendMessage: async (...args) => {
     const prepared = await prepare(args);
     const { withFiles } = await send(prepared);
@@ -368,7 +370,7 @@ export const threadHandlers = {
   },
   setThreadVisibility: (threadId, visibility) => change(threadId, (thread) => void (thread.visibility = visibility)),
   setPriority: (threadId, priority) => change(threadId, (thread) => (priority ? void (thread.priority = priority) : delete thread.priority)),
-  // Start session uses the existing status API to run a saved task and clear its old state.
+  // Its Status, any to any: one not started moved to In progress is started besides, as a message sent to it starts it.
   setStatus: async (threadId, status) => {
     const { unassigned } = await store.need(threadId);
     if (status === "in_progress" && unassigned) return start(threadId, status);

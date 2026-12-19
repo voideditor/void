@@ -527,12 +527,12 @@ statuses, `--selected` behind them; dragging one of them takes them all, as one:
 list till it's let go (so only the rest make way, none of them for each other), and land with it, in their order; its
 copy is its row alone, with how many go (a Count where its title's in from). Esc, or a click elsewhere on the board, lets
 them go. A click with neither opens the task; right-clicking it, or its ⋯, gives its menu: Priority (its menu, as the
-icon's), Start session (only for an older task that has never run), Repeats (only for a task with a schedule),
+icon's), Status (0 Backlog, 1 Todo, 2 In progress, 3 Done, 4 Canceled), Repeats (only for a task with a schedule),
 Mark as unread (U; one with something finished to read: its agents' last finish new to you again, its blue dot
 back, every chat of its as if never shown; while it's unread, Mark as read; none on one with nothing finished yet), Merge
 branches (while its agents' branches have work it hasn't), Open in (the editors installed, then Finder, each by its number's key, 1, 2… in order, Finder's after the editors'; never the
 system's default app), Copy worktree name, then Rename (its name typed in place), then Archive, Delete…; a chat's with no
-worktree has Priority, Start session if unstarted, Repeats if scheduled, Mark as unread, Rename, Archive (its chat closed) and Delete….
+worktree has Priority, Status, Repeats if scheduled, Mark as unread, Rename, Archive (its chat closed) and Delete….
 
 A task keeps its board status when the user sends another message. Canceled marks work that was abandoned.
 It keeps the chat and files available. Stop ends a running reply and Archive takes a task off the board.
@@ -545,9 +545,9 @@ request has only what's new (GitHub takes no more commits on a merged one); its 
 
 ### State icon — `StateIcon`, `.state-icon`
 
-Group headings show a caret without a state icon. `StateIcon` uses the same 14px icons on board and sidebar rows.
-Done uses `CircleCheck` in `--added`. Repeats uses
-`RotateCw` with a dot and Canceled uses `CircleX`. Both icons use `--muted`.
+Group headings show a caret without a state icon. `StateIcon` uses the same 14px icons on rows and in menus.
+Done uses `CircleCheck` in `--added`. In progress uses `Circle` with a dot in the Status menu. Repeats uses
+`RotateCw` with a dot and Canceled uses `CircleX`. These three icons use `--muted`.
 In progress rows use `ActivityDot` (8px). A working agent shows gray static, still when reduced motion is on.
 A question, approval or plan that needs a response shows `--busy`. A completed task the user has yet to see
 shows `--unread`. The slot stays empty once the user has seen it. Teammates' sessions show only working and
@@ -1002,7 +1002,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the right on hover or right-click. The first menu item is Edit in project
   board (`ArrowUpRight` before it, E): its board, the task's row there scrolled to and flashing, as a moved row does (its
   In progress section opened if it was folded, let through the board's filter); then Mark as unread (as on its board), Rename, Archive
-  (wherever it can be archived) and Delete…; a teammate's, none; nothing that only its board shows (Priority, Start session,
+  (wherever it can be archived) and Delete…; a teammate's, none; nothing that only its board shows (Priority, Status,
   Repeats). Clicked, its task's page; double-clicked, its name in place to type over, as Rename (Enter keeps it; a teammate's,
   with no ⋯, not). Ten at a time, See more (in --muted, where a title starts) for ten more. The task shown is marked (--selected) in its project's list while that's open, the project's row then
   not (it is while it's closed, and while the task shown is an archived one, not listed), and the list goes as far as it and is scrolled to show it, as it's shown from anywhere.
@@ -1032,9 +1032,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Sections fold independently. Adding a local session or a bot opens its section. A status change,
   reordering or a teammate's first sync leaves the fold alone.
 
-  Rows display the saved status icon. The board has no status picker. A saved task that has never run
-      offers Start session in its row menu. Sending a message or running a scheduled session preserves saved statuses.
-      Archive takes a task off the board and sidebar. Settings lists archived worktrees and closed chats
+  The status icon belongs to the row. The Status submenu offers 0 Backlog, 1 Todo, 2 In progress,
+  3 Done and 4 Canceled. Changing it keeps the task's chat, files and saved rank. Backlog and Todo
+  mark a started task as shelved. Setting an unstarted task to In progress starts it.
+  Sending a message or running a scheduled session preserves the status the user chose.
+  Archive takes a task off the board and sidebar. Settings lists archived worktrees and closed chats
   for restoration or deletion. An archived chat opens read-only with Restore in place of its input.
 
   A repeating session shows the cycle icon while its status is In progress. Its Repeats menu edits the schedule.
@@ -1047,7 +1049,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   task's is, once it has one, then shared (every bot's the team's: `Users`, "Shared with team") and who made it (their
   Avatar), where a task's are (it runs on this computer, so nothing says where: Andrew's, the where tag gone); its ⋯ where
   a task's is, at its right end while it's pointed at (over its last cell), its right-click the same, as a task's in no
-  worktree but for Start session and Repeats: Priority, Rename (in its row, as a task's), Delete… (asked first, "Deletes the bot.
+  worktree but for Status and Repeats: Priority, Rename (in its row, as a task's), Delete… (asked first, "Deletes the bot.
   Can’t be undone."); clicked, its page (A bot). Right-clicked anywhere with no menu of its own (its empty room, a
   group's heading; not a row, a task's or a bot's, whose menu is its own, nor a teammate's task's, which has none; nor
   its box), its own menu, at the pointer as every right-click menu (2 right of it): New, a submenu of what its box makes,
@@ -1056,9 +1058,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   A project's New session and New review bot do the same on its board. Project settings and Just me follow New
   on project boards. There is no side column on the board.
   The task box stays at the bottom, as wide as the board's rows and at least 28px from each side
-  (`--kanban-inset`, `--text-md`). The Session placeholder reads "↩ to run".
-      Repeats shows "↩ to schedule" and Review bot shows "Check each PR for…".
-      Other platforms show Enter in place of ↩. Each board keeps its own draft by project and worktree, across
+  (`--kanban-inset`, `--text-md`). The Session placeholder reads "↩ to run, ⌘↩ creates a review bot".
+  Repeats shows "⌘↩ creates a review bot" and Review bot shows "Check each PR for…".
+  Other platforms use Enter and Ctrl+Enter. Each board keeps its own draft by project and worktree, across
   restarts. Switching boards restores the draft immediately.
   Shift+Enter adds a line, and a line more (typed, or pasted) is only that: the box opens out by its arrows alone (Andrew's
   way, the user's call, Dec 17, after a day of Shift+Enter opening it). Its arrows at the left under the box (`Maximize2`,
@@ -1067,28 +1069,38 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   The box grows up or folds over 200ms (`ease`). Opened out, its Name field appears above the description (`--text-lg` 600,
   placeholder "Name"). Priority and the creator (You, your avatar) appear at the bottom left, with Send at the bottom right.
   The description uses the full width of the box and is at least a few lines tall. New sessions start in In progress.
-  Repeating sessions appear in the same list with a cycle icon. Priority shows its
+  Repeating sessions appear in the same list with a cycle icon. Only an existing task's row offers Status. Priority shows its
   icon and name, starting at No priority; its menu uses Linear's keys from 0 for none through 1 for urgent to 4 for low.
   A Name typed overrides automatic naming. When left blank, the first line stands in until the default model supplies a title
   of two to six words. In the board row and task header, the first line and the new title crossfade in the same spot over
   250ms. Background runs, bot runs and closed chats use the same transition. Reduced motion and switching tasks show the title
   immediately.
-  Just me (when enabled), dictation (when available) and Send sit to the right of one line of text.
-  When the text takes multiple lines, the buttons move below it and the text uses the full width of the box.
-  When the box opens or folds, the buttons keep their own row below multiline text so the text stays in place.
-  Below the box, the expand button and worktree and project pickers sit on the left. On the right, the task type
-  sits immediately before the model picker, followed by permissions. The schedule appears before the task type
-  for Repeats. These controls wrap together when space runs out.
-  Session (`Play`) is the default. The other choices are Review bot (`BotIcon`) and Repeats (`RotateCw`).
-  The menu shows ↩ only beside the selection. The respective tooltips read "Adds to In progress",
+  Inside the box, its buttons: Just me (while it's on), the task type (Makes), dictation (where it's available) and Send.
+  While its words are one line they sit beside them, at its right; once the words need more (a line break, or wider than
+  the room beside the buttons: `boxStack`'s `useStacked`, measured against that room however it's laid out, so it never
+  flips back and forth), the words take the box's whole width and the buttons a row of their own under them, at its right
+  (the user's call, Dec 18: "session and just me and send button shouldnt push the textbox leftwards ... if its multiline,
+  there should be a footer row with all those buttons so they dont take up right whitespace"), as ChatGPT's box does.
+  Opened out, they're at its bottom right, by the Status, Priority and You pills, where they were folded; words of more
+  than a line keep their row as it opens or folds, the pills growing in beside them, so neither the words nor the box
+  jump (the user's call, Dec 18: "if i have existing multiline and expand/collapse it looks buggy": they were taken out
+  of their row as it opened, over the words' last line, the box falling 32px before it grew). Just me is
+  never moved by opening or folding, and is in Makes' color (the user's call, Dec 18: "expanding/collapsing jitters just
+  me ... should be just consistent look like how session option picker looks"). Makes is as wide as its picked choice's words, fitting them (the user's call, Dec 18: "it should fit naturally": kept as
+  wide as its widest choice, it left too much room after its mark). Below the box, its arrows and the Worktree and Project
+  pickers sit on the left. The model and permissions stay together on the right and wrap if space runs out.
+  Session (`Play`) is the default. The other choices are Review bot (`BotIcon`) and Repeats (`RotateCw`), those three
+  alone: no Backlog (the user's call, Dec 17; a session still goes to Backlog or Todo by the box's Status, opened out).
+  ⌘↩ creates a review bot of what's typed, whatever's picked. The menu shows ↩ by the selection and ⌘↩ by Review bot when
+  another kind is selected. The respective tooltips read "Adds to" and the Status picked ("Adds to In progress" at first),
   "Reviews new PRs" and "Runs on a schedule". A review bot uses its Name, else its first line till the default model names
   it by what it checks (two to six words, as a session's is: the user's call, Dec 18, "bots are autonamed ... following
   similar rules to how it works for sessions"; renamed meanwhile, its name's kept; the new name swapped in place on its row
   and its page's title, NameIn), and the description as its instructions, and the box's model (its pill), with that
-  model's effort and fast mode, as its own. Repeats defaults to every day at
+  model's effort and fast mode, as its own. Repeats shows its schedule below the box before the model picker, initially every day at
   the current time. Both run on this computer.
   Just me is available from the board's ⋯ or by right-clicking the board. While enabled, its pill (`User`, "Just me", × to
-  turn it off) stays inside the input, folded or opened out. Sending folds the box and resets the title, priority and task type: a session's at once (its page shows at once); a review bot's or a recurring one's once it's made and its page shows, the box keeping what's typed till then (no frame of the board with its box emptied).
+  turn it off) sits right before Makes, folded or opened out. Sending folds the box and resets the title, priority and task type: a session's at once (its page shows at once); a review bot's or a recurring one's once it's made and its page shows, the box keeping what's typed till then (no frame of the board with its box emptied).
   The Worktree picker lists its project's worktrees (each `GitBranch`, its branches'
   `CornerDownRight` under it), then a new one's, `Plus`, named by the branch it comes off (its project's own checkout's, the
   default branch as a rule; a plain folder's, its name; with no folder, or its folder gone, No folder): never "New worktree". With a worktree picked that other agents
@@ -1096,7 +1108,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   label), then the three newest of them (each a list item, its agent's logo, in `--muted` till pointed at), one picked
   attached to the box as Markdown; none, nothing there. Every board has the same box, every choice in it (where one can't be made, sending says why:
   a review bot or a repeating session needs a project). Enter creates the selected kind and opens its page.
-  Cmd and Ctrl do not change the selected kind. A repeating
+  ⌘Enter (Ctrl+Enter off a Mac) creates a review bot from the draft regardless of the selected kind. A repeating
   session runs immediately, then on its schedule while the app is open (one missed while it was
   closed, once, within a minute of it opening). ⌘W on a task's page closes the tab in front as its × does, asking first,
   its dialog as the ×'s (an agent's; the Main agent's, Close Main agent?); on a page with no tab, it
@@ -1199,7 +1211,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   user wants it, nothing open or waiting on them) and it's sure every reviewer would pass the work as it is (running those
   its changes could touch, skipping one only when they can't), it says so; where its task is on the board is the user's
   alone, no tool of its moves it (set_task_status, gone: the user's call, Dec 18; older chats still show its "Marked done").
-  A saved Done status is independent of whether a pull request has merged. Its pull request merged, once none of its
+  Done comes from the user's Status menu alone, never from a pull request merged. Its pull request merged, once none of its
   chats is at work, the task goes on past it (Task row: a task goes on as long as it's written to).
 - **A task**: what a task's row opens, in the board's place, the sidebar as it was. Its title bar (`.page-title`, 40 tall
   over its line, 8 taller than the tab bar under it): its project › its title (`--text-md`, 500), and at its right its

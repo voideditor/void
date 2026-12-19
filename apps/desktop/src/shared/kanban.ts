@@ -23,8 +23,8 @@ function specWaits(thread: Thread, replying: boolean): boolean {
 
 /**
  * A task's status, from all its chats (its first one, its own, first): Unassigned until it's started; then Needs you while any
- * waits on the user, Working while any replies or has subagents at work, else Done for a saved completion,
- * In PR while its pull request's open, and Ready.
+ * waits on the user, Working while any replies or has subagents at work, else Done once it's marked so (the user's Status
+ * menu, nothing else; never by its pull request, merged or not), In PR while its pull request's open, and Ready.
  */
 export function taskStatus(
   chats: Thread[],
@@ -55,7 +55,7 @@ export function rowStateOf(status: TaskStatus, chat?: Pick<Thread, "doneAt" | "c
 
 export const rowStateName = (state: TaskRowState): string => ROW_STATES.find(([id]) => id === state)?.[1] ?? state;
 
-/** Stored task states. Repeats comes from the task's schedule. */
+/** Status menu choices. Repeats comes from the task's schedule. */
 export type WorkState = "backlog" | "todo" | "in_progress" | "done" | "canceled";
 
 /** In progress clears the status fields. Marking a started task Backlog or Todo preserves its worktree and chats. */
@@ -68,7 +68,7 @@ function placedAt(to: WorkState, now: number, unassigned: boolean): Pick<Thread,
   };
 }
 
-/** Starting an unassigned task clears its old status fields. */
+/** Only the user changes these fields, through the task's Status menu. */
 export function moveTo(thread: Thread, to: WorkState, now: number): void {
   delete thread.doneAt;
   delete thread.canceledAt;

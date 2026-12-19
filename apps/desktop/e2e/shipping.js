@@ -422,13 +422,13 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   await until(async () => !(await replying(ROOT)));
   check(gitHubCommands().length === 2 && JSON.stringify(gitHubCommands()[1]) === JSON.stringify(["pr", "merge", "11", "--squash"]) && /propose_push/.test(callOf(ROOT, "bash")?.error ?? ""), "only the approved PR was merged, no push left on its card", gitHubCommands());
 
-  // The agent cannot set the task's status. A follow-up preserves a previously saved Done state.
+  // Only the user chooses a task's status. A follow-up message preserves Done.
   await turn(ROOT, "/tools");
   const offered = chat(ROOT).messages.at(-1).text.split(" ");
   check(offered.includes("propose_create_pr") && !offered.includes("set_task_status"), "its agent has no tool to move its task on the board", offered);
   await page.evaluate((id) => window.api.setStatus(id, "done"), ROOT);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
-  check(typeof chat(ROOT).doneAt === "number", "the task has a saved Done state", { doneAt: chat(ROOT).doneAt });
+  check(typeof chat(ROOT).doneAt === "number", "marked Done by its Status", { doneAt: chat(ROOT).doneAt });
   await page.locator(".page-title .crumb").click();
   const done = page.locator('.kanban-group[data-group="in_progress"] .task-row[data-title="Write the notes"][data-status="done"]');
   await done.waitFor({ timeout: 8000 });
@@ -436,7 +436,7 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   await done.click();
   await page.locator(".messages:not([hidden]):visible").waitFor();
   await turn(ROOT, "One more thing");
-  check(typeof chat(ROOT).doneAt === "number", "a follow-up preserves the Done state", { doneAt: chat(ROOT).doneAt });
+  check(typeof chat(ROOT).doneAt === "number", "written to again: still in Done", { doneAt: chat(ROOT).doneAt });
 
   check(logs.length === 0, "no page errors", logs);
   await app.close();

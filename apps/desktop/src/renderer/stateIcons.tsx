@@ -2,7 +2,8 @@ import { Circle, CircleCheck, CircleDashed, CircleX, createLucideIcon, RotateCw,
 import { rowStateName, type TaskRowState } from "../shared/kanban";
 
 /**
- * The board and sidebar use the same icons for saved task states and bots.
+ * The board's states, each one icon, drawn the same wherever it's shown: on a row where its status goes and by its name in a
+ * Status menu (docs/design.md, State icon): each task's (Done, In progress, Repeats, Todo, Backlog, Canceled), and Bots'.
  * Lucide's at 14, Bots' our own, all one gray, --muted, but Done's green check (styles.css). In progress's and Recurring's
  * are a ring with a dot in it.
  */
@@ -40,7 +41,7 @@ const DOTTED: ReadonlySet<BoardState> = new Set(["in_progress", "recurring"]);
 
 /**
  * A board state's icon: on a row where its status goes (a task's status or a bot's robot), as the
- * sidebar's rows have it, under its heading's arrow, never on a heading (the user's calls, Dec 17:
+ * sidebar's rows have it, under its heading's arrow, and in a Status menu; never on a heading (the user's calls, Dec 17:
  * its arrow in the icon's place). A row's at work, asking or new to you: its dot over it (`activity`, in its ring's place
  * for one with a dot; the user's call, Dec 18: "everything should overlay both (dot and symbol)").
  */

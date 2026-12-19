@@ -72,11 +72,13 @@ function useAsked(projectId: string | null, asked: (asked: Ask) => void) {
   }, [projectId]);
 }
 
-const enter = platform === "darwin" ? "↩" : "Enter";
+/** What ⌘↩ does, whatever's picked, at the end of the box's placeholder (Ctrl+Enter off a Mac): a Review bot made of what's typed (the user's call, Dec 17). */
+const TO_BOT = `${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} creates a review bot`;
+/** The box's placeholder, as what's picked has ↩ do: a Session, ↩ runs it (Enter off a Mac); a Review bot, what to ask of it. */
 const HINT: Record<Kind, string> = {
-  run: `${enter} to run`,
+  run: `${platform === "darwin" ? "↩" : "Enter"} to run, ${TO_BOT}`,
   reviewer: "Check each PR for…",
-  recurring: `${enter} to schedule`,
+  recurring: TO_BOT,
 };
 /** Linear's keys: 0 none, 1 urgent to 4 low. */
 const PRIORITY_OPTIONS = [
@@ -149,7 +151,7 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
   };
 }
 
-/** The footer shows the selected task type next to the model. */
+/** The task type stays inside the box beside dictation and Send. More options shows the optional title and priority. */
 export function NewChat({ shell: { state, view, justMeFor }, box: { target, send, files }, actions }: { shell: Shell; box: Box; actions: ShellActions }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -169,7 +171,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   // A project made or added from its picker: its page at once, then its board, with what's in the box.
   const here: Box = { target, send: null, files };
   /** Just me applies to one task and resets when the task is sent. */
-  const submit = async (typed: string) => {
+  const submit = (how: Kind) => async (typed: string) => {
     setBusy(true);
     setError(null);
     // Sent: a session's page shows at once, so the box clears and eases shut at once (what was typed put back if it fails); a
@@ -179,13 +181,13 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
       box.fold();
       box.write("");
     };
-    if (making === "run") shut();
+    if (how === "run") shut();
     const { title, priority } = box.fields;
     const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }) } as const;
-    const made: NewTask = making === "recurring" ? { ...task, kind: making, schedule } : { ...task, kind: making };
+    const made: NewTask = how === "recurring" ? { ...task, kind: how, schedule } : { ...task, kind: how };
     try {
       await actions.makeTask({ target, send, files }, target, typed, made);
-      if (making !== "run") shut();
+      if (how !== "run") shut();
       if (justMe.on) setIncognito(justMe.on, false);
       box.clear();
     } catch (err) {
@@ -216,15 +218,16 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
           head={box.shown && <input className="composer-title" aria-label="Name" value={box.fields.title} placeholder="Name" onChange={(e) => box.change({ title: e.target.value })} />}
           props={box.shown && <TaskOptions fields={box.fields} onChange={box.change} me={state.cloud.me?.name} />}
           beside={justMe.pill}
+          kindPicker={<KindPicker kind={making} onChange={(kind) => box.change({ kind })} />}
           trailing={
             <div className="composer-settings">
               {making === "recurring" && <SchedulePill schedule={schedule} onChange={setSchedule} />}
-              <KindPicker kind={making} onChange={(kind) => box.change({ kind })} />
               <ModelPicker onChange={setDefaultModel} onOpenSettings={actions.openApiKeys} />
               <PermissionPicker />
             </div>
           }
-          onSubmit={submit}
+          onSubmit={submit(making)}
+          onSubmitAlt={submit("reviewer")}
         >
           <Expander open={box.open} onToggle={box.toggle} />
           <WorktreePicker target={target} project={project} onPick={(to) => move(to, "worktree")} />
@@ -250,7 +253,7 @@ function Expander({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   );
 }
 
-/** The expanded box shows priority and who's making the session. */
+/** The expanded box shows priority and who's making the session. Just me stays by Makes. */
 function TaskOptions({ fields, onChange, me }: { fields: Fields; onChange: (next: Partial<Fields>) => void; me: string | undefined }) {
   const { priority } = fields;
   return (
@@ -271,13 +274,17 @@ function TaskOptions({ fields, onChange, me }: { fields: Fields; onChange: (next
 }
 
 function KindPicker({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => void }) {
+  const keysOf = (value: string) => {
+    if (value === kind) return "↩";
+    return value === "reviewer" ? "⌘↩" : undefined;
+  };
   return (
     <Picker
       label="Makes"
       align="end"
       icon={KIND[kind].icon}
       value={kind}
-      options={Object.entries(KIND).map(([value, option]) => ({ value, ...option, keys: value === kind ? enter : undefined }))}
+      options={Object.entries(KIND).map(([value, option]) => ({ value, ...option, keys: keysOf(value) }))}
       onChange={(value) => isKind(value) && onChange(value)}
     />
   );

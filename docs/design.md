@@ -1316,7 +1316,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   merged (6.5s, again and again; the user's call, Dec 18: "i liked the line animation as we originally had it more": an
   arc over the line, then one dot at a time, were tried and dropped). Spacing its dots out (all at once, at one
   speed) was tried too and dropped: "no simultanous is bad, jsut do the very orginal way". Any change to its timing was dropped too: "just keep
-  what you orihinall had". Page 2, a graduation hat, "Bots continuously improve using context from", then Sessions, Git history,
+  what you orihinall had". Then one, asked for: each dot leaves as the one before is halfway to it, 153ms and 354ms
+  after the first (were 180 and 360): "when each dot gets halfway to the next dot, the next dot fires". Page 2, a graduation hat, "Bots continuously improve using context from", then Sessions, Git history,
   Teammate sessions and Memories, two by two, each its mark, rising in turn; its picture, each flowing into the bot in
   turn, a ring round it filling. Each of the two is read before its Next can be pressed ("forces you to read each page
   before clicking next ... cannot goto next page until the button loads, the next button bg slowly fills left to right"):

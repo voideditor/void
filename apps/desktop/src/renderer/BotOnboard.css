@@ -321,11 +321,11 @@
   animation: onboard-commit 6.5s infinite both;
 }
 
-.onboard-art :is(.c1, .pk1, .ok1 .okin) {
+.onboard-art :is(.c1, .ok1 .okin) {
   animation-delay: 180ms;
 }
 
-.onboard-art :is(.c2, .pk2, .ok2 .okin) {
+.onboard-art :is(.c2, .ok2 .okin) {
   animation-delay: 360ms;
 }
 
@@ -352,6 +352,19 @@
 .onboard-art .pk {
   fill: var(--text);
   animation: onboard-packet 6.5s infinite both;
+}
+
+/*
+ * Each commit's dot leaves as the one before is halfway to it (the user's call, Dec 18: "when each dot gets halfway to the
+ * next dot, the next dot fires"): eased as it goes, the first is 19px on, halfway to the next commit, after 153ms; the
+ * second, 19px on, 201ms after it leaves.
+ */
+.onboard-art .pk.pk1 {
+  animation-delay: 153ms;
+}
+
+.onboard-art .pk.pk2 {
+  animation-delay: 354ms;
 }
 
 @keyframes onboard-packet {

@@ -24,7 +24,7 @@ const HOME = path.join(WORK, "home");
 const TASK = path.join(HOME, ".void", "worktrees", "demo", "notes");
 const GH_LOG = path.join(WORK, "gh.log");
 const PR_LIST = path.join(WORK, "prs.json");
-const CO_AUTHOR = "Co-authored-by: void-swarm[bot] <366858241+void-swarm[bot]@users.noreply.github.com>";
+const CO_AUTHOR = "Co-Authored-By: Void <noreply@voideditor.com>";
 const MADE_WITH = "Made with [Void](https://voideditor.com)";
 // The fake gh logs NUL-separated arguments and an empty argument after each call. Keep the PR body's blank lines.
 const gitHubCommands = () => fs.readFileSync(GH_LOG, "utf8").split("\0\0").map((command) => command.split("\0"))
@@ -422,8 +422,7 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   await until(async () => !(await replying(ROOT)));
   check(gitHubCommands().length === 2 && JSON.stringify(gitHubCommands()[1]) === JSON.stringify(["pr", "merge", "11", "--squash"]) && /propose_push/.test(callOf(ROOT, "bash")?.error ?? ""), "only the approved PR was merged, no push left on its card", gitHubCommands());
 
-  // ---- where its task is on the board, the user's alone (the user's call, Dec 18): its agent has no tool to move it;
-  // marked Done by its Status, the user's next message leaves it in Done
+  // Only the user chooses a task's status. A follow-up message preserves Done.
   await turn(ROOT, "/tools");
   const offered = chat(ROOT).messages.at(-1).text.split(" ");
   check(offered.includes("propose_create_pr") && !offered.includes("set_task_status"), "its agent has no tool to move its task on the board", offered);
@@ -431,13 +430,10 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
   check(typeof chat(ROOT).doneAt === "number", "marked Done by its Status", { doneAt: chat(ROOT).doneAt });
   await page.locator(".page-title .crumb").click();
-  const done = page.locator('.kanban-group[data-group="done"]');
+  const done = page.locator('.kanban-group[data-group="in_progress"] .task-row[data-title="Write the notes"][data-status="done"]');
   await done.waitFor({ timeout: 8000 });
-  // Done opens as its task's added to it (the user's call, Dec 17); still folded if its board wasn't drawn as it was.
-  const inDone = done.locator('.task-row[data-title="Write the notes"]');
-  if (!(await inDone.waitFor({ timeout: 2000 }).then(() => true, () => false))) await done.locator(".kanban-heading").click();
-  check((await done.locator('.task-row[data-title="Write the notes"]').count()) === 1, "on the board, in Done", await page.locator(".kanban .kanban-heading .label").allInnerTexts());
-  await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
+  check((await done.locator('.task-state .state-icon[data-state="done"]').count()) === 1, "The task stays in In progress with its Done checkmark");
+  await done.click();
   await page.locator(".messages:not([hidden]):visible").waitFor();
   await turn(ROOT, "One more thing");
   check(typeof chat(ROOT).doneAt === "number", "written to again: still in Done", { doneAt: chat(ROOT).doneAt });

@@ -37,7 +37,7 @@ export function chatFile(thread: AgentThread, messages: Message[]): Attachment {
     };
     for (const part of m.parts ?? [{ type: "text", text: m.text }]) {
       if (isToolUIPart(part) && showsToolCall(part)) {
-        const line = describeCall(part, true)[1].replaceAll(`${thread.worktreePath}/`, "").replace(/\s+/g, " ").trim();
+        const line = describeCall(part, "whole")[1].replaceAll(`${thread.worktreePath}/`, "").replace(/\s+/g, " ").trim();
         calls.push(`- ${line.length > 300 ? `${line.slice(0, 300)}…` : line}${ending(part)}`);
       } else if (part.type === "text") say(part.text);
       else if (isToolUIPart(part)) say(toldText(part));

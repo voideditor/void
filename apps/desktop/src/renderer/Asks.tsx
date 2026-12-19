@@ -371,7 +371,7 @@ export function requestAsk(request: UserRequest, part: Part | undefined, onAnswe
       if (!part) return { kind: "approval", key, ...backgroundCall(request), title: request.summary, always, answer };
       // A command can include Void attribution added after the model supplied its arguments.
       const command = request.tool === "bash" || request.tool === "run_in_terminal" ? request.summary : undefined;
-      const [icon, title] = describeCall(part, true, command);
+      const [icon, title] = describeCall(part, "whole", command);
       return { kind: "approval", key, icon, title, input: always ? inputText(part) : undefined, always, answer };
     }
     case "proposal": {

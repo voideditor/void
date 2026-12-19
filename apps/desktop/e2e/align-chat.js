@@ -219,7 +219,7 @@ const HELPERS = () => {
         // A run's lines' icons under its title's words; its rule under its icon's middle.
         runLines: [...group.querySelectorAll(".tool-group-body .tool-call-head > svg:first-child")].map((svg) => a.round(a.box(svg).left - a.words(q(".tool-group-title", group)).left)),
         rule: a.round(q(".tool-group-body", group).getBoundingClientRect().left + 0.5 - a.box(q(".tool-group-head > svg", group)).center),
-        steps: [...document.querySelectorAll(".pinned-plan .todo-step")].map((s) => a.off(q(":scope > svg", s), q(":scope > span", s))),
+        steps: [...document.querySelectorAll(".messages-inner > .chat-plan:last-child .todo-step")].map((s) => a.off(q(":scope > svg", s), q(":scope > span", s))),
         // A file sent, as its card: its icon, and its words (its name over what it is), each on the card's middle.
         sentFile: a.centered(q(".messages .file-card-open"), q(".messages .file-card-open > svg")),
         sentFileInChip: a.centered(q(".messages .file-card-open"), q(".messages .file-card-words")),

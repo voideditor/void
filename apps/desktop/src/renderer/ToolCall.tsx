@@ -4,12 +4,12 @@ import { Blocks, BookOpen, Camera, ChevronRight, Circle, CircleCheck, CircleX, F
 import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, Sparkles, SquareTerminal, Timer, Type, Wrench, type LucideIcon } from "lucide-react";
 import { AppWindow, ArrowDownUp, ArrowUp, ArrowUpRight, Braces, GitMerge, GitPullRequestArrow, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
-import { createContext, useContext, useState, type ReactElement, type ReactNode } from "react";
+import { createContext, use, useContext, useState, type ReactElement, type ReactNode } from "react";
 import { saidNo } from "../shared/saidNo";
-import type { Approval, RequestAnswer, WorkItem } from "../shared/types";
+import type { Approval, RequestAnswer, UserRequest, WorkItem } from "../shared/types";
 import { Markdown } from "./Markdown";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
-import { BotIcon } from "./stateIcons";
+import { ActivityDot, BotIcon } from "./stateIcons";
 import { imagesOf, ToolImages, type Pictures } from "./ToolImages";
 import "./ToolCall.css";
 
@@ -212,15 +212,15 @@ const tools = new Map(TOOLS.flatMap(([names, describe]) => names.split(" ").map(
  * A call's icon and line, as far as it's got: "Running npm", "Ran npm" ("Run npm" if it failed); from the table, else in the
  * agent's own words (`title`), else the tool's name. `whole`: all it asks to do ("Run npm test --watch"), for the user to allow.
  */
-export function describeCall(part: Part, whole = false, approvedCommand?: string): [LucideIcon, string] {
+export function describeCall(part: Part, view: "short" | "whole" | "waiting" = "short", approvedCommand?: string): [LucideIcon, string] {
   const name = getToolName(part);
   const input = inputOf(part);
   const { icon, verb, what, full } = tools.get(name)?.(approvedCommand ? { ...input, command: approvedCommand } : input) ?? named(Blocks, part.title || name);
-  if (!verb) return [icon, whole ? full : what];
-  if (whole) return [icon, `${verb} ${full}`.trim()];
+  if (!verb) return [icon, view === "whole" ? full : what];
+  if (view === "whole") return [icon, `${verb} ${full}`.trim()];
   const [doing, done] = VERBS[verb];
   const said = part.state === "output-available" ? done : verb;
-  return [icon, `${running(part) ? doing : said} ${what}`.trim()];
+  return [icon, `${running(part) && view !== "waiting" ? doing : said} ${what}`.trim()];
 }
 
 /**
@@ -234,26 +234,36 @@ export const isTodo = (part: Part) => tools.get(getToolName(part)) === plan && p
 
 const chevron = <ChevronRight size={12} className="tool-call-chevron" />;
 
+// An ask can reach the transcript before its request arrives. Other tools wait only while the user is asked to allow them.
+export const PendingRequests = createContext<readonly UserRequest[]>([]);
+const ASK_TOOLS = new Set(["ask_user_options", "ask_user", "ask_user_text", "wait_for_user", "ask_user_env_var", "request_env_var"]);
+const needsInput = (part: Part, requests: readonly UserRequest[]) =>
+  running(part) && (ASK_TOOLS.has(getToolName(part)) || requests.some((r) => r.id === part.toolCallId));
+
 /**
  * Tool calls in a row, as one quiet line, "Ran tools" (a single call, its own); opened, a line each. One waiting for the user
  * keeps its line in the reply. Its question or approval appears separately (Asks).
  */
 export function ToolGroup({ calls, opened = false }: { calls: Part[]; opened?: boolean | undefined }) {
   const [open, setOpen] = useState(opened);
+  const busy = calls.some(running);
+  // Only live calls subscribe. Old replies stay untouched as new requests arrive.
+  const requests = busy ? use(PendingRequests) : [];
   const gallery: FileUIPart[] = [];
   const rows = calls.map((part) => {
     const start = gallery.length;
     if (part.state === "output-available" && isRecord(part.output)) gallery.push(...imagesOf(part.output));
-    return { part, pictures: { gallery, start, count: gallery.length - start } };
+    return { part, waiting: needsInput(part, requests), pictures: { gallery, start, count: gallery.length - start } };
   });
   const first = rows.at(0);
   if (calls.length <= 1) return first && <ToolCall {...first} />;
-  const busy = calls.some(running);
+  const waiting = rows.some((row) => row.waiting);
+  const [Icon, title] = groupStatus(busy, waiting);
   return (
     <Collapsible.Root className={clsx("tool-group", gallery.length > 0 && "with-images")} open={open} onOpenChange={setOpen}>
       <Collapsible.Trigger className="tool-group-head">
-        {busy ? <LoaderCircle size={13} className="spin" /> : <Wrench size={13} />}
-        <span className="tool-group-title">{busy ? "Running tools" : "Ran tools"}</span>
+        <Icon size={13} className={clsx(waiting ? "tool-waiting" : busy && "spin")} />
+        <span className="tool-group-title">{title}</span>
         {chevron}
       </Collapsible.Trigger>
       <ToolImages gallery={gallery} start={0} count={gallery.length} />
@@ -261,6 +271,11 @@ export function ToolGroup({ calls, opened = false }: { calls: Part[]; opened?: b
       {open && <Collapsible.Content className="tool-group-body">{rows.map((row) => <ToolCall key={row.part.toolCallId} {...row} />)}</Collapsible.Content>}
     </Collapsible.Root>
   );
+}
+
+function groupStatus(busy: boolean, waiting: boolean): [LucideIcon, string] {
+  if (waiting) return [MessageCircleQuestion, "Waiting for you"];
+  return busy ? [LoaderCircle, "Running tools"] : [Wrench, "Ran tools"];
 }
 
 /** A call's input, as it's to be given: a plugin's tool shows it to be allowed (Asks). */
@@ -285,20 +300,23 @@ export const WorkLinks = createContext<{ itemOf: (toolCallId: string) => WorkIte
  * and output are copied from its right-click menu. A background agent's or command's opens its tab in the side column (an
  * arrow where a chevron is), turning while it works.
  */
-function ToolCall({ part, pictures }: { part: Part; pictures: Pictures }) {
+type CallRow = { part: Part; pictures: Pictures; waiting: boolean };
+
+function ToolCall(row: CallRow) {
   const links = useContext(WorkLinks);
-  const work = links?.itemOf(part.toolCallId);
-  return work && links ? <WorkLine part={part} work={work} onOpen={() => links.open(work.id)} /> : <CallLine part={part} pictures={pictures} />;
+  const work = links?.itemOf(row.part.toolCallId);
+  return work && links ? <WorkLine part={row.part} work={work} onOpen={() => links.open(work.id)} /> : <CallLine {...row} />;
 }
 
 /** A call's line, as ToolCall says. */
-function CallLine({ part, pictures }: { part: Part; pictures: Pictures }) {
-  const [Icon, title] = describeCall(part);
+function CallLine({ part, pictures, waiting }: CallRow) {
+  const busy = running(part);
+  const [Icon, title] = describeCall(part, waiting ? "waiting" : "short");
   const no = part.state === "output-error" && saidNo(part.errorText);
   const body = part.state === "output-error" ? <p className={no ? "tool-call-note" : "tool-call-error"}>{no || part.errorText}</p> : part.state === "output-available" && shownOutput(part.output);
   const head = (
     <>
-      {running(part) ? <LoaderCircle size={13} className="spin" /> : <Icon size={13} />}
+      {busy && !waiting ? <LoaderCircle size={13} className="spin" /> : <Icon size={13} className={clsx(waiting && "tool-waiting")} />}
       <span className="tool-call-title">{title}</span>
       {body && chevron}
     </>
@@ -346,7 +364,7 @@ export function backgroundCall(request: Approval): { icon: LucideIcon; about: st
   return { icon, about: request.always ? "A background agent wants to use this:" : `A background agent wants to ${verb?.toLowerCase() ?? request.tool}:` };
 }
 
-/** A line that opens to what's under it: a checklist's steps (the one pinned under the chat open at first), what a compacted chat was, what's running (`spin`: its icon turning). */
+/** A line that opens to what's under it: a checklist's steps, what a compacted chat was, what's running (`spin`: its icon turning). */
 export function Fold({ className, icon: Icon, spin = false, title, open = false, body, children }: { className: string; icon: LucideIcon; spin?: boolean; title: string; open?: boolean; body?: string; children: ReactNode }) {
   return (
     <Collapsible.Root className={className} defaultOpen={open}>
@@ -361,18 +379,24 @@ export function Fold({ className, icon: Icon, spin = false, title, open = false,
 }
 
 /** A checklist an agent keeps: a line saying how far it's got, which opens to its steps. */
-export const TodoList = ({ part, pinned = false }: { part: Part; pinned?: boolean }) => (
-  <Fold className="todo" icon={ListTodo} title={plan(inputOf(part)).what} open={pinned}><PlanSteps part={part} /></Fold>
+export const TodoList = ({ part, open = false, waiting = false }: { part: Part; open?: boolean; waiting?: boolean }) => (
+  <Fold className="todo" icon={ListTodo} title={plan(inputOf(part)).what} open={open}><PlanSteps part={part} waiting={waiting} /></Fold>
 );
 
 const STEP_ICONS: Partial<Record<string, [LucideIcon, string?]>> = { completed: [CircleCheck], in_progress: [LoaderCircle, "spin"], cancelled: [CircleX] };
 
-export function PlanSteps({ part }: { part: Part }) {
+export function PlanSteps({ part, waiting }: { part: Part; waiting: boolean }) {
   return (
     <ul className="todo-list">
       {todosOf(inputOf(part)).map((todo, i) => {
         const [Icon, spin] = STEP_ICONS[todo.status] ?? [Circle];
-        return <li key={i} className={clsx("todo-step", todo.status)}><Icon size={14} className={clsx(spin)} /><span>{todo.content}</span></li>;
+        const paused = waiting && todo.status === "in_progress";
+        return (
+          <li key={i} className={clsx("todo-step", todo.status)}>
+            {paused ? <ActivityDot activity="asking" /> : <Icon size={14} className={clsx(spin)} />}
+            <span>{todo.content}</span>
+          </li>
+        );
       })}
     </ul>
   );

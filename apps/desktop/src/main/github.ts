@@ -7,14 +7,13 @@ import type { GitHubAccount, PendingComment, PullRequestComment, PullRequestDeta
 import { adopt, exec, release } from "./children";
 import { dataFile } from "./data";
 import { emit, type Handlers } from "./ipc";
-import { APP_WEBSITE } from "./identity";
+import { APP_NAME, APP_WEBSITE } from "./identity";
 import { shellEnv } from "./shellEnv";
 import { onPath } from "./which";
 
-/** What's made with Void says so: its GitHub App's bot co-authors its commits (shown with the app's avatar on GitHub)... */
-export const VOID_BOT_EMAIL = "366858241+void-swarm[bot]@users.noreply.github.com";
-export const CO_AUTHOR = `Co-authored-by: void-swarm[bot] <${VOID_BOT_EMAIL}>`;
-/** ...and its pull requests' descriptions end with this line. */
+/** Credit Void on commits and link to it in pull request descriptions. */
+export const CO_AUTHOR_EMAIL = "noreply@voideditor.com";
+export const CO_AUTHOR = `Co-Authored-By: ${APP_NAME} <${CO_AUTHOR_EMAIL}>`;
 export const MADE_WITH = `Made with [Void](${APP_WEBSITE})`;
 const NOT_INSTALLED = "The GitHub CLI (gh) isn’t installed.";
 

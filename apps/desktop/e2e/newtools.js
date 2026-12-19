@@ -361,38 +361,41 @@ const server = http.createServer((req, res) => {
   part = partOf(message, "tool-read_file");
   check(part?.output?.content === "     2\tone and a half" && part.output.totalLines === 6, "and text as numbered lines", part?.output);
 
-  // ---- todo_write: the plan for what the user asked last, stuck to the bottom of the chat over its input box, open;
-  // earlier ones a line each where they were written
+  // ---- todo_write: the current plan opens at the end of the scrolling chat. Earlier ones fold into their replies.
   await open("feature", "Read the docs");
   const plan = (statuses) => ({
     todos: ["Read the docs", "Add the widget", "Run the tests"].map((content, i) => ({ content, status: statuses[i] })),
   });
   ({ message } = await ask(A, tool("todo_write", plan(["completed", "in_progress", "pending"]))));
   check(message.text.includes('{"done":1,"of":3}'), "todo_write tells the model how far along it is", message.text);
-  const pinned = page.locator(".pinned-plan:visible .todo");
-  const inline = page.locator(".messages:visible .todo");
-  check((await pinned.count()) === 1 && (await inline.count()) === 0, "the plan shows under the chat, not in the reply that wrote it", { pinned: await pinned.count(), inline: await inline.count() });
-  check((await pinned.locator(".tool-call-title").innerText()) === "Plan · 1 of 3 done", "saying how far along it is", await pinned.locator(".tool-call-title").innerText());
-  const steps = await pinned.locator(".todo-step").evaluateAll((els) => els.map((el) => [el.innerText.trim(), el.className.replace("todo-step", "").trim()]));
+  const currentPlan = page.locator(".messages:visible .messages-inner > .chat-plan:last-child > .todo");
+  const inline = page.locator(".messages:visible .reply .todo");
+  check((await currentPlan.count()) === 1 && (await page.locator(".thread:visible .todo").count()) === 1, "one plan, the last item in the conversation");
+  check((await currentPlan.locator(".tool-call-title").innerText()) === "Plan · 1 of 3 done", "saying how far along it is", await currentPlan.locator(".tool-call-title").innerText());
+  const steps = await currentPlan.locator(".todo-step").evaluateAll((els) => els.map((el) => [el.innerText.trim(), el.className.replace("todo-step", "").trim()]));
   check(
     JSON.stringify(steps) === JSON.stringify([["Read the docs", "completed"], ["Add the widget", "in_progress"], ["Run the tests", "pending"]]),
     "open, with each step and whether it's done",
     steps,
   );
-  // Stuck there: between the chat and its input box, however the chat's scrolled; the chat at its bottom as it came.
-  const stuck = async () =>
-    page.evaluate(() => {
-      const scroll = document.querySelector(".messages:not([hidden])");
-      const plan = document.querySelector(".pinned-plan:not([hidden])").getBoundingClientRect();
-      const box = document.querySelector(".thread-composer").getBoundingClientRect();
-      return { under: Math.round(plan.top - scroll.getBoundingClientRect().bottom), over: Math.round(box.top - plan.bottom), atBottom: scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight <= 1 };
-    });
-  const atFirst = await steady(stuck);
+  const position = () => currentPlan.evaluate((plan) => {
+    const scroll = plan.closest(".messages");
+    const box = scroll.closest(".thread").querySelector(".thread-composer");
+    return {
+      bottom: Math.round(plan.getBoundingClientRect().bottom),
+      viewport: Math.round(scroll.getBoundingClientRect().bottom),
+      composer: Math.round(box.getBoundingClientRect().top),
+      top: Math.round(scroll.scrollTop),
+      atBottom: scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight <= 1,
+    };
+  });
+  const atFirst = await steady(position);
   await page.evaluate(() => (document.querySelector(".messages:not([hidden])").scrollTop = 0));
-  const scrolledUp = await steady(stuck);
+  const scrolledUp = await steady(position);
   check(
-    atFirst.under === 0 && atFirst.over >= 0 && atFirst.over <= 8 && atFirst.atBottom && scrolledUp.under === 0 && scrolledUp.over === atFirst.over,
-    "it's stuck to the bottom of the chat, over the input box, scrolled up too; the chat at its bottom as the plan came",
+    atFirst.atBottom && atFirst.bottom <= atFirst.viewport && atFirst.top > 0 && scrolledUp.top === 0 &&
+      Math.abs(scrolledUp.bottom - atFirst.bottom - atFirst.top) <= 1 && scrolledUp.composer === atFirst.composer,
+    "the chat follows a new plan, then the plan scrolls away with the messages while the composer stays put",
     { atFirst, scrolledUp },
   );
   await page.evaluate(() => {
@@ -402,9 +405,9 @@ const server = http.createServer((req, res) => {
   await shot("todo");
   ({ message } = await ask(A, tool("todo_write", plan(["completed", "completed", "completed"]))));
   check(
-    (await pinned.count()) === 1 && (await pinned.getAttribute("data-state")) === "open" && (await pinned.locator(".tool-call-title").innerText()) === "Plan · 3 of 3 done",
+    (await currentPlan.count()) === 1 && (await currentPlan.getAttribute("data-state")) === "open" && (await currentPlan.locator(".tool-call-title").innerText()) === "Plan · 3 of 3 done",
     "a new plan, for what was asked next, takes its place there, open",
-    await pinned.locator(".tool-call-title").innerText().catch(() => null),
+    await currentPlan.locator(".tool-call-title").innerText().catch(() => null),
   );
   check((await inline.count()) === 1 && (await inline.getAttribute("data-state")) === "closed" && (await inline.locator(".todo-step").count()) === 0, "and the earlier one is a line in its reply");
   await inline.locator(".tool-call-head").click();
@@ -412,9 +415,9 @@ const server = http.createServer((req, res) => {
   ({ message, reply } = await ask(A, tool("todo_write", { todos: [] })));
   check(partOf(message, "tool-todo_write")?.state === "output-error", "an empty plan is refused", partOf(message, "tool-todo_write"));
   check(
-    (await pinned.count()) === 0 && (await inline.count()) === 2 && (await reply.locator(".tool-call.failed").count()) === 1,
+    (await currentPlan.count()) === 0 && (await inline.count()) === 2 && (await reply.locator(".tool-call.failed").count()) === 1,
     "showing as a failed call, not as a plan; with something asked since, the one before is a line in its reply too",
-    { pinned: await pinned.count(), inline: await inline.count() },
+    { current: await currentPlan.count(), inline: await inline.count() },
   );
 
   // ---- notifications: when a chat waits on the user and they're in another app
@@ -448,6 +451,60 @@ const server = http.createServer((req, res) => {
   });
   await ask(A, tool("ask_user_text", { awaiting: "Check it" }));
   check((await notes()).length === 0, "none while the app has focus", await notes());
+
+  // A plan and a question in the same turn. Also check the folded header when another call precedes the question.
+  const transcript = page.locator(`.thread[data-chat="${A.id}"] .messages:visible .messages-inner`);
+  const card = transcript.locator(":scope > .asks");
+  const askingStep = currentPlan.locator('.todo-step.in_progress .activity-dot[data-activity="asking"]');
+  for (const grouped of [false, true]) {
+    const question = grouped ? "Which color?" : "Which style?";
+    const calls = [
+      ...(grouped ? [view("notes.txt")] : []),
+      tool("todo_write", plan(["completed", "in_progress", "pending"])),
+      tool("ask_user_options", { questions: [{ question, header: "Widget", options: [{ label: "First" }, { label: "Second" }] }] }),
+    ];
+    const currentReply = transcript.locator(":scope > .reply").last();
+    const group = currentReply.locator(".tool-group-head");
+    const head = currentReply.locator(".tool-call-head", { hasText: question });
+    const result = await ask(A, calls.join("\n"), {
+      during: async () => {
+        await card.getByText(question, { exact: true }).waitFor({ timeout: 15000 });
+        await askingStep.waitFor({ timeout: 5000 });
+        await (grouped ? group : head).locator(".tool-waiting").waitFor({ timeout: 5000 });
+        check((await transcript.locator(":scope > .asks + .chat-plan:last-child").count()) === 1 && (await transcript.locator(".chat-plan").count()) === 1,
+          "the open plan comes once, immediately after the question at the end of the scrolling chat");
+        check((await askingStep.count()) === 1 && !(await currentPlan.locator(".spin").count()) && !(await transcript.locator(".reply-pending").count()),
+          "the active step waits with a dot and the chat shows no thinking indicator");
+        if (grouped) {
+          check((await group.innerText()) === "Waiting for you" && !(await group.locator(".spin").count()), "the closed group shows it's waiting for the user");
+          await group.click();
+        }
+        await head.waitFor({ timeout: 5000 });
+        check((await head.locator(".lucide-message-circle-question").count()) === 1 && !(await head.locator(".spin").count()),
+          "an unanswered question shows its question icon without a spinner");
+        await card.getByText("Second", { exact: true }).click();
+        await card.getByRole("button", { name: "Submit" }).click();
+      },
+    });
+    check(partOf(result.message, "tool-ask_user_options")?.output?.answers?.[question] === "Second" && !(await card.count()) && !(await askingStep.count()),
+      "submitting the choice resumes the reply and clears the waiting state");
+    if (grouped) check((await group.innerText()) === "Ran tools", "the finished group shows its normal label");
+    await head.click();
+    check((await currentReply.locator(".tool-call-answers dd").innerText()) === "Second", "the settled call opens to the selected answer");
+  }
+
+  // A command can be pending before it starts. A request only pauses its own call.
+  await ask(A, [tool("todo_write", plan(["completed", "in_progress", "pending"])), tool("bash", { command: "echo approval" })].join("\n"), {
+    during: async () => {
+      const deny = page.locator('.asks-dock button:text-is("Deny")');
+      await deny.waitFor({ timeout: 15000 });
+      await askingStep.waitFor({ timeout: 5000 });
+      const line = transcript.locator(":scope > .reply").last().locator(".tool-call-head");
+      await line.locator(".tool-waiting").waitFor({ timeout: 5000 });
+      check((await line.innerText()) === "Run echo" && !(await line.locator(".spin").count()), "a command awaiting approval isn't shown as running");
+      await deny.click();
+    },
+  });
 
   check(logs.length === 0, "no errors or warnings in the page", logs);
   await app.close();

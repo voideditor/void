@@ -1,4 +1,4 @@
-import { CO_AUTHOR, MADE_WITH, VOID_BOT_EMAIL } from "../github";
+import { CO_AUTHOR, CO_AUTHOR_EMAIL, MADE_WITH } from "../github";
 import { commandShellName } from "../shellEnv";
 
 /** End offsets in the trimmed original command. Insert only fixed text, keeping the original quoting intact. */
@@ -80,7 +80,7 @@ function creditCommit({ words, ends }: Line): Insert | null {
   const paths = words.indexOf("--", index + 1);
   const args = words.slice(index + 1, paths < 0 ? undefined : paths);
   if (!args.some((arg) => /^(-[aqsv]*m|--message(?:=|$))/.test(arg))) return null;
-  if (args.some((arg) => /^(--fixup|--squash|--dry-run)/.test(arg) || arg.toLowerCase().includes(VOID_BOT_EMAIL))) return null;
+  if (args.some((arg) => /^(--fixup|--squash|--dry-run)/.test(arg) || arg.toLowerCase().includes(`<${CO_AUTHOR_EMAIL}>`))) return null;
   return { at, text: ` --trailer '${CO_AUTHOR}'` };
 }
 

@@ -139,18 +139,16 @@ const byId = (id) => saved().find((t) => t.id === id);
   check(projectRow.marks === 0 && projectRow.label === "demo", "1. Projects in the sidebar: their names alone, no letter on a square", projectRow);
   const sizes = { row: (await style(".kanban .task-row", "fontSize")).fontSize, title: (await style(".kanban .board-title", "fontSize", "fontWeight")) };
   check(sizes.row === "13px" && sizes.title.fontSize === "13px", "2. Smaller text: the board's rows and its title 13px", sizes);
-  const doneHeading = page.locator('.kanban-group[data-group="done"] > .kanban-heading');
-  await doneHeading.click();
   await row(FINISHED.title).waitFor();
-  await page.locator(".kanban-heading").first().hover();
+  const heading = page.locator('.kanban-group[data-group="in_progress"] > .kanban-heading');
+  const resting = await heading.evaluate((h) => getComputedStyle(h, "::before").backgroundColor);
+  await heading.hover();
   const looks = await page.evaluate(() => {
     const r = document.querySelector(".kanban .task-row");
     return {
       // A row with no priority (these checks' tasks have none): nothing where its priority goes.
       noPriority: r?.querySelector(".task-priority")?.childElementCount === 0,
-      // A task's state is its row's, in its first column: in progress, its dot (a faint one with nothing new); else its group's
-      // icon, under its heading's (the user's call, Dec 17: icons on both). No icon by its title but Just me's, right after its
-      // change counts.
+      // The row's first column carries its status. Only Just me belongs by the title, after its change counts.
       onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-share-icon")).length,
       states: document.querySelectorAll(".kanban .task-row > .task-state").length,
       rows: document.querySelectorAll(".kanban .task-row").length,
@@ -165,24 +163,20 @@ const byId = (id) => saved().find((t) => t.id === id);
       looks.rows > 0 && looks.onRows === 0 && looks.states === looks.rows &&
       looks.onHeadings &&
       looks.rowIcons &&
-      looks.headings.length > 1 &&
-      looks.headings[0] !== "rgba(0, 0, 0, 0)" &&
-      looks.headings.slice(1).every((bg) => bg === "rgba(0, 0, 0, 0)"),
-    "3. Rows show priority only when set and keep state icons in the first column. Only the hovered heading is highlighted",
+      resting === "rgba(0, 0, 0, 0)" &&
+      looks.headings.length === 1 && looks.headings[0] !== resting,
+    "3. Rows show priority only when set and keep state icons in the first column. The heading highlights on hover",
     looks,
   );
-  // The board's groups top to bottom, no icon on any heading, its arrow in the icon's place (its rows have theirs: the user's
-  // call, Dec 17).
-  const statuses = await page.evaluate(() =>
-    [...document.querySelectorAll(".kanban-heading")].map((h) => [h.querySelector(".label")?.textContent, h.closest(".kanban-group")?.dataset.group, h.querySelectorAll(".state-icon").length]),
+  // This project has no bots. Done, unstarted and active sessions share the same heading and sort by creation time.
+  const headings = await page.locator(".kanban .kanban-heading .label").allTextContents();
+  const sessions = await page.locator('.kanban-group[data-group="in_progress"] .task-row').evaluateAll((rows) =>
+    rows.map((row) => row.dataset.title),
   );
-  const GROUPS = { Done: "done", "In progress": "in_progress", Bots: "bots", Repeats: "recurring", Todo: "todo", Backlog: "backlog", Canceled: "canceled" };
   // Light or dark: every row's icon but Done's the one shade, --muted; Done the
   // check, --added (green). An In progress row's dot: one asking you
   // --busy (orange), one new to you --unread (blue), one at work the void's static on --faint.
   const COLOR = {
-    in_progress: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
-    bots: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     recurring: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     todo: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     backlog: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
@@ -192,27 +186,22 @@ const byId = (id) => saved().find((t) => t.id === id);
     new: ["rgb(9, 105, 218)", "rgb(68, 147, 248)"],
     running: ["rgb(154, 148, 140)", "rgb(111, 106, 99)"],
   };
-  const names = Object.keys(GROUPS);
-  // Each row its group's icon, in its color, where its status goes; an In progress one its dot instead (one doing something,
-  // in its color), as the sidebar's rows.
+  // Icon and dot colors follow each session's own status.
   const rowIcons = await page.evaluate(() =>
-    [...document.querySelectorAll(".kanban .task-row .task-state .state-icon")].map((i) => [i.dataset.state, getComputedStyle(i).color, i.closest(".kanban-group").dataset.group]),
+    [...document.querySelectorAll(".kanban .task-row .task-state .state-icon")].map((i) => [i.dataset.state, getComputedStyle(i).color, i.closest(".task-row").dataset.status]),
   );
   const dots = await page.evaluate(() =>
-    [...document.querySelectorAll(".kanban .task-row .activity-dot")].map((d) => [d.dataset.activity, getComputedStyle(d).backgroundColor, d.closest(".kanban-group").dataset.group]),
+    [...document.querySelectorAll(".kanban .task-row .activity-dot")].map((d) => [d.dataset.activity, getComputedStyle(d).backgroundColor, d.closest(".task-row").dataset.status]),
   );
   check(
-    statuses.length > 1 &&
-      statuses.every(([name, group, icons]) => GROUPS[name] === group && icons === 0) &&
-      statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)) &&
-      rowIcons.length > 0 &&
-      rowIcons.every(([state, color, group]) => state === group && group !== "in_progress" && COLOR[state]?.includes(color)) &&
-      // A dot alone in In progress; over its icon in Backlog, Todo or Repeats; never in Done or Canceled (the user's calls, Dec 18).
-      dots.every(([state, color, group]) => group !== "done" && group !== "canceled" && COLOR[state]?.includes(color)),
-    "45. The board's groups and Bots top to bottom, no icon on a heading (its arrow there): Done, In progress, Bots, Repeats, Todo, Backlog, Canceled (Bots and Repeats under In progress); each row its group's icon in its color (Done's green), an In progress one its dot in its color (asking you orange, new to you blue), a Backlog, Todo or Repeats one's over its icon, none in Done or Canceled",
-    { statuses, rowIcons, dots },
+    same(headings, ["In progress"]) &&
+      same(sessions, [FINISHED.title, UNSTARTED.title, MANAGER.title]) &&
+      same(rowIcons.map(([state]) => state), ["done", "backlog"]) &&
+      rowIcons.every(([state, color, status]) => state === status && COLOR[state]?.includes(color)) &&
+      dots.every(([state, color, status]) => status !== "done" && status !== "canceled" && COLOR[state]?.includes(color)),
+    "45. In progress lists every session newest first. Its rows show status icons and activity colors",
+    { headings, sessions, rowIcons, dots },
   );
-  await doneHeading.click();
   await row(MANAGER.title).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Status" }).click();
   const statusMenu = page.locator(".menu", { has: page.locator(".menu-item", { hasText: "In progress" }) });
@@ -352,8 +341,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     maker: await page.locator('.kanban .composer [aria-label="Made by you"]').count(),
   };
   check(
-    box.titles === 1 && box.placeholder === "Name" && same(box.pills, ["In progress", "No priority", "You"]) && box.maker === 1,
-    "11. Opened out: the title atop, its Status (In progress at first), its Priority and who's making it (You) along its bottom",
+    box.titles === 1 && box.placeholder === "Name" && same(box.pills, ["No priority", "You"]) && box.maker === 1,
+    "11. The expanded composer shows Name above the message and Priority and You below it",
     box,
   );
   await desc.fill("Add a receipt page");
@@ -555,11 +544,11 @@ const byId = (id) => saved().find((t) => t.id === id);
   await inProgress.click();
   await page.locator(".menu").first().waitFor({ state: "detached" });
   const started = await until(() => !byId(UNSTARTED.id)?.unassigned && byId(UNSTARTED.id), 15000);
-  const own = await until(async () => (await row("Show a receipt on the checkout page").count()) === 1 && (await page.locator('.kanban-group[data-group="backlog"] .task-row[data-title="Show a receipt on the checkout page"]').count()) === 0, 5000);
+  const own = await until(async () => (await row(UNSTARTED.title).count()) === 1 && row(UNSTARTED.title).evaluate((r) => r.closest(".kanban-group").dataset.group === "in_progress" && r.dataset.status !== "backlog"), 5000);
   const rowsLook = await page.evaluate(() => ({ subs: document.querySelectorAll(".kanban .task-row.sub").length, branches: [...document.querySelectorAll(".kanban .task-row")].filter((r) => getComputedStyle(r, "::after").content !== "none").length }));
   check(
     !!started && !started.role && !!started.worktreePath && started.worktreePath !== TASK && !!own && rowsLook.subs === 0 && rowsLook.branches === 0,
-    "15. Its Status's In progress: a task of its own (its own worktree, no role), its row a row of its own out of Backlog; no row under another, no branch",
+    "15. Setting In progress starts a session in its own worktree and updates the status of its single board row",
     { role: started?.role ?? null, worktree: !!started?.worktreePath, ...rowsLook },
   );
 

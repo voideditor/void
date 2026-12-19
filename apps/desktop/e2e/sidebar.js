@@ -193,36 +193,14 @@ const savedThreads = () => savedChats(DATA);
     page
       .waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, title, { timeout: 5000 })
       .then(() => true, () => false);
-  /** The Done group's heading on the Kanban shown: Done starts folded; clicked, its rows slide open. */
-  const doneHeading = page.locator('.kanban .kanban-group[data-group="done"] > .kanban-heading');
-  /** Done's rows, once they've slid open: a transition, slower in a hidden window, during which they'd still move. */
-  const doneOpened = () =>
-    page.waitForFunction(
-      () => document.querySelector('.kanban .kanban-group[data-group="done"] > .kanban-heading')?.getAttribute("aria-expanded") === "true" && !!document.querySelector('.kanban .kanban-group[data-group="done"] .task-row'),
-      null,
-      { polling: 100, timeout: 5000 },
-    );
-  /** Opens Done, if it's there and folded. */
-  const openDone = async () => {
-    if ((await doneHeading.count()) === 0 || (await doneHeading.getAttribute("aria-expanded")) === "true") return;
-    await doneHeading.click();
-    await doneOpened();
-  };
-  /** `name`'s Kanban (a project's, or the No project one), from its row in the sidebar; with `done`, its Done group unfolded. */
-  const openKanban = async (name, { done = false } = {}) => {
+  /** Open the named board from its sidebar row. */
+  const openKanban = async (name) => {
     await projectRow(name).locator(".row-main").click();
-    await page.waitForFunction((t) => document.querySelector(".kanban .board-title")?.textContent === t, name === "No project" ? name : `${name}`, { timeout: 5000 });
-    if (done) await openDone();
+    await page.waitForFunction((t) => document.querySelector(".kanban .board-title")?.textContent === t, name, { timeout: 5000 });
   };
-  /** Opens a task from its project's Kanban (shop's, unless said): its row there (under Done, unfolded, if it's there), its first chat. */
+  /** Open a task's first chat from its board row. */
   const openTask = async (title, project = "shop") => {
     await openKanban(project);
-    // Not there, or there but folded (a folded group's rows are kept, out of reach): under Done.
-    const reachable = await page.evaluate((t) => {
-      const row = [...document.querySelectorAll(".kanban .task-row")].find((r) => r.dataset.title === t);
-      return !!row;
-    }, title);
-    if (!reachable) await openDone();
     await taskRow(title).click();
     await titleIs(title);
   };
@@ -532,8 +510,8 @@ const savedThreads = () => savedChats(DATA);
   await page.locator(".select-menu").waitFor({ state: "detached" });
   await page.locator(".kanban .composer-more").click();
   check(
-    same(noProjectBox, { props: ["In progress", "No priority", "You"], makes: ["Session", "Review bot", "Repeats"] }),
-    "No project has the same status, priority and task kinds as a project board",
+    same(noProjectBox, { props: ["No priority", "You"], makes: ["Session", "Review bot", "Repeats"] }),
+    "No project has the same priority and task kinds as a project board",
     noProjectBox,
   );
   await shot("no-project.png", { x: 0, y: 0, width: 1200, height: 780 });
@@ -584,7 +562,7 @@ const savedThreads = () => savedChats(DATA);
   check(await removeOn("No project"), "and its Remove… on, as any project's");
 
   // ---- on the board, a task's ⋯ over the time
-  await openKanban("shop", { done: true });
+  await openKanban("shop");
   await longRow.waitFor();
   const rows = { project: shopRow, task: dbRow, long: longRow };
   // The board's column is wide (up to 1100): a long name's cut with an ellipsis once it doesn't fit.
@@ -625,7 +603,7 @@ const savedThreads = () => savedChats(DATA);
   );
 
   // ---- a row clicked opens its task: its chat, and (its branch has changes) them beside it, Changes in front
-  await openKanban("shop", { done: true });
+  await openKanban("shop");
   await longRow.click();
   await titleIs(DOCS_TASK);
   await page.waitForTimeout(300);
@@ -921,7 +899,7 @@ const savedThreads = () => savedChats(DATA);
   await away();
 
   // ---- nothing uncommitted any more
-  await openKanban("shop", { done: true });
+  await openKanban("shop");
   git(docs, "checkout", "--", "docs.txt");
   fs.rmSync(path.join(docs, "notes.txt"));
 
@@ -961,7 +939,7 @@ const savedThreads = () => savedChats(DATA);
   );
 
   // ---- every icon centered in its box, and on its row's center line (its name's line)
-  await openKanban("shop", { done: true });
+  await openKanban("shop");
   for (const [name, row] of Object.entries(rows)) {
     await row.hover();
     const off = await row.evaluate((el) => {

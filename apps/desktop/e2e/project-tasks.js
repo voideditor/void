@@ -1,6 +1,6 @@
 // A project's tasks in the sidebar (docs/design.md, The sidebar): its arrow right after its name opens it out; its tasks
-// under it, flat, In progress first (a dot, or none, at the right), then the rest by group, Done and Canceled last, none archived, each
-// its group's icon; ten at a time, See more for ten more; a task's ⋯ while it's pointed at, its board
+// under it in board order, each with its own status icon or dot, none archived. Ten at a time, See more for ten more.
+// A task's ⋯ while it's pointed at, its board
 // row's menu cut short (Edit in project board first: its board, its row shown there; then Mark as unread, Rename, Archive,
 // Delete…); Mark as unread on the board's menus too; clicked, its page, its row marked (the project's not, while it's
 // open); one shown from elsewhere past the ten, the list goes as far as it, scrolled to it; open kept over a restart. The
@@ -47,14 +47,17 @@ const thread = (title, extra = {}) => {
   const started = { messages: [{ id: `m-${id}`, role: "user", text: `[text 1] ${title}`, createdAt: at }, { id: `r-${id}`, role: "assistant", text: "Done.", createdAt: at + 1 }], finishedAt: at + 1, seenAt: at + 1 };
   fs.writeFileSync(path.join(DATA, "threads", `${id}.json`), JSON.stringify({ id, projectId: "p-demo", worktreePath: null, worktreeLabel: "", title, createdAt: at - n * 60_000, updatedAt: at - n * 60_000, readAt: at, mode: "legacy", ...started, ...extra }));
 };
-// Of 22 tasks in progress, the second has an unseen reply; Task 8, saved before its first run, is in the Backlog (after them).
-// Two completed tasks and one canceled task follow. Six archived tasks stay hidden.
+// The second task has an unseen reply. Task 8 is unstarted. Mix Done and Canceled into the last page to catch any
+// sorting by status. Six archived tasks stay hidden.
 thread("Started one");
 thread("Started two", { finishedAt: at + 5, seenAt: at });
 thread("Started three");
-for (let i = 1; i <= 20; i++) thread(`Task ${i}`, i === 8 ? { messages: [], unassigned: true } : {});
-for (let i = 1; i <= 2; i++) thread(`Done ${i}`, { doneAt: at + 5 + i });
+for (let i = 1; i <= 18; i++) thread(`Task ${i}`, i === 8 ? { messages: [], unassigned: true } : {});
+thread("Done 1", { doneAt: at + 6 });
+thread("Task 19");
 thread("Canceled 1", { canceledAt: at + 9 });
+thread("Task 20");
+thread("Done 2", { doneAt: at + 7 });
 for (let i = 1; i <= 6; i++) thread(`Archived ${i}`, { archivedAt: at + i });
 
 const launch = async () => {
@@ -81,7 +84,7 @@ const launch = async () => {
   };
   const project = () => page.locator(".tree .group", { has: page.locator('.row-main > .label:text-is("demo")') });
   const arrow = () => project().locator('button[aria-label="Sessions"]');
-  /** The project's tasks as listed: each its mark (its group's icon, a dot, or none) and title, * on the one marked. */
+  /** Read the sidebar's titles and status marks, prefixing the selected row with *. */
   const listed = () =>
     page.evaluate(() =>
       [...document.querySelectorAll(".project-tasks > .row:not(.see-more)")].map((r) => {
@@ -120,10 +123,13 @@ const launch = async () => {
   await page.locator(".project-tasks").waitFor();
   const first = await listed();
   const turned = await arrow().evaluate((b) => getComputedStyle(b.querySelector("svg")).rotate);
-  // In progress, then the Backlog (the sidebar's lists go in the board's order): Task 8, not started, its Backlog icon.
-  const active = ["- Started one", "dot:new Started two", "- Started three", ...Array.from({ length: 20 }, (_, i) => i + 1).filter((n) => n !== 8).map((n) => `- Task ${n}`), "backlog Task 8"];
+  const expected = [
+    "- Started one", "dot:new Started two", "- Started three",
+    ...Array.from({ length: 18 }, (_, i) => i === 7 ? "backlog Task 8" : `- Task ${i + 1}`),
+    "done Done 1", "- Task 19", "canceled Canceled 1", "- Task 20", "done Done 2",
+  ];
   check(
-    same(first, active.slice(0, 10)) && (await seeMore()) === 1 && turned === "90deg",
+    same(first, expected.slice(0, 10)) && (await seeMore()) === 1 && turned === "90deg",
     "Opening the project turns the arrow down and shows ten tasks with one unread dot and See more",
     { first, turned },
   );
@@ -177,13 +183,15 @@ const launch = async () => {
   );
   await page.locator(".project-tasks .see-more").click();
   const second = await listed();
-  check(same(second, active.slice(0, 20)) && (await seeMore()) === 1, "See more reveals the next ten tasks in order", second);
+  check(same(second, expected.slice(0, 20)) && (await seeMore()) === 1, "See more reveals the next ten tasks in order", second);
   await page.locator(".project-tasks .see-more").click();
   const all = await listed();
+  const boardTitles = await page.locator('.kanban-group[data-group="in_progress"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title));
+  const inProgress = await page.locator('.project-tasks > .row[data-group="in_progress"]').count();
   check(
-    same(all, [...active, "done Done 1", "done Done 2", "canceled Canceled 1"]) && (await seeMore()) === 0,
-    "again: the rest, Done then Canceled last (its icon a ring with an x), none archived, and no See more",
-    all.slice(18),
+    same(all, expected) && inProgress === expected.length && same(boardTitles, expected.map((s) => s.slice(s.indexOf(" ") + 1))) && (await seeMore()) === 0,
+    "The board and sidebar show the same sessions in order, including Backlog, Done and Canceled with their own icons",
+    { all, inProgress, boardTitles },
   );
 
   // The sidebar menu starts with Edit in project board, followed by Mark as unread, Rename, Archive and Delete.
@@ -228,8 +236,7 @@ const launch = async () => {
   }, 3000);
   check(!!unread && again.labels[1] === "Mark as read" && !!read, "Mark as unread: its blue dot in the sidebar and on its board; its menu then Mark as read, which takes it off", { unread, again: again.labels, read: read ?? (await dots("Started one")) });
 
-  // ---- Edit in project board, from a task's page: its board, its row scrolled to and flashing; a done one's, its folded
-  // group opened
+  // ---- Edit in project board explicitly reveals the selected session, even one marked Done.
   await sideRow("Started three").locator(".row-main").click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Started three");
   await sideMenu("Done 2");
@@ -250,7 +257,7 @@ const launch = async () => {
   );
   check(
     !!revealed && revealed.inView && revealed.flashing && revealed.ms === 3200 && /^rgba?\(9, 105, 218|^rgb\(9 105 218/.test(revealed.color ?? "") && (await page.locator(".kanban").count()) === 1,
-    "Edit in project board: its board, its row (Done, folded, opened) in view and flashing, slowly (3.2 s), a soft blue",
+    "Edit in project board reveals a Done session and flashes its row in soft blue for 3.2 seconds",
     revealed,
   );
 

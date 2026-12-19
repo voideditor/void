@@ -15,7 +15,7 @@ function runningWords(work: WorkItem[]): string {
 }
 
 /**
- * What a chat has running beside its reply (docs/design.md, Running), over its input box as its plan is, in Chat view and Spec
+ * What a chat has running beside its reply (docs/design.md, Running), over its input box, in Chat view and Spec
  * view alike: a line saying how many of each, which opens the side column's Background tab (its cards, with Stop). A task's agents
  * aren't counted: each is a session of its own, in its tab. Nothing running, nothing.
  */

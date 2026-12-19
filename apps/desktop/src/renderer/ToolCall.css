@@ -209,7 +209,7 @@ button:is(.tool-call-head, .tool-group-head):hover > .tool-call-chevron,
   user-select: text;
 }
 
-/* A checklist an agent keeps: the step being done a spinner in the spec items' orange, done ones checked and quieter. */
+/* A checklist an agent keeps. Waiting for the user takes precedence over the spinner. */
 .todo-list {
   display: flex;
   flex-direction: column;
@@ -236,11 +236,18 @@ button:is(.tool-call-head, .tool-group-head):hover > .tool-call-chevron,
   color: var(--faint);
 }
 
+/* Center the dot in the same 14px slot as the spinner so the text stays put. */
+.todo-step > .activity-dot {
+  flex: none;
+  margin: 7px 3px 0;
+}
+
 .todo-step.in_progress {
   font-weight: var(--weight-medium);
 }
 
-.todo-step.in_progress > svg {
+.todo-step.in_progress > svg,
+.tool-waiting {
   color: var(--busy);
 }
 
@@ -270,18 +277,8 @@ button:is(.tool-call-head, .tool-group-head):hover > .tool-call-chevron,
   overflow-wrap: anywhere;
 }
 
-/* The plan pinned under the chat, over its input box: in the chat's column, its steps scrolling past a point. */
-.pinned-plan {
-  flex: none;
-  padding: 0 32px 6px;
-}
-
-.pinned-plan > .todo {
-  max-width: 720px;
-  margin: 0 auto;
-}
-
-.pinned-plan .todo-list {
+/* The current plan scrolls with the chat. A long checklist still scrolls within its own box. */
+.chat-plan .todo-list {
   max-height: 168px;
   overflow-y: auto;
   padding-right: calc(12px - var(--scrollbar-size));

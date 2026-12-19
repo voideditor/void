@@ -1,6 +1,6 @@
 import { ArrowUp, History, LoaderCircle } from "lucide-react";
 import { type MouseEvent, type ReactNode } from "react";
-import type { BoardGroup, TaskStatus } from "../shared/kanban";
+import type { TaskRowState, TaskStatus } from "../shared/kanban";
 import type { Priority, Project, PullRequestSummary, Recurring, RemoteTask, Thread } from "../shared/types";
 import type { Drag } from "./boardOrder";
 import { readChangesOf } from "./changesFirst";
@@ -26,10 +26,10 @@ export type RowEvent = { kind: "push"; at: number } | { kind: "pr"; at: number; 
 
 /**
  * A local task opens its main chat unless a chat needs attention (`attentionId`). A remote task opens the shared view.
- * `status`, its own; `group`, where it shows (boardGroupOf). `shared` null: a task never shared.
+ * `status` is the live activity. `rowState` determines its status icon. `shared` null: a task never shared.
  * `unread`: its agents finished since it was last shown. `history`: its pushes and pull requests, newest first.
  */
-export type Row = { key: string; title: string; group: BoardGroup; status: TaskStatus; repeats: Recurring | null; at: number; since: number; person: string | null; shared: boolean | null; priority: Priority | undefined; rank: string | null; place: string | null; unread: boolean; history: RowEvent[] } & (
+export type Row = { key: string; title: string; rowState: TaskRowState; status: TaskStatus; repeats: Recurring | null; at: number; since: number; person: string | null; shared: boolean | null; priority: Priority | undefined; rank: string | null; place: string | null; unread: boolean; history: RowEvent[] } & (
   | { kind: "local"; chat: Thread; worktreePath: string | null; attentionId: string | undefined }
   | { kind: "remote"; task: RemoteTask }
 );
@@ -96,7 +96,7 @@ interface TaskRowProps {
 }
 
 /**
- * A task's dot under its heading's icon (in progress, alone; else over its group's icon), its title under its heading's name,
+ * A task's dot under the section caret, its title under its heading's name,
  * its uncommitted lines and who sees it (Just me) right after. Line counts end at the same edge with or without history.
  * Then its pull requests, priority, who made it and when it last changed. The ⋯ covers the time on hover, leaving Just me
  * visible. No Run (the user's call, Dec 18).
@@ -112,8 +112,8 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
       tabIndex={0}
       data-title={row.title}
       data-key={row.key}
-      // Its state, as a check reads it (its group's, or in progress its own) and how often it repeats: neither said on it.
-      data-status={row.group === "in_progress" ? row.status : row.group}
+      // Expose the row's status and schedule independently of its position.
+      data-status={row.rowState === "in_progress" ? row.status : row.rowState}
       data-every={row.repeats?.every}
       data-remote={row.kind === "remote" ? "" : undefined}
       data-selected={selected || undefined}
@@ -158,13 +158,13 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
 /**
  * Where a task's status goes, on its board row and its sidebar row alike: In progress, its dot alone (what its agents are
  * doing); Done and Canceled, their icon alone (the user's call, Dec 18: "done and canceled shouldnt show status dot just the
- * icon"); else (Backlog, Todo, Repeats) its group's icon, its dot over it while there's something to see. A teammate's
+ * icon"); else (Backlog, Todo, Repeats) its status icon, its dot over it while there's something to see. A teammate's
  * request waiting on it shows on any task, its dot alone, without moving its row.
  */
 export function RowState({ row }: { row: Row }) {
-  if (row.group === "in_progress" || (row.kind === "local" && row.attentionId)) return <ActivityDot activity={activityOf(row)} />;
-  const iconOnly = row.group === "done" || row.group === "canceled";
-  return <StateIcon state={row.group} activity={iconOnly ? null : activityOf(row)} />;
+  if (row.rowState === "in_progress" || (row.kind === "local" && row.attentionId)) return <ActivityDot activity={activityOf(row)} />;
+  const iconOnly = row.rowState === "done" || row.rowState === "canceled";
+  return <StateIcon state={row.rowState} activity={iconOnly ? null : activityOf(row)} />;
 }
 
 /** A started task's activity, by the dot in its icon: its agents at work, one asking you, or done since you last looked. */

@@ -34,6 +34,7 @@ interface SpecViewProps {
   messages: UIMessage[];
   replying: boolean;
   requests: UserRequest[];
+  waiting?: boolean;
   onAnswer: OnAnswer;
   /** A message about an item: an answer to what the agent asked about it. */
   onSend: Reply;
@@ -48,7 +49,7 @@ interface SpecViewProps {
  * under it (what the agent put to them about it, and what they said back), and what it asks about it (Asks); then what it asks
  * that names no message.
  */
-export function SpecView({ thread, messages, replying, requests, onAnswer, onSend, readOnly = false, working = nobody }: SpecViewProps) {
+export function SpecView({ thread, messages, replying, requests, waiting = false, onAnswer, onSend, readOnly = false, working = nobody }: SpecViewProps) {
   // The reply going, or one just ended until the chat as saved has it: else what it did would drop out of the items for a moment.
   const last = messages.at(-1);
   const live = last?.role === "assistant" ? last : null;
@@ -80,7 +81,7 @@ export function SpecView({ thread, messages, replying, requests, onAnswer, onSen
         <SpecItem key={item.key} item={item} senders={senders} standing={standing} requests={byItem.get(item.id) ?? none} calls={calls} readOnly={readOnly} onAnswer={onAnswer} onSend={onSend} />
       ))}
       {after.length > 0 && <Asks asks={after} />}
-      {plan && <PlanSteps part={plan} />}
+      {plan && <PlanSteps part={plan} waiting={waiting} />}
     </div>
   );
 }

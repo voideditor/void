@@ -394,7 +394,6 @@
 /* A side chat (docs/design.md, A side chat): a chat as any, its messages and input box inset as a pane's content is. */
 .side-body .messages,
 .side-body .thread-composer,
-.side-body .pinned-plan,
 .side-body .asks-dock {
   padding-inline: var(--inset);
 }

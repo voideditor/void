@@ -6,7 +6,7 @@ import { useErrorPopup } from "./ui/ErrorPopups";
 import { chatFile } from "./chatFile";
 import { useChatScroll } from "./chatScroll";
 import { agentThreadQuery } from "./queries";
-import { ChatPane, MessageList, PinnedPlan, pinnedTodo } from "./ThreadView";
+import { ChatPane, ChatPlan, latestPlan, MessageList } from "./ThreadView";
 
 // Messages a read didn't change stay the same objects (TanStack Query keeps equal data), and so do their UI messages: only
 // new ones are drawn.
@@ -36,14 +36,14 @@ export function AgentThreadView({ thread, onRun, onOpenFile, onContinue }: Agent
   // Not the agent's summaries of earlier records: they're for going on with the chat.
   const messages = useMemo(() => (data?.messages ?? []).filter((m) => !m.summary).map(toUIMessage), [data]);
   const scroll = useChatScroll(data !== undefined);
-  const pinned = useMemo(() => pinnedTodo(messages), [messages]);
+  const plan = useMemo(() => latestPlan(messages), [messages]);
   const continues = thread.agent === "claude";
   return (
     <div className="thread" data-title={thread.title}>
       <ChatPane scroll={scroll} worktree={thread.worktreePath} onOpenFile={onOpenFile}>
-        <MessageList messages={messages} onRun={onRun} pinned={pinned?.toolCallId ?? null} />
+        <MessageList messages={messages} onRun={onRun} planId={plan?.toolCallId ?? null} />
+        <ChatPlan part={plan} />
       </ChatPane>
-      <PinnedPlan part={pinned} />
       {continues && (
         <div className="thread-composer agent-continue">
           <div className="agent-continue-box">

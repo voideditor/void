@@ -10,19 +10,16 @@ import { DialogClose } from "./ui/DialogClose";
 import { report, showError } from "./ui/ErrorPopups";
 
 /**
- * A bot's Instructions' suggestions (docs/design.md, A bot; the user's calls, Dec 18: "add suggestions ... like Create with
- * session and See examples ... in a good looking subtle way", then "above where the text starts ... without line between
- * with icon next to them ... the way grok build would do", "create with ai, examples should be text too", "hover directly
- * over them should show them ... keep shown if focused or hovered", "each label to like have 3d looking effect and be
- * placed down and rotated, one button, then slight delay", "create with ai -> refine", then "Refine with AI", "hovering over the text body should show those 2
- * things too", "just dont give them hover bg when hover ... brighten or darken their text and give cursor effect"): text
- * buttons right over its instructions' words, in their column, as Notion's Add icon and Add cover are over a page's
- * title: their icon and words in --muted, no border or fill, pointed at, in --text with the pointing hand (no background);
- * shown while the instructions are pointed at or typed in, or while their dialog's open (data-open), each rising into place in turn (panels.css), out otherwise.
- * Refine with AI (Sparkles, the app's mark for what an agent does: Running's, a tool call's): a session in the bot's
- * project, its first message asking its Main agent to write the bot's instructions with you, and to save them to it once
- * you're happy with them (set_reviewer_instructions), as Claude's Create with Claude starts a chat. Examples: instructions
- * to start from, in a dialog, to copy (BotExamples).
+ * A bot's Instructions' suggestions (docs/design.md, A bot): Refine with AI and Examples, in the instructions' own row of
+ * controls under them, before its model (the user's calls, Dec 18: "add suggestions ... like Create with session and See
+ * examples ... in a good looking subtle way", "Refine with AI", then "check design books for where they should go in the
+ * most intelligently designed way"): an AI action goes in the toolbar of what it acts on (SAP's AI placement), easy to
+ * call up and easy to ignore (Microsoft's Guidelines for Human-AI Interaction 7 and 8), always to hand, taking no room from
+ * the words. Pills as its model's is; pointed at, a little brighter with the pointing hand, no background (panels.css).
+ * Refine with AI (Sparkles, the app's mark for what an agent does): a session in the bot's project, its first message
+ * asking its Main agent to write the bot's instructions with you, and to save them to it once you're happy with them
+ * (set_reviewer_instructions), as Claude's Create with Claude starts a chat. Examples: instructions to start from, in a
+ * dialog, to copy (BotExamples).
  */
 export function BotSuggestions({ bot, shell }: { bot: RepoReviewer; shell: Shell }) {
   const [examples, setExamples] = useState(false);
@@ -31,14 +28,14 @@ export function BotSuggestions({ bot, shell }: { bot: RepoReviewer; shell: Shell
     makeTask(shell, { target, send: null, files: [] }, target, { text: sessionAsk(bot), task: { title: "", visibility: "shared", kind: "run" } }).catch(report);
   };
   return (
-    <div className="bot-suggestions" data-open={examples || undefined}>
-      <button type="button" className="button ghost small" onClick={createWithSession}>
+    <div className="bot-suggestions">
+      <button type="button" className="pill" onClick={createWithSession}>
         <Sparkles size={14} />
-        Refine with AI
+        <span className="pill-label">Refine with AI</span>
       </button>
-      <button type="button" className="button ghost small" onClick={() => setExamples(true)}>
+      <button type="button" className="pill" onClick={() => setExamples(true)}>
         <Lightbulb size={14} />
-        Examples
+        <span className="pill-label">Examples</span>
       </button>
       {examples && <BotExamples onClose={() => setExamples(false)} />}
     </div>

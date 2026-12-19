@@ -107,7 +107,7 @@ const PLACEHOLDER = "Check each PR for…";
 const SAVE_AFTER = 500;
 
 /**
- * What it checks (docs/design.md, A bot): over its words, its suggestions (BotSuggestions); its instructions, a box filling
+ * What it checks (docs/design.md, A bot): its instructions, a box filling
  * its page, typed in at once (nothing to click to edit), saved as they're typed (a rest, or the box left, or the page);
  * under it its model (BotModel; the user's calls, Dec 18: "at the bottom near the description only on the instructions
  * page", then "one row right above 'runs when session finishes'"), then what it does.
@@ -153,10 +153,12 @@ function Instructions({ bot, shell, onOpenSettings }: { bot: RepoReviewer; shell
   };
   return (
     <div className="bot-instructions" onMouseDown={typeAtEnd}>
-      <BotSuggestions bot={bot} shell={shell} />
       <textarea ref={box} className="bot-instructions-box" aria-label="Instructions" placeholder={PLACEHOLDER} value={typed ?? asTyped(bot.instructions)} spellCheck={false} onChange={(e) => change(e.target.value)} onBlur={leave} />
       <div className="bot-instructions-foot">
-        <BotModel bot={bot} onOpenSettings={onOpenSettings} />
+        <div className="bot-instructions-tools">
+          <BotSuggestions bot={bot} shell={shell} />
+          <BotModel bot={bot} onOpenSettings={onOpenSettings} />
+        </div>
         <div className="bot-instructions-note">
           <BotIcon color={undefined} size={14} />
           Runs when sessions finish. Checks changes based on your instructions.

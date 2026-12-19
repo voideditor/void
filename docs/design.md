@@ -1276,12 +1276,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   two tabs, no +, each as it was left, and the
   page too, opened again (As it was left: the last 4 bots' kept drawn): Instructions, picked as it first opens (after,
   the tab it was last on), what it checks: its words on the page itself, as Linear's issue description is (no box, no
-  background, no outline; a column 720 wide at most in the tab's middle, its suggestions' room right over it, the words 48
+  background, no outline; a column 720 wide at most in the tab's middle, the words 32
   under the tab bar, 24 in from its sides at least, `--text-lg` on `--leading-lg`), as typed, every line (empty, the box's own words for a Review bot as its placeholder, "Check each PR for…", --faint; a `# Instructions` line an earlier
   version put atop them not shown), typed in at once, nothing to click to edit, pressed anywhere in its tab typing in it at their end (the text
   cursor over all of it), and saved as they're typed (a rest of half a second, the box left, or the page: nothing asked,
   no Save), what's typed kept as typed while it's typed in (what's saved is trimmed: a line just begun never cut as it
-  saves; the user's call, Dec 17); under it, 12 down, centered under the box, its model, a row of its own (the model
+  saves; the user's call, Dec 17); under it, 12 down, centered under the box, its controls, a row of their own: its suggestions (below), then its model (the model
   picker every box has, `ModelPicker`, `BotModel`: the model its reviews reply with, and that model's effort and fast mode,
   saved as they're picked; a bot is made with your default chat model, the box's, and one made before bots had their own
   replies with your default too and shows it; on Instructions alone, the user's calls, Dec 18: "at the bottom near the
@@ -1290,35 +1290,18 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   centered; the user's calls, Dec 17: "should be centered horizontally"; Dec 18: "Reviews changes based on your
   instructions -> Checks changes based on your instructions", back from Dec 17's "Checks changes -> Reviews changes"; as a chat it
   looked like a message, and the Main agent only starts it, never talks to it); no input box.
-  Right over its words, in their column, on Instructions alone, two suggestions (the user's calls, Dec 18: "add
-  suggestions ... like Create with session and See examples ... in a good looking subtle way", "immediately above where the
-  text starts ... without line between with icon next to them", "make them only appear on hover or on active text and ...
-  fancy left to right fade-in effect or something so it's not just abrupt", "create with ai, examples should be text
-  too", "buttons transition in on active not on hover", "focus shows then unfocus hides", "hover directly over them should
-  show them", "create with ai -> refine", "Refine with AI", "hovering over the text body should show those 2 things too", "just dont
-  give them hover bg when hover ... brighten or darken their text and give cursor effect", "the hover effect brightness too prominent, and the fade between
-  brightness needs to exist"): Refine with AI and Examples, text buttons (`.button.ghost.small`: no border or fill, their
-  icon and words `--muted`; pointed at, a little brighter, 35% of the way to `--text`, fading 250ms, with the pointing
-  hand, no background), 4 apart, the first one's icon where the words start (the row hung
-  its padding past the column's edge: what lines up is what's seen), 24 under the tab bar and right on the words (their
-  boxes touching: the words' first letters about 14 under theirs, theirs about 31 under the tab bar), so they read as
-  the words' own, as Notion's Add icon and Add cover read as a title's: space groups them, more round the group than
-  within it, no line between (Refactoring UI). Shown while the instructions are pointed at (the words, the room
-  round them, or these) or active (the caret in them: a press anywhere on them puts it there; or one of these has the
-  focus), or while Examples is open; faded out otherwise. Faded out they're still there (a press is never blind: they
-  come in as they're pointed at), and Tab reaches them; their room's kept either way so the words never move (48 under the tab
-  bar); shown, a button at a time, each fading up into place (the user's calls, Dec 18: "one button, then slight
-  delay", "no crazy tilt just use native performant stuff", "the delay between showing the first and the second button
-  should be larger, the whole animation should also be significantly slower", "delay between showing 2nd one after 1st
-  should be bigger, and the animations should be slower overall", then "i dont like how they rotate up from the bottom
-  ... do something that a professional book or existing site would recommend or does"): the fade-up most sites use
-  (Animate.css's fadeInUp, Framer Motion's usual opacity and y) on Material 3's curves: each starts 8 low and clear, then
-  rises into place as it fades in, no tilt (its rise 1400ms on the emphasized decelerate curve, quick at first and
-  settling slowly; its opacity 900ms), the second 350ms after the first; hidden, both at once, quicker (450ms on the
-  emphasized accelerate curve: an exit is quicker), back down; only opacity and a transform, CSS transitions the
-  compositor plays on its own (nothing laid out or painted again); at once with less motion asked for. Shown only in use suits
-  secondary actions like these, never essential ones (WCAG's visible controls; ServiceNow's guidelines). Suggestions where a page would start empty, as starter examples are (NN/g,
-  Material). Refine with AI
+  In that row, on Instructions alone, before its model, two suggestions (the user's calls, Dec 18: "add suggestions ...
+  like Create with session and See examples ... in a good looking subtle way", "create with ai -> refine", "Refine with
+  AI", then, after a day of them over the words, shown on hover or focus, rising in, "get rid of the 2 buttons for a sec
+  ... and the space they occupy" and "check design books for where they should go in the most intelligently designed
+  way"): Refine with AI and Examples, pills as its model's is (`--muted`, no fill), 2 apart, the row centered under the
+  words; always there, nothing to point at or type in first, and no room taken from the words, which start 32 under the
+  tab bar as they would without them. An AI action goes in the toolbar of what it acts on (SAP's AI placement: a section's
+  in its header or toolbar; this one's header is the tab bar, which they left on the user's call, so its toolbar under
+  it), easy to call up and easy to ignore (Microsoft's Guidelines for Human-AI Interaction 7 and 8), as Google Docs'
+  Gemini bar sits at its bottom; and on an empty page they're its direct pathways to its key tasks (NN/g). Pointed at, one's words and icon brighten a little (35% of the way from
+  `--muted` to `--text`, fading 250ms) with the pointing hand, no background (the user's calls, Dec 18: "just dont give
+  them hover bg when hover", "the fade between brightness needs to exist"). Refine with AI
   (`Sparkles`, the app's mark for what an agent does, as Running's and a tool call's are; the user's call, Dec 18:
   "ai symbol instead of play button"; Google's research found a sparkle alone reads as AI, NN/g that it needs its words
   beside it): a session in the bot's project, opened, its first message asking its Main agent to write the

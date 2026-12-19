@@ -247,18 +247,20 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   });
   check(Math.abs(noteCentered) <= 1, "under its Instructions, its robot and words centered under the box", noteCentered);
 
-  // ---- its model at its Instructions' foot (the model picker every box has; the user's call, Dec 18), a row of its own right
-  // above its note, centered under the box (the user's call, Dec 18: "one row right above 'runs when session finishes'"): one
+  // ---- its model at its Instructions' foot (the model picker every box has; the user's call, Dec 18), last in its row of
+  // controls right above its note, that row centered under the box (the user's call, Dec 18: "one row right above 'runs
+  // when session finishes'"; its suggestions before it in that row): one
   // made before bots had their own shows your default chat model (its reviews reply with it); one picked, its own, saved
   const modelRow = await page.evaluate(() => {
     const foot = document.querySelector(".bot-page .bot-instructions-foot");
     const pill = foot?.querySelector('button[aria-label="Model"]')?.getBoundingClientRect();
-    const row = foot?.firstElementChild?.getBoundingClientRect();
+    const tools = foot?.firstElementChild;
+    const row = tools?.getBoundingClientRect();
     const note = document.querySelector(".bot-page .bot-instructions-note").getBoundingClientRect();
     const box = document.querySelector(".bot-page .bot-instructions-box").getBoundingClientRect();
-    return pill && { above: Math.round((note.top - row.bottom) * 10) / 10, centered: Math.abs((pill.left + pill.right) / 2 - (box.left + box.right) / 2) <= 1, inNote: !!document.querySelector('.bot-page .bot-instructions-note button[aria-label="Model"]') };
+    return pill && { above: Math.round((note.top - row.bottom) * 10) / 10, centered: Math.abs((row.left + row.right) / 2 - (box.left + box.right) / 2) <= 1 && tools.lastElementChild?.getAttribute("aria-label") === "Model", inNote: !!document.querySelector('.bot-page .bot-instructions-note button[aria-label="Model"]') };
   });
-  check(same(modelRow, { above: 4, centered: true, inNote: false }), "its model's picker: a row of its own right above its note (4 over it), centered under the box", modelRow);
+  check(same(modelRow, { above: 4, centered: true, inNote: false }), "its model's picker: last in the row of controls right above its note (4 over it), that row centered under the box", modelRow);
   const modelPill = page.locator('.bot-page .bot-instructions-foot button[aria-label="Model"]');
   const unsetSays = (await modelPill.textContent())?.trim();
   await modelPill.click();
@@ -284,7 +286,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.keyboard.press("Enter");
   await page.keyboard.type("Lint it too");
   const saved = await until(() => reviewers().find((r) => r.id === "b-tests")?.instructions === `${TESTS}\nLint it too`, 5000);
-  const afterEdit = { text: await box.inputValue(), focused: await box.evaluate((el) => el === document.activeElement), buttons: await page.locator('.bot-page .bot-instructions > :not(.bot-suggestions) button:not([aria-label="Model"])').count() };
+  const afterEdit = { text: await box.inputValue(), focused: await box.evaluate((el) => el === document.activeElement), buttons: await page.locator('.bot-page .bot-instructions button:not([aria-label="Model"], .bot-suggestions > button)').count() };
   check(
     !!saved && same(afterEdit, { text: `${TESTS}\nLint it too`, focused: true, buttons: 0 }),
     "typed in at once, nothing to click: saved as it's typed (after a rest), as typed, the box keeping the focus; no Save button",
@@ -586,77 +588,48 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   );
 
   // ---- its Instructions' suggestions (the user's calls, Dec 18: "Create with session and See examples ... in a good looking
-  // subtle way", "above where the text starts ... without line between with icon next to them ... ai symbol instead of play
-  // button", "create with ai, examples should be text too", "hover directly over them should show them ... keep shown if
-  // focused or hovered ... fade-out otherwise", "each label to like have 3d looking effect and be placed down and rotated,
-  // one button, then slight delay", "no crazy tilt", "create with ai -> refine", then "Refine with AI", "hovering over the
-  // text body should show those 2 things too", "the delay between showing the first and the second button should be
-  // larger, the whole animation should also be significantly slower", then "delay between showing 2nd one after 1st should be bigger, and the
-  // animations should be slower overall", "just dont give them hover bg when hover ...
-  // brighten or darken their text and give cursor effect", "the hover effect brightness too prominent, and the fade
-  // between brightness needs to exist", "i dont like how they rotate up from the bottom"): right over its words, in their column, text buttons (no border
-  // or fill, --muted, an icon each: Sparkles, then Lightbulb), 4 apart, the first one's icon where the words start, 24
-  // under the tab bar, their boxes right on the words', no line between; faded out (8 low) till the instructions are
-  // pointed at (the words or them) or typed in (their room kept: the words don't move), then each rising into place in
-  // turn, the second 350ms after the first (opacity 900ms, transform 1400ms; out at once in 350/450ms); one pointed at, its
-  // words a little brighter (35% toward --text, fading 250ms), the hand, no background; on Runs, none.
+  // subtle way", "Refine with AI", "just dont give them hover bg when hover ... brighten or darken their text and give
+  // cursor effect", then "check design books for where they should go in the most intelligently designed way"): Refine
+  // with AI (Sparkles) and Examples (Lightbulb), pills as its model's is (--muted, no fill), in the row of controls under
+  // its words, before its model's picker, that row centered under them, 2 apart; always there (nothing to point at or type
+  // in first), the words 32 under the tab bar with nothing over them; one pointed at, its words a little brighter (35%
+  // toward --text, fading 250ms), the hand, no background; on Runs, none.
   await openBoard();
   await botRow("Tests").click();
   await tab("Instructions").click();
   await page.locator(".bot-page .bot-instructions-box").waitFor();
-  const suggestionsLook = () =>
-    page.evaluate(() => {
-      const bar = document.querySelector(".bot-page .main-header").getBoundingClientRect();
-      const box = document.querySelector(".bot-page .bot-instructions-box");
-      const words = box.getBoundingClientRect();
-      const probe = document.createElement("span");
-      probe.style.color = "var(--muted)";
-      document.body.append(probe);
-      const muted = getComputedStyle(probe).color;
-      probe.remove();
-      const row = box.parentElement.querySelector(":scope > .bot-suggestions");
-      const buttons = [...(row?.querySelectorAll(":scope > button") ?? [])];
-      const [first, second] = buttons.map((b) => b.getBoundingClientRect());
-      const lines = [row, box, box.parentElement].flatMap((el) => (el ? [getComputedStyle(el).borderTopWidth, getComputedStyle(el).borderBottomWidth] : ["none"]));
-      const parts = buttons.map((b) => Number(getComputedStyle(b).opacity));
-      return {
-        shown: parts.length > 0 && parts.every((o) => o === 1),
-        // Each button, how much of it shows; when it comes in and for how long (its opacity's, then its transform's); and
-        // whether it's still low or in place.
-        parts,
-        timing: buttons.map((b) => {
-          const st = getComputedStyle(b);
-          return `${st.transitionDelay.split(",")[0]}+${st.transitionDuration}`;
-        }),
-        flat: buttons.map((b) => getComputedStyle(b).transform === "none"),
-        low: buttons.map((b) => getComputedStyle(b).transform),
-        buttons: buttons.map((b) => {
-          const st = getComputedStyle(b);
-          return { words: b.textContent, icon: [...(b.querySelector("svg")?.classList ?? [])].find((c) => c !== "lucide") ?? null, quiet: st.borderTopColor === "rgba(0, 0, 0, 0)" && st.backgroundColor === "rgba(0, 0, 0, 0)" && st.color === muted };
-        }),
-        iconAtWords: first ? Math.round(buttons[0].querySelector("svg").getBoundingClientRect().left - words.left) : null,
-        apart: second ? Math.round(second.left - first.right) : null,
-        underBar: first ? Math.round(first.top - bar.bottom) : null,
-        overWords: first ? Math.round(words.top - first.bottom) : null,
-        wordsUnderBar: Math.round(words.top - bar.bottom),
-        noLine: lines.every((w) => w === "0px"),
-      };
-    });
-  // Away from it, nothing typed in: hidden, their room kept.
   await page.locator(".bot-page .main-header").hover();
   await page.evaluate(() => document.activeElement?.blur());
-  const rest = await until(async () => {
-    const got = await suggestionsLook();
-    return !got.shown && got.parts.every((o) => o === 0) && got;
-  }, 3000);
-  // The words pointed at: in; the pointer gone, out again.
-  await page.locator(".bot-page .bot-instructions-box").hover();
-  const pointed = await until(async () => (await suggestionsLook()).shown, 3000);
-  await page.locator(".bot-page .main-header").hover();
-  const leftWords = await until(async () => (await suggestionsLook()).parts.every((o) => o === 0), 3000);
-  // Pointed at themselves: in; the pointer gone, out again.
-  await page.locator(".bot-page .bot-suggestions").hover();
-  const overThem = await until(async () => (await suggestionsLook()).shown, 3000);
+  const suggestionsLook = await page.evaluate(() => {
+    const bar = document.querySelector(".bot-page .main-header").getBoundingClientRect();
+    const tab = [...document.querySelectorAll(".bot-page .bot-instructions")].find((el) => el.getClientRects().length > 0);
+    const words = tab.querySelector(".bot-instructions-box").getBoundingClientRect();
+    const row = tab.querySelector(":scope > .bot-instructions-foot > .bot-instructions-tools");
+    const items = [...(row?.querySelectorAll(".pill") ?? [])];
+    const probe = document.createElement("span");
+    probe.style.color = "var(--muted)";
+    document.body.append(probe);
+    const muted = getComputedStyle(probe).color;
+    probe.remove();
+    const rects = items.map((el) => el.getBoundingClientRect());
+    const across = row?.getBoundingClientRect();
+    return {
+      items: items.map((el) => {
+        const st = getComputedStyle(el);
+        return {
+          words: el.getAttribute("aria-label") ?? el.querySelector(".pill-label")?.textContent,
+          icon: [...(el.querySelector("svg")?.classList ?? [])].find((c) => c !== "lucide") ?? null,
+          quiet: st.color === muted && st.backgroundColor === "rgba(0, 0, 0, 0)",
+          shown: el.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+        };
+      }),
+      oneRow: rects.length > 0 && rects.every((r) => Math.round(r.top) === Math.round(rects[0].top)),
+      apart: rects.slice(1).map((r, i) => Math.round(r.left - rects[i].right)),
+      centered: !!across && Math.abs((across.left + across.right) / 2 - (words.left + words.right) / 2) < 1,
+      wordsUnderBar: Math.round(words.top - bar.bottom),
+      nothingOver: tab.querySelectorAll(":scope > :not(.bot-instructions-box, .bot-instructions-foot)").length === 0,
+    };
+  });
   // One pointed at: its words a little brighter, faded to, the hand, no background.
   await page.locator(".bot-page .bot-suggestions > button", { hasText: "Examples" }).hover();
   const pointedLook = await until(async () => {
@@ -666,58 +639,33 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       document.body.append(probe);
       const brighter = getComputedStyle(probe).color;
       probe.remove();
-      const st = getComputedStyle([...document.querySelectorAll(".bot-page .bot-suggestions > button")].find((b) => b.textContent === "Examples"));
-      return { words: st.color === brighter, cursor: st.cursor, background: st.backgroundColor, fade: st.transitionDuration.split(", ")[2] };
+      const st = getComputedStyle([...document.querySelectorAll(".bot-page .bot-suggestions > button")].find((b) => b.textContent === "Examples" && b.getClientRects().length > 0));
+      return { words: st.color === brighter, cursor: st.cursor, background: st.backgroundColor, fade: st.transitionDuration };
     });
     return got.words && got;
   }, 3000);
   await page.locator(".bot-page .main-header").hover();
-  const leftThem = await until(async () => (await suggestionsLook()).parts.every((o) => o === 0), 3000);
-  // Typed in (pressed: the caret in it), the pointer away: wiped in.
-  await page.locator(".bot-page .bot-instructions-box").click();
-  await page.locator(".bot-page .main-header").hover();
-  const active = await until(async () => {
-    const got = await suggestionsLook();
-    return got.shown && got.flat.every(Boolean) && got;
-  }, 3000);
-  await page.evaluate(() => document.activeElement?.blur());
   await tab("Runs").click();
   await page.locator(".bot-page .running-row").first().waitFor({ timeout: 3000 });
-  const suggestionsOnRuns = await page.locator(".bot-page .bot-suggestions").count();
+  const suggestionsOnRuns = await page.locator(".bot-page .bot-suggestions:visible").count();
   await tab("Instructions").click();
   await page.locator(".bot-page .bot-instructions-box").waitFor();
   check(
-    !!rest &&
-      rest.wordsUnderBar === 48 &&
-      !!pointed &&
-      !!leftWords &&
+    same(suggestionsLook.items.slice(0, 2), [
+      { words: "Refine with AI", icon: "lucide-sparkles", quiet: true, shown: true },
+      { words: "Examples", icon: "lucide-lightbulb", quiet: true, shown: true },
+    ]) &&
+      suggestionsLook.items[2]?.words === "Model" &&
+      suggestionsLook.items.length === 3 &&
+      suggestionsLook.oneRow &&
+      same(suggestionsLook.apart, [2, 2]) &&
+      suggestionsLook.centered &&
+      suggestionsLook.wordsUnderBar === 32 &&
+      suggestionsLook.nothingOver &&
       same(pointedLook, { words: true, cursor: "pointer", background: "rgba(0, 0, 0, 0)", fade: "0.25s" }) &&
-      !!overThem &&
-      !!leftThem &&
-      same(active && { ...active, timing: undefined }, {
-        shown: true,
-        parts: [1, 1],
-        timing: undefined,
-        flat: [true, true],
-        low: ["none", "none"],
-        buttons: [
-          { words: "Refine with AI", icon: "lucide-sparkles", quiet: true },
-          { words: "Examples", icon: "lucide-lightbulb", quiet: true },
-        ],
-        iconAtWords: 0,
-        apart: 4,
-        underBar: 24,
-        overWords: 0,
-        wordsUnderBar: 48,
-        noLine: true,
-      }) &&
-      same(active.timing, ["0s+0.9s, 1.4s, 0.25s", "0.35s+0.9s, 1.4s, 0.25s"]) &&
-      rest.timing.every((t) => t === "0s+0.35s, 0.45s, 0.25s") &&
-      same(rest.flat, [false, false]) &&
-      same(rest.low, ["matrix(1, 0, 0, 1, 0, 8)", "matrix(1, 0, 0, 1, 0, 8)"]) &&
       suggestionsOnRuns === 0,
-    "on its Instructions, right over its words, in their column: Refine with AI (Sparkles) and Examples (Lightbulb), text buttons (no border or fill, --muted), 4 apart, the first icon where the words start, 24 under the tab bar, right on the words, no line between; faded out till the instructions are pointed at (the words or them) or typed in (the words 48 under the tab bar either way), each fading up into place in turn (no tilt), the second 350ms after the first, 1.4s (out at once, quicker); one pointed at: a little brighter, faded to, the hand, no background; none on Runs",
-    { rest, pointed, leftWords, overThem, pointedLook, leftThem, active, suggestionsOnRuns },
+    "on its Instructions, in the row of controls under its words, centered: Refine with AI (Sparkles) and Examples (Lightbulb), pills as its model's is (--muted, no fill), before its model's picker, 2 apart, always there; the words 32 under the tab bar, nothing over them; one pointed at: a little brighter, faded to, the hand, no background; none on Runs",
+    { suggestionsLook, pointedLook, suggestionsOnRuns },
   );
   // Examples: a dialog (Examples), its names at its left, the first picked and the list focused, its instructions at its
   // right; Down picks the next; Copy (its one button) puts it on the clipboard, never in the bot's instructions (the user's

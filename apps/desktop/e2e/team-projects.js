@@ -308,7 +308,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   await shot("set-up");
   await folderOptions.click();
   const choices = await page.getByRole("menuitem").evaluateAll((items) => items.map((item) => [item.querySelector(".label").textContent, item.getAttribute("aria-keyshortcuts")]));
-  check(same(choices, [["Folder already exists", "E"], ["Clone inside a folder", "O"]]), "The two checkout choices and shortcuts", choices);
+  check(same(choices, [["Folder already exists", "E"], ["Clone in custom folder", "O"]]), "The two checkout choices and shortcuts", choices);
   await shot("set-up-options");
   await page.keyboard.press("Escape");
   await chooseLocation("o", null);
@@ -342,7 +342,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   const custom = readProjects().filter((p) => p.id === P_TOOL);
   check(custom.length === 1 && custom[0].path === path.join(REPOS, "tool") && fs.existsSync(path.join(REPOS, "tool", "README.md")) &&
     fs.existsSync(path.join(tool.path, "README.md")) && same(await titles(), ["Speed up the parser"]),
-    "Clone inside a folder creates a checkout inside the chosen parent, preserving the default checkout and team session", custom);
+    "Clone in custom folder creates a checkout inside the chosen parent, preserving the default checkout and team session", custom);
 
   // ---- lib set up by a folder chosen (its settings' Add folder…, or Set up's Folder already exists): not one of its repository's
   // refused; its checkout here, made a project there, with the list's id

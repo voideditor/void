@@ -28,10 +28,10 @@ export type RowEvent = { kind: "push"; at: number } | { kind: "pr"; at: number; 
 /**
  * A local task opens its main chat unless a chat needs attention (`attentionId`). A remote task opens the shared view.
  * `status` is the live activity. `rowState` determines its status icon. `shared` null: a task never shared.
- * `unread`: its agents finished since it was last shown. `history`: its pushes and pull requests, newest first.
+ * Only local tasks track unread replies. `history`: its pushes and pull requests, newest first.
  */
-export type Row = { key: string; title: string; rowState: TaskRowState; status: TaskStatus; repeats: Recurring | null; at: number; since: number; person: string | null; shared: boolean | null; priority: Priority | undefined; rank: string | null; place: string | null; unread: boolean; history: RowEvent[] } & (
-  | { kind: "local"; chat: Thread; worktreePath: string | null; attentionId: string | undefined }
+export type Row = { key: string; title: string; rowState: TaskRowState; status: TaskStatus; repeats: Recurring | null; at: number; since: number; person: string | null; shared: boolean | null; priority: Priority | undefined; rank: string | null; place: string | null; history: RowEvent[] } & (
+  | { kind: "local"; chat: Thread; worktreePath: string | null; attentionId: string | undefined; unread: boolean }
   | { kind: "remote"; task: RemoteTask }
 );
 
@@ -171,7 +171,7 @@ export function RowState({ row }: { row: Row }) {
 function activityOf(row: Row): Activity | null {
   if (row.status === "working") return "running";
   if (row.status === "needs_you") return "asking";
-  return row.unread ? "new" : null;
+  return row.kind === "local" && row.unread ? "new" : null;
 }
 
 /** When it last changed ("now", "5m"), drawn again as the clock ticks: it never stays "now" while nothing else changes. */

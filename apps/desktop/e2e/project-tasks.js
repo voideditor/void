@@ -1,7 +1,7 @@
 // A project's tasks in the sidebar (docs/design.md, The sidebar): its arrow right after its name opens it out; its tasks
 // under it in board order, each with its own status icon or dot, none archived. Ten at a time, See more for ten more.
 // A task's ⋯ while it's pointed at, its board
-// row's menu cut short (Edit in project board first: its board, its row shown there; then Mark as unread, Rename, Archive,
+// row's menu cut short (View on board first: its board, its row shown there; then Mark as unread, Rename, Archive,
 // Delete…); Mark as unread on the board's menus too; clicked, its page, its row marked (the project's not, while it's
 // open); one shown from elsewhere past the ten, the list goes as far as it, scrolled to it; open kept over a restart. The
 // pointing hand over the sidebar's buttons.
@@ -187,7 +187,7 @@ const launch = async () => {
     { all, inProgress, boardTitles },
   );
 
-  // The sidebar menu starts with Edit in project board, followed by Mark as unread, Rename, Archive and Delete.
+  // The sidebar menu starts with View on board, followed by Mark as unread, Rename, Archive and Delete.
   // On the board, Mark as unread follows Priority for an unscheduled task.
   const sideRow = (title) => page.locator(".project-tasks .row", { has: page.locator(`.label:text-is("${title}")`) });
   const taskThree = sideRow("Task 3");
@@ -202,7 +202,7 @@ const launch = async () => {
   const shown = await taskThree.locator(".row-buttons").evaluate((el) => getComputedStyle(el).visibility);
   const short = await sideMenu("Task 3");
   await page.keyboard.press("Escape");
-  check(shown === "visible" && same(short.labels, ["Edit in project board", "Mark as unread", "Rename", "Archive", "Delete…"]) && short.icon, "a task's ⋯ while it's pointed at: Edit in project board (its icon) first, then Mark as unread, Rename, Archive, Delete…", { shown, short });
+  check(shown === "visible" && same(short.labels, ["View on board", "Mark as unread", "Rename", "Archive", "Delete…"]) && short.icon, "a task's ⋯ starts with View on board and keeps local session actions", { shown, short });
   await page.locator(".kanban .task-row", { hasText: "Task 3" }).hover();
   await page.locator('.kanban .task-row[data-title="Task 3"] .row-buttons button[aria-label="More"]').click();
   const boardMenu = await page.locator(".menu .menu-item > .label").allTextContents();
@@ -229,11 +229,12 @@ const launch = async () => {
   }, 3000);
   check(!!unread && again.labels[1] === "Mark as read" && !!read, "Mark as unread: its blue dot in the sidebar and on its board; its menu then Mark as read, which takes it off", { unread, again: again.labels, read: read ?? (await dots("Started one")) });
 
-  // ---- Edit in project board explicitly reveals the selected session, even one marked Done.
+  // ---- View on board explicitly reveals the selected session, even one marked Done.
   await sideRow("Started three").locator(".row-main").click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Started three");
   await sideMenu("Done 2");
-  await page.locator(".menu .menu-item", { hasText: "Edit in project board" }).click();
+  check(await page.getByRole("menuitem", { name: "View on board" }).getAttribute("aria-keyshortcuts") === "B", "View on board advertises B");
+  await page.keyboard.press("b");
   const revealed = await until(
     () =>
       page.evaluate(() => {
@@ -250,7 +251,7 @@ const launch = async () => {
   );
   check(
     !!revealed && revealed.inView && revealed.flashing && revealed.ms === 3200 && /^rgba?\(9, 105, 218|^rgb\(9 105 218/.test(revealed.color ?? "") && (await page.locator(".kanban").count()) === 1,
-    "Edit in project board reveals a Done session and flashes its row in soft blue for 3.2 seconds",
+    "View on board reveals a Done session and flashes its row in soft blue for 3.2 seconds",
     revealed,
   );
 

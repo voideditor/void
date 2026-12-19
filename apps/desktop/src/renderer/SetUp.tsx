@@ -31,7 +31,7 @@ export function SetUp({ project, onSetUp }: { project: Project; onSetUp: (how: P
                 disabled={busy}
                 entries={[
                   { label: "Folder already exists", key: "e", run: () => start("folder") },
-                  { label: "Clone inside a folder", key: "o", run: () => start("clone-to") },
+                  { label: "Clone in custom folder", key: "o", run: () => start("clone-to") },
                 ]}
                 trigger={
                   <button type="button" className="button primary" aria-label="Project folder options">

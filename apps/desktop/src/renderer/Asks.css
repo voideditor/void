@@ -162,16 +162,6 @@
   user-select: text;
 }
 
-.secret-note {
-  margin: 0;
-  color: var(--faint);
-  font-size: var(--text-xs);
-}
-
-.secret-scope {
-  overflow-wrap: anywhere;
-}
-
 /* A line to reply on: one line at first, as tall as a field; then as tall as what's typed, up to a point. */
 .reply-field {
   display: block;

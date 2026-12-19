@@ -1035,6 +1035,31 @@
   cursor: pointer;
 }
 
+/* A short, mutually exclusive choice. */
+.segmented {
+  display: inline-flex;
+  align-self: flex-start;
+  max-width: 100%;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: var(--bubble);
+}
+
+.segmented > .tab {
+  flex-shrink: 1;
+  min-height: var(--control-sm);
+  height: auto;
+  padding: 0 8px;
+  white-space: normal;
+  color: var(--muted);
+}
+
+.segmented > .tab[aria-checked="true"] {
+  background: var(--raised);
+  color: var(--text);
+}
+
 /*
  * List items: every list's rows (the files' tree, Changes' files, Settings' lists, other agents' chats, the New tab's
  * choices) are these, as the sidebar's and a menu's are: 28 tall (large 32), an icon in --muted 8 before the words; pointed

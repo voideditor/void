@@ -155,7 +155,7 @@ over another session starts loading it. A new selection replaces the current vie
 Void discards cached transcripts when you switch teams, sign out or lose access to the session.
 
 For a disconnected GitHub project, click **Default location** to clone or reconnect it there. The arrow beside it offers
-**Folder already exists** (E) to connect an existing checkout and **Clone inside a folder** (O) to choose
+**Folder already exists** (E) to connect an existing checkout and **Clone in custom folder** (O) to choose
 the parent folder for a new checkout. Set folder defaults in **Settings › New projects** and choose
 **New worktree mode** in **Settings › Toggles**.
 

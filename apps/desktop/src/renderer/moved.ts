@@ -67,7 +67,7 @@ export function revealRow(selector: string): void {
   requestAnimationFrame(look);
 }
 
-/** The task whose row its board's to show as it opens (Edit in project board, the sidebar's), till it's shown. */
+/** The task to reveal after View on board, until its row is shown. */
 let revealing: string | null = null;
 const listeners = new Set<() => void>();
 const told = () => {

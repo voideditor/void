@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { DropdownMenu } from "radix-ui";
 import { useMemo, useState, type ReactNode } from "react";
 import { rowStateOf, taskStatus } from "../shared/kanban";
-import { House } from "lucide-react";
+import { ArrowUpRight, House } from "lucide-react";
 import { isSideChat, type AppState, type Project, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { BoardBots } from "./BoardBots";
@@ -16,7 +16,7 @@ import { askBox, newEntries } from "./NewChat";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu, repeatMenu } from "./priorityMenu";
 import { usePopupBounds } from "./popups";
-import { useRevealing } from "./moved";
+import { revealOnBoard, useRevealing } from "./moved";
 import { openProject } from "./openProjects";
 import { editThread, markRead, markUnread, renameProject, renameThread, STATUS_EVERY, statusQuery } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
@@ -94,7 +94,7 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
   });
   const remote = state.remoteTasks
     .filter((t) => projects.some((p) => p.id === t.projectId))
-    .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, rowState: rowStateOf(task.status), status: task.status, repeats: null, at: task.updatedAt, since: task.createdAt, person: task.creatorName, shared: true, priority: undefined, rank: task.rank, place: placeOf(task.projectId), unread: false, history: remoteHistory(task) }));
+    .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, rowState: rowStateOf(task.status), status: task.status, repeats: null, at: task.updatedAt, since: task.createdAt, person: task.creatorName, shared: true, priority: undefined, rank: task.rank, place: placeOf(task.projectId), history: remoteHistory(task) }));
   // An archived task isn't on the board (Settings has it, to restore).
   return [...local, ...remote].sort(byOrder);
 }
@@ -155,12 +155,17 @@ function worktreeMenu(where: Project, worktree: Worktree, rename: MenuEntry, { s
   ];
 }
 
-/**
- * A task's row clicked, on a board or in the sidebar: its page; a teammate's, theirs to read.
- */
+const projectOf = (row: Row) => row.kind === "remote" ? row.task.projectId : row.chat.projectId;
+
+/** Reveal the session on its own project's board, even from All projects. */
+export function viewOnBoard(row: Row, actions: BoardActions): MenuEntry {
+  return { label: "View on board", key: "b", icon: <ArrowUpRight size={14} />, run: () => revealOnBoard(row.key, () => actions.openKanban(projectOf(row))) };
+}
+
+/** Clicking a row opens the session itself. */
 export function openRow(row: Row, actions: Pick<BoardActions, "openChat" | "openRemote">) {
   // Its project opened out in the sidebar, so it's shown there too, marked (openProjects.ts).
-  const projectId = row.kind === "remote" ? row.task.projectId : row.chat.projectId;
+  const projectId = projectOf(row);
   if (projectId) openProject(projectId);
   if (row.kind === "remote") actions.openRemote(row.task.id);
   else actions.openChat(row.attentionId ?? row.chat.id);
@@ -224,9 +229,8 @@ function removeOf({ chat, worktreePath }: LocalRow, { projects, actions }: MenuC
 export function menuOf(row: Row, context: MenuContext): MenuEntry[] {
   if (row.kind === "remote") {
     const { prUrl } = row.task;
-    const entries: MenuEntry[] = [{ label: "Open session", key: "o", run: () => openRow(row, context.actions) }];
+    const entries: MenuEntry[] = [viewOnBoard(row, context.actions)];
     if (prUrl) entries.push({ label: "Open pull request", key: "p", run: () => openPr(row, prUrl, context.actions) });
-    entries.push({ label: "Copy session title", key: "c", run: () => void navigator.clipboard.writeText(row.title).catch(report) });
     return entries;
   }
   const { chat } = row;
@@ -342,7 +346,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
 
 const statusesOf = (all: { data?: Statuses | undefined }[]): Statuses => Object.fromEntries(all.flatMap((q) => Object.entries(q.data ?? {})));
 
-/** Keep each board's creator filter. Edit in project board reveals the task even when filtered out or folded. */
+/** Keep each board's creator filter. View on board reveals the task even when filtered out or folded. */
 function useSessions(scope: string, rows: Row[]) {
   const [filters, setFilters] = useState<Readonly<Record<string, string | null>>>({});
   const person = filters[scope] ?? null;

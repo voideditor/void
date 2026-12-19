@@ -112,29 +112,34 @@ async function checkRemoteMenus(page) {
   const board = page.locator('.task-row[data-remote][data-title="Review checkout"]:visible');
   const side = page.locator('.project-tasks .row[data-title="Review checkout"]');
   const menu = page.locator('.menu[role="menu"]:visible');
-  const entries = ["Open session", "Copy session title"];
-  const check = async (row, rightClick, expected) => {
+  const check = async (row, rightClick) => {
+    assert.equal(await row.locator('[data-activity="new"]').count(), 0);
     if (rightClick) await row.click({ button: "right" });
     else {
       await row.hover();
       await row.getByRole("button", { name: "More", exact: true }).click();
     }
     await menu.waitFor();
-    assert.deepEqual(await menu.locator(".menu-item > .label").allTextContents(), expected);
+    assert.deepEqual(await menu.locator(".menu-item > .label").allTextContents(), ["View on board"]);
+    assert.equal(await menu.getByRole("menuitem").getAttribute("aria-keyshortcuts"), "B");
+    assert.equal(await menu.locator(".menu-separator").count(), 0);
   };
-  await check(board, true, entries);
-  await page.keyboard.press("c");
-  await menu.waitFor({ state: "hidden" });
-  assert.equal(await page.evaluate(() => window.copied), "Review checkout");
-  await check(board, false, entries);
-  await menu.locator('[data-key="o"]').click();
+  await page.locator(".sidebar-head-label").click();
+  await page.getByText("All projects", { exact: true }).first().waitFor();
+  await check(board, true);
+  await menu.getByRole("menuitem").click();
+  await page.locator(".board-title", { hasText: "Demo" }).waitFor();
+  await check(board, false);
+  await page.keyboard.press("Escape");
+  await board.click();
   await page.locator(".remote-task").waitFor();
-  const sidebarEntries = ["View in project board", ...entries];
-  await check(side, true, sidebarEntries);
-  await page.keyboard.press("e");
+  await check(side, true);
+  await page.keyboard.press("b");
   await board.waitFor();
-  await check(side, false, sidebarEntries);
-  await page.keyboard.press("o");
+  await check(side, false);
+  await capture(page, "remote-menu");
+  await page.keyboard.press("Escape");
+  await side.locator(".row-main").click();
   await page.locator(".remote-task").waitFor();
   await side.dblclick();
   assert.equal(await page.locator(".project-tasks .row-input").count(), 0);

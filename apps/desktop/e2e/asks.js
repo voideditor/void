@@ -10,7 +10,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
-const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
+const { followProjectLink, askRemoveKey, closeSettingsAfterProject } = require("./lib/projectSettings");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "asks");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -308,10 +308,10 @@ const saved = (t) => JSON.parse(threadFile(t));
   check(await save.isDisabled(), "Save waits for a value");
   const card = await dock.evaluate((el) => ({
     buttons: [...el.querySelectorAll(".asks-foot button")].map((b) => b.textContent),
-    note: el.querySelector(".secret-note")?.textContent,
+    access: el.querySelector('[role="radiogroup"]') !== null,
     reply: el.querySelector(".reply-field") !== null,
   }));
-  check(JSON.stringify(card) === JSON.stringify({ buttons: ["Save", "Skip"], note: "Encrypted on this computer. Commands in this project can access the key.", reply: false }), "only a local save is offered without a team", card);
+  check(JSON.stringify(card) === JSON.stringify({ buttons: ["Save", "Skip"], access: false, reply: false }), "only a local save is offered without a team", card);
   await shot("light-secret");
   await dock.locator(".secret-input").fill(SECRET);
   await save.click();
@@ -401,7 +401,9 @@ const saved = (t) => JSON.parse(threadFile(t));
   await variables.waitFor();
   check((await variables.locator("li").allInnerTexts()).map((t) => t.trim()).join() === "DEMO_TOKEN", "the project's settings list it by name");
   await shot("light-env-settings");
-  await variables.getByRole("button", { name: "Remove DEMO_TOKEN" }).click();
+  // Removed from its ⋯ (Remove key, asked first: 0.2.41's way).
+  const removeAsk = await askRemoveKey(page, variables.locator(".saved-project-key", { hasText: "DEMO_TOKEN" }));
+  await removeAsk.getByRole("button", { name: "Remove key" }).click();
   await envRow.getByText("None", { exact: true }).waitFor();
   check((await envRow.getAttribute("aria-disabled")) === "true" && !(await variables.locator("li").count()), "removing the last variable keeps the disabled Environment variables row visible");
   check(!JSON.parse(fs.readFileSync(path.join(DATA, "env-vars.json"), "utf8"))["p-demo"]?.DEMO_TOKEN, "and Remove takes it away");

@@ -273,10 +273,9 @@ function RemoteComposer({ task, chat, viewer }: RemoteProps) {
         onAttach={null}
         onRemoveFile={noop}
         onError={noop}
+        beside={<span className="field-about" role="status">{draft.saving && "Sending…"}</span>}
         trailing={null}
-      >
-        <span className="field-about" role="status">{draft.saving ? "Sending…" : "The team can see accepted and declined messages."}</span>
-      </Composer>
+      />
     </div>
   );
 }

@@ -45,15 +45,15 @@ function useKeyChange() {
   return { ask, pending: mutation.isPending };
 }
 
-function changeQuestion(team: Team, project: Project, name: string, shared: boolean): Confirmation {
+function changeQuestion(team: Team, name: string, shared: boolean): Confirmation {
   if (shared) return {
     title: `Make ${name} local?`,
-    description: `Void will save this key on this computer for ${project.name}. Future commands on ${team.name} will lose access to the shared key. Void can’t recall copies people already made.`,
+    description: `Other members on ${team.name} will lose access to this environment variable.`,
     action: "Make local",
   };
   return {
     title: `Share ${name} with ${team.name}?`,
-    description: `Everyone on ${team.name} can access and copy this key. Commands in ${project.name} can read it. Moving it back to Local stops future access, but can’t recall copies.`,
+    description: `Every teammate on ${team.name} will be able to access this key.`,
     action: "Share key",
   };
 }
@@ -73,7 +73,7 @@ function KeyScope({ item, project, team, collision, change }: {
   const scope = project.gitScope;
   if (!canShareKey(name)) return readOnly("Local", "Only credential names such as API_KEY can be shared.");
   if (!team || !scope) return readOnly("Local", "Sharing requires an available team project.");
-  const move = () => change.ask(changeQuestion(team, project, name, !!shared), () => api.changeKeyScope(project.id, scope, name, shared?.version ?? null));
+  const move = () => change.ask(changeQuestion(team, name, !!shared), () => api.changeKeyScope(project.id, scope, name, shared?.version ?? null));
   const reason = project.remote ? "Set up this project on this computer to change the key’s scope." : "Remove one copy before changing the scope.";
   return (
     <>

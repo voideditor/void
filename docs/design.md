@@ -171,6 +171,12 @@ steered in (Steering a reply), what an edit will take away (Editing a message). 
 Disabled: 40%. One whose tooltip says why is `aria-disabled` instead, so it can
 still be pointed at.
 
+### Segmented control — `.segmented`
+
+For a short, mutually exclusive choice, put small tabs in a single group on `--bubble`, with 2px around and
+between them. The selected option uses `--raised` behind `--text`. The other options use `--muted`.
+Use a horizontal radio group so the arrow keys change the selection.
+
 ### Icon button — `.icon-button`
 
 28 square (`.small`: 24), `--radius-sm`, its icon in `--muted`; `--hover` behind it when pointed at, its icon's color as
@@ -297,7 +303,7 @@ Changing a task's status, priority or schedule updates the row in place. Startin
 change its position if it has no saved rank. If the row moves, scroll it into view and flash a soft blue
 (`--flash`) overlay for 3.2 seconds with an ease-out fade. Leave rows that stay in place alone.
 
-Edit in project board reveals and flashes the chosen row, opening In progress and clearing any filter that hides it.
+View on board reveals and flashes the chosen row, opening In progress and clearing any filter that hides it.
 The Session crumb above a review transcript does the same for the corresponding run in Background tasks.
 
 ### Undo in text — `installTextUndo` (`textUndo.ts`)
@@ -825,7 +831,7 @@ checkout all show the same borderless notice in place of the board composer. Its
 its detail is “Pick a location for this project.” For a known GitHub repository, the split primary button
 has **Default location** on the left and a down chevron on the right. The main button clones into the default project location
 or connects a matching checkout there. The menu offers **Folder already exists** (E) to pick the checkout
-and **Clone inside a folder** (O) to pick its parent folder. With no repository, **Choose folder…** reconnects
+and **Clone in custom folder** (O) to pick its parent folder. With no repository, **Choose folder…** reconnects
 the project and its sessions. Hide the empty board's message prompt
 until setup is complete. No project and older projects created without a folder keep their composer.
 
@@ -931,11 +937,10 @@ under it. A failed call replaces its tool icon with a yellow `TriangleAlert` (13
 Its title and expanded error use the usual `--muted` text. Skipped questions, skipped secrets and denied calls
 keep the tool's icon and open to “Skipped” or “Denied” (`shared/saidNo.ts`). The agent gets the full explanation.
 
-The key prompt uses a password field. On a team project, eligible credentials have two choices under the
-field, **Local** and **Shared with [team]**. The agent can suggest either choice and defaults to Local when
-unsure. The user can change it before saving. Local keys stay encrypted on the computer. Sharing requires
-activating **Share** and warns that everyone on the named team can use and copy the key. **Skip** saves
-nothing. If sharing is unavailable, the prompt explains that the key stays on this computer.
+The key prompt uses a password field. For eligible credentials, a segmented control below the field offers
+**Local** (`UserRound`) and **Shared** (`UsersRound`). Hover or focus the shared option for the team name.
+The agent suggests a choice and defaults to Local when unsure. The user can change it before saving.
+Sharing requires activating **Share**. **Skip** saves nothing. Without sharing, omit the control and save locally.
 
 ### Empty — `EmptyState`, `.empty`
 
@@ -1002,12 +1007,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   A 12px `ChevronRight` beside each project name sits in a 24px square icon button with a hover background.
   The 5px gap after the label matches the button’s top inset. It points down when expanded. An empty list adds no rows or placeholder. Sessions appear in board order.
   Their status uses a 14px slot before the title, left blank when there is no indicator. The ⋯ menu appears at
-  the right on hover or right-click. The first menu item is Edit in project
-  board (`ArrowUpRight` before it, E): its board, the task's row there scrolled to and flashing, as a moved row does (its
-  In progress section opened if it was folded, let through the board's filter); then Mark as unread (as on its board), Rename, Archive
-  (wherever it can be archived) and Delete…. A teammate’s session offers View in project board (E), Open session
-  (O), Open pull request when available and Copy session title (C). The board offers the same actions except
-  View in project board. Click to open a session. Double-click to rename a local session in place.
+  the right on hover or right-click. The first menu item is View on board (`ArrowUpRight`, B). It opens the
+  project board, reveals the task and flashes its row. Local sessions also offer Mark as read or unread when
+  applicable, Rename, Archive where available and Delete…. Sessions on another computer have no read state.
+  Their sidebar and board menus offer View on board and, when available, Open pull request (P).
+  Click a row to open a session. Double-click to rename a local session in place.
   Ten at a time, See more (in --muted, where a title starts) for ten more. The task shown is marked (--selected) in its project's list while that's open, the project's row then
   not (it is while it's closed, and while the task shown is an archived one, not listed), and the list goes as far as it and is scrolled to show it, as it's shown from anywhere.
   A task opened from a board opens its project out here if it's closed (as its arrow would), so it's shown there, marked,

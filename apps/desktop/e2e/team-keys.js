@@ -139,7 +139,7 @@ async function checkMemberAccess({ section, page, answer, cloud }) {
 async function checkCancelAndFailure({ picker, choose, answer, dialog, error, cloud, shared }) {
   await choose("Shared");
   assert.match(await dialog.innerText(), /Share STRIPE_TEST_KEY with Acme\?/);
-  assert.match(await dialog.innerText(), /Everyone on Acme can access and copy.*Commands in Storefront can read.*can’t recall copies/);
+  assert.equal(await dialog.locator(".alert-description").innerText(), "Every teammate on Acme will be able to access this key.");
   await answer("Cancel");
   await picker.filter({ hasText: "Local" }).waitFor();
   assert.equal(local(), encrypted(secret));
@@ -191,7 +191,7 @@ async function screenshots(page, app) {
 /** @param {ReturnType<typeof controls>} ui */
 async function checkLocalAndRemoval({ page, picker, choose, answer, dialog, error, shared, section, cloud }) {
   await choose("Local");
-  assert.match(await dialog.innerText(), /Acme.*will lose access.*can’t recall copies/);
+  assert.equal(await dialog.locator(".alert-description").innerText(), "Other members on Acme will lose access to this environment variable.");
   await answer("Make local");
   await picker.filter({ hasText: "Local" }).waitFor();
   assert.equal(local(), encrypted(secret));

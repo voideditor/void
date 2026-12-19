@@ -4,15 +4,14 @@ import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } 
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, ChevronRight, ChevronsUpDown, Download, LoaderCircle, MessagesSquare, Plus, Settings } from "lucide-react";
+import { ChevronRight, ChevronsUpDown, Download, LoaderCircle, MessagesSquare, Plus, Settings } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { NO_PROJECT, type AppState, type CloudState, type Project, type Thread } from "../shared/types";
 import { api } from "./api";
 import { archivedOf } from "./boardStatus";
 import { useOpenIn } from "./fileMenu";
-import { awayOf, boardState, menuOf, openRow, readOf, rowsOf, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
-import { revealOnBoard } from "./moved";
+import { awayOf, boardState, menuOf, openRow, readOf, rowsOf, viewOnBoard, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
 import { toggleProject, useOpenProjects } from "./openProjects";
 import { NameInput } from "./NameInput";
 import { useNewProjectMenu } from "./newProject";
@@ -264,7 +263,7 @@ function ProjectTasks({ state, project, thread, current, actions }: { state: App
           key={row.key}
           row={row}
           selected={row.key === current}
-          menu={menuIn(row, () => actions.openKanban(project.id), context)}
+          menu={menuIn(row, context)}
           renaming={renaming === row.key}
           onRenamed={(title) => {
             setRenaming(null);
@@ -279,16 +278,11 @@ function ProjectTasks({ state, project, thread, current, actions }: { state: App
   );
 }
 
-/**
- * A task's menu in the sidebar, short: first Edit in project board (its board opened, `board`, its row shown there:
- * revealOnBoard), then Mark as unread, Rename, Archive and Delete…; none of what only its board shows (Priority, Status,
- * Repeats). A teammate's has the same navigation, then its board's read-only actions.
- */
-function menuIn(row: TaskRowData, board: () => void, context: MenuContext): MenuEntry[] {
-  const reveal: MenuEntry = { label: row.kind === "remote" ? "View in project board" : "Edit in project board", key: "e", icon: <ArrowUpRight size={14} />, run: () => revealOnBoard(row.key, board) };
-  if (row.kind === "remote") return [reveal, "separator", ...menuOf(row, context)];
+/** Remote sessions have the same navigation actions here and on the board. */
+function menuIn(row: TaskRowData, context: MenuContext): MenuEntry[] {
+  if (row.kind === "remote") return menuOf(row, context);
   const rename: MenuEntry = { label: "Rename", key: "r", run: () => context.rename(row.chat.id) };
-  return [reveal, "separator", ...readOf(row, context), rename, "separator", ...awayOf(row, context)];
+  return [viewOnBoard(row, context.actions), "separator", ...readOf(row, context), rename, "separator", ...awayOf(row, context)];
 }
 
 /**

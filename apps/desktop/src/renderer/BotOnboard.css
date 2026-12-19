@@ -349,11 +349,27 @@
   }
 }
 
+/*
+ * Each commit's dot, sent as its commit came (180ms apart), each at the same speed, 106px in 1.4s, so none catches
+ * another up: they go a row about 24px apart and in one by one, the last in at 2245ms as the last always was (the
+ * user's call, Dec 18: "a slight modification to the original timing so they dont all bunch together ... same length of
+ * animation": each had taken the same 1040ms whatever its way, so the far one, over three times faster, bunched them up
+ * at the bot).
+ */
 .onboard-art .pk {
   fill: var(--text);
-  animation: onboard-packet 6.5s infinite both;
+  animation: onboard-packet 6.5s linear infinite both;
 }
 
+.onboard-art .pk1 {
+  animation-name: onboard-packet-1;
+}
+
+.onboard-art .pk2 {
+  animation-name: onboard-packet-2;
+}
+
+/* The far commit's, 106px: 21.54%. */
 @keyframes onboard-packet {
   0%,
   13% {
@@ -365,12 +381,60 @@
     opacity: 1;
   }
 
-  29% {
+  34.54% {
     opacity: 0.9;
     transform: translateX(var(--dx));
   }
 
-  31%,
+  36.54%,
+  100% {
+    opacity: 0;
+    transform: translateX(var(--dx));
+  }
+}
+
+/* The middle one's, 68px: 13.82%. */
+@keyframes onboard-packet-1 {
+  0%,
+  13% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+
+  15% {
+    opacity: 1;
+  }
+
+  26.82% {
+    opacity: 0.9;
+    transform: translateX(var(--dx));
+  }
+
+  28.82%,
+  100% {
+    opacity: 0;
+    transform: translateX(var(--dx));
+  }
+}
+
+/* The nearest one's, 30px: 6.1%. */
+@keyframes onboard-packet-2 {
+  0%,
+  13% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+
+  15% {
+    opacity: 1;
+  }
+
+  19.1% {
+    opacity: 0.9;
+    transform: translateX(var(--dx));
+  }
+
+  21.1%,
   100% {
     opacity: 0;
     transform: translateX(var(--dx));

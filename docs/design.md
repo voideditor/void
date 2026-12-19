@@ -584,12 +584,18 @@ a group or supply the current activity label.
 
 ### Tool activity
 
-Tool labels read as plain text in `--muted`, with no fill even on hover. The icon, label and arrow share the center
-of the line. A pointing hand and a small change in the arrow's color mark a clickable line. Keyboard focus
-underlines the label. A group of calls scrolls past 360px or half the window height, whichever comes first.
+Tool labels read as plain text in `--muted`. The icon, label and arrow share the center of the line. A clickable line
+shows the pointing hand and, pointed at, `--hover` behind it, out past its words and icon (6 at the sides, 1 above and
+below), which stay where they are and keep their color, as a `+N` does (the user's rule: hover adds a background, never
+recolors). Keyboard focus underlines the label. A group of calls scrolls past 360px or half the window height, whichever comes first.
 An individual result, checklist, report or compaction summary scrolls past 240px or 35% of the window height.
 Inside a group the result stops at 160px or 25% so neighboring calls stay in view. Images in reports fit within
-the result and at most 168px of height. The pinned plan keeps its 168px limit.
+the result and at most 168px of height. The current plan opens at the end of the scrolling chat, after any questions.
+Its checklist scrolls internally above 168px. Earlier plans stay folded in the replies that created them.
+
+While waiting for a response, an active plan step shows a steady orange `ActivityDot` in the spinner's place.
+An unanswered choice shows `MessageCircleQuestion` in `--busy`. A group containing a pending request shows
+“Waiting for you” even when another tool in the group is running. Individual tools doing work keep their spinners.
 
 A file, screenshot or plugin image the agent saw gets a thumbnail beside its call. A run of calls shows its first
 three images in order, 8 after its caret, even when folded. Each thumbnail is a small control (24 square, 4 apart,
@@ -859,7 +865,7 @@ commands above the input box (Running).
 
 ### Running — `Running`, `RunningTab`
 
-What a chat has running beside its reply, over its input box as its plan is (in its column, 6 over the box), in Chat view
+What a chat has running beside its reply, over its input box (in its column, 6 over the box), in Chat view
 and Spec mode alike: one line (a call's, `LoaderCircle` turning, `ArrowUpRight` after it) saying how many of each, "2
 background agents and 1 command running", which opens the side column's Background tab on its list. Nothing running, no line.
 
@@ -922,7 +928,7 @@ once, and the next one waiting shows. What a chat-mode reply ended waiting
 for (ask_user_text) is about "Waiting for you", its few words its line, with no field: the input box answers it, and its
 next message ends it. In Chat, choice and text questions appear together at the end of the conversation and scroll
 with it. This includes questions from a spec and from background agents. Approvals, secrets and proposals
-stay above the input box, below the plan and Running. In Spec mode, each message's own are under it, and those that name none (a tool call
+stay above the input box, below Running. In Spec mode, each message's own are under it, and those that name none (a tool call
 to allow, a question asked in Chat view, Waiting for you) after the last (A spec's messages). Switching views loses none.
 Settled, each stays in the chat as its call's line. In Spec mode it stays among its message's followups with the answer
 under it. A failed call replaces its tool icon with a yellow `TriangleAlert` (13px, `--warning`, “Tool failed”).

@@ -164,6 +164,10 @@ const fake = () => JSON.parse(fs.readFileSync(path.join(DATA, "fake-account.json
     "a PR reviewer, Void's servers out of reach: made here all the same (Local; its page opened), no error, no Connect GitHub",
     { madeHere, itsPage },
   );
+  // Its few words (under 5): its page opened on its onboarding; closed.
+  await page.locator(".onboard").waitFor({ timeout: 3000 });
+  await page.keyboard.press("Escape");
+  await page.locator(".onboard").waitFor({ state: "detached" });
   await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
   await page.keyboard.press("Meta+ArrowLeft");
   await page.locator(".kanban").waitFor();

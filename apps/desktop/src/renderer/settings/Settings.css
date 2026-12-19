@@ -298,9 +298,43 @@
   gap: 16px;
 }
 
-/* A dependent setting (Push under Commits): its label 16 in. */
+/*
+ * A dependent setting (Push under Commits): its label 16 in, a tree's elbow to it from just under its setting's label (the
+ * user's call, Dec 18: "need to like have a - or an better indication that these are tabbed out ... it looks just
+ * misaligned"): a line down 5 in, ├ while another follows it, └ at the last, and a tick across to 5 short of its words.
+ */
 .setting-sub {
+  position: relative;
   padding-left: 16px;
+}
+
+.setting-sub::before,
+.setting-sub::after {
+  position: absolute;
+  left: 5px;
+  border: 0 solid color-mix(in srgb, var(--faint) 60%, transparent);
+  content: "";
+}
+
+.setting-sub::before {
+  top: 0;
+  bottom: 0;
+  border-left-width: 1px;
+}
+
+/* The first of them: from just under its setting's words (3 below them). */
+.setting:not(.setting-sub) + .setting-sub::before {
+  top: -8px;
+}
+
+.setting-sub:not(:has(+ .setting-sub))::before {
+  bottom: 50%;
+}
+
+.setting-sub::after {
+  top: 50%;
+  width: 6px;
+  border-top-width: 1px;
 }
 
 .skill {

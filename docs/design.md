@@ -256,7 +256,10 @@ In Settings, something on or off is never a switch: it's a dropdown of the two (
 of a few (Worktree mode offers Void's version or Git's default). Settings'
 are words alone, no icon in the pill or its list. In a setting's row it's at the row's right, its list lined up
 with its right, and the row's label says what it's about (While agents are running, Analytics), as long as it is
-(`.setting-choice`). A dependent row (Push under Commits, for example) has its label 16 in (`.setting-sub`).
+(`.setting-choice`). A dependent row (Push under Commits, for example) has its label 16 in (`.setting-sub`), and a tree's
+elbow to it from just under its setting's label (a line 5 in, `--faint` at 60%: ├ while another dependent row follows,
+└ at the last, a tick across to 5 short of its words; the user's call, Dec 18: "need to like have a - or an better
+indiactin that these are tabbed out ... it looks just misaligned").
 When its parent setting is off, the row stays in place at 40% opacity and its picker is disabled.
 
 ### Schedule — `ScheduleFields`, `SchedulePill`, `.schedule`
@@ -1100,9 +1103,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   there should be a footer row with all those buttons so they dont take up right whitespace"), as ChatGPT's box does.
   Opened out, they're at its bottom right, by the Priority and You pills, where they were folded: Just me is
   never moved by opening or folding, and is in Makes' color (the user's call, Dec 18: "expanding/collapsing jitters just
-  me ... should be just consistent look like how session option picker looks"). Makes is as wide as its widest choice
-  whatever it's on (Picker's `steady`, as a Mac pop-up button keeps its width), so picking another moves nothing (the
-  user's call, Dec 18: "switching between session, reviewbot, repeats ... something is jittering"). Below the box, its arrows and the Worktree and Project
+  me ... should be just consistent look like how session option picker looks"). Makes is as wide as its picked choice's words, fitting them (the user's call, Dec 18: "it should fit naturally": kept as
+  wide as its widest choice, it left too much room after its mark). Below the box, its arrows and the Worktree and Project
   pickers sit on the left. The model and permissions stay together on the right and wrap if space runs out.
   Session (`Play`) is the default. The other choices are Review bot (`BotIcon`) and Repeats (`RotateCw`).
   ⌘↩ creates a review bot of what's typed, whatever's picked. The menu shows ↩ by the selection and ⌘↩ by Review bot when
@@ -1283,7 +1285,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   two tabs, no +, each as it was left, and the
   page too, opened again (As it was left: the last 4 bots' kept drawn): Instructions, picked as it first opens (after,
   the tab it was last on), what it checks: its words on the page itself, as Linear's issue description is (no box, no
-  background, no outline; a column 720 wide at most in the tab's middle, its suggestions over it, the words 52
+  background, no outline; a column 720 wide at most in the tab's middle, its Onboard me over it, the words 52
   under the tab bar, 24 in from its sides at least, `--text-lg` on `--leading-lg`), as typed, every line (empty, the box's own words for a Review bot as its placeholder, "Check each PR for…", --faint; a `# Instructions` line an earlier
   version put atop them not shown), typed in at once, nothing to click to edit, pressed anywhere in its tab typing in it at their end (the text
   cursor over all of it), and saved as they're typed (a rest of half a second, the box left, or the page: nothing asked,
@@ -1297,35 +1299,47 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   centered; the user's calls, Dec 17: "should be centered horizontally"; Dec 18: "Reviews changes based on your
   instructions -> Checks changes based on your instructions", back from Dec 17's "Checks changes -> Reviews changes"; as a chat it
   looked like a message, and the Main agent only starts it, never talks to it); no input box.
-  Right over its words, on Instructions alone, its suggestions, free-floating text (the user's calls, Dec 18: "add
-  suggestions ... like Create with session and See examples ... in a good looking subtle way", "Refine with AI", then,
-  after a card at the corners and a row under the words, "above the text in best way possible" and "not in a box but
-  freefloating text"): Refine with AI and Examples, text buttons (`.button.ghost.small`: no border or fill, their icon and
-  words `--muted`), 4 apart, the first one's icon where the words start (what lines up is what's seen), 16 under the tab
-  bar and 12 over the words, the room above their words and below them about even; their room kept, so the words never
-  move (52 under the tab bar). There while the instructions are typed in (the caret in them, or the focus on one of these)
-  or Examples is open ("only fade in on focus not on hover"); hidden, out of reach too (a press there puts the caret in the
-  words). In at once ("ZERO delay before they fadein"), a button at a time, each fading up into place ("the delay between
-  showing the first and the second button should be larger, the whole animation should also be significantly slower", "i
-  dont like how they rotate up from the bottom"): each starts 8 low and clear, then rises into place as it fades in (its
-  rise 1400ms on Material 3's emphasized decelerate curve, its opacity 900ms), the second 350ms after the first; out both
-  at once and quicker (450ms on the emphasized accelerate curve), back down; at once with less motion asked for. Pointed
-  at, one's words and icon brighten a little (35% of the way from `--muted` to `--text`, fading 250ms) with the pointing
-  hand, no background ("just dont give them hover bg when hover", "the fade between brightness needs to exist"). Refine with AI
-  (`Sparkles`, the app's mark for what an agent does, as Running's and a tool call's are; the user's call, Dec 18:
-  "ai symbol instead of play button"; Google's research found a sparkle alone reads as AI, NN/g that it needs its words
-  beside it): a session in the bot's project, opened, its first message asking its Main agent to write the
-  bot's instructions with you (the bot by its name, what it does, its instructions now), then to save them to it once you're
-  happy with them (`set_reviewer_instructions`, by its name: its chat says "Saved instructions for …"), as Claude's Create
-  with Claude starts a chat. Examples (`Lightbulb`): a dialog, Examples,
-  720 wide, as a template picker is (Supabase's dialogs, GitHub's license picker): eight names at its left (Tests, Code
-  quality, Security, UI quality, No flashes, Accessibility, Performance, Docs; 30-tall rows, the one picked `--selected`, the
-  first as it opens, the list focused: Up and Down pick another), at its right, in a box of its own, the one picked's line of
-  what it checks (`--muted`) and its instructions; 280 tall, so picking another moves nothing. Its one button, Copy (the
-  primary, Enter's), puts the one picked on the clipboard, Copied after it, never in the bot's instructions: you paste it,
-  so it's yours (the user's call, Dec 18: "make the user copy the example and not auto-put it in ... that way they feel
-  like they own it"; its words: "Copy one, paste it into your instructions, then make it yours."). Escape or × closes it;
-  closed after a copy, the instructions have the focus at their end, ready for it to be pasted. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is): the sessions it
+  Right over its words, on Instructions alone, its Onboard me (`BotOnboard`; the user's calls, Dec 18: "add suggestions
+  ... in a good looking subtle way", then, after a day of trying where two should go, "it should just be a Onboard me
+  (recommended)"): one text button (`.button.ghost.small`: no border or fill), its hat mark and "Onboard me" `--muted`,
+  "(recommended)" `--faint`, its mark where the words start (what lines up is what's seen), 16 under the tab bar and 12
+  over the words, its room kept so the words never move (52 under the tab bar). There while the instructions are typed in
+  (the caret in them, or the focus on it) or its onboarding's open ("only fade in on focus not on hover"); hidden, out of
+  reach too (a press there puts the caret in the words); in at once, fading up into place (from 8 low and clear, its rise
+  1400ms on Material 3's emphasized decelerate curve, its opacity 900ms), out quicker (450ms); pointed at, a little
+  brighter (35% of the way from `--muted` to `--text`, fading 250ms) with the pointing hand, no background; at once with
+  less motion asked for.
+  Pressed, its onboarding: a dialog of three pages, the one the user picked of four tried (C: "obviously make it light mode
+  in light mode dark mode in dark mode"), centered on whole pixels as every dialog is, 640 wide, on the app's own colors,
+  lit a little from its top (5% of `--text` into `--bg`), its words centered over its picture, "1 of 3" over them
+  (`--faint`), × at its top right. Its own marks, drawn for it (`botOnboardArt.tsx`: a 24 grid, 1.6 wide, each on a tile
+  lit from above, as Cursor's and Devin's are: "not generic icons"). Page 1, the bot's mark, "Bots review changes before
+  they reach main" (nothing under it for now: the user's call, Dec 18, "try leaving out the 'Runs when sessions
+  finish...' desc"), and its picture:
+  a session's branch off main, its commits made in turn; then, one at a time, each sends a dot to its bot in an arc over
+  the line (never through the commits after it), the bot pulsing as it lands and that commit checked (`--added`) as it
+  does; then, all checked, merged into main (7.5s, again and again: "the 3 dots sliding doesnt look quite right ... make
+  it clearer"). Page 2, a graduation hat, "Bots continuously improve using context from", then Sessions, Git history,
+  Teammate sessions and Memories, two by two, each its mark, rising in turn; its picture, each flowing into the bot in
+  turn, a ring round it filling. Each of the two is read before its Next can be pressed ("forces you to read each page
+  before clicking next ... cannot goto next page until the button loads, the next button bg slowly fills left to right"):
+  Next (220 wide) fills from its left in `--accent` over 5s, its words turning `--on-accent` as the fill passes, and a
+  press meanwhile does nothing (never dimmed: it's waiting, not off); full, it goes on (→ too, ← back); a page once read
+  is ready at once when gone back to; its words rise in as it's shown, never with a scrollbar ("a scrollbar appears and
+  then disappers ... just dont show scrollbar in that modal ever": it still scrolls, unseen, on a short window). Once its
+  first two pages have been read (Pick a starting bot reached), ever, on this computer, it opens on Pick a starting bot,
+  every page ready ("remember if the user has seen the onboarding before, ever"). Page 3, "Pick a starting bot", no picture: Build
+  for me first (its sparkle, "Recommended", "Builds it with you in a session, from what you've written", ↗; picked at
+  first: its button says Start session), then "Or start from", centered between two
+  `--border` hairlines ("Or start from should be h centered no?"), and the eight bots to start from, two by two, each its
+  mark (UI quality, Tests, Code quality, Security, Accessibility, Performance, Docs, No flashes; picked: Start with its
+  name). Build for me starts a session in the bot's project, opened, its first message "Build the review bot “name” with
+  me." and what's written for it so far; the session is marked as building it (`Thread.buildsBot`), so its Main agent has
+  Build a review bot (Settings › Skills: look at the project, its tests and CI, its history, its sessions and teammates',
+  what it remembers and its other bots; ask what matters with ask_user_options; draft it as the bots are written; save it
+  with `set_reviewer_instructions` once agreed) in its system prompt, never named in its message ("it should implicitly
+  know to use the skill file"). A bot to start from adds its instructions to the bot's, after what's there (nothing
+  written over), the dialog closing on the bot's instructions typed in at their end, yours to change. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is): the sessions it
   reviewed, each a group under its name, "Session: " before it (as the Background tasks tab's groups are: Caret, name, count; open at first), the one
   with the latest run first, and under each a row a review of its commits, newest first, a level in from its heading,
   its status first (the user's call, Dec 18: "the ordering of pass/fail icon, verdict/commit and Passed/failed is weird and

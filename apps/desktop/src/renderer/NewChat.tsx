@@ -86,8 +86,8 @@ const PRIORITY_OPTIONS = [
   ...PRIORITIES.map((p, i) => ({ value: p, label: PRIORITY_LABEL[p], icon: <PriorityIcon priority={p} />, keys: String(i + 1) })),
 ];
 
-/** A new session starts in In progress. The box sets its name, priority and who sees it. */
-export type NewTask = { title: string; priority?: Priority; visibility: Visibility } & ({ kind: "run" | "reviewer" } | { kind: "recurring"; schedule: Schedule });
+/** New sessions start in In progress. A session started from Onboard me also carries the review bot's ID. */
+export type NewTask = { title: string; priority?: Priority; visibility: Visibility; buildsBot?: string } & ({ kind: "run" | "reviewer" } | { kind: "recurring"; schedule: Schedule });
 
 type Fields = { title: string; priority: Priority | undefined; kind: Kind };
 const NO_FIELDS: Fields = { title: "", priority: undefined, kind: "run" };
@@ -287,7 +287,6 @@ function KindPicker({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => 
     <Picker
       label="Makes"
       align="end"
-      steady
       icon={KIND[kind].icon}
       value={kind}
       options={Object.entries(KIND).map(([value, option]) => ({ value, ...option, keys: keysOf(value) }))}

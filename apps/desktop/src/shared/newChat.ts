@@ -85,7 +85,7 @@ const isModel = (id: unknown): id is string => typeof id === "string" && id.leng
 export const givenOf = (
   input: CreateThreadInput,
   inProject: boolean,
-): Pick<Thread, "model" | "effort" | "fast" | "autoApprove" | "visibility" | "priority" | "recurringId"> => ({
+): Pick<Thread, "model" | "effort" | "fast" | "autoApprove" | "visibility" | "priority" | "recurringId" | "buildsBot"> => ({
   ...(isModel(input.model) && { model: input.model }),
   ...(input.effort && { effort: input.effort }),
   ...(input.fast && { fast: true }),
@@ -93,4 +93,5 @@ export const givenOf = (
   ...(inProject && input.visibility && { visibility: input.visibility }),
   ...(input.priority && { priority: input.priority }),
   ...(input.recurringId ? { recurringId: input.recurringId } : {}),
+  ...(input.buildsBot ? { buildsBot: input.buildsBot } : {}),
 });

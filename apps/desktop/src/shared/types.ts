@@ -38,8 +38,8 @@ export interface Worktree {
 /** A worktree's merge state and pull requests (shared/pullRequests.ts). */
 export type { DiffSide, MergeState, PendingComment, PullRequestComment, PullRequestDetails, PullRequestState, PullRequestSummary, ReviewComment, WorktreeStatus } from "./pullRequests";
 
-/** One of the app's skills: what it has an agent do for one of its buttons, or before it starts on a task (check-overlap). */
-export type SkillId = "push" | "create-pr" | "merge-pr" | "merge-worktrees" | "check-overlap";
+/** One of the app's skills: what it has an agent do for one of its buttons, before it starts on a task (check-overlap), or in a session started to build a review bot (build-bot). */
+export type SkillId = "push" | "create-pr" | "merge-pr" | "merge-worktrees" | "check-overlap" | "build-bot";
 
 /**
  * A file sent with a message, or to be (the AI SDK's), and where it came from, under its name on its card (docs/design.md,
@@ -349,6 +349,8 @@ export interface Thread {
   priority?: Priority;
   /** The schedule that runs this task again every hour, day or week and gives its row the Repeats state. */
   recurringId?: string;
+  /** A session started to build a review bot (its id: a bot's Onboard me › Build for me): its Main agent follows Build a review bot (Settings › Skills). */
+  buildsBot?: string;
   /**
    * Where it is on its board, as it was dragged there: a fractional index (fractional-indexing's), compared as text; unset,
    * not dragged yet (it shows over those that have been, newest first). A shared task's is its team's, in the cloud too.
@@ -599,6 +601,8 @@ export interface CreateThreadInput {
   priority?: Priority;
   /** The recurring task making it. */
   recurringId?: string;
+  /** The review bot it's started to build (Onboard me › Build for me). */
+  buildsBot?: string;
 }
 
 /**

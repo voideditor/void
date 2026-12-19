@@ -21,7 +21,7 @@ interface Option {
  * its background (--selected), darker than the one pointed at's, no check. `align`: which edge of the pill it lines up with,
  * its left unless the pill's at the right of what it's in.
  */
-export function Picker({ label, icon, value, placeholder, options = [], groups = [], onChange, align = "start", disabled = false, steady = false }: {
+export function Picker({ label, icon, value, placeholder, options = [], groups = [], onChange, align = "start", disabled = false }: {
   label: string;
   icon?: ReactNode;
   value: string;
@@ -31,8 +31,6 @@ export function Picker({ label, icon, value, placeholder, options = [], groups =
   onChange: (value: string) => void;
   align?: Align;
   disabled?: boolean;
-  /** As wide as its widest choice, so picking another moves nothing (a Mac pop-up button's way): the task box's Makes. */
-  steady?: boolean;
 }) {
   const bounds = usePopupBounds();
   const [open, setOpen] = useState(false);
@@ -59,11 +57,7 @@ export function Picker({ label, icon, value, placeholder, options = [], groups =
     <Select.Root value={value} disabled={disabled} onValueChange={(next) => open && onChange(next)} open={open} onOpenChange={setOpen}>
       <Select.Trigger className="pill" aria-label={label}>
         {icon}
-        <span className="pill-label">
-          <Select.Value placeholder={placeholder} />
-          {/* Each choice's words, unseen, the label as wide as the widest (drawn by CSS: not its text, for what reads the page). */}
-          {steady && all.map((o) => <span key={o.value} className="pill-label-fit" data-label={o.label} aria-hidden />)}
-        </span>
+        <span className="pill-label"><Select.Value placeholder={placeholder} /></span>
         <Select.Icon className="pill-chevron"><ChevronDown size={12} /></Select.Icon>
       </Select.Trigger>
       <Select.Portal>

@@ -1331,9 +1331,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   mark (UI quality, Tests, Code quality, Security, Accessibility, Performance, Docs, No flashes; picked: Start with its
   name). Build for me starts a session in the bot's project, opened, its first message "Build the review bot “name” with
   me." and what's written for it so far; the session is marked as building it (`Thread.buildsBot`), so its Main agent has
-  Build a review bot (Settings › Skills: look at the project, its tests and CI, its history, its sessions and teammates',
-  what it remembers and its other bots; ask what matters with ask_user_options; draft it as the bots are written; save it
-  with `set_reviewer_instructions` once agreed) in its system prompt, never named in its message ("it should implicitly
+  Build a review bot (Settings › Skills: first a line to the user on what it'll do, before any tool, never long without a
+  word (the user's call, Dec 18: Build for me's sessions "doesnt seem to have any ...? wtf": they spent minutes in silent
+  tool calls); a minute's look at the project, its tests and CI, its history, its sessions and teammates' and its other
+  bots; ask what matters with ask_user_options, a word or two written ("hi") a placeholder, and a name made up from it
+  nothing to guess from; draft it as the bots are written; save it with `set_reviewer_instructions` once agreed) in its
+  system prompt, never named in its message ("it should implicitly
   know to use the skill file"). A bot to start from adds its instructions to the bot's, after what's there (nothing
   written over), the dialog closing on the bot's instructions typed in at their end, yours to change. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is): the sessions it
   reviewed, each a group under its name, "Session: " before it (as the Background tasks tab's groups are: Caret, name, count; open at first), the one

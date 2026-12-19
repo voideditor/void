@@ -1360,7 +1360,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   arc over the line, then one dot at a time, were tried and dropped). Spacing its dots out (all at once, at one
   speed) was tried too and dropped: "no simultanous is bad, jsut do the very orginal way". Any change to its timing was dropped too: "just keep
   what you orihinall had". Firing rules (halfway, then a quarter of the way) and
-  drawing the dots under the commits were tried after and dropped too: "do it the original way fuckit". Page 2, a graduation hat, "Bots continuously improve using context from", then Sessions, Git history,
+  drawing the dots under the commits were tried after and dropped too: "do it the original way fuckit". Page 2, a graduation hat, "Bots continuously improve using your context" (the user's call, Dec 19, was "using context from"), then Sessions, Git history,
   Teammate sessions and Memories, two by two, each its mark, rising in turn; its picture, each flowing into the bot in
   turn, a ring round it filling. Each of the two is read before its Next can be pressed ("forces you to read each page
   before clicking next ... cannot goto next page until the button loads, the next button bg slowly fills left to right"):
@@ -1624,8 +1624,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   background and shows the full seat count beside the team’s monthly total, e.g. “3 seats” and “$40/mo”.
   Upgrade to Team opens Stripe Checkout in the owner’s browser. For other members, View team
   opens Settings › Team and highlights the owner. It sends no message or request.
-- **Message authors** appear beside the text in Chat and Spec views, including followups and queued messages.
-  The same initials circle as on the board (`Avatar` in `.message-sender`) shows the full name on hover.
+- **Message authors** appear beside the bubble, never inside it, in Chat and Spec views, including followups and queued
+  messages (the user's call, Dec 19: "the user's name should obviously not go in the chat but in the side like is standard
+  in 100% of every single chat app"): the same initials circle as on the board (`Avatar` in `.message-sender`), 8 past the
+  bubble's right edge on its first line's middle, with room kept for it; it shows the full name on hover.
   On the session’s computer, a teammate’s message has no Edit or Remove action. Someone reading the shared
   session on another computer sees all known senders, including the session owner. App messages use V for Void.
 - **A chat's messages** (chat mode, the default for new chats): what a task was asked is its first message, a message as any
@@ -1671,8 +1673,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   `--added` confirms the copy for 1.5s. Both buttons appear on hover, with
   their space kept while hidden (Hover buttons), no tooltip. Any message the user typed has its Copy, one they can't edit
   too. Their row is as tall as they are whether they're there or not, so nothing under the message moves. In both layouts
-  the message and its row sit at the column's right and size to fit the words, at least 160px and at most 85%.
-  Clicking the pencil opens the editor in place at the original bubble's width, its files atop
+  the message and its row sit at the column's right and size to fit the words, however few, at most 85% (the user's call,
+  Dec 19: "it should always fit to the message if its small"; it was at least 160px).
+  Clicking the pencil opens the editor in place at the original bubble's width (growing only with a longer draft; Send and
+  Cancel under it, at its left, or ending at its right edge when a short bubble is narrower than them, so nothing moves), its files atop
   it just where they were, each with its × (Attachments: files dropped while it's the box they're for are added; a bot's
   instructions have none), its words where they were, nothing atop them moved, in a field focused at their end.
   The original bubble width is the minimum while editing. The box grows with the draft up to 85% of the

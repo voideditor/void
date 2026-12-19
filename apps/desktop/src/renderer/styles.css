@@ -1544,19 +1544,29 @@ svg {
   user-select: text;
 }
 
-/* The same initials as on the board, beside the first line. Files and expanded text stay in the second column. */
+/*
+ * Who sent it, beside its bubble, never in it, as every chat app has it (the user's call, Dec 19: "the user's name should
+ * obviously not go in the chat but in the side"): the same face as on the board, 8 past the bubble's right edge, on its first
+ * line's middle; the room for it kept beside the bubble (in a message's row, the row's: its Copy and pencil stay under the
+ * bubble's edge).
+ */
 .message.with-sender {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: 8px;
+  position: relative;
+  margin-right: 28px;
 }
 
-.message.with-sender > :not(.message-sender) {
-  grid-column: 2;
+.message-row:has(> .message.with-sender) {
+  padding-right: 28px;
+}
+
+.message-row > .message.with-sender {
+  margin-right: 0;
 }
 
 .message-sender {
-  align-self: start;
+  position: absolute;
+  top: calc(10px + (1.5em - 20px) / 2);
+  left: calc(100% + 8px);
   user-select: none;
 }
 
@@ -1600,10 +1610,17 @@ svg {
   margin-left: auto;
 }
 
+/* As wide as its words, however few (the user's call, Dec 19: "it should always fit to the message if its small"); being
+   edited, at least as wide as it was (growing with the draft), its action and Cancel under it free to reach further left,
+   so nothing moves. */
 .message-row > .message {
   grid-area: message;
-  min-width: 160px;
+  justify-self: end;
   max-width: none;
+}
+
+.user-message.editing > .message-row > .message {
+  min-width: min(var(--bubble-width), 100%);
 }
 
 /* One that can be edited: its row, then its edit box's buttons or Undo edit under it. */

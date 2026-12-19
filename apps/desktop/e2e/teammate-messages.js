@@ -219,6 +219,15 @@ async function exercise(cloud) {
   const avatar = viewer.locator('.remote-task .messages:visible .message-sender[aria-label="Priya Shah"]').first();
   await avatar.waitFor();
   assert.equal(await avatar.innerText(), "PS");
+  // Beside its bubble, never in it (the user's call, Dec 19: "in the side like is standard in 100% of every single chat app"):
+  // 8 past the bubble's right edge, on its first line's middle.
+  const beside = await avatar.evaluate((el) => {
+    const message = el.closest(".message");
+    const [bubble, face, text] = [message, el, message.querySelector(".message-text")].map((n) => n.getBoundingClientRect());
+    const line = parseFloat(getComputedStyle(message).lineHeight);
+    return { gap: Math.round(face.left - bubble.right), middle: Math.round(face.top + face.height / 2 - (text.top + line / 2)) };
+  });
+  assert.deepEqual(beside, { gap: 8, middle: 0 }, JSON.stringify(beside));
   assert.equal(await viewer.locator('.remote-task .messages:visible .message-sender[aria-label="Sam Rivera"]').first().innerText(), "SR");
   await viewer.getByText("Pending", { exact: true }).waitFor({ state: "hidden" });
   assert.ok(realtime.deliveries.some((r) => r.who === sender && r.table === "messages" && r.id === first.id));

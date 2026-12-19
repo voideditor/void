@@ -183,7 +183,7 @@ function PageWords({ page, pick, onPick }: { page: number; pick: string; onPick:
     return (
       <>
         <Tile mark="hat" size="badge" />
-        <Dialog.Title className="onboard-title">Bots continuously improve using context from</Dialog.Title>
+        <Dialog.Title className="onboard-title">Bots continuously improve using your context</Dialog.Title>
         <ul className="onboard-sources">
           {SOURCES.map(([mark, name], i) => (
             <li key={mark} style={{ "--i": i }}>

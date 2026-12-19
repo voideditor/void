@@ -750,7 +750,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       filling === "onboard-fill" &&
       stillFirst === "1 of 3" &&
       firstWait > 3000 &&
-      same(second, { step: "2 of 3", title: "Bots continuously improve using context from", sub: null, sources: ["Sessions", "Git history", "Teammate sessions", "Memories"], picture: true, next: "Next", ready: false, waiting: "true", back: true }) &&
+      same(second, { step: "2 of 3", title: "Bots continuously improve using your context", sub: null, sources: ["Sessions", "Git history", "Teammate sessions", "Memories"], picture: true, next: "Next", ready: false, waiting: "true", back: true }) &&
       backAgain.step === "1 of 3" &&
       backAgain.ready &&
       same(third, {

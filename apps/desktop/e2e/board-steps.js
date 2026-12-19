@@ -172,21 +172,19 @@ const reviewers = () => {
   );
 
   // ---- a started task's state: its dot alone (in progress, no group icon: the sidebar's rows' way), blue while its agents
-  // finished since it was last shown, 8 across, under its heading's caret.
+  // finished since it was last shown, 8 across (Claude's), under its heading's icon; no state icon by the title
   const states = { receipt: await statusOf("Add the receipt"), totals: await statusOf("Fix the totals") };
   const under = await row("Add the receipt").evaluate((r) => {
     const mine = r.querySelector(".task-state .activity-dot");
     const dot = mine.getBoundingClientRect();
-    const heading = r.closest(".kanban-group").querySelector(".kanban-heading");
-    const caret = heading.querySelector(".caret").getBoundingClientRect();
-    const [title, name] = [r.querySelector(".task-title .label").getBoundingClientRect(), heading.querySelector(".label").getBoundingClientRect()];
+    const [title, name] = [r.querySelector(".task-title .label").getBoundingClientRect(), r.closest(".kanban-group").querySelector(".kanban-heading .label").getBoundingClientRect()];
     const probe = document.createElement("span");
     probe.style.color = "var(--unread)";
     document.body.append(probe);
     const blue = getComputedStyle(probe).color;
     probe.remove();
     return {
-      centered: Math.abs(caret.left + caret.width / 2 - (dot.left + dot.width / 2)) <= 0.5,
+      centered: Math.abs(name.left + 7 - (dot.left + dot.width / 2)) <= 0.5,
       alone: r.querySelectorAll(".task-state > :not(.row-buttons)").length === 1 && !r.querySelector(".task-state > :not(.row-buttons) svg"),
       size: Math.round(dot.width),
       titleIn: Math.round(title.left - name.left),
@@ -194,8 +192,8 @@ const reviewers = () => {
     };
   });
   check(
-    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, alone: true, size: 8, titleIn: 0, blue: true }),
-    "an unseen task has a blue dot under the caret and a title under the heading. A seen task has no activity dot",
+    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, alone: true, size: 8, titleIn: 22, blue: true }),
+    "an unseen task has a blue dot 8 across under the heading's name. A seen task has no activity dot. Neither has a state icon by its title",
     { states, under },
   );
 

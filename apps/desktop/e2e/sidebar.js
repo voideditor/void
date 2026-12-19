@@ -367,7 +367,7 @@ const savedThreads = () => savedChats(DATA);
   const look = await page.evaluate(() => {
     const newTask = [...document.querySelectorAll(".sidebar-top .row")].find((r) => r.querySelector(".label")?.textContent === "New");
     const head = document.querySelector(".sidebar-head");
-    const style = (el, size) => { const s = getComputedStyle(el); return `${size ?? s.fontSize} ${s.fontWeight} ${s.color}`; };
+    const style = (el) => { const s = getComputedStyle(el); return `${s.fontSize} ${s.fontWeight} ${s.color}`; };
     const left = (el) => Math.round(el.getBoundingClientRect().left);
     const rows = [...document.querySelectorAll(".tree .row")];
     return {
@@ -376,7 +376,16 @@ const savedThreads = () => savedChats(DATA);
       extras: document.querySelectorAll(".sidebar :is(.sidebar-top, .tree, .sidebar-bottom) :is([data-chat], [data-title], .row-caret, .caret, .lucide-message-square)").length,
       slots: rows.map((r) => r.querySelector(".row-main").firstElementChild?.className),
       text: [...new Set(rows.map((r) => style(r.querySelector(".label"))))],
-      expectedName: style(newTask.querySelector(".label"), getComputedStyle(newTask).getPropertyValue("--text-sm").trim()),
+      newTask: style(newTask.querySelector(".label")),
+      // A project's name, as Claude's group names: 12, New's weight, --muted.
+      groupName: (() => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--muted)";
+        document.body.append(probe);
+        const muted = getComputedStyle(probe).color;
+        probe.remove();
+        return `12px ${getComputedStyle(newTask.querySelector(".label")).fontWeight} ${muted}`;
+      })(),
       heights: rows.map((r) => Math.round(r.getBoundingClientRect().height)),
       apart: rows.slice(1).map((r, i) => Math.round(r.getBoundingClientRect().top - rows[i].getBoundingClientRect().bottom)),
       // Where its background shows (pointed at, chosen): in from its top and its bottom.
@@ -396,9 +405,9 @@ const savedThreads = () => savedChats(DATA);
   check(look.extras === 0, "no row has a caret, a chat's icon, or a chat of its own");
   check(look.slots.every((c) => c === "label"), "each row is its name alone, no letter before it", look.slots);
   check(
-    same(look.text, [look.expectedName]),
-    "project names use the smaller text size with the same weight and color as New",
-    { rows: look.text, expected: look.expectedName },
+    look.text.length === 1 && look.text[0] === look.groupName && look.text[0] !== look.newTask,
+    "project names a step smaller than the rows' words and dimmer (12, --muted, regular: never the small medium label), as Claude's group names are",
+    { rows: look.text, groupName: look.groupName, newTask: look.newTask },
   );
   check(
     look.heights.every((h) => h === 34) && look.apart.every((a) => a === 0) && same(look.insets, ["1px 1px"]),

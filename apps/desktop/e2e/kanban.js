@@ -276,7 +276,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   });
   check(
     JSON.stringify(rowLook.columns) === JSON.stringify(["task-state", "task-title", "task-history", "task-priority", "task-person", "task-time", "row-buttons task-more"]) &&
-      rowLook.under === 0 && rowLook.inset === 22 &&
+      // Its rows a level in (the user's call, Dec 17): the title 22 past the heading's name, 52 into the row.
+      rowLook.under === 22 && rowLook.inset === 52 &&
       rowLook.icon === "backlog" &&
       rowLook.headingIcons === 0 &&
       rowLook.avatar === "S" &&

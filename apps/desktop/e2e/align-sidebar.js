@@ -596,8 +596,9 @@ function checkSidebar(theme, { rows, head, heading, update }) {
 /**
  * The Kanban's task rows: their dots, pull requests' buttons, avatars and buttons on their names' lowercase letters'
  * middle, in their rows' middle; their smaller words (who made it, when) on their names' baseline; all on whole pixels;
- * names, places and every column each at one edge. Each group's heading is as tall and wide as its rows.
- * Titles sit under its name and dots under its caret.
+ * names, places and every column each at one edge. Each group's heading: its caret and icon on its name's lowercase
+ * letters' middle, in its background's middle; as tall and wide as its rows; their titles under its name, their dots under
+ * its icon.
  */
 function checkKanban(theme, { rows, headings }) {
   const at = (what) => `${theme}: ${what}`;
@@ -688,14 +689,15 @@ function checkKanban(theme, { rows, headings }) {
           [`${h.group}'s height off ${named(r)}'s`, h.edges.h, r.row.h],
         ]),
       ),
-      ...offBy(under.filter((r) => r.icon).map((r) => [`${h.group}'s caret over ${named(r)}'s icon`, h.caret.cx, r.icon.cx])),
-      ...offBy(under.filter((r) => r.dot).map((r) => [`${h.group}'s caret over ${named(r)}'s dot`, h.caret.cx, r.dot.cx])),
-      ...offBy(under.map((r) => [`${named(r)}'s title under ${h.group}'s name`, h.label.left, r.label?.left ?? 0])),
+      // Its rows a level in (the user's call, Dec 17): their icons where its name starts (a dot, 8 across, by its middle: 7 in), their titles past them (22).
+      ...offBy(under.filter((r) => r.icon).map((r) => [`${h.group}'s name over ${named(r)}'s icon`, h.label.left, r.icon.x])),
+      ...offBy(under.filter((r) => r.dot).map((r) => [`${h.group}'s name over ${named(r)}'s dot`, h.label.left + 7, r.dot.cx])),
+      ...offBy(under.map((r) => [`${named(r)}'s title a level past ${h.group}'s name`, h.label.left + 22, r.label?.left ?? 0])),
       ...offPixels([[`${h.group}'s caret`, h.caret]]),
       ...(h.count ? offBy([[`${h.group}'s count off its name's baseline`, h.count.baseline, h.label.baseline]]) : [`${h.group}'s count missing`]),
     ];
   });
-  check(shown.length > 0 && heads.length === 0, at("each heading matches its rows, with the caret over their icons and dots and its name over their titles"), heads);
+  check(shown.length > 0 && heads.length === 0, at("each group's heading: no icon, its caret (in the icon's place) on its name's capitals' middle, its count on its name's baseline, in its middle; as tall and wide as its rows; its rows a level in: their icons and dots where its name starts, their titles past them"), heads);
 }
 
 /**

@@ -319,6 +319,29 @@ class CowWorktreeTest(unittest.TestCase):
         self.assertMatchesCommit(wt, "origin/feature")
         self.assertEqual(git(wt, "rev-parse", "--abbrev-ref", "mine@{upstream}").strip(), "origin/feature")
 
+    def test_a_branch_on_several_remotes_is_ambiguous(self):
+        # As `git worktree add <branch>`: refused, unless checkout.defaultRemote chooses one.
+        for name, text in (("origin", "from origin\n"), ("upstream", "from upstream\n")):
+            bare = self.tmp / f"{name}.git"
+            git(self.tmp, "init", "-q", "--bare", "-b", "main", str(bare))
+            git(self.repo, "remote", "add", name, str(bare))
+            git(self.repo, "push", "-q", name, "main")
+            git(self.repo, "checkout", "-q", "-b", f"{name}-only")
+            (self.repo / "README.md").write_bytes(text.encode())
+            git(self.repo, "commit", "-qam", f"topic on {name}")
+            git(self.repo, "push", "-q", name, f"{name}-only:topic")
+            git(self.repo, "checkout", "-q", "main")
+            git(self.repo, "branch", "-D", f"{name}-only")
+        git(self.repo, "fetch", "-q", "--all")
+        with self.assertRaisesRegex(WorktreeError, "exists on several remotes"):
+            create_worktree("topic", self.tmp / "wts/topic", source=self.repo)
+        self.assertFalse((self.tmp / "wts/topic").exists())
+        self.assertEqual(git(self.repo, "branch", "--list", "topic"), "")
+        git(self.repo, "config", "checkout.defaultRemote", "upstream")
+        wt = self.create("topic")
+        self.assertMatchesCommit(wt, "upstream/topic")
+        self.assertEqual(git(wt, "rev-parse", "--abbrev-ref", "topic@{upstream}").strip(), "upstream/topic")
+
     @unittest.skipIf(WINDOWS, "a venv's scripts are .exe launchers there (the next test)")
     @needs_clones
     def test_a_cloned_virtualenv_runs_and_imports_the_new_worktrees_code(self):

@@ -169,8 +169,7 @@ function Glyph({ mark, size }: { mark: Mark; size: number }) {
 }
 
 const COMMITS = [156, 194, 232];
-// Each commit's dot's way: drawn under the commits and the bot's tile (262 to 300), out of its commit and on into the bot.
-const dx = (x: number): CSSProperties => ({ "--dx": `${281 - x}px` });
+const dx = (x: number): CSSProperties => ({ "--dx": `${262 - x}px` });
 
 /**
  * Page 1's picture: a session's branch off main, its commits in turn, each taken to its bot and checked, then merged into
@@ -192,10 +191,10 @@ export function ReviewArt() {
         session
       </text>
       {COMMITS.map((x, i) => (
-        <circle key={`p${x}`} className={`pk pk${i}`} cx={x} cy="84" r="2.6" style={dx(x)} />
+        <circle key={`c${x}`} className={`c c${i}`} cx={x} cy="84" r="5.5" />
       ))}
       {COMMITS.map((x, i) => (
-        <circle key={`c${x}`} className={`c c${i}`} cx={x} cy="84" r="5.5" />
+        <circle key={`p${x}`} className={`pk pk${i}`} cx={x} cy="84" r="2.6" style={dx(x)} />
       ))}
       <g transform="translate(281 84)">
         <circle className="ring" r="22" />

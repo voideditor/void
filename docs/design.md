@@ -1316,11 +1316,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   merged (6.5s, again and again; the user's call, Dec 18: "i liked the line animation as we originally had it more": an
   arc over the line, then one dot at a time, were tried and dropped). Spacing its dots out (all at once, at one
   speed) was tried too and dropped: "no simultanous is bad, jsut do the very orginal way". Any change to its timing was dropped too: "just keep
-  what you orihinall had". Then, asked for: each dot leaves as the one before is a quarter of the way through the segment
-  to it ("when the rightmost dot is 1/4 way through segment 1, fire the 2nd dot ..."), and, the last one having seemed
-  to "glitchily fire into existence" (drawn over its commit, it crept 30px in 1040ms as the others ran over it), the
-  same done better: the dots drawn under the commits and the bot's tile, out of their commits and on into the bot, each
-  eased, the nearer ones' trips shorter (1040, 868 and 651ms), firing 91ms and 185ms after the first; they never overlap. Page 2, a graduation hat, "Bots continuously improve using context from", then Sessions, Git history,
+  what you orihinall had". Firing rules (halfway, then a quarter of the way) and
+  drawing the dots under the commits were tried after and dropped too: "do it the original way fuckit". Page 2, a graduation hat, "Bots continuously improve using context from", then Sessions, Git history,
   Teammate sessions and Memories, two by two, each its mark, rising in turn; its picture, each flowing into the bot in
   turn, a ring round it filling. Each of the two is read before its Next can be pressed ("forces you to read each page
   before clicking next ... cannot goto next page until the button loads, the next button bg slowly fills left to right"):

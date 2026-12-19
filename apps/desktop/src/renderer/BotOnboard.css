@@ -321,11 +321,11 @@
   animation: onboard-commit 6.5s infinite both;
 }
 
-.onboard-art :is(.c1, .ok1 .okin) {
+.onboard-art :is(.c1, .pk1, .ok1 .okin) {
   animation-delay: 180ms;
 }
 
-.onboard-art :is(.c2, .ok2 .okin) {
+.onboard-art :is(.c2, .pk2, .ok2 .okin) {
   animation-delay: 360ms;
 }
 
@@ -352,72 +352,6 @@
 .onboard-art .pk {
   fill: var(--text);
   animation: onboard-packet 6.5s infinite both;
-}
-
-/*
- * Each commit's dot leaves as the one before is a quarter of the way through the segment to it (the user's call, Dec 18:
- * "when the rightmost dot is 1/4 way through segment 1, fire the 2nd dot ..."): 91ms and 185ms after the first. Drawn
- * under the commits and the bot's tile (ReviewArt), each slides out of its commit and on into the bot; each eased, the
- * nearer ones' trips shorter (1040, 868 and 651ms, as the square root of their ways), so the far ones never run over the
- * near ones and the last doesn't creep out of its commit ("the last dot looks like it glitchily fires into existence ...
- * do it the way we were orignally doing it but change it to look better").
- */
-.onboard-art .pk.pk1 {
-  animation-name: onboard-packet-1;
-  animation-delay: 91ms;
-}
-
-.onboard-art .pk.pk2 {
-  animation-name: onboard-packet-2;
-  animation-delay: 185ms;
-}
-
-/* The middle commit's, 87px: 868ms, 13.35%. */
-@keyframes onboard-packet-1 {
-  0%,
-  13% {
-    opacity: 0;
-    transform: translateX(0);
-  }
-
-  15% {
-    opacity: 1;
-  }
-
-  26.35% {
-    opacity: 0.9;
-    transform: translateX(var(--dx));
-  }
-
-  28.35%,
-  100% {
-    opacity: 0;
-    transform: translateX(var(--dx));
-  }
-}
-
-/* The nearest one's, 49px: 651ms, 10.02%. */
-@keyframes onboard-packet-2 {
-  0%,
-  13% {
-    opacity: 0;
-    transform: translateX(0);
-  }
-
-  15% {
-    opacity: 1;
-  }
-
-  23.02% {
-    opacity: 0.9;
-    transform: translateX(var(--dx));
-  }
-
-  25.02%,
-  100% {
-    opacity: 0;
-    transform: translateX(var(--dx));
-  }
 }
 
 @keyframes onboard-packet {

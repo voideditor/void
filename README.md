@@ -14,7 +14,7 @@ Void is the open source AI IDE. Work with swarms, review bots, and manager agent
 
 Void lets you sync your team's chats and memories in realtime, and bring any model or host locally.
 
-This repo contains the full sourcecode for Void's website and desktop app. If you're new, welcome!
+This repo contains Void's full sourcecode. If you're new, welcome!
 
 - 🧭 [Download](https://voideditor.com)
 

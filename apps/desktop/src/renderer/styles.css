@@ -1203,7 +1203,7 @@ svg {
  */
 .new-chat .composer-box {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   gap: 0;
 }
@@ -1226,8 +1226,14 @@ svg {
   grid-column: 1;
 }
 
-/* Opened out, the description as wide as the title, its scrollbar at the box's right (Send's under it, by the choices). */
-.new-chat .composer-box.opened > textarea {
+/*
+ * Opened out, the description as wide as the title, its scrollbar at the box's right (Send's under it, by the choices); and
+ * folded with more words than a line beside its buttons hold (boxStack's useStacked: a line break, or wider than the room),
+ * as wide as the box, its buttons a row of their own under it (the user's call, Dec 18: "if its multiline, there should be
+ * a footer row with all those buttons so they dont take up right whitespace").
+ */
+.new-chat .composer-box.opened > textarea,
+.new-chat-box.stacked .composer-box > textarea {
   grid-column: 1 / -1;
 }
 
@@ -1257,27 +1263,26 @@ svg {
   font-size: var(--text-md);
 }
 
-.new-chat .composer-box.opened > .composer-hint {
+.new-chat .composer-box.opened > .composer-hint,
+.new-chat-box.stacked .composer-box > .composer-hint {
   grid-column: 1 / -1;
 }
 
-/* With fewer options, Just me sits beside the description. */
-.new-chat .composer-box > :not(.composer-head, .composer-files, textarea, .composer-hint, .composer-props, .composer-actions) {
-  grid-row: 3;
+/* Its buttons (Just me, Makes, dictation, Send), down its last two rows: at its bottom right, with or without options. */
+.new-chat .composer-box > .composer-actions {
+  grid-row: 3 / 5;
   grid-column: 2;
   margin-left: 8px;
 }
 
-/* Send, down its last two rows: at its bottom right, with or without options. */
-.new-chat .composer-box > .composer-actions {
-  grid-row: 3 / 5;
-  grid-column: 3;
-  margin-left: 8px;
+/* Folded, its words more than a line: its buttons a row of their own under them, at its right. */
+.new-chat-box.stacked .composer-box:not(.opened) > .composer-actions {
+  grid-row: 4;
 }
 
 .new-chat .composer-box > .composer-props {
   grid-row: 4;
-  grid-column: 1 / 3;
+  grid-column: 1;
 }
 
 /* What grows in from nothing as the box is opened out (NewChat animates it then, and only then). */
@@ -1302,10 +1307,6 @@ svg {
 /* Its choices a gap under the description. */
 .composer-props > * {
   margin-top: 8px;
-}
-
-.composer-props .just-me {
-  margin-left: auto;
 }
 
 /* Opened out, a few lines at least (NewChat eases it there as it opens). */

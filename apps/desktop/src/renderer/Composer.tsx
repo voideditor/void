@@ -53,7 +53,7 @@ interface ComposerProps {
   /** Files dropped on the window while this box is the one they're for (Attachments, useFileTarget); `onError` says why some weren't, or clears. */
   onAttach: ((files: FileUIPart[]) => void) | null;
   onError: (message: string | null) => void;
-  /** The task box's, opened out: atop the box, its title (`head`); along its bottom, left of Send, its pickers (`props`, there while it's out); Just me by Send one line (`beside`). */
+  /** The task box's, opened out: atop the box, its title (`head`); along its bottom, left of Send, its pickers (`props`, there while it's out). Just me, first of its buttons, opened out or not (`beside`). */
   head?: ReactNode;
   props?: ReactNode;
   beside?: ReactNode;
@@ -139,8 +139,8 @@ export function Composer(composer: ComposerProps) {
         />
         <Hint text={placeholder} empty={text === ""} />
         {props && <div className="composer-props">{props}</div>}
-        {beside}
         <div className="composer-actions">
+          {beside}
           {composer.kindPicker}
           {voice.button}
           <SendButton ready={ready} busy={busy} onStop={filled || voice.active ? undefined : onStop} />

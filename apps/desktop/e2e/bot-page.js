@@ -284,7 +284,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.keyboard.press("Enter");
   await page.keyboard.type("Lint it too");
   const saved = await until(() => reviewers().find((r) => r.id === "b-tests")?.instructions === `${TESTS}\nLint it too`, 5000);
-  const afterEdit = { text: await box.inputValue(), focused: await box.evaluate((el) => el === document.activeElement), buttons: await page.locator('.bot-page .bot-instructions > :not(.bot-suggestions) button:not([aria-label="Model"])').count() };
+  const afterEdit = { text: await box.inputValue(), focused: await box.evaluate((el) => el === document.activeElement), buttons: await page.locator('.bot-page .bot-instructions button:not([aria-label="Model"], .bot-suggestions > button)').count() };
   check(
     !!saved && same(afterEdit, { text: `${TESTS}\nLint it too`, focused: true, buttons: 0 }),
     "typed in at once, nothing to click: saved as it's typed (after a rest), as typed, the box keeping the focus; no Save button",
@@ -586,44 +586,36 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   );
 
   // ---- its Instructions' suggestions (the user's calls, Dec 18: "Create with session and See examples ... in a good looking
-  // subtle way", "above where the text starts ... without line between with icon next to them ... ai symbol instead of play
-  // button", "create with ai, examples should be text too", "hover directly over them should show them ... keep shown if
-  // focused or hovered ... fade-out otherwise", "each label to like have 3d looking effect and be placed down and rotated,
-  // one button, then slight delay", "no crazy tilt", "create with ai -> refine"): right over its words, in their column,
-  // text buttons (no border or fill, --muted, an icon each: Sparkles, then Lightbulb), 4 apart, the first one's icon where
-  // the words start, 24 under the tab bar, their boxes right on the words', no line between; faded out (tipped back) till
-  // the instructions are active (typed in) or they're pointed at themselves, not as the words below are (their room kept:
-  // the words don't move), then each rising into place in turn, the second 90ms after the first (opacity 300ms, transform
-  // 600ms; out at once in 160/200ms); on Runs, none.
+  // subtle way", "Refine with AI", "only fade in on focus not on hover", "ZERO delay before they fadein", "the delay between
+  // showing the first and the second button should be larger, the whole animation should also be significantly slower",
+  // "i dont like how they rotate up from the bottom", "just dont give them hover bg when hover", then, after a card at the
+  // corners, "above the text in best way possible" and "not in a box but freefloating text"): text buttons right over its
+  // words (no border or fill, --muted, an icon each: Sparkles, then Lightbulb), 4 apart, the first one's icon where the
+  // words start, 16 under the tab bar and 12 over the words, their room kept (the words 52 under the tab bar either way);
+  // hidden and out of reach till the instructions are typed in (pointing at the words doesn't bring them), then each
+  // fading up into place in turn at once, the second 350ms after the first (opacity 900ms, rise 1400ms; out in 350/450ms);
+  // one pointed at, its words a little brighter (35% toward --text, fading 250ms), the hand, no background; none on Runs.
   await openBoard();
   await botRow("Tests").click();
   await tab("Instructions").click();
   await page.locator(".bot-page .bot-instructions-box").waitFor();
   const suggestionsLook = () =>
     page.evaluate(() => {
+      const shownTab = [...document.querySelectorAll(".bot-page .bot-instructions")].find((el) => el.getClientRects().length > 0);
       const bar = document.querySelector(".bot-page .main-header").getBoundingClientRect();
-      const box = document.querySelector(".bot-page .bot-instructions-box");
-      const words = box.getBoundingClientRect();
+      const words = shownTab.querySelector(".bot-instructions-box").getBoundingClientRect();
       const probe = document.createElement("span");
       probe.style.color = "var(--muted)";
       document.body.append(probe);
       const muted = getComputedStyle(probe).color;
       probe.remove();
-      const row = box.parentElement.querySelector(":scope > .bot-suggestions");
-      const buttons = [...(row?.querySelectorAll(":scope > button") ?? [])];
+      const buttons = [...shownTab.querySelectorAll(":scope > .bot-suggestions > button")];
       const [first, second] = buttons.map((b) => b.getBoundingClientRect());
-      const lines = [row, box, box.parentElement].flatMap((el) => (el ? [getComputedStyle(el).borderTopWidth, getComputedStyle(el).borderBottomWidth] : ["none"]));
-      const parts = buttons.map((b) => Number(getComputedStyle(b).opacity));
       return {
-        shown: parts.length > 0 && parts.every((o) => o === 1),
-        // Each button, how much of it shows; when it comes in and for how long (its opacity's, then its transform's); and
-        // whether it's tipped (in 3D) or flat.
-        parts,
-        timing: buttons.map((b) => {
-          const st = getComputedStyle(b);
-          return `${st.transitionDelay.split(",")[0]}+${st.transitionDuration}`;
-        }),
+        shown: buttons.length > 0 && buttons.every((b) => getComputedStyle(b).visibility === "visible" && Number(getComputedStyle(b).opacity) === 1),
+        hidden: buttons.every((b) => getComputedStyle(b).visibility === "hidden"),
         flat: buttons.map((b) => getComputedStyle(b).transform === "none"),
+        timing: buttons.map((b) => `${getComputedStyle(b).transitionDelay.split(",")[0]}+${getComputedStyle(b).transitionDuration}`),
         buttons: buttons.map((b) => {
           const st = getComputedStyle(b);
           return { words: b.textContent, icon: [...(b.querySelector("svg")?.classList ?? [])].find((c) => c !== "lucide") ?? null, quiet: st.borderTopColor === "rgba(0, 0, 0, 0)" && st.backgroundColor === "rgba(0, 0, 0, 0)" && st.color === muted };
@@ -633,7 +625,6 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
         underBar: first ? Math.round(first.top - bar.bottom) : null,
         overWords: first ? Math.round(words.top - first.bottom) : null,
         wordsUnderBar: Math.round(words.top - bar.bottom),
-        noLine: lines.every((w) => w === "0px"),
       };
     });
   // Away from it, nothing typed in: hidden, their room kept.
@@ -641,59 +632,66 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.evaluate(() => document.activeElement?.blur());
   const rest = await until(async () => {
     const got = await suggestionsLook();
-    return !got.shown && got.parts.every((o) => o === 0) && got;
+    return got.hidden && got;
   }, 3000);
-  // The words below pointed at: still out.
+  // The words pointed at: still hidden.
   await page.locator(".bot-page .bot-instructions-box").hover();
   await sleep(250);
   const pointed = await suggestionsLook();
-  // Pointed at themselves: in; the pointer gone, out again.
-  await page.locator(".bot-page .bot-suggestions").hover();
-  const overThem = await until(async () => (await suggestionsLook()).shown, 3000);
-  await page.locator(".bot-page .main-header").hover();
-  const leftThem = await until(async () => (await suggestionsLook()).parts.every((o) => o === 0), 3000);
-  // Typed in (pressed: the caret in it), the pointer away: wiped in.
+  // Typed in (pressed: the caret in it), the pointer away: in.
   await page.locator(".bot-page .bot-instructions-box").click();
   await page.locator(".bot-page .main-header").hover();
   const active = await until(async () => {
     const got = await suggestionsLook();
     return got.shown && got.flat.every(Boolean) && got;
+  }, 5000);
+  // One pointed at: its words a little brighter, faded to, the hand, no background.
+  await page.locator(".bot-page .bot-suggestions > button", { hasText: "Examples" }).hover();
+  const pointedLook = await until(async () => {
+    const got = await page.evaluate(() => {
+      const probe = document.createElement("span");
+      probe.style.color = "color-mix(in srgb, var(--text) 35%, var(--muted))";
+      document.body.append(probe);
+      const brighter = getComputedStyle(probe).color;
+      probe.remove();
+      const st = getComputedStyle([...document.querySelectorAll(".bot-page .bot-suggestions > button")].find((b) => b.textContent === "Examples" && b.getClientRects().length > 0));
+      return { words: st.color === brighter, cursor: st.cursor, background: st.backgroundColor };
+    });
+    return got.words && got;
   }, 3000);
+  await page.locator(".bot-page .main-header").hover();
   await page.evaluate(() => document.activeElement?.blur());
   await tab("Runs").click();
   await page.locator(".bot-page .running-row").first().waitFor({ timeout: 3000 });
-  const suggestionsOnRuns = await page.locator(".bot-page .bot-suggestions").count();
+  const suggestionsOnRuns = await page.locator(".bot-page .bot-suggestions:visible").count();
   await tab("Instructions").click();
   await page.locator(".bot-page .bot-instructions-box").waitFor();
   check(
     !!rest &&
-      rest.wordsUnderBar === 48 &&
-      !pointed.shown &&
-      pointed.parts.every((o) => o === 0) &&
-      !!overThem &&
-      !!leftThem &&
-      same(active && { ...active, timing: undefined }, {
+      rest.wordsUnderBar === 52 &&
+      same(rest.flat, [false, false]) &&
+      rest.timing.every((t) => t === "0s+0.35s, 0.45s, 0.25s, 0s") &&
+      pointed.hidden &&
+      same(active && { ...active, timing: undefined, hidden: undefined }, {
         shown: true,
-        parts: [1, 1],
-        timing: undefined,
+        hidden: undefined,
         flat: [true, true],
+        timing: undefined,
         buttons: [
-          { words: "Refine", icon: "lucide-sparkles", quiet: true },
+          { words: "Refine with AI", icon: "lucide-sparkles", quiet: true },
           { words: "Examples", icon: "lucide-lightbulb", quiet: true },
         ],
         iconAtWords: 0,
         apart: 4,
-        underBar: 24,
-        overWords: 0,
-        wordsUnderBar: 48,
-        noLine: true,
+        underBar: 16,
+        overWords: 12,
+        wordsUnderBar: 52,
       }) &&
-      same(active.timing, ["0s+0.3s, 0.6s", "0.09s+0.3s, 0.6s"]) &&
-      rest.timing.every((t) => t === "0s+0.16s, 0.2s") &&
-      same(rest.flat, [false, false]) &&
+      same(active.timing, ["0s+0.9s, 1.4s, 0.25s, 0s", "0.35s+0.9s, 1.4s, 0.25s, 0s"]) &&
+      same(pointedLook, { words: true, cursor: "pointer", background: "rgba(0, 0, 0, 0)" }) &&
       suggestionsOnRuns === 0,
-    "on its Instructions, right over its words, in their column: Refine (Sparkles) and Examples (Lightbulb), text buttons (no border or fill, --muted), 4 apart, the first icon where the words start, 24 under the tab bar, right on the words, no line between; faded out till the instructions are typed in or they're pointed at themselves, not as the words are (the words 48 under the tab bar either way), each rising into place in turn, the second 90ms after the first (out at once, quicker); none on Runs",
-    { rest, pointed: pointed.parts, overThem, leftThem, active, suggestionsOnRuns },
+    "on its Instructions, right over its words, free-floating: Refine with AI (Sparkles) and Examples (Lightbulb), text buttons (no border or fill, --muted), 4 apart, the first icon where the words start, 16 under the tab bar and 12 over the words (52 under it either way); hidden till the words are typed in (not as they're pointed at), then each fading up in turn at once, the second 350ms after the first; one pointed at: a little brighter, the hand, no background; none on Runs",
+    { rest, pointed: pointed.hidden, active, pointedLook, suggestionsOnRuns },
   );
   // Examples: a dialog (Examples), its names at its left, the first picked and the list focused, its instructions at its
   // right; Down picks the next; Copy (its one button) puts it on the clipboard, never in the bot's instructions (the user's

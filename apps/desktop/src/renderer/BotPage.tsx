@@ -107,7 +107,7 @@ const PLACEHOLDER = "Check each PR for…";
 const SAVE_AFTER = 500;
 
 /**
- * What it checks (docs/design.md, A bot): over its words, its suggestions (BotSuggestions); its instructions, a box filling
+ * What it checks (docs/design.md, A bot): its instructions, a box filling
  * its page, typed in at once (nothing to click to edit), saved as they're typed (a rest, or the box left, or the page);
  * under it its model (BotModel; the user's calls, Dec 18: "at the bottom near the description only on the instructions
  * page", then "one row right above 'runs when session finishes'"), then what it does.
@@ -144,9 +144,9 @@ function Instructions({ bot, shell, onOpenSettings }: { bot: RepoReviewer; shell
   // should focus"): typing in it, at its end, as a page's editor does (Linear's description, Notes).
   const typeAtEnd = (e: MouseEvent<HTMLDivElement>) => {
     const field = box.current;
-    // Its suggestions and its model's picker (buttons) take their own press; so does a dialog or menu opened from one,
-    // whose presses come here too (React's, through its portal) though it's drawn elsewhere.
-    if (!field || e.target === field || !(e.target instanceof Element) || !e.currentTarget.contains(e.target) || e.target.closest("button")) return;
+    // Its suggestions' card and its model's picker take their own press; so does a dialog or menu opened from one, whose
+    // presses come here too (React's, through its portal) though it's drawn elsewhere.
+    if (!field || e.target === field || !(e.target instanceof Element) || !e.currentTarget.contains(e.target) || e.target.closest("button, .bot-suggestions")) return;
     e.preventDefault();
     field.focus();
     field.setSelectionRange(field.value.length, field.value.length);

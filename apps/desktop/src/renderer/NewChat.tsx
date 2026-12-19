@@ -5,6 +5,7 @@ import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, 
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage, platform } from "./api";
 import { STATUS_OPTIONS } from "./boardStatus";
+import { useStacked } from "./boxStack";
 import { agentKey } from "./ChatTabs";
 import { Composer } from "./Composer";
 import { setIncognito, useIncognito } from "./incognito";
@@ -114,6 +115,7 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
     onMoved();
   }
   const area = useEasing(open, closing, () => setClosing(false));
+  useStacked(area, text);
   const focus = () => area.current?.querySelector("textarea")?.focus();
   /** Opened out by the user (its arrows, and only they: Andrew's way, the user's call, Dec 17): eased. */
   const openOut = () => {
@@ -209,7 +211,6 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
         <Composer
           draftId={draftKey(target)}
           placeholder={HINT[making]}
-          // ⌘→ with nothing in it: the page Back left, again.
           busy={busy}
           error={error}
           onClearError={() => setError(null)}
@@ -221,8 +222,8 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
           onAttach={(added) => actions.changeFiles((all) => [...all, ...added])}
           onError={setError}
           head={box.shown && <input className="composer-title" aria-label="Name" value={box.fields.title} placeholder="Name" onChange={(e) => box.change({ title: e.target.value })} />}
-          props={box.shown && <TaskOptions fields={box.fields} onChange={box.change} me={state.cloud.me?.name} justMe={justMe.pill} />}
-          beside={!box.shown && justMe.pill}
+          props={box.shown && <TaskOptions fields={box.fields} onChange={box.change} me={state.cloud.me?.name} />}
+          beside={justMe.pill}
           kindPicker={<KindPicker kind={making} status={box.fields.status} onChange={(kind) => box.change({ kind })} />}
           trailing={
             <div className="composer-settings">
@@ -261,9 +262,9 @@ function Expander({ open, onToggle }: { open: boolean; onToggle: () => void }) {
 
 /**
  * Opened out, along its bottom: its Status (where it starts on its board, Linear's; In progress at first: running moves it
- * nowhere, the user's call, Dec 18), its Priority, who's making it (you: only to read), and Just me while it's on.
+ * nowhere, the user's call, Dec 18), its Priority and who's making it (you: only to read). Just me stays by Makes.
  */
-function TaskOptions({ fields, onChange, me, justMe }: { fields: Fields; onChange: (next: Partial<Fields>) => void; me: string | undefined; justMe: ReactNode }) {
+function TaskOptions({ fields, onChange, me }: { fields: Fields; onChange: (next: Partial<Fields>) => void; me: string | undefined }) {
   const { status, priority } = fields;
   return (
     <>
@@ -285,7 +286,6 @@ function TaskOptions({ fields, onChange, me, justMe }: { fields: Fields; onChang
         <Avatar name={me ?? "You"} />
         <span className="pill-label">You</span>
       </span>
-      {justMe}
     </>
   );
 }
@@ -301,6 +301,7 @@ function KindPicker({ kind, status, onChange }: { kind: Kind; status: WorkState;
     <Picker
       label="Makes"
       align="end"
+      steady
       icon={KIND[kind].icon}
       value={kind}
       options={Object.entries(KIND).map(([value, option]) => ({ value, ...option, tip: tipOf(value, option.tip), keys: keysOf(value) }))}

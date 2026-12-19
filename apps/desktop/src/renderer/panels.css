@@ -794,7 +794,7 @@
 /*
  * What it checks (Instructions), as Linear's issue description is (the user's call, Dec 17: "just editor with plaintext
  * editing no bg ... with margin"): its words on the page itself, no box, no background, no outline, typed in at once,
- * filling its tab in a column 720 wide at most in its middle, its suggestions' room over them, 24 under the tab bar, and 24
+ * filling its tab in a column 720 wide at most in its middle, its suggestions over them, and 24
  * in from its sides at least, --text-lg on --leading-lg as a page's words are; under it, what it does.
  */
 .bot-instructions {
@@ -803,7 +803,7 @@
   flex-direction: column;
   gap: 12px;
   min-height: 0;
-  padding: 24px 24px 16px;
+  padding: 16px 24px 16px;
   /* Pressed anywhere in it, its words typed in, at their end (BotPage): the text cursor over all of it, its buttons aside. */
   cursor: text;
 }
@@ -818,6 +818,7 @@
   max-width: 720px;
   margin: 0 auto;
 }
+
 
 .bot-instructions-box {
   flex: 1;
@@ -855,64 +856,76 @@
 }
 
 /*
- * Its suggestions (BotSuggestions), right over its words, in their column (the user's calls, Dec 18: "immediately above
- * where the text starts", "create with ai, examples should be text too"): text buttons (.button.ghost.small), 4 apart, the
- * first one's icon where the words start (the row hung its padding and border past the column's edge: what lines up is
- * what's seen), 24 under the tab bar and their boxes right on the words', so the words' first letters are about 14 under
- * theirs and theirs about 31 under the tab bar: nearer the words than anything else, so they read as the words' own, as
- * Notion's Add icon and Add cover read as a title's (Refactoring UI: more space around a group than within it).
+ * Its suggestions (BotSuggestions): text right over its words, free-floating, no box (the user's calls, Dec 18: "above the
+ * text in best way possible", "not in a box but freefloating text"): Refine with AI and Examples, text buttons
+ * (.button.ghost.small: their icon and words --muted, no border or fill), 4 apart, the first one's icon where the words
+ * start (the row hung its padding and border past their edge: what lines up is what's seen), 16 under the tab bar and 12
+ * over the words, so the room above their words and below them is about even (23 and 22 to the letters). Their room is
+ * kept, shown or not, so the words never move.
  *
- * Shown while the instructions are active (typed in: a press anywhere on them puts the caret there; or one of these has the
- * focus), while they're pointed at themselves, or while their dialog's open; faded out otherwise, the words below pointed at
- * included (the user's calls, Dec 18: "transition in on active not on hover", then "hover directly over them should show
- * them ... keep shown if focused or hovered ... fade-out otherwise"). Faded out, they're still where they are, so pointing
- * at them can bring them in (a press on one is never blind: they come in as it's pointed at); their room's kept either way
- * so nothing moves.
- *
- * In, a button at a time (the user's calls, Dec 18: "each label to like have 3d looking effect and be placed down and
- * rotated, one button, then slight delay not too too big then next ... the line fade-in sucks", then "no crazy tilt just
- * use native performant stuff"): each starts a little low (8) and tipped back on its bottom edge (35°, in a perspective of
- * 400), then rises and stands up into place as it fades in, 600ms, slowing as it lands; the second 90ms after the first.
- * Out, both at once and quicker (200ms, an exit's), back the way they came. Only opacity and a transform, CSS
- * transitions the compositor plays on its own: nothing's laid out or painted again as they play. At once with less motion
- * asked for.
+ * There while the instructions are typed in (the caret in them, or the focus on one of these) or its dialog's open (the
+ * user's call, Dec 18: "only fade in on focus not on hover"); hidden, out of reach too (a press there puts the caret in
+ * the words). In at once (the user's call: "ZERO delay before they fadein"), a button at a time, each fading up into place
+ * (the user's calls: "the delay between showing the first and the second button should be larger, the whole animation
+ * should also be significantly slower", "i dont like how they rotate up from the bottom"): the fade-up most sites use, on
+ * Material 3's curves: each starts 8 low and clear, then rises into place as it fades in, its rise 1400ms on the
+ * emphasized decelerate curve, its opacity 900ms; the second 350ms after the first. Out, both at once and quicker (450ms,
+ * on the emphasized accelerate curve), back down. Pointed at, one's words and icon brighten a little (35% of the way from
+ * --muted to --text, fading 250ms) with the pointing hand, no background (the user's calls: "just dont give them hover bg
+ * when hover", "the fade between brightness needs to exist"). Only opacity, a transform and a color: nothing's laid out
+ * again as they play. At once with less motion asked for.
  */
 .bot-suggestions {
   display: flex;
   gap: 4px;
   /* As wide as they are, from the column's start. */
   width: fit-content;
-  margin: 0 0 -12px max(0px, (100% - 720px) / 2);
+  margin: 0 0 0 max(0px, (100% - 720px) / 2);
   translate: -9px 0;
 }
 
 .bot-suggestions > .button {
+  visibility: hidden;
   opacity: 0;
-  transform: perspective(400px) translateY(8px) rotateX(35deg);
-  transform-origin: 50% 100%;
+  transform: translateY(8px);
   transition:
-    opacity 160ms ease-in,
-    transform 200ms ease-in;
+    opacity 350ms ease-in,
+    transform 450ms cubic-bezier(0.3, 0, 0.8, 0.15),
+    color 250ms ease,
+    visibility 0s linear 450ms;
 }
 
 .bot-instructions:focus-within > .bot-suggestions > .button,
-.bot-suggestions:is(:hover, [data-open]) > .button {
+.bot-suggestions[data-open] > .button {
+  visibility: visible;
   opacity: 1;
   transform: none;
   transition:
-    opacity 300ms ease-out,
-    transform 600ms cubic-bezier(0.33, 1, 0.68, 1);
+    opacity 900ms ease-out,
+    transform 1400ms cubic-bezier(0.05, 0.7, 0.1, 1),
+    color 250ms ease,
+    visibility 0s;
 }
 
 .bot-instructions:focus-within > .bot-suggestions > .button + .button,
-.bot-suggestions:is(:hover, [data-open]) > .button + .button {
-  transition-delay: 90ms;
+.bot-suggestions[data-open] > .button + .button {
+  /* Its rise later, its hover's fade not. */
+  transition-delay: 350ms, 350ms, 0ms, 350ms;
+}
+
+.bot-instructions > .bot-suggestions > .button.ghost {
+  cursor: pointer;
+}
+
+.bot-instructions > .bot-suggestions > .button.ghost:hover {
+  background: none;
+  color: color-mix(in srgb, var(--text) 35%, var(--muted));
 }
 
 @media (prefers-reduced-motion: reduce) {
   .bot-suggestions > .button,
   .bot-instructions:focus-within > .bot-suggestions > .button,
-  .bot-suggestions:is(:hover, [data-open]) > .button {
+  .bot-suggestions[data-open] > .button {
     transition: none;
   }
 }

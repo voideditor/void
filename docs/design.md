@@ -393,7 +393,8 @@ A chevron separates the breadcrumb from the run title.
 Every task in a project on GitHub (its folder's origin there: the only ones sync sends) is shared with the team, unless
 it's made in Just me (not "incognito" or "private": nothing's deleted or kept from anything, it's only not shared):
 each local board offers Just me in both its ⋯ and right-click menus. The choice applies to the next task sent from
-that board and turns off once the task is sent. While its board shows in Just me, the whole window is violet
+that board and turns off once the task is sent, or once the board's left for another page or board (the user's call,
+Dec 18: "if i navigate away to other page it should turn just me off"; held only while the app's open). While its board shows in Just me, the whole window is violet
 (`.app.incognito`: the page, the sidebar a shade deeper, the lines, the input box, hover and picked rows all of that hue,
 nothing plain white or black) and the task box says it (its Just me pill); nothing at the board's top does.
 On a GitHub board, only Just me tasks show an icon (`User`, 14 wide, `--muted`). It sits 8px after the change counts
@@ -1116,8 +1117,17 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   of two to six words. In the board row and task header, the first line and the new title crossfade in the same spot over
   250ms. Background runs, bot runs and closed chats use the same transition. Reduced motion and switching tasks show the title
   immediately.
-  Inside the box, the task type (Makes) sits immediately left of the dictation button, or of Send when dictation
-  is unavailable. It stays there when the box opens out. Below the box, its arrows and the Worktree and Project
+  Inside the box, its buttons: Just me (while it's on), the task type (Makes), dictation (where it's available) and Send.
+  While its words are one line they sit beside them, at its right; once the words need more (a line break, or wider than
+  the room beside the buttons: `boxStack`'s `useStacked`, measured against that room however it's laid out, so it never
+  flips back and forth), the words take the box's whole width and the buttons a row of their own under them, at its right
+  (the user's call, Dec 18: "session and just me and send button shouldnt push the textbox leftwards ... if its multiline,
+  there should be a footer row with all those buttons so they dont take up right whitespace"), as ChatGPT's box does.
+  Opened out, they're at its bottom right, by the Status, Priority and You pills, where they were folded: Just me is
+  never moved by opening or folding, and is in Makes' color (the user's call, Dec 18: "expanding/collapsing jitters just
+  me ... should be just consistent look like how session option picker looks"). Makes is as wide as its widest choice
+  whatever it's on (Picker's `steady`, as a Mac pop-up button keeps its width), so picking another moves nothing (the
+  user's call, Dec 18: "switching between session, reviewbot, repeats ... something is jittering"). Below the box, its arrows and the Worktree and Project
   pickers sit on the left. The model and permissions stay together on the right and wrap if space runs out.
   Session (`Play`) is the default. The other choices are Review bot (`BotIcon`) and Repeats (`RotateCw`), those three
   alone: no Backlog (the user's call, Dec 17; a session still goes to Backlog or Todo by the box's Status, opened out).
@@ -1129,8 +1139,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   and its page's title, NameIn), and the description as its instructions, and the box's model (its pill), with that
   model's effort and fast mode, as its own. Repeats shows its schedule below the box before the model picker, initially every day at
   the current time. Both run on this computer.
-  Just me is available from the board's ⋯ or by right-clicking the board. While enabled, its pill (`User`, "Just me", × to turn it off) sits by Send,
-  on the priority row when the box is open. Sending folds the box and resets the title, priority and task type: a session's at once (its page shows at once); a review bot's or a recurring one's once it's made and its page shows, the box keeping what's typed till then (no frame of the board with its box emptied).
+  Just me is available from the board's ⋯ or by right-clicking the board. While enabled, its pill (`User`, "Just me", × to
+  turn it off) sits right before Makes, folded or opened out. Sending folds the box and resets the title, priority and task type: a session's at once (its page shows at once); a review bot's or a recurring one's once it's made and its page shows, the box keeping what's typed till then (no frame of the board with its box emptied).
   The Worktree picker lists its project's worktrees (each `GitBranch`, its branches'
   `CornerDownRight` under it), then a new one's, `Plus`, named by the branch it comes off (its project's own checkout's, the
   default branch as a rule; a plain folder's, its name; with no folder, or its folder gone, No folder): never "New worktree". With a worktree picked that other agents
@@ -1299,7 +1309,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   two tabs, no +, each as it was left, and the
   page too, opened again (As it was left: the last 4 bots' kept drawn): Instructions, picked as it first opens (after,
   the tab it was last on), what it checks: its words on the page itself, as Linear's issue description is (no box, no
-  background, no outline; a column 720 wide at most in the tab's middle, its suggestions' room right over it, the words 48
+  background, no outline; a column 720 wide at most in the tab's middle, its suggestions over it, the words 52
   under the tab bar, 24 in from its sides at least, `--text-lg` on `--leading-lg`), as typed, every line (empty, the box's own words for a Review bot as its placeholder, "Check each PR for…", --faint; a `# Instructions` line an earlier
   version put atop them not shown), typed in at once, nothing to click to edit, pressed anywhere in its tab typing in it at their end (the text
   cursor over all of it), and saved as they're typed (a rest of half a second, the box left, or the page: nothing asked,
@@ -1313,31 +1323,21 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   centered; the user's calls, Dec 17: "should be centered horizontally"; Dec 18: "Reviews changes based on your
   instructions -> Checks changes based on your instructions", back from Dec 17's "Checks changes -> Reviews changes"; as a chat it
   looked like a message, and the Main agent only starts it, never talks to it); no input box.
-  Right over its words, in their column, on Instructions alone, two suggestions (the user's calls, Dec 18: "add
-  suggestions ... like Create with session and See examples ... in a good looking subtle way", "immediately above where the
-  text starts ... without line between with icon next to them", "make them only appear on hover or on active text and ...
-  fancy left to right fade-in effect or something so it's not just abrupt", "create with ai, examples should be text
-  too", "buttons transition in on active not on hover", "focus shows then unfocus hides", "hover directly over them should
-  show them", "create with ai -> refine"): Refine and Examples, text buttons (`.button.ghost.small`: no border or fill, their icon and words
-  `--muted`, a background only as they're pointed at), 4 apart, the first one's icon where the words start (the row hung
-  its padding past the column's edge: what lines up is what's seen), 24 under the tab bar and right on the words (their
-  boxes touching: the words' first letters about 14 under theirs, theirs about 31 under the tab bar), so they read as
-  the words' own, as Notion's Add icon and Add cover read as a title's: space groups them, more round the group than
-  within it, no line between (Refactoring UI). Shown while the instructions are active (the caret in them: a press
-  anywhere on them puts it there; or one of these has the focus), while they're pointed at themselves, or while Examples
-  is open; faded out otherwise, the words below pointed at included (the user's calls, Dec 18: "transition in on active
-  not on hover", then "hover directly over them should show them ... keep shown if focused or hovered ... fade-out
-  otherwise"). Faded out they're still there, so pointing at them brings them in (a press is never blind: they come in
-  as they're pointed at), and Tab reaches them; their room's kept either way so the words never move (48 under the tab
-  bar); shown, a button at a time (the user's calls, Dec 18: "each label to like have 3d looking effect and be placed
-  down and rotated, one button, then slight delay not too too big then next ... the line fade-in sucks", "no crazy tilt
-  just use native performant stuff"): each starts a little low (8) and tipped back on its bottom edge (35°, in a
-  perspective of 400), then rises and stands up into place as it fades in (its transform 600ms, slowing as it lands; its
-  opacity 300ms), the second 90ms after the first; hidden, both at once, quicker (200ms: an exit is quicker), back the
-  way they came; only opacity and a transform, CSS transitions the compositor plays on its own (nothing laid out or
-  painted again); at once with less motion asked for. Shown only in use suits
-  secondary actions like these, never essential ones (WCAG's visible controls; ServiceNow's guidelines). Suggestions where a page would start empty, as starter examples are (NN/g,
-  Material). Refine
+  Right over its words, on Instructions alone, its suggestions, free-floating text (the user's calls, Dec 18: "add
+  suggestions ... like Create with session and See examples ... in a good looking subtle way", "Refine with AI", then,
+  after a card at the corners and a row under the words, "above the text in best way possible" and "not in a box but
+  freefloating text"): Refine with AI and Examples, text buttons (`.button.ghost.small`: no border or fill, their icon and
+  words `--muted`), 4 apart, the first one's icon where the words start (what lines up is what's seen), 16 under the tab
+  bar and 12 over the words, the room above their words and below them about even; their room kept, so the words never
+  move (52 under the tab bar). There while the instructions are typed in (the caret in them, or the focus on one of these)
+  or Examples is open ("only fade in on focus not on hover"); hidden, out of reach too (a press there puts the caret in the
+  words). In at once ("ZERO delay before they fadein"), a button at a time, each fading up into place ("the delay between
+  showing the first and the second button should be larger, the whole animation should also be significantly slower", "i
+  dont like how they rotate up from the bottom"): each starts 8 low and clear, then rises into place as it fades in (its
+  rise 1400ms on Material 3's emphasized decelerate curve, its opacity 900ms), the second 350ms after the first; out both
+  at once and quicker (450ms on the emphasized accelerate curve), back down; at once with less motion asked for. Pointed
+  at, one's words and icon brighten a little (35% of the way from `--muted` to `--text`, fading 250ms) with the pointing
+  hand, no background ("just dont give them hover bg when hover", "the fade between brightness needs to exist"). Refine with AI
   (`Sparkles`, the app's mark for what an agent does, as Running's and a tool call's are; the user's call, Dec 18:
   "ai symbol instead of play button"; Google's research found a sparkle alone reads as AI, NN/g that it needs its words
   beside it): a session in the bot's project, opened, its first message asking its Main agent to write the

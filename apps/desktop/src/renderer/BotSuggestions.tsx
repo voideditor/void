@@ -10,18 +10,14 @@ import { DialogClose } from "./ui/DialogClose";
 import { report, showError } from "./ui/ErrorPopups";
 
 /**
- * A bot's Instructions' suggestions (docs/design.md, A bot; the user's calls, Dec 18: "add suggestions ... like Create with
- * session and See examples ... in a good looking subtle way", then "above where the text starts ... without line between
- * with icon next to them ... the way grok build would do", "create with ai, examples should be text too", "hover directly
- * over them should show them ... keep shown if focused or hovered", "each label to like have 3d looking effect and be
- * placed down and rotated, one button, then slight delay", "create with ai -> refine"): text buttons right over its instructions' words, in their
- * column, as Notion's Add icon and Add cover are over a page's title: their icon and words in --muted, no border or fill, a
- * background only while pointed at; shown while the instructions are active (typed in), while they're pointed at
- * themselves, or while their dialog's open (data-open), each rising into place in turn (panels.css), out otherwise.
- * Refine (Sparkles, the app's mark for what an agent does: Running's, a tool call's): a session in the bot's
- * project, its first message asking its Main agent to write the bot's instructions with you, and to save them to it once
- * you're happy with them (set_reviewer_instructions), as Claude's Create with Claude starts a chat. Examples: instructions
- * to start from, in a dialog, to copy (BotExamples).
+ * A bot's Instructions' suggestions (docs/design.md, A bot): Refine with AI and Examples, text buttons right over its
+ * words, free-floating, the first icon where they start (the user's calls, Dec 18: "add suggestions ... like Create with
+ * session and See examples ... in a good looking subtle way", "Refine with AI", then, after a card at the corners, "above
+ * the text in best way possible" and "not in a box but freefloating text"): there while its instructions are typed in (or
+ * its dialog's open), rising in a button at a time, faded out otherwise, their room kept (panels.css). Refine with AI (Sparkles, the app's mark for what an agent does): a session in the bot's project, its
+ * first message asking its Main agent to write the bot's instructions with you, and to save them to it once you're happy
+ * with them (set_reviewer_instructions), as Claude's Create with Claude starts a chat. Examples: instructions to start
+ * from, in a dialog, to copy (BotExamples).
  */
 export function BotSuggestions({ bot, shell }: { bot: RepoReviewer; shell: Shell }) {
   const [examples, setExamples] = useState(false);
@@ -33,7 +29,7 @@ export function BotSuggestions({ bot, shell }: { bot: RepoReviewer; shell: Shell
     <div className="bot-suggestions" data-open={examples || undefined}>
       <button type="button" className="button ghost small" onClick={createWithSession}>
         <Sparkles size={14} />
-        Refine
+        Refine with AI
       </button>
       <button type="button" className="button ghost small" onClick={() => setExamples(true)}>
         <Lightbulb size={14} />

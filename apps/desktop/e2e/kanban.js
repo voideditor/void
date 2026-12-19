@@ -233,7 +233,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   );
   const unghosted = await page.locator(".kanban .composer .just-me").waitFor({ state: "detached", timeout: 5000 }).then(() => true, () => false);
   check(
-    unghosted && (await background()) === plain && (await page.evaluate(() => localStorage.getItem("task-visibility:p-demo"))) === "shared",
+    unghosted && (await background()) === plain,
     "sent, Just me's off again: the box no longer says it, the board's own background",
   );
   check(JSON.stringify(await boardMenu()) === JSON.stringify(["Project settings", "Just me"]), "and unchecked in the ⋯");

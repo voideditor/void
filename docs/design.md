@@ -491,9 +491,11 @@ group's heading, every row's columns the same, 8 apart, each cell in its own col
 its heading's icon (a box as wide as a row button, its center where the heading's icon's is), only while there's something
 to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, gray, the void's static; asking you, `--busy` (it
 wins over at work); done since you last looked, `--unread`; none once you've seen it. That's an In progress task's (its dot
-alone, no icon); any other has its group's icon there alone, never a dot, whatever its agents are doing or a teammate's
-request waiting on it (the user's calls, Dec 18: "done and canceled shouldnt show status dot just the icon"; Dec 19: "dont
-show the status indicator dot if its anything but inprogress"; `RowState`, the sidebar's rows' too). No icon on a group's heading. On
+alone, no icon); any other has its group's icon there, Todo's and Backlog's with the same dot over it while there's
+something to see (6 across, in the middle of its ring: a task at work in Backlog still says so; the user's call, Dec 19:
+"todo/backlog should show the dot overlayed on the status symbol keep that"), Repeats', Done's and Canceled's alone, never a
+dot (the user's calls, Dec 18: "done and canceled shouldnt show status dot just the icon"; Dec 19: "dont show the status
+indicator dot if its anything but inprogress"; `RowState`, the sidebar's rows' too). No icon on a group's heading. On
 hover or with the menu open, ⋯ replaces the time, keeping Just me visible. History, priority, creator and time each have a
 24px column, even when empty, their centers 32px apart. The title takes the remaining space and truncates with an
 ellipsis. No Run on a row (the user's call, Dec 18: "remove the overlayed playbutton ... just dont have that"): a task not
@@ -742,7 +744,11 @@ or photos"), as Claude's does (the user's call, Dec 19: "make it so theres a + b
 claude does it too"): at the box's bottom left as Send is at its bottom right, its middle 22 in from the box's edge as Send's
 is from the other, on one line's middle as Send's; the words 8 after it. Clicked, the files to pick from open; what's
 picked is read as files dropped on the box are (text files, images and PDFs, shown above the words; any others turned away
-with the drop's "Only text files, images and PDFs can be attached."). The board's task box has none yet.
+with the drop's "Only text files, images and PDFs can be attached."). Every input box that takes files has it (the
+user's call, Dec 19: "plus button should be on all chat bars ... not just the agent but also projectboard"): a chat's, and
+the board's task box, folded before its words as a chat's, stacked or opened out at its bottom left, before its choices, as
+Send is at its bottom right, its choices (opened out) after it, their first's icon 8 after it. A teammate's task's box takes none (what's sent there is words alone), so has none. The board's
+box sits where a chat's does: 32 in from its pane's sides, 12 under its choices.
 
 ### Dictation — `Dictation`, `.dictation`
 
@@ -895,7 +901,9 @@ way: "even if its 0 items ... let u click/hover it"); both open at first, each a
 opened and back again, another tab or task and back). A bot's robot only ever by a bot's name ("user should easily be able
 to tell if its a swarm vs a bot ... ideally ... organization tells you"): a Bots row is its bot's robot, its name, and the
 commit by its short id alone (its subject, read as a task's name, not there).
-Under each, its rows (`.running-row`), as a board's are: 36 tall, touching, no outline, `--hover` behind one pointed at (its
+Under each, its rows (`.running-row`), as a board's are: 36 tall, touching, no outline, a name too long for its row cut
+short with an ellipsis, its commit and when kept in line with the rows' under it (the user's call, Dec 19: "overflow issues
+if bot title too long? check on this"), `--hover` behind one pointed at (its
 ::before, 1 in), `--selected` behind the one picked, the arrow over it and the hand over its Stop; each a level in from its heading, as a board's rows are (the user's call, Dec 17: "these runs should be tabbed out"): its state's icon where its heading's name starts, then its kind's (turning while it goes; then
 `CircleCheck` in `--added` or `CircleX` in `--removed`; a review's, its verdict, a magnifier: `Search`, 14; a check,
 `SearchCheck`, in `--added` once it passed the commit; a cross, `SearchX`, in `--removed` once it failed it; turning while it
@@ -1028,8 +1036,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   In progress first, then the rest by their group as the board orders them, Done and Canceled (folded there) last; no
   archived ones (Settings has them). Each is a sidebar row, as Claude and ChatGPT list chats (the user's call, Dec 17): its
   title from the row's start, nothing before it; at its right end, in its ⋯'s box (24, 4 from the row's end), its status,
-  as its board row's (`RowState`): its dot alone while it's In progress, else its group's icon alone, never a dot
-  (`.row-end`, `.row-mark`). The ⋯ takes the status's place
+  as its board row's (`RowState`): its dot alone while it's In progress, else its group's icon, Todo's and Backlog's with
+  its dot over it, the others alone (`.row-end`, `.row-mark`). The ⋯ takes the status's place
   while the row's pointed at or right-clicked, a teammate's too, never gone, even while a teammate's
   session opens (its spinner under it till the pointer moves off; the user's call, Dec 19: "i dont like how the ... ever
   can disappear from a row"). The first menu item is Edit in project
@@ -1054,7 +1062,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Everyone and each one who made a task there); none of who sees them. With none, "Send a message to start a session" in its
   middle (Empty); with none left by its filter, "No sessions match" in its first heading's place, its words where that heading's
   name would be (`.empty`). Under it,
-  scrolled, a column at most 1100 wide in the middle (28 in at least), its tasks (Task row) from the top, in groups, each
+  scrolled, a column at most 1100 wide in the middle (32 in at least, as a chat's: the user's call, Dec 19, "the bar for
+  projectboard looks different location from agent slightly fix"), its tasks (Task row) from the top, in groups, each
   with a heading as wide as its rows and 36px tall. The heading is transparent at rest and while dragging a task.
   On hover, it shows `--hover` inset 1px from the top and bottom. No room between groups, nor between a heading and its
   rows: headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). The rows touch. Each heading is a button that folds or opens the group, nothing of it out in the
@@ -1075,9 +1084,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   can click it (on the project board only) to change it"): at rest as above (In progress's dot, or nothing once seen),
   its row pointed at elsewhere leaving it be; the button a square of 28 round the icon, 6 short of the title (the user's call, Dec 19: "make hoverbox square more
   lenient"; the gap seen unchanged), pointed at itself, or its picker
-  open, its status's own icon fading in there (150ms; In progress's gray dot) over the row's own, which stays as it is, the two
-  never fading at once (a ring grows a little bolder, a dot turns gray, a dot in a ring fades out: the user's call, Dec 19,
-  "the fadein and out on the status hover thing isnt smooth at all for the color"), with no background of its own, so it shows
+  open, on an empty spot only (an In progress row with nothing to show), its gray dot fading in there (150ms); where its icon
+  or a dot shows, pointed at or clicked, it looks as it did (the user's call, Dec 19: "when i click on the status it
+  shouldnt change appearance unless there is nothing there"), with no background of its own, so it shows
   just where a click lands, the row's own icon or dot under it never taking the pointer (the user's calls, Dec 19: "hovering over a row shouldnt hover the status button, nor should
   the gray square bg hover effect happen", "the hitbox seems off", "the hitbox for clicking the status icon seems totally broken"); a teammate's row has no button, so pointing there
   changes nothing ("if u cant change it it shouldnt have the hover effect"); opening the Status picker, the same
@@ -1178,8 +1187,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   `CornerDownRight` under it), then a new one's, `Plus`, named by the branch it comes off (its project's own checkout's, the
   default branch as a rule; a plain folder's, its name; with no folder, or its folder gone, No folder): never "New worktree". With a worktree picked that other agents
   have chats in (Claude Code's, Codex's, Cursor's, OpenCode's), over the box, 8 above it: Continue in Void (a section
-  label), then the three newest of them (each a list item, its agent's logo, in `--muted` till pointed at), one picked
-  attached to the box as Markdown; none, nothing there. Every board has the same box, every choice in it (where one can't be made, sending says why:
+  label), then the three newest of them (each a list item, its agent's logo, in `--muted` till pointed at), their logos
+  and label on the box's +'s column, as the choices under the box have theirs (a column of icons down its left; its words
+  8 after the +), one picked attached to the box as Markdown; none, nothing there. Every board has the same box, every choice in it (where one can't be made, sending says why:
   a review bot or a repeating session needs a project). Enter creates the selected kind and opens its page.
   ⌘Enter (Ctrl+Enter off a Mac) creates a review bot from the draft regardless of the selected kind. A repeating
   session runs immediately, then on its schedule while the app is open (one missed while it was

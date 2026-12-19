@@ -28,6 +28,7 @@ function check(ok, what, got) {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const near = (a, b, by = 0.5) => Math.abs(a - b) <= by;
 
 fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [DATA, path.join(DATA, "threads"), REPO, BIN, HOME]) fs.mkdirSync(dir, { recursive: true });
@@ -648,6 +649,38 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     }),
     "its buttons beside its words while they're one line; more (wider than the room, or a line break), the words the box's whole width and the buttons a row of their own under them; one line again, beside them",
     shapes,
+  );
+  // Its + (the user's call, Dec 19: "plus button should be on all chat bars ... also projectboard"): one line, before its
+  // words on their line (attachments.js checks it there); more than a line, or opened out, at the bottom left under them,
+  // level with Send, its middle as far in from the box's left (22) as Send's is from its right; opened out, its choices
+  // (In progress, No priority, You) following it.
+  const plusAt = () =>
+    page.evaluate(() => {
+      const kept = document.querySelector(".kanban .composer-box");
+      const [b, a, w, s] = [kept, kept.querySelector(".composer-add"), kept.querySelector(":scope > textarea"), kept.querySelector(".composer-actions .send")].map((el) => el.getBoundingClientRect());
+      const choice = kept.querySelector(".composer-props .pill");
+      const tenth = (n) => Math.round(n * 10) / 10;
+      // Where its first choice is from the +'s right edge: its box, and its icon.
+      const choices = choice && { box: tenth(choice.getBoundingClientRect().left - a.right), icon: tenth(choice.firstElementChild.getBoundingClientRect().left - a.right) };
+      return { in: tenth(a.left + a.width / 2 - b.left), sendIn: tenth(b.right - (s.left + s.width / 2)), under: a.top >= w.bottom - 1, level: tenth(a.top + a.height / 2 - (s.top + s.height / 2)), choices };
+    });
+  const easedOut = () => page.locator(".kanban .composer-box").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
+  await page.fill(box, "Write them\nshort");
+  const plusStacked = await plusAt();
+  await page.fill(box, "");
+  await page.locator(".kanban .composer-more").click();
+  await page.locator(".kanban .composer-props").waitFor();
+  await easedOut();
+  const plusOpened = await plusAt();
+  await page.locator(".kanban .composer-more").click();
+  await page.locator(".kanban .composer-props").waitFor({ state: "detached" });
+  await easedOut();
+  await page.fill(box, "Write the release notes");
+  const atBottomLeft = (p) => near(p.in, 22) && near(p.sendIn, 22) && p.under && near(p.level, 0);
+  check(
+    atBottomLeft(plusStacked) && plusStacked.choices === null && atBottomLeft(plusOpened) && (plusOpened.choices?.icon ?? 0) > 0,
+    "its +, more than a line or opened out: at the bottom left under the words, 22 in as Send is from the right, level with Send; opened out, its choices following it",
+    { plusStacked, plusOpened },
   );
   await page.locator(".board-more").click();
   await page.locator(".menu .menu-item", { hasText: "Just me" }).click();

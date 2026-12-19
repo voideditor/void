@@ -55,8 +55,6 @@ interface ComposerProps {
   /** Files dropped on the window while this box is the one they're for (Attachments, useFileTarget); `onError` says why some weren't, or clears. */
   onAttach: ((files: FileUIPart[]) => void) | null;
   onError: (message: string | null) => void;
-  /** A chat's: its +, before its words, opening the files to pick from (AddFiles). */
-  addFiles?: boolean | undefined;
   /** The task box's, opened out: atop the box, its title (`head`); along its bottom, left of Send, its pickers (`props`, there while it's out). Just me, first of its buttons, opened out or not (`beside`). */
   head?: ReactNode;
   props?: ReactNode;
@@ -116,7 +114,7 @@ export function Composer(composer: ComposerProps) {
       >
         {head && <div className="composer-head">{head}</div>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />
-        <AddFiles shown={composer.addFiles} onAttach={onAttach} onError={onError} />
+        <AddFiles onAttach={onAttach} onError={onError} />
         <textarea
           ref={input}
           className={hinted(placeholder)}
@@ -160,13 +158,15 @@ export function Composer(composer: ComposerProps) {
 }
 
 /**
- * A chat's + (Claude's: the user's call, Dec 19, "make it so theres a + button to the left of the placeholder like how claude
- * does it too"), before its words: the files to pick from, opened (Add files or photos, as Claude's first is), what's picked
- * read as files dropped on it are (text files, images and PDFs; why any others weren't, as a drop's).
+ * Its + (Claude's: the user's calls, Dec 19, "make it so theres a + button to the left of the placeholder like how claude
+ * does it too", then "plus button should be on all chat bars ... not just the agent but also projectboard"), on every input
+ * box that takes files: the files to pick from, opened (Add files or photos, as Claude's first is), what's picked read as
+ * files dropped on it are (text files, images and PDFs; why any others weren't, as a drop's). A box that takes none (a
+ * teammate's task's: its messages words alone) has none.
  */
-function AddFiles({ shown, onAttach, onError }: { shown: boolean | undefined; onAttach: ComposerProps["onAttach"]; onError: (message: string | null) => void }) {
+function AddFiles({ onAttach, onError }: { onAttach: ComposerProps["onAttach"]; onError: (message: string | null) => void }) {
   const picker = useRef<HTMLInputElement>(null);
-  if (!shown || !onAttach) return null;
+  if (!onAttach) return null;
   return (
     <>
       <Tip label="Add files or photos">

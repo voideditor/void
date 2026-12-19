@@ -388,6 +388,25 @@ const short = (sha) => sha.slice(0, 7);
   const kindTip = await page.locator(".tooltip").first().innerText().catch(() => null);
   check(kindTip === "Bot", "a review's kind, named by its tooltip: Bot", kindTip);
   await page.mouse.move(0, 0);
+  // A bot with a long name, as a run keeps it (the user's call, Dec 19: "overflow issues if bot title too long? check on
+  // this"): its row's name, made that long here, cut short with an ellipsis, every row inside its box, its commit and when
+  // in line with the other rows'; then its own name back.
+  const longRows = await page.locator(pastCards).evaluateAll((all) => {
+    const label = all[0].querySelector(".label");
+    const was = label.textContent;
+    label.textContent = "Bot: Functionality Verification Check With A Name Longer Than Its Row";
+    const rows = all.map((c, i) => {
+      const box = c.getBoundingClientRect();
+      const name = c.querySelector(".label");
+      const meta = c.querySelector(".running-meta")?.getBoundingClientRect();
+      const time = c.querySelector(".list-time")?.getBoundingClientRect();
+      // Its commit's right end (its words right-aligned before when's column): where every row's ends.
+      return { i, cut: name.scrollWidth > name.clientWidth, inside: !!time && time.right <= box.right + 0.5, meta: meta ? Math.round(box.right - meta.right) : null };
+    });
+    label.textContent = was;
+    return rows;
+  });
+  check(longRows[0].cut && longRows.every((r) => r.inside) && new Set(longRows.map((r) => r.meta)).size === 1, "a bot's long name: cut short with an ellipsis, every row inside its box, every commit in line", longRows);
 
   // ---- a review, picked: its page in the tab's place (Back, Background › its bot, its robot), what it found, then its chat,
   // only to read; Back, the list again, another picked, its page

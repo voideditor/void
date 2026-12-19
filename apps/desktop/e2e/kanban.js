@@ -270,9 +270,9 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await row("Write the docs").waitFor();
 
   // ---- a row's state, title with line counts and Just me, history, priority, creator and time.
-  // An older unstarted task, in the Backlog: its group's icon where its status goes; its status button's own icon over it,
-  // faded out till that spot itself is pointed at (its row pointed at elsewhere leaves it be: the user's call, Dec 19), then
-  // fading in over it, the button with no background of its own; ⋯ only on hover, no Run.
+  // An older unstarted task, in the Backlog: its group's icon where its status goes; its status button's own icon never
+  // over it, its spot pointed at (or clicked) looking as it did, its icon there already (the user's call, Dec 19: "when i
+  // click on the status it shouldnt change appearance unless there is nothing there"); ⋯ only on hover, no Run.
   await page.mouse.move(2, 400);
   /** Its status button's icon's opacity, its RowState icon's (Backlog's), and the button's background, once they're `want`. */
   const statusLook = async (want) => {
@@ -286,8 +286,9 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     return got;
   };
   const statusHidden = "0 1 rgba(0, 0, 0, 0)";
-  // Faded in over its own, which stays as it is: the two never fading at once (the user's call, Dec 19: "isnt smooth").
-  const statusShown = "1 1 rgba(0, 0, 0, 0)";
+  // Its icon there already: pointed at, it looks as it did (read two frames on, the browser's :hover then in, no fade begun).
+  const statusShown = statusHidden;
+  const twoFrames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   const atRest = await statusLook(statusHidden);
   const rowLook = await page.evaluate(() => {
     const r = [...document.querySelectorAll(".kanban .task-row")].find((el) => el.dataset.title === "Write the docs");
@@ -310,7 +311,9 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   });
   // Its status spot itself pointed at, then its title (its row still pointed at).
   await row("Write the docs").locator(".task-state").hover();
-  const onSpot = await statusLook(statusShown);
+  await twoFrames();
+  const fading = await row("Write the docs").evaluate((r) => r.querySelector(".task-status > .state-icon").getAnimations().length);
+  const onSpot = fading === 0 ? await statusLook(statusShown) : `fading ${fading}`;
   await row("Write the docs").locator(".task-title > .label").hover();
   const onRow = await statusLook(statusHidden);
   check(
@@ -327,9 +330,19 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       rowLook.runs === 0 &&
       rowLook.heading === "Backlog" &&
       rowLook.count === "1",
-    "an unstarted row in the Backlog: its icon where its status goes (its status button's own only with that spot pointed at), ⋯ hidden until hover, no Run",
+    "an unstarted row in the Backlog: its icon where its status goes (pointed at, it looks as it did: its icon there already), ⋯ hidden until hover, no Run",
     { ...rowLook, atRest, onSpot, onRow },
   );
+  // An In progress row with nothing to show (at rest, seen): its spot pointed at, its gray dot fades in there, as something to
+  // point at (the user's call, Dec 19: "... unless there is nothing there").
+  const emptyTitle = await page.evaluate(() => [...document.querySelectorAll('.kanban [data-group="in_progress"] .task-row')].find((r) => [...r.querySelector(".task-state").children].every((c) => c.classList.contains("task-status")))?.dataset.title ?? null);
+  let emptyShown = null;
+  if (emptyTitle) {
+    await row(emptyTitle).locator(".task-status").hover();
+    await until(async () => (emptyShown = await row(emptyTitle).evaluate((r) => getComputedStyle(r.querySelector(".task-status > .state-icon")).opacity)) === "1", 3000);
+    await page.mouse.move(2, 400);
+  }
+  check(emptyTitle !== null && emptyShown === "1", "an In progress row with nothing to show: its spot pointed at, its gray dot fades in there", { emptyTitle, emptyShown });
   await row("Private chore").hover();
   const privateHover = await rowFill("Private chore");
   const hover = await row("Private chore").evaluate((r) => {

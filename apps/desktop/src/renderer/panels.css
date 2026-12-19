@@ -624,8 +624,11 @@
   cursor: pointer;
 }
 
+/* Its name cut short where the row runs out of room (a bot's long name: the user's call, Dec 19, "overflow issues if bot title
+   too long"), so its commit and when keep their places, in line with the rows under it. */
 .running-row > .label {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   max-width: 60%;
   overflow: hidden;
   text-overflow: ellipsis;

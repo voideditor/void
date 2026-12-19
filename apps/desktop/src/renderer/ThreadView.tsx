@@ -145,7 +145,6 @@ export function ThreadView({ thread: saved, transcript, requests, pendingMessage
                 draftId={thread.id}
                 {...draft.composer}
                 placeholder={spec ? "Add to spec" : "Reply"}
-                addFiles
                 // Its stream here stopped stops it there too (chat.ts); with none here (closing, or going there alone), there.
                 onStop={active ? () => void (status === "ready" || status === "error" ? api.stopReply(thread.id) : stop()) : undefined}
                 autoFocus={autoFocus}

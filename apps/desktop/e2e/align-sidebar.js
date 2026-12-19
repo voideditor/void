@@ -435,7 +435,10 @@ function newChat() {
       head: text(list.querySelector(".new-chat-agents-head")),
       items: [...list.querySelectorAll(".new-chat-agent")].map((b) => ({ box: box(b), icon: box(b.querySelector(".agent-icon")), label: text(b.querySelector(".label")) })),
       textLeft: textarea.getBoundingClientRect().left + parseFloat(getComputedStyle(textarea).paddingLeft),
-      // Its arrows' icon (the box's Expander), where its words would start.
+      // The box's + (AddFiles), first on its words' line, and its icon: the top of a column of icons down the box's left.
+      plus: box(document.querySelector(".new-chat .composer-add")),
+      plusIcon: box(document.querySelector(".new-chat .composer-add svg")),
+      // Its arrows' icon (the box's Expander), under the box, in that column.
       options: box(document.querySelector(".new-chat .composer-more svg")),
     }
   );
@@ -785,19 +788,33 @@ function checkTips(theme, name, list) {
 }
 
 /** The new chat page's other agents' chats: logos on their words' lowercase letters, in line with the input text and options icon. */
+/**
+ * The new chat's box, its + first (Claude's bar's): the other agents' chats over it and its Expander under it line up with the
+ * +, not its words, a column of icons down the box's left (their logos' and its icon's middles on the +'s icon's, within 1);
+ * the list's heading where its logos start; the words 8 after the +, as a chat's.
+ */
 function checkNewChat(theme, nc) {
-  const off = nc
-    ? [
-        ...offCenter(nc.items.map((i) => [`"${i.label.text}" logo`, i.icon, i.label])),
-        ...offPixels(nc.items.flatMap((i) => [[`"${i.label.text}"`, i.box, "xyh"], [`"${i.label.text}" logo`, i.icon, "yh"]])),
-        ...offBy([
-          ["heading's left − logos'", nc.head.left, nc.items[0].icon.x],
-          ["logos' left − the input box's text's", nc.items[0].icon.x, nc.textLeft],
-          ["logos' left − the arrows' icon's left", nc.items[0].icon.x, nc.options.x],
-        ]),
-      ]
-    : ["no chats to go on with"];
-  check(off.length === 0, `${theme}: the new chat's other agents' chats line up with its input box's text, logos on their words`, off);
+  const off = !nc
+    ? ["no chats to go on with"]
+    : !nc.plus || !nc.plusIcon
+      ? ["no + in the box"]
+      : [
+          ...offCenter(nc.items.map((i) => [`"${i.label.text}" logo`, i.icon, i.label])),
+          ...offPixels(nc.items.flatMap((i) => [[`"${i.label.text}"`, i.box, "xyh"], [`"${i.label.text}" logo`, i.icon, "yh"]])),
+          ...offBy([
+            ["heading's left − logos'", nc.head.left, nc.items[0].icon.x],
+            ["logos' left − the arrows' icon's left", nc.items[0].icon.x, nc.options.x],
+            ["the input box's text − the +'s end + 8", nc.textLeft, nc.plus.r + 8],
+          ]),
+          ...offBy(
+            [
+              ...nc.items.map((i) => [`"${i.label.text}" logo's middle − the +'s icon's`, i.icon.cx, nc.plusIcon.cx]),
+              ["the arrows' icon's middle − the +'s icon's", nc.options.cx, nc.plusIcon.cx],
+            ],
+            1,
+          ),
+        ];
+  check(off.length === 0, `${theme}: the new chat's other agents' chats and its arrows line up with its box's + (a column of icons down its left), logos on their words; its words 8 after the +`, off);
 }
 
 /** Both settings pages put Back and Close at opposite ends of the header. */

@@ -825,11 +825,9 @@
  * off"). A teammate's row or a bot's has no button, so pointing there changes nothing ("if u cant change it it shouldnt have
  * the hover effect"). Mid-drag, RowState.
  *
- * Only the button's icon fades, over RowState, which stays as it is (the user's call, Dec 19: "the fadein and out on the
- * status hover thing isnt smooth at all for the color"): the two fading at once let the row show through them, a ring over
- * the same ring dimming a quarter midway, a dot going pale on its way to gray; RowState taken away once covered, the two
- * rings, a little bolder than one, thinned at a stroke. So a ring pointed at grows a little bolder, smoothly, and back; a dot
- * turns gray, and back.
+ * Only the button's icon fades, and only over an empty spot (below), RowState never changed (the user's call, Dec 19: "the
+ * fadein and out on the status hover thing isnt smooth at all for the color": fading the two at once let the row show
+ * through them midway).
  */
 .task-state > * {
   grid-area: 1 / 1;
@@ -871,12 +869,17 @@
   will-change: opacity;
 }
 
-[data-dragging] .task-status:hover > .state-icon {
-  opacity: 0;
+/*
+ * Shown only where the spot's empty (an In progress row with nothing to show: its gray dot); where its icon or a dot is,
+ * pointed at or clicked, it looks as it did (the user's call, Dec 19: "when i click on the status it shouldnt change
+ * appearance unless there is nothing there"). Mid-drag, never.
+ */
+.task-state:not(:has(> :not(.task-status))) > .task-status:is(:hover, [aria-expanded="true"]) > .state-icon {
+  opacity: 1;
 }
 
-.task-status:is(:hover, [aria-expanded="true"]) > .state-icon {
-  opacity: 1;
+[data-dragging] .task-state > .task-status:hover > .state-icon {
+  opacity: 0;
 }
 
 

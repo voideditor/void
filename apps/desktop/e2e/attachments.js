@@ -239,9 +239,6 @@ function launch() {
 
   // ---- the new task's box: files dropped anywhere on the window (here, on the sidebar) are its, it marked as they're dragged
   await page.locator(".new-chat .composer textarea").waitFor();
-  // No + in it to pick files with: a chat's box alone has one (its own checks, at the end).
-  const boardBox = { board: await page.locator(".kanban .new-chat .composer").count(), plus: await page.locator(".new-chat .composer-add").count() };
-  check(same(boardBox, { board: 1, plus: 0 }), "new task: the board's task box has no + to add files (a chat's box alone has one)", boardBox);
   await drag(".sidebar", [PLAN], ["dragenter"]);
   check(same(await marked(), { boxes: ["task"], edit: 0 }), "new task: files dragged over the sidebar mark the task box, the only box there", await marked());
   await drag(".sidebar", [PLAN], ["dragleave"]);
@@ -519,27 +516,40 @@ function launch() {
   // does it too"): before its words, Add files or photos (its name and its tooltip), its middle as far in from the box's left
   // edge as Send's is from its right (22), level with Send's, the words 8 after it. Files picked with it go as dropped ones
   // do: one that can't be sent turned away, the drop's words saying why, no card; a text file, its card, sent with the message.
+  /**
+   * The + in the box under `root`: its name and icon, before the words; its middle from the box's left, Send's from its right,
+   * the two level; the words, and the drawn hint if there is one, after it; and whether it's on the words' line.
+   */
+  const plusIn = (root) =>
+    page.evaluate((root) => {
+      const box = document.querySelector(`${root} .composer-box`);
+      const add = box.querySelector(".composer-add");
+      const typed = box.querySelector(":scope > textarea");
+      const send = box.querySelector(".composer-actions .send");
+      const hint = box.querySelector(".composer-hint");
+      const [b, a, w, s] = [box, add, typed, send].map((el) => el.getBoundingClientRect());
+      const tenth = (n) => Math.round(n * 10) / 10;
+      const middle = a.top + a.height / 2;
+      return {
+        placeholder: typed.placeholder,
+        label: add.getAttribute("aria-label"),
+        icon: !!add.querySelector("svg.lucide-plus"),
+        before: !!(add.compareDocumentPosition(typed) & Node.DOCUMENT_POSITION_FOLLOWING),
+        in: tenth(a.left + a.width / 2 - b.left),
+        sendIn: tenth(b.right - (s.left + s.width / 2)),
+        level: tenth(middle - (s.top + s.height / 2)),
+        after: tenth(w.left - a.right),
+        hintAfter: hint ? tenth(hint.getBoundingClientRect().left - a.right) : null,
+        onLine: middle >= w.top && middle <= w.bottom,
+      };
+    }, root);
+  /** Placed as the design has it: 22 in from the box's left as Send's is from its right, level with Send, the words (and hint) 8 after it. */
+  const placedWell = (p) => p.label === "Add files or photos" && p.icon && p.before && near(p.in, 22, 0.5) && near(p.sendIn, 22, 0.5) && near(p.level, 0, 0.5) && near(p.after, 8, 0.5) && (p.hintAfter === null || near(p.hintAfter, 8, 0.5));
   const plus = page.locator(".thread .composer .composer-add");
   await plus.waitFor({ timeout: 5000 });
-  const placed = await page.evaluate(() => {
-    const box = document.querySelector(".thread .composer-box");
-    const add = box.querySelector(".composer-add");
-    const typed = box.querySelector(":scope > textarea");
-    const send = box.querySelector(".composer-actions .send");
-    const [b, a, w, s] = [box, add, typed, send].map((el) => el.getBoundingClientRect());
-    return {
-      placeholder: typed.placeholder,
-      label: add.getAttribute("aria-label"),
-      icon: !!add.querySelector("svg.lucide-plus"),
-      before: !!(add.compareDocumentPosition(typed) & Node.DOCUMENT_POSITION_FOLLOWING),
-      in: Math.round((a.left + a.width / 2 - b.left) * 10) / 10,
-      sendIn: Math.round((b.right - (s.left + s.width / 2)) * 10) / 10,
-      level: Math.round((a.top + a.height / 2 - (s.top + s.height / 2)) * 10) / 10,
-      after: Math.round((w.left - a.right) * 10) / 10,
-    };
-  });
+  const placed = await plusIn(".thread");
   check(
-    placed.placeholder === "Reply" && placed.label === "Add files or photos" && placed.icon && placed.before && near(placed.in, 22, 0.5) && near(placed.sendIn, 22, 0.5) && near(placed.level, 0, 0.5) && near(placed.after, 8, 0.5),
+    placed.placeholder === "Reply" && placedWell(placed),
     "chat: its box (Reply) has a + before its words, Add files or photos: its middle 22 in from the box's left as Send's is from its right, level with Send's, the words 8 after it",
     placed,
   );
@@ -547,11 +557,12 @@ function launch() {
   const tip = await page.waitForFunction(() => [...document.querySelectorAll(".tooltip")].some((t) => t.textContent === "Add files or photos"), null, { timeout: 3000 }).then(() => true, () => false);
   check(tip, "chat: the + pointed at, its tooltip says Add files or photos", await page.locator(".tooltip").allTextContents());
   await page.mouse.move(0, 0);
-  /** Files picked with the +, as the system's file chooser gives them. */
-  const pick = async (...files) => {
-    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), plus.click()]);
+  /** Files picked with a box's + (`button`), as the system's file chooser gives them. */
+  const pickWith = async (button, ...files) => {
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button.click()]);
     await chooser.setFiles(files);
   };
+  const pick = (...files) => pickWith(plus, ...files);
   /** The error popups open: each's title and words. */
   const openPopups = () =>
     page.locator('.error-popup[data-state="open"]').evaluateAll((els) => els.map((el) => ({ title: el.querySelector(".error-popup-title")?.textContent ?? null, message: el.querySelector(".error-popup-message")?.textContent ?? null })));
@@ -583,6 +594,22 @@ function launch() {
     "chat: a picked file is sent with the message: its card over it, saved with where it came from; the box empty again",
     { shown: await cards(sentRow, 1), saved: savedFrom(), box: await cards(".thread .composer-files", 0) },
   );
+
+  // ---- the board's task box has one too (the user's call, Dec 19: "plus button should be on all chat bars ... also
+  // projectboard"): folded, before its words on their line, placed as a chat's is (its middle 22 in, Send's 22 in from the
+  // right, level with it, the hint and words 8 after it); a text file picked with it, its card in the task box.
+  await page.locator(".page-title .crumb").first().click();
+  const boardPlus = page.locator(".kanban .new-chat .composer .composer-add");
+  await boardPlus.waitFor({ timeout: 5000 });
+  const boardPlaced = await plusIn(".kanban .new-chat");
+  const folded = await page.evaluate(() => !document.querySelector(".kanban .new-chat .composer-box.opened") && !document.querySelector(".kanban .new-chat-box.stacked"));
+  check(
+    folded && placedWell(boardPlaced) && boardPlaced.onLine && boardPlaced.hintAfter !== null,
+    "board: its task box has a + too: folded, before its words on their line, its middle 22 in from the box's left as Send's is from its right, level with Send's, the hint and words 8 after it",
+    { folded, boardPlaced },
+  );
+  await pickWith(boardPlus, LIST);
+  check(same(await cards(".kanban .new-chat .composer-files", 1), ["list.txt"]), "board: a text file picked with its +: its card in the task box", await cards(".kanban .new-chat .composer-files", 1));
 
   await app.close();
   console.log(failures === 0 ? "\nall passed" : `\n${failures} failed`);

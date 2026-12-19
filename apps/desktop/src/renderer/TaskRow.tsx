@@ -157,17 +157,19 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
 
 /**
  * Where a task's status goes, on its board row and its sidebar row alike: In progress, its dot alone (what its agents are
- * doing); any other, its group's icon alone, never a dot, whatever its agents are doing or a teammate's request waiting on
- * it (the user's calls, Dec 18: "done and canceled shouldnt show status dot just the icon"; Dec 19: "dont show the status
- * indicator dot if its anything but inprogress").
+ * doing); Todo and Backlog, their icon with that dot over it while there's something to see (the user's call, Dec 19:
+ * "todo/backlog should show the dot overlayed on the status symbol keep that"); any other (Repeats, Done, Canceled), its
+ * icon alone, never a dot (the user's calls, Dec 18: "done and canceled shouldnt show status dot just the icon"; Dec 19:
+ * "dont show the status indicator dot if its anything but inprogress").
  */
 export function RowState({ row }: { row: Row }) {
   if (useContext(OpeningRemote) === row.key && row.kind === "remote") return <LoaderCircle className="spin" size={14} aria-label="Opening session" />;
   if (row.group === "in_progress") return <ActivityDot activity={activityOf(row)} />;
-  return <StateIcon state={row.group} />;
+  const overlaid = row.group === "todo" || row.group === "backlog";
+  return <StateIcon state={row.group} activity={overlaid ? activityOf(row) : null} />;
 }
 
-/** An in-progress task's activity, by its dot: its agents at work, one asking you, or done since you last looked. */
+/** A task's activity, by its dot (In progress's, or over Todo's and Backlog's icon): its agents at work, one asking you, or done since you last looked. */
 function activityOf(row: Row): Activity | null {
   if (row.status === "working") return "running";
   if (row.status === "needs_you") return "asking";

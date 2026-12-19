@@ -772,7 +772,8 @@ svg {
   display: flex;
   flex: none;
   flex-direction: column;
-  padding: 0 max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px)) 8px;
+  /* 12 under its choices, as a chat's box (.thread-composer): the same place on both. */
+  padding: 0 max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px)) 12px;
 }
 
 .new-chat-box {
@@ -783,11 +784,12 @@ svg {
 
 /*
  * A project's board: its name (big) and ⋯; its tasks in groups, scrolled, in a column at most 1100 wide in the middle, at
- * least 28 in from its sides; then the new task's input box, as wide and as far in, kept at the bottom.
+ * least 32 in from its sides, as a chat's messages and box are (the user's call, Dec 19: "the bar for projectboard looks
+ * different location from agent slightly fix"); then the new task's input box, as wide and as far in, kept at the bottom.
  */
 .kanban {
   --kanban-width: 1100px;
-  --kanban-inset: 28px;
+  --kanban-inset: 32px;
 }
 
 .kanban-scroll {
@@ -989,6 +991,12 @@ svg {
 }
 
 /* A row's at work, asking or new to you: its dot over its group's icon (StateIcon's `activity`), as small as a ring's dot. */
+/* Over a Todo or Backlog row's icon, in its ring (StateIcon's activity): 6 across. */
+.state-icon > .activity-dot {
+  width: 6px;
+  height: 6px;
+}
+
 /* A row's dot (ActivityDot), Claude's size (--dot): asking you, --busy; done since you last looked, --unread; at work, the
    void's static: --faint, specks moving through it, breathing. */
 .activity-dot {
@@ -1075,7 +1083,9 @@ svg {
   padding-inline: var(--inset-row);
 }
 
-/* Over the input box, 8 above it: the worktree's chats from other agents, three at most, each to go on with here; their icons and heading in line with its text, as the pills under it have theirs. */
+/* Over the input box, 8 above it: the worktree's chats from other agents, three at most, each to go on with here; their icons
+   on its +'s (a column of icons down the box's left, as the pills under it have theirs; its words 8 after the +: the user's
+   call, Dec 19, "plus button should be on all chat bars"). */
 .new-chat-agents {
   max-width: var(--kanban-width);
   margin-bottom: 8px;
@@ -1218,7 +1228,7 @@ svg {
  */
 .new-chat .composer-box {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: end;
   gap: 0;
 }
@@ -1238,7 +1248,7 @@ svg {
 
 .new-chat .composer-box > textarea {
   grid-row: 3;
-  grid-column: 1;
+  grid-column: 2;
 }
 
 /*
@@ -1273,7 +1283,7 @@ svg {
 
 .new-chat .composer-box > .composer-hint {
   grid-row: 3;
-  grid-column: 1;
+  grid-column: 2;
   align-self: start;
   font-size: var(--text-md);
 }
@@ -1286,7 +1296,7 @@ svg {
 /* Its buttons (Just me, Makes, dictation, Send), down its last two rows: at its bottom right, with or without options. */
 .new-chat .composer-box > .composer-actions {
   grid-row: 3 / 5;
-  grid-column: 2;
+  grid-column: 3;
   margin-left: 8px;
 }
 
@@ -1302,7 +1312,28 @@ svg {
 
 .new-chat .composer-box > .composer-props {
   grid-row: 4;
+  grid-column: 2;
+}
+
+/*
+ * Its + (AddFiles), the grid's first column: folded, before the words on their line, as a chat's is; opened out or stacked,
+ * at the bottom left, before the choices, as Send is at the bottom right (Claude's, the user's call, Dec 19: "plus button
+ * should be on all chat bars ... also projectboard"). 8 before what follows it, the grid having no gaps.
+ */
+.new-chat .composer-box > .composer-add {
+  grid-row: 3;
   grid-column: 1;
+  margin-right: 8px;
+}
+
+.new-chat .composer-box.opened > .composer-add,
+.new-chat-box.stacked .composer-box > .composer-add {
+  grid-row: 4;
+}
+
+/* Opened out, the choices after it: their first's icon 8 after it, as the words are after it folded (its pill's own 8 in). */
+.new-chat .composer-box:has(> .composer-add) > .composer-props {
+  margin-left: -8px;
 }
 
 /* What grows in from nothing as the box is opened out (NewChat animates it then, and only then). */
@@ -1447,7 +1478,7 @@ svg {
 }
 
 /*
- * A chat's + (Composer's AddFiles), first on its words' line: at the box's bottom left as Send is at its bottom right, its
+ * Its + (Composer's AddFiles), first on its words' line: at the box's bottom left as Send is at its bottom right, its
  * middle as far in from the box's edge (22: 8 into the words' 15) and on one line's middle as Send's (its 28, 2 up from the
  * bottom where Send's 32 sits); the words 8 after it. Files picked show above, where dropped ones do.
  */

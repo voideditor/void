@@ -176,7 +176,7 @@ const reviewers = () => {
   // ---- a started task's state: its dot alone (in progress, no group icon: the sidebar's rows' way), blue while its agents
   // finished since it was last shown, 8 across (Claude's), under its heading's name: its middle 7 in from where the name
   // starts, less the 5 its status is out, further from its title (the user's call, Dec 19); no state
-  // icon by the title (nor RowState's: its Status button's, laid over it, shows only while it's pointed at)
+  // icon by the title (nor RowState's: its Status button's, laid over it, shows only on an empty spot, pointed at)
   const states = { receipt: await statusOf("Add the receipt"), totals: await statusOf("Fix the totals") };
   const under = await row("Add the receipt").evaluate((r) => {
     const mine = r.querySelector(".task-state .activity-dot:not(.task-status *)");
@@ -455,9 +455,9 @@ const reviewers = () => {
   );
   // The same Status on every task, Linear's keys by them: 0 Backlog, 1 Todo, 2 In progress, 3 Done, 4 Canceled, the one
   // it's in picked out. A started one moved to Backlog is shelved there, its worktree kept; written to, it stays there (only
-  // its Status moves it: the user's call, Dec 18), its Backlog icon alone even with something new to see (a dot only on an
-  // In progress row: the user's call, Dec 19); its Status brings it back to In progress, as it was, its dot there. A key
-  // picks one, as a click does.
+  // its Status moves it: the user's call, Dec 18), its dot over its Backlog icon while there's something to see (Todo's and
+  // Backlog's alone: the user's call, Dec 19); its Status brings it back to In progress, as it was, its dot there. A key picks
+  // one, as a click does.
   const statusEntries = async (title) => {
     await openStatus(page, row(title));
     const got = await page.locator(".menu").last().evaluate((m) => [...m.querySelectorAll(".menu-item")].map((i) => `${i.dataset.key} ${i.querySelector(".label").textContent}${i.hasAttribute("data-checked") ? " ✓" : ""}`));
@@ -475,24 +475,32 @@ const reviewers = () => {
   await page.locator(".thread-composer textarea").waitFor({ timeout: 5000 });
   await page.fill(".thread-composer textarea", "Tidy the old logs too");
   await page.press(".thread-composer textarea", "Enter");
-  // Its reply in: the message and the reply saved.
+  // Its reply in: the message and the reply saved; its agent's finish saved and seen, its page shown (useSeen), so its row's
+  // menu has Mark as unread, not Mark as read (a busy computer can leave before the finish reaches the page).
   await until(() => {
-    const messages = thread("Tidy the logs")?.messages ?? [];
-    return messages.length >= said + 2 && messages.at(-1).role === "assistant";
+    const t = thread("Tidy the logs");
+    const messages = t?.messages ?? [];
+    return messages.length >= said + 2 && messages.at(-1).role === "assistant" && !!t.finishedAt && (t.seenAt ?? 0) >= t.finishedAt;
   }, 10000);
   await page.locator(".page-title .crumb").click();
   await row("Tidy the logs").waitFor({ timeout: 5000 });
   const stayed = await until(async () => (await statusOf("Tidy the logs")).group === "backlog" && thread("Tidy the logs")?.shelved === true && thread("Tidy the logs")?.worktreePath === place, 3000);
-  // Its last reply new to you again (its menu's Mark as unread; saved, its chats' seenAt gone): still its Backlog icon alone,
-  // its dashed ring, no dot in it or by it (the user's call, Dec 19: "dont show the status indicator dot if its anything but
-  // inprogress").
+  // Its last reply new to you again (its menu's Mark as unread; saved, its chats' seenAt gone): its blue dot over its Backlog
+  // icon, in its ring, 6 across (the user's call, Dec 19: "todo/backlog should show the dot overlayed on the status symbol").
   await row("Tidy the logs").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Mark as unread" }).click();
   const unread = await until(() => !!thread("Tidy the logs")?.finishedAt && thread("Tidy the logs")?.seenAt === undefined, 3000);
-  const backlogIcon = await row("Tidy the logs").evaluate((r) => ({
-    ring: !!r.querySelector(".task-state > .state-icon[data-state='backlog'] > svg.lucide-circle-dashed"),
-    dots: r.querySelectorAll(".task-state .activity-dot").length,
-  }));
+  const over = await until(
+    () =>
+      row("Tidy the logs").evaluate((r) => {
+        const icon = r.querySelector(".task-state > .state-icon[data-state='backlog']");
+        const dot = icon?.querySelector(":scope > .activity-dot");
+        if (!dot) return false;
+        const [a, b] = [icon.getBoundingClientRect(), dot.getBoundingClientRect()];
+        return { activity: dot.dataset.activity, ring: !!icon.querySelector("svg.lucide-circle-dashed"), size: Math.round(b.width), centered: Math.abs(a.left + a.width / 2 - (b.left + b.width / 2)) <= 0.5 && Math.abs(a.top + a.height / 2 - (b.top + b.height / 2)) <= 0.5 };
+      }),
+    3000,
+  );
   // Back In progress, still new to you: its blue dot there.
   await moveBy("Tidy the logs", "In progress");
   const resumed = await until(async () => {
@@ -507,9 +515,9 @@ const reviewers = () => {
   const names = ["0 Backlog", "1 Todo", "2 In progress", "3 Done", "4 Canceled"];
   check(
     same(notStarted, names.map((n) => (n === "0 Backlog" ? `${n} ✓` : n))) && same(startedOne, names.map((n) => (n === "2 In progress" ? `${n} ✓` : n))) && !!shelved && !!stayed &&
-      !!unread && same(backlogIcon, { ring: true, dots: 0 }) && !!resumed && !!keyed,
-    "every task's Status the same, keys 0 to 4 (Backlog, Todo, In progress, Done, Canceled; archiving's not one), its own picked out; a started one to Backlog, shelved (its worktree kept); written to, still in Backlog; marked unread, its dashed ring alone, no dot (dots on In progress rows only); its Status back to In progress, its blue dot there; 1 picks Todo",
-    { notStarted, startedOne, shelved: !!shelved, stayed: !!stayed, unread: !!unread, backlogIcon, resumed: !!resumed, keyed: !!keyed, place, tidy: await statusOf("Tidy the logs") },
+      !!unread && same(over, { activity: "new", ring: true, size: 6, centered: true }) && !!resumed && !!keyed,
+    "every task's Status the same, keys 0 to 4 (Backlog, Todo, In progress, Done, Canceled; archiving's not one), its own picked out; a started one to Backlog, shelved (its worktree kept); written to, still in Backlog; marked unread, its blue dot over its dashed ring (6 across, centered); its Status back to In progress, its blue dot there; 1 picks Todo",
+    { notStarted, startedOne, shelved: !!shelved, stayed: !!stayed, unread: !!unread, over, resumed: !!resumed, keyed: !!keyed, place, tidy: await statusOf("Tidy the logs") },
   );
 
   // ---- archived (its menu's Archive): off the board, no Archived group (Settings has it, to restore); a link to it, its page

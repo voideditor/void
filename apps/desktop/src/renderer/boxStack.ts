@@ -28,7 +28,10 @@ export function useStacked(area: RefObject<HTMLDivElement | null>, text: string)
     const pad = getComputedStyle(box);
     const inside = box.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
     // Less the buttons, the gap before them, a scrollbar's room (kept, shown or not) and the caret's.
-    const room = inside - buttons.offsetWidth - parseFloat(getComputedStyle(buttons).marginLeft) - (field.offsetWidth - field.clientWidth) - 2;
+    // Its + too, before the words on their line (Composer's AddFiles), with its margins.
+    const add = box.querySelector<HTMLElement>(":scope > .composer-add");
+    const plus = add ? add.offsetWidth + parseFloat(getComputedStyle(add).marginLeft) + parseFloat(getComputedStyle(add).marginRight) : 0;
+    const room = inside - plus - buttons.offsetWidth - parseFloat(getComputedStyle(buttons).marginLeft) - (field.offsetWidth - field.clientWidth) - 2;
     wrap.classList.toggle("stacked", text.includes("\n") || widthOf(text, field) > room);
   });
   useLayoutEffect(() => measure(), [text]);

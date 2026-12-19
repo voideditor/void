@@ -205,8 +205,9 @@ const byId = (id) => saved().find((t) => t.id === id);
   const rowIcons = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban .task-row .task-state > .state-icon")].map((i) => [i.dataset.state, getComputedStyle(i).color, i.closest(".kanban-group").dataset.group]),
   );
+  // Each dot, and whether it's over an icon.
   const dots = await page.evaluate(() =>
-    [...document.querySelectorAll(".kanban .task-row .activity-dot")].map((d) => [d.dataset.activity, getComputedStyle(d).backgroundColor, d.closest(".kanban-group").dataset.group]),
+    [...document.querySelectorAll(".kanban .task-row .activity-dot")].map((d) => [d.dataset.activity, getComputedStyle(d).backgroundColor, d.closest(".kanban-group").dataset.group, !!d.closest(".state-icon")]),
   );
   check(
     statuses.length > 1 &&
@@ -214,15 +215,16 @@ const byId = (id) => saved().find((t) => t.id === id);
       statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)) &&
       rowIcons.length > 0 &&
       rowIcons.every(([state, color, group]) => state === group && group !== "in_progress" && COLOR[state]?.includes(color)) &&
-      // A dot alone in In progress, never a dot on any other group's row (the user's calls, Dec 18-19: "dont show the status
-      // indicator dot if its anything but inprogress").
-      dots.every(([state, color, group]) => group === "in_progress" && COLOR[state]?.includes(color)),
-    "45. The board's groups and Bots top to bottom, no icon on a heading (its arrow there): Done, In progress, Bots, Repeats, Todo, Backlog, Canceled (Bots and Repeats under In progress); each row its group's icon in its color (Done's green), an In progress one its dot alone in its color (asking you orange, new to you blue), never a dot on any other group's row",
+      // A dot alone in In progress; over its icon in Todo or Backlog; never in Repeats, Done or Canceled (the user's calls,
+      // Dec 18-19: "dont show the status indicator dot if its anything but inprogress", then "todo/backlog should show the dot
+      // overlayed on the status symbol keep that").
+      dots.every(([state, color, group, overIcon]) => (group === "in_progress" ? !overIcon : (group === "todo" || group === "backlog") && overIcon) && COLOR[state]?.includes(color)),
+    "45. The board's groups and Bots top to bottom, no icon on a heading (its arrow there): Done, In progress, Bots, Repeats, Todo, Backlog, Canceled (Bots and Repeats under In progress); each row its group's icon in its color (Done's green), an In progress one its dot alone in its color (asking you orange, new to you blue), a Todo or Backlog one's over its icon, never one in Repeats, Done or Canceled",
     { statuses, rowIcons, dots },
   );
-  // Its status button's icon (the first row's, over Done's): not for its row pointed at elsewhere, only for the button itself
-  // (the icon's own 14) pointed at, faded in (150ms) over its own icon, which stays as it is (the user's calls, Dec 19: "only
-  // appear when you hover directly over the exact spot", "the fadein and out on the status hover thing isnt smooth").
+  // Its status button's icon (the first row's, over Done's): never shown over an icon already there, its row pointed at or
+  // the button itself (the user's calls, Dec 19: "only appear when you hover directly over the exact spot", "when i click on
+  // the status it shouldnt change appearance unless there is nothing there"): read two frames on, no fade begun.
   const firstRow = page.locator(".kanban .task-row").first();
   const spotLook = () => firstRow.evaluate((r) => {
     const look = (q) => {
@@ -235,11 +237,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   await frames(2);
   const rowPointed = await spotLook();
   await firstRow.locator(".task-status").hover();
-  const spotShown = async () => {
-    const got = await spotLook();
-    return got.status?.opacity === "1" && got.state?.opacity === "1" && got;
-  };
-  const spotPointed = (await until(spotShown, 3000)) || (await spotLook());
+  await frames(2);
+  const spotPointed = await spotLook();
   const pointed = { row: rowPointed, spot: spotPointed };
   await doneHeading.click();
   // A row's menu (right-click, as its ⋯'s): its Priority first, no Status, its row's own button (the user's calls, Dec 19).
@@ -258,8 +257,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     same(moves, [["Backlog", "0"], ["Todo", "1"], ["In progress", "2"], ["Done", "3"], ["Canceled", "4"]]) &&
       looks.statusAtRest.length === looks.rows && looks.statusAtRest.every((opacity) => opacity === "0") &&
       pointed.row.status?.opacity === "0" && pointed.row.status.fading === 0 && pointed.row.state?.opacity === "1" &&
-      pointed.spot.status?.opacity === "1" && pointed.spot.state?.opacity === "1",
-    "Status: its row's button where its status goes, its icon faded in over its own only while the button's pointed at (not for its row pointed at elsewhere); its picker Backlog, Todo, In progress, Done and Canceled, Linear's keys 0 to 4 by them",
+      pointed.spot.status?.opacity === "0" && pointed.spot.status.fading === 0 && pointed.spot.state?.opacity === "1",
+    "Status: its row's button where its status goes, its icon never over its own icon there, pointed at or not; its picker Backlog, Todo, In progress, Done and Canceled, Linear's keys 0 to 4 by them",
     { moves, statusAtRest: looks.statusAtRest, pointed },
   );
   for (let i = 0; i < 2 && (await page.locator(".menu").count()) > 0; i++) await page.keyboard.press("Escape");

@@ -1,14 +1,10 @@
-/* The team demos share a frame, gray until the illustration starts. */
+/* Center the team demos on the page, gray until the illustration starts. */
 .card {
   position: relative;
   display: grid;
   place-items: center;
   width: 100%;
   min-height: 300px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--field);
   filter: grayscale(1);
   transition: filter 500ms ease;
 }
@@ -33,6 +29,7 @@
   width: min(400px, calc(100% - 32px));
   margin-block: clamp(16px, 7cqw, 36px);
   overflow: hidden;
+  border: 1px solid var(--pane-line);
   border-radius: 10px;
   background: #191817;
   color: var(--pane-text);

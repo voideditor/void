@@ -1003,14 +1003,16 @@ svg {
   font-weight: normal;
 }
 
-/* Set up, in the box's place (SetUp.tsx): its bottom where the box's is, over where its pills' line would be. */
-.new-chat.set-up {
-  padding-bottom: calc(var(--control-md) + 8px);
+/* The empty board composer and its replacement share a footprint. One input line with
+ * 6px above and below, then a 4px gap and one row of pickers. Let wrapped content grow. */
+.new-chat .composer,
+.set-up .notice {
+  min-height: calc(var(--control-lg) + 12px + 4px + var(--control-md));
 }
 
 .set-up .notice {
+  padding: 0;
   border: none;
-  padding-inline: var(--inset-row);
 }
 
 /* Over the input box, 8 above it: the worktree's chats from other agents, three at most, each to go on with here; their icons and heading in line with its text, as the pills under it have theirs. */

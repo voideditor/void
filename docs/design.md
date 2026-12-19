@@ -828,7 +828,9 @@ In a chat, under the reply it's about, something only the user can do (GitHub is
 of it): an outlined block (`--border`, `--radius-md`), 12 by 16 in, its icon (GitHub's mark, 16), then its title (500)
 and under it a detail in `--muted`, and its one button at its right (primary). Done, it's gone, and the agent's told
 ("GitHub’s connected now. Try that again."). A missing or disconnected folder and a team project without a
-checkout all show the same borderless notice in place of the board composer. Its title is “Folder disconnected” and
+checkout all show the same borderless notice in place of the board composer. It fills the empty composer’s entire
+area, including the picker row (76px tall, 8px from the bottom). The icon and action align with the input’s
+outer edges. Allow the notice to grow if its text wraps. Its title is “Folder disconnected” and
 its detail is “Pick a location for this project.” For a known GitHub repository, the split primary button
 has **Default location** on the left and a down chevron on the right. The main button clones into the default project location
 or connects a matching checkout there. The menu offers **Folder already exists** (E) to pick the checkout

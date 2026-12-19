@@ -305,6 +305,11 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     "tool's board has Lee's task and the disconnected folder notice with Default location and its menu",
     { buttons: await setUp.locator("button").allTextContents(), tasks: await titles() },
   );
+  const noticeBounds = await setUp.boundingBox();
+  const edges = await setUp.evaluate((el) => [
+    el.firstElementChild.getBoundingClientRect().left,
+    el.lastElementChild.getBoundingClientRect().right,
+  ]);
   await shot("set-up");
   await folderOptions.click();
   const choices = await page.getByRole("menuitem").evaluateAll((items) => items.map((item) => [item.querySelector(".label").textContent, item.getAttribute("aria-keyshortcuts")]));
@@ -316,6 +321,9 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     "Cancelling the clone picker keeps the project disconnected without an automatic clone");
   await defaultLocation.click();
   await page.locator(".kanban .composer").waitFor({ timeout: 20000 });
+  const composerBounds = await page.locator(".kanban .composer").boundingBox();
+  check(composerBounds && same(noticeBounds, composerBounds) && same(edges, [composerBounds.x, composerBounds.x + composerBounds.width]),
+    "Folder disconnected fills the empty project composer, with the icon and action aligned to its edges", { noticeBounds, composerBounds, edges });
   const tool = readProjects().find((p) => p.id === P_TOOL);
   check(
     tool?.path === path.join(DATA, "projects", "tool") && fs.existsSync(path.join(tool.path, "README.md")) && same(tool.teams, [SIDE]) && (await page.locator(".kanban .board-title").textContent()) === "tool",

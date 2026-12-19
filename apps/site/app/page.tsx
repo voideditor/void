@@ -22,7 +22,7 @@ export default async function Home() {
       <header className="hero">
         <Sky />
         <div className="copy">
-          <h1>An IDE for teams of humans and agents.</h1>
+          <h1>The AI IDE for humans and agents.</h1>
           <p className="tagline">{metadata.description}</p>
           <Downloads stars={stars} />
         </div>

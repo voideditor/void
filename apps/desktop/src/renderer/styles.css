@@ -1218,8 +1218,13 @@ svg {
   margin-left: 8px;
 }
 
-/* Folded, its words more than a line: its buttons a row of their own under them, at its right. */
-.new-chat-box.stacked .composer-box:not(.opened) > .composer-actions {
+/*
+ * Its words more than a line: its buttons a row of their own under them, at its right; opened out, that row's its choices'
+ * too, so opening or folding it never moves them (the user's call, Dec 18: "if i have existing multiline and
+ * expand/collapse it looks buggy": they were taken out of their row as it opened, over the words' last line, and the box
+ * fell 32px before growing, and rose 32px as it folded).
+ */
+.new-chat-box.stacked .composer-box > .composer-actions {
   grid-row: 4;
 }
 

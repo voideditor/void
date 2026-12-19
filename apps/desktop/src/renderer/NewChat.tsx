@@ -84,8 +84,8 @@ const PRIORITY_OPTIONS = [
   ...PRIORITIES.map((p, i) => ({ value: p, label: PRIORITY_LABEL[p], icon: <PriorityIcon priority={p} />, keys: String(i + 1) })),
 ];
 
-/** New sessions start in In progress. A session started from Onboard me also carries the review bot's ID. */
-export type NewTask = { title: string; priority?: Priority; visibility: Visibility; buildsBot?: string } & ({ kind: "run" | "reviewer" } | { kind: "recurring"; schedule: Schedule });
+/** New sessions start in In progress. */
+export type NewTask = { title: string; priority?: Priority; visibility: Visibility } & ({ kind: "run" | "reviewer" } | { kind: "recurring"; schedule: Schedule });
 
 type Fields = { title: string; priority: Priority | undefined; kind: Kind };
 const NO_FIELDS: Fields = { title: "", priority: undefined, kind: "run" };

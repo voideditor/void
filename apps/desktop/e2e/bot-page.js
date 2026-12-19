@@ -784,10 +784,9 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     { reopened, reopenedPick, backSeen },
   );
 
-  // Build for me: a session in its project, opened, its first message asking its Main agent to build the bot with you (its
-  // name, what's written for it so far), the session marked as building it, so its Main agent follows Build a review bot
-  // (in its system prompt, never named in its message); its call saves the instructions to the bot, said in its chat.
-  const testsBot = reviewers().find((r) => r.name === "Tests");
+  // Build for me: an ordinary session in its project, opened, its first message asking its Main agent to build the bot with
+  // you (its name, what's written for it so far), and no skill of its own in its system prompt (the user's call, Dec 18:
+  // "dont add this skill"); its call saves the instructions to the bot, said in its chat.
   await page.locator(".onboard-next").click();
   const askedChat = () =>
     fs.readdirSync(path.join(DATA, "threads")).flatMap((f) => {
@@ -805,7 +804,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await until(async () => !(await page.evaluate(() => window.api.getState())).replying.includes(sessionMade?.id), 15000);
   await page.fill(".thread-composer textarea", "/system");
   await page.press(".thread-composer textarea", "Enter");
-  const skillInPrompt = await until(() => askedChat()?.messages.some((m) => m.role === "assistant" && m.text.includes("You're building a review bot with the user")), 15000);
+  const promptRead = await until(() => askedChat()?.messages.find((m) => m.role === "assistant" && m.text.includes("Be concise."))?.text, 15000);
+  const noSkill = !!promptRead && !/building a review bot/i.test(promptRead);
   await until(async () => !(await page.evaluate(() => window.api.getState())).replying.includes(sessionMade?.id), 15000);
   await page.fill(".thread-composer textarea", '/tool set_reviewer_instructions {"reviewer":"Tests","instructions":"Check the totals round to cents."}');
   await page.press(".thread-composer textarea", "Enter");
@@ -814,15 +814,14 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   check(
     !!sessionMade &&
       sessionMade.projectId === "p-demo" &&
-      sessionMade.buildsBot === testsBot?.id &&
+      !("buildsBot" in sessionMade) &&
       sessionShown === 0 &&
       firstAsk.includes(TESTS_EXAMPLE) &&
-      !/skill|Build a review bot/i.test(firstAsk) &&
-      !!skillInPrompt &&
+      noSkill &&
       !!savedBySession &&
       !!savedLine,
-    "Build for me: a session in its project, opened, its first message asking its Main agent to build the bot with you (its name, what's written for it so far), marked as building it: its Main agent has Build a review bot in its system prompt, never named in its message; its call saves the instructions to the bot, said in its chat",
-    { session: sessionMade && { projectId: sessionMade.projectId, buildsBot: sessionMade.buildsBot, firstAsk: firstAsk.slice(0, 200) }, sessionShown, skillInPrompt, now: reviewers().find((r) => r.name === "Tests")?.instructions, savedLine },
+    "Build for me: an ordinary session in its project, opened, its first message asking its Main agent to build the bot with you (its name, what's written for it so far), no skill of its own in its system prompt; its call saves the instructions to the bot, said in its chat",
+    { session: sessionMade && { projectId: sessionMade.projectId, firstAsk: firstAsk.slice(0, 200) }, sessionShown, noSkill, now: reviewers().find((r) => r.name === "Tests")?.instructions, savedLine },
   );
 
   // ---- a bot made in the box (its Makes, Review bot): its page once it's made, its first line its name, every line kept

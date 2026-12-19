@@ -311,109 +311,69 @@
   stop-color: var(--onboard-light-bottom);
 }
 
-/*
- * Page 1, one thing at a time (7.5s, again and again): the commits made, 350ms apart; from 1.5s each sends a dot to the bot
- * in turn, 700ms apart, arcing 16 over the line (600ms: across steady, up then down), the bot pulsing as it lands and that
- * commit's check popping as it does; from 3.8s, all checked, the merge drawn into main, its end lit; all gone by 7.2s.
- */
+/* Page 1: the session's commits in, each to the bot and checked, then merged into main (6.5s, again and again). */
 .onboard-art .c {
   fill: var(--bg);
   stroke: var(--text);
   stroke-width: 1.7;
   transform-box: fill-box;
   transform-origin: center;
-  animation: onboard-commit 7.5s infinite both;
+  animation: onboard-commit 6.5s infinite both;
 }
 
-.onboard-art .c1 {
-  animation-delay: 350ms;
+.onboard-art :is(.c1, .pk1, .ok1 .okin) {
+  animation-delay: 180ms;
 }
 
-.onboard-art .c2 {
-  animation-delay: 700ms;
+.onboard-art :is(.c2, .pk2, .ok2 .okin) {
+  animation-delay: 360ms;
 }
 
 @keyframes onboard-commit {
-  0% {
+  0%,
+  3% {
     opacity: 0;
     transform: scale(0);
   }
 
-  5% {
-    opacity: 1;
-    transform: scale(1.15);
-  }
-
-  7%,
-  88% {
+  9%,
+  86% {
     opacity: 1;
     transform: scale(1);
   }
 
-  96%,
+  94%,
   100% {
     opacity: 0;
     transform: scale(1);
   }
-}
-
-/* Each commit's dot, its review's turn 700ms after the one before's. */
-.onboard-art :is(.pk1, .pk1 .arc, .ring1, .ok1 .okin) {
-  animation-delay: 700ms;
-}
-
-.onboard-art :is(.pk2, .pk2 .arc, .ring2, .ok2 .okin) {
-  animation-delay: 1400ms;
 }
 
 .onboard-art .pk {
   fill: var(--text);
-  animation: onboard-packet 7.5s linear infinite both;
+  animation: onboard-packet 6.5s infinite both;
 }
 
 @keyframes onboard-packet {
   0%,
-  19.9% {
+  13% {
     opacity: 0;
     transform: translateX(0);
   }
 
-  20% {
+  15% {
     opacity: 1;
-    transform: translateX(0);
   }
 
-  28% {
-    opacity: 1;
+  29% {
+    opacity: 0.9;
     transform: translateX(var(--dx));
   }
 
-  28.6%,
+  31%,
   100% {
     opacity: 0;
     transform: translateX(var(--dx));
-  }
-}
-
-.onboard-art .arc {
-  animation: onboard-arc 7.5s infinite both;
-}
-
-@keyframes onboard-arc {
-  0%,
-  20% {
-    transform: translateY(0);
-    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
-  }
-
-  24% {
-    transform: translateY(-16px);
-    animation-timing-function: cubic-bezier(0.32, 0, 0.67, 0);
-  }
-
-  28%,
-  100% {
-    transform: translateY(0);
   }
 }
 
@@ -423,32 +383,31 @@
   stroke-width: 1.2;
   transform-box: fill-box;
   transform-origin: center;
-  animation: onboard-ring 7.5s infinite both;
+  animation: onboard-ring 6.5s infinite both;
 }
 
 @keyframes onboard-ring {
   0%,
-  27.9% {
+  27% {
     opacity: 0;
-    transform: scale(0.9);
+    transform: scale(0.85);
   }
 
-  28% {
-    opacity: 0.45;
-    transform: scale(0.9);
+  33% {
+    opacity: 0.4;
   }
 
-  38%,
+  50%,
   100% {
     opacity: 0;
-    transform: scale(1.5);
+    transform: scale(1.45);
   }
 }
 
 .onboard-art .okin {
   transform-box: fill-box;
   transform-origin: center;
-  animation: onboard-check 7.5s infinite both;
+  animation: onboard-check 6.5s infinite both;
 }
 
 .onboard-art .okin circle {
@@ -465,22 +424,22 @@
 
 @keyframes onboard-check {
   0%,
-  27.9% {
+  35% {
     opacity: 1;
     transform: scale(0);
   }
 
-  29.5% {
+  40% {
     transform: scale(1.18);
   }
 
-  31%,
-  88% {
+  44%,
+  86% {
     opacity: 1;
     transform: scale(1);
   }
 
-  96%,
+  94%,
   100% {
     opacity: 0;
     transform: scale(1);
@@ -497,22 +456,22 @@
 }
 
 .onboard-art .merge {
-  animation: onboard-merge 7.5s infinite both;
+  animation: onboard-merge 6.5s infinite both;
 }
 
 @keyframes onboard-merge {
   0%,
-  50.6% {
+  50% {
     stroke-dashoffset: 1;
   }
 
-  61.3%,
-  88% {
+  64%,
+  86% {
     opacity: 1;
     stroke-dashoffset: 0;
   }
 
-  96%,
+  94%,
   100% {
     opacity: 0;
     stroke-dashoffset: 0;
@@ -520,22 +479,22 @@
 }
 
 .onboard-art .mainhot {
-  animation: onboard-main 7.5s infinite both;
+  animation: onboard-main 6.5s infinite both;
 }
 
 @keyframes onboard-main {
   0%,
-  61.3% {
+  64% {
     stroke-dashoffset: 1;
   }
 
-  69%,
-  88% {
+  76%,
+  86% {
     opacity: 1;
     stroke-dashoffset: 0;
   }
 
-  96%,
+  94%,
   100% {
     opacity: 0;
     stroke-dashoffset: 0;
@@ -546,26 +505,26 @@
   fill: var(--text);
   transform-box: fill-box;
   transform-origin: center;
-  animation: onboard-merged 7.5s infinite both;
+  animation: onboard-merged 6.5s infinite both;
 }
 
 @keyframes onboard-merged {
   0%,
-  61% {
+  62% {
     transform: scale(0);
   }
 
-  64% {
+  67% {
     transform: scale(1.25);
   }
 
-  66.7%,
-  88% {
+  71%,
+  86% {
     opacity: 1;
     transform: scale(1);
   }
 
-  96%,
+  94%,
   100% {
     opacity: 0;
     transform: scale(1);
@@ -761,7 +720,7 @@
     stroke-dashoffset: 0;
   }
 
-  .onboard-art :is(.pk, .ring, .beat, .flow, .arc) {
+  .onboard-art :is(.pk, .ring, .beat, .flow) {
     opacity: 0;
   }
 }

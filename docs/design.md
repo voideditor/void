@@ -1074,14 +1074,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   250ms. Background runs, bot runs and closed chats use the same transition. Reduced motion and switching tasks show the title
   immediately.
   Just me (when enabled), dictation (when available) and Send sit to the right of one line of text.
-      When the text takes multiple lines, the buttons move below it and the text uses the full width of the box.
-      Expanding or folding the box keeps Just me aligned with the other buttons.
-      Below the box, the expand button and worktree and project pickers sit on the left. On the right, the task type
-      sits immediately before the model picker, followed by permissions. The schedule appears before the task type
-      for Repeats. These controls wrap together when space runs out.
-      Session (`Play`) is the default. The other choices are Review bot (`BotIcon`) and Repeats (`RotateCw`).
-      The menu shows ↩ only beside the selection. The respective tooltips read "Adds to In progress",
-      "Reviews new PRs" and "Runs on a schedule". A review bot uses its Name, else its first line till the default model names
+  When the text takes multiple lines, the buttons move below it and the text uses the full width of the box.
+  When the box opens or folds, the buttons keep their own row below multiline text so the text stays in place.
+  Below the box, the expand button and worktree and project pickers sit on the left. On the right, the task type
+  sits immediately before the model picker, followed by permissions. The schedule appears before the task type
+  for Repeats. These controls wrap together when space runs out.
+  Session (`Play`) is the default. The other choices are Review bot (`BotIcon`) and Repeats (`RotateCw`).
+  The menu shows ↩ only beside the selection. The respective tooltips read "Adds to In progress",
+  "Reviews new PRs" and "Runs on a schedule". A review bot uses its Name, else its first line till the default model names
   it by what it checks (two to six words, as a session's is: the user's call, Dec 18, "bots are autonamed ... following
   similar rules to how it works for sessions"; renamed meanwhile, its name's kept; the new name swapped in place on its row
   and its page's title, NameIn), and the description as its instructions, and the box's model (its pill), with that
@@ -1293,10 +1293,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   lit from above, as Cursor's and Devin's are: "not generic icons"). Page 1, the bot's mark, "Bots review changes before
   they reach main" (nothing under it for now: the user's call, Dec 18, "try leaving out the 'Runs when sessions
   finish...' desc"), and its picture:
-  a session's branch off main, its commits made in turn; then, one at a time, each sends a dot to its bot in an arc over
-  the line (never through the commits after it), the bot pulsing as it lands and that commit checked (`--added`) as it
-  does; then, all checked, merged into main (7.5s, again and again: "the 3 dots sliding doesnt look quite right ... make
-  it clearer"). Page 2, a graduation hat, "Bots continuously improve using context from", then Sessions, Git history,
+  a session's branch off main, its commits in turn, each taken to its bot and checked (`--added`), then
+  merged (6.5s, again and again; the user's call, Dec 18: "i liked the line animation as we originally had it more": an
+  arc over the line, then one dot at a time, were tried and dropped). Spacing its dots out (all at once, at one
+  speed) was tried too and dropped: "no simultanous is bad, jsut do the very orginal way". Any change to its timing was dropped too: "just keep
+  what you orihinall had". Firing rules (halfway, then a quarter of the way) and
+  drawing the dots under the commits were tried after and dropped too: "do it the original way fuckit". Page 2, a graduation hat, "Bots continuously improve using context from", then Sessions, Git history,
   Teammate sessions and Memories, two by two, each its mark, rising in turn; its picture, each flowing into the bot in
   turn, a ring round it filling. Each of the two is read before its Next can be pressed ("forces you to read each page
   before clicking next ... cannot goto next page until the button loads, the next button bg slowly fills left to right"):
@@ -1311,11 +1313,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   `--border` hairlines ("Or start from should be h centered no?"), and the eight bots to start from, two by two, each its
   mark (UI quality, Tests, Code quality, Security, Accessibility, Performance, Docs, No flashes; picked: Start with its
   name). Build for me starts a session in the bot's project, opened, its first message "Build the review bot “name” with
-  me." and what's written for it so far; the session is marked as building it (`Thread.buildsBot`), so its Main agent has
-  Build a review bot (Settings › Skills: look at the project, its tests and CI, its history, its sessions and teammates',
-  what it remembers and its other bots; ask what matters with ask_user_options; draft it as the bots are written; save it
-  with `set_reviewer_instructions` once agreed) in its system prompt, never named in its message ("it should implicitly
-  know to use the skill file"). A bot to start from adds its instructions to the bot's, after what's there (nothing
+  me." and what's written for it so far: an ordinary session, as the board's box makes one, with no skill of its own (the
+  user's call, Dec 18: "dont add this skill ... we will add skills and uversally give it to all sessiions in the
+  future"; a Build a review bot skill, added to such a session's system prompt, was tried and taken out). A bot to start from adds its instructions to the bot's, after what's there (nothing
   written over), the dialog closing on the bot's instructions typed in at their end, yours to change. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is): the sessions it
   reviewed, each a group under its name, "Session: " before it (as the Background tasks tab's groups are: Caret, name, count; open at first), the one
   with the latest run first, and under each a row a review of its commits, newest first, a level in from its heading,

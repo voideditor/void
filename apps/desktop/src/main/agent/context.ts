@@ -26,8 +26,6 @@ export interface PromptContext {
   team: TeamPrompt | null;
   /** The project memory index for this reply. Keep the account and team fixed if the user switches while a tool waits. */
   memories?: MemoryPrompt | null;
-  /** A session started to build a review bot (Thread.buildsBot): Build a review bot's words (Settings › Skills), for its own chat. */
-  botBuild?: string | null;
 }
 
 export interface MemoryPrompt {

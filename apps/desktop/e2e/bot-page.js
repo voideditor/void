@@ -738,7 +738,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     same(first, {
       step: "1 of 3",
       title: "Bots review changes before they reach main",
-      sub: "Runs when sessions finish. Checks changes based on your instructions.",
+      sub: null,
       sources: [],
       picture: true,
       next: "Next",
@@ -765,19 +765,28 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       testsLabel === "Start with Tests" &&
       !!startedFrom &&
       !!typedIn,
-    "Onboard me: a dialog, 1 of 3 (Bots review changes before they reach main, its picture), Next filling as it's read (pressed meanwhile, nothing; ready after its 5s); 2 of 3 (what bots learn from: Sessions, Git history, Teammate sessions, Memories); Back to a page read, ready at once; 3 of 3, Pick a starting bot: Build for me (recommended, picked: Start session) or the 8 to start from; Start with Tests adds its instructions after the bot's, the bot's instructions typed in at their end",
+    "Onboard me: a dialog, 1 of 3 (Bots review changes before they reach main, its picture, nothing under its title for now), Next filling as it's read (pressed meanwhile, nothing; ready after its 5s); 2 of 3 (what bots learn from: Sessions, Git history, Teammate sessions, Memories); Back to a page read, ready at once; 3 of 3, Pick a starting bot: Build for me (recommended, picked: Start session) or the 8 to start from; Start with Tests adds its instructions after the bot's, the bot's instructions typed in at their end",
     { first, filling, stillFirst, firstWait, second, backAgain, third, testsLabel, now: reviewers().find((r) => r.name === "Tests")?.instructions },
+  );
+
+  // Seen before (its first two pages read, on this computer, ever: the user's call, Dec 18): opened again, it's on Pick a
+  // starting bot at once, every page ready (Back to them with no wait).
+  await openOnboarding();
+  const reopened = await pageLook();
+  const reopenedPick = await onboard.evaluate((d) => !!d.querySelector(".onboard-build[data-picked]"));
+  await page.locator(".onboard-back").click();
+  const backSeen = await pageLook();
+  await page.locator(".onboard-next").click();
+  check(
+    reopened.step === "3 of 3" && reopened.title === "Pick a starting bot" && reopened.ready && reopened.back && reopenedPick && backSeen.step === "2 of 3" && backSeen.ready,
+    "seen before, it opens on Pick a starting bot (Build for me picked), every page ready: Back to the one before, its Next full at once",
+    { reopened, reopenedPick, backSeen },
   );
 
   // Build for me: a session in its project, opened, its first message asking its Main agent to build the bot with you (its
   // name, what's written for it so far), the session marked as building it, so its Main agent follows Build a review bot
   // (in its system prompt, never named in its message); its call saves the instructions to the bot, said in its chat.
   const testsBot = reviewers().find((r) => r.name === "Tests");
-  await openOnboarding();
-  await readyIn();
-  await page.locator(".onboard-next").click();
-  await readyIn();
-  await page.locator(".onboard-next").click();
   await page.locator(".onboard-next").click();
   const askedChat = () =>
     fs.readdirSync(path.join(DATA, "threads")).flatMap((f) => {
@@ -935,7 +944,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.locator(".bot-page .bot-instructions-box").waitFor();
   await sleep(400);
   const notForDocs = await onboard.count();
-  check(autoOpened && autoStep === "1 of 3" && autoClosed && notForDocs === 0, "a bot with under 5 words written (made in the box of 3) opens on its onboarding as its Instructions are come to (Escape closes it); one with 5 (Docs) doesn't", { autoOpened, autoStep, autoClosed, notForDocs });
+  check(autoOpened && autoStep === "3 of 3" && autoClosed && notForDocs === 0, "a bot with under 5 words written (made in the box of 3) opens on its onboarding as its Instructions are come to (seen before: on Pick a starting bot; Escape closes it); one with 5 (Docs) doesn't", { autoOpened, autoStep, autoClosed, notForDocs });
 
   check(logs.length === 0, "no errors", logs);
   await app.close();

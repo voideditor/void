@@ -39,6 +39,24 @@ const STARTERS: [Mark, BotExample][] = (
   return example ? [[mark, example]] : [];
 });
 const BUILD = "build";
+/** Kept on this computer once its first two pages have been read (Pick a starting bot reached): from then on it opens there. */
+const SEEN = "bot-onboarding-seen";
+
+function seenBefore(): boolean {
+  try {
+    return localStorage.getItem(SEEN) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markSeen() {
+  try {
+    localStorage.setItem(SEEN, "1");
+  } catch {
+    // Not kept: shown from its start again next time.
+  }
+}
 
 /** How many words there are in what's written. */
 const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean).length;
@@ -67,13 +85,20 @@ export function BotOnboard({ bot, shell }: { bot: RepoReviewer; shell: Shell }) 
  * The onboarding, a dialog of three pages, as the user picked it (Dec 18, of four tried: "C", "obviously make it light mode
  * in light mode dark mode in dark mode"): centered, its page's words over its picture; each of its first two read before
  * its Next can be pressed ("forces you to read each page before clicking next ... the next button bg slowly fills left to
- * right"), a page once read not again. Then a bot to start from: Build for me (a session that builds it with you, from
+ * right"), a page once read not again; once its first two have been read, ever, on this computer, it opens on its last
+ * ("remember if the user has seen the onboarding before, ever, and if thats the case just bring them to pick a starting
+ * bot page"). Then a bot to start from: Build for me (a session that builds it with you, from
  * what's written: the Main agent follows Build a review bot, never named to it), or one of the examples, its words added
  * to the bot's (yours to change).
  */
 function Onboarding({ bot, shell, onClose }: { bot: RepoReviewer; shell: Shell; onClose: () => void }) {
-  const [page, setPage] = useState(0);
-  const [read, setRead] = useState([false, false, true]);
+  // Seen before (ever, on this computer: the user's call, Dec 18): open on Pick a starting bot, every page ready.
+  const [seen] = useState(seenBefore);
+  const [page, setPage] = useState(seen ? PAGES - 1 : 0);
+  const [read, setRead] = useState(seen ? [true, true, true] : [false, false, true]);
+  useEffect(() => {
+    if (page === PAGES - 1) markSeen();
+  }, [page]);
   const [pick, setPick] = useState(BUILD);
   const started = useRef<string | null>(null);
   const ready = read[page] ?? true;
@@ -152,7 +177,6 @@ function PageWords({ page, pick, onPick }: { page: number; pick: string; onPick:
       <>
         <Tile mark="bot" size="badge" />
         <Dialog.Title className="onboard-title">Bots review changes before they reach main</Dialog.Title>
-        <p className="onboard-sub">Runs when sessions finish. Checks changes based on your instructions.</p>
       </>
     );
   if (page === 1)

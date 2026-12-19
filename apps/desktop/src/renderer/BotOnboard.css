@@ -47,6 +47,9 @@
   min-height: 0;
   padding: 40px 40px 0;
   overflow: auto;
+  /* Never a scrollbar (the user's call, Dec 18: "a scrollbar appears and then disappears ... when each page loads"): its words
+     rise in from 6 lower; on a short window it still scrolls, unseen. */
+  scrollbar-width: none;
 }
 
 .onboard-copy > * {
@@ -88,12 +91,6 @@
   line-height: 1.22;
   letter-spacing: -0.015em;
   text-wrap: balance;
-}
-
-.onboard-sub {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-lg);
 }
 
 /* A mark on its tile (botOnboardArt.tsx): 30, lit from above, a hairline round it. */

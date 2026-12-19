@@ -1307,7 +1307,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   lit a little from its top (5% of `--text` into `--bg`), its words centered over its picture, "1 of 3" over them
   (`--faint`), × at its top right. Its own marks, drawn for it (`botOnboardArt.tsx`: a 24 grid, 1.6 wide, each on a tile
   lit from above, as Cursor's and Devin's are: "not generic icons"). Page 1, the bot's mark, "Bots review changes before
-  they reach main", "Runs when sessions finish. Checks changes based on your instructions." (`--muted`), and its picture:
+  they reach main" (nothing under it for now: the user's call, Dec 18, "try leaving out the 'Runs when sessions
+  finish...' desc"), and its picture:
   a session's branch off main, its commits in turn, each taken to its bot and checked (`--added`), then merged (6.5s,
   again and again). Page 2, a graduation hat, "Bots continuously improve using context from", then Sessions, Git history,
   Teammate sessions and Memories, two by two, each its mark, rising in turn; its picture, each flowing into the bot in
@@ -1315,7 +1316,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   before clicking next ... cannot goto next page until the button loads, the next button bg slowly fills left to right"):
   Next (220 wide) fills from its left in `--accent` over 5s, its words turning `--on-accent` as the fill passes, and a
   press meanwhile does nothing (never dimmed: it's waiting, not off); full, it goes on (→ too, ← back); a page once read
-  is ready at once when gone back to; its words rise in as it's shown. Page 3, "Pick a starting bot", no picture: Build
+  is ready at once when gone back to; its words rise in as it's shown, never with a scrollbar ("a scrollbar appears and
+  then disappers ... just dont show scrollbar in that modal ever": it still scrolls, unseen, on a short window). Once its
+  first two pages have been read (Pick a starting bot reached), ever, on this computer, it opens on Pick a starting bot,
+  every page ready ("remember if the user has seen the onboarding before, ever"). Page 3, "Pick a starting bot", no picture: Build
   for me first (its sparkle, "Recommended", "Builds it with you in a session, from what you've written", ↗; picked at
   first: its button says Start session), then "Or start from" and the eight bots to start from, two by two, each its
   mark (UI quality, Tests, Code quality, Security, Accessibility, Performance, Docs, No flashes; picked: Start with its

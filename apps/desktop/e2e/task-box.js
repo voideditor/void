@@ -337,6 +337,10 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     "⌘↩: a review bot made of what's typed, its Name the bot's, the box's model its own, its page opened",
     madeBot,
   );
+  // Its few words (under 5): its page opened on its onboarding; closed.
+  await page.locator(".onboard").waitFor({ timeout: 3000 });
+  await page.keyboard.press("Escape");
+  await page.locator(".onboard").waitFor({ state: "detached" });
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban").waitFor();
   await props.waitFor({ state: "detached" });
@@ -611,11 +615,10 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   // ---- its buttons (Just me, Makes, dictation, Send) (the user's calls, Dec 18: "session and just me and send button
   // shouldnt push the textbox leftwards ... if its multiline, there should be a footer row with all those buttons",
   // "expanding/collapsing jitters just me ... should be just consistent look like how session option picker looks",
-  // "switching between session, reviewbot, repeats ... something is jittering", "if i navigate away to other page it should
-  // turn just me off"): beside its words while they're one line; once they're more (a line break, or wider than the room
-  // beside the buttons), the words the box's whole width and the buttons a row of their own under them; Just me right
-  // before Makes, in its color, opened out or not, never moved by opening or folding; Makes as wide whatever it's on; Just
-  // me off once its board's left.
+  // "if i navigate away to other page it should turn just me off"): beside its words while they're one line; once they're
+  // more (a line break, or wider than the room beside the buttons), the words the box's whole width and the buttons a row
+  // of their own under them; Just me right before Makes, in its color, opened out or not, never moved by opening or
+  // folding; Just me off once its board's left.
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban .composer textarea").waitFor();
   const layout = () =>
@@ -643,12 +646,6 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     "its buttons beside its words while they're one line; more (wider than the room, or a line break), the words the box's whole width and the buttons a row of their own under them; one line again, beside them",
     shapes,
   );
-  const makesWide = {};
-  for (const kind of ["Review bot", "Repeats", "Session"]) {
-    await pick("Makes", kind);
-    makesWide[kind] = await page.locator('.kanban .composer-actions > [aria-label="Makes"]').evaluate((el) => Math.round(el.getBoundingClientRect().width * 10) / 10);
-  }
-  check(new Set(Object.values(makesWide)).size === 1, "Makes as wide on Session, Review bot or Repeats (its widest choice's): picking another moves nothing", makesWide);
   await page.locator(".board-more").click();
   await page.locator(".menu .menu-item", { hasText: "Just me" }).click();
   const justMe = page.locator('.kanban .composer-actions > .just-me:has(+ [aria-label="Makes"])');

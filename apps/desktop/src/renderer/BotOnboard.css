@@ -1,0 +1,717 @@
+/*
+ * Onboard me's onboarding (BotOnboard, docs/design.md, A bot), the one the user picked of four tried (Dec 18: "C",
+ * "obviously make it light mode in light mode dark mode in dark mode"): a dialog centered on whole pixels as every one is,
+ * 640 wide, its words centered over its picture, on the app's own colors (light or dark as the app is), lit a little from
+ * its top (5% of --text into --bg); its page's words rising in as it's shown, its picture playing.
+ */
+.onboard {
+  /* Its tiles' light, from above: --input at top, a little of --sidebar below; their top edge's highlight. */
+  --onboard-light-top: var(--input);
+  --onboard-light-bottom: color-mix(in srgb, var(--sidebar) 60%, var(--input));
+  --onboard-highlight: color-mix(in srgb, var(--input), white 8%);
+  position: fixed;
+  top: round(50%, 1px);
+  left: round(50%, 1px);
+  z-index: 51;
+  display: grid;
+  grid-template-rows: auto minmax(160px, 1fr) auto;
+  width: min(640px, calc(100vw - 48px));
+  max-height: min(620px, calc(100vh - 48px));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: radial-gradient(90% 70% at 50% 0%, color-mix(in srgb, var(--text) 5%, var(--bg)) 0%, var(--bg) 62%);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+  transform: translate(round(-50%, 1px), round(-50%, 1px));
+  -webkit-app-region: no-drag;
+}
+
+/* Its last page, choices and no picture: as tall as they are. */
+.onboard[data-page="2"] {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.onboard > .dialog-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+.onboard-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-height: 0;
+  padding: 40px 40px 0;
+  overflow: auto;
+}
+
+.onboard-copy > * {
+  animation: onboard-rise 450ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.onboard-copy > :nth-child(2) {
+  animation-delay: 50ms;
+}
+
+.onboard-copy > :nth-child(3) {
+  animation-delay: 100ms;
+}
+
+.onboard-copy > :nth-child(4) {
+  animation-delay: 150ms;
+}
+
+.onboard-copy > :nth-child(5) {
+  animation-delay: 200ms;
+}
+
+@keyframes onboard-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.onboard-step {
+  color: var(--faint);
+  font-size: var(--text-sm);
+}
+
+.onboard-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: var(--weight-bold);
+  line-height: 1.22;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.onboard-sub {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-lg);
+}
+
+/* A mark on its tile (botOnboardArt.tsx): 30, lit from above, a hairline round it. */
+.onboard-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: linear-gradient(var(--onboard-light-top), var(--onboard-light-bottom));
+  color: var(--text);
+  box-shadow:
+    inset 0 1px 0 var(--onboard-highlight),
+    0 1px 2px rgb(0 0 0 / 0.06);
+}
+
+.onboard-tile.badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+}
+
+.onboard-tile.big {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+
+.onboard-mark {
+  display: block;
+  flex: none;
+}
+
+/* Page 2: what it learns from, two by two, each with its mark, in turn. */
+.onboard-sources {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  justify-content: center;
+  gap: 10px 22px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.onboard-sources li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--text-lg);
+  animation: onboard-rise 450ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(250ms + var(--i) * 120ms);
+}
+
+/* Page 3: Build for me first, then the bots to start from, two by two. */
+.onboard-build {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--input);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 200ms,
+    box-shadow 200ms;
+}
+
+.onboard-build:hover {
+  background: color-mix(in srgb, var(--input), var(--text) 3%);
+}
+
+.onboard-build[data-picked] {
+  border-color: var(--text);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 9%, transparent);
+}
+
+.onboard-build > .onboard-mark {
+  color: var(--faint);
+}
+
+.onboard-build-words {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-right: auto;
+}
+
+.onboard-build-words b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: var(--weight-bold);
+}
+
+.onboard-rec {
+  padding: 1px 7px;
+  border-radius: var(--radius-full);
+  background: var(--selected);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.onboard-build-words small {
+  color: var(--muted);
+  font-size: var(--text-md);
+}
+
+.onboard-or {
+  margin-top: 6px;
+  align-self: flex-start;
+  color: var(--faint);
+  font-size: var(--text-sm);
+}
+
+.onboard-starters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+}
+
+.onboard-starter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 6px;
+  border-radius: 10px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.onboard-starter .onboard-tile {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.onboard-starter:hover {
+  background: var(--hover);
+}
+
+.onboard-starter[data-picked] {
+  background: var(--selected);
+}
+
+/* Its picture: on a field of dots fading out from its middle. */
+.onboard-stage {
+  position: relative;
+  min-height: 0;
+}
+
+.onboard-stage::before {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--text) 9%, transparent) 1px, transparent 0);
+  background-size: 14px 14px;
+  content: "";
+  mask-image: radial-gradient(80% 70% at 50% 50%, #000 25%, transparent 100%);
+}
+
+.onboard-art {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  width: calc(100% - 40px);
+  height: calc(100% - 40px);
+  overflow: visible;
+}
+
+.onboard-art .ln {
+  fill: none;
+  stroke: var(--faint);
+  stroke-linecap: round;
+  stroke-width: 1.5;
+  opacity: 0.75;
+}
+
+.onboard-art .lbl {
+  fill: var(--faint);
+  font-size: 10.5px;
+}
+
+.onboard-art .gl {
+  fill: none;
+  stroke: var(--text);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.onboard-art .tl {
+  stroke: var(--border);
+}
+
+.onboard-light-top {
+  stop-color: var(--onboard-light-top);
+}
+
+.onboard-light-bottom {
+  stop-color: var(--onboard-light-bottom);
+}
+
+/* Page 1: the session's commits in, each to the bot and checked, then merged into main (6.5s, again and again). */
+.onboard-art .c {
+  fill: var(--bg);
+  stroke: var(--text);
+  stroke-width: 1.7;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: onboard-commit 6.5s infinite both;
+}
+
+.onboard-art :is(.c1, .pk1, .ok1 .okin) {
+  animation-delay: 180ms;
+}
+
+.onboard-art :is(.c2, .pk2, .ok2 .okin) {
+  animation-delay: 360ms;
+}
+
+@keyframes onboard-commit {
+  0%,
+  3% {
+    opacity: 0;
+    transform: scale(0);
+  }
+
+  9%,
+  86% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  94%,
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+.onboard-art .pk {
+  fill: var(--text);
+  animation: onboard-packet 6.5s infinite both;
+}
+
+@keyframes onboard-packet {
+  0%,
+  13% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+
+  15% {
+    opacity: 1;
+  }
+
+  29% {
+    opacity: 0.9;
+    transform: translateX(var(--dx));
+  }
+
+  31%,
+  100% {
+    opacity: 0;
+    transform: translateX(var(--dx));
+  }
+}
+
+.onboard-art .ring {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: onboard-ring 6.5s infinite both;
+}
+
+@keyframes onboard-ring {
+  0%,
+  27% {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+
+  33% {
+    opacity: 0.4;
+  }
+
+  50%,
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+.onboard-art .okin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: onboard-check 6.5s infinite both;
+}
+
+.onboard-art .okin circle {
+  fill: var(--added);
+}
+
+.onboard-art .okin path {
+  fill: none;
+  stroke: #fff;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+@keyframes onboard-check {
+  0%,
+  35% {
+    opacity: 1;
+    transform: scale(0);
+  }
+
+  40% {
+    transform: scale(1.18);
+  }
+
+  44%,
+  86% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  94%,
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+.onboard-art :is(.merge, .mainhot) {
+  fill: none;
+  stroke: var(--text);
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  stroke-linecap: round;
+  stroke-width: 1.7;
+}
+
+.onboard-art .merge {
+  animation: onboard-merge 6.5s infinite both;
+}
+
+@keyframes onboard-merge {
+  0%,
+  50% {
+    stroke-dashoffset: 1;
+  }
+
+  64%,
+  86% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+
+  94%,
+  100% {
+    opacity: 0;
+    stroke-dashoffset: 0;
+  }
+}
+
+.onboard-art .mainhot {
+  animation: onboard-main 6.5s infinite both;
+}
+
+@keyframes onboard-main {
+  0%,
+  64% {
+    stroke-dashoffset: 1;
+  }
+
+  76%,
+  86% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+
+  94%,
+  100% {
+    opacity: 0;
+    stroke-dashoffset: 0;
+  }
+}
+
+.onboard-art .mn {
+  fill: var(--text);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: onboard-merged 6.5s infinite both;
+}
+
+@keyframes onboard-merged {
+  0%,
+  62% {
+    transform: scale(0);
+  }
+
+  67% {
+    transform: scale(1.25);
+  }
+
+  71%,
+  86% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  94%,
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+/* Page 2: each of what it learns from flowing into the bot in turn, its ring filling. */
+.onboard-art .src {
+  animation: onboard-rise 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(150ms + var(--i) * 100ms);
+}
+
+.onboard-art .flow {
+  fill: none;
+  stroke: var(--text);
+  stroke-dasharray: 0.07 1;
+  stroke-dashoffset: 1.07;
+  stroke-linecap: round;
+  stroke-width: 2;
+  animation: onboard-flow 2.4s cubic-bezier(0.45, 0, 0.25, 1) infinite both;
+  animation-delay: calc(var(--i) * 600ms);
+}
+
+@keyframes onboard-flow {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.onboard-art .beat {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: onboard-beat 600ms ease-out 400ms infinite both;
+}
+
+@keyframes onboard-beat {
+  0% {
+    opacity: 0.3;
+    transform: scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+.onboard-art .lvl0 {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 2.5;
+}
+
+.onboard-art .lvl {
+  fill: none;
+  stroke: var(--text);
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  stroke-linecap: round;
+  stroke-width: 2.5;
+  animation: onboard-level 9.6s linear infinite both;
+}
+
+@keyframes onboard-level {
+  0% {
+    stroke-dashoffset: 0.98;
+  }
+
+  92% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+
+  100% {
+    opacity: 0;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Its way on, centered: Back, then Next (and, last, Start), 220 wide. */
+.onboard-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 20px 26px;
+}
+
+.onboard-back {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.onboard-back:hover {
+  background: var(--hover);
+}
+
+/* Filling from its left as its page is read (--read), its words turning as the fill passes; full, it goes on. */
+.onboard-next {
+  position: relative;
+  min-width: 220px;
+  height: 36px;
+  padding: 0 18px;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--input);
+  font-weight: var(--weight-bold);
+}
+
+.onboard-next-fill {
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  animation: onboard-fill var(--read) linear forwards;
+}
+
+.onboard-next-label.on {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--on-accent);
+  clip-path: inset(0 100% 0 0);
+  animation: onboard-wipe var(--read) linear forwards;
+}
+
+.onboard-next[data-ready] {
+  border-color: var(--accent);
+  cursor: pointer;
+}
+
+.onboard-next[data-ready] .onboard-next-fill {
+  transform: none;
+  animation: none;
+}
+
+.onboard-next[data-ready] .onboard-next-label.on {
+  clip-path: inset(0);
+  animation: none;
+}
+
+.onboard-next[data-ready]:hover .onboard-next-fill {
+  opacity: 0.86;
+}
+
+@keyframes onboard-fill {
+  to {
+    transform: none;
+  }
+}
+
+@keyframes onboard-wipe {
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@media (max-width: 560px) {
+  .onboard-copy {
+    padding: 36px 22px 0;
+  }
+
+  .onboard-starters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* With less motion asked for: the pictures still, as they end; the words at once. The fill still marks the reading. */
+@media (prefers-reduced-motion: reduce) {
+  .onboard-copy > *,
+  .onboard-sources li,
+  .onboard-art * {
+    animation: none !important;
+  }
+
+  .onboard-art :is(.c, .okin, .mn) {
+    opacity: 1;
+    transform: none;
+  }
+
+  .onboard-art :is(.merge, .mainhot, .lvl) {
+    stroke-dashoffset: 0;
+  }
+
+  .onboard-art :is(.pk, .ring, .beat, .flow) {
+    opacity: 0;
+  }
+}

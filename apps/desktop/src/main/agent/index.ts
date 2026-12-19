@@ -74,6 +74,7 @@ export function systemPrompt(ctx: PromptContext): string {
     ...(background ? [] : workLines(ctx)),
     ...(ctx.team ? teamLines(ctx.team, background) : []),
     ...memoryLines(ctx),
+    ...(ctx.botBuild ? ["", ctx.botBuild, ""] : []),
     "Be concise.",
     ...(ctx.instructions ? ["", ctx.instructions] : []),
   ].join("\n");

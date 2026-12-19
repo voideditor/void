@@ -856,35 +856,28 @@
 }
 
 /*
- * Its suggestions (BotSuggestions): text right over its words, free-floating, no box (the user's calls, Dec 18: "above the
- * text in best way possible", "not in a box but freefloating text"): Refine with AI and Examples, text buttons
- * (.button.ghost.small: their icon and words --muted, no border or fill), 4 apart, the first one's icon where the words
- * start (the row hung its padding and border past their edge: what lines up is what's seen), 16 under the tab bar and 12
- * over the words, so the room above their words and below them is about even (23 and 22 to the letters). Their room is
- * kept, shown or not, so the words never move.
+ * Its Onboard me (BotOnboard): a text button right over its words, free-floating (the user's calls, Dec 18: "above the
+ * text in best way possible", "not in a box but freefloating text", then "it should just be a Onboard me (recommended)"):
+ * .button.ghost.small, its mark and words --muted, "(recommended)" --faint, its icon where the words start (the row hung
+ * its padding and border past their edge: what lines up is what's seen), 16 under the tab bar and 12 over the words, so the
+ * room above its words and below them is about even. Its room is kept, shown or not, so the words never move.
  *
- * There while the instructions are typed in (the caret in them, or the focus on one of these) or its dialog's open (the
- * user's call, Dec 18: "only fade in on focus not on hover"); hidden, out of reach too (a press there puts the caret in
- * the words). In at once (the user's call: "ZERO delay before they fadein"), a button at a time, each fading up into place
- * (the user's calls: "the delay between showing the first and the second button should be larger, the whole animation
- * should also be significantly slower", "i dont like how they rotate up from the bottom"): the fade-up most sites use, on
- * Material 3's curves: each starts 8 low and clear, then rises into place as it fades in, its rise 1400ms on the
- * emphasized decelerate curve, its opacity 900ms; the second 350ms after the first. Out, both at once and quicker (450ms,
- * on the emphasized accelerate curve), back down. Pointed at, one's words and icon brighten a little (35% of the way from
- * --muted to --text, fading 250ms) with the pointing hand, no background (the user's calls: "just dont give them hover bg
- * when hover", "the fade between brightness needs to exist"). Only opacity, a transform and a color: nothing's laid out
- * again as they play. At once with less motion asked for.
+ * There while the instructions are typed in (the caret in them, or the focus on it) or its onboarding's open (the user's
+ * call, Dec 18: "only fade in on focus not on hover"); hidden, out of reach too (a press there puts the caret in the
+ * words). In at once, fading up into place: from 8 low and clear, its rise 1400ms on Material 3's emphasized decelerate
+ * curve, its opacity 900ms ("significantly slower"); out quicker (450ms), back down. Pointed at, its words and mark
+ * brighten a little (35% of the way from --muted to --text, fading 250ms) with the pointing hand, no background ("just
+ * dont give them hover bg when hover", "the fade between brightness needs to exist"). Only opacity, a transform and a
+ * color: nothing's laid out again as it plays. At once with less motion asked for.
  */
-.bot-suggestions {
+.bot-onboard {
   display: flex;
-  gap: 4px;
-  /* As wide as they are, from the column's start. */
   width: fit-content;
   margin: 0 0 0 max(0px, (100% - 720px) / 2);
   translate: -9px 0;
 }
 
-.bot-suggestions > .button {
+.bot-onboard > .button {
   visibility: hidden;
   opacity: 0;
   transform: translateY(8px);
@@ -895,8 +888,8 @@
     visibility 0s linear 450ms;
 }
 
-.bot-instructions:focus-within > .bot-suggestions > .button,
-.bot-suggestions[data-open] > .button {
+.bot-instructions:focus-within > .bot-onboard > .button,
+.bot-onboard[data-open] > .button {
   visibility: visible;
   opacity: 1;
   transform: none;
@@ -907,100 +900,25 @@
     visibility 0s;
 }
 
-.bot-instructions:focus-within > .bot-suggestions > .button + .button,
-.bot-suggestions[data-open] > .button + .button {
-  /* Its rise later, its hover's fade not. */
-  transition-delay: 350ms, 350ms, 0ms, 350ms;
-}
-
-.bot-instructions > .bot-suggestions > .button.ghost {
+.bot-instructions > .bot-onboard > .button.ghost {
   cursor: pointer;
 }
 
-.bot-instructions > .bot-suggestions > .button.ghost:hover {
+.bot-instructions > .bot-onboard > .button.ghost:hover {
   background: none;
   color: color-mix(in srgb, var(--text) 35%, var(--muted));
 }
 
+.bot-onboard-rec {
+  color: var(--faint);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .bot-suggestions > .button,
-  .bot-instructions:focus-within > .bot-suggestions > .button,
-  .bot-suggestions[data-open] > .button {
+  .bot-onboard > .button,
+  .bot-instructions:focus-within > .bot-onboard > .button,
+  .bot-onboard[data-open] > .button {
     transition: none;
   }
-}
-
-/*
- * See examples (BotExamples): a dialog as wide as a page's column of words (720), its names listed at its left (180, a
- * menu's rows, 30 tall), the one picked in --selected as a menu's is; at its right, in a box of its own, that one's: what it
- * checks in a line (--muted), then its instructions as typed; 280 tall, so picking another moves nothing.
- */
-.alert.bot-examples {
-  width: min(720px, calc(100vw - 48px));
-}
-
-.bot-examples-body {
-  display: grid;
-  grid-template-columns: 180px 1fr;
-  gap: 12px;
-  height: 280px;
-}
-
-.bot-examples-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-height: 0;
-  overflow-y: auto;
-  outline: none;
-}
-
-.bot-example {
-  display: flex;
-  flex: none;
-  align-items: center;
-  height: 30px;
-  padding: 0 8px;
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  cursor: pointer;
-}
-
-.bot-example:hover {
-  background: var(--hover);
-}
-
-.bot-example[aria-selected="true"] {
-  background: var(--selected);
-}
-
-/* The list focused (as it opens, from the keyboard): the one picked outlined too, so it's clear the keys move it. */
-.bot-examples-list:focus-visible > .bot-example[aria-selected="true"] {
-  outline: 1px solid var(--border);
-}
-
-.bot-examples-preview {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 0;
-  padding: 12px 14px;
-  overflow-y: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  user-select: text;
-}
-
-.bot-examples-says {
-  margin: 0;
-  color: var(--muted);
-}
-
-.bot-examples-text {
-  margin: 0;
-  color: var(--text);
-  line-height: var(--leading-md);
-  white-space: pre-wrap;
 }
 
 /* Under its title bar, beside a run's Transcript as a chat is beside its column: its tab bar, then its tab. */

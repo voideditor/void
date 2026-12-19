@@ -6,7 +6,7 @@ import { asTyped } from "../shared/instructions";
 import type { RepoReviewer, Review, ReviewRun, Thread } from "../shared/types";
 import { api } from "./api";
 import { BotModel } from "./BotModel";
-import { BotSuggestions } from "./BotSuggestions";
+import { BotOnboard } from "./BotOnboard";
 import { TabItem } from "./ChatTabs";
 import { commitsQuery, diffQuery } from "./DiffView";
 import { Kept, KeptPlace, KeptViews, useDrawn, useKept } from "./kept";
@@ -144,16 +144,16 @@ function Instructions({ bot, shell, onOpenSettings }: { bot: RepoReviewer; shell
   // should focus"): typing in it, at its end, as a page's editor does (Linear's description, Notes).
   const typeAtEnd = (e: MouseEvent<HTMLDivElement>) => {
     const field = box.current;
-    // Its suggestions' card and its model's picker take their own press; so does a dialog or menu opened from one, whose
+    // Its Onboard me and its model's picker take their own press; so does a dialog or menu opened from one, whose
     // presses come here too (React's, through its portal) though it's drawn elsewhere.
-    if (!field || e.target === field || !(e.target instanceof Element) || !e.currentTarget.contains(e.target) || e.target.closest("button, .bot-suggestions")) return;
+    if (!field || e.target === field || !(e.target instanceof Element) || !e.currentTarget.contains(e.target) || e.target.closest("button, .bot-onboard")) return;
     e.preventDefault();
     field.focus();
     field.setSelectionRange(field.value.length, field.value.length);
   };
   return (
     <div className="bot-instructions" onMouseDown={typeAtEnd}>
-      <BotSuggestions bot={bot} shell={shell} />
+      <BotOnboard bot={bot} shell={shell} />
       <textarea ref={box} className="bot-instructions-box" aria-label="Instructions" placeholder={PLACEHOLDER} value={typed ?? asTyped(bot.instructions)} spellCheck={false} onChange={(e) => change(e.target.value)} onBlur={leave} />
       <div className="bot-instructions-foot">
         <BotModel bot={bot} onOpenSettings={onOpenSettings} />

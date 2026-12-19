@@ -284,7 +284,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.keyboard.press("Enter");
   await page.keyboard.type("Lint it too");
   const saved = await until(() => reviewers().find((r) => r.id === "b-tests")?.instructions === `${TESTS}\nLint it too`, 5000);
-  const afterEdit = { text: await box.inputValue(), focused: await box.evaluate((el) => el === document.activeElement), buttons: await page.locator('.bot-page .bot-instructions button:not([aria-label="Model"], .bot-suggestions > button)').count() };
+  const afterEdit = { text: await box.inputValue(), focused: await box.evaluate((el) => el === document.activeElement), buttons: await page.locator('.bot-page .bot-instructions button:not([aria-label="Model"], .bot-onboard > button)').count() };
   check(
     !!saved && same(afterEdit, { text: `${TESTS}\nLint it too`, focused: true, buttons: 0 }),
     "typed in at once, nothing to click: saved as it's typed (after a rest), as typed, the box keeping the focus; no Save button",
@@ -585,21 +585,16 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     { viaBack, viaClose, viaName, viaNext, allCrumbs, viaAll, forward, viaAllCrumb },
   );
 
-  // ---- its Instructions' suggestions (the user's calls, Dec 18: "Create with session and See examples ... in a good looking
-  // subtle way", "Refine with AI", "only fade in on focus not on hover", "ZERO delay before they fadein", "the delay between
-  // showing the first and the second button should be larger, the whole animation should also be significantly slower",
-  // "i dont like how they rotate up from the bottom", "just dont give them hover bg when hover", then, after a card at the
-  // corners, "above the text in best way possible" and "not in a box but freefloating text"): text buttons right over its
-  // words (no border or fill, --muted, an icon each: Sparkles, then Lightbulb), 4 apart, the first one's icon where the
-  // words start, 16 under the tab bar and 12 over the words, their room kept (the words 52 under the tab bar either way);
-  // hidden and out of reach till the instructions are typed in (pointing at the words doesn't bring them), then each
-  // fading up into place in turn at once, the second 350ms after the first (opacity 900ms, rise 1400ms; out in 350/450ms);
-  // one pointed at, its words a little brighter (35% toward --text, fading 250ms), the hand, no background; none on Runs.
+  // ---- its Instructions' Onboard me (the user's calls, Dec 18: "it should just be a Onboard me (recommended)", over the
+  // words as its suggestions were, "only fade in on focus not on hover"): one text button (no border or fill, --muted, its
+  // hat mark), "(recommended)" --faint, its mark where the words start, 16 under the tab bar and 12 over the words (52
+  // under it either way); hidden and out of reach till the instructions are typed in (pointing at the words doesn't bring
+  // it), then fading up at once; pointed at, a little brighter, the hand, no background; none on Runs.
   await openBoard();
   await botRow("Tests").click();
   await tab("Instructions").click();
   await page.locator(".bot-page .bot-instructions-box").waitFor();
-  const suggestionsLook = () =>
+  const onboardLook = () =>
     page.evaluate(() => {
       const shownTab = [...document.querySelectorAll(".bot-page .bot-instructions")].find((el) => el.getClientRects().length > 0);
       const bar = document.querySelector(".bot-page .main-header").getBoundingClientRect();
@@ -609,52 +604,45 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       document.body.append(probe);
       const muted = getComputedStyle(probe).color;
       probe.remove();
-      const buttons = [...shownTab.querySelectorAll(":scope > .bot-suggestions > button")];
-      const [first, second] = buttons.map((b) => b.getBoundingClientRect());
+      const button = shownTab.querySelector(":scope > .bot-onboard > button");
+      const st = button && getComputedStyle(button);
+      const at = button?.getBoundingClientRect();
       return {
-        shown: buttons.length > 0 && buttons.every((b) => getComputedStyle(b).visibility === "visible" && Number(getComputedStyle(b).opacity) === 1),
-        hidden: buttons.every((b) => getComputedStyle(b).visibility === "hidden"),
-        flat: buttons.map((b) => getComputedStyle(b).transform === "none"),
-        timing: buttons.map((b) => `${getComputedStyle(b).transitionDelay.split(",")[0]}+${getComputedStyle(b).transitionDuration}`),
-        buttons: buttons.map((b) => {
-          const st = getComputedStyle(b);
-          return { words: b.textContent, icon: [...(b.querySelector("svg")?.classList ?? [])].find((c) => c !== "lucide") ?? null, quiet: st.borderTopColor === "rgba(0, 0, 0, 0)" && st.backgroundColor === "rgba(0, 0, 0, 0)" && st.color === muted };
-        }),
-        iconAtWords: first ? Math.round(buttons[0].querySelector("svg").getBoundingClientRect().left - words.left) : null,
-        apart: second ? Math.round(second.left - first.right) : null,
-        underBar: first ? Math.round(first.top - bar.bottom) : null,
-        overWords: first ? Math.round(words.top - first.bottom) : null,
+        words: button?.textContent ?? null,
+        mark: !!button?.querySelector("svg.onboard-mark"),
+        shown: st?.visibility === "visible" && Number(st.opacity) === 1 && st.transform === "none",
+        hidden: st?.visibility === "hidden",
+        quiet: st?.borderTopColor === "rgba(0, 0, 0, 0)" && st?.backgroundColor === "rgba(0, 0, 0, 0)" && st?.color === muted,
+        markAtWords: button ? Math.round(button.querySelector("svg").getBoundingClientRect().left - words.left) : null,
+        underBar: at ? Math.round(at.top - bar.bottom) : null,
+        overWords: at ? Math.round(words.top - at.bottom) : null,
         wordsUnderBar: Math.round(words.top - bar.bottom),
       };
     });
-  // Away from it, nothing typed in: hidden, their room kept.
   await page.locator(".bot-page .main-header").hover();
   await page.evaluate(() => document.activeElement?.blur());
-  const rest = await until(async () => {
-    const got = await suggestionsLook();
+  const onboardRest = await until(async () => {
+    const got = await onboardLook();
     return got.hidden && got;
   }, 3000);
-  // The words pointed at: still hidden.
   await page.locator(".bot-page .bot-instructions-box").hover();
   await sleep(250);
-  const pointed = await suggestionsLook();
-  // Typed in (pressed: the caret in it), the pointer away: in.
+  const onboardPointed = await onboardLook();
   await page.locator(".bot-page .bot-instructions-box").click();
   await page.locator(".bot-page .main-header").hover();
-  const active = await until(async () => {
-    const got = await suggestionsLook();
-    return got.shown && got.flat.every(Boolean) && got;
-  }, 5000);
-  // One pointed at: its words a little brighter, faded to, the hand, no background.
-  await page.locator(".bot-page .bot-suggestions > button", { hasText: "Examples" }).hover();
-  const pointedLook = await until(async () => {
+  const onboardTyping = await until(async () => {
+    const got = await onboardLook();
+    return got.shown && got;
+  }, 4000);
+  await page.locator(".bot-page .bot-onboard > button").hover();
+  const onboardHover = await until(async () => {
     const got = await page.evaluate(() => {
       const probe = document.createElement("span");
       probe.style.color = "color-mix(in srgb, var(--text) 35%, var(--muted))";
       document.body.append(probe);
       const brighter = getComputedStyle(probe).color;
       probe.remove();
-      const st = getComputedStyle([...document.querySelectorAll(".bot-page .bot-suggestions > button")].find((b) => b.textContent === "Examples" && b.getClientRects().length > 0));
+      const st = getComputedStyle([...document.querySelectorAll(".bot-page .bot-onboard > button")].find((b) => b.getClientRects().length > 0));
       return { words: st.color === brighter, cursor: st.cursor, background: st.backgroundColor };
     });
     return got.words && got;
@@ -663,100 +651,139 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.evaluate(() => document.activeElement?.blur());
   await tab("Runs").click();
   await page.locator(".bot-page .running-row").first().waitFor({ timeout: 3000 });
-  const suggestionsOnRuns = await page.locator(".bot-page .bot-suggestions:visible").count();
+  const onboardOnRuns = await page.locator(".bot-page .bot-onboard:visible").count();
   await tab("Instructions").click();
   await page.locator(".bot-page .bot-instructions-box").waitFor();
   check(
-    !!rest &&
-      rest.wordsUnderBar === 52 &&
-      same(rest.flat, [false, false]) &&
-      rest.timing.every((t) => t === "0s+0.35s, 0.45s, 0.25s, 0s") &&
-      pointed.hidden &&
-      same(active && { ...active, timing: undefined, hidden: undefined }, {
-        shown: true,
-        hidden: undefined,
-        flat: [true, true],
-        timing: undefined,
-        buttons: [
-          { words: "Refine with AI", icon: "lucide-sparkles", quiet: true },
-          { words: "Examples", icon: "lucide-lightbulb", quiet: true },
-        ],
-        iconAtWords: 0,
-        apart: 4,
-        underBar: 16,
-        overWords: 12,
-        wordsUnderBar: 52,
-      }) &&
-      same(active.timing, ["0s+0.9s, 1.4s, 0.25s, 0s", "0.35s+0.9s, 1.4s, 0.25s, 0s"]) &&
-      same(pointedLook, { words: true, cursor: "pointer", background: "rgba(0, 0, 0, 0)" }) &&
-      suggestionsOnRuns === 0,
-    "on its Instructions, right over its words, free-floating: Refine with AI (Sparkles) and Examples (Lightbulb), text buttons (no border or fill, --muted), 4 apart, the first icon where the words start, 16 under the tab bar and 12 over the words (52 under it either way); hidden till the words are typed in (not as they're pointed at), then each fading up in turn at once, the second 350ms after the first; one pointed at: a little brighter, the hand, no background; none on Runs",
-    { rest, pointed: pointed.hidden, active, pointedLook, suggestionsOnRuns },
+    !!onboardRest &&
+      onboardRest.wordsUnderBar === 52 &&
+      onboardPointed.hidden &&
+      same(onboardTyping && { ...onboardTyping, hidden: undefined }, { words: "Onboard me (recommended)", mark: true, shown: true, hidden: undefined, quiet: true, markAtWords: 0, underBar: 16, overWords: 12, wordsUnderBar: 52 }) &&
+      same(onboardHover, { words: true, cursor: "pointer", background: "rgba(0, 0, 0, 0)" }) &&
+      onboardOnRuns === 0,
+    "on its Instructions, right over its words: Onboard me (recommended), a text button (no border or fill, --muted, its hat mark where the words start), 16 under the tab bar and 12 over the words (52 under it either way); hidden till the words are typed in (not as they're pointed at); pointed at: a little brighter, the hand, no background; none on Runs",
+    { onboardRest, onboardPointed: onboardPointed.hidden, onboardTyping, onboardHover, onboardOnRuns },
   );
-  // Examples: a dialog (Examples), its names at its left, the first picked and the list focused, its instructions at its
-  // right; Down picks the next; Copy (its one button) puts it on the clipboard, never in the bot's instructions (the user's
-  // call, Dec 18: "make the user copy the example"), Copied after; closed, the instructions have the focus at their end.
+
+  // ---- its onboarding (the user's calls, Dec 18: "it opens modal", three pages, "forces you to read each page before
+  // clicking next ... cannot goto next page until the button loads, the next button bg slowly fills left to right", then,
+  // of four versions, "C", "light mode in light mode dark mode in dark mode"): a dialog, its page's words over its picture:
+  // 1 of 3, Bots review changes before they reach main; Next filling as it's read (pressed meanwhile, nothing), then on;
+  // 2 of 3, what bots learn from; Back to a page read, its Next full at once; 3 of 3, Pick a starting bot: Build for me
+  // (recommended, picked at first: Start session) or one of the bots to start from (Start with its name). Started from
+  // Tests: its instructions after the bot's, the dialog gone, the bot's instructions typed in at their end.
+  const onboard = page.locator(".onboard");
+  const pageLook = () =>
+    onboard.evaluate((d) => ({
+      step: d.querySelector(".onboard-step")?.textContent ?? null,
+      title: d.querySelector(".onboard-title")?.textContent ?? null,
+      sub: d.querySelector(".onboard-sub")?.textContent ?? null,
+      sources: [...d.querySelectorAll(".onboard-sources li")].map((li) => li.textContent),
+      picture: !!d.querySelector(".onboard-stage svg.onboard-art"),
+      next: d.querySelector(".onboard-next .onboard-next-label")?.textContent ?? null,
+      ready: d.querySelector(".onboard-next")?.hasAttribute("data-ready") ?? false,
+      waiting: d.querySelector(".onboard-next")?.getAttribute("aria-disabled") ?? null,
+      back: !!d.querySelector(".onboard-back"),
+    }));
+  const openOnboarding = async () => {
+    await page.locator(".bot-page .bot-instructions-box").focus();
+    await page.locator(".bot-page .bot-onboard > button").click();
+    await onboard.waitFor({ timeout: 3000 });
+  };
+  const readyIn = async () => {
+    const t0 = Date.now();
+    await page.locator(".onboard-next[data-ready]").waitFor({ timeout: 8000 });
+    return Date.now() - t0;
+  };
   const instructionsBefore = reviewers().find((r) => r.name === "Tests")?.instructions ?? "";
-  await page.evaluate(() => {
-    window.__copied = [];
-    navigator.clipboard.writeText = async (text) => void window.__copied.push(text);
-  });
-  await page.locator(".bot-page .bot-instructions-box").focus();
-  await page.locator(".bot-page .bot-suggestions > button", { hasText: "Examples" }).click();
-  const examplesDialog = page.locator(".alert.bot-examples");
-  await examplesDialog.waitFor({ timeout: 3000 });
-  const examplesOpened = await examplesDialog.evaluate((d) => ({
-    title: d.querySelector(".alert-title")?.textContent ?? null,
-    names: [...d.querySelectorAll(".bot-example")].map((e) => e.textContent),
-    picked: d.querySelector('.bot-example[aria-selected="true"]')?.textContent ?? null,
-    text: d.querySelector(".bot-examples-text")?.textContent ?? null,
-    buttons: [...d.querySelectorAll(".alert-buttons button")].map((b) => [b.textContent, b.classList.contains("primary")]),
-    focused: !!document.activeElement?.matches(".bot-examples-list"),
+  await openOnboarding();
+  const first = await pageLook();
+  const filling = await onboard.evaluate((d) => getComputedStyle(d.querySelector(".onboard-next-fill")).animationName);
+  // Pressed as it fills (forced: Playwright waits out aria-disabled), nothing.
+  await page.locator(".onboard-next").click({ force: true });
+  const stillFirst = (await pageLook()).step;
+  const firstWait = await readyIn();
+  await page.locator(".onboard-next").click();
+  const second = await pageLook();
+  await page.locator(".onboard-back").click();
+  const backAgain = await pageLook();
+  await page.locator(".onboard-next").click();
+  await readyIn();
+  await page.locator(".onboard-next").click();
+  const third = await onboard.evaluate((d) => ({
+    step: d.querySelector(".onboard-step")?.textContent ?? null,
+    title: d.querySelector(".onboard-title")?.textContent ?? null,
+    build: d.querySelector(".onboard-build")?.textContent ?? null,
+    buildPicked: !!d.querySelector(".onboard-build")?.hasAttribute("data-picked"),
+    starters: [...d.querySelectorAll(".onboard-starter")].map((b) => b.textContent),
+    picture: !!d.querySelector(".onboard-stage"),
+    next: d.querySelector(".onboard-next .onboard-next-label")?.textContent ?? null,
+    ready: !!d.querySelector(".onboard-next")?.hasAttribute("data-ready"),
   }));
-  await page.keyboard.press("ArrowDown");
-  const examplesNext = await examplesDialog.evaluate((d) => ({ picked: d.querySelector('.bot-example[aria-selected="true"]')?.textContent ?? null, text: d.querySelector(".bot-examples-text")?.textContent ?? null }));
-  // Clicked in (another picked, its words selected from), the dialog keeps the focus: its presses reach the instructions'
-  // press-anywhere-to-type through React's portal, which lets them be (the instructions never take the focus meanwhile).
-  await page.evaluate(() => {
-    window.__instructionsFocused = false;
-    document.querySelector(".bot-page .bot-instructions-box").addEventListener("focus", () => (window.__instructionsFocused = true));
-  });
-  await examplesDialog.locator(".bot-example", { hasText: "Security" }).click();
-  await examplesDialog.locator(".bot-examples-text").click();
-  const examplesClicked = await page.evaluate(() => ({ picked: document.querySelector('.bot-examples .bot-example[aria-selected="true"]')?.textContent ?? null, instructionsFocused: window.__instructionsFocused }));
-  await examplesDialog.locator(".bot-example", { hasText: "Code quality" }).click();
-  await examplesDialog.locator(".alert-buttons button", { hasText: "Copy" }).click();
-  const copiedSays = await until(async () => ((await examplesDialog.locator(".alert-buttons button").textContent()) === "Copied" ? "Copied" : null), 3000);
-  const copied = await page.evaluate(() => window.__copied);
-  await page.keyboard.press("Escape");
-  await examplesDialog.waitFor({ state: "detached" });
-  // The dialog gone, the focus is put back a moment after (Radix's, as it closes: a tick later), so it's waited on.
-  const pasteReady = await until(
+  await onboard.locator(".onboard-starter", { hasText: "Tests" }).click();
+  const testsLabel = await onboard.locator(".onboard-next .onboard-next-label:not(.on)").textContent();
+  await page.locator(".onboard-next").click();
+  await onboard.waitFor({ state: "detached" });
+  const TESTS_EXAMPLE = "Check that every change comes with tests that cover it, and that the tests it touches were run and pass. Fail on a change with no test, or on a test skipped, weakened or failing.";
+  const startedFrom = await until(() => reviewers().find((r) => r.name === "Tests")?.instructions === `${instructionsBefore.trim()}\n\n${TESTS_EXAMPLE}`, 5000);
+  const typedIn = await until(
     () =>
       page.evaluate(() => {
-        const box = document.querySelector(".bot-page .bot-instructions-box");
-        return box === document.activeElement && box.selectionStart === box.value.length;
+        const box = [...document.querySelectorAll(".bot-page .bot-instructions-box")].find((el) => el.getClientRects().length > 0);
+        return box === document.activeElement && box.selectionStart === box.value.length && box.value.endsWith("weakened or failing.");
       }),
-    2000,
+    3000,
   );
-  await sleep(700);
-  const untouched = reviewers().find((r) => r.name === "Tests")?.instructions === instructionsBefore;
   check(
-    examplesOpened.title === "Examples" && examplesOpened.names.length === 8 && examplesOpened.picked === "Tests" && /^Check that every change comes with tests/.test(examplesOpened.text ?? "") &&
-      same(examplesOpened.buttons, [["Copy", true]]) && examplesOpened.focused && examplesNext.picked === "Code quality" && same(examplesClicked, { picked: "Security", instructionsFocused: false }) &&
-      copiedSays === "Copied" && same(copied, [examplesNext.text]) && !!pasteReady && untouched,
-    "Examples: a dialog (Examples), its 8 names at its left, the first picked, the list focused, its instructions at its right; Down picks the next; clicked, one's picked, the dialog keeping the focus; Copy puts it on the clipboard (Copied), the bot's instructions untouched; closed, they have the focus at their end, ready to paste",
-    { pasteReady, untouched, copiedSays, examplesClicked, examplesNext: examplesNext.picked, examplesOpened: { ...examplesOpened, text: examplesOpened.text?.slice(0, 40) }, copied: copied.map((c) => c.slice(0, 40)) },
+    same(first, {
+      step: "1 of 3",
+      title: "Bots review changes before they reach main",
+      sub: "Runs when sessions finish. Checks changes based on your instructions.",
+      sources: [],
+      picture: true,
+      next: "Next",
+      ready: false,
+      waiting: "true",
+      back: false,
+    }) &&
+      filling === "onboard-fill" &&
+      stillFirst === "1 of 3" &&
+      firstWait > 3000 &&
+      same(second, { step: "2 of 3", title: "Bots continuously improve using context from", sub: null, sources: ["Sessions", "Git history", "Teammate sessions", "Memories"], picture: true, next: "Next", ready: false, waiting: "true", back: true }) &&
+      backAgain.step === "1 of 3" &&
+      backAgain.ready &&
+      same(third, {
+        step: "3 of 3",
+        title: "Pick a starting bot",
+        build: "Build for me RecommendedBuilds it with you in a session, from what you've written",
+        buildPicked: true,
+        starters: ["UI quality", "Tests", "Code quality", "Security", "Accessibility", "Performance", "Docs", "No flashes"],
+        picture: false,
+        next: "Start session",
+        ready: true,
+      }) &&
+      testsLabel === "Start with Tests" &&
+      !!startedFrom &&
+      !!typedIn,
+    "Onboard me: a dialog, 1 of 3 (Bots review changes before they reach main, its picture), Next filling as it's read (pressed meanwhile, nothing; ready after its 5s); 2 of 3 (what bots learn from: Sessions, Git history, Teammate sessions, Memories); Back to a page read, ready at once; 3 of 3, Pick a starting bot: Build for me (recommended, picked: Start session) or the 8 to start from; Start with Tests adds its instructions after the bot's, the bot's instructions typed in at their end",
+    { first, filling, stillFirst, firstWait, second, backAgain, third, testsLabel, now: reviewers().find((r) => r.name === "Tests")?.instructions },
   );
-  // Refine: a session in its project, opened, its first message asking its Main agent to write them with you (its
-  // name, its instructions now, set_reviewer_instructions); the agent's call saves them to the bot.
-  await page.locator(".bot-page .bot-instructions-box").focus();
-  await page.locator(".bot-page .bot-suggestions > button", { hasText: "Refine" }).click();
+
+  // Build for me: a session in its project, opened, its first message asking its Main agent to build the bot with you (its
+  // name, what's written for it so far), the session marked as building it, so its Main agent follows Build a review bot
+  // (in its system prompt, never named in its message); its call saves the instructions to the bot, said in its chat.
+  const testsBot = reviewers().find((r) => r.name === "Tests");
+  await openOnboarding();
+  await readyIn();
+  await page.locator(".onboard-next").click();
+  await readyIn();
+  await page.locator(".onboard-next").click();
+  await page.locator(".onboard-next").click();
   const askedChat = () =>
     fs.readdirSync(path.join(DATA, "threads")).flatMap((f) => {
       try {
         const t = JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8"));
-        return t.messages?.some((m) => m.role === "user" && m.text.includes("Help me write the instructions for the review bot “Tests”")) ? [t] : [];
+        return t.messages?.some((m) => m.role === "user" && m.text.startsWith("Build the review bot “Tests” with me.")) ? [t] : [];
       } catch {
         return [];
       }
@@ -766,14 +793,26 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const sessionShown = await page.locator(".bot-page:visible").count();
   const firstAsk = sessionMade?.messages.find((m) => m.role === "user")?.text ?? "";
   await until(async () => !(await page.evaluate(() => window.api.getState())).replying.includes(sessionMade?.id), 15000);
+  await page.fill(".thread-composer textarea", "/system");
+  await page.press(".thread-composer textarea", "Enter");
+  const skillInPrompt = await until(() => askedChat()?.messages.some((m) => m.role === "assistant" && m.text.includes("You're building a review bot with the user")), 15000);
+  await until(async () => !(await page.evaluate(() => window.api.getState())).replying.includes(sessionMade?.id), 15000);
   await page.fill(".thread-composer textarea", '/tool set_reviewer_instructions {"reviewer":"Tests","instructions":"Check the totals round to cents."}');
   await page.press(".thread-composer textarea", "Enter");
   const savedBySession = await until(() => reviewers().find((r) => r.name === "Tests")?.instructions === "Check the totals round to cents.", 15000);
   const savedLine = await until(() => page.locator(".messages:not([hidden]) .tool-call", { hasText: "Saved instructions for Tests" }).count(), 5000);
   check(
-    !!sessionMade && sessionMade.projectId === "p-demo" && sessionShown === 0 && /set_reviewer_instructions/.test(firstAsk) && firstAsk.includes(instructionsBefore.trim()) && !!savedBySession && !!savedLine,
-    "Refine: a session in its project, opened, its first message asking its Main agent to write its instructions with you (its name, its instructions now, set_reviewer_instructions); its call saves them to the bot, said in its chat",
-    { session: sessionMade && { projectId: sessionMade.projectId, firstAsk: firstAsk.slice(0, 200) }, sessionShown, now: reviewers().find((r) => r.name === "Tests")?.instructions, savedLine },
+    !!sessionMade &&
+      sessionMade.projectId === "p-demo" &&
+      sessionMade.buildsBot === testsBot?.id &&
+      sessionShown === 0 &&
+      firstAsk.includes(TESTS_EXAMPLE) &&
+      !/skill|Build a review bot/i.test(firstAsk) &&
+      !!skillInPrompt &&
+      !!savedBySession &&
+      !!savedLine,
+    "Build for me: a session in its project, opened, its first message asking its Main agent to build the bot with you (its name, what's written for it so far), marked as building it: its Main agent has Build a review bot in its system prompt, never named in its message; its call saves the instructions to the bot, said in its chat",
+    { session: sessionMade && { projectId: sessionMade.projectId, buildsBot: sessionMade.buildsBot, firstAsk: firstAsk.slice(0, 200) }, sessionShown, skillInPrompt, now: reviewers().find((r) => r.name === "Tests")?.instructions, savedLine },
   );
 
   // ---- a bot made in the box (its Makes, Review bot): its page once it's made, its first line its name, every line kept
@@ -876,6 +915,27 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await deleting("Delete");
   const deleted = await until(async () => !reviewers().some((r) => r.name === "Unit tests") && (await botRow("Unit tests").count()) === 0, 5000);
   check(!!deleted, "Delete: it's off its board and its project");
+
+  // ---- a bot with next to nothing written (under 5 words) opens on its onboarding as its Instructions are come to (the
+  // user's call, Dec 18: "if the user gets to the instructions page and there's very little text like <5 words, just open
+  // the onboarding to begin with"); Escape closes it; one with 5 or more (Docs) doesn't.
+  // Made in the box (⌘↩) of a few words, its page opened on its Instructions.
+  await openBoard();
+  await page.fill(".kanban .composer textarea", "Check the lint");
+  await page.press(".kanban .composer textarea", "Meta+Enter");
+  await page.locator(".bot-page .bot-instructions-box").waitFor({ timeout: 8000 });
+  const autoOpened = await onboard.waitFor({ timeout: 3000 }).then(() => true, () => false);
+  const autoStep = autoOpened ? (await pageLook()).step : null;
+  await page.keyboard.press("Escape");
+  const autoClosed = await onboard.waitFor({ state: "detached", timeout: 3000 }).then(() => true, () => false);
+  // Docs, its 5 words ("Check the docs read well."): not.
+  await openBoard();
+  await botRow("Docs").click();
+  await tab("Instructions").click();
+  await page.locator(".bot-page .bot-instructions-box").waitFor();
+  await sleep(400);
+  const notForDocs = await onboard.count();
+  check(autoOpened && autoStep === "1 of 3" && autoClosed && notForDocs === 0, "a bot with under 5 words written (made in the box of 3) opens on its onboarding as its Instructions are come to (Escape closes it); one with 5 (Docs) doesn't", { autoOpened, autoStep, autoClosed, notForDocs });
 
   check(logs.length === 0, "no errors", logs);
   await app.close();

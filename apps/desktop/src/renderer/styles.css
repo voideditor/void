@@ -563,15 +563,6 @@ svg {
   visibility: hidden;
 }
 
-/* While a teammate's session opens, its spinner (RowState's) keeps the status's place, pointed at or not; the ⋯ waits. */
-.row .row-end:has(.row-mark > .spin):has(.row-buttons) > .row-mark {
-  visibility: visible;
-}
-
-.row .row-end:has(.row-mark > .spin) > .row-buttons {
-  visibility: hidden;
-}
-
 /*
  * A sidebar row's end (a project's ⋯, a session's status and ⋯) over its words, not beside them, so its name runs the row's
  * whole width (the user's call, Dec 17: "... shouldnt take up space in left sidebar it should just overlay the stuff with a

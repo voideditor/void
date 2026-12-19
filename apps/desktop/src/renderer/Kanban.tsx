@@ -141,17 +141,12 @@ export interface MenuContext {
 /** Merge branches while its agents' branches have work it hasn't; Archive only Void's own; Delete not the repository's checkout. */
 function worktreeMenu(where: Project, worktree: Worktree, rename: MenuEntry, { statuses, actions, openIn }: MenuContext): MenuEntry[] {
   const unmerged = where.worktrees.some((w) => w.task === worktree.path && statuses[w.path]?.merge === "unmerged");
-  const away: MenuEntry[] = [
-    ...(worktree.own ? [{ label: "Archive", key: "a", run: () => actions.archiveWorktree(where.id, worktree.path) }] : []),
-    ...(worktree.isMain ? [] : [{ label: "Delete…", key: "d", run: () => actions.deleteWorktree(where.id, worktree.path), danger: true }]),
-  ];
   return [
     ...(unmerged ? [{ label: "Merge branches", key: "m", run: () => actions.mergeBranches(where.id, worktree.path) }] : []),
     openIn(worktree.path),
     { label: "Copy worktree name", key: "w", run: () => void navigator.clipboard.writeText(worktree.label).catch(() => {}) },
     "separator",
     rename,
-    ...(away.length > 0 ? ["separator" as const, ...away] : []),
   ];
 }
 
@@ -205,20 +200,22 @@ export function readOf(row: LocalRow, { state }: MenuContext): MenuEntry[] {
 
 /**
  * The sidebar's Archive and Delete… for a task: Archive wherever it can be archived (its worktree, the app's own, or its own
- * chat), Delete… as its board row's menu has it (never a repository's checkout).
+ * chat), and always Delete… (in a repository's own checkout, its chats; never the checkout), as its board row's menu has it.
  */
 export function awayOf(row: LocalRow, context: MenuContext): MenuEntry[] {
   const archive = archiveOf(row, context);
-  const remove = removeOf(row, context);
-  return [...(archive ? [{ label: "Archive", key: "a", run: archive }] : []), ...(remove ? [{ label: "Delete…", key: "d", run: remove, danger: true }] : [])];
+  return [...(archive ? [{ label: "Archive", key: "a", run: archive }] : []), { label: "Delete…", key: "d", run: removeOf(row, context), danger: true }];
 }
 
-/** What a task's Delete… does: its worktree deleted (never a repository's checkout: none), or its own chat. */
-function removeOf({ chat, worktreePath }: LocalRow, { projects, actions }: MenuContext): (() => void) | null {
+/**
+ * What a task's Delete… does: its worktree deleted; in a repository's own checkout, its chats (the checkout never: the
+ * user's call, Dec 19, "u should always have the ability to delete a row if it belongs to you"); else its own chat.
+ */
+function removeOf({ chat, worktreePath }: LocalRow, { projects, actions }: MenuContext): () => void {
   const where = projects.find((p) => p.id === chat.projectId);
   const worktree = where?.worktrees.find((w) => w.path === worktreePath);
-  if (!where || !worktree) return () => actions.remove(chat.id);
-  return worktree.isMain ? null : () => actions.deleteWorktree(where.id, worktree.path);
+  if (!where || !worktree || worktree.isMain) return () => actions.remove(chat.id);
+  return () => actions.deleteWorktree(where.id, worktree.path);
 }
 
 export function menuOf(row: Row, context: MenuContext): MenuEntry[] {
@@ -235,8 +232,8 @@ export function menuOf(row: Row, context: MenuContext): MenuEntry[] {
   const rename: MenuEntry = { label: "Rename", key: "r", run: () => context.rename(chat.id) };
   const where = context.projects.find((p) => p.id === chat.projectId);
   const worktree = where?.worktrees.find((w) => w.path === row.worktreePath);
-  // One with no worktree: Archive (its own chat closed, as the sidebar's does) and Delete…, in Delete's part.
-  const own: MenuEntry[] = where && worktree ? worktreeMenu(where, worktree, rename, context) : [rename, "separator", ...awayOf(row, context)];
+  // Archive where it can be, and Delete… on every one of yours, in Delete's part (the user's call, Dec 19).
+  const own: MenuEntry[] = [...(where && worktree ? worktreeMenu(where, worktree, rename, context) : [rename]), "separator", ...awayOf(row, context)];
   const repeats: MenuEntry[] = row.repeats ? [{ label: "Repeats", submenu: repeatMenu(chat.id, row.repeats) }] : [];
   return [{ label: "Priority", submenu: priorityMenu(chat) }, status, ...repeats, ...readOf(row, context), "separator", ...own];
 }

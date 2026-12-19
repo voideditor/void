@@ -540,7 +540,9 @@ Mark as unread (U; one with something finished to read: its agents' last finish 
 back, every chat of its as if never shown; while it's unread, Mark as read; none on one with nothing finished yet), Merge
 branches (while its agents' branches have work it hasn't), Open in (the editors installed, then Finder, each by its number's key, 1, 2… in order, Finder's after the editors'; never the
 system's default app), Copy worktree name, then Rename (its name typed in place), then Archive, Delete…; a chat's with no
-worktree has Priority, Status, Repeats if scheduled, Mark as unread, Rename, Archive (its chat closed) and Delete….
+worktree has Priority, Status, Repeats if scheduled, Mark as unread, Rename, Archive (its chat closed) and Delete…. Every row of yours has Delete… (the user's call, Dec 19: "u should always have the ability to delete a
+row if it belongs to you"): a worktree's deletes it; one in its repository's own checkout deletes its chats, never the
+checkout (and has no Archive: the checkout isn't the app's).
 
 A task goes on as long as it's written to. Written to once it's Done (or Canceled), it's not Done any more (back in In progress).
 Its pull request merged (its chats' turns all over, its Main agent having merged it; or written to after one merged by hand),
@@ -1018,8 +1020,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   title from the row's start, nothing before it; at its right end, in its ⋯'s box (24, 4 from the row's end), its status,
   as its board row's (`RowState`): its dot alone while it's In progress, else its group's icon, Backlog's, Todo's and
   Repeats' with its dot over it, Done's and Canceled's alone (`.row-end`, `.row-mark`). The ⋯ takes the status's place
-  while the row's pointed at or right-clicked, a teammate's too; while a teammate's session opens, its spinner (Opening
-  session) keeps that place, pointed at or not, the ⋯ after it. The first menu item is Edit in project
+  while the row's pointed at or right-clicked, a teammate's too, never gone, even while a teammate's
+  session opens (its spinner under it till the pointer moves off; the user's call, Dec 19: "i dont like how the ... ever
+  can disappear from a row"). The first menu item is Edit in project
   board (`ArrowUpRight` before it, E): its board, the task's row there scrolled to and flashing, as a moved row does (its
   group opened if it was folded, let through the board's filter); then Mark as unread (as on its board), Rename, Archive
   (wherever it can be archived) and Delete…; nothing that only its board shows (Priority, Status, Repeats). A teammate’s

@@ -76,6 +76,13 @@ fs.writeFileSync(
   path.join(DATA, "threads", `${noteId}.json`),
   JSON.stringify({ id: noteId, projectId: "p-shop", worktreePath: null, worktreeLabel: "", title: "Jot it down", createdAt: 5, updatedAt: 5, messages: [{ id: randomUUID(), role: "user", text: "hi", createdAt: 5 }] }),
 );
+// A session in the repository's own checkout (no worktree of its own).
+const readmeId = randomUUID();
+const readmeFile = path.join(DATA, "threads", `${readmeId}.json`);
+fs.writeFileSync(
+  readmeFile,
+  JSON.stringify({ id: readmeId, projectId: "p-shop", worktreePath: MAIN, worktreeLabel: "main", title: "Tidy the readme", createdAt: 6, updatedAt: 6, messages: [{ id: randomUUID(), role: "user", text: "hi", createdAt: 6 }] }),
+);
 // A Claude Code chat in the same worktree as the first.
 const claudeDir = path.join(HOME, ".claude", "projects", FRONT.replace(/[^a-zA-Z0-9]/g, "-"));
 fs.mkdirSync(claudeDir, { recursive: true });
@@ -301,6 +308,17 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   );
   check((await menu.locator(".menu-separator").count()) === 2, "with a line under Priority and above Delete…");
   await closeMenu();
+  // A session in the repository's own checkout: Delete… too, as every row of yours has (the user's call, Dec 19: "u should
+  // always have the ability to delete a row if it belongs to you"); it deletes its chat and never the checkout.
+  check(
+    same(await rightClickMenu(task("Tidy the readme")), ["Priority", "Status", "Open in", "Copy worktree name W", "Rename R", "Delete… D"]),
+    "a session in the repository's own checkout offers Delete… (no Archive: the checkout isn't the app's)",
+    await entries(),
+  );
+  await menu.getByRole("menuitem", { name: "Delete…" }).click();
+  await alert.getByRole("button", { name: "Delete" }).click();
+  await task("Tidy the readme").waitFor({ state: "detached", timeout: 5000 });
+  check(!fs.existsSync(readmeFile) && fs.existsSync(path.join(MAIN, "README.md")) && git(MAIN, "status", "--porcelain") === "", "its Delete… deletes its chat and leaves the checkout as it was");
   check((await task("Spare parts").count()) === 0, "a worktree whose chats are all closed is no task: it has no row");
 
   // ---- projects: ⋯ (everything, as right-clicking, its settings too). Over a task's page, so a click on the project would show.

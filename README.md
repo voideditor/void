@@ -3,16 +3,16 @@
 
 <div align="center">
 	<img
-		src="https://raw.githubusercontent.com/voideditor/void/legacy/src/vs/workbench/browser/parts/editor/media/slice_of_void.png"
+		src="./brand/void-logo/master/png/void-mark-shadow-2048.png"
 	 	alt="Void Welcome"
 		width="300"
 	 	height="300"
 	/>
 </div>
 
-Void is the open source AI IDE. Work with swarms and review bots, and sync your team's chats and memories in realtime.
+Void is the open source AI IDE. Work with swarms, review bots, and manager agents. 
 
-Void is 100% open source, and you can bring any model or host locally.
+Void lets you sync your team's chats and memories in realtime, and bring any model or host locally.
 
 This repo contains the full sourcecode for Void's website and desktop app. If you're new, welcome!
 

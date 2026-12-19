@@ -20,8 +20,6 @@ This repo contains Void's full sourcecode. If you're new, welcome!
 
 - 💬 [Discord](https://discord.gg/RSNjgaugJs)
 
-- 👵 [Old Void](/#old-void)
-
 
 ## Old Void
 

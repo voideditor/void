@@ -1,10 +1,12 @@
 import type { FileUIPart } from "ai";
 import clsx from "clsx";
-import { CircleArrowUp, LoaderCircle, Square } from "lucide-react";
+import { CircleArrowUp, LoaderCircle, Plus, Square } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
 import { useDictation } from "./Dictation";
 import { platform } from "./api";
+import { attachmentsOf, TURNED_AWAY } from "./attachments";
 import { FileCards, useFileTarget } from "./FileCards";
+import { Tip } from "./Tip";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Keys } from "./ui/Keys";
 
@@ -53,6 +55,8 @@ interface ComposerProps {
   /** Files dropped on the window while this box is the one they're for (Attachments, useFileTarget); `onError` says why some weren't, or clears. */
   onAttach: ((files: FileUIPart[]) => void) | null;
   onError: (message: string | null) => void;
+  /** A chat's: its +, before its words, opening the files to pick from (AddFiles). */
+  addFiles?: boolean | undefined;
   /** The task box's, opened out: atop the box, its title (`head`); along its bottom, left of Send, its pickers (`props`, there while it's out). Just me, first of its buttons, opened out or not (`beside`). */
   head?: ReactNode;
   props?: ReactNode;
@@ -112,6 +116,7 @@ export function Composer(composer: ComposerProps) {
       >
         {head && <div className="composer-head">{head}</div>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />
+        <AddFiles shown={composer.addFiles} onAttach={onAttach} onError={onError} />
         <textarea
           ref={input}
           className={hinted(placeholder)}
@@ -151,6 +156,41 @@ export function Composer(composer: ComposerProps) {
         {trailing}
       </div>
     </form>
+  );
+}
+
+/**
+ * A chat's + (Claude's: the user's call, Dec 19, "make it so theres a + button to the left of the placeholder like how claude
+ * does it too"), before its words: the files to pick from, opened (Add files or photos, as Claude's first is), what's picked
+ * read as files dropped on it are (text files, images and PDFs; why any others weren't, as a drop's).
+ */
+function AddFiles({ shown, onAttach, onError }: { shown: boolean | undefined; onAttach: ComposerProps["onAttach"]; onError: (message: string | null) => void }) {
+  const picker = useRef<HTMLInputElement>(null);
+  if (!shown || !onAttach) return null;
+  return (
+    <>
+      <Tip label="Add files or photos">
+        <button type="button" className="icon-button composer-add" aria-label="Add files or photos" onClick={() => picker.current?.click()}>
+          <Plus size={16} />
+        </button>
+      </Tip>
+      <input
+        ref={picker}
+        type="file"
+        multiple
+        hidden
+        onChange={(e) => {
+          const picked = Array.from(e.currentTarget.files ?? []);
+          // The same files can be picked again.
+          e.currentTarget.value = "";
+          if (picked.length === 0) return;
+          void attachmentsOf(picked).then(({ attached, turnedAway }) => {
+            if (attached.length > 0) onAttach(attached);
+            onError(turnedAway ? TURNED_AWAY : null);
+          });
+        }}
+      />
+    </>
   );
 }
 

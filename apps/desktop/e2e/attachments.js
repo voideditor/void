@@ -99,6 +99,10 @@ const MORE = onDisk(path.join(HOME, DEEP.slice(2), "more.md"), "# More\n");
 const PLAN = { name: "plan.md", type: "", text: "# Plan\n" };
 const BINARY = { name: "data.bin", type: "application/octet-stream", bytes: [0x7f, 0x45, 0x4c, 0x46, 0x00, 0x01, 0xff, 0xfe] };
 const TURNED_AWAY = "Only text files, images and PDFs can be attached.";
+// Picked with a chat's + (its file chooser), from the test's own folder: a text file, and one that can't be sent.
+const PICKED = path.join(WORK, "picked");
+const LIST = onDisk(path.join(PICKED, "list.txt"), "milk, eggs, flour\n").disk;
+const JUNK = onDisk(path.join(PICKED, "junk.bin"), Buffer.from(BINARY.bytes)).disk;
 
 function launch() {
   return electron.launch({
@@ -114,6 +118,9 @@ function launch() {
 (async () => {
   let app = await launch();
   let page = await app.firstWindow();
+  // No file's picked from the computer: a chat's + opens no file dialog (a check that picks some listens for the chooser
+  // itself, setFiles), as e2e/lib/world.js has it.
+  page.on("filechooser", () => {});
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1200, 800));
   page.on("pageerror", (err) => check(false, "no page errors", err.message));
   await page.waitForSelector(".sidebar .row");
@@ -232,6 +239,9 @@ function launch() {
 
   // ---- the new task's box: files dropped anywhere on the window (here, on the sidebar) are its, it marked as they're dragged
   await page.locator(".new-chat .composer textarea").waitFor();
+  // No + in it to pick files with: a chat's box alone has one (its own checks, at the end).
+  const boardBox = { board: await page.locator(".kanban .new-chat .composer").count(), plus: await page.locator(".new-chat .composer-add").count() };
+  check(same(boardBox, { board: 1, plus: 0 }), "new task: the board's task box has no + to add files (a chat's box alone has one)", boardBox);
   await drag(".sidebar", [PLAN], ["dragenter"]);
   check(same(await marked(), { boxes: ["task"], edit: 0 }), "new task: files dragged over the sidebar mark the task box, the only box there", await marked());
   await drag(".sidebar", [PLAN], ["dragleave"]);
@@ -494,6 +504,7 @@ function launch() {
   );
   app = await launch();
   page = await app.firstWindow();
+  page.on("filechooser", () => {});
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1200, 800));
   page.on("pageerror", (err) => check(false, "no page errors", err.message));
   await page.waitForSelector(".sidebar .row");
@@ -503,6 +514,75 @@ function launch() {
   check(kept.src === SHOT_URL && kept.loaded, "kept: its original deleted and the app started again, the image's still in the chat, whole", { loaded: kept.loaded, same: kept.src === SHOT_URL });
   const keptDeep = await words(`${sentRow} .file-card[data-name="more.md"]`);
   check(keptDeep.words === `more.md\n${DEEP}`, "kept: the app started again, a file's card still says where it came from", keptDeep);
+
+  // ---- a chat's + (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how claude
+  // does it too"): before its words, Add files or photos (its name and its tooltip), its middle as far in from the box's left
+  // edge as Send's is from its right (22), level with Send's, the words 8 after it. Files picked with it go as dropped ones
+  // do: one that can't be sent turned away, the drop's words saying why, no card; a text file, its card, sent with the message.
+  const plus = page.locator(".thread .composer .composer-add");
+  await plus.waitFor({ timeout: 5000 });
+  const placed = await page.evaluate(() => {
+    const box = document.querySelector(".thread .composer-box");
+    const add = box.querySelector(".composer-add");
+    const typed = box.querySelector(":scope > textarea");
+    const send = box.querySelector(".composer-actions .send");
+    const [b, a, w, s] = [box, add, typed, send].map((el) => el.getBoundingClientRect());
+    return {
+      placeholder: typed.placeholder,
+      label: add.getAttribute("aria-label"),
+      icon: !!add.querySelector("svg.lucide-plus"),
+      before: !!(add.compareDocumentPosition(typed) & Node.DOCUMENT_POSITION_FOLLOWING),
+      in: Math.round((a.left + a.width / 2 - b.left) * 10) / 10,
+      sendIn: Math.round((b.right - (s.left + s.width / 2)) * 10) / 10,
+      level: Math.round((a.top + a.height / 2 - (s.top + s.height / 2)) * 10) / 10,
+      after: Math.round((w.left - a.right) * 10) / 10,
+    };
+  });
+  check(
+    placed.placeholder === "Reply" && placed.label === "Add files or photos" && placed.icon && placed.before && near(placed.in, 22, 0.5) && near(placed.sendIn, 22, 0.5) && near(placed.level, 0, 0.5) && near(placed.after, 8, 0.5),
+    "chat: its box (Reply) has a + before its words, Add files or photos: its middle 22 in from the box's left as Send's is from its right, level with Send's, the words 8 after it",
+    placed,
+  );
+  await plus.hover();
+  const tip = await page.waitForFunction(() => [...document.querySelectorAll(".tooltip")].some((t) => t.textContent === "Add files or photos"), null, { timeout: 3000 }).then(() => true, () => false);
+  check(tip, "chat: the + pointed at, its tooltip says Add files or photos", await page.locator(".tooltip").allTextContents());
+  await page.mouse.move(0, 0);
+  /** Files picked with the +, as the system's file chooser gives them. */
+  const pick = async (...files) => {
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), plus.click()]);
+    await chooser.setFiles(files);
+  };
+  /** The error popups open: each's title and words. */
+  const openPopups = () =>
+    page.locator('.error-popup[data-state="open"]').evaluateAll((els) => els.map((el) => ({ title: el.querySelector(".error-popup-title")?.textContent ?? null, message: el.querySelector(".error-popup-message")?.textContent ?? null })));
+  await pick(JUNK);
+  let turnedAway = [];
+  for (let i = 0; i < 30 && !turnedAway.some((p) => p.message === TURNED_AWAY); i++) {
+    await sleep(100);
+    turnedAway = await openPopups();
+  }
+  check(
+    turnedAway.some((p) => p.message === TURNED_AWAY) && same(await cards(".thread .composer-files", 0), []),
+    "chat: a file that can't be sent, picked with the +: turned away, the drop's words saying why, and no card",
+    { turnedAway, cards: await cards(".thread .composer-files", 0) },
+  );
+  await pick(LIST);
+  check(same(await cards(".thread .composer-files", 1), ["list.txt"]), "chat: a text file picked with the +: its card in the box, as a dropped one's", await cards(".thread .composer-files", 1));
+  await page.locator(".thread .composer textarea").fill("With the list");
+  await page.locator(".thread .composer textarea").press("Enter");
+  // Sent, and replied to: the chat's last message the user sent is it, a reply after it.
+  for (let i = 0; i < 150; i++) {
+    const messages = savedChats(DATA).find((t) => t.id === chatId())?.messages ?? [];
+    const at = messages.findLastIndex((m) => m.role === "user");
+    if (messages[at]?.text === "With the list" && messages.slice(at + 1).some((m) => m.role === "assistant")) break;
+    await sleep(100);
+  }
+  await page.locator('.thread .send[aria-label="Send"]').waitFor({ timeout: 15000 }).catch(() => {});
+  check(
+    same(await cards(sentRow, 1), ["list.txt"]) && same(savedFrom(), [["list.txt", PICKED]]) && same(await cards(".thread .composer-files", 0), []),
+    "chat: a picked file is sent with the message: its card over it, saved with where it came from; the box empty again",
+    { shown: await cards(sentRow, 1), saved: savedFrom(), box: await cards(".thread .composer-files", 0) },
+  );
 
   await app.close();
   console.log(failures === 0 ? "\nall passed" : `\n${failures} failed`);

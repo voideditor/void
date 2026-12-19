@@ -653,11 +653,13 @@
 }
 
 /*
- * A bot's Runs, no longer than they need be (the user's call, Dec 18: "when u get to runs its a bit too long"): a column 560
- * wide at most, in the page's middle (the user's call, Dec 18: "runs page seems to not be centering the stuff").
+ * A bot's Runs, no longer than they need be (the user's calls, Dec 18: "when u get to runs its a bit too long"; Dec 19: "the
+ * runs box ought to have a smaller maxwidth ... the rows are still way too big"): a column 440 wide at most, about what a
+ * row's words take (its verdict, what it found, its commit and when, cut short past that), in the page's middle (the user's
+ * call, Dec 18: "runs page seems to not be centering the stuff").
  */
 .bot-page .running-page > .messages-inner {
-  max-width: 560px;
+  max-width: 440px;
 }
 
 /* Which commit (a review's), at its right before when, lined up row to row, as a commit list's ids are. */

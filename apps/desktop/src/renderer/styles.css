@@ -989,11 +989,6 @@ svg {
 }
 
 /* A row's at work, asking or new to you: its dot over its group's icon (StateIcon's `activity`), as small as a ring's dot. */
-.state-icon > .activity-dot {
-  width: 6px;
-  height: 6px;
-}
-
 /* A row's dot (ActivityDot), Claude's size (--dot): asking you, --busy; done since you last looked, --unread; at work, the
    void's static: --faint, specks moving through it, breathing. */
 .activity-dot {
@@ -1451,6 +1446,15 @@ svg {
   color: var(--faint);
 }
 
+/*
+ * A chat's + (Composer's AddFiles), first on its words' line: at the box's bottom left as Send is at its bottom right, its
+ * middle as far in from the box's edge (22: 8 into the words' 15) and on one line's middle as Send's (its 28, 2 up from the
+ * bottom where Send's 32 sits); the words 8 after it. Files picked show above, where dropped ones do.
+ */
+.composer-add {
+  margin: 0 0 2px -8px;
+}
+
 /* Thread */
 
 /* A chat, a pull request, Changes, Files: a pane's body, the rest of its height. */
@@ -1465,7 +1469,9 @@ svg {
   min-height: 0;
 }
 
+/* Its width a query's (a sender's face goes out in the margin only where there's room for it). */
 .messages {
+  container: messages / inline-size;
   flex: 1;
   overflow-y: auto;
   padding: 8px calc(32px - var(--scrollbar-size)) 24px 32px;
@@ -1555,20 +1561,33 @@ svg {
 /*
  * Who sent it, beside its bubble, never in it, as every chat app has it (the user's call, Dec 19: "the user's name should
  * obviously not go in the chat but in the side"): the same face as on the board, 8 past the bubble's right edge, on its first
- * line's middle; the room for it kept beside the bubble (in a message's row, the row's: its Copy and pencil stay under the
- * bubble's edge).
+ * line's middle; out in the margin past the chat's column, taking no room from it: its bubble where it is without one (the
+ * user's call, Dec 19: "the person's name icon should go outside of the message in the margin space outside of the main
+ * box, not taking up space"). Its row's below; a pane too narrow for that margin keeps its room beside the bubble instead.
  */
 .message.with-sender {
   position: relative;
-  margin-right: 28px;
 }
 
+/* Room for its face (8, then its 20) beside the bubble, the row's (its Copy and pencil stay under the bubble's edge)... */
 .message-row:has(> .message.with-sender) {
   padding-right: 28px;
 }
 
-.message-row > .message.with-sender {
-  margin-right: 0;
+/* ...that room out in the margin, in a chat: the row reaching 28 past the column's edge, its bubble at that edge as one
+   without a face is, the face still in the row's box (one far up a chat is drawn only within it: content-visibility). */
+.messages .message-row:has(> .message.with-sender) {
+  max-width: calc(85% + 28px);
+  margin-right: -28px;
+}
+
+/* A chat too narrow for it (the column 28 from the scrollbar at least: 720, and 6 more each side past the padding's 22):
+   the room beside the bubble, in the column. */
+@container messages (width < 732px) {
+  .messages .message-row:has(> .message.with-sender) {
+    max-width: 85%;
+    margin-right: 0;
+  }
 }
 
 .message-sender {

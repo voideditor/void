@@ -657,14 +657,22 @@
 }
 
 /*
- * The arrow and project name share a 32px hover background, inset 4px from the bar's top, bottom and left.
- * Transparent borders extend the hit area to the full bar height. Discount the 2px side border beside a chevron
- * so spacing starts at the visible edge of the button.
+ * The title bar's crumbs (Back's arrow and its project's name, a page's way back): pointed at, a box 32 tall, 4 from all
+ * that's round it: under the bar's ceiling (under the window's edge's pixel), over its line, from its left, and from the
+ * chevron's ink after it (the user's calls, Dec 17: a tab's 28, then 2 from the bar's walls (36), then "smaller but still
+ * larger than before" (32), then "the top/bottom gap ... use it for left and right too"). In it, the arrow's ink as far from
+ * its left, top and bottom (10.67: 8, then the arrow's own 2.67), the words' end 10 from its right. Its whole height the
+ * bar's room (40) to point at, the background inside a clear border (4 over and under, 2 beside: background-clip), round
+ * inside it (a radius each way, --radius-sm within). The chevron after it (14: its ink 14/3 in from its box's left, and as
+ * far from its right) 14 from the words on each side: from the crumb's end and to what follows (Title, or a crumb's words).
+ * Put back over 0.2.41's even margins round the chevron, which forgot the crumb's own 10 and left 24 before it (the user's
+ * call, Dec 19: "the breadcrumbs on top of the page have very large space").
  */
 .bar.page-title > .crumb {
   top: 0;
   height: var(--title-bar);
-  margin-right: -2px;
+  /* The chevron's ink 4 after its box: its own clear border (2) and the bar's gap (4) less the chevron's -4, less its ink's 14/3. */
+  margin-right: calc(2px - 14px / 3);
   margin-left: -4px;
   padding: 0 10px 0 8px;
   border: solid transparent;
@@ -688,14 +696,17 @@
   top: 0;
 }
 
-/* Leave 14px on both sides of the chevron, including the bar's 4px gap and the SVG's 14/3px inset. */
-.bar.page-title > .crumb-sep {
-  margin: 0 calc(14px - 4px - 14px / 3);
+/*
+ * What follows a title bar's chevron, its words 14 from the chevron's ink (its box ends 14/3 past that ink): its title, or a
+ * bot's robot where a task's title starts (its name after it)...
+ */
+.bar.page-title > .crumb-sep + :is(.bar-title, .bot-icon) {
+  margin-left: calc(14px - (2px + 4px + 14px / 3));
 }
 
-/* A second button follows the All projects chevron. */
+/* ...or a crumb (a page opened from All projects: its project's), its box 4 from that ink and its words 10 in, no arrow in it. */
 .bar.page-title > .crumb-sep + .crumb {
-  margin-left: -2px;
+  margin-left: calc(4px - 2px - (2px + 4px + 14px / 3));
   padding-left: 10px;
 }
 
@@ -796,6 +807,8 @@
 .task-state {
   grid-column: state;
   display: grid;
+  /* Its track as big as its status button (28), centered on its 14 both ways, so the icon and dot stay where the box is. */
+  place-content: center;
   place-items: center;
   justify-self: end;
   width: 14px;
@@ -805,7 +818,7 @@
 
 /*
  * A board row's status, a button over its 14 (RowStatus; the user's call, Dec 19): RowState as it was, and over it the button,
- * laid over each other so nothing moves. The button is the icon's own 14, no more, and only it pointed at (or its picker
+ * laid over each other so nothing moves. The button a square of 28 round the icon, and only it pointed at (or its picker
  * open) fades its status's icon in over RowState (150ms), with no background of its own: where it shows is where a click
  * lands (the user's calls, Dec 19: "hovering over a row shouldnt hover the status button, nor should the gray square bg
  * hover effect happen ... only appear when you hover directly over the exact spot ... smooth transition", "the hitbox seems
@@ -816,19 +829,22 @@
  * status hover thing isnt smooth at all for the color"): the two fading at once let the row show through them, a ring over
  * the same ring dimming a quarter midway, a dot going pale on its way to gray; RowState taken away once covered, the two
  * rings, a little bolder than one, thinned at a stroke. So a ring pointed at grows a little bolder, smoothly, and back; a dot
- * turns gray, and back. Its dot in a ring (at work, asking you, new to you), which the button's ring doesn't cover, fades
- * out as the button's icon fades in (filter, not opacity: one at work breathes by its opacity).
+ * turns gray, and back.
  */
 .task-state > * {
   grid-area: 1 / 1;
   transition: opacity 150ms ease;
 }
 
-/* Over RowState always, even a dot of it at work: its breathing (opacity) makes it a layer of its own, drawn over what isn't. */
+/*
+ * Over RowState always, even a dot of it at work: its breathing (opacity) makes it a layer of its own, drawn over what isn't.
+ * A square of 28 round the icon to point at, not its 14 (the user's call, Dec 19: "make it easier to hover over the status
+ * thing ... the gap is ok just make hoverbox square more lenient"): 6 short of the title, the gap seen unchanged.
+ */
 .row-button.task-status {
   position: relative;
-  width: 14px;
-  height: 14px;
+  width: var(--control-md);
+  height: var(--control-md);
 }
 
 /*
@@ -863,17 +879,6 @@
   opacity: 1;
 }
 
-.task-state:has(> .task-status) > .state-icon:not([data-state="recurring"]) > .activity-dot {
-  transition: filter 150ms ease;
-}
-
-.task-state:has(> .task-status:is(:hover, [aria-expanded="true"])) > .state-icon:not([data-state="recurring"]) > .activity-dot {
-  filter: opacity(0);
-}
-
-[data-dragging] .task-state:has(> .task-status:hover) > .state-icon > .activity-dot {
-  filter: none;
-}
 
 .task-history {
   grid-column: history;

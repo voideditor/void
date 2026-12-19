@@ -365,8 +365,10 @@ A board reserves a 16px slot (`.title-mark`) before its name, with no visible ho
 Back arrow (`ArrowLeft`, 16, `--muted`) occupies that slot, so the project name stays in place. The arrow and name
 share one button that returns to the board. When opened from All projects, the arrow and All projects share the
 first button, followed by the project's own button. Each breadcrumb has a 40px hit area with a 32px hover fill
-inset 4px from the bar’s edges. Leave 14px on each side of the visible chevron, measured to the edge of
-the full button’s hover background or the adjacent title text.
+inset 4px from the bar’s edges. The chevron's ink is 14 from the words on each side: from the crumb's words, and to
+the title's (or a second crumb's) words, a second crumb's hover box starting 4 after it (the user's call, Dec 17; put
+back Dec 19 over 0.2.41's even margins round the chevron, which forgot the crumb's own 10 and left 24 before it: "the
+breadcrumbs on top of the page have very large space").
 The bar's words (its crumbs', its title's, its facts') sit on its
 middle, the room over them the room under them to its line, not a pixel up as words beside icons elsewhere are (the user's
 call, Dec 17: "the whole row has a few pixels of space below it"), the bar a pixel taller than its 40 with that pixel at
@@ -489,11 +491,9 @@ group's heading, every row's columns the same, 8 apart, each cell in its own col
 its heading's icon (a box as wide as a row button, its center where the heading's icon's is), only while there's something
 to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, gray, the void's static; asking you, `--busy` (it
 wins over at work); done since you last looked, `--unread`; none once you've seen it. That's an In progress task's (its dot
-alone, no icon); any other has its group's icon there, Backlog's, Todo's and Repeats' with the same dot over it while
-there's something to see (6 across, in the middle of its ring: a task at work in Backlog still says so), Done's and
-Canceled's their icon alone, never a dot (the user's calls, Dec 18: "everything should overlay both (dot and symbol) ...
-except for inprogress", "done and canceled shouldnt show status dot just the icon"; `RowState`, the sidebar's rows' too); a
-teammate's request waiting on it shows its dot alone, on any task, its row not moved. No icon on a group's heading. On
+alone, no icon); any other has its group's icon there alone, never a dot, whatever its agents are doing or a teammate's
+request waiting on it (the user's calls, Dec 18: "done and canceled shouldnt show status dot just the icon"; Dec 19: "dont
+show the status indicator dot if its anything but inprogress"; `RowState`, the sidebar's rows' too). No icon on a group's heading. On
 hover or with the menu open, ⋯ replaces the time, keeping Just me visible. History, priority, creator and time each have a
 24px column, even when empty, their centers 32px apart. The title takes the remaining space and truncates with an
 ellipsis. No Run on a row (the user's call, Dec 18: "remove the overlayed playbutton ... just dont have that"): a task not
@@ -734,6 +734,15 @@ settings of the chat that started them (a review's asks show in its task, by its
 at Low where its model has it, till another's picked in a side chat. A chat from before each had its own (no `autoApprove`
 saved) goes by the app's settings as they were the first time the app started with them (`AiSettings.before`) till one of
 its own is picked, then all of them are its own.
+
+### Add files — `AddFiles`, `.composer-add`
+
+A chat's input box (Reply, Add to spec) starts its words' line with a + (`Plus` 16, an `.icon-button`, tooltip "Add files
+or photos"), as Claude's does (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how
+claude does it too"): at the box's bottom left as Send is at its bottom right, its middle 22 in from the box's edge as Send's
+is from the other, on one line's middle as Send's; the words 8 after it. Clicked, the files to pick from open; what's
+picked is read as files dropped on the box are (text files, images and PDFs, shown above the words; any others turned away
+with the drop's "Only text files, images and PDFs can be attached."). The board's task box has none yet.
 
 ### Dictation — `Dictation`, `.dictation`
 
@@ -1019,8 +1028,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   In progress first, then the rest by their group as the board orders them, Done and Canceled (folded there) last; no
   archived ones (Settings has them). Each is a sidebar row, as Claude and ChatGPT list chats (the user's call, Dec 17): its
   title from the row's start, nothing before it; at its right end, in its ⋯'s box (24, 4 from the row's end), its status,
-  as its board row's (`RowState`): its dot alone while it's In progress, else its group's icon, Backlog's, Todo's and
-  Repeats' with its dot over it, Done's and Canceled's alone (`.row-end`, `.row-mark`). The ⋯ takes the status's place
+  as its board row's (`RowState`): its dot alone while it's In progress, else its group's icon alone, never a dot
+  (`.row-end`, `.row-mark`). The ⋯ takes the status's place
   while the row's pointed at or right-clicked, a teammate's too, never gone, even while a teammate's
   session opens (its spinner under it till the pointer moves off; the user's call, Dec 19: "i dont like how the ... ever
   can disappear from a row"). The first menu item is Edit in project
@@ -1064,7 +1073,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Backlog, those not started, and those moved back there. A row's Status is its own button where its status
   goes, on the board alone, as Linear's (the user's call, Dec 19: "remove the status from the dropdown menu, add it so you
   can click it (on the project board only) to change it"): at rest as above (In progress's dot, or nothing once seen),
-  its row pointed at elsewhere leaving it be; the button the icon's own 14 and no more, pointed at itself, or its picker
+  its row pointed at elsewhere leaving it be; the button a square of 28 round the icon, 6 short of the title (the user's call, Dec 19: "make hoverbox square more
+  lenient"; the gap seen unchanged), pointed at itself, or its picker
   open, its status's own icon fading in there (150ms; In progress's gray dot) over the row's own, which stays as it is, the two
   never fading at once (a ring grows a little bolder, a dot turns gray, a dot in a ring fades out: the user's call, Dec 19,
   "the fadein and out on the status hover thing isnt smooth at all for the color"), with no background of its own, so it shows
@@ -1399,8 +1409,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Passed or Failed", the user's call, Dec 18), then what it found, where it gave one (a pass's nothing: "just say Passed"),
   as any detail (`--muted`); and at its right which commit, "Commit: " and its short id (no subject: "leave out the commit
   description"), then when, in a column of its own (52 wide, its words at its right), so every row's commit ends where
-  the next one's does; its column 560 wide at most, in the page's middle (the user's calls, Dec 18: "when u get to runs
-  its a bit too long", "runs page seems to not be centering the stuff"). Status systems agree on this (Carbon's status indicators, Dynatrace's, SAP Fiori's status labels,
+  the next one's does; its column 440 wide at most, about what a row's words take, in the page's middle (the user's calls, Dec
+  18: "when u get to runs its a bit too long", "runs page seems to not be centering the stuff"; Dec 19, from 560: "the
+  runs box ought to have a smaller maxwidth ... the rows are still way too big"). Status systems agree on this (Carbon's status indicators, Dynatrace's, SAP Fiori's status labels,
   NN/g on indicators): a status is its icon and its words together, the icon leading, its color on the icon alone in a
   list of many (colored words shout), never its color alone; an id, at a row's end, lined up as a commit list's are. No
   button of its own; no robot by them (the page is the bot's: organization says which is the
@@ -1639,7 +1650,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **Message authors** appear beside the bubble, never inside it, in Chat and Spec views, including followups and queued
   messages (the user's call, Dec 19: "the user's name should obviously not go in the chat but in the side like is standard
   in 100% of every single chat app"): the same initials circle as on the board (`Avatar` in `.message-sender`), 8 past the
-  bubble's right edge on its first line's middle, with room kept for it; it shows the full name on hover.
+  bubble's right edge on its first line's middle, out in the margin past the chat's column, taking no room from it: the
+  bubble ends at the column's edge as one without a face does (the user's call, Dec 19: "the person's name icon should go
+  outside of the message in the margin space outside of the main box, not taking up space"); its row reaches 28 into the
+  margin so the face is drawn inside it. A chat too narrow for that margin (under 732 wide: the column 28 from the
+  scrollbar) keeps the room beside the bubble instead. It shows the full name on hover.
   On the session’s computer, a teammate’s message has no Edit or Remove action. Someone reading the shared
   session on another computer sees all known senders, including the session owner. App messages use V for Void.
 - **A chat's messages** (chat mode, the default for new chats): what a task was asked is its first message, a message as any

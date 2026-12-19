@@ -157,18 +157,17 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
 
 /**
  * Where a task's status goes, on its board row and its sidebar row alike: In progress, its dot alone (what its agents are
- * doing); Done and Canceled, their icon alone (the user's call, Dec 18: "done and canceled shouldnt show status dot just the
- * icon"); else (Backlog, Todo, Repeats) its group's icon, its dot over it while there's something to see. A teammate's
- * request waiting on it shows on any task, its dot alone, without moving its row.
+ * doing); any other, its group's icon alone, never a dot, whatever its agents are doing or a teammate's request waiting on
+ * it (the user's calls, Dec 18: "done and canceled shouldnt show status dot just the icon"; Dec 19: "dont show the status
+ * indicator dot if its anything but inprogress").
  */
 export function RowState({ row }: { row: Row }) {
   if (useContext(OpeningRemote) === row.key && row.kind === "remote") return <LoaderCircle className="spin" size={14} aria-label="Opening session" />;
-  if (row.group === "in_progress" || (row.kind === "local" && row.attentionId)) return <ActivityDot activity={activityOf(row)} />;
-  const iconOnly = row.group === "done" || row.group === "canceled";
-  return <StateIcon state={row.group} activity={iconOnly ? null : activityOf(row)} />;
+  if (row.group === "in_progress") return <ActivityDot activity={activityOf(row)} />;
+  return <StateIcon state={row.group} />;
 }
 
-/** A started task's activity, by the dot in its icon: its agents at work, one asking you, or done since you last looked. */
+/** An in-progress task's activity, by its dot: its agents at work, one asking you, or done since you last looked. */
 function activityOf(row: Row): Activity | null {
   if (row.status === "working") return "running";
   if (row.status === "needs_you") return "asking";
@@ -229,7 +228,7 @@ function RowPriority({ row }: { row: Row }) {
 /**
  * A board row's status, a button (the user's call, Dec 19: "remove the status from the dropdown menu, add it so you can click
  * it (on the project board only) to change it"): RowState as it was (In progress: its dot, or nothing once seen), and over it
- * the button, the icon's own 14, its status's own icon (In progress's gray dot) fading in over RowState while the button
+ * the button, a square of 28 round the icon, its status's own icon (In progress's gray dot) fading in over RowState while the button
  * itself is pointed at or its picker's open (ui.css). A teammate's, theirs to set: RowState alone.
  */
 function RowStatus({ row }: { row: Row }) {

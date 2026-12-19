@@ -214,9 +214,10 @@ const byId = (id) => saved().find((t) => t.id === id);
       statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)) &&
       rowIcons.length > 0 &&
       rowIcons.every(([state, color, group]) => state === group && group !== "in_progress" && COLOR[state]?.includes(color)) &&
-      // A dot alone in In progress; over its icon in Backlog, Todo or Repeats; never in Done or Canceled (the user's calls, Dec 18).
-      dots.every(([state, color, group]) => group !== "done" && group !== "canceled" && COLOR[state]?.includes(color)),
-    "45. The board's groups and Bots top to bottom, no icon on a heading (its arrow there): Done, In progress, Bots, Repeats, Todo, Backlog, Canceled (Bots and Repeats under In progress); each row its group's icon in its color (Done's green), an In progress one its dot in its color (asking you orange, new to you blue), a Backlog, Todo or Repeats one's over its icon, none in Done or Canceled",
+      // A dot alone in In progress, never a dot on any other group's row (the user's calls, Dec 18-19: "dont show the status
+      // indicator dot if its anything but inprogress").
+      dots.every(([state, color, group]) => group === "in_progress" && COLOR[state]?.includes(color)),
+    "45. The board's groups and Bots top to bottom, no icon on a heading (its arrow there): Done, In progress, Bots, Repeats, Todo, Backlog, Canceled (Bots and Repeats under In progress); each row its group's icon in its color (Done's green), an In progress one its dot alone in its color (asking you orange, new to you blue), never a dot on any other group's row",
     { statuses, rowIcons, dots },
   );
   // Its status button's icon (the first row's, over Done's): not for its row pointed at elsewhere, only for the button itself
@@ -768,18 +769,24 @@ const byId = (id) => saved().find((t) => t.id === id);
   const crumb = await page.locator(".page-title .crumb").evaluate((el) => {
     const css = getComputedStyle(el);
     const end = el.getBoundingClientRect().right - (css.backgroundClip === "padding-box" ? parseFloat(css.borderRightWidth) : 0);
+    // Its words' end: its project's name's, after its arrow.
+    const name = document.createRange();
+    name.selectNodeContents([...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).at(-1));
+    const wordsEnd = name.getBoundingClientRect().right;
     // The SVG box includes empty space. Measure to the round cap of the chevron's stroke.
     const separator = el.nextElementSibling;
     const path = separator.querySelector("path");
     const stroke = parseFloat(getComputedStyle(path).strokeWidth) * path.getScreenCTM().a;
     const { left, right } = path.getBoundingClientRect();
     const titleStart = separator.nextElementSibling.getBoundingClientRect().left;
-    return { fontSize: css.fontSize, radius: css.borderTopLeftRadius, fill: css.backgroundColor, before: left - stroke / 2 - end, after: titleStart - right - stroke / 2 };
+    return { fontSize: css.fontSize, radius: css.borderTopLeftRadius, fill: css.backgroundColor, words: left - stroke / 2 - wordsEnd, before: left - stroke / 2 - end, after: titleStart - right - stroke / 2 };
   });
+  // The chevron's ink 14 from the words on each side, the crumb's hover box 4 from it (the user's call, Dec 19: "the breadcrumbs
+  // on top of the page have very large space": 24 had been left before it, the crumb's own 10 forgotten).
   check(
     crumb.fontSize === sizes.title.fontSize && crumb.radius !== "0px" && crumb.fill !== "rgba(0, 0, 0, 0)" &&
-      Math.abs(crumb.before - 14) < 0.1 && Math.abs(crumb.after - 14) < 0.1,
-    "20. The visible chevron is 14px from both the project's rounded hover background and the title",
+      Math.abs(crumb.words - 14) < 0.1 && Math.abs(crumb.before - 4) < 0.1 && Math.abs(crumb.after - 14) < 0.1,
+    "20. The visible chevron is 14px from the words on each side (the project's and the title's), 4 from the project's rounded hover background",
     crumb,
   );
   const inTask = await page.evaluate(() => {

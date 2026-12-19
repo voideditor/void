@@ -34,7 +34,7 @@ const FRESH = path.join(WORK, "demo-fresh");
 /** How far an icon's middle may be from its words' lowercase letters' middle, and other things that should line up. */
 const NEAR = 0.5;
 /**
- * How far a board row's status (its icon, its dot, its Status button and its icon) is out from where its heading's name
+ * How far a board row's status (its icon, its dot, its Status button's icon) is out from where its heading's name
  * starts, further from its title (the user's call, Dec 19: "the status hoverable thing is too close to the text it should be
  * further left"): its 14 then ends 13 before its title (22 + 5 − 14).
  */
@@ -343,7 +343,7 @@ function kanbanRows() {
       // Not in progress, its status's icon there instead (the user's call, Dec 17: icons on rows, none on headings): RowState's
       // own, not its Status button's (shown in its place only while the row's pointed at).
       icon: box(row.querySelector(":scope > .task-state > .state-icon")),
-      // Its Status button (its icon's own 14 box), laid over RowState, and its icon: in RowState's place too.
+      // Its Status button (a square on its icon, 7 out every way), laid over RowState, and its icon: in RowState's place too.
       statusButton: box(row.querySelector(":scope > .task-state > .task-status")),
       status: box(row.querySelector(":scope > .task-state > .task-status > .state-icon")),
       title: box(title),
@@ -701,17 +701,17 @@ function checkKanban(theme, { rows, headings }) {
       ),
       // Its rows a level in (the user's call, Dec 17), their titles past its name (22); their status 5 further out than where
       // its name starts (STATUS_OUT): their icons (its Status button's too) 5 before its name, a dot (8 across) by its middle
-      // 2 in (7 − 5); their Status buttons their icons' own 14 box, so each ends 13 before its title.
+      // 2 in (7 − 5); their Status buttons a square (28) on their icons, 7 out every way, so each ends 6 before its title.
       ...offBy(under.filter((r) => r.icon).map((r) => [`${h.group}'s name − 5 over ${named(r)}'s icon`, h.label.left - STATUS_OUT, r.icon.x])),
       ...offBy(under.filter((r) => r.status).map((r) => [`${h.group}'s name − 5 over ${named(r)}'s Status button's icon`, h.label.left - STATUS_OUT, r.status.x])),
       ...offBy(under.filter((r) => r.dot).map((r) => [`${h.group}'s name − 5 over ${named(r)}'s dot`, h.label.left + 7 - STATUS_OUT, r.dot.cx])),
       ...offBy(
         under.filter((r) => r.statusButton && r.status).flatMap((r) => [
-          [`${named(r)}'s Status button's left off its icon's`, r.statusButton.x, r.status.x],
-          [`${named(r)}'s Status button's top off its icon's`, r.statusButton.y, r.status.y],
-          [`${named(r)}'s Status button's width off its icon's`, r.statusButton.w, r.status.w],
-          [`${named(r)}'s Status button's height off its icon's`, r.statusButton.h, r.status.h],
-          [`${named(r)}'s Status button's end + 13 off its title`, r.statusButton.r + 13, r.title.x],
+          [`${named(r)}'s Status button's left off its icon's − 7`, r.statusButton.x, r.status.x - 7],
+          [`${named(r)}'s Status button's top off its icon's − 7`, r.statusButton.y, r.status.y - 7],
+          [`${named(r)}'s Status button's width off its icon's + 14`, r.statusButton.w, r.status.w + 14],
+          [`${named(r)}'s Status button's height off its icon's + 14`, r.statusButton.h, r.status.h + 14],
+          [`${named(r)}'s Status button's end + 6 off its title`, r.statusButton.r + 6, r.title.x],
         ]),
       ),
       ...offBy(under.map((r) => [`${named(r)}'s title a level past ${h.group}'s name`, h.label.left + 22, r.label?.left ?? 0])),
@@ -719,7 +719,7 @@ function checkKanban(theme, { rows, headings }) {
       ...(h.count ? offBy([[`${h.group}'s count off its name's baseline`, h.count.baseline, h.label.baseline]]) : [`${h.group}'s count missing`]),
     ];
   });
-  check(shown.length > 0 && rows.some((r) => r.status && r.statusButton) && heads.length === 0, at("each group's heading: no icon, its caret (in the icon's place) on its name's capitals' middle, its count on its name's baseline, in its middle; as tall and wide as its rows; its rows a level in: their titles past its name, their icons, their Status buttons' icons and dots 5 out from where it starts, their Status buttons their icons' own 14 box, ending 13 before their titles"), heads);
+  check(shown.length > 0 && rows.some((r) => r.status && r.statusButton) && heads.length === 0, at("each group's heading: no icon, its caret (in the icon's place) on its name's capitals' middle, its count on its name's baseline, in its middle; as tall and wide as its rows; its rows a level in: their titles past its name, their icons, their Status buttons' icons and dots 5 out from where it starts, their Status buttons their icons' box grown 7 every way, ending 6 before their titles"), heads);
 }
 
 /**

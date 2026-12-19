@@ -312,9 +312,10 @@
 }
 
 /*
- * Page 1, one thing at a time (7.5s, again and again): the commits made, 350ms apart; from 1.5s each sends a dot to the bot
- * in turn, 700ms apart, arcing 16 over the line (600ms: across steady, up then down), the bot pulsing as it lands and that
- * commit's check popping as it does; from 3.8s, all checked, the merge drawn into main, its end lit; all gone by 7.2s.
+ * Page 1, one thing at a time (7.5s, again and again): the commits made, 350ms apart; from 1.5s each sends a dot along the
+ * line to the bot in turn, 700ms apart (600ms each: out of its commit slowly, quicker as it goes into the bot), the bot
+ * pulsing as it goes in and that commit's check popping as it does; from 3.8s, all checked, the merge drawn into main, its
+ * end lit; all gone by 7.2s. The dots stay on the line ("they should stay on the line bro": an arc over it was rejected).
  */
 .onboard-art .c {
   fill: var(--bg);
@@ -358,14 +359,15 @@
 }
 
 /* Each commit's dot, its review's turn 700ms after the one before's. */
-.onboard-art :is(.pk1, .pk1 .arc, .ring1, .ok1 .okin) {
+.onboard-art :is(.pk1, .ring1, .ok1 .okin) {
   animation-delay: 700ms;
 }
 
-.onboard-art :is(.pk2, .pk2 .arc, .ring2, .ok2 .okin) {
+.onboard-art :is(.pk2, .ring2, .ok2 .okin) {
   animation-delay: 1400ms;
 }
 
+/* Under the commits and the bot (ReviewArt): hidden in its commit at first, behind those it passes, gone into the bot. */
 .onboard-art .pk {
   fill: var(--text);
   animation: onboard-packet 7.5s linear infinite both;
@@ -381,6 +383,7 @@
   20% {
     opacity: 1;
     transform: translateX(0);
+    animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
   }
 
   28% {
@@ -388,32 +391,10 @@
     transform: translateX(var(--dx));
   }
 
-  28.6%,
+  28.1%,
   100% {
     opacity: 0;
     transform: translateX(var(--dx));
-  }
-}
-
-.onboard-art .arc {
-  animation: onboard-arc 7.5s infinite both;
-}
-
-@keyframes onboard-arc {
-  0%,
-  20% {
-    transform: translateY(0);
-    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
-  }
-
-  24% {
-    transform: translateY(-16px);
-    animation-timing-function: cubic-bezier(0.32, 0, 0.67, 0);
-  }
-
-  28%,
-  100% {
-    transform: translateY(0);
   }
 }
 
@@ -761,7 +742,7 @@
     stroke-dashoffset: 0;
   }
 
-  .onboard-art :is(.pk, .ring, .beat, .flow, .arc) {
+  .onboard-art :is(.pk, .ring, .beat, .flow) {
     opacity: 0;
   }
 }

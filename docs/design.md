@@ -1312,9 +1312,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   lit from above, as Cursor's and Devin's are: "not generic icons"). Page 1, the bot's mark, "Bots review changes before
   they reach main" (nothing under it for now: the user's call, Dec 18, "try leaving out the 'Runs when sessions
   finish...' desc"), and its picture:
-  a session's branch off main, its commits made in turn; then, one at a time, each sends a dot to its bot in an arc over
-  the line (never through the commits after it), the bot pulsing as it lands and that commit checked (`--added`) as it
-  does; then, all checked, merged into main (7.5s, again and again: "the 3 dots sliding doesnt look quite right ... make
+  a session's branch off main, its commits made in turn; then, one at a time, each sends a dot to its bot along the line,
+  never off it ("they should stay on the line": an arc over it was rejected), out of its own commit, behind the ones it
+  passes and into the bot, the bot pulsing as it goes in and that commit checked (`--added`) as it does; then, all checked, merged into main (7.5s, again and again: "the 3 dots sliding doesnt look quite right ... make
   it clearer"). Page 2, a graduation hat, "Bots continuously improve using context from", then Sessions, Git history,
   Teammate sessions and Memories, two by two, each its mark, rising in turn; its picture, each flowing into the bot in
   turn, a ring round it filling. Each of the two is read before its Next can be pressed ("forces you to read each page

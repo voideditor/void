@@ -169,13 +169,14 @@ function Glyph({ mark, size }: { mark: Mark; size: number }) {
 }
 
 const COMMITS = [156, 194, 232];
-const dx = (x: number): CSSProperties => ({ "--dx": `${262 - x}px` });
+const dx = (x: number): CSSProperties => ({ "--dx": `${281 - x}px` });
 
 /**
  * Page 1's picture, one thing at a time so it reads (the user's call, Dec 18: "the 3 dots sliding doesnt look quite right
  * ... make it clearer"): a session's branch off main, its commits made in turn; then each sends a dot to its bot in turn,
- * over the line in an arc (never through the commits after it), the bot pulsing as it lands and that commit checked as it
- * does; then, all checked, merged into main (7.5s, again and again).
+ * along the line, never off it ("they should stay on the line": an arc over it was rejected), drawn under the commits and
+ * the bot, so it slides out of its own commit, behind the ones it passes and into the bot; the bot pulsing as it goes in
+ * and that commit checked as it does; then, all checked, merged into main (7.5s, again and again).
  */
 export function ReviewArt() {
   return (
@@ -193,14 +194,10 @@ export function ReviewArt() {
         session
       </text>
       {COMMITS.map((x, i) => (
-        <circle key={`c${x}`} className={`c c${i}`} cx={x} cy="84" r="5.5" />
+        <circle key={`p${x}`} className={`pk pk${i}`} cx={x} cy="84" r="2.6" style={dx(x)} />
       ))}
       {COMMITS.map((x, i) => (
-        <g key={`p${x}`} className={`pk pk${i}`} style={dx(x)}>
-          <g className="arc">
-            <circle cx={x} cy="84" r="2.6" />
-          </g>
-        </g>
+        <circle key={`c${x}`} className={`c c${i}`} cx={x} cy="84" r="5.5" />
       ))}
       <g transform="translate(281 84)">
         {COMMITS.map((x, i) => (

@@ -1315,11 +1315,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   a session's branch off main, its commits in turn, each taken to its bot and checked (`--added`), then
   merged (6.5s, again and again; the user's call, Dec 18: "i liked the line animation as we originally had it more": an
   arc over the line, then one dot at a time, were tried and dropped). Spacing its dots out (all at once, at one
-  speed) was tried too and dropped: "no simultanous is bad, jsut do the very orginal way". Its one change from the
-  original, two numbers: its dots leave 260ms apart (not 180) and go on into the bot, under its tile, rather than
-  stopping at its edge, so they don't bunch up there as they slow; each still takes 1040ms, eased ("a slight modification
-  to the original timing so they dont all bunch together"; one speed for all, which lost its easing, was dropped: "u made
-  them all uniform speed which looks shit"). Page 2, a graduation hat, "Bots continuously improve using context from", then Sessions, Git history,
+  speed) was tried too and dropped: "no simultanous is bad, jsut do the very orginal way". Any change to its timing was dropped too: "just keep
+  what you orihinall had". Page 2, a graduation hat, "Bots continuously improve using context from", then Sessions, Git history,
   Teammate sessions and Memories, two by two, each its mark, rising in turn; its picture, each flowing into the bot in
   turn, a ring round it filling. Each of the two is read before its Next can be pressed ("forces you to read each page
   before clicking next ... cannot goto next page until the button loads, the next button bg slowly fills left to right"):

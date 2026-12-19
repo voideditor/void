@@ -321,11 +321,11 @@
   animation: onboard-commit 6.5s infinite both;
 }
 
-.onboard-art :is(.c1, .ok1 .okin) {
+.onboard-art :is(.c1, .pk1, .ok1 .okin) {
   animation-delay: 180ms;
 }
 
-.onboard-art :is(.c2, .ok2 .okin) {
+.onboard-art :is(.c2, .pk2, .ok2 .okin) {
   animation-delay: 360ms;
 }
 
@@ -352,19 +352,6 @@
 .onboard-art .pk {
   fill: var(--text);
   animation: onboard-packet 6.5s infinite both;
-}
-
-/*
- * Each commit's dot leaves 260ms after the one before (its commit came 180ms after), and goes on into the bot, under its
- * tile, rather than stopping at its edge: so they don't bunch up there as they slow (the user's call, Dec 18: "a slight
- * modification to the original timing so they dont all bunch together"; each still takes 1040ms, eased, as before).
- */
-.onboard-art .pk.pk1 {
-  animation-delay: 260ms;
-}
-
-.onboard-art .pk.pk2 {
-  animation-delay: 520ms;
 }
 
 @keyframes onboard-packet {

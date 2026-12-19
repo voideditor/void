@@ -53,9 +53,35 @@ jobs:
           # true on a push; run by hand, as asked
           PUBLISH: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
 
-  build:
+  # main can change its workflow files while the builds run. At that point GITHUB_TOKEN
+  # may no longer be allowed to create a tag or target the original SHA in a release.
+  tag:
     needs: version
-    if: needs.version.outputs.make == 'true'
+    if: needs.version.outputs.make == 'true' && needs.version.outputs.publish == 'true'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pin the release tag to this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          ref="repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG"
+          if ! gh api "$ref" --silent 2>/dev/null; then
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" --silent -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
+          fi
+          if [[ "$(gh api "$ref" --jq .object.sha)" != "$GITHUB_SHA" ]]; then
+            echo "::error::$TAG already points elsewhere. Retry the original run or bump the version."
+            exit 1
+          fi
+
+  build:
+    needs: [version, tag]
+    # A packaging-only run skips the tag job.
+    if: >-
+      !cancelled() && needs.version.result == 'success' && needs.version.outputs.make == 'true' &&
+      (needs.version.outputs.publish == 'false' || needs.tag.result == 'success')
     strategy:
       # each platform built to the end, so one run shows every one that fails
       fail-fast: false
@@ -267,7 +293,12 @@ jobs:
           # Each platform's installers, and what the app updates itself from (src/main/updates.ts): latest-mac.yml, latest.yml
           # and latest-linux(-arm64).yml, which say which version's newest, and the files they name, with their blockmaps,
           # so an update downloads only what changed.
-          gh release create "$TAG" built/* --latest --title "Void $TAG" --notes "$notes" --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
+          # Use the existing tag. An explicit --target would make GitHub recheck the old workflow files.
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)" != "$GITHUB_SHA" ]]; then
+            echo "::error::$TAG no longer points to the commit used for these builds."
+            exit 1
+          fi
+          gh release create "$TAG" built/* --verify-tag --latest --title "Void $TAG" --notes "$notes" --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}

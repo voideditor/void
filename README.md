@@ -292,7 +292,9 @@ With it, a message like `/tool read_file {"path":"README.md"}` makes the mock mo
 
 The website and desktop updater use the [latest stable release](https://github.com/voideditor/void/releases/latest).
 Push a version bump in `apps/desktop/package.json` to `main` to start the [Release workflow](.github/workflows/release.yml).
-To test packaging without publishing, run it manually with **Publish the release** unchecked.
+CI tags that commit before building and verifies the tag again before publishing. If a build fails, retry the original
+run. If the fix requires a new commit, bump the version again. CI never moves an existing tag.
+To test packaging without creating a tag or publishing, run it manually with **Publish the release** unchecked.
 
 CI builds Apple silicon, Intel and universal Mac disk images, a Windows installer for both architectures,
 and Linux AppImages and Debian packages for x64 and ARM64. It smoke-tests the packaged apps and checks all

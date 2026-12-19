@@ -153,8 +153,8 @@ function Instructions({ bot, shell, onOpenSettings }: { bot: RepoReviewer; shell
   };
   return (
     <div className="bot-instructions" onMouseDown={typeAtEnd}>
-      <textarea ref={box} className="bot-instructions-box" aria-label="Instructions" placeholder={PLACEHOLDER} value={typed ?? asTyped(bot.instructions)} spellCheck={false} onChange={(e) => change(e.target.value)} onBlur={leave} />
       <BotSuggestions bot={bot} shell={shell} />
+      <textarea ref={box} className="bot-instructions-box" aria-label="Instructions" placeholder={PLACEHOLDER} value={typed ?? asTyped(bot.instructions)} spellCheck={false} onChange={(e) => change(e.target.value)} onBlur={leave} />
       <div className="bot-instructions-foot">
         <BotModel bot={bot} onOpenSettings={onOpenSettings} />
         <div className="bot-instructions-note">

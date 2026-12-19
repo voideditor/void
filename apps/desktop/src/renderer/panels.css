@@ -794,7 +794,7 @@
 /*
  * What it checks (Instructions), as Linear's issue description is (the user's call, Dec 17: "just editor with plaintext
  * editing no bg ... with margin"): its words on the page itself, no box, no background, no outline, typed in at once,
- * filling its tab in a column 720 wide at most in its middle, 32 under the tab bar, and 24
+ * filling its tab in a column 720 wide at most in its middle, its suggestions over them, and 24
  * in from its sides at least, --text-lg on --leading-lg as a page's words are; under it, what it does.
  */
 .bot-instructions {
@@ -803,8 +803,7 @@
   flex-direction: column;
   gap: 12px;
   min-height: 0;
-  position: relative;
-  padding: 32px 24px 16px;
+  padding: 16px 24px 16px;
   /* Pressed anywhere in it, its words typed in, at their end (BotPage): the text cursor over all of it, its buttons aside. */
   cursor: text;
 }
@@ -820,16 +819,6 @@
   margin: 0 auto;
 }
 
-/*
- * Its words clear of its suggestions' card (8 in from the tab's right, 160 wide): centered while there's room either side,
- * else their right edge stops 16 short of it (160 into the 24 the tab's padding gives), their left where it was; so the
- * card, there or not, never covers them and nothing moves as it comes.
- */
-.bot-instructions-box {
-  width: min(720px, 100% - max(0px, (100% - 720px) / 2) - 160px);
-  max-width: none;
-  margin: 0 0 0 max(0px, (100% - 720px) / 2);
-}
 
 .bot-instructions-box {
   flex: 1;
@@ -867,62 +856,76 @@
 }
 
 /*
- * Its suggestions (BotSuggestions): a card floating at its tab's top right, 8 under the tab bar and 8 in from its right, as
- * tldraw's style panel floats at its canvas's (the user's calls, Dec 18: "maybe a floating topright side rectangle with
- * the options in it like how tldraw does this", "and the box only appears on focus text"): a menu's surface (--input, a
- * --border line, --radius-md, --shadow-md, 4 in) 160 wide, its rows a menu's (Refine with AI, Examples: their icon --muted,
- * their words --text, --hover behind one pointed at, the pointing hand). There while the instructions are typed in (the
- * caret in them, or the focus on one of these) or its dialog's open; faded in at once (150ms), out as quickly; hidden,
- * out of reach too (a press there puts the caret in the words).
+ * Its suggestions (BotSuggestions): text right over its words, free-floating, no box (the user's calls, Dec 18: "above the
+ * text in best way possible", "not in a box but freefloating text"): Refine with AI and Examples, text buttons
+ * (.button.ghost.small: their icon and words --muted, no border or fill), 4 apart, the first one's icon where the words
+ * start (the row hung its padding and border past their edge: what lines up is what's seen), 16 under the tab bar and 12
+ * over the words, so the room above their words and below them is about even (23 and 22 to the letters). Their room is
+ * kept, shown or not, so the words never move.
+ *
+ * There while the instructions are typed in (the caret in them, or the focus on one of these) or its dialog's open (the
+ * user's call, Dec 18: "only fade in on focus not on hover"); hidden, out of reach too (a press there puts the caret in
+ * the words). In at once (the user's call: "ZERO delay before they fadein"), a button at a time, each fading up into place
+ * (the user's calls: "the delay between showing the first and the second button should be larger, the whole animation
+ * should also be significantly slower", "i dont like how they rotate up from the bottom"): the fade-up most sites use, on
+ * Material 3's curves: each starts 8 low and clear, then rises into place as it fades in, its rise 1400ms on the
+ * emphasized decelerate curve, its opacity 900ms; the second 350ms after the first. Out, both at once and quicker (450ms,
+ * on the emphasized accelerate curve), back down. Pointed at, one's words and icon brighten a little (35% of the way from
+ * --muted to --text, fading 250ms) with the pointing hand, no background (the user's calls: "just dont give them hover bg
+ * when hover", "the fade between brightness needs to exist"). Only opacity, a transform and a color: nothing's laid out
+ * again as they play. At once with less motion asked for.
  */
 .bot-suggestions {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 1;
   display: flex;
-  flex-direction: column;
-  width: 160px;
-  padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--input);
-  color: var(--text);
-  box-shadow: var(--shadow-md);
-  font-size: var(--text-md);
-  cursor: default;
-  visibility: hidden;
-  opacity: 0;
-  transition:
-    opacity 150ms ease-in,
-    visibility 0s linear 150ms;
+  gap: 4px;
+  /* As wide as they are, from the column's start. */
+  width: fit-content;
+  margin: 0 0 0 max(0px, (100% - 720px) / 2);
+  translate: -9px 0;
 }
 
-.bot-instructions:focus-within > .bot-suggestions,
-.bot-suggestions[data-open] {
+.bot-suggestions > .button {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 350ms ease-in,
+    transform 450ms cubic-bezier(0.3, 0, 0.8, 0.15),
+    color 250ms ease,
+    visibility 0s linear 450ms;
+}
+
+.bot-instructions:focus-within > .bot-suggestions > .button,
+.bot-suggestions[data-open] > .button {
   visibility: visible;
   opacity: 1;
+  transform: none;
   transition:
-    opacity 150ms ease-out,
+    opacity 900ms ease-out,
+    transform 1400ms cubic-bezier(0.05, 0.7, 0.1, 1),
+    color 250ms ease,
     visibility 0s;
 }
 
-.bot-instructions .bot-suggestions > .menu-item {
+.bot-instructions:focus-within > .bot-suggestions > .button + .button,
+.bot-suggestions[data-open] > .button + .button {
+  /* Its rise later, its hover's fade not. */
+  transition-delay: 350ms, 350ms, 0ms, 350ms;
+}
+
+.bot-instructions > .bot-suggestions > .button.ghost {
   cursor: pointer;
 }
 
-.bot-suggestions > .menu-item > svg {
-  color: var(--muted);
-}
-
-.bot-suggestions > .menu-item:hover {
-  background: var(--hover);
+.bot-instructions > .bot-suggestions > .button.ghost:hover {
+  background: none;
+  color: color-mix(in srgb, var(--text) 35%, var(--muted));
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bot-suggestions,
-  .bot-instructions:focus-within > .bot-suggestions,
-  .bot-suggestions[data-open] {
+  .bot-suggestions > .button,
+  .bot-instructions:focus-within > .bot-suggestions > .button,
+  .bot-suggestions[data-open] > .button {
     transition: none;
   }
 }

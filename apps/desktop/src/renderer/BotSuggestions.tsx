@@ -10,15 +10,14 @@ import { DialogClose } from "./ui/DialogClose";
 import { report, showError } from "./ui/ErrorPopups";
 
 /**
- * A bot's Instructions' suggestions (docs/design.md, A bot): Refine with AI and Examples, a card floating at its tab's top
- * right, as tldraw's style panel floats at its canvas's (the user's calls, Dec 18: "add suggestions ... like Create with
- * session and See examples ... in a good looking subtle way", "Refine with AI", then "maybe a floating topright side
- * rectangle with the options in it like how tldraw does this", "and the box only appears on focus text"): a menu's
- * surface and rows, there while its instructions are typed in (or its dialog's open), faded out otherwise (panels.css).
- * Refine with AI (Sparkles, the app's mark for what an agent does): a session in the bot's project, its first message
- * asking its Main agent to write the bot's instructions with you, and to save them to it once you're happy with them
- * (set_reviewer_instructions), as Claude's Create with Claude starts a chat. Examples: instructions to start from, in a
- * dialog, to copy (BotExamples).
+ * A bot's Instructions' suggestions (docs/design.md, A bot): Refine with AI and Examples, text buttons right over its
+ * words, free-floating, the first icon where they start (the user's calls, Dec 18: "add suggestions ... like Create with
+ * session and See examples ... in a good looking subtle way", "Refine with AI", then, after a card at the corners, "above
+ * the text in best way possible" and "not in a box but freefloating text"): there while its instructions are typed in (or
+ * its dialog's open), rising in a button at a time, faded out otherwise, their room kept (panels.css). Refine with AI (Sparkles, the app's mark for what an agent does): a session in the bot's project, its
+ * first message asking its Main agent to write the bot's instructions with you, and to save them to it once you're happy
+ * with them (set_reviewer_instructions), as Claude's Create with Claude starts a chat. Examples: instructions to start
+ * from, in a dialog, to copy (BotExamples).
  */
 export function BotSuggestions({ bot, shell }: { bot: RepoReviewer; shell: Shell }) {
   const [examples, setExamples] = useState(false);
@@ -28,13 +27,13 @@ export function BotSuggestions({ bot, shell }: { bot: RepoReviewer; shell: Shell
   };
   return (
     <div className="bot-suggestions" data-open={examples || undefined}>
-      <button type="button" className="menu-item" onClick={createWithSession}>
+      <button type="button" className="button ghost small" onClick={createWithSession}>
         <Sparkles size={14} />
-        <span className="label">Refine with AI</span>
+        Refine with AI
       </button>
-      <button type="button" className="menu-item" onClick={() => setExamples(true)}>
+      <button type="button" className="button ghost small" onClick={() => setExamples(true)}>
         <Lightbulb size={14} />
-        <span className="label">Examples</span>
+        Examples
       </button>
       {examples && <BotExamples onClose={() => setExamples(false)} />}
     </div>

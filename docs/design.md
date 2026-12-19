@@ -1276,7 +1276,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   two tabs, no +, each as it was left, and the
   page too, opened again (As it was left: the last 4 bots' kept drawn): Instructions, picked as it first opens (after,
   the tab it was last on), what it checks: its words on the page itself, as Linear's issue description is (no box, no
-  background, no outline; a column 720 wide at most in the tab's middle, the words 32
+  background, no outline; a column 720 wide at most in the tab's middle, its suggestions over it, the words 52
   under the tab bar, 24 in from its sides at least, `--text-lg` on `--leading-lg`), as typed, every line (empty, the box's own words for a Review bot as its placeholder, "Check each PR for…", --faint; a `# Instructions` line an earlier
   version put atop them not shown), typed in at once, nothing to click to edit, pressed anywhere in its tab typing in it at their end (the text
   cursor over all of it), and saved as they're typed (a rest of half a second, the box left, or the page: nothing asked,
@@ -1290,17 +1290,21 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   centered; the user's calls, Dec 17: "should be centered horizontally"; Dec 18: "Reviews changes based on your
   instructions -> Checks changes based on your instructions", back from Dec 17's "Checks changes -> Reviews changes"; as a chat it
   looked like a message, and the Main agent only starts it, never talks to it); no input box.
-  At its tab's top right, on Instructions alone, its suggestions, a card floating there as tldraw's style panel floats at
-  its canvas's (the user's calls, Dec 18: "add suggestions ... like Create with session and See examples ... in a good
-  looking subtle way", "Refine with AI", then, after them over the words and in the row under them, "maybe a floating
-  topright side rectangle with the options in it like how tldraw does this", "and the box only appears on focus text"): 8
-  under the tab bar and 8 in from its right, 160 wide, a menu's surface (`--input`, a `--border` line, `--radius-md`,
-  `--shadow-md`, 4 in) and a menu's rows (their icon `--muted`, their words `--text`, `--hover` behind one pointed at, the
-  pointing hand): Refine with AI, then Examples. There while the instructions are typed in (the caret in them, or the
-  focus on one of its rows) or Examples is open; faded in at once (150ms) and out as quickly; hidden, out of reach too (a
-  press there puts the caret in the words), pointing at the words not bringing it. The words never go under it: centered
-  while there's room either side, else their right edge stops 16 short of it, their left where it was, so nothing moves as
-  it comes and goes. Refine with AI
+  Right over its words, on Instructions alone, its suggestions, free-floating text (the user's calls, Dec 18: "add
+  suggestions ... like Create with session and See examples ... in a good looking subtle way", "Refine with AI", then,
+  after a card at the corners and a row under the words, "above the text in best way possible" and "not in a box but
+  freefloating text"): Refine with AI and Examples, text buttons (`.button.ghost.small`: no border or fill, their icon and
+  words `--muted`), 4 apart, the first one's icon where the words start (what lines up is what's seen), 16 under the tab
+  bar and 12 over the words, the room above their words and below them about even; their room kept, so the words never
+  move (52 under the tab bar). There while the instructions are typed in (the caret in them, or the focus on one of these)
+  or Examples is open ("only fade in on focus not on hover"); hidden, out of reach too (a press there puts the caret in the
+  words). In at once ("ZERO delay before they fadein"), a button at a time, each fading up into place ("the delay between
+  showing the first and the second button should be larger, the whole animation should also be significantly slower", "i
+  dont like how they rotate up from the bottom"): each starts 8 low and clear, then rises into place as it fades in (its
+  rise 1400ms on Material 3's emphasized decelerate curve, its opacity 900ms), the second 350ms after the first; out both
+  at once and quicker (450ms on the emphasized accelerate curve), back down; at once with less motion asked for. Pointed
+  at, one's words and icon brighten a little (35% of the way from `--muted` to `--text`, fading 250ms) with the pointing
+  hand, no background ("just dont give them hover bg when hover", "the fade between brightness needs to exist"). Refine with AI
   (`Sparkles`, the app's mark for what an agent does, as Running's and a tool call's are; the user's call, Dec 18:
   "ai symbol instead of play button"; Google's research found a sparkle alone reads as AI, NN/g that it needs its words
   beside it): a session in the bot's project, opened, its first message asking its Main agent to write the

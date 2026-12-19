@@ -92,7 +92,8 @@ async function fixture() {
     const expand = page.locator('.tree .row-expand[aria-description="Demo"]');
     if (await expand.getAttribute("aria-expanded") !== "true") await expand.click();
     const board = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
-    const sidebar = (title) => page.locator(`.project-tasks .row[data-title="${title}"] .row-main`);
+    const sidebarRow = (title) => page.locator(`.project-tasks .row[data-title="${title}"]`);
+    const sidebar = (title) => sidebarRow(title).locator(".row-main");
     await board(rows.tasks[0].title).waitFor();
     const deadline = Date.now() + 10_000;
     while (waiting.size && Date.now() < deadline) await sleep(50);
@@ -117,7 +118,9 @@ async function fixture() {
     within("switching between teammate chats in the sidebar, last reply shown", again);
     // Intentional cold misses. The old page stays usable, and picking a different session cancels the first navigation.
     await sidebar(older.title).click();
-    await sidebar(older.title).locator('[aria-label="Opening session"]').waitFor({ timeout: 4000 });
+    const opening = sidebarRow(older.title);
+    await opening.locator('.row-mark [aria-label="Opening session"]').waitFor({ timeout: 4000 });
+    check(await opening.locator(".row-buttons button").isVisible(), "the hovered row keeps its menu beside the opening indicator");
     check(await page.evaluate((title) => window.transcriptShown(title), sample.at(-1).title), "a cold read keeps the current transcript visible");
     await sidebar(sample[0].title).click();
     await page.waitForFunction((title) => window.transcriptShown(title), sample[0].title);

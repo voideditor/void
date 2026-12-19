@@ -1443,7 +1443,8 @@ svg {
  * drawn, it's as tall as it was last drawn, or less than any is (a line, a message's bubble), so those drawn first, near its
  * bottom, are all it needs once they're as tall as they are: it's whole from that frame, nothing more drawn the next. Not its
  * last 50 (all of a shorter chat), where what's new comes in: those are always laid out as they are. Nothing of one is drawn
- * past its box. A reply not drawn yet (MessageList's, far up a chat just shown) is its empty
+ * past its box, so a reply's box goes 1 out above and below its words and 6 out at their sides, as far as a line's --hover
+ * does (ToolCall.css), its words where they were. A reply not drawn yet (MessageList's, far up a chat just shown) is its empty
  * box, as tall as one not laid out, till it is.
  */
 .messages-inner > :is(.reply, .message-row, .user-message) {

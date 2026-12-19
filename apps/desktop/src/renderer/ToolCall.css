@@ -19,12 +19,26 @@
 }
 
 button:is(.tool-call-head, .tool-group-head) {
+  position: relative;
+  isolation: isolate;
   cursor: pointer;
 }
 
-button:is(.tool-call-head, .tool-group-head):hover > .tool-call-chevron,
+/*
+ * Pointed at, --hover behind it, out past its words and icon so they stay where they are, in their own color (the user's
+ * rule: hover adds a background, never recolors). A +N the same.
+ */
+button:is(.tool-call-head, .tool-group-head):hover::before {
+  position: absolute;
+  z-index: -1;
+  inset: -1px -6px;
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+  content: "";
+}
+
 .tool-images-more:hover {
-  color: color-mix(in srgb, var(--muted), var(--text) 35%);
+  background: var(--hover);
 }
 
 :is(.tool-call-head, .tool-group-head):focus-visible > :is(.tool-call-title, .tool-group-title),

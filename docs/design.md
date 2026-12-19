@@ -587,9 +587,10 @@ a group or supply the current activity label.
 
 ### Tool activity
 
-Tool labels read as plain text in `--muted`, with no fill even on hover. The icon, label and arrow share the center
-of the line. A pointing hand and a small change in the arrow's color mark a clickable line. Keyboard focus
-underlines the label. A group of calls scrolls past 360px or half the window height, whichever comes first.
+Tool labels use `--muted`. The icon, label and arrow share the center of the line. Hovering over a clickable line
+adds a `--hover` background extending 6px on each side and 1px above and below. The text and icons keep their color
+and position. The same rule applies to `+N`. Keyboard focus underlines the label.
+A group of calls scrolls past 360px or half the window height, whichever comes first.
 An individual result, checklist, report or compaction summary scrolls past 240px or 35% of the window height.
 Inside a group the result stops at 160px or 25% so neighboring calls stay in view. Images in reports fit within
 the result and at most 168px of height. The current plan opens at the end of the scrolling chat, after any questions.
@@ -1006,8 +1007,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   or All projects when none are visible.
   A 12px `ChevronRight` beside each project name sits in a 24px square icon button with a hover background.
   The 5px gap after the label matches the button’s top inset. It points down when expanded. An empty list adds no rows or placeholder. Sessions appear in board order.
-  Their status uses a 14px slot before the title, left blank when there is no indicator. The ⋯ menu appears at
-  the right on hover or right-click. The first menu item is View on board (`ArrowUpRight`, B). It opens the
+  Their status uses a 14px slot before the title, left blank when there is no indicator. While a teammate’s session opens,
+  its spinner stays visible in that slot even when the ⋯ menu appears on the right on hover or right-click. The first menu item is View on board (`ArrowUpRight`, B). It opens the
   project board, reveals the task and flashes its row. Local sessions also offer Mark as read or unread when
   applicable, Rename, Archive where available and Delete…. Sessions on another computer have no read state.
   Their sidebar and board menus offer View on board and, when available, Open pull request (P).

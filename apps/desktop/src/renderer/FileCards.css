@@ -117,7 +117,7 @@ img.viewed {
 
 /*
  * An image opened: over everything, dialogs too, the window dimmed as under a dialog (.overlay), the image on whole pixels
- * (Viewer), --radius-lg and --shadow-lg, as a dialog is. Leave 48 on each side for the controls.
+ * (Viewer). Leave 48 on each side for the controls.
  */
 .image-viewer {
   position: fixed;
@@ -141,7 +141,13 @@ img.viewed {
   margin: auto;
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
+  cursor: default;
   will-change: transform, clip-path;
+}
+
+/* The image's right-click menu is portalled beside the viewer, above its dimmed backdrop. */
+body:has(> .image-viewer) .menu {
+  z-index: 61;
 }
 
 .image-viewer-nav {

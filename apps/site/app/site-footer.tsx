@@ -2,8 +2,12 @@
 
 import Link from "next/link";
 import CommunityLink from "./community-link";
-import { DownloadButton } from "./downloads";
 import Stardust from "./mark";
+
+function scrollToTop() {
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({ top: 0, behavior: reducedMotion ? "instant" : "smooth" });
+}
 
 export default function SiteFooter() {
   return (
@@ -19,7 +23,9 @@ export default function SiteFooter() {
               <h2>Product</h2>
               <ul>
                 <li>
-                  <DownloadButton placement="footer" className="site-footer-download" />
+                  <button type="button" className="site-footer-download" onClick={scrollToTop}>
+                    Download
+                  </button>
                 </li>
                 <li>
                   <Link href="/pricing">Pricing</Link>

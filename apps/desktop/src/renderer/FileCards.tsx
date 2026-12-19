@@ -6,6 +6,8 @@ import { createPortal } from "react-dom";
 import type { Attachment } from "../shared/types";
 import { OpenAttachment } from "./attachmentFiles";
 import { attachmentsOf, TURNED_AWAY } from "./attachments";
+import { imageMenu } from "./imageMenu";
+import { MenuOn, RightClickMenu } from "./RightClickMenu";
 import { DialogClose } from "./ui/DialogClose";
 import "./FileCards.css";
 
@@ -43,15 +45,16 @@ export function FileCard({ file, onRemove }: { file: Attachment; onRemove?: (() 
       </span>
     </>
   );
+  const card = onClick ? (
+    <button type="button" className="file-card-open" aria-label={name} onClick={onClick}>
+      {face}
+    </button>
+  ) : (
+    <span className="file-card-open">{face}</span>
+  );
   return (
     <span className={clsx("file-card", isImage(file) && "image")} data-name={name}>
-      {onClick ? (
-        <button type="button" className="file-card-open" aria-label={name} onClick={onClick}>
-          {face}
-        </button>
-      ) : (
-        <span className="file-card-open">{face}</span>
-      )}
+      {isImage(file) ? <MenuOn entries={() => imageMenu(file)}>{card}</MenuOn> : card}
       {onRemove && (
         <button type="button" className="file-card-remove" aria-label="Remove" onClick={onRemove}>
           <X size={12} />
@@ -124,12 +127,14 @@ export function ImageViewer() {
 
 /** Keep the focus on the viewer's controls, including when Close is the only one. */
 function viewerKey(e: KeyboardEvent, close: () => void, move: (by: number) => void) {
+  // The image menu is in a portal. Its keys belong to the menu until it's dismissed.
+  if (e.target instanceof Node && !e.currentTarget.contains(e.target)) return;
   if (e.key === "Escape") close();
   else if (e.key === "ArrowLeft") move(-1);
   else if (e.key === "ArrowRight") move(1);
   else if (e.key === "Tab") {
     const buttons = [...e.currentTarget.querySelectorAll("button")];
-    const at = buttons.findIndex((button) => button === document.activeElement);
+    const at = Math.max(0, buttons.findIndex((button) => button === document.activeElement));
     buttons[(at + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus();
   } else return;
   e.preventDefault();
@@ -176,16 +181,18 @@ function Viewer({ files, start, from }: Viewing) {
     <div
       className="image-viewer"
       role="dialog"
+      tabIndex={-1}
       aria-modal="true"
       aria-label={file.filename ?? "Image"}
-      onClick={close}
       onKeyDown={(e) => viewerKey(e, close, move)}
     >
-      <div ref={dim} className="overlay image-viewer-dim" />
-      <img key={index} ref={image} className="image-viewer-image" src={file.url} alt={file.filename ?? "Image"} draggable={false} />
-      <DialogClose ref={closeButton} />
+      <div ref={dim} className="overlay image-viewer-dim" onClick={close} />
+      <RightClickMenu entries={imageMenu(file)} returnFocus>
+        <img key={index} ref={image} className="image-viewer-image" src={file.url} alt={file.filename ?? "Image"} draggable={false} />
+      </RightClickMenu>
+      <DialogClose ref={closeButton} onClick={close} />
       {files.length > 1 && (
-        <div className="image-viewer-nav" onClick={(e) => e.stopPropagation()}>
+        <div className="image-viewer-nav">
           <button type="button" className="icon-button" aria-label="Previous image" aria-keyshortcuts="ArrowLeft" onClick={() => move(-1)}><ChevronLeft size={16} /></button>
           <span aria-live="polite">{index + 1} / {files.length}</span>
           <button type="button" className="icon-button" aria-label="Next image" aria-keyshortcuts="ArrowRight" onClick={() => move(1)}><ChevronRight size={16} /></button>

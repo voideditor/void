@@ -376,7 +376,7 @@ function launch() {
   await page.locator(".image-viewer-image").waitFor();
   await sleep(400);
   await page.mouse.click(12, 400);
-  await page.locator(".image-viewer").waitFor({ state: "detached", timeout: 3000 }).then(() => check(true, "viewer: a click anywhere closes it too"), () => check(false, "viewer: a click anywhere closes it too"));
+  await page.locator(".image-viewer").waitFor({ state: "detached", timeout: 3000 }).then(() => check(true, "viewer: a click on the backdrop closes it too"), () => check(false, "viewer: a click on the backdrop closes it too"));
   // With less motion asked for: at once, both ways.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await sentShot.locator(".file-card-open").click();

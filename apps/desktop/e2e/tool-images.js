@@ -14,7 +14,11 @@ function bridge() {
     canvas.height = i === 4 ? 1400 : 400;
     const ctx = canvas.getContext("2d");
     ctx.fillStyle = color;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (i === 1) {
+      ctx.beginPath();
+      ctx.arc(300, 200, 162, 0, 2 * Math.PI);
+      ctx.fill();
+    } else ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "white";
     ctx.font = "bold 160px system-ui";
     ctx.textAlign = "center";
@@ -30,11 +34,14 @@ function bridge() {
     png("cover.png", 0),
     call("read_file", { path: "brief.pdf" }, { path: "brief.pdf", mediaType: "application/pdf", data: "JVBERi0=" }),
     call("web_fetch", { url }, { url, mediaType: "image/png", data: data(1) }),
-    { type: "tool-read_file", toolCallId: "failed", state: "output-error", input: { path: "missing.png" }, errorText: "Not found" },
+    { type: "tool-read_file", toolCallId: "failed", state: "output-error", input: { path: "missing.png" }, errorText: "Not found\n".repeat(50) },
+    call("bash", { command: "npm test" }, { output: "Test passed\n".repeat(100), exitCode: 0 }),
     call("browser_screenshot", {}, { image: data(2), mediaType: "image/jpeg", width: 600, height: 400 }),
     call("mcp__design__preview", {}, { content: [3, 4].map((i) => ({ type: "image", mimeType: "image/png", data: data(i) })) }),
     { type: "text", text: "I checked the final version separately." },
     png("final.png", 5),
+    { type: "text", text: "I also checked the report." },
+    call("check_background", { id: "review" }, { report: "![App icon](../../build/icon.png)\n\n" + "Review notes.\n\n".repeat(30) }),
   ];
   const now = Date.now();
   const text = "Review the images.";
@@ -45,9 +52,13 @@ function bridge() {
   const defaults = { model: null, autoApprove: false, efforts: {}, fast: {} };
   const cloud = { available: false, currentTeam: null, me: null, teams: [] };
   const state = { projects, cloud, threads, remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
+  navigator.clipboard.write = async ([item]) => {
+    window.copied = await createImageBitmap(await item.getType("image/png"));
+  };
   window.bridge = {
     platform: "darwin", home: "/tmp", on: () => () => {},
-    invoke: async (name) => {
+    invoke: async (name, args) => {
+      if (name === "saveImage") window.saveRequest = args;
       if (name === "getState") return state;
       if (name === "getStatus") return {};
       if (name === "getAiSettings") return { ...defaults, side: defaults, before: defaults, providers: [], models: [], mode: "chat" };
@@ -57,7 +68,7 @@ function bridge() {
   };
 }
 
-async function check(page) {
+async function check(page, app) {
   const errors = [];
   page.on("pageerror", (err) => { errors.push(err); console.error(err); });
   page.setDefaultTimeout(6000);
@@ -69,6 +80,56 @@ async function check(page) {
   const thumbs = group.locator(".tool-thumbnail");
   const viewer = page.locator(".image-viewer");
   const button = (name) => viewer.getByRole("button", { name, exact: true });
+  const menu = page.getByRole("menu");
+  const openMenu = async (image) => {
+    assert.equal(await image.evaluate((img) => img.draggable), false);
+    await image.click({ button: "right" });
+    await menu.waitFor();
+    assert.deepEqual(await menu.getByRole("menuitem").allTextContents(), ["Copy image", "Save image"]);
+  };
+  const copy = async (index) => {
+    await menu.getByText("Copy image").click();
+    await menu.waitFor({ state: "hidden" });
+    await page.waitForFunction(() => !!window.copied);
+    assert.ok(await page.evaluate(async (i) => {
+      const image = new Image();
+      image.src = window.images[i];
+      await image.decode();
+      const copied = window.copied;
+      window.copied = null;
+      if (copied.width !== image.width || copied.height !== image.height) return false;
+      const pixels = (img) => {
+        const ctx = new OffscreenCanvas(img.width, img.height).getContext("2d");
+        ctx.drawImage(img, 0, 0);
+        return ctx.getImageData(0, 0, img.width, img.height).data;
+      };
+      const original = pixels(image);
+      return pixels(copied).every((v, i) => v === original[i]);
+    }, index));
+  };
+  const save = async (index, name, cancel = false) => {
+    await menu.getByText("Save image").click();
+    await menu.waitFor({ state: "hidden" });
+    const args = await page.evaluate(() => {
+      const request = window.saveRequest;
+      window.saveRequest = null;
+      return request;
+    });
+    const { suggested, file } = await app.evaluate((_, input) => global.testSave(input), { args, cancel });
+    assert.equal(suggested, name);
+    if (cancel) assert.ok(!fs.existsSync(file));
+    else assert.equal(fs.readFileSync(file).toString("base64"), await page.evaluate((i) => window.images[i].split(",")[1], index));
+  };
+  const aligned = async () => {
+    const offsets = await page.locator(".tool-group-head, .tool-call-head").evaluateAll((heads) => {
+      const middle = (el) => {
+        const box = el.getBoundingClientRect();
+        return box.top + box.height / 2;
+      };
+      return heads.flatMap((head) => [...head.children].map((part) => middle(part) - middle(head)));
+    });
+    assert.ok(offsets.length && offsets.every((offset) => Math.abs(offset) <= 0.5), JSON.stringify(offsets));
+  };
   const selected = async (i) => {
     const image = viewer.locator(".image-viewer-image");
     await image.waitFor();
@@ -96,22 +157,47 @@ async function check(page) {
   const title = await toggle.boundingBox();
   const first = await thumbs.first().boundingBox();
   assert.ok(first.x >= title.x + title.width && Math.abs(first.y + first.height / 2 - title.y - title.height / 2) <= 1);
+  await toggle.hover();
+  assert.ok(await toggle.evaluate((el) => [null, "::before", "::after"].every((part) => getComputedStyle(el, part).backgroundColor === "rgba(0, 0, 0, 0)")));
+  await aligned();
   await capture("collapsed");
+  await openMenu(thumbs.first().locator("img"));
+  await copy(0);
+  assert.ok(await viewer.isHidden());
   const second = thumbs.nth(1);
   await second.focus();
   await page.keyboard.press("Enter");
   await selected(1);
   assert.equal(await viewer.locator("[aria-live]").innerText(), "2 / 5");
   await capture("gallery");
+  const slide = viewer.locator(".image-viewer-image");
+  assert.ok(await slide.evaluate((img) => {
+    const style = getComputedStyle(img);
+    return style.backgroundImage === "none" && style.backgroundColor === "rgba(0, 0, 0, 0)" && style.cursor === "default";
+  }));
   await page.keyboard.press("Tab");
   assert.ok(await button("Previous image").evaluate((el) => document.activeElement === el));
   await page.keyboard.press("Shift+Tab");
   assert.ok(await button("Close").evaluate((el) => document.activeElement === el));
+  await slide.click();
+  await slide.click({ position: { x: 20, y: 20 } }); // Transparent corners still belong to the image.
+  await selected(1);
+  await openMenu(slide);
+  await capture("image-menu");
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "hidden" });
+  await selected(1);
+  await openMenu(slide);
+  await copy(1);
+  await page.waitForFunction(() => document.activeElement.closest(".image-viewer"));
   await page.keyboard.press("ArrowLeft");
   await selected(0);
   await page.keyboard.press("ArrowRight");
   await selected(1);
   await button("Next image").click();
+  await selected(2);
+  await openMenu(slide);
+  await save(2, "Screenshot.jpg");
   await selected(2);
   await button("Previous image").click();
   await selected(1);
@@ -136,8 +222,18 @@ async function check(page) {
   const result = await watch(page, () => toggle.click());
   assert.ok(result.ok && result.settled, describe(result).join("\n"));
   const calls = group.locator(".tool-call");
-  assert.deepEqual(await calls.evaluateAll((rows) => rows.map((row) => row.querySelectorAll(".tool-thumbnail").length)), [1, 0, 1, 0, 1, 2]);
+  assert.deepEqual(await calls.evaluateAll((rows) => rows.map((row) => row.querySelectorAll(".tool-thumbnail").length)), [1, 0, 1, 0, 0, 1, 2]);
+  const imageCalls = page.locator(".tool-call:has(.tool-thumbnail)");
+  assert.equal(await imageCalls.locator("button.tool-call-head, .tool-call-chevron, .tool-call-body").count(), 0);
+  await aligned();
   await capture("expanded");
+  await openMenu(calls.nth(2).locator(".tool-thumbnail img"));
+  await save(1, "header.png");
+  await calls.nth(2).locator(".tool-call-head").click({ button: "right" });
+  await menu.getByText("Copy input").waitFor();
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "hidden" });
+  console.log("ok image menus preserve full resolution, transparency, saved formats, viewer keys and tool label menus");
   await calls.last().locator(".tool-thumbnail").first().click();
   await selected(3);
   await page.keyboard.press("ArrowLeft");
@@ -145,12 +241,32 @@ async function check(page) {
   await page.keyboard.press("Escape");
   await viewer.waitFor({ state: "hidden" });
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");
-  await calls.first().locator(".tool-call-head").click();
-  await calls.first().locator(".tool-call-image").click();
+  await calls.first().locator(".tool-thumbnail").click();
   await selected(0);
   await viewer.click({ position: { x: 20, y: 100 } });
   await viewer.waitFor({ state: "hidden" });
-  console.log("ok more and each call open the same gallery, skipping PDF and failed reads, with no jitter on expansion");
+  console.log("ok each image call opens the gallery through thumbnails alone, skipping PDF and failed reads");
+
+  for (const row of [calls.filter({ hasText: "missing.png" }), calls.filter({ hasText: "Ran npm" })]) {
+    const head = row.locator(".tool-call-head");
+    await head.click();
+    await aligned();
+    const list = group.locator(".tool-group-body");
+    assert.ok(await list.evaluate((el) => el.scrollHeight === el.clientHeight));
+    if (await row.locator(".tool-call-output").count()) {
+      await capture("output");
+      await page.setViewportSize({ width: 750, height: 500 });
+      assert.ok(await list.evaluate((el) => el.offsetHeight <= innerHeight / 2 && el.scrollHeight > el.clientHeight));
+      await page.setViewportSize({ width: 1050, height: 728 });
+    }
+    const size = await row.locator(".tool-call-body").evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+      return { height: el.offsetHeight, overflow: getComputedStyle(el).overflowY, scrolled: el.scrollTop };
+    });
+    assert.ok(size.height > 0 && size.height <= 160 && ["auto", "scroll"].includes(size.overflow) && size.scrolled > 0, JSON.stringify(size));
+    await head.click();
+  }
+  console.log("ok long errors and command output stay within 160px in a group and the group fits a short window");
 
   await toggle.click();
   await page.locator(".reply .tool-thumbnail").last().click();
@@ -161,8 +277,21 @@ async function check(page) {
   await viewer.waitFor({ state: "hidden" });
   console.log("ok a single image opens on its own");
 
+  const report = page.locator(".reply button.tool-call-head");
+  await report.click();
+  const icon = page.locator(".tool-call-report img");
+  await icon.evaluate((img) => img.decode());
+  assert.ok(await icon.evaluate((img) => img.naturalHeight > 168 && img.height > 0 && img.height <= 168));
+  assert.ok(await page.locator(".tool-call-body").evaluate((el) => el.offsetHeight <= 240 && el.scrollHeight > el.clientHeight));
+  await report.click();
+  console.log("ok a standalone report scrolls within 240px and its image fits within 168px");
+
   // The same bytes as the first tool result, but a separate card with its own open and close animation.
   const card = page.locator(".file-card-open");
+  await openMenu(card.locator("img"));
+  await save(0, "sample.png", true);
+  assert.ok(await viewer.isHidden());
+  console.log("ok canceling Save image on an attachment leaves no file");
   await card.click();
   await selected(0);
   await fitted();
@@ -177,10 +306,22 @@ async function check(page) {
 }
 
 if (process.versions.electron) {
-  const { app, BrowserWindow } = require("electron");
+  const { app, BrowserWindow, dialog } = require("electron");
+  const { saveImage } = require("../dist/main/saveImage");
   app.dock?.hide();
   app.whenReady().then(() => {
     global.win = new BrowserWindow({ show: false, width: 1050, height: 760 });
+    // Use the built file saver, with the system picker restricted to this test's scratch directory.
+    global.testSave = async ({ args, cancel }) => {
+      const file = path.join(app.getPath("userData"), cancel ? "cancelled" : "saved");
+      let suggested;
+      dialog.showSaveDialog = async (_, options) => {
+        suggested = options.defaultPath;
+        return { canceled: cancel, filePath: file };
+      };
+      await saveImage(...args);
+      return { suggested, file };
+    };
     return global.win.loadURL("about:blank");
   });
 } else {
@@ -189,7 +330,7 @@ if (process.versions.electron) {
   (async () => {
     const app = await _electron.launch({ executablePath: require("electron"), args: [__filename, "--hidden", "--mock-ai", `--user-data-dir=${dir}`], env: { ...process.env, HOME: dir } });
     try {
-      await check(await app.firstWindow({ timeout: 10000 }));
+      await check(await app.firstWindow({ timeout: 10000 }), app);
     } finally {
       await app.close();
     }

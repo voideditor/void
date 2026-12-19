@@ -10,7 +10,7 @@ import type { Approval, RequestAnswer, WorkItem } from "../shared/types";
 import { Markdown } from "./Markdown";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import { BotIcon } from "./stateIcons";
-import { imagesOf, ToolImage, ToolImages, type Pictures } from "./ToolImages";
+import { imagesOf, ToolImages, type Pictures } from "./ToolImages";
 import "./ToolCall.css";
 
 export type Part = ToolUIPart | DynamicToolUIPart;
@@ -295,7 +295,7 @@ function ToolCall({ part, pictures }: { part: Part; pictures: Pictures }) {
 function CallLine({ part, pictures }: { part: Part; pictures: Pictures }) {
   const [Icon, title] = describeCall(part);
   const no = part.state === "output-error" && saidNo(part.errorText);
-  const body = part.state === "output-error" ? <p className={no ? "tool-call-note" : "tool-call-error"}>{no || part.errorText}</p> : part.state === "output-available" && shownOutput(part.output, pictures);
+  const body = part.state === "output-error" ? <p className={no ? "tool-call-note" : "tool-call-error"}>{no || part.errorText}</p> : part.state === "output-available" && shownOutput(part.output);
   const head = (
     <>
       {running(part) ? <LoaderCircle size={13} className="spin" /> : <Icon size={13} />}
@@ -404,13 +404,9 @@ function commandOutput(printed: string, exitCode: unknown, timedOut: unknown): R
   );
 }
 
-/**
- * What reads as itself in a call's output, opened: a command's output (and a background one's, check_background's), a background
- * agent's report, a file it read (an image; else by its name), a search's links, answers, a screenshot.
- */
-function shownOutput(output: unknown, pictures: Pictures): ReactElement | null {
+/** What opens under the line. Images and screenshots open from their thumbnails alone. */
+function shownOutput(output: unknown): ReactElement | null {
   if (!isRecord(output)) return null;
-  if (pictures.count && !Array.isArray(output.content)) return <ToolImage {...pictures} />;
   return wordsOutput(output) ?? mediaOutput(output);
 }
 
@@ -423,7 +419,7 @@ function wordsOutput(output: Input): ReactElement | null {
 /** A file other than an image, a search's links, answers. */
 function mediaOutput(output: Input): ReactElement | null {
   const { data, mediaType, sources, answers } = output;
-  if (isString(data) && isString(mediaType)) {
+  if (isString(data) && isString(mediaType) && !mediaType.startsWith("image/")) {
     return <p className="tool-call-note">{`${str(output.path ?? output.url)} (${mediaType})`}</p>;
   }
   const links = [output, sources].find((value): value is unknown[] => Array.isArray(value)) ?? [];

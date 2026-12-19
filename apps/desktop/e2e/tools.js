@@ -413,8 +413,7 @@ const mutedNow = (page) => page.evaluate(() => {
   ({ saved, reply } = await ask(tool("browser_screenshot", {})));
   const shot = saved.parts.find((p) => p.type === "tool-browser_screenshot");
   check(shot?.output?.image?.length > 1000, "browser_screenshot captures the page", shot?.output && Object.keys(shot.output));
-  await reply.locator(".tool-call-head").click();
-  check((await reply.locator(".tool-call-image").count()) === 1, "and shows it in the chat");
+  check((await reply.locator(".tool-thumbnail img").count()) === 1 && !(await reply.locator("button.tool-call-head").count()), "and shows a thumbnail without an expandable preview");
   ({ reply } = await ask(tool("browser_click", { ref: "e3" })));
   check((await replyText(reply)).includes("Second"), "clicking a link navigates inside the tab", await replyText(reply));
   await until(async () => JSON.stringify(await sideTabs()) === '["Terminal","Second"]', "the tab's new name");

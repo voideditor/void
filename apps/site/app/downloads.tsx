@@ -41,7 +41,7 @@ export function DownloadFiles({ files, children }: { files: Files; children: Rea
 /** Tells PostHog (instrumentation-client.ts) of a click on a link that's leaving the page, sent as it goes. */
 export const clicked = (event: string, properties?: Record<string, string>) => posthog.capture(event, properties, { transport: "sendBeacon", send_instantly: true });
 
-export function DownloadButton({ className, placement }: { className: string; placement?: "header" | "footer" }) {
+export function DownloadButton({ className, placement }: { className: string; placement?: "header" }) {
   const target = useContext(Download);
   if ("email" in target) {
     return (

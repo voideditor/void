@@ -713,8 +713,8 @@ button.button {
   height: 13px;
 }
 
-/* The mark (mark.tsx): a 100 px square, its film in the middle, unseen, under the canvas it's drawn into (screened onto
-   the page's color there, so only its light shows). Tapped, no highlight over the square; held, no selection or menu. */
+/* The mark (mark.tsx) hides the film under a transparent canvas so the footer grain shows between the stars.
+   Tapped, no highlight over the square. Held, no selection or menu. */
 .mark {
   position: relative;
   display: block;

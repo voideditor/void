@@ -239,6 +239,7 @@ const server = http.createServer((req, res) => {
   // A call whose input didn't fit the tool's schema is saved as a dynamic tool's.
   const partOf = (message, type) => message.parts?.find((p) => p.type === type || (p.type === "dynamic-tool" && `tool-${p.toolName}` === type));
   const short = (output) => output && { ...output, data: output.data?.slice(0, 16) };
+  const showsLogo = async (reply) => !(await reply.locator("button.tool-call-head").count()) && await until(() => reply.locator(".tool-thumbnail img").evaluate((el) => el.complete && el.naturalWidth === 1));
   const answer = (button) => async () => {
     await page.locator('.asks button:text-is("Allow")').last().waitFor({ timeout: 15000 });
     await page.locator(`.asks button:text-is("${button}")`).last().click();
@@ -305,8 +306,7 @@ const server = http.createServer((req, res) => {
   ({ message, reply } = await ask(A, tool("web_fetch", { url: `${site}/logo.png` })));
   part = partOf(message, "tool-web_fetch");
   check(part?.output?.mediaType === "image/png" && Buffer.from(part.output.data, "base64").equals(PNG), "an image too", short(part?.output));
-  await reply.locator(".tool-call-head").first().click();
-  check(await until(() => reply.locator("img.tool-call-image").evaluate((el) => el.complete && el.naturalWidth === 1)), "and it shows");
+  check(await showsLogo(reply), "and the fetched image shows as a thumbnail only");
   ({ message } = await ask(A, tool("web_fetch", { url: `${site}/data.json` })));
   check(partOf(message, "tool-web_fetch")?.output?.content === '{"widgets":3}', "other text comes back as it is", partOf(message, "tool-web_fetch")?.output);
   ({ message } = await ask(A, tool("web_fetch", { url: `localhost:${port}/docs` })));
@@ -334,8 +334,7 @@ const server = http.createServer((req, res) => {
   check(part?.output?.path === "assets/logo.png" && part.output.mediaType === "image/png" && Buffer.from(part.output.data, "base64").equals(PNG), "Claude's text editor reads an image as itself", short(part?.output));
   check(message.text.includes('"type":"content"') && message.text.includes("assets/logo.png (image/png)"), "so the model sees it", message.text.slice(0, 300));
   check((await reply.locator(".tool-call-title").first().innerText()) === "Read logo.png", "shown as Read <the file's name>");
-  await reply.locator(".tool-call-head").first().click();
-  check(await until(() => reply.locator("img.tool-call-image").evaluate((el) => el.complete && el.naturalWidth === 1)), "and opens to the image");
+  check(await showsLogo(reply), "and shows only a thumbnail");
   await shot("image");
   ({ message } = await ask(A, view("docs/spec.pdf")));
   part = partOf(message, "tool-str_replace_based_edit_tool");
@@ -357,6 +356,7 @@ const server = http.createServer((req, res) => {
   ({ message, reply } = await ask(C, tool("read_file", { path: "assets/logo.png" })));
   part = partOf(message, "tool-read_file");
   check(part?.output?.mediaType === "image/png" && message.text.includes("assets/logo.png (image/png)"), "another model's read_file reads an image as itself too", short(part?.output));
+  check(await showsLogo(reply), "read_file also shows only a thumbnail");
   ({ message } = await ask(C, tool("read_file", { path: "notes.txt", offset: 2, limit: 1 })));
   part = partOf(message, "tool-read_file");
   check(part?.output?.content === "     2\tone and a half" && part.output.totalLines === 6, "and text as numbered lines", part?.output);

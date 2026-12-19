@@ -259,6 +259,8 @@ export interface Api {
   /** A worktree's files, relative to it, but those git ignores. */
   listFiles: (worktreePath: string) => Promise<string[]>;
   saveFile: (file: string, text: string) => Promise<void>;
+  /** Save the image in a chat's data URL to a location chosen in the system dialog. */
+  saveImage: (filename: string, url: string) => Promise<void>;
   /** Opens a web page in the system's browser. */
   openExternal: (url: string) => Promise<void>;
   /** A newer release found (updates.ts); null with none, or run from source. */

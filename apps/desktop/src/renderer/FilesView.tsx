@@ -12,6 +12,7 @@ import type { FileContents } from "../shared/types";
 import { api, errorMessage, platform } from "./api";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { FileIcon } from "./FileIcon";
+import { imageMenu } from "./imageMenu";
 import { fileQuery, filesQuery, refreshWorktree } from "./queries";
 import { attachmentOf, attachmentText, isAttachment } from "./attachmentFiles";
 import { useConfirm } from "./ConfirmDialog";
@@ -155,7 +156,13 @@ function AttachmentView({ file }: { file: FileUIPart | null }) {
   const image = !!file?.mediaType.startsWith("image/");
   const text = useMemo(() => (file && !image ? attachmentText(file) : null), [file, image]);
   if (!file) return null;
-  if (image) return <div className="file-image"><img src={file.url} alt={file.filename ?? ""} /></div>;
+  if (image) return (
+    <div className="file-image">
+      <RightClickMenu entries={imageMenu(file)}>
+        <img src={file.url} alt={file.filename ?? ""} draggable={false} />
+      </RightClickMenu>
+    </div>
+  );
   return text === null ? <EmptyState>Binary file</EmptyState> : <Editor file={file.filename ?? "attachment.txt"} text={text} line={null} at={0} readOnly onChange={() => {}} />;
 }
 

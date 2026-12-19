@@ -34,6 +34,7 @@ import { dropOldDefaults } from "./repoReviewers";
 import { reviewRunHandlers } from "./reviewRuns";
 import { reviewHandlers } from "./reviews";
 import { stopLeftovers } from "./runaway";
+import { saveImage } from "./saveImage";
 import { handleShortcuts } from "./shortcuts";
 import { skillHandlers } from "./skills";
 import { liveProject, stateChanged } from "./state";
@@ -172,6 +173,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...prReviewHandlers,
     ...(await caffeinateHandlers()),
     ...skillHandlers,
+    saveImage,
     // A chat's background agents and commands, for their tabs (docs/design.md, A run): what they've done, and the user's Stop.
     taskLog: async (threadId, id) => workLog(threadId, id) ?? (await backgroundLog(store, threadId, id)),
     stopTask: async (threadId, id) => {

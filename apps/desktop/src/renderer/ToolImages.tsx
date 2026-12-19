@@ -1,5 +1,7 @@
 import type { FileUIPart } from "ai";
 import { viewFrom } from "./FileCards";
+import { imageMenu } from "./imageMenu";
+import { MenuOn } from "./RightClickMenu";
 
 const PREVIEWS = 3;
 
@@ -42,16 +44,17 @@ export function ToolImages({ gallery, start, count }: Pictures) {
   return (
     <div className="tool-images">
       {gallery.slice(start, start + Math.min(count, PREVIEWS)).map((file, i) => (
-        <button
-          key={i}
-          type="button"
-          className="tool-thumbnail"
-          aria-haspopup="dialog"
-          aria-label={`View ${file.filename ?? "image"} (${start + i + 1} of ${gallery.length})`}
-          onClick={(e) => viewFrom(gallery, e.currentTarget, start + i)}
-        >
-          <img src={file.url} alt="" loading="lazy" draggable={false} />
-        </button>
+        <MenuOn key={i} entries={() => imageMenu(file)}>
+          <button
+            type="button"
+            className="tool-thumbnail"
+            aria-haspopup="dialog"
+            aria-label={`View ${file.filename ?? "image"} (${start + i + 1} of ${gallery.length})`}
+            onClick={(e) => viewFrom(gallery, e.currentTarget, start + i)}
+          >
+            <img src={file.url} alt="" loading="lazy" draggable={false} />
+          </button>
+        </MenuOn>
       ))}
       {more > 0 && (
         <button
@@ -65,16 +68,5 @@ export function ToolImages({ gallery, start, count }: Pictures) {
         </button>
       )}
     </div>
-  );
-}
-
-/** The full image in an expanded file or screenshot result opens the same viewer as its thumbnail. */
-export function ToolImage({ gallery, start }: Pictures) {
-  const file = gallery[start];
-  if (!file) return null;
-  return (
-    <button type="button" className="tool-image-open" aria-haspopup="dialog" onClick={(e) => viewFrom(gallery, e.currentTarget, start)}>
-      <img className="tool-call-image" alt={file.filename} src={file.url} draggable={false} />
-    </button>
   );
 }

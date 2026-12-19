@@ -22,9 +22,8 @@ const cover = (t: number, end: number) => Math.min(1, Math.max(0, 1 - t / IN, (t
  * (brand/void-logo/3d/particles-through.html), which dissolves into a galaxy and gathers again, once: the brand's film, cut
  * from rest back to rest; then the picture fades back in over it. Each fade is timed by the film's own clock, over its cube
  * at rest, running a little into its motion either side, so the cube's never still between the fade and its turning. The
- * film's ground is black: the still, and its frames as it plays, are drawn into a canvas and screened onto the page's color
- * there, so only their light shows, the film itself playing unseen under it. (Screened onto the page by CSS, its black
- * square could show in Safari on an iPhone.) Presses while it plays and for 1.5 s after do nothing.
+ * film plays unseen. Its canvas turns black into transparency so the footer's grain shows through, including in iPhone
+ * Safari where CSS screen blending could leave a black square. Presses while it plays and for 1.5 s after do nothing.
  */
 export default function Stardust() {
   const [phase, setPhase] = useState<"still" | "playing" | "resting">("still");
@@ -33,22 +32,30 @@ export default function Stardust() {
   const cube = useRef<HTMLImageElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const still = useRef<HTMLImageElement | null>(null);
-  const ground = useRef("");
   const busy = useRef(false);
   const frame = useRef<number | null>(null);
   const shown = useRef(-1); // the film's time last drawn
 
-  /** Draws `from` (the still, or the film's frame) into the canvas, screened onto the page's color. */
+  /** Use each pixel's brightest channel as its opacity and undo the black backing without dimming the stars. */
   const draw = (from: CanvasImageSource) => {
     const c = canvas.current;
-    const context = c?.getContext("2d");
+    const context = c?.getContext("2d", { willReadFrequently: true });
     if (!c || !context) return;
     context.imageSmoothingQuality = "high";
     context.globalCompositeOperation = "copy";
     context.drawImage(from, 0, 0, c.width, c.height);
-    context.globalCompositeOperation = "screen";
-    context.fillStyle = ground.current;
-    context.fillRect(0, 0, c.width, c.height);
+    const pixels = context.getImageData(0, 0, c.width, c.height);
+    const { data } = pixels;
+    for (let i = 0; i < data.length; i += 4) {
+      const alpha = Math.max(data[i], data[i + 1], data[i + 2]);
+      data[i + 3] = alpha;
+      if (!alpha) continue;
+      const scale = 255 / alpha;
+      data[i] *= scale;
+      data[i + 1] *= scale;
+      data[i + 2] *= scale;
+    }
+    context.putImageData(pixels, 0, 0);
   };
 
   const stopFrames = () => {
@@ -78,7 +85,6 @@ export default function Stardust() {
     const c = canvas.current;
     if (!c) return;
     c.width = c.height = Math.round(SIZE * (window.devicePixelRatio || 1));
-    ground.current = getComputedStyle(c).getPropertyValue("--bg");
     let gone = false;
     const image = new Image();
     image.src = STILL;

@@ -273,8 +273,8 @@ function DropdownContent({ ref, ...props }: ComponentProps<typeof DropdownMenu.C
   return <DropdownMenu.Content ref={ref} {...props} {...bounds} />;
 }
 
-export function RightClickMenu({ entries, disabled, onOpenChange, children }: { entries: MenuEntry[]; disabled?: boolean; onOpenChange?: (open: boolean) => void; children: ReactNode }) {
-  const menu = useMenu(entries, ContextMenu);
+export function RightClickMenu({ entries, disabled, onOpenChange, returnFocus, children }: { entries: MenuEntry[]; disabled?: boolean; onOpenChange?: (open: boolean) => void; returnFocus?: boolean; children: ReactNode }) {
+  const menu = useMenu(entries, ContextMenu, returnFocus);
   return (
     <ContextMenu.Root onOpenChange={onOpenChange}>
       <ContextMenu.Trigger asChild disabled={disabled}>

@@ -5,11 +5,11 @@
   gap: 8px;
 }
 
-/* A tool call, or a run of them, as one quiet line that opens to more. */
+/* The leading icon, label and caret share the middle of the line, open or closed. */
 .tool-call-head,
 .tool-group-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 7px;
   max-width: 100%;
   padding: 1px 0;
@@ -18,31 +18,19 @@
   text-align: left;
 }
 
-/* Pointed at, --hover behind it, out past its words and icon so they stay where they are (it opens to more). */
-.tool-call-head,
-.tool-group-head {
-  position: relative;
-  isolation: isolate;
+button:is(.tool-call-head, .tool-group-head) {
+  cursor: pointer;
 }
 
-:is(.tool-call-head, .tool-group-head):hover::before {
-  position: absolute;
-  z-index: -1;
-  inset: -1px -6px;
-  border-radius: var(--radius-sm);
-  background: var(--hover);
-  content: "";
+button:is(.tool-call-head, .tool-group-head):hover > .tool-call-chevron,
+.tool-images-more:hover {
+  color: color-mix(in srgb, var(--muted), var(--text) 35%);
 }
 
-/* Its icon's middle on its words' lowercase letters' middle (its chevron's, as near as whole pixels go). */
-.tool-call-head > svg,
-.tool-group-head > svg {
-  margin-top: 5px;
-}
-
-.tool-call-head > .tool-call-chevron,
-.tool-group-head > .tool-call-chevron {
-  margin-top: 6px;
+:is(.tool-call-head, .tool-group-head):focus-visible > :is(.tool-call-title, .tool-group-title),
+.tool-images-more:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .tool-call-title,
@@ -65,10 +53,6 @@
 .with-images > :is(.tool-group-body, .tool-call-body) {
   flex-basis: 100%;
   min-width: 0;
-}
-
-.with-images > .tool-call-head {
-  overflow-wrap: anywhere;
 }
 
 .tool-images {
@@ -109,24 +93,47 @@
   font-size: var(--text-sm);
 }
 
-.tool-images-more:is(:hover, :focus-visible) {
-  background: var(--hover);
-}
-
 /* An opened run of calls, a line each along a thin rule. */
 .tool-group-body {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  max-height: min(360px, 50vh);
+  overflow-y: auto;
   margin: 6px 0 2px 6px;
   padding-left: 13px;
   border-left: 1px solid var(--border);
 }
 
-/* An opened call: what came back that reads as itself; raw text is copied with a right-click instead. */
+.tool-group-body > .tool-call {
+  flex: none;
+}
+
+/* Keep the exit note with its output and scroll the whole result together. */
+.tool-call-body,
+.todo .todo-list,
+.compacted-summary,
+.agent-report-body,
+.terminal-ran-body {
+  --result-height: min(240px, 35vh);
+  max-height: var(--result-height);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+/* Leave room for the other calls above and below this result. */
+.tool-group-body .tool-call-body {
+  --result-height: min(160px, 25vh);
+}
+
+:is(.tool-call-body, .compacted-summary, .agent-report-body, .terminal-ran-body) img {
+  max-width: 100%;
+  max-height: min(168px, var(--result-height) - 24px);
+  object-fit: contain;
+}
+
 .tool-call-body {
   margin-top: 6px;
-  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
@@ -144,12 +151,10 @@
   color: var(--muted);
 }
 
-/* A command's output, as it printed it: its words in --font-mono, scrolling past 320 (a command's runs long). */
+/* A command's output, as it printed it. */
 .tool-call-output {
-  max-height: 320px;
   margin: 0;
   padding: 8px calc(10px - var(--scrollbar-size)) 8px 10px;
-  overflow: auto;
   font-family: var(--font-mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -164,11 +169,6 @@
 .tool-call-report {
   padding: 8px 10px;
   font-size: var(--text-md);
-}
-
-/* A background agent's or command's line: it opens its tab in the side column (A run), the pointer saying so. */
-.tool-call-opens {
-  cursor: pointer;
 }
 
 /* A command's preview after its line's words (Running command), which stay whole: in --font-mono, one line, cut short. */
@@ -187,13 +187,6 @@
 
 .tool-call-error {
   color: var(--danger);
-}
-
-.tool-image-open,
-.tool-call-image {
-  display: block;
-  max-width: 100%;
-  cursor: zoom-in;
 }
 
 .tool-call-answers {

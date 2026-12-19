@@ -577,17 +577,26 @@ Chat and Spec mode omit item lookups, item and task status updates, and GitHub p
 The spec and board still reflect those changes. `tell_user` shows just the message. Only visible calls count toward
 a group or supply the current activity label.
 
-### Images in tool calls
+### Tool activity
+
+Tool labels read as plain text in `--muted`, with no fill even on hover. The icon, label and arrow share the center
+of the line. A pointing hand and a small change in the arrow's color mark a clickable line. Keyboard focus
+underlines the label. A group of calls scrolls past 360px or half the window height, whichever comes first.
+An individual result, checklist, report or compaction summary scrolls past 240px or 35% of the window height.
+Inside a group the result stops at 160px or 25% so neighboring calls stay in view. Images in reports fit within
+the result and at most 168px of height. The pinned plan keeps its 168px limit.
 
 A file, screenshot or plugin image the agent saw gets a thumbnail beside its call. A run of calls shows its first
 three images in order, 8 after its caret, even when folded. Each thumbnail is a small control (24 square, 4 apart,
 `--radius-sm`, `--border`), cropped to fill. A small `+N` after the third opens the first image past those shown.
-Opening the run shows each call's own thumbnails beside its words. An image opens independently of the fold.
+Opening the run shows each call's own thumbnails beside its words. A call that returns an image has no extra
+fold for the image. Click its thumbnail to see it at full size. Right-click the image for Copy image and Save image.
+Right-click the tool label for the call's input and output.
 
 The attachment viewer opens at the image picked. For a set, a bar centered below the image shows its place in the
 set between Previous and Next (icon buttons). The bar is on `--input` with `--radius-md` and `--shadow-sm`, 8 from
 the window's bottom. The buttons and the left and right arrow keys cycle through just that run of calls. Escape,
-Close or a click outside the bar returns to the chat.
+Close or a click on the dimmed backdrop returns to the chat. Clicking the image leaves it open.
 
 ### Caret — `Caret`
 
@@ -595,10 +604,10 @@ What folds has a caret (`ui/Caret.tsx`): a chevron 12 wide in `--muted` (every c
 tool's too), pointing right while it's folded and down while it's open, turned at once, after its name. In a chat, what
 opens (a run of tool calls, a compaction, an agent's report, what a command the user ran from a reply printed; a command's
 line, to what it printed, its exit code after it where that isn't 0; check_background's, to its output or report) has the same
-chevron before its words, turning down as it opens (a background agent's or background command's line has an arrow there
+chevron after its words, turning down as it opens (a background agent's or background command's line has an arrow there
 instead, `ArrowUpRight`, and opens its page in the side column's Background tab: A run; turning while it works; a command's
-says Running command, Ran command once it's ended, then a short preview of it in `--font-mono`, cut short), `--hover`
-behind its line pointed at (out past its words, which stay where they are), as has a group's heading on the board, at its left. A compaction
+says Running command, Ran command once it's ended, then a short preview of it in `--font-mono`, cut short).
+On the board the caret comes before the heading and the heading keeps its `--hover` fill. A compaction
 whose summary is still being written has none: Compacting, a line as a running tool's is (`LoaderCircle` spinning in its
 icon's place), in place of the thinking cube; it becomes Compacted in its place, opening to the summary (an agent's
 that gives none, Codex's, the line alone). Claude Code's and Codex's own compactions show the same, as they say them. A reply
@@ -1656,10 +1665,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   its top-right corner, 6 out over it (20, in its card's color, a `--border` line, `--shadow-sm`, `X` 12), shown as the card's pointed
   at (Hover buttons); pointed at itself, `--hover` over that color, still a solid circle. Clicked, an image opens over the window (`ImageViewer`): the window dimmed as under a dialog
   (`.overlay`), the image as big as fits 48 in from its edges (never bigger than it is), on whole pixels, `--radius-lg`,
-  `--shadow-lg`; it grows out of its card (240ms, eased: from the card's place, cropped as the card crops it, to itself
-  whole), the card's own image hidden while it's open, so it moves rather than shows twice, and a click anywhere or
-  Escape shrinks it back into its card (its card gone, it fades), the focus back where it
-  was; with less motion asked for, at once. Any other file opens in the Files tab beside the chat, read-only. Files dragged
+  `--shadow-lg`. Transparent pixels show the dimmed window beneath the image. The image grows out of its card (240ms, eased) from the card's
+  place and crop to the whole image. The card's own image stays hidden while it's open. Clicking the backdrop, Close or
+  Escape shrinks it back into its card (it fades if the card is gone) and returns focus. With less motion, both happen
+  at once. Images stay in place when dragged. Right-click an attachment, a tool thumbnail or the open image for
+  Copy image and Save image. This menu opens above the viewer. Copy image puts the full-size image on the clipboard,
+  including transparency. Save image opens the system file picker and saves the original bytes in their original format.
+  Any other file opens in the Files tab beside the chat, read-only. Files dragged
   over the window go to the box they're for, marked as they're over it (an input box's border in `--accent`, an edit box a
   line inside it in `--accent`): the one with the keyboard's focus; else a message being edited; else the one last typed in;
   else the first on the page, of those shown. Dropped, they're attached: text files, images and PDFs (any other turned away,

@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   description: "Void is an experimental AI coding tool.",
 };
 
-/** Every page: the site's header, the page, and the site's footer; Download, wherever it is, naming a file the latest release has. */
+/** The shared header and pages use the latest release files. The footer's Download button scrolls back to the top. */
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const files = await latestFiles();
   return (

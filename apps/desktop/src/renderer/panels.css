@@ -803,6 +803,7 @@
   flex-direction: column;
   gap: 12px;
   min-height: 0;
+  position: relative;
   padding: 32px 24px 16px;
   /* Pressed anywhere in it, its words typed in, at their end (BotPage): the text cursor over all of it, its buttons aside. */
   cursor: text;
@@ -817,6 +818,17 @@
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
+}
+
+/*
+ * Its words clear of its suggestions' card (8 in from the tab's right, 160 wide): centered while there's room either side,
+ * else their right edge stops 16 short of it (160 into the 24 the tab's padding gives), their left where it was; so the
+ * card, there or not, never covers them and nothing moves as it comes.
+ */
+.bot-instructions-box {
+  width: min(720px, 100% - max(0px, (100% - 720px) / 2) - 160px);
+  max-width: none;
+  margin: 0 0 0 max(0px, (100% - 720px) / 2);
 }
 
 .bot-instructions-box {
@@ -834,9 +846,9 @@
 }
 
 /*
- * Under the box, centered (the user's call, Dec 17: "should be centered horizontally"): its controls (its suggestions, its
- * model's picker: BotModel), a row of their own right above what it does (the user's call, Dec 18: "one row right above
- * 'runs when session finishes'"), 4 over it; then its robot and words, --muted.
+ * Under the box, centered (the user's call, Dec 17: "should be centered horizontally"): its model's picker (BotModel), a row
+ * of its own right above what it does (the user's call, Dec 18: "one row right above 'runs when session finishes'"), 4 over
+ * it; then its robot and words, --muted.
  */
 .bot-instructions-foot {
   display: flex;
@@ -855,33 +867,64 @@
 }
 
 /*
- * Its controls, a row under its words, centered (the user's calls, Dec 18): its suggestions, Refine with AI and Examples
- * (BotSuggestions: "check design books for where they should go in the most intelligently designed way": an AI action
- * goes in the toolbar of what it acts on, SAP's AI placement; easy to call up and easy to ignore, Microsoft's Guidelines
- * for Human-AI Interaction 7 and 8, as Google Docs' Gemini bar sits at its bottom: always to hand, no room taken from the
- * words), then its model's picker, pills alike, 2 apart as the task box's are. Pointed at, a suggestion's words and icon
- * brighten a little (35% of the way from --muted to --text, fading 250ms) with the pointing hand, no background (the
- * user's calls, Dec 18: "just dont give them hover bg when hover", "the fade between brightness needs to exist").
+ * Its suggestions (BotSuggestions): a card floating at its tab's top right, 8 under the tab bar and 8 in from its right, as
+ * tldraw's style panel floats at its canvas's (the user's calls, Dec 18: "maybe a floating topright side rectangle with
+ * the options in it like how tldraw does this", "and the box only appears on focus text"): a menu's surface (--input, a
+ * --border line, --radius-md, --shadow-md, 4 in) 160 wide, its rows a menu's (Refine with AI, Examples: their icon --muted,
+ * their words --text, --hover behind one pointed at, the pointing hand). There while the instructions are typed in (the
+ * caret in them, or the focus on one of these) or its dialog's open; faded in at once (150ms), out as quickly; hidden,
+ * out of reach too (a press there puts the caret in the words).
  */
-.bot-instructions-tools {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-}
-
 .bot-suggestions {
-  display: contents;
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: 160px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--input);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+  font-size: var(--text-md);
+  cursor: default;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 150ms ease-in,
+    visibility 0s linear 150ms;
 }
 
-.bot-instructions-tools > .bot-suggestions > .pill {
+.bot-instructions:focus-within > .bot-suggestions,
+.bot-suggestions[data-open] {
+  visibility: visible;
+  opacity: 1;
+  transition:
+    opacity 150ms ease-out,
+    visibility 0s;
+}
+
+.bot-instructions .bot-suggestions > .menu-item {
   cursor: pointer;
-  transition: color 250ms ease;
 }
 
-.bot-instructions-tools > .bot-suggestions > .pill:hover {
-  background: none;
-  color: color-mix(in srgb, var(--text) 35%, var(--muted));
+.bot-suggestions > .menu-item > svg {
+  color: var(--muted);
+}
+
+.bot-suggestions > .menu-item:hover {
+  background: var(--hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bot-suggestions,
+  .bot-instructions:focus-within > .bot-suggestions,
+  .bot-suggestions[data-open] {
+    transition: none;
+  }
 }
 
 /*

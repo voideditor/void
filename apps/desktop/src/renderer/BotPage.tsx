@@ -144,9 +144,9 @@ function Instructions({ bot, shell, onOpenSettings }: { bot: RepoReviewer; shell
   // should focus"): typing in it, at its end, as a page's editor does (Linear's description, Notes).
   const typeAtEnd = (e: MouseEvent<HTMLDivElement>) => {
     const field = box.current;
-    // Its suggestions and its model's picker (buttons) take their own press; so does a dialog or menu opened from one,
-    // whose presses come here too (React's, through its portal) though it's drawn elsewhere.
-    if (!field || e.target === field || !(e.target instanceof Element) || !e.currentTarget.contains(e.target) || e.target.closest("button")) return;
+    // Its suggestions' card and its model's picker take their own press; so does a dialog or menu opened from one, whose
+    // presses come here too (React's, through its portal) though it's drawn elsewhere.
+    if (!field || e.target === field || !(e.target instanceof Element) || !e.currentTarget.contains(e.target) || e.target.closest("button, .bot-suggestions")) return;
     e.preventDefault();
     field.focus();
     field.setSelectionRange(field.value.length, field.value.length);
@@ -154,11 +154,9 @@ function Instructions({ bot, shell, onOpenSettings }: { bot: RepoReviewer; shell
   return (
     <div className="bot-instructions" onMouseDown={typeAtEnd}>
       <textarea ref={box} className="bot-instructions-box" aria-label="Instructions" placeholder={PLACEHOLDER} value={typed ?? asTyped(bot.instructions)} spellCheck={false} onChange={(e) => change(e.target.value)} onBlur={leave} />
+      <BotSuggestions bot={bot} shell={shell} />
       <div className="bot-instructions-foot">
-        <div className="bot-instructions-tools">
-          <BotSuggestions bot={bot} shell={shell} />
-          <BotModel bot={bot} onOpenSettings={onOpenSettings} />
-        </div>
+        <BotModel bot={bot} onOpenSettings={onOpenSettings} />
         <div className="bot-instructions-note">
           <BotIcon color={undefined} size={14} />
           Runs when sessions finish. Checks changes based on your instructions.

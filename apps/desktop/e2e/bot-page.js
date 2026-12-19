@@ -247,20 +247,18 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   });
   check(Math.abs(noteCentered) <= 1, "under its Instructions, its robot and words centered under the box", noteCentered);
 
-  // ---- its model at its Instructions' foot (the model picker every box has; the user's call, Dec 18), last in its row of
-  // controls right above its note, that row centered under the box (the user's call, Dec 18: "one row right above 'runs
-  // when session finishes'"; its suggestions before it in that row): one
+  // ---- its model at its Instructions' foot (the model picker every box has; the user's call, Dec 18), a row of its own right
+  // above its note, centered under the box (the user's call, Dec 18: "one row right above 'runs when session finishes'"): one
   // made before bots had their own shows your default chat model (its reviews reply with it); one picked, its own, saved
   const modelRow = await page.evaluate(() => {
     const foot = document.querySelector(".bot-page .bot-instructions-foot");
     const pill = foot?.querySelector('button[aria-label="Model"]')?.getBoundingClientRect();
-    const tools = foot?.firstElementChild;
-    const row = tools?.getBoundingClientRect();
+    const row = foot?.firstElementChild?.getBoundingClientRect();
     const note = document.querySelector(".bot-page .bot-instructions-note").getBoundingClientRect();
     const box = document.querySelector(".bot-page .bot-instructions-box").getBoundingClientRect();
-    return pill && { above: Math.round((note.top - row.bottom) * 10) / 10, centered: Math.abs((row.left + row.right) / 2 - (box.left + box.right) / 2) <= 1 && tools.lastElementChild?.getAttribute("aria-label") === "Model", inNote: !!document.querySelector('.bot-page .bot-instructions-note button[aria-label="Model"]') };
+    return pill && { above: Math.round((note.top - row.bottom) * 10) / 10, centered: Math.abs((pill.left + pill.right) / 2 - (box.left + box.right) / 2) <= 1, inNote: !!document.querySelector('.bot-page .bot-instructions-note button[aria-label="Model"]') };
   });
-  check(same(modelRow, { above: 4, centered: true, inNote: false }), "its model's picker: last in the row of controls right above its note (4 over it), that row centered under the box", modelRow);
+  check(same(modelRow, { above: 4, centered: true, inNote: false }), "its model's picker: a row of its own right above its note (4 over it), centered under the box", modelRow);
   const modelPill = page.locator('.bot-page .bot-instructions-foot button[aria-label="Model"]');
   const unsetSays = (await modelPill.textContent())?.trim();
   await modelPill.click();
@@ -588,84 +586,98 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   );
 
   // ---- its Instructions' suggestions (the user's calls, Dec 18: "Create with session and See examples ... in a good looking
-  // subtle way", "Refine with AI", "just dont give them hover bg when hover ... brighten or darken their text and give
-  // cursor effect", then "check design books for where they should go in the most intelligently designed way"): Refine
-  // with AI (Sparkles) and Examples (Lightbulb), pills as its model's is (--muted, no fill), in the row of controls under
-  // its words, before its model's picker, that row centered under them, 2 apart; always there (nothing to point at or type
-  // in first), the words 32 under the tab bar with nothing over them; one pointed at, its words a little brighter (35%
-  // toward --text, fading 250ms), the hand, no background; on Runs, none.
+  // subtle way", "Refine with AI", then "maybe a floating topright side rectangle with the options in it like how tldraw
+  // does this", "and the box only appears on focus text"): a card at its tab's top right, 8 under the tab bar and 8 in from
+  // its right, a menu's surface (--input, --radius-md, --shadow-md) 160 wide, its rows a menu's: Refine with AI (Sparkles)
+  // and Examples (Lightbulb); there while the instructions are typed in, hidden and out of reach otherwise (pointing at
+  // the words doesn't bring it); one pointed at, --hover behind it, the hand; the words never under it, at any width,
+  // their left where it was; on Runs, none.
   await openBoard();
   await botRow("Tests").click();
   await tab("Instructions").click();
   await page.locator(".bot-page .bot-instructions-box").waitFor();
+  const cardLook = () =>
+    page.evaluate(() => {
+      const shownTab = [...document.querySelectorAll(".bot-page .bot-instructions")].find((el) => el.getClientRects().length > 0);
+      const card = shownTab.querySelector(":scope > .bot-suggestions");
+      const at = card.getBoundingClientRect();
+      const tabAt = shownTab.getBoundingClientRect();
+      const words = shownTab.querySelector(".bot-instructions-box").getBoundingClientRect();
+      const st = getComputedStyle(card);
+      const probe = document.createElement("span");
+      probe.style.cssText = "background: var(--input); box-shadow: var(--shadow-md); border-radius: var(--radius-md)";
+      document.body.append(probe);
+      const want = getComputedStyle(probe);
+      const surface = st.backgroundColor === want.backgroundColor && st.boxShadow === want.boxShadow && st.borderTopLeftRadius === want.borderTopLeftRadius;
+      probe.remove();
+      return {
+        shown: st.visibility === "visible" && Number(st.opacity) === 1,
+        hidden: st.visibility === "hidden",
+        rows: [...card.querySelectorAll(":scope > button.menu-item")].map((b) => [b.textContent, [...(b.querySelector("svg")?.classList ?? [])].find((c) => c !== "lucide") ?? null]),
+        top: Math.round(at.top - tabAt.top),
+        right: Math.round(tabAt.right - at.right),
+        width: Math.round(at.width),
+        surface,
+        clear: Math.round(at.left - words.right),
+        wordsLeft: Math.round(words.left - tabAt.left),
+      };
+    });
   await page.locator(".bot-page .main-header").hover();
   await page.evaluate(() => document.activeElement?.blur());
-  const suggestionsLook = await page.evaluate(() => {
-    const bar = document.querySelector(".bot-page .main-header").getBoundingClientRect();
-    const tab = [...document.querySelectorAll(".bot-page .bot-instructions")].find((el) => el.getClientRects().length > 0);
-    const words = tab.querySelector(".bot-instructions-box").getBoundingClientRect();
-    const row = tab.querySelector(":scope > .bot-instructions-foot > .bot-instructions-tools");
-    const items = [...(row?.querySelectorAll(".pill") ?? [])];
-    const probe = document.createElement("span");
-    probe.style.color = "var(--muted)";
-    document.body.append(probe);
-    const muted = getComputedStyle(probe).color;
-    probe.remove();
-    const rects = items.map((el) => el.getBoundingClientRect());
-    const across = row?.getBoundingClientRect();
-    return {
-      items: items.map((el) => {
-        const st = getComputedStyle(el);
-        return {
-          words: el.getAttribute("aria-label") ?? el.querySelector(".pill-label")?.textContent,
-          icon: [...(el.querySelector("svg")?.classList ?? [])].find((c) => c !== "lucide") ?? null,
-          quiet: st.color === muted && st.backgroundColor === "rgba(0, 0, 0, 0)",
-          shown: el.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
-        };
-      }),
-      oneRow: rects.length > 0 && rects.every((r) => Math.round(r.top) === Math.round(rects[0].top)),
-      apart: rects.slice(1).map((r, i) => Math.round(r.left - rects[i].right)),
-      centered: !!across && Math.abs((across.left + across.right) / 2 - (words.left + words.right) / 2) < 1,
-      wordsUnderBar: Math.round(words.top - bar.bottom),
-      nothingOver: tab.querySelectorAll(":scope > :not(.bot-instructions-box, .bot-instructions-foot)").length === 0,
-    };
-  });
-  // One pointed at: its words a little brighter, faded to, the hand, no background.
-  await page.locator(".bot-page .bot-suggestions > button", { hasText: "Examples" }).hover();
-  const pointedLook = await until(async () => {
-    const got = await page.evaluate(() => {
-      const probe = document.createElement("span");
-      probe.style.color = "color-mix(in srgb, var(--text) 35%, var(--muted))";
-      document.body.append(probe);
-      const brighter = getComputedStyle(probe).color;
-      probe.remove();
-      const st = getComputedStyle([...document.querySelectorAll(".bot-page .bot-suggestions > button")].find((b) => b.textContent === "Examples" && b.getClientRects().length > 0));
-      return { words: st.color === brighter, cursor: st.cursor, background: st.backgroundColor, fade: st.transitionDuration };
-    });
-    return got.words && got;
+  const cardAway = await until(async () => {
+    const got = await cardLook();
+    return got.hidden && got;
   }, 3000);
-  await page.locator(".bot-page .main-header").hover();
+  await page.locator(".bot-page .bot-instructions-box").hover();
+  await sleep(250);
+  const cardPointed = await cardLook();
+  await page.locator(".bot-page .bot-instructions-box").click();
+  const cardTyping = await until(async () => {
+    const got = await cardLook();
+    return got.shown && got;
+  }, 3000);
+  await page.locator(".bot-page .bot-suggestions > button", { hasText: "Examples" }).hover();
+  const rowPointed = await page.evaluate(() => {
+    const probe = document.createElement("span");
+    probe.style.background = "var(--hover)";
+    document.body.append(probe);
+    const hover = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    const row = [...document.querySelectorAll(".bot-page .bot-suggestions > button")].find((b) => b.textContent === "Examples" && b.getClientRects().length > 0);
+    const st = getComputedStyle(row);
+    return { hover: st.backgroundColor === hover, cursor: st.cursor };
+  });
+  // Narrower: the words stop short of it, their left where it was.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1000, 860));
+  let cardNarrow = null;
+  await until(async () => {
+    cardNarrow = await cardLook();
+    return cardNarrow.shown && cardNarrow.clear === 16 && cardNarrow.wordsLeft === 24;
+  }, 5000);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 860));
+  await page.evaluate(() => document.activeElement?.blur());
   await tab("Runs").click();
   await page.locator(".bot-page .running-row").first().waitFor({ timeout: 3000 });
   const suggestionsOnRuns = await page.locator(".bot-page .bot-suggestions:visible").count();
   await tab("Instructions").click();
   await page.locator(".bot-page .bot-instructions-box").waitFor();
   check(
-    same(suggestionsLook.items.slice(0, 2), [
-      { words: "Refine with AI", icon: "lucide-sparkles", quiet: true, shown: true },
-      { words: "Examples", icon: "lucide-lightbulb", quiet: true, shown: true },
-    ]) &&
-      suggestionsLook.items[2]?.words === "Model" &&
-      suggestionsLook.items.length === 3 &&
-      suggestionsLook.oneRow &&
-      same(suggestionsLook.apart, [2, 2]) &&
-      suggestionsLook.centered &&
-      suggestionsLook.wordsUnderBar === 32 &&
-      suggestionsLook.nothingOver &&
-      same(pointedLook, { words: true, cursor: "pointer", background: "rgba(0, 0, 0, 0)", fade: "0.25s" }) &&
+    !!cardAway &&
+      cardPointed.hidden &&
+      !!cardTyping &&
+      same(cardTyping.rows, [["Refine with AI", "lucide-sparkles"], ["Examples", "lucide-lightbulb"]]) &&
+      cardTyping.top === 8 &&
+      cardTyping.right === 8 &&
+      cardTyping.width === 160 &&
+      cardTyping.surface &&
+      cardTyping.clear >= 16 &&
+      same(rowPointed, { hover: true, cursor: "pointer" }) &&
+      !!cardNarrow &&
+      cardNarrow.clear === 16 &&
+      cardNarrow.wordsLeft === 24 &&
       suggestionsOnRuns === 0,
-    "on its Instructions, in the row of controls under its words, centered: Refine with AI (Sparkles) and Examples (Lightbulb), pills as its model's is (--muted, no fill), before its model's picker, 2 apart, always there; the words 32 under the tab bar, nothing over them; one pointed at: a little brighter, faded to, the hand, no background; none on Runs",
-    { suggestionsLook, pointedLook, suggestionsOnRuns },
+    "on its Instructions, a card at its top right (8 under the tab bar, 8 in from its right, 160 wide, a menu's surface): Refine with AI (Sparkles) and Examples (Lightbulb) as a menu's rows; there while the words are typed in, hidden otherwise (not as they're pointed at); one pointed at, --hover, the hand; the words never under it (narrower, they stop 16 short of it, their left where it was); none on Runs",
+    { cardAway, cardPointed, cardTyping, rowPointed, cardNarrow, suggestionsOnRuns },
   );
   // Examples: a dialog (Examples), its names at its left, the first picked and the list focused, its instructions at its
   // right; Down picks the next; Copy (its one button) puts it on the clipboard, never in the bot's instructions (the user's

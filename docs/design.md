@@ -1281,7 +1281,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   version put atop them not shown), typed in at once, nothing to click to edit, pressed anywhere in its tab typing in it at their end (the text
   cursor over all of it), and saved as they're typed (a rest of half a second, the box left, or the page: nothing asked,
   no Save), what's typed kept as typed while it's typed in (what's saved is trimmed: a line just begun never cut as it
-  saves; the user's call, Dec 17); under it, 12 down, centered under the box, its controls, a row of their own: its suggestions (below), then its model (the model
+  saves; the user's call, Dec 17); under it, 12 down, centered under the box, its model, a row of its own (the model
   picker every box has, `ModelPicker`, `BotModel`: the model its reviews reply with, and that model's effort and fast mode,
   saved as they're picked; a bot is made with your default chat model, the box's, and one made before bots had their own
   replies with your default too and shows it; on Instructions alone, the user's calls, Dec 18: "at the bottom near the
@@ -1290,18 +1290,17 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   centered; the user's calls, Dec 17: "should be centered horizontally"; Dec 18: "Reviews changes based on your
   instructions -> Checks changes based on your instructions", back from Dec 17's "Checks changes -> Reviews changes"; as a chat it
   looked like a message, and the Main agent only starts it, never talks to it); no input box.
-  In that row, on Instructions alone, before its model, two suggestions (the user's calls, Dec 18: "add suggestions ...
-  like Create with session and See examples ... in a good looking subtle way", "create with ai -> refine", "Refine with
-  AI", then, after a day of them over the words, shown on hover or focus, rising in, "get rid of the 2 buttons for a sec
-  ... and the space they occupy" and "check design books for where they should go in the most intelligently designed
-  way"): Refine with AI and Examples, pills as its model's is (`--muted`, no fill), 2 apart, the row centered under the
-  words; always there, nothing to point at or type in first, and no room taken from the words, which start 32 under the
-  tab bar as they would without them. An AI action goes in the toolbar of what it acts on (SAP's AI placement: a section's
-  in its header or toolbar; this one's header is the tab bar, which they left on the user's call, so its toolbar under
-  it), easy to call up and easy to ignore (Microsoft's Guidelines for Human-AI Interaction 7 and 8), as Google Docs'
-  Gemini bar sits at its bottom; and on an empty page they're its direct pathways to its key tasks (NN/g). Pointed at, one's words and icon brighten a little (35% of the way from
-  `--muted` to `--text`, fading 250ms) with the pointing hand, no background (the user's calls, Dec 18: "just dont give
-  them hover bg when hover", "the fade between brightness needs to exist"). Refine with AI
+  At its tab's top right, on Instructions alone, its suggestions, a card floating there as tldraw's style panel floats at
+  its canvas's (the user's calls, Dec 18: "add suggestions ... like Create with session and See examples ... in a good
+  looking subtle way", "Refine with AI", then, after them over the words and in the row under them, "maybe a floating
+  topright side rectangle with the options in it like how tldraw does this", "and the box only appears on focus text"): 8
+  under the tab bar and 8 in from its right, 160 wide, a menu's surface (`--input`, a `--border` line, `--radius-md`,
+  `--shadow-md`, 4 in) and a menu's rows (their icon `--muted`, their words `--text`, `--hover` behind one pointed at, the
+  pointing hand): Refine with AI, then Examples. There while the instructions are typed in (the caret in them, or the
+  focus on one of its rows) or Examples is open; faded in at once (150ms) and out as quickly; hidden, out of reach too (a
+  press there puts the caret in the words), pointing at the words not bringing it. The words never go under it: centered
+  while there's room either side, else their right edge stops 16 short of it, their left where it was, so nothing moves as
+  it comes and goes. Refine with AI
   (`Sparkles`, the app's mark for what an agent does, as Running's and a tool call's are; the user's call, Dec 18:
   "ai symbol instead of play button"; Google's research found a sparkle alone reads as AI, NN/g that it needs its words
   beside it): a session in the bot's project, opened, its first message asking its Main agent to write the

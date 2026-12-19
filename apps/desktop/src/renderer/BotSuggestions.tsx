@@ -10,12 +10,11 @@ import { DialogClose } from "./ui/DialogClose";
 import { report, showError } from "./ui/ErrorPopups";
 
 /**
- * A bot's Instructions' suggestions (docs/design.md, A bot): Refine with AI and Examples, in the instructions' own row of
- * controls under them, before its model (the user's calls, Dec 18: "add suggestions ... like Create with session and See
- * examples ... in a good looking subtle way", "Refine with AI", then "check design books for where they should go in the
- * most intelligently designed way"): an AI action goes in the toolbar of what it acts on (SAP's AI placement), easy to
- * call up and easy to ignore (Microsoft's Guidelines for Human-AI Interaction 7 and 8), always to hand, taking no room from
- * the words. Pills as its model's is; pointed at, a little brighter with the pointing hand, no background (panels.css).
+ * A bot's Instructions' suggestions (docs/design.md, A bot): Refine with AI and Examples, a card floating at its tab's top
+ * right, as tldraw's style panel floats at its canvas's (the user's calls, Dec 18: "add suggestions ... like Create with
+ * session and See examples ... in a good looking subtle way", "Refine with AI", then "maybe a floating topright side
+ * rectangle with the options in it like how tldraw does this", "and the box only appears on focus text"): a menu's
+ * surface and rows, there while its instructions are typed in (or its dialog's open), faded out otherwise (panels.css).
  * Refine with AI (Sparkles, the app's mark for what an agent does): a session in the bot's project, its first message
  * asking its Main agent to write the bot's instructions with you, and to save them to it once you're happy with them
  * (set_reviewer_instructions), as Claude's Create with Claude starts a chat. Examples: instructions to start from, in a
@@ -28,14 +27,14 @@ export function BotSuggestions({ bot, shell }: { bot: RepoReviewer; shell: Shell
     makeTask(shell, { target, send: null, files: [] }, target, { text: sessionAsk(bot), task: { title: "", visibility: "shared", kind: "run" } }).catch(report);
   };
   return (
-    <div className="bot-suggestions">
-      <button type="button" className="pill" onClick={createWithSession}>
+    <div className="bot-suggestions" data-open={examples || undefined}>
+      <button type="button" className="menu-item" onClick={createWithSession}>
         <Sparkles size={14} />
-        <span className="pill-label">Refine with AI</span>
+        <span className="label">Refine with AI</span>
       </button>
-      <button type="button" className="pill" onClick={() => setExamples(true)}>
+      <button type="button" className="menu-item" onClick={() => setExamples(true)}>
         <Lightbulb size={14} />
-        <span className="pill-label">Examples</span>
+        <span className="label">Examples</span>
       </button>
       {examples && <BotExamples onClose={() => setExamples(false)} />}
     </div>

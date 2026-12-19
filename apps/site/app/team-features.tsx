@@ -21,7 +21,7 @@ export default function TeamFeatures() {
         <div className={styles.columns}>
           <section className={styles.column} id="teammate-messages">
             <h2>Message from anywhere</h2>
-            <p className="feature-line">View and message the agents that your teammates are running.</p>
+            <p className="feature-line">View and message any agent: even the ones running on your teammate&apos;s machine.</p>
             <MessageIllustration />
           </section>
           <section className={styles.column}>

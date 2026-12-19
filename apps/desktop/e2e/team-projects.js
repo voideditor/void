@@ -1,11 +1,11 @@
 // Projects per team (main/teamProjects.ts), signed in to a stand-in for the cloud (e2e/fakes/cloud.js): the projects here
 // sorted into teams the first time, each into the teams its tasks are in (else the team shown), one on GitHub put on each's
 // list in the cloud (not one a list took off); each team's sidebar its own list, empty No project hidden; a teammate's
-// project not on this computer on its team's list, its board with their task and Set up in its box's place, Clone (the
+// project not on this computer on its team's list, its board with their task and Set up in its box's place, Default location (the
 // GitHub CLI's) making it a project here with the list's id; renamed in one team, for that team's list alone; removed in
 // one, asked first (it's for everyone in the team), and off that list alone; added while a team shows, on its list; dragged
 // into order in one team, another's kept. Drives the built app, hidden, with --mock-ai and scratch data. With SHOTS (a
-// folder), Set up and the team's Remove… are captured there, light and dark, as scripts/tour.js captures its screens.
+// folder), Set up and the team's Delete project… are captured there, light and dark, as scripts/tour.js captures its screens.
 // Usage: [SHOTS=<folder>] node e2e/team-projects.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -17,7 +17,8 @@ const { createClient } = require("@supabase/supabase-js");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
-const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
+const { settingsAction } = require("./lib/settingsMenu");
+const { followProjectLink, askDeleteProject, closeSettingsAfterProject } = require("./lib/projectSettings");
 const WORK = path.join(TMP, "team-projects");
 const HOME = path.join(WORK, "home");
 const DATA = path.join(WORK, "data");
@@ -188,7 +189,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
       };
     }));
     const expected = [
-      ["Name", teamScope], ["Folder", localScope], ["Remove project", teamScope],
+      ["Name", teamScope], ["Folder", localScope],
       ["Automatic memories", localScope], ["Memory model", localScope], ["View memories", teamScope],
       ["Commits", teamScope], ["Push", teamScope], ["Pull requests", teamScope], ["Create PR", teamScope],
       ["Merge PR", teamScope], ["Merge into", localScope],
@@ -255,10 +256,10 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
       (await gitRows.locator("button.pill").count()) === 1 && (await option("Merge into").isEnabled()),
     "Members see the owner's settings and can pick only the local merge target", await gitRows.locator(".setting").allTextContents(),
   );
-  const help = gitRows.locator('.setting-label .setting-info[role="img"][tabindex="0"]');
+  const help = gitRows.locator(".setting-label button.setting-info");
   check(same(await help.evaluateAll((icons) => icons.map((icon) => icon.getAttribute("aria-label"))),
     ["About Commits", "About Push", "About Pull requests", "About Create PR", "About Merge PR"]), "Each read-only instruction has a help icon beside its label");
-  check(!!(await tipOf(setting("Push").getByRole("img", { name: "About Push" }), "Only team owners")), "The Push help icon explains who can edit it");
+  check(!!(await tipOf(setting("Push").getByRole("button", { name: "About Push" }), "Only team owners")), "The Push help icon explains who can edit it");
   await option("Merge into").click();
   await page.getByRole("menuitem", { name: "release", exact: true }).click();
   check(await within(async () => local().mergeInto === "release" && (await option("Merge into").textContent()) === "release") &&
@@ -278,19 +279,47 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "tool");
   const setUp = page.locator('.kanban .notice[aria-label="Set up"]');
   await setUp.waitFor({ timeout: 10000 });
+  const defaultLocation = setUp.getByRole("button", { name: "Default location", exact: true });
+  const folderOptions = setUp.getByRole("button", { name: "Project folder options" });
+  const setupShown = async () => same(await setUp.locator(".notice-words p").allTextContents(), ["Folder disconnected", "Pick a location for this project."]) &&
+    await setUp.evaluate((el) => getComputedStyle(el).borderStyle === "none") &&
+    await defaultLocation.isVisible() && await folderOptions.isVisible() && (await setUp.locator("button").count()) === 2;
+  const chooseLocation = async (key, folder) => {
+    await app.evaluate(({ dialog }, dir) => {
+      dialog.showOpenDialog = async (...args) => {
+        dialog.lastFolderPick = args.at(-1).buttonLabel;
+        return dir === null ? { canceled: true, filePaths: [] } : { canceled: false, filePaths: [dir] };
+      };
+      dialog.lastFolderPick = null;
+    }, folder);
+    await folderOptions.click();
+    await page.getByRole("menuitem", { name: "Folder already exists" }).waitFor();
+    await page.keyboard.press(key);
+    const label = key === "e" ? "Use folder" : "Clone here";
+    check(await within(async () => (await app.evaluate(({ dialog }) => dialog.lastFolderPick)) === label, 3000),
+      `${key.toUpperCase()} opens the ${label} folder picker`);
+  };
   const titles = () => page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => r.dataset.title));
   check(
-    (await page.locator(".kanban .composer").count()) === 0 && same(await setUp.locator("button").allTextContents(), ["Choose folder…", "Clone"]) && (await within(async () => same(await titles(), ["Speed up the parser"]))),
-    "tool's board: Lee's task on it, and Set up (Choose folder…, Clone) where its box would be",
+    (await page.locator(".kanban .composer").count()) === 0 && await setupShown() && (await within(async () => same(await titles(), ["Speed up the parser"]))),
+    "tool's board has Lee's task and the disconnected folder notice with Default location and its menu",
     { buttons: await setUp.locator("button").allTextContents(), tasks: await titles() },
   );
   await shot("set-up");
-  await setUp.getByRole("button", { name: "Clone" }).click();
+  await folderOptions.click();
+  const choices = await page.getByRole("menuitem").evaluateAll((items) => items.map((item) => [item.querySelector(".label").textContent, item.getAttribute("aria-keyshortcuts")]));
+  check(same(choices, [["Folder already exists", "E"], ["Clone inside a folder", "O"]]), "The two checkout choices and shortcuts", choices);
+  await shot("set-up-options");
+  await page.keyboard.press("Escape");
+  await chooseLocation("o", null);
+  check(await within(async () => await defaultLocation.isVisible() && await defaultLocation.isEnabled()) && !readProjects().some((p) => p.id === P_TOOL) && !fs.existsSync(path.join(DATA, "projects", "tool")),
+    "Cancelling the clone picker keeps the project disconnected without an automatic clone");
+  await defaultLocation.click();
   await page.locator(".kanban .composer").waitFor({ timeout: 20000 });
   const tool = readProjects().find((p) => p.id === P_TOOL);
   check(
     tool?.path === path.join(DATA, "projects", "tool") && fs.existsSync(path.join(tool.path, "README.md")) && same(tool.teams, [SIDE]) && (await page.locator(".kanban .board-title").textContent()) === "tool",
-    "Clone: tool cloned where new projects go, a project here with the list's id (its board still the one shown), its box there",
+    "Default location clones tool in the default project location, preserving the team's project ID, board and composer",
     tool,
   );
   check(same(await titles(), ["Speed up the parser"]) && same(await names(), ["both", "side", "notes", "tool", "lib"]), "Lee's task still on its board; its row where it was", { tasks: await titles(), names: await names() });
@@ -300,12 +329,22 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   await setUp.waitFor({ timeout: 5000 });
   check(same(await titles(), ["Speed up the parser"]) && !(await page.locator(".kanban .composer").count()),
     "disconnecting tool keeps Lee's task on the board while it waits for a checkout");
-  await setUp.getByRole("button", { name: "Clone" }).click();
+  await defaultLocation.click();
   await page.locator(".kanban .composer").waitFor({ timeout: 20000 });
   check(readProjects().find((p) => p.id === P_TOOL)?.path === tool.path && same(await titles(), ["Speed up the parser"]),
-    "Clone reconnects the existing checkout on the same team project, keeping Lee's task");
+    "Default location reconnects a matching checkout in the default location on the same team project, keeping Lee's task");
 
-  // ---- lib set up by a folder chosen (its settings' Add folder…, or Set up's Choose folder…): not one of its repository's
+  await page.evaluate((pid) => window.api.setProjectFolder(pid, null), P_TOOL);
+  await changed();
+  await setUp.waitFor({ timeout: 5000 });
+  await chooseLocation("o", REPOS);
+  await page.locator(".kanban .composer").waitFor({ timeout: 20000 });
+  const custom = readProjects().filter((p) => p.id === P_TOOL);
+  check(custom.length === 1 && custom[0].path === path.join(REPOS, "tool") && fs.existsSync(path.join(REPOS, "tool", "README.md")) &&
+    fs.existsSync(path.join(tool.path, "README.md")) && same(await titles(), ["Speed up the parser"]),
+    "Clone inside a folder creates a checkout inside the chosen parent, preserving the default checkout and team session", custom);
+
+  // ---- lib set up by a folder chosen (its settings' Add folder…, or Set up's Folder already exists): not one of its repository's
   // refused; its checkout here, made a project there, with the list's id
   const setUpIn = (folder) => page.evaluate(([pid, dir]) => window.api.setUpProject(pid, "folder", dir).then(({ projectId, error }) => projectId ?? error), [P_LIB, folder]);
   const wrong = await setUpIn(SCRATCH);
@@ -338,12 +377,12 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   }
   await projectRow("both").locator(".row-main").click();
   await openBoth();
-  await projectSettings.getByRole("button", { name: "Remove folder" }).click();
+  await settingsAction(page, projectSettings.locator(".project-folder-setting"), "Disconnect folder");
   await projectSettings.getByRole("button", { name: "Add folder…" }).waitFor();
   await closeSettings();
   await setUp.waitFor({ timeout: 5000 });
-  check(same(await setUp.locator("button").allTextContents(), ["Choose folder…", "Clone"]) && !(await page.locator(".kanban .composer").count()) &&
-    same(await titles(), ["Both in Side project"]), "Remove folder keeps the session on the board and replaces the composer with both ways to reconnect", await titles());
+  check(await setupShown() && !(await page.locator(".kanban .composer").count()) &&
+    same(await titles(), ["Both in Side project"]), "Disconnect folder keeps the session on the board and replaces the composer with both ways to reconnect", await titles());
   await checkBothFolder(null);
   check(
     await keepsMemories(),
@@ -363,20 +402,14 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     { side: listOf(SIDE), acme: listOf(ACME) },
   );
 
-  const chooseFolder = async (folder) => {
-    await app.evaluate(({ dialog }, dir) => {
-      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
-    }, folder);
-    await setUp.getByRole("button", { name: "Choose folder…" }).click();
-  };
-  await chooseFolder(path.join(REPOS, "tool-on-github"));
+  await chooseLocation("e", path.join(REPOS, "tool-on-github"));
   const error = page.locator('.error-popup[data-state="open"]');
   await error.waitFor({ timeout: 5000 });
   check((await error.locator(".error-popup-message").textContent()) === "That folder isn’t a checkout of acme/both." && !local().path && (await setUp.isVisible()),
     "a different checkout is refused and the project stays disconnected", await error.textContent());
   await error.locator(".error-popup-close").click();
   await error.waitFor({ state: "detached" });
-  await chooseFolder(BOTH);
+  await chooseLocation("e", BOTH);
   await page.locator(".kanban .composer").waitFor({ timeout: 5000 });
   await checkBothFolder(BOTH);
   check(
@@ -417,24 +450,25 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   const board = { title: await page.locator(".kanban .board-title").textContent(), picker: await page.locator('.kanban .new-chat button[aria-label="Project"]').count() };
   check(same(board, { title: "demo", picker: 0 }), "switched to Acme from tool's board: Acme's first project's board, not tool's", board);
 
-  // ---- removed in Acme: asked first (for everyone in it), off Acme's list alone; demo, then in no team, out of the app
+  // ---- permanent deletion removes this team's copy for everyone. Local files and the other team's projects remain.
+  const demoId = (await shownProject("p-demo")).gitScope.projectId;
+  const sideBefore = listOf(SIDE);
   await projectRow("demo").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Remove…" }).click();
-  const teamLink = page.locator('.team-projects [data-project-id="p-demo"]');
-  await teamLink.waitFor();
+  await page.getByRole("menuitem", { name: "Delete project…" }).click();
+  const teamLink = page.locator('.team-projects[data-current] [data-project-id="p-demo"]');
+  await teamLink.and(page.locator("[data-linked]")).waitFor();
   check(!(await page.getByRole("alertdialog").count()) && listOf(ACME).some((p) => p.name === "demo" && p.on),
-    "The sidebar shortcut opens Team settings without removing the project");
-  await teamLink.click();
-  await projectSettings.getByRole("button", { name: "Remove project" }).click();
+    "The sidebar shortcut opens Team settings without deleting the project");
+  await askDeleteProject(page, "demo");
   const alert = page.getByRole("alertdialog");
   await alert.waitFor({ timeout: 5000 });
   await shot("remove-from-team");
   check(
-    (await alert.locator(".alert-title").textContent()) === "Remove “demo”?" && (await alert.locator(".alert-description").textContent()) === "Removes it for everyone in Acme. Shared environment variables stay saved and become available again if anyone on the team adds this repository back. Nothing on disk is deleted.",
-    "Project settings explains team-wide removal and key retention",
+    (await alert.locator(".alert-title").textContent()) === "Delete “demo”?" && (await alert.locator(".alert-description").textContent()) === "This permanently deletes the project from Acme for everyone on the team. Local files stay on disk.",
+    "The confirmation explains which team loses the project and keeps local files",
     await alert.textContent(),
   );
-  await alert.getByRole("button", { name: "Remove" }).click();
+  await alert.getByRole("button", { name: "Delete project" }).click();
   await projectRow("demo").waitFor({ state: "detached", timeout: 5000 });
   await teamLink.waitFor({ state: "detached" });
   await page.keyboard.press("Escape");
@@ -442,8 +476,9 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   await within(() => typeof readProjects().find((p) => p.id === "p-demo")?.removedAt === "number");
   const demo = readProjects().find((p) => p.id === "p-demo");
   check(
-    listOf(ACME).find((p) => p.repo === "github.com/acme/demo")?.on === false && same(demo?.teams, []) && typeof demo?.removedAt === "number" && fs.existsSync(path.join(DEMO, "README.md")),
-    "Remove: off Acme's list in the cloud; here in no team, out of the app; its folder still there",
+    !cloud.db.projects.some((p) => p.id === demoId) && same(listOf(SIDE), sideBefore) && listOf(ACME).find((p) => p.repo === "github.com/acme/demo")?.on === false &&
+      same(demo?.teams, []) && typeof demo?.removedAt === "number" && fs.existsSync(path.join(DEMO, "README.md")),
+    "Deleting a project in Acme leaves the other team's projects and local files intact",
     { acme: listOf(ACME), demo },
   );
 
@@ -453,8 +488,9 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   await changed();
   check(await shows(["notes", "both", "scratch", "demo"]), "Acme's sidebar: notes and demo added to it", await names());
   check(
-    same(teamsOf()["p-notes"], [ACME, SIDE]) && listOf(ACME).find((p) => p.repo === "github.com/acme/demo")?.on === true && listOf(ACME).length === 3,
-    "notes in both teams here (not on GitHub, on no list); demo back on Acme's list (the same row)",
+    same(teamsOf()["p-notes"], [ACME, SIDE]) && listOf(ACME).find((p) => p.repo === "github.com/acme/demo")?.on === true && listOf(ACME).length === 3 &&
+      (await shownProject("p-demo")).gitScope.projectId !== demoId,
+    "notes remains in both teams here and adding demo again creates a fresh team project",
     { notes: readProjects().find((p) => p.id === "p-notes"), acme: listOf(ACME) },
   );
 

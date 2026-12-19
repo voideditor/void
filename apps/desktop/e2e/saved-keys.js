@@ -4,6 +4,7 @@ const { _electron: electron } = require("playwright-core");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { askRemoveKey } = require("./lib/projectSettings");
 const { TMP } = require("./lib/scratch");
 
 const work = fs.mkdtempSync(path.join(TMP, "saved-keys-"));
@@ -56,7 +57,8 @@ save("plugin-secrets", {
     const nav = (name) => settings.locator(".settings-nav").getByRole("button", { name, exact: true });
     await nav("Providers").click();
     const providers = settings.locator('[data-section="providers"][data-state="active"]');
-    await providers.getByRole("button", { name: "Remove Anthropic API", exact: true }).waitFor();
+    const anthropic = providers.locator(".setting:has(.provider-how)").filter({ has: page.getByText("Anthropic API", { exact: true }) });
+    await anthropic.getByRole("button", { name: "More", exact: true }).waitFor();
     await nav("Plugins").click();
     const plugins = settings.locator('[data-section="plugins"][data-state="active"]');
     await plugins.locator('[data-plugin="weather"] .plugin-open').waitFor();
@@ -67,11 +69,11 @@ save("plugin-secrets", {
     const globalMarkup = await settings.innerHTML();
     assert.doesNotMatch(globalMarkup, /STRIPE_TEST_KEY|DATABASE_URL|WEATHER_API_KEY|MAPS_API_KEY/);
     for (const value of [secret, encrypted(secret)]) assert.ok(!globalMarkup.includes(value));
-    await nav("Project settings").click();
+    await nav("Team").click();
     const project = page.locator(".page.project-settings");
     const variables = project.locator('[data-section="env-vars"][data-state="active"]');
     const openKeys = async (name) => {
-      await settings.locator('[data-section="project-settings"]').getByRole("button", { name, exact: true }).click();
+      await settings.locator('.team-projects[data-current]').getByRole("button", { name: `${name} settings`, exact: true }).click();
       await project.locator(".settings-nav").getByRole("button", { name: "Environment variables", exact: true }).click();
       await variables.getByText("Environment variables", { exact: true }).waitFor();
       await variables.getByText("STRIPE_TEST_KEY", { exact: true }).waitFor();
@@ -92,7 +94,15 @@ save("plugin-secrets", {
         await variables.screenshot({ path: path.join(out, "section-" + theme + ".png"), scale: "css" });
       }
     }
-    await variables.getByRole("button", { name: "Remove STRIPE_TEST_KEY", exact: true }).click();
+    const stripe = variables.locator(".saved-project-key", { hasText: "STRIPE_TEST_KEY" });
+    const dialog = await askRemoveKey(page, stripe);
+    assert.match(await dialog.innerText(), /Remove STRIPE_TEST_KEY\?/);
+    assert.match(await dialog.innerText(), /from Storefront on this computer/);
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await dialog.waitFor({ state: "detached" });
+    assert.ok(await stripe.isVisible());
+    await askRemoveKey(page, stripe);
+    await dialog.getByRole("button", { name: "Remove key" }).click();
     await variables.getByText("STRIPE_TEST_KEY", { exact: true }).waitFor({ state: "detached" });
     assert.deepEqual(await page.evaluate(() => window.api.envVarNames("shop")), ["DATABASE_URL"]);
     await page.keyboard.press("Escape");
@@ -100,7 +110,8 @@ save("plugin-secrets", {
     await openKeys("Website");
     assert.equal(await variables.getByText("DATABASE_URL", { exact: true }).count(), 0);
     assert.deepEqual(await page.evaluate(() => window.api.envVarNames("site")), ["STRIPE_TEST_KEY"]);
-    await variables.getByRole("button", { name: "Remove STRIPE_TEST_KEY", exact: true }).click();
+    await askRemoveKey(page, stripe);
+    await dialog.getByRole("button", { name: "Remove key" }).click();
     await variables.getByText("None", { exact: true }).waitFor();
     assert.deepEqual(await page.evaluate(() => window.api.envVarNames("site")), []);
     assert.deepEqual(await page.evaluate(() => window.api.envVarNames("shop")), ["DATABASE_URL"]);

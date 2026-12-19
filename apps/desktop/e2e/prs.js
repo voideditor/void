@@ -688,11 +688,12 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     await page.locator(".skill-name").allInnerTexts(),
   );
   const createSkill = page.locator('.skill[data-skill="create-pr"]');
+  const skillMenu = createSkill.getByRole("button", { name: "More", exact: true });
   // Each its name at first: opened, its box.
   await createSkill.locator(".skill-trigger").click();
   check(
     (await createSkill.locator(".skill-editor").inputValue()) === "Push this branch with git, then open a pull request for it with gh into the branch named (--base; none named, the repository's default), with a title and description that sum up its changes.\n" &&
-      (await createSkill.locator("button", { hasText: "Reset" }).count()) === 0,
+      (await skillMenu.count()) === 0,
     "each as built in, with no Reset",
   );
   await shot("light-skills");
@@ -702,8 +703,8 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   const skillFile = path.join(DATA, "skills", "create-pr.md");
   await until(() => fs.existsSync(skillFile));
   check(fs.existsSync(skillFile) && fs.readFileSync(skillFile, "utf8") === "Open a draft pull request for this branch with gh.\n", "a changed one is kept as a Markdown file", fs.existsSync(skillFile) && fs.readFileSync(skillFile, "utf8"));
-  await until(async () => (await createSkill.locator("button", { hasText: "Reset" }).count()) === 1, 3000);
-  check((await createSkill.locator("button", { hasText: "Reset" }).count()) === 1, "with a Reset");
+  await until(async () => (await skillMenu.count()) === 1, 3000);
+  check((await skillMenu.count()) === 1, "with a menu to reset the custom skill");
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });
 
@@ -732,11 +733,13 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   // Reset in Settings: the built-in one again.
   await page.locator(".sidebar .row-main", { hasText: "Settings" }).click();
   await page.locator(".settings-nav-item", { hasText: "Skills" }).click();
-  await createSkill.locator("button", { hasText: "Reset" }).click();
-  await until(async () => !fs.existsSync(skillFile) && (await createSkill.locator("button", { hasText: "Reset" }).count()) === 0, 3000);
+  await skillMenu.click();
+  await page.getByRole("menuitem", { name: "Reset skill", exact: true }).click();
+  await page.getByRole("button", { name: "Reset skill", exact: true }).click();
+  await until(async () => !fs.existsSync(skillFile) && (await skillMenu.count()) === 0, 3000);
   await createSkill.locator(".skill-trigger").click();
   check(
-    !fs.existsSync(skillFile) && (await createSkill.locator(".skill-editor").inputValue()).startsWith("Push this branch") && (await createSkill.locator("button", { hasText: "Reset" }).count()) === 0,
+    !fs.existsSync(skillFile) && (await createSkill.locator(".skill-editor").inputValue()).startsWith("Push this branch") && (await skillMenu.count()) === 0,
     "Reset puts the built-in one back",
   );
   await page.keyboard.press("Escape");

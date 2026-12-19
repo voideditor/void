@@ -119,6 +119,26 @@
   padding: 0 calc(round(up, var(--settings-side), 1px) - var(--scrollbar-size)) 32px round(down, var(--settings-side), 1px);
 }
 
+.team-project-list {
+  padding: 8px 0;
+}
+
+.team-project-label {
+  margin-bottom: 4px;
+  line-height: var(--leading-md);
+}
+
+.team-project-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: calc(-1 * var(--inset-row));
+}
+
+.team-project-row > .project-settings-link {
+  flex: 1;
+}
+
 .project-settings-link > svg:last-child {
   margin-left: auto;
 }
@@ -235,8 +255,7 @@
 }
 
 .setting:has(.provider-how) > .setting-label,
-.connect .setting-label,
-.team-projects .setting-label {
+.connect .setting-label {
   width: 150px;
 }
 
@@ -453,9 +472,9 @@
   background: none;
 }
 
-/* Settings › Team's Add a member: under the team's members, at their left, as Providers' Add a provider is under those. */
+/* Use the same label column as the member rows so the button starts at the avatars. */
 .share-add {
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
 /* Settings › Team's New team: a button under the teams, a little apart, at their left (its form in its place). */

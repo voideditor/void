@@ -86,7 +86,8 @@ async function check(page, cloud) {
   await finish("Share");
   assert.equal(cloud.db.projectKeys.length, 1);
   const key = cloud.db.projectKeys[0];
-  assert.deepEqual([key.org_id, key.project_id, key.owner_id, key.name], [team, project, user, "STORE_API_KEY"]);
+  assert.deepEqual([key.org_id, key.project_id, key.name], [team, project, "STORE_API_KEY"]);
+  assert.equal(Object.hasOwn(key, "owner_id"), false);
   assert.ok(key.value === "fixture-shared-1985");
 
   await ask("SKIP_TOKEN", "shared");

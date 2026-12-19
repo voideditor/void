@@ -69,6 +69,27 @@ function measure([scroller, content, outside]) {
   const short = { sidebar: await sidebar(), board: await board() };
   same("the sidebar's projects, the window made shorter: they scroll, their rows as far in and as wide, lined up with Settings' row", tall.sidebar, short.sidebar);
   same("a board, the window made shorter: it scrolls, its rows as far in and as wide, lined up with its task box", tall.board, short.board);
+  // The idle thumb disappears even if the pointer stays over a project. Neither scroll should reveal the other thumb.
+  await page.mouse.move(95, 240);
+  const listTop = () => page.evaluate(() => {
+    const top = (selector) => document.querySelector(selector).getBoundingClientRect().top;
+    return { heading: top(".sidebar-head"), row: top(".tree .row"), controls: top(".sidebar-top") };
+  });
+  const start = await listTop();
+  for (const selector of [".tree", ".kanban-scroll"]) {
+    const box = page.locator(selector);
+    const idle = await box.evaluate((el) => getComputedStyle(el, "::-webkit-scrollbar-thumb").backgroundColor);
+    await box.evaluate((el) => { el.scrollTop = el.scrollTop ? 0 : 40; });
+    await page.waitForFunction((s) => document.querySelector(s)?.hasAttribute("data-scrolling"), selector);
+    const active = await box.evaluate((el) => getComputedStyle(el, "::-webkit-scrollbar-thumb").backgroundColor);
+    check(idle === "rgba(0, 0, 0, 0)" && active !== idle, selector + " shows its thumb on scroll", { idle, active });
+    await page.waitForFunction((s) => !document.querySelector(s)?.hasAttribute("data-scrolling"), selector);
+    const after = await box.evaluate((el) => getComputedStyle(el, "::-webkit-scrollbar-thumb").backgroundColor);
+    check(after === idle, selector + " hides its thumb again while idle", after);
+  }
+  const end = await listTop();
+  check(start.heading > end.heading && start.heading - end.heading === start.row - end.row && start.controls === end.controls,
+    "Projects scrolls with the project rows while the team switcher and New stay put", { start, end });
 
   // ---- a chat: a task of one message and its reply, its board panel hidden
   await size(TALL);

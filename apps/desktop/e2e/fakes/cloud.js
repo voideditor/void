@@ -169,7 +169,7 @@ async function fakeCloud(seed, options = {}) {
   db.team_subscriptions = [...(seed.team_subscriptions ?? [])];
   db.team_sends = [...(seed.team_sends ?? [])];
   db.team_trials = (seed.team_trials ?? []).map((row) => ({ ...row }));
-  db.projectKeys = (seed.projectKeys ?? []).map((key) => ({ ...key }));
+  db.projectKeys = (seed.projectKeys ?? []).map(({ owner_id, ...key }) => key);
   for (const row of db.projects) row.git_project_settings ??= {};
   for (const row of db.profiles) row.teammate_messages ??= "ask";
   const people = new Map(db.profiles.map((p) => [p.id, p]));
@@ -322,6 +322,12 @@ async function fakeCloud(seed, options = {}) {
     const keys = params.get("on_conflict")?.split(",") ?? ["id"];
     return (Array.isArray(body) ? body : [body]).map((input) => {
       const row = { ...(DEFAULTS[table]?.(who) ?? {}), ...input };
+      if (table === "tasks" || table === "pr_bots") {
+        const owner = db.projects.find((p) => p.id === row.project_id && p.org_id === row.org_id);
+        if (!owner || (owner.deleted_before && (owner.removed_at || (table === "tasks" && Date.parse(row.created_at) <= Date.parse(owner.deleted_before))))) {
+          throw denied("This project is unavailable.");
+        }
+      }
       if (table === "memories") {
         if (row.created_by !== who || !readable.memories(who, row)) throw Object.assign(new Error("Not your project"), { code: "42501" });
         if (db.memories.some((m) => m.project_id === row.project_id && m.created_by === who && m.name.toLowerCase() === row.name.toLowerCase()))
@@ -374,26 +380,38 @@ async function fakeCloud(seed, options = {}) {
 
   // The fake never needs a real Vault. Only these RPCs have access to its synthetic values.
   function keysOf(who, org, project, removing = false) {
-    const active = (id) => db.projects.some((p) => p.id === id && p.org_id === org && !p.removed_at);
-    if (!member(who, org) || (project && !removing && !active(project))) throw denied("No project access.");
-    return db.projectKeys.filter((k) => k.org_id === org && (active(k.project_id) || k.owner_id === who) && (!project || k.project_id === project));
+    if (!member(who, org) || (project && !db.projects.some((p) => p.id === project && p.org_id === org && (removing || !p.removed_at)))) throw denied("No project access.");
+    return db.projectKeys.filter((k) => k.org_id === org && (!project || k.project_id === project));
   }
 
   function changeKey(who, { p_org, p_project, p_name, p_version, p_value }, remove) {
     const existing = keysOf(who, p_org, p_project, remove).find((k) => k.name === p_name);
-    if (existing && existing.owner_id !== who) throw denied("Not your key.");
     if ((existing?.version ?? null) !== p_version || (!existing && remove)) throw Object.assign(new Error("Stale key"), { code: "23505" });
     if (existing) db.projectKeys.splice(db.projectKeys.indexOf(existing), 1);
-    if (!remove) db.projectKeys.push({ org_id: p_org, project_id: p_project, name: p_name, owner_id: who, value: p_value, version: randomUUID() });
+    if (!remove) db.projectKeys.push({ org_id: p_org, project_id: p_project, name: p_name, value: p_value, version: randomUUID() });
   }
 
   const RPC = {
+    delete_team_project: (who, { p_org, p_project }) => {
+      const project = visible("projects", who).find((p) => p.org_id === p_org && p.id === p_project && !p.removed_at);
+      if (!project) throw denied("This project is unavailable.");
+      remove("tasks", db.tasks.filter((t) => t.project_id === p_project).map((t) => t.id));
+      for (const table of ["projectKeys", "pr_bots", "pr_bot_runs", "memories", "memory_preferences"]) {
+        db[table] = db[table].filter((row) => row.project_id !== p_project);
+      }
+      const removed = now();
+      const { repo } = project;
+      db.projects[db.projects.indexOf(project)] = {
+        ...DEFAULTS.projects(null), org_id: p_org, repo, name: repo.split("/").at(-1).slice(0, 200), removed_at: removed, deleted_before: removed,
+      };
+    },
     remove_team_project: (who, { p_org, p_project }) => {
       const project = visible("projects", who).find((p) => p.org_id === p_org && p.id === p_project && !p.removed_at);
       if (!project) throw denied("This project is unavailable.");
       project.removed_at = now();
     },
-    list_project_keys: (who, { p_org }) => keysOf(who, p_org).map(({ project_id, owner_id, name, version }) => ({ project_id, owner_id, name, version })),
+    // Older clients use owner_id to decide whether editing is available.
+    list_project_keys: (who, { p_org }) => keysOf(who, p_org).map(({ project_id, name, version }) => ({ project_id, name, version, owner_id: who })),
     read_project_keys: (who, { p_org, p_project }) => keysOf(who, p_org, p_project).map(({ name, value, version }) => ({ name, value, version })),
     save_project_key: (who, args) => changeKey(who, args, false),
     remove_project_key: (who, args) => changeKey(who, args, true),
@@ -450,12 +468,26 @@ async function fakeCloud(seed, options = {}) {
       if (!db.org_members.some((m) => m.org_id === org && m.user_id === who && m.role === "owner")) throw Object.assign(new Error("Only the team’s owners can rename it."), { code: "42501", status: 403 });
       db.orgs.find((o) => o.id === org).name = name.trim();
     },
+    // Membership controls access. Shared credentials belong to the project even after the person who saved them leaves.
+    leave_org: (who, { org }) => {
+      const current = db.org_members.find((m) => m.org_id === org && m.user_id === who);
+      if (!current) throw denied("You’re not in that team.");
+      if (current.role === "owner" && !db.org_members.some((m) => m.org_id === org && m !== current && m.role === "owner")) {
+        throw invalid("You’re the team’s only owner, so you can’t leave it.");
+      }
+      db.org_members = db.org_members.filter((m) => m !== current);
+    },
+    remove_member: (who, { org, person }) => {
+      if (!db.org_members.some((m) => m.org_id === org && m.user_id === who && m.role === "owner")) throw denied("Only team owners can remove people.");
+      if (person === who) throw invalid("You can’t remove yourself. Leave the team instead.");
+      db.org_members = db.org_members.filter((m) => m.org_id !== org || m.user_id !== person);
+    },
     // As supabase/migrations' delete_org: its owners', not the account's only team; everything of it goes with it.
     delete_org: (who, { org }) => {
       if (!db.org_members.some((m) => m.org_id === org && m.user_id === who && m.role === "owner")) throw Object.assign(new Error("Only the team’s owners can delete it."), { code: "42501", status: 403 });
       if (!db.org_members.some((m) => m.user_id === who && m.org_id !== org)) throw Object.assign(new Error("It’s your only team, so you can’t delete it."), { code: "P0001", status: 400 });
       remove("tasks", db.tasks.filter((t) => t.org_id === org).map((t) => t.id));
-      for (const table of ["projects", "pr_bots", "team_subscriptions", "team_sends", "team_trials"]) db[table] = db[table].filter((r) => r.org_id !== org);
+      for (const table of ["projects", "projectKeys", "pr_bots", "team_subscriptions", "team_sends", "team_trials"]) db[table] = db[table].filter((r) => r.org_id !== org);
       db.org_members = db.org_members.filter((m) => m.org_id !== org);
       db.orgs = db.orgs.filter((o) => o.id !== org);
     },
@@ -574,12 +606,14 @@ async function fakeCloud(seed, options = {}) {
   const server = http.createServer((req, res) => {
     let raw = "";
     req.on("data", (d) => (raw += d));
-    req.on("end", () => {
+    req.on("end", async () => {
       const url = new URL(req.url, "http://127.0.0.1");
       requests.push(`${req.method} ${url.pathname.replace(/^\/rest\/v1\//, "")}`);
       let reply;
       try {
         if (req.url.length > 16_384) throw Object.assign(new Error("Request-URI Too Large"), { code: "414", status: 414 });
+        // Speed checks can delay transcript reads to test what is already available locally.
+        if (options.beforeRead && req.method === "GET") await options.beforeRead(url);
         const run = () => answer(req, url, raw ? JSON.parse(raw) : undefined);
         reply = realtime && req.method !== "GET" && req.method !== "HEAD" ? realtime.writing(run) : run();
         // The write and Realtime notification succeeded, but the caller never got the acknowledgement.

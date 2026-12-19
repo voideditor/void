@@ -11,7 +11,7 @@ import { NO_PROJECT, type AppState, type CloudState, type Project, type Thread }
 import { api } from "./api";
 import { archivedOf } from "./boardStatus";
 import { useOpenIn } from "./fileMenu";
-import { awayOf, boardState, openRow, readOf, rowsOf, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
+import { awayOf, boardState, menuOf, openRow, readOf, rowsOf, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
 import { revealOnBoard } from "./moved";
 import { toggleProject, useOpenProjects } from "./openProjects";
 import { NameInput } from "./NameInput";
@@ -21,12 +21,13 @@ import { renameProject, renameThread, reorderProjects, statusQuery, switchTeam, 
 import { DRAG } from "./sortableTabs";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { readSettings } from "./SettingsModal";
+import { readRemote } from "./remoteReads";
 import { seenBeside } from "./seen";
 import type { ShellActions } from "./shellActions";
 import { RowState, type Row as TaskRowData } from "./TaskRow";
 import { Tip } from "./Tip";
 
-type SidebarActions = Pick<ShellActions, "openKanban" | "openSettings" | "openTeamSettings" | "openShare" | "openChatRequests" | "newTask" | "newTaskIn" | "askNewProject" | "nameProject" | "openPendingProject" | "openAll"> & BoardActions;
+type SidebarActions = Pick<ShellActions, "openKanban" | "openSettings" | "openShare" | "openChatRequests" | "newTask" | "askNewProject" | "nameProject" | "openPendingProject" | "openAll"> & BoardActions;
 
 // The same object each time (DRAG's too): dnd-kit's sensors are made from them, and new ones would draw every row again.
 const VERTICAL = [restrictToVerticalAxis];
@@ -63,11 +64,11 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; projects:
         {/* + New (the user's call, Dec 17: "[[create new icon]] New session -> change to just [[+ icon]] New"). */}
         <Row icon={<Plus size={14} />} label="New" end={<span className="row-keys">⌘N</span>} onClick={actions.newTask} />
       </div>
-      <ProjectsHead all={shown?.kind === "all"} onAll={actions.openAll} menu={newProjectMenu} />
       <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={VERTICAL} onDragEnd={onDragEnd}>
         {/* A row's own menu wins over this one: the innermost does. */}
         <RightClickMenu entries={[{ label: "New project", submenu: newProjectMenu.entries }]} onOpenChange={newProjectMenu.onOpenChange}>
           <div className="tree">
+            <ProjectsHead all={shown?.kind === "all"} onAll={actions.openAll} menu={newProjectMenu} />
             <div className="tree-projects">
               <SortableContext items={projectIds} strategy={verticalListSortingStrategy}>
                 {projects.map((p) => {
@@ -136,16 +137,11 @@ function ProjectsHead({ all, onAll, menu }: { all: boolean; onAll: () => void; m
 const ProjectRow = memo(function ProjectRow(props: { project: Project; selected: boolean; renaming: boolean; setRenaming: (id: string | null) => void; open: boolean; onToggle: () => void; actions: SidebarActions; children: ReactNode }) {
   const { project, selected, renaming, setRenaming, open, onToggle, actions, children } = props;
   const sortable = useSortable({ id: project.id });
-  // New swarm first: a task started there (its board, its box ready to type in).
   const menu: MenuEntry[] = [
-    { label: "New session", key: "n", run: () => actions.newTaskIn(project.id) },
-    // Its board's box making a Review bot, its description focused.
-    { label: "New review bot", key: "b", run: () => actions.newTaskIn(project.id, "reviewer") },
-    "separator",
     { label: "Rename", key: "r", run: () => setRenaming(project.id) },
     { label: "Project settings", key: "s", read: () => void readSettings(), run: () => actions.showProjectInSettings(project.id) },
   ];
-  if (project.id !== NO_PROJECT) menu.push("separator", { label: "Remove…", read: () => void readSettings(), run: () => actions.openTeamSettings(project.id) });
+  if (project.id !== NO_PROJECT) menu.push("separator", { label: "Delete project…", read: () => void readSettings(), run: () => actions.showProjectInSettings(project.id) });
   const onRenamed = (name: string | null) => {
     setRenaming(null);
     if (name) renameProject(project.id, name);
@@ -286,20 +282,20 @@ function ProjectTasks({ state, project, thread, current, actions }: { state: App
 /**
  * A task's menu in the sidebar, short: first Edit in project board (its board opened, `board`, its row shown there:
  * revealOnBoard), then Mark as unread, Rename, Archive and Delete…; none of what only its board shows (Priority, Status,
- * Repeats). A teammate's, none: it's theirs. (An archived one isn't listed.)
+ * Repeats). A teammate's has the same navigation, then its board's read-only actions.
  */
-function menuIn(row: TaskRowData, board: () => void, context: MenuContext): MenuEntry[] | null {
-  if (row.kind === "remote") return null;
-  const edit: MenuEntry = { label: "Edit in project board", key: "e", icon: <ArrowUpRight size={14} />, run: () => revealOnBoard(row.key, board) };
+function menuIn(row: TaskRowData, board: () => void, context: MenuContext): MenuEntry[] {
+  const reveal: MenuEntry = { label: row.kind === "remote" ? "View in project board" : "Edit in project board", key: "e", icon: <ArrowUpRight size={14} />, run: () => revealOnBoard(row.key, board) };
+  if (row.kind === "remote") return [reveal, "separator", ...menuOf(row, context)];
   const rename: MenuEntry = { label: "Rename", key: "r", run: () => context.rename(row.chat.id) };
-  return [edit, "separator", ...readOf(row, context), rename, "separator", ...awayOf(row, context)];
+  return [reveal, "separator", ...readOf(row, context), rename, "separator", ...awayOf(row, context)];
 }
 
 /**
  * A task in its project's list: its dot or its status icon, its title, its ⋯ while it's pointed at (and on a right-click);
- * double-clicked, renamed in place, as its ⋯'s Rename does (a teammate's, with no menu, not: it's theirs).
+ * double-clicked, only a local session can be renamed in place.
  */
-function TaskItem(props: { row: TaskRowData; selected: boolean; menu: MenuEntry[] | null; renaming: boolean; onRenamed: (title: string | null) => void; onOpen: () => void; onRename: () => void }) {
+function TaskItem(props: { row: TaskRowData; selected: boolean; menu: MenuEntry[]; renaming: boolean; onRenamed: (title: string | null) => void; onOpen: () => void; onRename: () => void }) {
   const { row, selected, menu, renaming, onRenamed, onOpen, onRename } = props;
   // Where its status goes, as its board row's (RowState).
   const mark = (
@@ -307,7 +303,7 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; menu: MenuEntry[
       <RowState row={row} />
     </span>
   );
-  if (renaming) {
+  if (renaming && row.kind === "local") {
     return (
       <RenameRow>
         {mark}
@@ -315,8 +311,21 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; menu: MenuEntry[
       </RenameRow>
     );
   }
-  const item = <Row icon={mark} label={row.title} selected={selected} onClick={onOpen} {...(menu && { onDoubleClick: onRename })} buttons={menu && <MoreMenu entries={menu} />} data-title={row.title} data-group="in_progress" />;
-  return menu ? <RightClickMenu entries={menu}>{item}</RightClickMenu> : item;
+  return (
+    <RightClickMenu entries={menu}>
+      <Row
+        icon={mark}
+        label={row.title}
+        selected={selected}
+        onClick={onOpen}
+        {...(row.kind === "remote" && { onPointerEnter: () => readRemote(row.task), onFocus: () => readRemote(row.task) })}
+        {...(row.kind === "local" && { onDoubleClick: onRename })}
+        buttons={<MoreMenu entries={menu} />}
+        data-title={row.title}
+        data-group="in_progress"
+      />
+    </RightClickMenu>
+  );
 }
 
 /** A newer version, found: it's put in once it's downloaded. */

@@ -6,12 +6,13 @@ import { lazyWithPreload } from "react-lazy-with-preload";
 import type { AppState, PluginIcons } from "../shared/types";
 import { api } from "./api";
 import { queryClient } from "./queries";
+import { MoreMenu } from "./RightClickMenu";
 import { AccountSettings } from "./settings/AccountSettings";
 import { ChatSettings, ProviderSettings } from "./settings/AiSettings";
-import { AppearanceSettings, BrowserSettings, CaffeinateSettings, PrivacySettings, ReviewSettings, TeammateSettings, UpdateSettings } from "./settings/ConfigurationSettings";
+import { AppearanceSettings, BrowserSettings, CaffeinateSettings, PrivacySettings, ReviewSettings, TeammateSettings, UpdateSettings, WorktreeModeSetting } from "./settings/ConfigurationSettings";
 import { GitSettings } from "./settings/GitSettings";
-import { MemoryControls, memoryQuery } from "./settings/MemorySettings";
-import { MemorySetting, projectAccess, ProjectGeneralSettings, ProjectLinks, type ProjectSettingsProps } from "./settings/ProjectSettings";
+import { MemoryControls } from "./settings/MemorySettings";
+import { memoryQuery, MemorySetting, projectAccess, ProjectGeneralSettings, projectMemoryScope, type ProjectListActions, type ProjectSettingsProps } from "./settings/ProjectSettings";
 import { ProjectsSettings } from "./settings/ProjectsSettings";
 import { ProjectKeys } from "./settings/SavedKeys";
 import { TeamsSettings } from "./settings/ShareSettings";
@@ -63,7 +64,7 @@ export function whenSettingsRead(open: () => void): void {
 }
 
 /** Settings' sections (sectionsOf). */
-export type SettingsSection = "account" | "share" | "project-settings" | "projects" | "providers" | "plugins" | "configurations" | "skills" | "archived" | "worktrees" | "about";
+export type SettingsSection = "account" | "share" | "projects" | "providers" | "plugins" | "configurations" | "skills" | "archived" | "worktrees" | "about";
 type ProjectSection = "general" | "env-vars" | "memories" | "git";
 
 /**
@@ -78,9 +79,7 @@ function placeOf(link: SettingsLink): { section: SettingsSection; part: string }
     case "team-members":
       return { section: "share", part: `.team-settings[data-team="${CSS.escape(link.teamId)}"] .share-owner` };
     case "team-project":
-      return { section: "share", part: `.team-projects [data-project-id="${CSS.escape(link.projectId)}"]` };
-    case "project-settings":
-      return { section: "project-settings", part: `[data-project-id="${CSS.escape(link.projectId)}"]` };
+      return { section: "share", part: `.team-projects[data-current] [data-project-id="${CSS.escape(link.projectId)}"]` };
     case "new-team":
       return { section: "share", part: ".share-new .button" };
     case "add-provider":
@@ -98,8 +97,7 @@ interface Section<Id extends string = SettingsSection> {
   content: ReactNode;
 }
 
-interface SettingsActions {
-  openProjectSettings: (projectId: string) => void;
+interface SettingsActions extends ProjectListActions {
   unarchive: (threadId: string) => void;
   remove: (threadId: string) => void;
   restoreWorktree: (projectId: string, worktreePath: string) => void;
@@ -159,17 +157,14 @@ export function SettingsModal({ open, onOpenChange, section, onSectionChange, st
 export function ProjectSettingsPage({ project, cloud, onClose, ...props }: ProjectSettingsProps & { cloud: AppState["cloud"]; onClose: () => void }) {
   const [shown, setShown] = useState<ProjectSection>("general");
   const access = projectAccess(project, cloud);
-  // The memory API takes the local project ID even when its team entry has a different ID.
-  const scope = project.repo && project.gitScope && (access === "owner" || access === "member")
-    ? { ...project.gitScope, projectId: project.id }
-    : null;
+  const scope = access === "owner" || access === "member" ? projectMemoryScope(project) : null;
   const sections: Section<ProjectSection>[] = [
     {
       id: "general",
       label: "General",
       headingClass: "divider project-settings-title",
       heading: <Tip label={project.name} cut><span className="label">{project.name}</span></Tip>,
-      content: <ProjectGeneralSettings project={project} access={access} {...props} />,
+      content: <ProjectGeneralSettings project={project} {...props} />,
     },
     { id: "env-vars", label: "Environment variables", content: <ProjectKeys project={project} cloud={cloud} /> },
     {
@@ -246,12 +241,16 @@ function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactN
   }));
   return [
     { id: "account", label: "Account", content: <AccountSettings me={state.cloud.me?.name ?? null} /> },
-    { id: "share", label: "Team", content: <TeamsSettings cloud={state.cloud} projects={state.projects} openProject={actions.openProjectSettings} show={showLit} /> },
-    { id: "project-settings", label: "Project settings", content: <ProjectLinks projects={state.projects} openProject={actions.openProjectSettings} /> },
+    { id: "share", label: "Team", content: (
+      <>
+        <TeammateSettings account={state.cloud.me?.id} />
+        <TeamsSettings cloud={state.cloud} projects={state.projects} actions={actions} show={showLit} />
+      </>
+    ) },
     { id: "projects", label: "New projects", content: <ProjectsSettings /> },
     { id: "providers", label: "Providers", content: providers },
     { id: "plugins", label: "Plugins", content: <Suspense fallback={null}><PluginsPage /></Suspense> },
-    { id: "configurations", label: "Toggles", content: <><ChatSettings /><MemoryControls /><TeammateSettings account={state.cloud.me?.id} /><ReviewSettings /><CaffeinateSettings /><AppearanceSettings /><BrowserSettings /><PrivacySettings /></> },
+    { id: "configurations", label: "Toggles", content: <><ChatSettings /><WorktreeModeSetting /><MemoryControls /><ReviewSettings /><CaffeinateSettings /><AppearanceSettings /><BrowserSettings /><PrivacySettings /></> },
     { id: "skills", label: "Skills", content: <SkillsSettings /> },
     { id: "archived", label: "Closed chats", content: <ArchivedList empty="No closed chats" back={{ label: "Restore", icon: Undo2 }} items={chats} /> },
     { id: "worktrees", label: "Archived worktrees", content: <ArchivedList empty="No archived worktrees" back={{ label: "Restore", icon: ArchiveRestore }} items={trees} /> },
@@ -278,7 +277,7 @@ function ArchivedList({ items, empty, back }: { items: Archived[]; empty: string
           <Tip label={back.label}>
             <button type="button" className="icon-button small" aria-label={`${back.label} ${label}`} onClick={onBack}><back.icon size={14} /></button>
           </Tip>
-          <button type="button" className="icon-button small" aria-label={`Delete ${label}`} onClick={onDelete}><Trash2 size={14} /></button>
+          <MoreMenu className="icon-button small" entries={[{ label: "Delete", icon: <Trash2 size={14} />, run: onDelete, danger: true }]} />
         </li>
       ))}
     </ul>

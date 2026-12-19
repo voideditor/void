@@ -5,7 +5,7 @@
 // approved there, git signed in with it too; 2 of 2, Void authorized on GitHub (the CLI's account suggested on its page), the
 // account linked; then the dialog closes and the repository's made: a private repository on GitHub, in a folder of its name
 // where new projects go, its first commit pushed, its row and page there at once meanwhile, with no spinner. A folder there
-// already, or GitHub refusing, says so, and leaves nothing made. Account's GitHub then reads @octo, with Disconnect: asked first,
+// already, or GitHub refusing, says so, and leaves nothing made. Account's GitHub then reads @octo, with More → Disconnect GitHub: asked first,
 // it unlinks the account and signs out the GitHub CLI Void signed in; one signed in before Void is left signed in (Connect then
 // only asks to authorize Void). Another account picked on GitHub's page than the CLI's says so: Use @octo links the CLI's. One
 // that's another Void account's says so. Replies come from the mock model (--mock-ai); a stand-in GitHub CLI, first on PATH,
@@ -20,6 +20,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { settingsAction } = require("./lib/settingsMenu");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "github");
 const DATA = path.join(WORK, "data");
@@ -139,8 +140,8 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
     await page.locator(".page.settings .settings-nav-item", { hasText: new RegExp(`^${name}$`) }).click();
     await until(async () => (await active.getAttribute("data-section")) === id, 3000);
   };
-  await openSection("Project settings", "project-settings");
-  check((await active.getByRole("button", { name: "No project", exact: true }).isVisible()) && !(await dialog.count()),
+  await openSection("Team", "share");
+  check((await active.getByRole("button", { name: "No project settings", exact: true }).isVisible()) && !(await dialog.count()),
     "Signed out of GitHub, Settings links to No project without asking for sign-in");
   await openSection("New projects", "projects");
   const row = (label) => active.locator(".setting", { has: page.locator(`.setting-label:text-is("${label}")`) });
@@ -155,7 +156,7 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   });
   const before = await shown();
   check(
-    before.title === "New projects" && same(before.labels, ["Default project location", "Default worktree location", "New worktree mode"]) && before.lines === 0 &&
+    before.title === "New projects" && same(before.labels, ["Default project location", "Default worktree location"]) && before.lines === 0 &&
       before.name === "projects" && before.path === path.join(DATA, "projects") && before.worktrees === "worktrees" && before.reset === 0,
     "Settings › New projects, named in its divider, its rows undivided: the new project folder (the default: for data of its own, as the tests have, a folder in it) and the new worktree folder; GitHub isn't here",
     before,
@@ -202,7 +203,10 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   // ---- Settings › Account: GitHub, one row: Not connected, with Connect
   await openSection("Account", "account");
   const gitHubRow = row("GitHub");
-  const rowOf = async () => ({ value: await gitHubRow.locator(".setting-value").textContent(), buttons: await gitHubRow.locator("button").allTextContents() });
+  const rowOf = async () => ({
+    value: await gitHubRow.locator(".setting-value").textContent(),
+    buttons: await gitHubRow.locator("button").evaluateAll((items) => items.map((b) => b.getAttribute("aria-label") ?? b.textContent)),
+  });
   await until(async () => (await rowOf()).value === "Not connected", 5000);
   const notConnected = await rowOf();
   check(notConnected.value === "Not connected" && same(notConnected.buttons, ["Connect"]), "Settings › Account: GitHub, Not connected, with Connect", notConnected);
@@ -355,15 +359,15 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
     unpushed,
   );
 
-  // ---- Settings › Account: GitHub, @octo, with Disconnect: asked first; the account's GitHub unlinked, and the GitHub CLI, which Void
+  // ---- Settings › Account: GitHub, @octo, with More → Disconnect GitHub: asked first; the account's GitHub unlinked, and the GitHub CLI, which Void
   // signed in, signed out
   await openSection("Account", "account");
   await until(async () => (await rowOf()).value === "@octo", 5000);
   const connected = await rowOf();
-  check(connected.value === "@octo" && same(connected.buttons, ["Disconnect"]), "Settings › Account: GitHub, @octo, with Disconnect", connected);
+  check(connected.value === "@octo" && same(connected.buttons, ["More"]), "The connected GitHub account has a More menu", connected);
   await shot("settings-connected");
   const disconnect = async () => {
-    await gitHubRow.getByRole("button", { name: "Disconnect" }).click();
+    await settingsAction(page, gitHubRow, "Disconnect GitHub");
     await dialog.waitFor({ timeout: 5000 });
     const question = { title: await dialog.locator(".alert-title").textContent(), words: await dialog.locator(".alert-description").textContent(), danger: await dialog.locator(".button.danger").textContent() };
     await dialog.getByRole("button", { name: "Disconnect" }).click();

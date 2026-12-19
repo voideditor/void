@@ -12,13 +12,24 @@ const isCut = (el: HTMLElement | null) => !!el && [el, ...el.querySelectorAll<HT
  * `children`' (over a row as wide as the sidebar, as Projects is). `offset`: how far from `children` (6; a menu's row's,
  * 6 from its menu's edge).
  */
-export function Tip({ label, side = "top", align = "center", cut = false, offset = 6, children }: { label: ReactNode; side?: "top" | "right" | "bottom" | "left"; align?: "start" | "center" | "end"; cut?: boolean; offset?: number; children: ReactElement }) {
+export function Tip({ label, side = "top", align = "center", cut = false, openOnClick = false, offset = 6, children }: { label: ReactNode; side?: "top" | "right" | "bottom" | "left"; align?: "start" | "center" | "end"; cut?: boolean; openOnClick?: boolean; offset?: number; children: ReactElement }) {
   const [open, setOpen] = useState(false);
   // Radix types it a button; whatever it is, its words are measured.
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <Tooltip.Root open={open} onOpenChange={(next) => setOpen(next && (!cut || isCut(trigger.current)))}>
-      <Tooltip.Trigger ref={trigger} asChild onFocus={(event) => event.currentTarget.matches(":focus-visible") || event.preventDefault()}>
+      <Tooltip.Trigger
+        ref={trigger}
+        asChild
+        onFocus={(event) => event.currentTarget.matches(":focus-visible") || event.preventDefault()}
+        // Info buttons show the same hint immediately on click. Radix otherwise dismisses it on both press and click.
+        onPointerDown={(event) => { if (openOnClick) event.preventDefault(); }}
+        onClick={(event) => {
+          if (!openOnClick) return;
+          event.preventDefault();
+          setOpen(true);
+        }}
+      >
         {children}
       </Tooltip.Trigger>
       {open && (

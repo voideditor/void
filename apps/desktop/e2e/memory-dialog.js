@@ -4,7 +4,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { TMP } = require("./lib/scratch");
-const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
+const { removeProvider } = require("./lib/settingsMenu");
+const { followProjectLink, askRemoveKey, closeSettingsAfterProject } = require("./lib/projectSettings");
 
 function bridge() {
   const team = { id: "team", name: "Studio", role: "owner" };
@@ -140,22 +141,29 @@ async function check(page) {
   assert.deepEqual(await page.evaluate(() => window.memories.setup), ["project", "folder", "/tmp/orbit"]);
   console.log("ok dropping a folder sends its path to team project setup");
   async function checkHelp(row, label, text) {
-    const info = row.locator('.setting-label .setting-info[role="img"][tabindex="0"]');
+    const info = row.locator(".setting-label button.setting-info");
     assert.equal(await info.getAttribute("aria-label"), "About " + label);
     await info.hover();
     const tip = page.getByRole("tooltip").filter({ hasText: text });
     assert.equal(await tip.textContent(), text);
     assert.equal(await info.getAttribute("aria-describedby"), await tip.getAttribute("id"));
+    await info.click();
+    assert.ok(await tip.isVisible());
+    await page.mouse.move(20, 90);
+    await tip.waitFor({ state: "hidden" });
+    await info.click();
+    await tip.waitFor();
     await page.mouse.move(20, 90);
   }
   await heading.waitFor();
   const variables = projectSettings.locator('[data-section="env-vars"] [data-setting="Environment variables"]');
-  await variables.getByRole("button", { name: "Remove SHOP_REGION" }).click();
+  const removeVariable = await askRemoveKey(page, variables.locator(".saved-project-key", { hasText: "SHOP_REGION" }));
+  await removeVariable.getByRole("button", { name: "Remove key" }).click();
   await variables.getByText("None", { exact: true }).waitFor();
   assert.equal(await variables.getAttribute("aria-disabled"), "true");
   console.log("ok removing the last environment variable leaves the disabled row in place");
   const mergeInto = projectSettings.locator(".setting", { hasText: "Merge into" });
-  assert.equal(await mergeInto.locator("button").count(), 0);
+  assert.equal(await mergeInto.locator("button:not(.setting-info)").count(), 0);
   assert.equal(await mergeInto.locator(".saved-merge-target").innerText(), "Repository default");
   await checkHelp(mergeInto, "Merge into", "Add a Git repository to choose a branch.");
   console.log("ok a remote project explains why there is no branch picker before folder setup");
@@ -223,8 +231,8 @@ async function check(page) {
   await checkUnavailableMemories();
   const instructions = projectSettings.locator('[data-section="git"]');
   await instructions.locator('.setting[aria-disabled="true"]', { hasText: "Commits" }).waitFor();
-  assert.equal(await instructions.locator('.setting[aria-disabled="true"]').count(), 6);
-  assert.equal(await instructions.locator("button:enabled").count(), 0);
+  assert.equal(await instructions.locator('.setting:is([aria-disabled="true"], [data-disabled])').count(), 6);
+  assert.equal(await instructions.locator("button:enabled:not(.setting-info)").count(), 0);
   assert.ok(await instructions.getByRole("heading", { name: "AI GitHub instructions" }).isVisible());
   console.log("ok the remote project's GitHub settings stay present without shared permissions");
   await configure({ account: { available: false, me: null, currentTeam: null, teams: [] }, project: { gitScope: null } });
@@ -249,7 +257,7 @@ async function check(page) {
   console.log("ok project settings closes with X, Escape or Back and returns to Orbit");
   await showSettings();
   await settings.locator(".settings-nav-item", { hasText: /^Providers$/ }).click();
-  await settings.getByRole("button", { name: "Remove Test provider" }).click();
+  await removeProvider(page, "Test provider");
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await toggles();
   await defaultModel.and(settings.locator("button:disabled")).waitFor();

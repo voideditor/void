@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ConnectField, ConnectMethod, ProviderChoice, AiSettings as Settings, SignInWay } from "../../shared/types";
 import { api, errorMessage, on } from "../api";
 import { useConfirm } from "../ConfirmDialog";
-import { Tip } from "../Tip";
+import { MoreMenu } from "../RightClickMenu";
 import { useErrorPopup } from "../ui/ErrorPopups";
 import { PERMISSIONS } from "../PermissionPicker";
 import { Picker } from "../Picker";
@@ -73,11 +73,7 @@ export function ProviderSettings({ active, onUnsavedChange, onEscapeChange, sign
         <div key={p.id} className="setting">
           <span className="setting-label">{p.name}</span>
           <span className="provider-how">{p.how}</span>
-          <Tip label="Remove">
-            <button type="button" className="icon-button" aria-label={`Remove ${p.name}`} onClick={() => remove(p)}>
-              <Trash2 size={14} />
-            </button>
-          </Tip>
+          <MoreMenu className="icon-button small" entries={[{ label: "Remove provider", icon: <Trash2 size={14} />, run: () => remove(p), danger: true }]} />
         </div>
       ))}
       {/* With none yet, straight to the list. */}

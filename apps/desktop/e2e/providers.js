@@ -13,6 +13,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { removeProvider } = require("./lib/settingsMenu");
 const PREFIX = shotPrefix();
 const { savedChats } = require("./lib/saved");
 const WORK = path.join(TMP, "providers");
@@ -407,23 +408,23 @@ async function launch(providerEnv) {
 
   // ---- disconnecting: a connected one goes, an API of the user's for good
   await openSettings();
-  // Its trash, asked first: Remove Box?, what it does, Remove (red); Cancel keeps it.
+  // More → Remove provider asks first. Cancel keeps the provider.
   const ask = page.getByRole("alertdialog");
-  await page.click('button[aria-label="Remove Box"]');
+  await removeProvider(page, "Box");
   await ask.waitFor({ timeout: 5000 });
   const question = { title: await ask.locator(".alert-title").textContent(), words: await ask.locator(".alert-description").textContent(), danger: await ask.locator(".button.danger").textContent() };
   await ask.getByRole("button", { name: "Cancel" }).click();
   await ask.waitFor({ state: "detached", timeout: 3000 });
   check(
     question.title === "Remove Box?" && question.words === "Its models won’t be offered till it’s connected again." && question.danger === "Remove" && (await connected()).some(([n]) => n === "Box"),
-    "a provider's trash asks first: Remove Box?, what it does, Remove (red); Cancel keeps it",
+    "Remove provider asks first and Cancel keeps it",
     question,
   );
-  await page.click('button[aria-label="Remove Box"]');
+  await removeProvider(page, "Box");
   await ask.getByRole("button", { name: "Remove" }).click();
   await until(async () => !(await connected()).some(([n]) => n === "Box"), 3000);
   check(!(await connected()).some(([n]) => n === "Box") && !("custom-box" in (readJson("providers.json") ?? {})), "disconnected, an OpenAI-compatible API is gone", readJson("providers.json"));
-  await page.click('button[aria-label="Remove Amazon Bedrock"]');
+  await removeProvider(page, "Amazon Bedrock");
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await until(async () => !(await connected()).some(([n]) => n === "Amazon Bedrock"), 3000);
   check(same(readJson("providers.json")?.["amazon-bedrock"], { hidden: true }), "a provider disconnected isn't used, even if the environment has it", readJson("providers.json")?.["amazon-bedrock"]);
@@ -462,7 +463,7 @@ async function launch(providerEnv) {
   );
   await page.keyboard.press("Escape");
   await openSettings();
-  await page.click('button[aria-label="Remove Groq API"]');
+  await removeProvider(page, "Groq API");
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await until(async () => !(await connected()).some(([n]) => n === "Groq API"), 3000);
   check(same(readJson("providers.json")?.groq, { hidden: true }), "one from the environment, disconnected, is left out", readJson("providers.json")?.groq);

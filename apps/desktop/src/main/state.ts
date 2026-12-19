@@ -119,7 +119,7 @@ async function shownProject({ project, name, remote }: Listed, threads: Thread[]
 export function loadState(): Promise<AppState> {
   return serialized(async () => {
     const [allProjects, allThreads, layout] = await Promise.all([store.projects(), store.threads(), store.layout()]);
-    // Removed projects stay on file, chats and all, in case they're added again.
+    // Keep local files, but never show old sessions on a team project created after deletion.
     const stored = allProjects.filter((p) => !p.removedAt);
     const shown = new Set(stored.map((p) => p.id));
     const inShown = <T extends { projectId: string }>(items: T[]) => items.filter((item) => shown.has(item.projectId));
@@ -137,7 +137,13 @@ export function loadState(): Promise<AppState> {
     const own = await ownWorktrees();
     // A PR review's chat shows only on its run's page (Background, a bot's Runs); a background agent's, on its card's page (its
     // parent's Background tab); a reviewer agent's from before, nowhere.
-    const threads = allThreads.filter((t) => (t.projectId === null || shown.has(t.projectId)) && !isHiddenChat(t) && t.role !== "background").sort((a, b) => a.createdAt - b.createdAt);
+    const cutoffs = new Map(listed.map((l) => [l.project.id, l.deletedBefore]));
+    const threads = allThreads.filter((t) => {
+      if (isHiddenChat(t) || t.role === "background") return false;
+      if (t.projectId === null) return true;
+      const before = t.teamId === team ? cutoffs.get(t.projectId) : undefined;
+      return shown.has(t.projectId) && (before === undefined || t.createdAt > before);
+    }).sort((a, b) => a.createdAt - b.createdAt);
     const projects = await Promise.all(ordered.items.map((l) => shownProject(l, threads, layout, own)));
     if (JSON.stringify([layout.projects, layout.worktrees]) !== before) await store.saveLayout(layout);
     const [recurrings, reviewers, runs, background] = await Promise.all([recurring.list(), repoReviewers.list(), reviewRuns.list(), backgroundWork(store)]);

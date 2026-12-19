@@ -17,7 +17,8 @@
 // pointed at; a switch's longest wait in the second after it's drawn at 50ms and 150ms (a frame or
 // two; a moment of pointing showing nothing, the main thread or the page's held, fails). The limits are for the Mac they were
 // set on; on a slower computer (CI's), each is as many times as long as a calibration timed first takes it longer (REFERENCE).
-// Usage: node e2e/speed.js
+// In a second client signed into the loopback test cloud, time showing a teammate's messages while fresh reads are held.
+// Usage: node e2e/speed.js [--teammates]  (with the flag, only the teammate checks, no local repositories)
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -84,6 +85,12 @@ const AWAY = 6000;
  * limits stay as they are.
  */
 const REFERENCE = 23;
+
+const teammatesOnly = process.argv.includes("--teammates");
+if (teammatesOnly) {
+  run().catch(failed);
+  return;
+}
 
 // ---- the data: 8 projects of 6 worktrees (and a branch), 3 or more chats in each, long chats, a big file and a big diff
 fs.rmSync(WORK, { recursive: true, force: true });
@@ -389,13 +396,11 @@ function installPointer() {
   };
 }
 
-(async () => {
+async function client(environment) {
   const app = await electron.launch({
     executablePath: ELECTRON,
     args: [APP, "--hidden", "--mock-ai"],
-    env: Object.fromEntries(
-      Object.entries({ ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA }).filter(([name]) => !["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME"].includes(name)),
-    ),
+    env: Object.fromEntries(Object.entries(environment).filter(([name]) => !["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME"].includes(name))),
     timeout: 60000,
   });
   // What goes wrong in the main process, and the window's page crashing, as they happen.
@@ -470,6 +475,15 @@ function installPointer() {
     }
     return times;
   };
+  const close = async () => {
+    check(logs.length === 0, "no errors or warnings in the console", logs);
+    closing = true;
+    await app.close();
+  };
+  return { app, page, cdp, clickOn, click, key, shortcut, timed, idle, rounds, close };
+}
+
+async function run() {
   const results = [];
   /** How many times as long this computer takes as the Mac the limits are for (REFERENCE), at least 1: measured once the app's settled. */
   let slower = 1;
@@ -486,6 +500,40 @@ function installPointer() {
     check(ok || !!before, `${what}: median ${median}ms (at most ${most.median}), slowest ${worst}ms (at most ${most.worst})${before}`, times);
   };
 
+  let calibrated;
+  const calibrate = async (page) => {
+    calibrated = await page.evaluate(calibration, 33);
+    slower = Math.max(1, calibrated / REFERENCE);
+    console.log(`This computer's calibration: ${calibrated}ms (${REFERENCE}ms on the Mac the limits are for): each limit × ${slower.toFixed(2)}`);
+  };
+  if (!teammatesOnly) {
+    const local = await client({ ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA });
+    try {
+      await localTimings(local, calibrate, within);
+    } finally {
+      await local.close();
+    }
+  }
+  const team = await require("./lib/teammateSpeed").fixture();
+  try {
+    const viewer = await client(team.env);
+    try {
+      if (teammatesOnly) await calibrate(viewer.page);
+      await team.time(viewer, check, (what, times) => within(what, times, SWITCH));
+    } finally {
+      await viewer.close();
+    }
+  } finally {
+    team.close();
+  }
+  console.log(`\n${results.map((r) => `${r.what.slice(0, 86).padEnd(88)} median ${String(r.median).padStart(5)}ms  slowest ${String(r.worst).padStart(5)}ms`).join("\n")}`);
+  console.log(`\nLimits × ${slower.toFixed(2)}: the calibration took ${calibrated}ms here, ${REFERENCE}ms on the Mac they're for.`);
+  if (PASSED) fs.writeFileSync(PASSED, JSON.stringify([...passedNow]));
+  console.log(failures ? `\n${failures} failed` : "\nall passed");
+  process.exit(failures ? 1 : 0);
+}
+
+async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, timed, idle, rounds }, calibrate, within) {
   /** A task's row on the Kanban shown, by its title (its first chat's): clicked, its page. */
   const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
   /** A project's row in the sidebar (the chats in no project's too), by its name: clicked, its Kanban. */
@@ -564,9 +612,7 @@ function installPointer() {
 
   await show(lightA);
   await idle();
-  const calibrated = await page.evaluate(calibration, 33);
-  slower = Math.max(1, calibrated / REFERENCE);
-  console.log(`This computer's calibration: ${calibrated}ms (${REFERENCE}ms on the Mac the limits are for): each limit × ${slower.toFixed(2)}`);
+  await calibrate(page);
 
   // ---- a task's agents' tabs, a project's Kanban (its row in the sidebar, or Back) and a task's row on it: a chat in the same
   // task, short or long, another worktree's, another project's, a branch's…
@@ -1178,16 +1224,11 @@ function installPointer() {
     }
     within("a task renamed, on its project's Kanban", renamed, MAKE);
   }
+}
 
-  check(logs.length === 0, "no errors or warnings in the console", logs);
-  console.log(`\n${results.map((r) => `${r.what.slice(0, 86).padEnd(88)} median ${String(r.median).padStart(5)}ms  slowest ${String(r.worst).padStart(5)}ms`).join("\n")}`);
-  console.log(`\nLimits × ${slower.toFixed(2)}: the calibration took ${calibrated}ms here, ${REFERENCE}ms on the Mac they're for.`);
-  closing = true;
-  await app.close();
-  if (PASSED) fs.writeFileSync(PASSED, JSON.stringify([...passedNow]));
-  console.log(failures ? `\n${failures} failed` : "\nall passed");
-  process.exit(failures ? 1 : 0);
-})().catch((err) => {
+function failed(err) {
   console.error(err);
   process.exit(1);
-});
+}
+
+run().catch(failed);

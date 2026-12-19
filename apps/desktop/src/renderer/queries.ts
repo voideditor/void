@@ -1,8 +1,8 @@
 import { hashKey, QueryClient, queryOptions, replaceEqualDeep, skipToken, useMutation, useQuery, type QueryKey } from "@tanstack/react-query";
-import { useEffect, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { changedSettings, withSettings, type SettingsChange } from "../shared/chatSettings";
-import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, ChatMode, Effort, PendingComment, RequestAnswer, Suggestion, Thread, WorktreeStatus } from "../shared/types";
+import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, ChatMode, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, Suggestion, TeamProjectLink, Thread, WorktreeStatus } from "../shared/types";
 import { api, errorMessage, on } from "./api";
 import type * as CodeEditor from "./CodeEditor";
 import { useMaking, withMaking } from "./making";
@@ -122,12 +122,12 @@ export const readPr = (url: string, projectId: string | null) => queryClient.ens
 export function useReadChoice() {
   const [loading, setLoading] = useState<string | null>(null);
   const current = useRef<number | null>(null);
-  const cancel = () => {
+  const cancel = useCallback(() => {
     if (current.current === null) return;
     window.clearTimeout(current.current);
     current.current = null;
     setLoading(null);
-  };
+  }, []);
   useLayoutEffect(() => () => {
     if (current.current !== null) window.clearTimeout(current.current);
     current.current = null;
@@ -268,8 +268,8 @@ let asked = 0;
  * Makes a project of the folder at `path`, or of one the system's folder picker asks for: its ID, or null if none was made
  * (why, in an error popup; none picked, nothing). Made, it's no longer suggested.
  */
-export const addProject = (path?: string): Promise<string | null> =>
-  api.addProject(path).then(
+export const addProject = (path?: string, confirmed?: ProjectDestination): Promise<string | null> =>
+  api.addProject(path, confirmed).then(
     ({ state, projectId, error }) => {
       if (error) {
         showError("Couldn’t add that folder", error);
@@ -373,15 +373,39 @@ export const removeRecurring = (id: string) => save(() => api.deleteRecurring(id
 export const unarchive = (threadId: string) => save(() => api.archiveThread(threadId, false));
 export const restoreWorktree = (projectId: string, worktreePath: string) => save(() => api.archiveWorktree(projectId, worktreePath, false));
 export const answer = (id: string, value: RequestAnswer) => void api.answerRequest(id, value).catch(report);
+/** Resolve the exact project selected in Team settings, even if this checkout belongs to several teams. */
+export async function settingsProject(cloud: AppState["cloud"], teamId: string | null, link: TeamProjectLink) {
+  const account = cloud.me?.id;
+  if (teamId && teamId !== cloud.currentTeam) {
+    await api.switchTeam(teamId);
+    await queryClient.invalidateQueries({ queryKey: stateKey });
+  }
+  const state = queryClient.getQueryData<AppState>(stateKey);
+  if (!state || state.cloud.currentTeam !== teamId || state.cloud.me?.id !== account) throw new Error("The account or team changed. Try again.");
+  const target = link.gitScope;
+  const project = state.projects.find((p) => target
+    ? p.gitScope?.projectId === target.projectId && p.gitScope.teamId === teamId && p.gitScope.userId === target.userId
+    : !p.gitScope && p.id === link.id);
+  if (!project) throw new Error("The project changed. Try again.");
+  return project;
+}
+
 export const switchTeam = (teamId: string) => void api.switchTeam(teamId).then(() => queryClient.invalidateQueries({ queryKey: stateKey }), report);
+
+/** A new checkout can have different worktrees and agent histories, even when the project id stays the same. */
+function folderChanged(projectId: string) {
+  void queryClient.invalidateQueries(statusQuery(projectId));
+  void queryClient.invalidateQueries(agentThreadsQuery(projectId));
+}
 
 /**
  * Set up or reconnect a project. Returns its local id, or null on cancellation or error.
  */
-export const setUpProject = (projectId: string, how: "clone" | "folder"): Promise<string | null> =>
+export const setUpProject = (projectId: string, how: ProjectSetup): Promise<string | null> =>
   api.setUpProject(projectId, how).then(
     ({ state, projectId: here, error }) => {
       queryClient.setQueryData(stateKey, state);
+      if (here) folderChanged(here);
       if (error) showError("Couldn’t use that folder", error);
       return here;
     },
@@ -393,8 +417,9 @@ export const setUpProject = (projectId: string, how: "clone" | "folder"): Promis
 
 /** Its settings' Add folder…, for a team's project not on this computer: set up by the folder chosen; why it can't be, if it can't. */
 export const setUpFolder = (projectId: string, path?: string): Promise<string | undefined> =>
-  api.setUpProject(projectId, "folder", path).then(({ state, error }) => {
+  api.setUpProject(projectId, "folder", path).then(({ state, projectId: here, error }) => {
     queryClient.setQueryData(stateKey, state);
+    if (here) folderChanged(here);
     return error;
   }, errorMessage);
 
@@ -402,8 +427,7 @@ export const setUpFolder = (projectId: string, path?: string): Promise<string | 
 export async function setProjectFolder(projectId: string, path?: string | null): Promise<string | undefined> {
   const { state: next, error } = await api.setProjectFolder(projectId, path);
   queryClient.setQueryData(stateKey, next);
-  void queryClient.invalidateQueries({ queryKey: ["status", projectId] });
-  void queryClient.invalidateQueries({ queryKey: ["agent-threads", projectId] });
+  if (!error) folderChanged(projectId);
   return error;
 }
 

@@ -35,6 +35,14 @@ export class EnvVars {
     this.changed();
   }
 
+  async clear(projectId: string): Promise<void> {
+    await this.saved.change((saved) => {
+      delete saved[projectId];
+      return saved;
+    });
+    this.changed();
+  }
+
   async value(projectId: string, name: string): Promise<string> {
     const encrypted = (await this.saved.read())[projectId]?.[name];
     if (!encrypted) throw new Error("This local key is no longer available.");

@@ -107,6 +107,39 @@ async function checkCopy(page, item, text) {
   assert.equal(await page.evaluate(() => window.copied), text);
 }
 
+// Every session gets its own ⋯ and right-click menu, including ones on another computer.
+async function checkRemoteMenus(page) {
+  const board = page.locator('.task-row[data-remote][data-title="Review checkout"]:visible');
+  const side = page.locator('.project-tasks .row[data-title="Review checkout"]');
+  const menu = page.locator('.menu[role="menu"]:visible');
+  const entries = ["Open session", "Copy session title"];
+  const check = async (row, rightClick, expected) => {
+    if (rightClick) await row.click({ button: "right" });
+    else {
+      await row.hover();
+      await row.getByRole("button", { name: "More", exact: true }).click();
+    }
+    await menu.waitFor();
+    assert.deepEqual(await menu.locator(".menu-item > .label").allTextContents(), expected);
+  };
+  await check(board, true, entries);
+  await page.keyboard.press("c");
+  await menu.waitFor({ state: "hidden" });
+  assert.equal(await page.evaluate(() => window.copied), "Review checkout");
+  await check(board, false, entries);
+  await menu.locator('[data-key="o"]').click();
+  await page.locator(".remote-task").waitFor();
+  const sidebarEntries = ["View in project board", ...entries];
+  await check(side, true, sidebarEntries);
+  await page.keyboard.press("e");
+  await board.waitFor();
+  await check(side, false, sidebarEntries);
+  await page.keyboard.press("o");
+  await page.locator(".remote-task").waitFor();
+  await side.dblclick();
+  assert.equal(await page.locator(".project-tasks .row-input").count(), 0);
+}
+
 async function declined(page, request) {
   const item = page.locator(".messages:visible .declined-request", { hasText: request.text });
   await item.getByRole("status").filter({ hasText: "Declined" }).waitFor();
@@ -131,7 +164,7 @@ async function exercise(cloud) {
   const viewer = await launch(cloud, sender);
   const row = (page, name) => page.locator(".sidebar .row-main", { hasText: name }).first();
   await row(viewer, "Demo").click();
-  await viewer.locator('.task-row[data-title="Review checkout"]:visible').first().click();
+  await checkRemoteMenus(viewer);
   const box = viewer.locator(".remote-task .thread-composer textarea:visible");
   await box.waitFor();
   await until(() => realtime.joined(sender, "chat_inbox"), "viewer subscription");
@@ -306,22 +339,24 @@ async function exercise(cloud) {
   assert.equal(read(agent).length, 2);
   console.log("ok   the sidebar cycles through pending chats and each tab clears independently");
   await row(host, "Settings").click();
-  await host.locator(".settings-nav-item", { hasText: "Toggles" }).click();
-  const picker = host.locator('.page.settings button.pill[aria-label="Teammate messages"]');
-  await picker.locator(".pill-label", { hasText: "Ask" }).waitFor();
-  for (const [label, text, shot] of [
-    ["Teammate messages", "Should we ask to receive messages from teammates?", "teammate-info"],
-    ["Interrupt review bots", "Should we cancel old review bots?", "review-info"],
+  const picker = host.locator('.page.settings [data-section="share"] button.pill[aria-label="Teammate messages"]');
+  for (const [tabName, label, text, shot] of [
+    ["Toggles", "Interrupt review bots", "Should we cancel old review bots?", "review-info"],
+    ["Team", "Teammate messages", "Should we wait for you to approve agent messages from teammates?", "teammate-info"],
   ]) {
-    const info = host.getByRole("img", { name: "About " + label, exact: true });
+    await host.locator(".settings-nav").getByRole("button", { name: tabName, exact: true }).click();
+    const info = host.getByRole("button", { name: "About " + label, exact: true });
     assert.equal(await info.evaluate((el) => el.tabIndex), 0);
     await info.hover();
     const tooltip = host.getByRole("tooltip", { name: text, exact: true });
     await tooltip.waitFor();
+    await info.click();
+    assert.ok(await tooltip.isVisible(), "Clicking the help icon keeps its tooltip visible");
     await capture(host, shot);
-    await picker.hover();
+    await host.getByRole("combobox", { name: label, exact: true }).hover();
     await tooltip.waitFor({ state: "hidden" });
   }
+  await picker.locator(".pill-label", { hasText: "Ask" }).waitFor();
   await picker.click();
   await host.getByRole("option", { name: "Ask", exact: true }).waitFor();
   assert.deepEqual(await host.getByRole("option").allInnerTexts(), ["Ask", "Accept"]);

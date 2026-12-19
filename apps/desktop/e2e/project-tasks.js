@@ -105,6 +105,7 @@ const launch = async () => {
     return {
       expanded: arrowButton.getAttribute("aria-expanded"),
       gap: Math.round(arrowButton.getBoundingClientRect().left - row.querySelector(".row-main > .label").getBoundingClientRect().right),
+      inset: Math.round(arrowButton.getBoundingClientRect().top - row.getBoundingClientRect().top),
       size: [arrowButton.offsetWidth, arrowButton.offsetHeight],
       icon: arrowButton.querySelector("svg").getBoundingClientRect().width,
       background: getComputedStyle(arrowButton).backgroundColor,
@@ -115,8 +116,8 @@ const launch = async () => {
   });
   await arrow().hover();
   const hovered = await arrow().evaluate((b) => getComputedStyle(b).backgroundColor);
-  check(looks.expanded === "false" && looks.gap === 2 && same(looks.size, [24, 24]) && looks.icon === 12 && hovered !== looks.background,
-    "a small project chevron sits in a 24px square button with a hover background", { looks, hovered });
+  check(looks.expanded === "false" && looks.gap === looks.inset && looks.gap > 0 && same(looks.size, [24, 24]) && looks.icon === 12 && hovered !== looks.background,
+    "the 24px chevron button has equal spacing above and beside the project name and a hover background", { looks, hovered });
   check(looks.arrow === "pointer" && looks.more === "pointer" && looks.plus === "pointer", "the pointing hand over a project's arrow and ⋯, and over Projects' +", looks);
 
   // ---- opening the project shows the first ten tasks and See more
@@ -311,63 +312,16 @@ const launch = async () => {
   }, 3000);
   check(!!further && further.rows >= 23, "another, further down, opened from its board with its project open: the list goes on as far as it, it marked and scrolled into view", further);
 
-  // ---- a project's New session (its row's ⋯): its board, its box ready to type in
+  // Creation stays on the board and in + New. The project menu manages just this project.
   await project().locator(":scope > .row").hover();
   await project().locator(':scope > .row .row-buttons button[aria-label="More"]').click();
+  await page.getByRole("menu").waitFor();
   const projectMenu = await page.locator(".menu .menu-item > .label").allTextContents();
-  await page.locator(".menu .menu-item", { hasText: "New session" }).click();
+  check(projectMenu.includes("Rename") && !projectMenu.some((item) => item.startsWith("New ")), "a project's ⋯ excludes creation actions", projectMenu);
+  await page.keyboard.press("Escape");
+  await page.locator('.sidebar-top .row-main .label:text-is("New")').click();
   const session = await until(() => page.evaluate(() => (document.activeElement?.matches(".kanban .new-chat textarea") ? document.querySelector(".kanban .board-title")?.textContent : null)), 3000);
-  check(projectMenu[0] === "New session" && session === "demo", "a project's ⋯: New session first, which opens its board, its box focused", { projectMenu, session });
-
-  // ---- a project's New review bot (under New session): its board's box making a Review bot, its description focused, what
-  // was typed kept, never opened out (the user's call, Dec 17: "just focus the chat and choose the correct setting"); from a
-  // task's page, its board, the same
-  const box = page.locator(".kanban .new-chat textarea");
-  await box.fill("Check the API");
-  const askBot = async () => {
-    await project().locator(":scope > .row").hover();
-    await project().locator(':scope > .row .row-buttons button[aria-label="More"]').click();
-    await page.locator(".menu .menu-item", { has: page.locator('.label:text-is("New review bot")') }).click();
-    return until(
-      () =>
-        page.evaluate(() => {
-          const kanban = document.querySelector(".kanban");
-          const makes = kanban?.querySelector('.composer-settings button[aria-label="Makes"] .pill-label')?.textContent ?? null;
-          const focused = !!document.activeElement?.matches(".kanban .new-chat textarea");
-          const folded = !!kanban && !kanban.querySelector(".composer-props");
-          return makes === "Review bot" && focused && folded ? { makes, text: document.activeElement.value, board: kanban.querySelector(".board-title")?.textContent ?? null } : null;
-        }),
-      3000,
-    );
-  };
-  const onBoard = await askBot();
-  check(!!onBoard && onBoard.text === "Check the API" && onBoard.board === "demo", "New review bot, its board shown: its box making a Review bot, folded (never opened out), its description focused, what was typed kept", onBoard);
-  await box.fill("");
-  await page.locator('.kanban .task-row[data-title="Started one"]').click();
-  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Started one");
-  const fromPage = await askBot();
-  check(!!fromPage && fromPage.board === "demo", "New review bot from a task's page: its board, its box making a Review bot, folded, focused", fromPage);
-  // From All projects (its box on this project, or on none): this project's board, its box the same.
-  await page.locator(".sidebar-head-label").click();
-  await page.waitForFunction(() => document.querySelector(".sidebar-head-label")?.getAttribute("aria-pressed") === "true");
-  const fromAll = await askBot();
-  check(!!fromAll && fromAll.board === "demo", "New review bot from All projects: this project's board, its box making a Review bot, folded, focused", fromAll);
-  // New session then, the box still making a Review bot: a Session again, folded, its description focused.
-  await project().locator(":scope > .row").hover();
-  await project().locator(':scope > .row .row-buttons button[aria-label="More"]').click();
-  await page.locator(".menu .menu-item", { has: page.locator('.label:text-is("New session")') }).click();
-  const sessionAgain = await until(
-    () =>
-      page.evaluate(() => {
-        const kanban = document.querySelector(".kanban");
-        const makes = kanban?.querySelector('.composer-settings button[aria-label="Makes"] .pill-label')?.textContent ?? null;
-        const focused = !!document.activeElement?.matches(".kanban .new-chat textarea");
-        const folded = !!kanban && !kanban.querySelector(".composer-props");
-        return makes === "Session" && focused && folded ? { makes, board: kanban.querySelector(".board-title")?.textContent ?? null } : null;
-      }),
-    3000,
-  );
-  check(!!sessionAgain && sessionAgain.board === "demo", "New session after New review bot: its board's box making a Session again, folded, focused", sessionAgain);
+  check(session === "demo", "+ New opens the current project's board with the composer focused", session);
 
   // ---- a task double-clicked in the sidebar: its name in place to type over, as its ⋯'s Rename (its page opened by the
   // first click); Enter renames it

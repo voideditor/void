@@ -8,6 +8,7 @@ import { useChatScroll } from "./chatScroll";
 import { Composer } from "./Composer";
 import { DeclinedMessage } from "./DeclinedMessage";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
+import { remoteKey, remoteQuery } from "./remoteReads";
 import { queryClient, useDrawnWithChanges } from "./queries";
 import { EmptyState } from "./ui/EmptyState";
 import { showError, useErrorPopup } from "./ui/ErrorPopups";
@@ -33,12 +34,10 @@ const asThread = (task: RemoteTask, chat: RemoteChat): Thread => ({
   messages: chat.messages,
 });
 
-function useRemoteChats(task: RemoteTask, viewer: string | undefined) {
+function useRemoteChats(task: RemoteTask, viewer: string) {
   const { data: chats, error } = useQuery({
-    queryKey: ["remote-task", task.id, viewer],
-    queryFn: () => api.remoteTask(task.id),
+    ...remoteQuery(task, viewer),
     staleTime: 0,
-    gcTime: 0,
     refetchOnWindowFocus: true,
     refetchInterval: ({ state }) => {
       if (state.error || state.data?.some((chat) => chat.outbox?.some((row) => row.status === "pending" || row.status === "accepted"))) return 5000;
@@ -48,8 +47,9 @@ function useRemoteChats(task: RemoteTask, viewer: string | undefined) {
   useErrorPopup(error, "Couldn’t load this session");
   // The message subscription has one filter per chat. Rebuild it when an agent appears or disappears.
   const chatIds = chats?.map((chat) => chat.id).join(",");
+  const { id: taskId, teamId } = task;
   useEffect(() => {
-    const queryKey = ["remote-task", task.id, viewer];
+    const queryKey = remoteKey({ id: taskId, teamId }, viewer);
     let loading = false;
     let dirty = false;
     // Let a slow fetch finish instead of repeatedly cancelling it during streaming.
@@ -65,17 +65,17 @@ function useRemoteChats(task: RemoteTask, viewer: string | undefined) {
       loading = false;
     };
     const off = on("cloud:task-changed", (id) => {
-      if (id !== task.id) return;
+      if (id !== taskId) return;
       if (loading) dirty = true;
       else void refresh();
     });
-    void api.watchRemoteTask(task.id, chatIds ? chatIds.split(",") : []).catch(noop);
+    void api.watchRemoteTask(taskId, chatIds ? chatIds.split(",") : []).catch(noop);
     return () => {
       off();
       dirty = false;
       void api.watchRemoteTask(null, []).catch(noop);
     };
-  }, [task.id, viewer, chatIds]);
+  }, [taskId, teamId, viewer, chatIds]);
   return chats;
 }
 
@@ -87,7 +87,7 @@ function remoteTabs(chats: RemoteChat[], shownId: string | null) {
 }
 
 /** The host owns the transcript. Pending requests are private and declined requests are visible to the team. */
-export function RemoteTaskPage({ task, viewer, crumb }: { task: RemoteTask; viewer: string | undefined; crumb: ReactNode }) {
+export function RemoteTaskPage({ task, viewer, crumb }: { task: RemoteTask; viewer: string; crumb: ReactNode }) {
   const chats = useRemoteChats(task, viewer);
   const [shownId, setShownId] = useState<string | null>(null);
   const { manager, agents, shown } = remoteTabs(chats ?? [], shownId);
@@ -121,7 +121,7 @@ export function RemoteTaskPage({ task, viewer, crumb }: { task: RemoteTask; view
             return chat && (
               <>
                 <SharedChat key={showSpec ? "spec" : "chat"} task={task} chat={chat} spec={showSpec} viewer={viewer} />
-                {task.canMessage && viewer && <RemoteComposer viewer={viewer} task={task} chat={chat} />}
+                {task.canMessage && <RemoteComposer viewer={viewer} task={task} chat={chat} />}
               </>
             );
           }}
@@ -132,7 +132,7 @@ export function RemoteTaskPage({ task, viewer, crumb }: { task: RemoteTask; view
   );
 }
 
-function SharedChat({ task, chat, spec, viewer }: { task: RemoteTask; chat: RemoteChat; spec: boolean; viewer: string | undefined }) {
+function SharedChat({ task, chat, spec, viewer }: { task: RemoteTask; chat: RemoteChat; spec: boolean; viewer: string }) {
   const messages = useMemo(() => savedLog(chat.messages), [chat.messages]);
   const { scrollRef, contentRef } = useChatScroll(true);
   return (
@@ -146,7 +146,7 @@ function SharedChat({ task, chat, spec, viewer }: { task: RemoteTask; chat: Remo
             ) : (
               <MessageList messages={messages} spec={chat.kind === "manager" && chat.mode === "spec"} />
             )}
-            {viewer && <Outbox task={task} chat={chat} viewer={viewer} />}
+            <Outbox task={task} chat={chat} viewer={viewer} />
           </div>
         </Remote.Provider>
       </RightClickMenus>
@@ -172,7 +172,7 @@ function Outbox({ task, chat, viewer }: RemoteProps) {
   const revoke = async (entry: OutgoingMessage, button: HTMLButtonElement) => {
     if (queryClient.getQueryData<Revocation[]>(key)?.some((a) => a.entry.id === entry.id && a.busy)) return;
     const composer = button.closest(".kept-chat")?.querySelector<HTMLTextAreaElement>(".thread-composer textarea");
-    const queryKey = ["remote-task", task.id, viewer];
+    const queryKey = remoteKey(task, viewer);
     const mark = (busy: boolean | null) => queryClient.setQueryData<Revocation[]>(key, (current = []) => {
       const rest = current.filter((a) => a.entry.id !== entry.id);
       return busy === null ? rest : [...rest, { entry, busy }];
@@ -246,7 +246,7 @@ function RemoteComposer({ task, chat, viewer }: RemoteProps) {
     update(() => ({ text: "", saving: true }));
     try {
       const id = await api.sendTeammateMessage(chat.id, text, requestId);
-      const queryKey = ["remote-task", task.id, viewer];
+      const queryKey = remoteKey(task, viewer);
       const queued: OutgoingMessage = { id, text, status: "pending" };
       queryClient.setQueryData<RemoteChat[]>(queryKey, (chats) => chats?.map((c) => {
         if (c.id !== chat.id || c.messages.some((m) => m.id === id) || c.outbox?.some((m) => m.id === id)) return c;

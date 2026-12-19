@@ -31,6 +31,8 @@ export interface TeamMember {
 
 /** The account's teams and the one picked: whose shared tasks the Kanban shows, and where tasks shared from now on go. */
 export interface CloudState {
+  /** The last known board is on screen while the live session connects. */
+  cached?: boolean;
   /** Signed in to an account that can share (not the checks' stand-in), its teams read. */
   available: boolean;
   me: { id: string; name: string } | null;
@@ -88,6 +90,7 @@ export type OutgoingMessage = {
 /** A task shared with the team picked by someone else (or by this account on another computer). */
 export interface RemoteTask {
   id: string;
+  teamId: string;
   canMessage?: boolean;
   /** The project here with its repository, whose Kanban shows it; null with none. */
   projectId: string | null;

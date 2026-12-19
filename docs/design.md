@@ -140,7 +140,9 @@ it, `--inset`, as any pane's content. Between buttons with words, 8; icon button
 
 Project lists, boards, chats, input boxes, settings, dialogs, menus, file views and side panels reserve a stable scrollbar gutter (`--scrollbar-size`, 10px).
 Boards and chats include it in their right inset so the rows still line up with the input box as content grows.
-In the project list the gutter fits the sidebar’s 8px inset.
+In the project list the gutter fits the sidebar’s 8px inset. Show the thumb only while scrolling or dragging
+and hide it after 800 ms of inactivity, even when the pointer stays over the list. Restoring a chat’s scroll
+position quietly keeps its thumb hidden.
 
 ### Elevation
 
@@ -199,11 +201,10 @@ then "Copied" (`--text-sm`, 4 apart, 6 in) in `--muted`, its icon's color, for 1
 
 Invite people… (the team switcher's) opens a dialog, as an alert is (560 wide, centered, on the dimmed app): "Invite people
 to" the team's name, "Share this link to invite people." On paid teams, owners also see a reminder that the payer must
-approve new members. Free teams have no billing controls here. Then the team's settings, every one Settings › Team has
-for it but Add a member, which the dialog is (its name, and Edit for its owners, else Leave; its invite link, a Copy field, and Reset link (`RotateCcw`) for its
-owners; its members, Remove by each for its owners), and Done (the focus on it as it opens, so no field has a ring till
-it's clicked; Enter, Escape or a click outside closes it, but Escape in its name being typed puts the name back alone). At the buttons' left, on their line, a link (`.link`,
-`.alert-aside`): New team, which closes it and shows Settings › Team as far down as its New team.
+approve new members. Free teams have no billing controls here. Show the invite link and member list. Owners can
+reset the link or remove a member from the corresponding ⋯ menu after confirming. The team name appears only
+in the title. Done receives focus on open. Enter, Escape or a click outside closes the dialog. New team at the
+bottom left opens Settings › Team at the New team button.
 
 ### Labeled field — `.field`
 
@@ -358,7 +359,8 @@ A board reserves a 16px slot (`.title-mark`) before its name, with no visible ho
 Back arrow (`ArrowLeft`, 16, `--muted`) occupies that slot, so the project name stays in place. The arrow and name
 share one button that returns to the board. When opened from All projects, the arrow and All projects share the
 first button, followed by the project's own button. Each breadcrumb has a 40px hit area with a 32px hover fill
-inset 4px from the bar's edges and the visible chevron. Leave 14px between the chevron and the text on either side.
+inset 4px from the bar’s edges. Leave 14px on each side of the visible chevron, measured to the edge of
+the full button’s hover background or the adjacent title text.
 The bar's words (its crumbs', its title's, its facts') sit on its
 middle, the room over them the room under them to its line, not a pixel up as words beside icons elsewhere are (the user's
 call, Dec 17: "the whole row has a few pixels of space below it"), the bar a pixel taller than its 40 with that pixel at
@@ -818,13 +820,13 @@ what's waited on, in `--muted`.
 In a chat, under the reply it's about, something only the user can do (GitHub isn't connected, its push failed for want
 of it): an outlined block (`--border`, `--radius-md`), 12 by 16 in, its icon (GitHub's mark, 16), then its title (500)
 and under it a detail in `--muted`, and its one button at its right (primary). Done, it's gone, and the agent's told
-("GitHub’s connected now. Try that again."). Set up (`SetUp`, a team's project not on this computer) is one in its
-board's box's place, its bottom where the box's is: "Not on this computer", "Clone it from GitHub, or choose the folder
-it’s in.", then two buttons, Choose folder… (the system's folder picker: a checkout of its repository, else "Couldn’t use
-that folder") and Clone (primary: into the folder new projects go in, by the GitHub CLI, "Cloning…" while it is). Set up,
-its board has its box again. A project disconnected in Settings shows “Folder disconnected” in the same
-place. A missing path shows “Folder not found”. Choose folder… reconnects the original project and its
-sessions. Clone is available only for a known GitHub repository. Hide the empty board's message prompt
+("GitHub’s connected now. Try that again."). A missing or disconnected folder and a team project without a
+checkout all show the same borderless notice in place of the board composer. Its title is “Folder disconnected” and
+its detail is “Pick a location for this project.” For a known GitHub repository, the split primary button
+has **Default location** on the left and a down chevron on the right. The main button clones into the default project location
+or connects a matching checkout there. The menu offers **Folder already exists** (E) to pick the checkout
+and **Clone inside a folder** (O) to pick its parent folder. With no repository, **Choose folder…** reconnects
+the project and its sessions. Hide the empty board's message prompt
 until setup is complete. No project and older projects created without a folder keep their composer.
 
 ### Page — `.page`
@@ -984,27 +986,29 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the standard menu text size and color. The picker includes No project, New project and suggested
   repositories. Choosing, adding or creating a project opens its board with the draft and attachments,
   even when choosing the default project. Choosing a worktree keeps the current board.
+  The Projects heading and its + button scroll with the project rows. The team switcher, New and Settings stay in place.
   The sidebar lists the current team's projects. GitHub repositories are shared live across the team
   (`main/teamProjects.ts`). Local folders appear only on this computer in the teams they were added to.
   Project names line up with the heading and use regular `--text-sm` in `--text`. Click a name to open the
   board. Keep the row selected while showing its board or one of its sessions. Double-click to rename in
   place and drag to reorder. A shared repository's name applies to this team alone.
-  The right-click and ⋯ menus offer New session (N), New review bot (B), Rename, Project settings and
-  **Remove…**. The first two focus the composer in the chosen mode and keep its draft and expansion state.
-  **Project settings** highlights its row in **Settings → Project settings**. **Remove…** highlights its row in **Settings → Team**.
-  A team repository that hasn't been set up here shows the team's sessions and a Set up button on its board.
+  The right-click and ⋯ menus offer Rename, Project settings and Delete project…. The last two open
+  Settings → Team with the current team’s project link highlighted. Deletion requires confirmation from
+  the project row’s ⋯ menu in Team settings.
+  A team repository that hasn't been set up here shows the team's sessions and the Folder disconnected notice.
   **No project** has a repository in the app's folder and holds unfiled sessions. It stays in the composer picker.
-  Hide its sidebar row when it has no open sessions, schedules or bots. On startup open the first visible project,
+  Hide its sidebar row whenever it has no visible sessions. On startup open the first visible project,
   or All projects when none are visible.
   A 12px `ChevronRight` beside each project name sits in a 24px square icon button with a hover background.
-  It points down when expanded. An empty list adds no rows or placeholder. Sessions appear in board order.
+  The 5px gap after the label matches the button’s top inset. It points down when expanded. An empty list adds no rows or placeholder. Sessions appear in board order.
   Their status uses a 14px slot before the title, left blank when there is no indicator. The ⋯ menu appears at
   the right on hover or right-click. The first menu item is Edit in project
   board (`ArrowUpRight` before it, E): its board, the task's row there scrolled to and flashing, as a moved row does (its
   In progress section opened if it was folded, let through the board's filter); then Mark as unread (as on its board), Rename, Archive
-  (wherever it can be archived) and Delete…; a teammate's, none; nothing that only its board shows (Priority, Start session,
-  Repeats). Clicked, its task's page; double-clicked, its name in place to type over, as Rename (Enter keeps it; a teammate's,
-  with no ⋯, not). Ten at a time, See more (in --muted, where a title starts) for ten more. The task shown is marked (--selected) in its project's list while that's open, the project's row then
+  (wherever it can be archived) and Delete…. A teammate’s session offers View in project board (E), Open session
+  (O), Open pull request when available and Copy session title (C). The board offers the same actions except
+  View in project board. Click to open a session. Double-click to rename a local session in place.
+  Ten at a time, See more (in --muted, where a title starts) for ten more. The task shown is marked (--selected) in its project's list while that's open, the project's row then
   not (it is while it's closed, and while the task shown is an archived one, not listed), and the list goes as far as it and is scrolled to show it, as it's shown from anywhere.
   A task opened from a board opens its project out here if it's closed (as its arrow would), so it's shown there, marked,
   scrolled to (`openProjects.ts`). Which projects are open is kept as they're left. At the bottom, Settings. Plugins is in Settings.
@@ -1049,11 +1053,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   a task's is, at its right end while it's pointed at (over its last cell), its right-click the same, as a task's in no
   worktree but for Start session and Repeats: Priority, Rename (in its row, as a task's), Delete… (asked first, "Deletes the bot.
   Can’t be undone."); clicked, its page (A bot). Right-clicked anywhere with no menu of its own (its empty room, a
-  group's heading; not a row, a task's or a bot's, whose menu is its own, nor a teammate's task's, which has none; nor
+  group's heading, outside all session and bot rows and
   its box), its own menu, at the pointer as every right-click menu (2 right of it): New, a submenu of what its box makes,
   in Makes' order, each with its icon. The choices are Session (`Play`), Review bot (the robot) and Repeats (`RotateCw`).
   Picking one focuses the description, keeps the draft and leaves the box folded or expanded as it was.
-  A project's New session and New review bot do the same on its board. Project settings and Just me follow New
+  Project settings and Just me follow New
   on project boards. There is no side column on the board.
   The task box stays at the bottom, as wide as the board's rows and at least 28px from each side
   (`--kanban-inset`, `--text-md`). The Session placeholder reads "↩ to run".
@@ -1063,7 +1067,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Shift+Enter adds a line, and a line more (typed, or pasted) is only that: the box opens out by its arrows alone (Andrew's
   way, the user's call, Dec 17, after a day of Shift+Enter opening it). Its arrows at the left under the box (`Maximize2`,
   turned in once it's out: `Minimize2`; their tooltip "Expand", then "Collapse") open it out or fold it, eased, the cursor
-  staying in the description; never off. Nothing else opens it out: not + New, New session, New review bot or New ›.
+  staying in the description; never off. + New and New › preserve the current expansion state.
   The box grows up or folds over 200ms (`ease`). Opened out, its Name field appears above the description (`--text-lg` 600,
   placeholder "Name"). Priority and the creator (You, your avatar) appear at the bottom left, with Send at the bottom right.
   The description uses the full width of the box and is at least a few lines tall. New sessions start in In progress.
@@ -1105,7 +1109,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Every project shows General, Environment variables, Memories and AI GitHub instructions in that order. Keep unavailable
   settings in place and disable their controls.
   The project name heads General. The board and sidebar project menus open Settings and highlight that project's
-  link under Project settings. Open the link for details. Back, × and Escape return to the same section and scroll
+  link under the current team. Open the link for details. Back, × and Escape return to the same section and scroll
   position in Settings. Closing Settings returns to the original view.
   A column of 14px icons in `--faint` sits at the far right, after each setting’s controls.
   Each icon’s tooltip and accessible name say **Syncs across the team**
@@ -1115,11 +1119,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Folder uses the full width beside the label in a 60px panel with the name above the path. When empty, click
   the dashed panel to pick a folder or drag one onto it. The border turns to the accent color during a drag.
   Removing the folder keeps the project's AI GitHub instructions, team association and saved merge target.
-  **Remove project** in General asks for confirmation. Any team member can add a project or take it off the
-  team's list. Taking it off keeps local files, sessions and shared keys. No project hides itself automatically.
+  Any team member can add a project. Delete project in the team’s project row menu asks for confirmation.
+  It deletes the team's shared project data, including its environment variables. Local folders stay on disk.
+  The built-in No project entry has no delete action.
   **Environment variables** lists this project's environment variable names and hides their values. An empty list shows **None**.
   Each key on a team project indicates Local or Shared. Eligible keys have a scope picker and confirmation naming
-  the team. Everyone on that team can use and copy a shared key. Only its author can change or revoke it.
+  the team. Everyone on that team can use and copy a shared key. Any current member can change or revoke it. Shared variables stay with the team when someone leaves.
   Local keys take priority when names match. Removing a key cannot recall earlier copies or stop running commands.
   Merge into shows the saved branch or Repository default
   until a Git repository is attached. Then its menu sets the target for new pull requests and the comparison
@@ -1482,10 +1487,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (checked), the apps it's in and its command or address as its detail; and Popular, the curated ones' first six, as the
   Plugins page lists them; Continue (primary, large) last, 32 down, at the left.
 - **Setting explanations** use a small `Info` icon (14px, `--faint`) 6px to the right of the setting name.
-  Hovering or focusing the icon reveals its tooltip. The label and selected value have no help tooltip.
+  Hover, keyboard focus and click each show the tooltip. Clicking a visible hint keeps it open. The label and selected value have no help tooltip.
 - **Settings** has a column of sections, with Account first and About last.
-  Project settings and New projects follow Team. Project settings lists each project in sidebar order. Each row has a folder, its name
-  and a right chevron. The whole row opens that project's settings page. Beside the navigation, every section, one under the other, 24 apart (32 under the last), in a column at most 640 wide in
+  New projects follows Team. Each team’s project links show a folder, “[project name] settings” and a
+  chevron. They start at the same left edge as the Team projects heading. The ⋯ beside a link opens
+  its menu. Beside the navigation, every section, one under the other, 24 apart (32 under the last), in a column at most 640 wide in
   the middle, each as tall as what's in it: its name in a divider, then its rows, undivided; each setting a row 36 tall:
   its name (104 wide, 150 in Providers, or as wide as the longest label in New projects), then its control. A section
   chosen is scrolled to 24 down, just under the page's top fade. Its sections' list follows the page: the one across the
@@ -1493,25 +1499,25 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   shows what it points at in the middle of the page, lit (Lit). A skill is its name at
   first, a chevron (12, `--faint`) before it that turns down as it opens to its words and its box; no lines between
   skills. Account: Email (Sign out at its right), then GitHub, one row for all of it (the GitHub CLI on this Mac and the
-  GitHub account linked to the Void account, which review bots go by): its `@login` with Disconnect (asked first, in
+  GitHub account linked to the Void account, which review bots go by): its `@login` with ⋯ → Disconnect GitHub (asked first, in
   red: "Void unlinks your GitHub account, and signs out the GitHub CLI if Void signed it in."; it does just that, never
   signing out one signed in before), or Not connected with Connect (Connect GitHub, straight to its steps). No GitHub
   Access (void-swarm's repositories): that was for review bots in the cloud, out of the app for now. New projects has no
   GitHub of its own. Default project location and Default worktree location use the same 60px panels as Project settings. Each
   shows an 18px folder icon with the name over the path. Click the panel to choose a folder or drop one onto
-  it. A custom folder has Reset beside it. New worktree mode follows, a dropdown for
+  it. A custom folder has Reset beside it. **Toggles** lists New worktree mode after New Task Mode, a dropdown for
   how each task, branch or review gets its worktree. “Void's version (fast)” uses copy-on-write to include
   ignored files such as node_modules. “Git's default (slow)” leaves them out. On Windows, Void copies file by file,
   so the speed labels switch places. The faster mode starts selected (`defaultWorktreeMode`).
-  **Team** lists the selected team's projects and this computer's local projects separately. Each name opens
-  Project settings. Use Switch team to see a different team's list, including repositories awaiting setup.
-  When a project leaves the team list, its shared keys become inactive. Their authors can still revoke them
-  under Team → Inactive keys. Adding the repository back to the same team restores access to any remaining keys.
+  **Team** starts with Teammate messages, Ask by default or Accept. One choice applies to the signed-in account across all
+  teams and devices. Its tooltip asks “Should we wait for you to approve agent messages from teammates?”
+  Each team lists its shared projects and this computer’s local projects separately. Opening another team’s
+  project switches teams before displaying its settings. Any member can revoke keys left inactive by older versions.
   **Providers** and **Plugins** each manage their own connections on this computer. They apply across
   projects and stay private to this setup. Project keys appear only in their project's **Environment variables** section
   while the project is active.
   Providers that require an API key include “API” in their names throughout Settings and the model picker
-  (OpenAI API, Anthropic API). Each connected provider shows its name, how it's signed in and its trash (`Trash2`, an icon button, "Remove" its tooltip),
+  (OpenAI API, Anthropic API). Each connected provider shows its name, how it's signed in and a ⋯ menu with Remove provider,
   which asks first ("Remove OpenAI API?", "Its models won’t be offered till it’s connected again.", Remove in red); then, at
   the left under them, Add a provider (a secondary button, hidden while adding one), which opens the list
   to pick one from (the coding agents first, under no heading, Claude Code's and Codex's names each with Recommended
@@ -1536,8 +1542,6 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (at first) and models grouped by provider. It’s disabled when saving is off. Both defaults apply on this
   device. After the user or Main agent marks the whole shared task Done and the final reply finishes
   successfully, one background call can create or revise up to five memories.
-  Then Teammate messages, Ask by default or Accept. One choice applies to the signed-in account across all
-  teams and devices. Its tooltip asks “Should we ask to receive messages from teammates?”
   Then Interrupt review bots, Cancel (at first) or Don’t cancel. Its tooltip asks “Should we cancel old review bots?”
   Then While agents are running, Caffeinate (at first) or Don’t caffeinate: caffeinating, the
   computer doesn't sleep on its own while an agent's at work (its reply going and not waiting on the user, or a background
@@ -1686,16 +1690,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   each addition, including the second member. Approve asks “Add Sam to Acme?” and shows the change in the monthly
   total, e.g. “This will increase your bill from $20 to $40/mo.” Decline leaves the roster and bill unchanged.
   Removing a member lowers the bill automatically.
-- **Settings › Team**: every team the account's in (that it owns or was invited to), in the team switcher's order, each
-  16 under the one before it; each its rows as every setting's, what only its owners can do there for its owners alone:
-  Name (its name; for its owners, Edit (a ghost button, `Pencil`) at the row's right: renaming's rare, so the name's typed
-  over only once that's pressed, in place, as every name is (no box or background, its text where it was, all of it picked
-  out), Edit gone meanwhile; Enter or leaving it saves it, shown as saved at once; Escape (Settings staying open), or
-  emptied or the same, it's as it was; else Leave, which asks first), Invite link (a
-  Copy field, and for its owners Reset link (`RotateCcw`), which asks first: "Reset the invite link?", "The current link stops working."), then a row per member, Members the first one's label (their
-  Avatar and name, then their GitHub login and Owner, `--faint`; Remove, for its owners, which asks first); 4 under them,
-  at their left, as Providers' Add a provider is under those, Add a member (a Button, for everyone in it), which shows the
-  team's invite link lit (Lit). Every team's members and link are read as its teams are known, so the page opens whole.
+- **Settings › Team** lists teams in the switcher’s order. Each team’s name has a ⋯ menu. Owners can edit the
+  name there or delete the team if they have another one. Other members can leave. Enter or clicking away
+  saves an edit. Escape cancels. Reset link and Remove member appear in the corresponding ⋯ menus for owners.
+  Each destructive action asks for confirmation. Add a member lines up with the member avatars and
+  highlights the invite link. Invite people shows the team name in its title and omits the name row.
   Settings checks the account's teams and their members when it opens and every 15 seconds while open.
   Invite people refreshes the displayed team's members on the same schedule. Last, a little apart (16), under them at
   their left, New team (a Button), which becomes a field for its name (Field, focused) and Create team (primary) 8 beside
@@ -1708,7 +1707,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Chat mode belongs to the chat record so an incoming first message keeps its exact sender and text.
   Live replies and saved history use the same filter. On reconnect, Void rereads the board and the open chat.
   A missed write confirmation triggers a fresh read of the affected task before retrying.
-- **A teammate’s session** opens from the board or sidebar with the project and title above Main agent and the
+- **A teammate’s session** opens from the board or sidebar. The board preloads up to eight recent sessions,
+  two at a time. Pointing at or focusing another row starts its read. Keep transcripts in memory for the
+  current account and team, clearing them when access ends. On a cold read, leave the current page in place
+  until the transcript is ready. After 400 ms, mark the requested row while it loads. A new choice cancels
+  that navigation. The session opens with the project and title above Main agent and the
   numbered agent tabs. There’s no ×, + or side column. The spec and chat history are read-only. If the session
   has a computer on record, the input box sends text to the selected chat (up to 16,000 characters, no attachments
   or commands). Only the owner can answer questions or approve tools. Your own sessions on another computer
@@ -1741,9 +1744,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   available update at the bottom. Open New project with the + by Projects or by right-clicking under the projects.
   Double-clicking empty space does nothing. The menu lists Existing GitHub Repo (E)
   and New GitHub Repo (N), then, under a line, Existing folder (O, the system's picker for any folder) and New folder (F, made in the
-  projects' folder, no repository on GitHub). Existing GitHub Repo lists, in the menu's place, the repositories suggested
-  (the input box's project picker's, `Folder` their icons), then Choose folder… (`FolderPlus`, the system's folder
-  picker), which it opens at once when none are suggested. New GitHub Repo and New folder then name it, in a row under the projects; named, its row
+  projects' folder, no repository on GitHub). Existing GitHub Repo lists Choose folder… (`FolderPlus`) first,
+  then the suggested repositories (`Folder`). With no suggestions it opens the system folder picker immediately.
+  Selecting a suggestion asks for confirmation,
+  naming the folder and current team. Cancel keeps the board and draft as they were. New GitHub Repo and New folder then name it, in a row under the projects; named, its row
   is there at once, as a project's, and its Kanban, quiet until it's made; a folder picked, the same, its folder's name its
   name till it's added (never waiting on it to show its page). Asked for from a task box's project picker, what the box had
   (its words, its files) goes to the new project's box.

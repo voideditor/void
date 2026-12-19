@@ -150,7 +150,21 @@ Open a teammate’s shared session from the board or sidebar, choose **Main agen
 is offline, the request waits until the owner has Void open and signed in there. Your own sessions on another
 computer remain read-only. For legacy drafts, the owner needs to start the task before teammates can message it.
 
-**Settings › Toggles › Teammate messages** applies to all your teams and devices.
+The board preloads the eight most recently updated teammate sessions in memory. Focusing or hovering
+over another session starts loading it. A new selection replaces the current view once its transcript is ready.
+Void discards cached transcripts when you switch teams, sign out or lose access to the session.
+
+For a disconnected GitHub project, click **Default location** to clone or reconnect it there. The arrow beside it offers
+**Folder already exists** (E) to connect an existing checkout and **Clone inside a folder** (O) to choose
+the parent folder for a new checkout. Set folder defaults in **Settings › New projects** and choose
+**New worktree mode** in **Settings › Toggles**.
+
+Under **Settings › Team**, each team lists its projects. Open a project’s settings to manage environment
+variables. Shared variables belong to that team’s project. Any member can update or remove them, and
+they remain when a member leaves. **Delete project** in a project’s ⋯ menu permanently deletes the team’s
+shared project data. The local folder stays on disk.
+
+**Settings › Team › Teammate messages** applies to all your teams and devices.
 
 - **Ask** is the default. An orange dot marks the task and chat on the session’s computer. Each request waits at
   the end of its chat. **Accept** sends it to the agent. **Decline** leaves the message visible to everyone in

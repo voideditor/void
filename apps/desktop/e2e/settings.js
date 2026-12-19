@@ -16,6 +16,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { settingsAction } = require("./lib/settingsMenu");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "settings");
@@ -167,7 +168,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     return !!s && s.top === (got.scrolled === 0 ? 0 : got.padding) && s.top >= got.fade && same(got.chosen, [label]) && got;
   }, 4000);
 
-  // ---- S highlights the corresponding link in Settings › Project settings
+  // ---- S highlights the corresponding link in Settings › Team
   for (const name of ["shop", "blog"]) {
     await projectRow(name).click({ button: "right" });
     await page.locator('[role="menu"]').waitFor();
@@ -191,8 +192,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await page.locator(".page.settings .settings-nav-item", { hasText: /^Account$/ }).click();
   let got = (await atTop("account", "Account")) || (await layout());
   check(
-    same(got.sections.map((s) => s.id), ["account", "share", "project-settings", "projects", "providers", "plugins", "configurations", "skills", "archived", "worktrees", "about"]),
-    "Project settings and New projects follow Team, ahead of Providers and Plugins",
+    same(got.sections.map((s) => s.id), ["account", "share", "projects", "providers", "plugins", "configurations", "skills", "archived", "worktrees", "about"]),
+    "Team contains the project links and is followed by New projects, Providers and Plugins",
     got.sections.map((s) => s.id),
   );
   check(
@@ -217,20 +218,23 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   );
   check(got.sections.every((s) => Math.abs(s.exact - Math.round(s.exact)) < 0.01), "each on a whole pixel", got.sections.map((s) => s.exact));
   check(got.scrolled === 0 && same(got.chosen, ["Account"]), "chosen there, Account, the first, is at the page's top", got);
-  // Account's GitHub, one row (the GitHub CLI here and the account linked, which PR reviewers go by): its @login with Disconnect,
+  // Account's GitHub, one row (the GitHub CLI here and the account linked, which PR reviewers go by): its @login with More → Disconnect GitHub,
   // which asks first; then Not connected, with Connect (the CLI signed in already, only Void authorized on GitHub: the checks'
   // stand-in at once), its @login again.
   const gitHubRow = page.locator('.page.settings [data-section="account"] .setting', { has: page.locator('.setting-label:text-is("GitHub")') });
-  const gitHubShown = async () => ({ value: await gitHubRow.locator(".setting-value").innerText(), buttons: await gitHubRow.locator("button").allTextContents() });
+  const gitHubShown = async () => ({
+    value: await gitHubRow.locator(".setting-value").innerText(),
+    buttons: await gitHubRow.locator("button").evaluateAll((items) => items.map((b) => b.getAttribute("aria-label") ?? b.textContent)),
+  });
   await gitHubRow.locator(".setting-value", { hasText: "@void-tester" }).waitFor({ timeout: 5000 });
-  check(same(await gitHubShown(), { value: "@void-tester", buttons: ["Disconnect"] }), "Account: GitHub, the account linked (@void-tester), with Disconnect", await gitHubShown());
-  await gitHubRow.getByRole("button", { name: "Disconnect" }).click();
+  check(same(await gitHubShown(), { value: "@void-tester", buttons: ["More"] }), "The linked GitHub account has a More menu", await gitHubShown());
+  await settingsAction(page, gitHubRow, "Disconnect GitHub");
   await page.getByRole("alertdialog").getByRole("button", { name: "Disconnect" }).click();
   await gitHubRow.locator(".setting-value", { hasText: "Not connected" }).waitFor({ timeout: 5000 });
   check(same(await gitHubShown(), { value: "Not connected", buttons: ["Connect"] }), "Disconnect, asked first: Not connected, with Connect", await gitHubShown());
   await gitHubRow.getByRole("button", { name: "Connect" }).click();
   await gitHubRow.locator(".setting-value", { hasText: "@void-tester" }).waitFor({ timeout: 5000 });
-  check(same(await gitHubShown(), { value: "@void-tester", buttons: ["Disconnect"] }) && (await page.getByRole("alertdialog").count()) === 0, "Connect links it again: its login, with Disconnect", await gitHubShown());
+  check(same(await gitHubShown(), { value: "@void-tester", buttons: ["More"] }) && (await page.getByRole("alertdialog").count()) === 0, "Reconnecting restores the login and More menu", await gitHubShown());
   // No GitHub Access (void-swarm's repositories): it was for PR reviewers in the cloud, out of the app for now.
   const accountRows = await page.locator('.page.settings [data-section="account"] .setting .setting-label').allInnerTexts();
   check(same(accountRows, ["Email", "GitHub"]), "Account: Email and GitHub alone (no GitHub Access: the cloud's reviewers are out of the app)", accountRows);
@@ -251,6 +255,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     faded && { padding: faded.padding, fade: faded.fade, top: sectionOf(faded, "configurations").top },
   );
   await shot("configurations");
+  const worktreeLabel = page.locator('.settings-section[data-section="configurations"] .setting-label:text-is("New worktree mode")');
+  check(await worktreeLabel.evaluate((el) => el.scrollWidth <= el.clientWidth), "New worktree mode is visible in full in Toggles");
   // Every choice in it a dropdown, each in words (docs/design.md, On or off), none a switch anywhere in Settings: each row's
   // label, and what it's set to. Each at its row's right; each's arrow in its middle, its words a pixel up beside it, as words
   // beside icons are.
@@ -263,18 +269,20 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
       return [pill.parentElement.firstElementChild.textContent, words.textContent, right(pill) === right(pill.parentElement), Math.abs(arrow.top + arrow.height / 2 - (box.top + box.height / 2)) < 0.6, getComputedStyle(words).top];
     });
   });
+  const firstTeamRow = page.locator('.page.settings [data-section="share"] .setting').first();
+  check((await firstTeamRow.locator(".setting-label").textContent()) === "Teammate messages", "Teammate messages comes first in Team");
   const switches = await page.locator(".page.settings :is([role=switch], .switch, .segmented)").count();
   const setTo = Object.fromEntries(pickers.map(([label, value]) => [label, value]));
   check(
     switches === 0 &&
-      same(pickers.map(([label]) => label), ["Default model", "Permissions", "New Task Mode", "Automatic memories", "Memory model", "Teammate messages", "Interrupt review bots", "While agents are running", "Theme", "Search engine", "Analytics"]) &&
-      same([setTo.Permissions, setTo["Teammate messages"], setTo["Interrupt review bots"], setTo["While agents are running"], setTo.Analytics], ["Full access", "Ask", "Cancel", "Caffeinate", "Share"]),
+      same(pickers.map(([label]) => label), ["Default model", "Permissions", "New Task Mode", "New worktree mode", "Automatic memories", "Memory model", "Interrupt review bots", "While agents are running", "Theme", "Search engine", "Analytics"]) &&
+      same([setTo.Permissions, setTo["Interrupt review bots"], setTo["While agents are running"], setTo.Analytics], ["Full access", "Cancel", "Caffeinate", "Share"]),
     "every choice in Toggles a dropdown in words, none a switch: Permissions Full access (as saved here), Interrupt review bots Cancel, While agents are running Caffeinate, Analytics Share",
     { switches, pickers },
   );
   check(pickers.every(([, , atRight, centered, up]) => atRight && centered && up === "-1px"), "each at its row's right; each's arrow in its middle, its words a pixel up", pickers);
 
-  const reviewInfo = page.locator('.page.settings [data-section="configurations"] .setting-label .setting-info[role="img"][aria-label="About Interrupt review bots"]');
+  const reviewInfo = page.locator('.page.settings [data-section="configurations"] .setting-label button.setting-info[aria-label="About Interrupt review bots"]');
   check(await reviewInfo.isVisible() && await reviewInfo.evaluate((icon) => icon.tabIndex === 0 && !!icon.querySelector("svg")),
     "Interrupt review bots has a keyboard-focusable help icon next to its label");
 
@@ -390,6 +398,14 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   const where = (section) => page.locator(`.page.settings [data-section="${section}"] .archived li`).evaluateAll((lis) => lis.map((li) => [li.querySelector(".label").textContent, li.querySelector(".where")?.textContent ?? null]));
   check(same(await where("archived"), [["Old idea", "storefront"], ["Older idea", "main"]]), "closed chats, all one project's: each with its worktree only", await where("archived"));
   check(same(await where("worktrees"), [["checkout", null], ["search", null]]), "archived worktrees, all one project's: their names only", await where("worktrees"));
+  await page.locator(".page.settings .settings-nav-item", { hasText: /^Closed chats$/ }).click();
+  const oldIdea = page.locator('.page.settings [data-section="archived"] .archived li', { hasText: "Old idea" });
+  await settingsAction(page, oldIdea, "Delete");
+  const deleteChat = page.getByRole("alertdialog");
+  check((await deleteChat.locator(".alert-title").textContent()) === "Delete “Old idea”?", "More → Delete confirms the selected closed chat");
+  await deleteChat.getByRole("button", { name: "Cancel" }).click();
+  await deleteChat.waitFor({ state: "detached" });
+  check(await oldIdea.isVisible(), "Cancel keeps the closed chat");
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });
   // Another project's worktree archived too: the blog's drafts, from its task's menu on the blog's Kanban.
@@ -405,7 +421,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await until(async () => (await where("worktrees")).length === 3, 5000);
   check(same(await where("worktrees"), [["checkout", "shop"], ["search", "shop"], ["drafts", "blog"]]), "one of another project's archived too: each with its project", await where("worktrees"));
 
-  // ---- each setting a click changes (in Toggles and New projects): shown changed by the click itself, not a task later
+  // ---- each setting a click changes (in Toggles, Team and New projects): shown changed by the click itself, not a task later
   // or once it's saved (read as soon as the click's done, nothing waited for), then put back the same way
   /** What `shown` reads before `change`, as soon as it's done, and as soon as `back` is. */
   const clicked = async (shown, change, back) => {

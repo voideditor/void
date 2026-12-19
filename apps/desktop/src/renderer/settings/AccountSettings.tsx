@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
+import { Unlink } from "lucide-react";
 import { api } from "../api";
 import { useConfirm } from "../ConfirmDialog";
 import { useConnectGitHub, useGitHub } from "../ConnectGitHub";
+import { MoreMenu } from "../RightClickMenu";
 import { showError } from "../ui/ErrorPopups";
 import { showGettingStarted } from "../gettingStarted";
 import { accountQuery, linkedQuery, queryClient } from "../queries";
@@ -51,7 +53,9 @@ export function AccountSettings({ me }: { me: string | null }) {
       <Setting label="GitHub">
         {/* Its row from the first frame, what it is once both are read: it never says one thing, then another. */}
         <span className="setting-value">{known && (connected ? shown : "Not connected")}</span>
-        {known && (connected ? <button type="button" className="button" onClick={disconnect}>Disconnect</button> : <button type="button" className="button" onClick={() => void connect()}>Connect</button>)}
+        {known && (connected ? (
+          <MoreMenu className="icon-button small" entries={[{ label: "Disconnect GitHub", icon: <Unlink size={14} />, run: disconnect, danger: true }]} />
+        ) : <button type="button" className="button" onClick={() => void connect()}>Connect</button>)}
       </Setting>
     </>
   );

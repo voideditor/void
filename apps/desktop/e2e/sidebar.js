@@ -12,6 +12,8 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { settingsAction } = require("./lib/settingsMenu");
+const { askDeleteProject } = require("./lib/projectSettings");
 const PREFIX = shotPrefix();
 const { savedChats } = require("./lib/saved");
 const WORK = path.join(TMP, "sidebar");
@@ -522,7 +524,7 @@ const savedThreads = () => savedChats(DATA);
   const looseRow = projectRow("No project");
   await looseRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();
-  check(!(await menuEntries()).includes("Remove…"), "No project has no removal action");
+  check(!(await menuEntries()).some((item) => /Delete project|Remove…/.test(item)), "No project has no deletion action");
   await page.keyboard.press("Escape");
   await page.getByRole("menu").waitFor({ state: "detached" });
   // Deleted, from their rows' menus.
@@ -1041,31 +1043,28 @@ const savedThreads = () => savedChats(DATA);
   await blogRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();
   check(
-    JSON.stringify(await menuItems()) === JSON.stringify(["New session N", "New review bot B", "Rename R", "Project settings S", "Remove…"]),
-    "a project's menu has New session, New review bot, Rename, Project settings and Remove",
+    JSON.stringify(await menuItems()) === JSON.stringify(["Rename R", "Project settings S", "Delete project…"]),
+    "a project's menu has Rename, Project settings and Delete project…",
     await menuItems(),
   );
-  await page.getByRole("menuitem", { name: "Remove…" }).click();
-  const teamProject = page.locator('.team-projects [data-project-id="p-blog"]');
-  await teamProject.waitFor({ timeout: 5000 });
-  check(!(await alert.count()) && (await blogRow.count()) === 1, "Remove… opens Team settings without removing the project or prompting for deletion");
-  await teamProject.click();
-  const removeProject = page.locator(".page.project-settings").getByRole("button", { name: "Remove project", exact: true });
-  await removeProject.click();
-  await alert.waitFor({ timeout: 5000 });
-  const removeAsk = await alertText();
+  await page.getByRole("menuitem", { name: "Delete project…" }).click();
+  const teamProject = page.locator('.team-projects[data-current] [data-project-id="p-blog"]');
+  await teamProject.and(page.locator("[data-linked]")).waitFor({ timeout: 5000 });
+  check(!(await alert.count()) && (await blogRow.count()) === 1, "Delete project… opens Team settings and highlights the project without prompting yet");
+  await askDeleteProject(page, "blog");
+  const deleteProjectAsk = await alertText();
   check(
-    removeAsk.title === "Remove “blog”?" &&
-      removeAsk.detail === "Removes it from the sidebar. Nothing on disk is deleted." &&
-      JSON.stringify(removeAsk.buttons) === JSON.stringify(["Cancel", "Remove"]),
-    "Remove project in Project settings asks first",
-    removeAsk,
+    deleteProjectAsk.title === "Delete “blog”?" &&
+      deleteProjectAsk.detail === "This permanently deletes the project from Void. Local files stay on disk." &&
+      JSON.stringify(deleteProjectAsk.buttons) === JSON.stringify(["Cancel", "Delete project"]),
+    "Delete project in Team asks first",
+    deleteProjectAsk,
   );
   await alert.getByRole("button", { name: "Cancel" }).click();
   await alert.waitFor({ state: "detached" });
   check((await blogRow.count()) === 1 && !JSON.parse(fs.readFileSync(path.join(DATA, "projects.json"), "utf8")).find((p) => p.id === "p-blog").removedAt, "Cancel keeps it");
-  await removeProject.click();
-  await alert.getByRole("button", { name: "Remove" }).click();
+  await askDeleteProject(page, "blog");
+  await alert.getByRole("button", { name: "Delete project" }).click();
   await blogRow.waitFor({ state: "detached" });
   await page.locator(".page.project-settings").waitFor({ state: "detached" });
   await teamProject.waitFor({ state: "detached" });
@@ -1074,7 +1073,7 @@ const savedThreads = () => savedChats(DATA);
   const savedBlog = JSON.parse(fs.readFileSync(path.join(DATA, "projects.json"), "utf8")).find((p) => p.id === "p-blog");
   check(
     typeof savedBlog?.removedAt === "number" && fs.existsSync(path.join(blog, "README.md")) && fs.existsSync(blogDone) && fs.existsSync(threadFile("Blog chat")),
-    "Remove takes it out of the app only: its folders and chats stay",
+    "Delete project preserves local folders and chats",
     savedBlog,
   );
   await page.evaluate((dir) => window.api.addProject(dir), blog);
@@ -1158,21 +1157,21 @@ const savedThreads = () => savedChats(DATA);
   await archivedRow.waitFor({ timeout: 5000 });
   await archivedRow.hover();
   await shot("archived-worktrees.png", { x: 0, y: 0, width: 1200, height: 780 });
-  await page.getByRole("button", { name: "Delete login-feature" }).click();
+  await settingsAction(page, archivedRow, "Delete");
   await alert.waitFor({ timeout: 5000 });
   const deleteAsk = await alertText();
   check(
     deleteAsk.title === `Delete “${savedThreads().filter((t) => t.worktreeLabel === "login-feature" && t.role !== "side").sort((a, b) => a.createdAt - b.createdAt)[0]?.title}”?` &&
       deleteAsk.detail === "Deletes branch login-feature and its 2 chats. Can’t be undone." &&
       JSON.stringify(deleteAsk.buttons) === JSON.stringify(["Cancel", "Delete"]),
-    "an archived worktree's Delete, beside Restore, asks first",
+    "an archived worktree's More → Delete asks first",
     deleteAsk,
   );
   await shot("delete-archived-worktree.png", { x: 0, y: 0, width: 1200, height: 780 });
   await alert.getByRole("button", { name: "Cancel" }).click();
   await alert.waitFor({ state: "detached" });
   check((await archivedRow.count()) === 1 && fs.existsSync(loginAway) && fs.existsSync(threadFile("Add login")), "Cancel keeps it");
-  await page.getByRole("button", { name: "Delete login-feature" }).click();
+  await settingsAction(page, archivedRow, "Delete");
   await alert.getByRole("button", { name: "Delete" }).click();
   await page.getByText("No archived worktrees").waitFor({ timeout: 15000 });
   check(

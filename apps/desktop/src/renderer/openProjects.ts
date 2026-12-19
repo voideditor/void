@@ -1,16 +1,15 @@
 import { useSyncExternalStore } from "react";
 import { isSideChat, NO_PROJECT, type AppState, type Project } from "../shared/types";
 
-/** No project stays available to the composer. Only list it or open it by default when it has work. */
+/** No project stays in the composer. Only show it in the sidebar when it has a visible session row. */
 export function sidebarProjects(state: AppState): Project[] {
   const project = state.projects.find((p) => p.id === NO_PROJECT);
   if (!project) return state.projects;
-  const unfiled = (item: { projectId: string | null }) => (item.projectId ?? NO_PROJECT) === NO_PROJECT;
-  if (state.remoteTasks.some(unfiled) || state.repoReviewers.some(unfiled) || state.recurring.some(unfiled)) return state.projects;
+  if (state.remoteTasks.some((task) => task.projectId === project.id)) return state.projects;
   // Archived worktrees are absent from worktrees even when their chats don't have an archivedAt.
   const active = state.threads.some((t) => {
-    if (!unfiled(t) || t.archivedAt || isSideChat(t)) return false;
-    return !project.git || !t.worktreePath || project.worktrees.some((w) => !w.task && w.path === t.worktreePath);
+    if (t.projectId !== project.id || t.archivedAt || isSideChat(t)) return false;
+    return !project.path || !project.git || t.worktreePath === null || project.worktrees.some((w) => !w.task && w.path === t.worktreePath);
   });
   return active ? state.projects : state.projects.filter((p) => p.id !== NO_PROJECT);
 }

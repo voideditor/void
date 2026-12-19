@@ -9,13 +9,12 @@ export interface EnvRequest {
   team?: string;
 }
 
-/** Team metadata only. A revision guards against changing someone else's newer key. */
+/** Project-owned key metadata. Every team member can manage the current revision. */
 export interface TeamKeyInfo {
   projectId: string;
-  /** Only the key's author sees this entry, to revoke it while its project is off the team list. */
+  /** A project hidden by a previous version. Its keys can still be revoked. */
   removedProject?: string;
   name: string;
-  ownerId: string;
   version: string;
 }
 

@@ -13,6 +13,7 @@ declare
   initial uuid;
   rotated uuid;
   secret_id uuid;
+  secret_ids uuid[];
   bad text;
   entry record;
 begin
@@ -73,18 +74,13 @@ begin
     raise exception 'Cross-team read accepted';
   exception when insufficient_privilege then null; end;
 
-  -- The team owner is a reader, and cannot rewrite another member's key.
+  -- The old client uses owner_id to decide if it can edit. Both members
+  -- should see an editable key with the same version.
   perform set_config('request.jwt.claim.sub', peer::text, true);
+  select * into strict entry from public.list_project_keys(team) where project_id = project;
+  if entry.owner_id is distinct from peer or entry.version <> initial then raise exception 'Legacy client cannot edit'; end if;
   select * into strict entry from public.read_project_keys(team, project);
   if entry.name <> 'API_KEY' or entry.value <> 'fixture one' or entry.version <> initial then raise exception 'Peer read failed'; end if;
-  begin
-    perform public.save_project_key(team, project, 'API_KEY', 'peer write', initial);
-    raise exception 'Peer edit succeeded';
-  exception when insufficient_privilege then null; end;
-  begin
-    perform public.remove_project_key(team, project, 'API_KEY', initial);
-    raise exception 'Peer removal succeeded';
-  exception when insufficient_privilege then null; end;
 
   perform set_config('request.jwt.claim.sub', outsider::text, true);
   begin
@@ -104,11 +100,19 @@ begin
     raise exception 'Outsider could add a key';
   exception when insufficient_privilege then null; end;
 
-  perform set_config('request.jwt.claim.sub', author::text, true);
+  begin
+    perform public.remove_project_key(team, project, 'API_KEY', initial);
+    raise exception 'Outsider could revoke a key';
+  exception when insufficient_privilege then null; end;
+
+  -- A second user rotates the key. The original writer must refresh the
+  -- version before making another change.
+  perform set_config('request.jwt.claim.sub', peer::text, true);
   reset role;
   select vault_id into strict secret_id from void_access.project_keys where project_id = project;
   set local role authenticated;
   perform public.save_project_key(team, project, 'API_KEY', 'fixture two', initial);
+  perform set_config('request.jwt.claim.sub', author::text, true);
   select * into strict entry from public.read_project_keys(team, project);
   rotated := entry.version;
   if rotated = initial or entry.value <> 'fixture two' then raise exception 'Rotation failed'; end if;
@@ -135,14 +139,18 @@ begin
 
   select vault_id into strict secret_id from void_access.project_keys where project_id = sibling;
   set local role authenticated;
-  -- A member can remove and re-add the team's project. The original key stays
-  -- dormant until then, and its author can still revoke it in Settings.
+  -- Inactive keys from legacy clients can be revoked by any member, even
+  -- after the person who shared them is removed from the team.
   begin
     perform public.remove_team_project(other_team, sibling);
     raise exception 'Mismatched project and team removed';
   exception when insufficient_privilege then null; end;
   perform public.save_project_key(team, sibling, 'REVOKE_TOKEN', 'short lived', null);
+  perform public.save_project_key(team, project, 'NEW_CREDENTIALS', 'kept', null);
+  perform public.save_project_key(other_team, elsewhere, 'API_KEY', 'other fixture', null);
   perform public.remove_team_project(team, sibling);
+  perform set_config('request.jwt.claim.sub', peer::text, true);
+  perform public.remove_member(team, author);
   select * into strict entry from public.list_project_keys(team) where project_id = sibling and name = 'REVOKE_TOKEN';
   perform public.remove_project_key(team, sibling, entry.name, entry.version);
   select * into strict entry from public.list_project_keys(team) where project_id = sibling;
@@ -155,33 +163,54 @@ begin
     perform public.save_project_key(team, sibling, 'EXTRA_TOKEN', 'inactive', null);
     raise exception 'Write to removed project succeeded';
   exception when insufficient_privilege then null; end;
-  perform set_config('request.jwt.claim.sub', peer::text, true);
-  if exists (select from public.list_project_keys(team) where project_id = sibling) then raise exception 'Inactive key name exposed'; end if;
-  begin
-    perform public.read_project_keys(team, sibling);
-    raise exception 'Owner read from removed project succeeded';
-  exception when insufficient_privilege then null; end;
   perform set_config('request.jwt.claim.sub', author::text, true);
+  begin
+    perform public.remove_project_key(team, sibling, entry.name, entry.version);
+    raise exception 'Former member revoked a key';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.read_project_keys(team, project);
+    raise exception 'Former member read a key';
+  exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claim.sub', peer::text, true);
+  if (select value from public.read_project_keys(team, project)) is distinct from 'kept'
+    then raise exception 'Removing a member lost an active key'; end if;
   update public.projects set removed_at = null where id = sibling;
   if not exists (select from public.read_project_keys(team, sibling) k where k.version = entry.version and k.value = 'sibling fixture')
     then raise exception 'Re-adding did not restore the original key'; end if;
-  perform public.save_project_key(team, project, 'NEW_CREDENTIALS', 'temporary', null);
+
+  -- Removing an account, including the original team owner, leaves project
+  -- values with the surviving team. A voluntary departure does the same.
   reset role;
   if not exists (select from vault.secrets where id = secret_id) then raise exception 'Soft removal lost secret'; end if;
-  select vault_id into strict secret_id from void_access.project_keys where project_id = project;
-  delete from public.org_members where org_id = team and user_id = author;
-  if exists (select from vault.secrets where id = secret_id) then raise exception 'Departed owner left a secret'; end if;
+  delete from auth.users where id = author;
+  insert into public.org_members (org_id, user_id, role) values (team, outsider, 'member');
   set local role authenticated;
+  perform set_config('request.jwt.claim.sub', outsider::text, true);
+  if (select value from public.read_project_keys(other_team, elsewhere)) is distinct from 'other fixture'
+    then raise exception 'Deleting the creator account lost the key'; end if;
+  select version into strict initial from public.read_project_keys(team, project);
+  perform public.save_project_key(team, project, 'NEW_CREDENTIALS', 'member rotation', initial);
+  perform public.save_project_key(team, project, 'LEAVE_TOKEN', 'still here', null);
+  perform public.leave_org(team);
   begin
-    perform public.read_project_keys(team, project);
-    raise exception 'Revoked account could still read keys';
+    perform public.save_project_key(team, project, 'EXTRA_TOKEN', 'out of team', null);
+    raise exception 'Departed member changed keys';
   exception when insufficient_privilege then null; end;
   perform set_config('request.jwt.claim.sub', peer::text, true);
-  perform public.save_project_key(team, project, 'NEW_PASSWORD', 'temporary', null);
+  if (select count(*) from public.read_project_keys(team, project) where value in ('still here', 'member rotation')) <> 2
+    then raise exception 'Voluntary departure lost keys'; end if;
+
+  -- Deleting a team still cascades through every project to Vault.
   reset role;
-  select vault_id into strict secret_id from void_access.project_keys where project_id = project;
-  delete from public.projects where id = project;
-  if exists (select from vault.secrets where id = secret_id) then raise exception 'Deleted project retained secret'; end if;
+  if exists (select from pg_attribute where attrelid = 'void_access.project_keys'::regclass and attname = 'owner_id' and not attisdropped)
+    then raise exception 'Keys still use personal ownership'; end if;
+  select array_agg(vault_id) into secret_ids from void_access.project_keys where org_id = team;
+  if cardinality(secret_ids) is distinct from 3 then raise exception 'Missing keys before team deletion'; end if;
+  set local role authenticated;
+  perform public.delete_org(team);
+  reset role;
+  if exists (select from vault.secrets where id = any(secret_ids)) then raise exception 'Deleted team retained a secret'; end if;
 end;
 $$;
 select 'Project key access, rotation and Vault cleanup passed' as result;

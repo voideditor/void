@@ -46,11 +46,8 @@ let asking: { projectId: string | null; ask: (asked: Ask) => void } | null = nul
 let waiting: Ask | null = null;
 
 /**
- * New › picked on a board (no project given: the box shown), + New, a project's row's New session or New review bot
- * (`projectId`): its box making `kind`, its description focused, what's typed in it kept, folded or out as it was, never
- * opened out (the user's call, Dec 17: "it should not open expanded mode but instead just focus the chat and choose the
- * correct setting"). The box shown, if it's that project's (its board's, or All projects' with it picked); else the one
- * drawn next, as its board shows, takes it as it's drawn (none drawn then, it's forgotten).
+ * The board’s New menu picks a mode in the visible composer. + New and ⌘N request a session in the selected project.
+ * Focus the matching composer when shown, preserving its draft and whether it’s expanded.
  */
 export function askBox(kind: Kind, projectId?: string): void {
   if (asking && (projectId === undefined || asking.projectId === projectId)) return asking.ask({ kind });
@@ -97,14 +94,12 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
   const key = send === null ? draftKey(target) : null;
   const [text, setText] = useState(() => send ?? (key ? draftOf(key) : ""));
   const [typedFor, setTypedFor] = useState(key);
-  // Drawn as New review bot shows its board: making what was asked (askBox), folded.
   const [fields, setFields] = useState<Fields>(() => (waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS));
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   if (key !== typedFor) {
     setTypedFor(key);
     setText(key ? draftOf(key) : "");
-    // Moved to the board New review bot showed: making what was asked (askBox), folded.
     setFields(waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS);
     setOpen(false);
     setClosing(false);

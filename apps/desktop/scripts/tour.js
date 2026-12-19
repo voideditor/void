@@ -245,6 +245,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
  */
 async function teamScreens() {
   const { fakeCloud } = require("../e2e/fakes/cloud");
+  const { settingsAction } = require("../e2e/lib/settingsMenu");
   const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
   const [ME, LEE, ACME, SIDE] = [id(1), id(2), id(100), id(101)];
   const people = [["Sam Rivera", "samr"], ["Priya Shah", "priya"], ["Ana Lopez", null]].map(([name, login], i) => ({ id: id(10 + i), display_name: name, github_login: login }));
@@ -284,7 +285,7 @@ async function teamScreens() {
   await sleep(500);
   await shot("settings-team");
   const acme = page.locator(`.team-settings[data-team="${ACME}"]`);
-  await acme.getByRole("button", { name: "Edit" }).click();
+  await settingsAction(page, acme.locator(".setting").first(), "Edit team name");
   await page.waitForFunction(() => document.activeElement?.matches(".setting-rename"));
   await page.mouse.move(0, 0);
   await shot("settings-team-rename");
@@ -292,7 +293,7 @@ async function teamScreens() {
   await acme.locator(".share-add .button").click();
   await page.locator("[data-linked]").waitFor();
   await page.mouse.move(0, 0);
-  // Its ring held on for the picture: it flashes three times, 2.4 s in all, and a shot's two schemes take longer.
+  // Hold the ring for both color schemes. The animation finishes after two flashes.
   await page.evaluate(() => document.querySelector("[data-linked]")?.getAnimations().forEach((a) => ((a.currentTime = 300), a.pause())));
   await shot("settings-team-invite-lit");
   await page.evaluate(() => document.querySelector("[data-linked]")?.getAnimations().forEach((a) => a.finish()));
@@ -300,7 +301,7 @@ async function teamScreens() {
   await page.keyboard.type("Design");
   await page.mouse.move(0, 0);
   await shot("settings-team-new");
-  // Invite people… (the team switcher's): the team's settings in a dialog, Edit by its name.
+  // The invite dialog names the team in its title.
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });
@@ -750,7 +751,7 @@ async function teamScreens() {
   const openProjectSettings = async () => {
     await page.locator(".board-more").click();
     await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
-    await page.locator('.page.settings [data-section="project-settings"] [data-linked]').click();
+    await page.locator('.page.settings [data-section="share"] .team-projects[data-current] .project-settings-link[data-linked][aria-label$=" settings"]').click();
   };
   const returnToBoard = async () => {
     await projectSettings.waitFor({ state: "detached" });
@@ -840,15 +841,15 @@ async function teamScreens() {
   await page.locator(".page.settings").waitFor();
   await sleep(400);
   await shot("settings");
-  // Project links and the defaults for new projects follow Team.
+  // Project links live under Team. Defaults follow in New projects.
   if (!ONLY.length || ONLY.includes("settings-project-links")) {
-    await page.locator(".page.settings .settings-nav").getByRole("button", { name: "Project settings", exact: true }).click();
-    await page.locator('.page.settings [data-section="project-settings"][data-state="active"]').waitFor();
+    await page.locator(".page.settings .settings-nav").getByRole("button", { name: "Team", exact: true }).click();
+    await page.locator('.page.settings [data-section="share"][data-state="active"] .team-projects[data-current]').waitFor();
     await shot("settings-project-links");
   }
   await page.locator(".settings-nav").getByRole("button", { name: "New projects", exact: true }).click();
   const newProjects = page.locator('.page.settings [data-section="projects"][data-state="active"]');
-  for (const label of ["Default project location", "Default worktree location", "New worktree mode"]) {
+  for (const label of ["Default project location", "Default worktree location"]) {
     await newProjects.locator(`.setting-label:text-is("${label}")`).waitFor();
   }
   await shot("settings-projects");
@@ -863,7 +864,7 @@ async function teamScreens() {
   const backToProviders = page.locator('.connect-list .command-search button[aria-label="Cancel"]');
   if (await backToProviders.isVisible()) await backToProviders.click();
   await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
-  await sleep(500);
+  await page.locator('.page.settings [data-section="configurations"][data-state="active"] button[aria-label="New worktree mode"]').waitFor();
   await shot("settings-config");
 
   // A newer version, downloaded: its small round button over Settings, at the left.

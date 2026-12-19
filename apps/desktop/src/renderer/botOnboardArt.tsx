@@ -169,14 +169,12 @@ function Glyph({ mark, size }: { mark: Mark; size: number }) {
 }
 
 const COMMITS = [156, 194, 232];
-const dx = (x: number): CSSProperties => ({ "--dx": `${281 - x}px` });
+// Each commit's dot's way: under the bot's tile (its left edge at 262), till it's gone in.
+const dx = (x: number): CSSProperties => ({ "--dx": `${266 - x}px` });
 
 /**
- * Page 1's picture, one thing at a time so it reads (the user's call, Dec 18: "the 3 dots sliding doesnt look quite right
- * ... make it clearer"): a session's branch off main, its commits made in turn; then each sends a dot to its bot in turn,
- * along the line, never off it ("they should stay on the line": an arc over it was rejected), drawn under the commits and
- * the bot, so it slides out of its own commit, behind the ones it passes and into the bot; the bot pulsing as it goes in
- * and that commit checked as it does; then, all checked, merged into main (7.5s, again and again).
+ * Page 1's picture: a session's branch off main, its commits in turn, each taken to its bot and checked, then merged into
+ * main (6.5s, again and again).
  */
 export function ReviewArt() {
   return (
@@ -200,9 +198,7 @@ export function ReviewArt() {
         <circle key={`c${x}`} className={`c c${i}`} cx={x} cy="84" r="5.5" />
       ))}
       <g transform="translate(281 84)">
-        {COMMITS.map((x, i) => (
-          <circle key={`r${x}`} className={`ring ring${i}`} r="22" />
-        ))}
+        <circle className="ring" r="22" />
         <rect className="tl" x="-19" y="-19" width="38" height="38" rx="11" fill="url(#onboard-light-1)" />
         <Glyph mark="bot" size={21} />
       </g>

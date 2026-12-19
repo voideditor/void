@@ -1312,10 +1312,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   lit from above, as Cursor's and Devin's are: "not generic icons"). Page 1, the bot's mark, "Bots review changes before
   they reach main" (nothing under it for now: the user's call, Dec 18, "try leaving out the 'Runs when sessions
   finish...' desc"), and its picture:
-  a session's branch off main, its commits made in turn; then, one at a time, each sends a dot to its bot along the line,
-  never off it ("they should stay on the line": an arc over it was rejected), out of its own commit, behind the ones it
-  passes and into the bot, the bot pulsing as it goes in and that commit checked (`--added`) as it does; then, all checked, merged into main (7.5s, again and again: "the 3 dots sliding doesnt look quite right ... make
-  it clearer"). Page 2, a graduation hat, "Bots continuously improve using context from", then Sessions, Git history,
+  a session's branch off main, its commits in turn, each taken to its bot and checked (`--added`), then
+  merged (6.5s, again and again; the user's call, Dec 18: "i liked the line animation as we originally had it more": an
+  arc over the line, then one dot at a time, were tried and dropped). Its commits' dots go all at once, at one speed,
+  under the commits and the bot's tile: a row as far apart as the commits, behind those they pass and into the bot one
+  by one, the last in by 1.9s ("space those out (so they dont group together) but not make it slower": each had taken
+  the same time whatever its way, so the far one bunched them up at the bot). Page 2, a graduation hat, "Bots continuously improve using context from", then Sessions, Git history,
   Teammate sessions and Memories, two by two, each its mark, rising in turn; its picture, each flowing into the bot in
   turn, a ring round it filling. Each of the two is read before its Next can be pressed ("forces you to read each page
   before clicking next ... cannot goto next page until the button loads, the next button bg slowly fills left to right"):

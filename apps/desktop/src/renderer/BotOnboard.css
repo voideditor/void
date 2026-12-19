@@ -311,87 +311,129 @@
   stop-color: var(--onboard-light-bottom);
 }
 
-/*
- * Page 1, one thing at a time (7.5s, again and again): the commits made, 350ms apart; from 1.5s each sends a dot along the
- * line to the bot in turn, 700ms apart (600ms each: out of its commit slowly, quicker as it goes into the bot), the bot
- * pulsing as it goes in and that commit's check popping as it does; from 3.8s, all checked, the merge drawn into main, its
- * end lit; all gone by 7.2s. The dots stay on the line ("they should stay on the line bro": an arc over it was rejected).
- */
+/* Page 1: the session's commits in, each to the bot and checked, then merged into main (6.5s, again and again). */
 .onboard-art .c {
   fill: var(--bg);
   stroke: var(--text);
   stroke-width: 1.7;
   transform-box: fill-box;
   transform-origin: center;
-  animation: onboard-commit 7.5s infinite both;
+  animation: onboard-commit 6.5s infinite both;
 }
 
-.onboard-art .c1 {
-  animation-delay: 350ms;
+.onboard-art :is(.c1, .ok1 .okin) {
+  animation-delay: 180ms;
 }
 
-.onboard-art .c2 {
-  animation-delay: 700ms;
+.onboard-art :is(.c2, .ok2 .okin) {
+  animation-delay: 360ms;
 }
 
 @keyframes onboard-commit {
-  0% {
+  0%,
+  3% {
     opacity: 0;
     transform: scale(0);
   }
 
-  5% {
-    opacity: 1;
-    transform: scale(1.15);
-  }
-
-  7%,
-  88% {
+  9%,
+  86% {
     opacity: 1;
     transform: scale(1);
   }
 
-  96%,
+  94%,
   100% {
     opacity: 0;
     transform: scale(1);
   }
 }
 
-/* Each commit's dot, its review's turn 700ms after the one before's. */
-.onboard-art :is(.pk1, .ring1, .ok1 .okin) {
-  animation-delay: 700ms;
-}
-
-.onboard-art :is(.pk2, .ring2, .ok2 .okin) {
-  animation-delay: 1400ms;
-}
-
-/* Under the commits and the bot (ReviewArt): hidden in its commit at first, behind those it passes, gone into the bot. */
+/*
+ * Each commit's dot, all sent at once when the first was before (13%), at one speed (the far one's, 110px in 16%), drawn
+ * under the commits and the bot's tile: they go in a row as far apart as the commits (38px), behind the commits they pass,
+ * and into the bot one by one, the nearest first, the last in at 29% as before (the user's call, Dec 18: "space those out
+ * (so they dont group together) but not make it slower": each took the same time whatever its way, so the far one, three
+ * times faster, caught the others up at the bot).
+ */
 .onboard-art .pk {
   fill: var(--text);
-  animation: onboard-packet 7.5s linear infinite both;
+  animation: onboard-packet 6.5s linear infinite both;
+}
+
+.onboard-art .pk1 {
+  animation-name: onboard-packet-1;
+}
+
+.onboard-art .pk2 {
+  animation-name: onboard-packet-2;
 }
 
 @keyframes onboard-packet {
   0%,
-  19.9% {
+  13% {
     opacity: 0;
     transform: translateX(0);
   }
 
-  20% {
+  13.5% {
     opacity: 1;
-    transform: translateX(0);
-    animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
   }
 
-  28% {
+  29% {
     opacity: 1;
     transform: translateX(var(--dx));
   }
 
-  28.1%,
+  29.1%,
+  100% {
+    opacity: 0;
+    transform: translateX(var(--dx));
+  }
+}
+
+/* The middle commit's, 72px: in 10.47%. */
+@keyframes onboard-packet-1 {
+  0%,
+  13% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+
+  13.5% {
+    opacity: 1;
+  }
+
+  23.47% {
+    opacity: 1;
+    transform: translateX(var(--dx));
+  }
+
+  23.57%,
+  100% {
+    opacity: 0;
+    transform: translateX(var(--dx));
+  }
+}
+
+/* The nearest's, 34px: in 4.95%. */
+@keyframes onboard-packet-2 {
+  0%,
+  13% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+
+  13.5% {
+    opacity: 1;
+  }
+
+  17.95% {
+    opacity: 1;
+    transform: translateX(var(--dx));
+  }
+
+  18.05%,
   100% {
     opacity: 0;
     transform: translateX(var(--dx));
@@ -404,32 +446,31 @@
   stroke-width: 1.2;
   transform-box: fill-box;
   transform-origin: center;
-  animation: onboard-ring 7.5s infinite both;
+  animation: onboard-ring 6.5s infinite both;
 }
 
 @keyframes onboard-ring {
   0%,
-  27.9% {
+  27% {
     opacity: 0;
-    transform: scale(0.9);
+    transform: scale(0.85);
   }
 
-  28% {
-    opacity: 0.45;
-    transform: scale(0.9);
+  33% {
+    opacity: 0.4;
   }
 
-  38%,
+  50%,
   100% {
     opacity: 0;
-    transform: scale(1.5);
+    transform: scale(1.45);
   }
 }
 
 .onboard-art .okin {
   transform-box: fill-box;
   transform-origin: center;
-  animation: onboard-check 7.5s infinite both;
+  animation: onboard-check 6.5s infinite both;
 }
 
 .onboard-art .okin circle {
@@ -446,22 +487,22 @@
 
 @keyframes onboard-check {
   0%,
-  27.9% {
+  35% {
     opacity: 1;
     transform: scale(0);
   }
 
-  29.5% {
+  40% {
     transform: scale(1.18);
   }
 
-  31%,
-  88% {
+  44%,
+  86% {
     opacity: 1;
     transform: scale(1);
   }
 
-  96%,
+  94%,
   100% {
     opacity: 0;
     transform: scale(1);
@@ -478,22 +519,22 @@
 }
 
 .onboard-art .merge {
-  animation: onboard-merge 7.5s infinite both;
+  animation: onboard-merge 6.5s infinite both;
 }
 
 @keyframes onboard-merge {
   0%,
-  50.6% {
+  50% {
     stroke-dashoffset: 1;
   }
 
-  61.3%,
-  88% {
+  64%,
+  86% {
     opacity: 1;
     stroke-dashoffset: 0;
   }
 
-  96%,
+  94%,
   100% {
     opacity: 0;
     stroke-dashoffset: 0;
@@ -501,22 +542,22 @@
 }
 
 .onboard-art .mainhot {
-  animation: onboard-main 7.5s infinite both;
+  animation: onboard-main 6.5s infinite both;
 }
 
 @keyframes onboard-main {
   0%,
-  61.3% {
+  64% {
     stroke-dashoffset: 1;
   }
 
-  69%,
-  88% {
+  76%,
+  86% {
     opacity: 1;
     stroke-dashoffset: 0;
   }
 
-  96%,
+  94%,
   100% {
     opacity: 0;
     stroke-dashoffset: 0;
@@ -527,26 +568,26 @@
   fill: var(--text);
   transform-box: fill-box;
   transform-origin: center;
-  animation: onboard-merged 7.5s infinite both;
+  animation: onboard-merged 6.5s infinite both;
 }
 
 @keyframes onboard-merged {
   0%,
-  61% {
+  62% {
     transform: scale(0);
   }
 
-  64% {
+  67% {
     transform: scale(1.25);
   }
 
-  66.7%,
-  88% {
+  71%,
+  86% {
     opacity: 1;
     transform: scale(1);
   }
 
-  96%,
+  94%,
   100% {
     opacity: 0;
     transform: scale(1);

@@ -172,8 +172,10 @@ const COMMITS = [156, 194, 232];
 const dx = (x: number): CSSProperties => ({ "--dx": `${262 - x}px` });
 
 /**
- * Page 1's picture: a session's branch off main, its commits in turn, each taken to its bot and checked, then merged into
- * main (6.5s, again and again).
+ * Page 1's picture, one thing at a time so it reads (the user's call, Dec 18: "the 3 dots sliding doesnt look quite right
+ * ... make it clearer"): a session's branch off main, its commits made in turn; then each sends a dot to its bot in turn,
+ * over the line in an arc (never through the commits after it), the bot pulsing as it lands and that commit checked as it
+ * does; then, all checked, merged into main (7.5s, again and again).
  */
 export function ReviewArt() {
   return (
@@ -194,10 +196,16 @@ export function ReviewArt() {
         <circle key={`c${x}`} className={`c c${i}`} cx={x} cy="84" r="5.5" />
       ))}
       {COMMITS.map((x, i) => (
-        <circle key={`p${x}`} className={`pk pk${i}`} cx={x} cy="84" r="2.6" style={dx(x)} />
+        <g key={`p${x}`} className={`pk pk${i}`} style={dx(x)}>
+          <g className="arc">
+            <circle cx={x} cy="84" r="2.6" />
+          </g>
+        </g>
       ))}
       <g transform="translate(281 84)">
-        <circle className="ring" r="22" />
+        {COMMITS.map((x, i) => (
+          <circle key={`r${x}`} className={`ring ring${i}`} r="22" />
+        ))}
         <rect className="tl" x="-19" y="-19" width="38" height="38" rx="11" fill="url(#onboard-light-1)" />
         <Glyph mark="bot" size={21} />
       </g>

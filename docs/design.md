@@ -1309,8 +1309,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   lit from above, as Cursor's and Devin's are: "not generic icons"). Page 1, the bot's mark, "Bots review changes before
   they reach main" (nothing under it for now: the user's call, Dec 18, "try leaving out the 'Runs when sessions
   finish...' desc"), and its picture:
-  a session's branch off main, its commits in turn, each taken to its bot and checked (`--added`), then merged (6.5s,
-  again and again). Page 2, a graduation hat, "Bots continuously improve using context from", then Sessions, Git history,
+  a session's branch off main, its commits made in turn; then, one at a time, each sends a dot to its bot in an arc over
+  the line (never through the commits after it), the bot pulsing as it lands and that commit checked (`--added`) as it
+  does; then, all checked, merged into main (7.5s, again and again: "the 3 dots sliding doesnt look quite right ... make
+  it clearer"). Page 2, a graduation hat, "Bots continuously improve using context from", then Sessions, Git history,
   Teammate sessions and Memories, two by two, each its mark, rising in turn; its picture, each flowing into the bot in
   turn, a ring round it filling. Each of the two is read before its Next can be pressed ("forces you to read each page
   before clicking next ... cannot goto next page until the button loads, the next button bg slowly fills left to right"):
@@ -1321,7 +1323,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   first two pages have been read (Pick a starting bot reached), ever, on this computer, it opens on Pick a starting bot,
   every page ready ("remember if the user has seen the onboarding before, ever"). Page 3, "Pick a starting bot", no picture: Build
   for me first (its sparkle, "Recommended", "Builds it with you in a session, from what you've written", ↗; picked at
-  first: its button says Start session), then "Or start from" and the eight bots to start from, two by two, each its
+  first: its button says Start session), then "Or start from", centered between two
+  `--border` hairlines ("Or start from should be h centered no?"), and the eight bots to start from, two by two, each its
   mark (UI quality, Tests, Code quality, Security, Accessibility, Performance, Docs, No flashes; picked: Start with its
   name). Build for me starts a session in the bot's project, opened, its first message "Build the review bot “name” with
   me." and what's written for it so far; the session is marked as building it (`Thread.buildsBot`), so its Main agent has

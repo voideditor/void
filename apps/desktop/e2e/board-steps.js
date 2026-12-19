@@ -1,5 +1,5 @@
 // A project's board (docs/design.md, The board; Task row; State dot): its groups in order; a task's state at its row's
-// left (Run on hover for saved unassigned tasks; a started one's dot alone: blue till it's seen), its history (See history: a
+// left (no Run; a started one's dot alone: blue till it's seen; its Status its own button there), its history (See history: a
 // menu, newest first; opened beside its chat), its uncommitted lines; written to once its pull request merged, a task goes
 // on on a new branch off the default branch, its earlier one's pull request still its; a task opened, its changes beside
 // it and nothing over its input box (what ships its work is its Main agent's); and Bots, its PR reviewers, one
@@ -14,6 +14,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { savedChats } = require("./lib/saved");
+const { openStatus, pickStatus } = require("./lib/rowButtons");
 const WORK = path.join(TMP, "board-steps");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -156,8 +157,9 @@ const reviewers = () => {
   // ---- saved unassigned tasks appear alongside started tasks in In progress
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor({ timeout: 15000 });
+  // Its group, and RowState's dot and icons (not its Status button's icon, laid over them).
   const statusOf = (title) =>
-    row(title).evaluate((r) => ({ group: r.closest(".kanban-group").dataset.group, dot: r.querySelector(".task-state .activity-dot")?.dataset.activity ?? null, icons: r.querySelectorAll(".task-title .state-icon, .task-state .state-icon").length }));
+    row(title).evaluate((r) => ({ group: r.closest(".kanban-group").dataset.group, dot: r.querySelector(".task-state .activity-dot:not(.task-status *)")?.dataset.activity ?? null, icons: r.querySelectorAll(".task-title .state-icon, .task-state > .state-icon").length }));
   // Its history's button: its name (no words: its icon alone) and its icon.
   const prsOf = (title) =>
     row(title).evaluate((r) => ({ label: r.querySelector(".row-pr")?.getAttribute("aria-label") ?? null, words: r.querySelector(".row-pr")?.textContent ?? null, icon: r.querySelector(".row-pr .pr-icon")?.getAttribute("class") ?? null }));
@@ -172,10 +174,12 @@ const reviewers = () => {
   );
 
   // ---- a started task's state: its dot alone (in progress, no group icon: the sidebar's rows' way), blue while its agents
-  // finished since it was last shown, 8 across (Claude's), under its heading's icon; no state icon by the title
+  // finished since it was last shown, 8 across (Claude's), under its heading's name: its middle 7 in from where the name
+  // starts, less the 5 its status is out, further from its title (the user's call, Dec 19); no state
+  // icon by the title (nor RowState's: its Status button's, laid over it, shows only while it's pointed at)
   const states = { receipt: await statusOf("Add the receipt"), totals: await statusOf("Fix the totals") };
   const under = await row("Add the receipt").evaluate((r) => {
-    const mine = r.querySelector(".task-state .activity-dot");
+    const mine = r.querySelector(".task-state .activity-dot:not(.task-status *)");
     const dot = mine.getBoundingClientRect();
     const [title, name] = [r.querySelector(".task-title .label").getBoundingClientRect(), r.closest(".kanban-group").querySelector(".kanban-heading .label").getBoundingClientRect()];
     const probe = document.createElement("span");
@@ -184,8 +188,9 @@ const reviewers = () => {
     const blue = getComputedStyle(probe).color;
     probe.remove();
     return {
-      centered: Math.abs(name.left + 7 - (dot.left + dot.width / 2)) <= 0.5,
-      alone: r.querySelectorAll(".task-state > :not(.row-buttons)").length === 1 && !r.querySelector(".task-state > :not(.row-buttons) svg"),
+      // True, or how far its middle is from there.
+      centered: Math.abs(name.left + 7 - 5 - (dot.left + dot.width / 2)) <= 0.5 || +(dot.left + dot.width / 2 - (name.left + 7 - 5)).toFixed(2),
+      alone: r.querySelectorAll(".task-state > :not(.row-buttons, .task-status)").length === 1 && !r.querySelector(".task-state > :not(.row-buttons, .task-status) svg"),
       size: Math.round(dot.width),
       titleIn: Math.round(title.left - name.left),
       blue: getComputedStyle(mine).backgroundColor === blue,
@@ -193,7 +198,7 @@ const reviewers = () => {
   });
   check(
     states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, alone: true, size: 8, titleIn: 22, blue: true }),
-    "an unseen task has a blue dot 8 across under the heading's name. A seen task has no activity dot. Neither has a state icon by its title",
+    "an unseen task has a blue dot 8 across under the heading's name (its middle 2 in: 7, less the 5 its status is out). A seen task has no activity dot. Neither has a state icon by its title",
     { states, under },
   );
 
@@ -408,17 +413,8 @@ const reviewers = () => {
 
   // ---- Status moves a task to Done, opening the folded group, and back to In progress.
   const thread = (title) => savedChats(DATA).find((t) => t.title === title);
-  const moveBy = async (title, status) => {
-    await row(title).click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Status" }).hover();
-    // Into the submenu as a hand goes (a jump straight there closes it, as Radix reads it).
-    const item = page.locator(".menu .menu-item", { hasText: status }).last();
-    await item.waitFor();
-    const at = await item.boundingBox();
-    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 12 });
-    await item.click();
-    await page.locator(".menu").first().waitFor({ state: "detached" });
-  };
+  // Its row's own status button (the user's call, Dec 19: Status out of the ⋯ menu, "click it (on the project board only)").
+  const moveBy = (title, status) => pickStatus(page, row(title), status);
   await moveBy("Write the docs", "Todo");
   const inTodo = await until(async () => (await statusOf("Write the docs")).group === "todo" && thread("Write the docs")?.todo === true, 3000);
   await moveBy("Write the docs", "Backlog");
@@ -429,9 +425,7 @@ const reviewers = () => {
   const openedOnAdd = await row("Tidy the logs").waitFor({ timeout: 3000 }).then(() => true, () => false);
   const doneGroup = (await statusOf("Tidy the logs")).group;
   const statusKey = async (title, key) => {
-    await row(title).click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Status" }).hover();
-    await page.locator(".menu").last().locator(`.menu-item[data-key="${key}"]`).waitFor();
+    await openStatus(page, row(title));
     await page.keyboard.press(key);
     await page.locator(".menu").first().waitFor({ state: "detached" });
   };
@@ -449,8 +443,8 @@ const reviewers = () => {
   const canceled = await until(async () => (await headings()).includes("Canceled") && !!thread("Tidy the logs")?.canceledAt, 3000);
   // Canceled, folded at first, opened as it's added to: its row there.
   const canceledShown = await row("Tidy the logs").waitFor({ timeout: 3000 }).then(() => true, () => false);
-  // Its row's icon, where its status goes (no heading has one).
-  const canceledIcon = await row("Tidy the logs").evaluate((r) => r.querySelector(".task-state .state-icon svg")?.getAttribute("class") ?? null);
+  // Its row's icon, where its status goes (no heading has one): RowState's, not its Status button's laid over it.
+  const canceledIcon = await row("Tidy the logs").evaluate((r) => r.querySelector(".task-state > .state-icon svg")?.getAttribute("class") ?? null);
   const canceledGroup = (await statusOf("Tidy the logs")).group;
   await moveBy("Tidy the logs", "In progress");
   const uncanceled = await until(async () => (await statusOf("Tidy the logs")).group === "in_progress" && !thread("Tidy the logs")?.canceledAt && thread("Tidy the logs")?.worktreePath === canceledTree, 3000);
@@ -464,12 +458,8 @@ const reviewers = () => {
   // its Status moves it: the user's call, Dec 18), its dot over its Backlog icon while there's something to see; its Status
   // brings it back to In progress, as it was. A key picks one, as a click does.
   const statusEntries = async (title) => {
-    await row(title).click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Status" }).hover();
-    const sub = page.locator(".menu").last();
-    await sub.locator(".menu-item", { hasText: "Canceled" }).waitFor();
-    const got = await sub.evaluate((m) => [...m.querySelectorAll(".menu-item")].map((i) => `${i.dataset.key} ${i.querySelector(".label").textContent}${i.hasAttribute("data-checked") ? " ✓" : ""}`));
-    await page.keyboard.press("Escape");
+    await openStatus(page, row(title));
+    const got = await page.locator(".menu").last().evaluate((m) => [...m.querySelectorAll(".menu-item")].map((i) => `${i.dataset.key} ${i.querySelector(".label").textContent}${i.hasAttribute("data-checked") ? " ✓" : ""}`));
     await page.keyboard.press("Escape");
     await page.locator(".menu").first().waitFor({ state: "detached" });
     return got;
@@ -508,9 +498,7 @@ const reviewers = () => {
   );
   await moveBy("Tidy the logs", "In progress");
   const resumed = await until(async () => (await statusOf("Tidy the logs")).group === "in_progress" && !thread("Tidy the logs")?.shelved && thread("Tidy the logs")?.worktreePath === place, 3000);
-  await row("Write the docs").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Status" }).hover();
-  await page.locator(".menu").last().locator('.menu-item[data-key="1"]').waitFor();
+  await openStatus(page, row("Write the docs"));
   await page.keyboard.press("1");
   const keyed = await until(async () => (await statusOf("Write the docs")).group === "todo" && thread("Write the docs")?.todo === true, 3000);
   await page.locator(".menu").first().waitFor({ state: "detached" }).catch(() => {});

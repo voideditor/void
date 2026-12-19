@@ -980,6 +980,14 @@ svg {
   background: currentColor;
 }
 
+/* In progress's own icon: a gray dot alone, a row's dot's size (--dot, 8), no ring (the user's call, Dec 19). */
+.state-icon-progress {
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: var(--radius-full);
+  background: var(--muted);
+}
+
 /* A row's at work, asking or new to you: its dot over its group's icon (StateIcon's `activity`), as small as a ring's dot. */
 .state-icon > .activity-dot {
   width: 6px;

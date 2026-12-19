@@ -14,6 +14,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { pickStatus } = require("./lib/rowButtons");
 const WORK = path.join(TMP, "swarm");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -235,19 +236,10 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
   await addAgent(RECEIPT.title);
   const receiptAgent = await until(() => saved().find((t) => t.taskId === RECEIPT.id));
 
-  // ---- Started on the board (its Status's In progress; no Run on a row, the user's call, Dec 18): a task of its own, its
-  // own worktree, even one like the checkout's (no subtasks: nothing's put in another's swarm, nor shown under another's row)
-  const startByStatus = async (title) => {
-    await row(title).click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Status" }).hover();
-    // Into the submenu as a hand goes (a jump straight there closes it, as Radix reads it).
-    const item = page.locator(".menu .menu-item", { hasText: "In progress" }).last();
-    await item.waitFor();
-    const at = await item.boundingBox();
-    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 12 });
-    await item.click();
-    await page.locator(".menu").first().waitFor({ state: "detached" });
-  };
+  // ---- Started on the board (its row's status button's In progress, the user's call, Dec 19; no Run on a row, Dec 18): a
+  // task of its own, its own worktree, even one like the checkout's (no subtasks: nothing's put in another's swarm, nor shown
+  // under another's row)
+  const startByStatus = (title) => pickStatus(page, row(title), "In progress");
   await page.locator(".page-title .crumb").click();
   await startByStatus("Show a receipt on the checkout page");
   const receipt = await until(() => !byId(RECEIPT.id)?.unassigned && byId(RECEIPT.id), 15000);

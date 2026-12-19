@@ -7,7 +7,7 @@ import { House } from "lucide-react";
 import { isSideChat, type AppState, type Project, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { BoardBots } from "./BoardBots";
-import { FOLDED, GROUPS, OVER_BOTS, statusMenu, useOpenAdded, type GroupId } from "./boardStatus";
+import { FOLDED, GROUPS, OVER_BOTS, useOpenAdded, type GroupId } from "./boardStatus";
 import { byOrder, Group, useBoardOrder, type Drag } from "./boardOrder";
 import { useOpenIn } from "./fileMenu";
 import { setIncognito, useIncognito } from "./incognito";
@@ -226,8 +226,6 @@ export function menuOf(row: Row, context: MenuContext): MenuEntry[] {
     entries.push({ label: "Copy session title", key: "c", run: () => void navigator.clipboard.writeText(row.title).catch(report) });
     return entries;
   }
-  // The same Status on every task's menu: any to any.
-  const status: MenuEntry = { label: "Status", submenu: statusMenu(row) };
   const { chat } = row;
   const rename: MenuEntry = { label: "Rename", key: "r", run: () => context.rename(chat.id) };
   const where = context.projects.find((p) => p.id === chat.projectId);
@@ -235,7 +233,9 @@ export function menuOf(row: Row, context: MenuContext): MenuEntry[] {
   // Archive where it can be, and Delete… on every one of yours, in Delete's part (the user's call, Dec 19).
   const own: MenuEntry[] = [...(where && worktree ? worktreeMenu(where, worktree, rename, context) : [rename]), "separator", ...awayOf(row, context)];
   const repeats: MenuEntry[] = row.repeats ? [{ label: "Repeats", submenu: repeatMenu(chat.id, row.repeats) }] : [];
-  return [{ label: "Priority", submenu: priorityMenu(chat) }, status, ...repeats, ...readOf(row, context), "separator", ...own];
+  // Priority here (the user's call, Dec 19: "priority should definitely live in the menu"); no Status: it's its row's own
+  // button on the board, as Linear's (the user's call, Dec 19).
+  return [{ label: "Priority", submenu: priorityMenu(chat) }, ...repeats, ...readOf(row, context), "separator", ...own];
 }
 
 /** The board background and ⋯ offer the same actions. A side board shares its project's next task preference. */

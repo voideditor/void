@@ -16,6 +16,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
+const { pickStatus } = require("./lib/rowButtons");
 const WORK = path.join(TMP, "shipping");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -423,20 +424,17 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   check(gitHubCommands().length === 2 && JSON.stringify(gitHubCommands()[1]) === JSON.stringify(["pr", "merge", "11", "--squash"]) && /propose_push/.test(callOf(ROOT, "bash")?.error ?? ""), "only the approved PR was merged, no push left on its card", gitHubCommands());
 
   // ---- where its task is on the board, the user's alone (the user's call, Dec 18): its agent has no tool to move it;
-  // marked Done by its Status, the user's next message leaves it in Done
+  // marked Done by its row's status button (the user's call, Dec 19), the user's next message leaves it in Done
   await turn(ROOT, "/tools");
   const offered = chat(ROOT).messages.at(-1).text.split(" ");
   check(offered.includes("propose_create_pr") && !offered.includes("set_task_status"), "its agent has no tool to move its task on the board", offered);
-  await page.evaluate((id) => window.api.setStatus(id, "done"), ROOT);
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
-  check(typeof chat(ROOT).doneAt === "number", "marked Done by its Status", { doneAt: chat(ROOT).doneAt });
   await page.locator(".page-title .crumb").click();
+  await pickStatus(page, page.locator('.kanban .task-row[data-title="Write the notes"]'), "Done");
+  check(!!(await until(() => typeof chat(ROOT).doneAt === "number", 5000)), "marked Done by its row's status button", { doneAt: chat(ROOT).doneAt });
+  // Done, folded at first, opens as its task's added to it (the user's call, Dec 17).
   const done = page.locator('.kanban-group[data-group="done"]');
-  await done.waitFor({ timeout: 8000 });
-  // Done opens as its task's added to it (the user's call, Dec 17); still folded if its board wasn't drawn as it was.
-  const inDone = done.locator('.task-row[data-title="Write the notes"]');
-  if (!(await inDone.waitFor({ timeout: 2000 }).then(() => true, () => false))) await done.locator(".kanban-heading").click();
-  check((await done.locator('.task-row[data-title="Write the notes"]').count()) === 1, "on the board, in Done", await page.locator(".kanban .kanban-heading .label").allInnerTexts());
+  const inDone = await done.locator('.task-row[data-title="Write the notes"]').waitFor({ timeout: 8000 }).then(() => true, () => false);
+  check(inDone && (await done.locator('.task-row[data-title="Write the notes"]').count()) === 1, "on the board, in Done, opened as it's added", await page.locator(".kanban .kanban-heading .label").allInnerTexts());
   await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
   await page.locator(".messages:not([hidden]):visible").waitFor();
   await turn(ROOT, "One more thing");

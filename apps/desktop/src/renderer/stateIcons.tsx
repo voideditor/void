@@ -4,8 +4,9 @@ import { boardGroupName, type BoardGroup } from "../shared/kanban";
 /**
  * The board's states, each one icon, drawn the same wherever it's shown: on a row where its status goes and by its name in a
  * Status menu (docs/design.md, State icon): its groups' (Done, In progress, Repeats, Todo, Backlog, Canceled), and Bots'.
- * Lucide's at 14, Bots' our own, all one gray, --muted, but Done's green check (styles.css). In progress's and Recurring's
- * are a ring with a dot in it.
+ * Lucide's at 14, Bots' our own, all one gray, --muted, but Done's green check (styles.css). In progress's a gray dot alone,
+ * no ring (the user's call, Dec 19: "the icon for in progress should be a gray dot not with the circle around it");
+ * Recurring's a cycle with a dot in it.
  */
 export type BoardState = BoardGroup | "bots";
 
@@ -26,9 +27,8 @@ export const BotIcon = createLucideIcon("Bot", [
 
 const ACTIVITY: Record<Activity, string> = { running: "Running", asking: "Needs feedback", new: "New" };
 
-const ICONS: Record<BoardState, LucideIcon> = {
+const ICONS: Record<Exclude<BoardState, "in_progress">, LucideIcon> = {
   done: CircleCheck,
-  in_progress: Circle,
   todo: Circle,
   backlog: CircleDashed,
   recurring: RotateCw,
@@ -36,8 +36,8 @@ const ICONS: Record<BoardState, LucideIcon> = {
   canceled: CircleX,
   bots: BotIcon,
 };
-/** Those with a dot in them: In progress's ring, Recurring's cycle. */
-const DOTTED: ReadonlySet<BoardState> = new Set(["in_progress", "recurring"]);
+/** Those with a dot in them: Recurring's cycle. */
+const DOTTED: ReadonlySet<BoardState> = new Set(["recurring"]);
 
 /**
  * A board state's icon: on a row where its status goes (a task's not in progress: its group's; a bot's, Bots'), as the
@@ -46,9 +46,17 @@ const DOTTED: ReadonlySet<BoardState> = new Set(["in_progress", "recurring"]);
  * for one with a dot; the user's call, Dec 18: "everything should overlay both (dot and symbol)").
  */
 export function StateIcon({ state, activity = null }: { state: BoardState; activity?: Activity | null }) {
+  const label = state === "bots" ? "Bots" : boardGroupName(state);
+  if (state === "in_progress") {
+    return (
+      <span className="state-icon" data-state={state} role="img" aria-label={label}>
+        {activity ? <ActivityDot activity={activity} /> : <span className="state-icon-progress" />}
+      </span>
+    );
+  }
   const Icon = ICONS[state];
   return (
-    <span className="state-icon" data-state={state} role="img" aria-label={state === "bots" ? "Bots" : boardGroupName(state)}>
+    <span className="state-icon" data-state={state} role="img" aria-label={label}>
       <Icon size={14} />
       {activity ? <ActivityDot activity={activity} /> : DOTTED.has(state) && <span className="state-icon-dot" />}
     </span>

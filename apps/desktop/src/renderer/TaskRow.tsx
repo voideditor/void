@@ -1,8 +1,9 @@
 import { ArrowUp, History, LoaderCircle } from "lucide-react";
 import { useContext, type MouseEvent, type ReactNode } from "react";
-import type { BoardGroup, TaskStatus } from "../shared/kanban";
+import { boardGroupName, type BoardGroup, type TaskStatus } from "../shared/kanban";
 import type { Priority, Project, PullRequestSummary, Recurring, RemoteTask, Thread } from "../shared/types";
 import type { Drag } from "./boardOrder";
+import { statusMenu } from "./boardStatus";
 import { readChangesOf } from "./changesFirst";
 import type { Statuses } from "./Kanban";
 import { LineCounts } from "./LineCounts";
@@ -129,9 +130,9 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
         onOpen();
       }}
     >
-      {/* Where its status goes, as a sidebar row's (RowState). */}
+      {/* Where its status goes, as a sidebar row's (RowState); here a button that changes it (RowStatus). */}
       <span className="task-state">
-        <RowState row={row} />
+        <RowStatus row={row} />
       </span>
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
@@ -209,7 +210,10 @@ function RowHistory({ row, onOpen, onChanges }: { row: Row; onOpen: (url: string
   return <Dropdown entries={entries} {...menu} trigger={button} align="end" />;
 }
 
-/** Its priority, once it has one: a button its menu opens from (none on a task shared from elsewhere: it's not its to set). */
+/**
+ * Its priority, once it has one: a button its menu opens from, as its ⋯'s Priority does (the user's call, Dec 19: "priority
+ * should definitely live in the menu"); none on a task shared from elsewhere: it's not its to set.
+ */
 function RowPriority({ row }: { row: Row }) {
   return (
     <span className="task-priority">
@@ -219,5 +223,24 @@ function RowPriority({ row }: { row: Row }) {
         </MoreMenu>
       )}
     </span>
+  );
+}
+
+/**
+ * A board row's status, a button (the user's call, Dec 19: "remove the status from the dropdown menu, add it so you can click
+ * it (on the project board only) to change it"): RowState as it was (In progress: its dot, or nothing once seen), and over it
+ * the button, the icon's own 14, its status's own icon (In progress's gray dot) fading in over RowState while the button
+ * itself is pointed at or its picker's open (ui.css). A teammate's, theirs to set: RowState alone.
+ */
+function RowStatus({ row }: { row: Row }) {
+  return (
+    <>
+      <RowState row={row} />
+      {row.kind === "local" && (
+        <MoreMenu entries={statusMenu(row)} label={`Status: ${boardGroupName(row.group)}`} className="row-button task-status" align="start">
+          <StateIcon state={row.group} />
+        </MoreMenu>
+      )}
+    </>
   );
 }

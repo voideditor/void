@@ -63,8 +63,8 @@ const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
 /**
  * A bot's Instructions' Onboard me (docs/design.md, A bot; the user's calls, Dec 18: "it should just be a Onboard me
- * (recommended)"): one text button right over its words, as its suggestions were (panels.css: there while the instructions
- * are typed in, rising in), opening its onboarding. A bot with next to nothing written (under 5 words) opens on it as its
+ * (recommended)"): one text button right over its words, always there, still (panels.css; the user's call, Dec 19: "the
+ * onboard me shouldnt fade in and out it should just permanently be there"), opening its onboarding. A bot with next to nothing written (under 5 words) opens on it as its
  * Instructions are come to ("if the user gets to the instructions page and there's very little text like <5 words, just
  * open the onboarding to begin with").
  */
@@ -183,7 +183,7 @@ function PageWords({ page, pick, onPick }: { page: number; pick: string; onPick:
     return (
       <>
         <Tile mark="hat" size="badge" />
-        <Dialog.Title className="onboard-title">Bots continuously improve using your context</Dialog.Title>
+        <Dialog.Title className="onboard-title">Bots continuously improve using context from</Dialog.Title>
         <ul className="onboard-sources">
           {SOURCES.map(([mark, name], i) => (
             <li key={mark} style={{ "--i": i }}>

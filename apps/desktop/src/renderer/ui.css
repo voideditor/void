@@ -789,6 +789,10 @@
   grid-row: 1;
 }
 
+/*
+ * Its status (a bot's robot), 14, 5 further from the title than the usual 8 (the user's call, Dec 19: "the status hoverable
+ * thing is too close to the text it should be further left").
+ */
 .task-state {
   grid-column: state;
   display: grid;
@@ -796,6 +800,79 @@
   justify-self: end;
   width: 14px;
   height: var(--control-sm);
+  margin-right: calc((var(--control-sm) - 14px) / 2);
+}
+
+/*
+ * A board row's status, a button over its 14 (RowStatus; the user's call, Dec 19): RowState as it was, and over it the button,
+ * laid over each other so nothing moves. The button is the icon's own 14, no more, and only it pointed at (or its picker
+ * open) fades its status's icon in over RowState (150ms), with no background of its own: where it shows is where a click
+ * lands (the user's calls, Dec 19: "hovering over a row shouldnt hover the status button, nor should the gray square bg
+ * hover effect happen ... only appear when you hover directly over the exact spot ... smooth transition", "the hitbox seems
+ * off"). A teammate's row or a bot's has no button, so pointing there changes nothing ("if u cant change it it shouldnt have
+ * the hover effect"). Mid-drag, RowState.
+ *
+ * Only the button's icon fades, over RowState, which stays as it is (the user's call, Dec 19: "the fadein and out on the
+ * status hover thing isnt smooth at all for the color"): the two fading at once let the row show through them, a ring over
+ * the same ring dimming a quarter midway, a dot going pale on its way to gray; RowState taken away once covered, the two
+ * rings, a little bolder than one, thinned at a stroke. So a ring pointed at grows a little bolder, smoothly, and back; a dot
+ * turns gray, and back. Its dot in a ring (at work, asking you, new to you), which the button's ring doesn't cover, fades
+ * out as the button's icon fades in (filter, not opacity: one at work breathes by its opacity).
+ */
+.task-state > * {
+  grid-area: 1 / 1;
+  transition: opacity 150ms ease;
+}
+
+/* Over RowState always, even a dot of it at work: its breathing (opacity) makes it a layer of its own, drawn over what isn't. */
+.row-button.task-status {
+  position: relative;
+  width: 14px;
+  height: 14px;
+}
+
+/*
+ * Under its button, the row's own icon or dot never takes the pointer: faded (under 1), it's drawn over the button, unseen,
+ * and took its clicks (the session opened, not its picker) and its hover (the icon flickering) (the user's call, Dec 19:
+ * "the hitbox for clicking the status icon seems totally broken eg todo etc").
+ */
+.task-state:has(> .task-status) > :not(.task-status) {
+  pointer-events: none;
+}
+
+.row-button.task-status,
+.row-button.task-status:is(:hover, [aria-expanded="true"]) {
+  background: none;
+}
+
+/* Each rule its own (no two side by side alike): the build joins alike neighbours into one :is(), which gives each the
+   :has() one's weight, and the button's icon then never shows. */
+/* A layer of its own always, not only as it fades: drawn into the row's once still, it lost its weight over RowState's ring
+   at a stroke as its fade ended. */
+.task-status > .state-icon {
+  opacity: 0;
+  transition: opacity 150ms ease;
+  will-change: opacity;
+}
+
+[data-dragging] .task-status:hover > .state-icon {
+  opacity: 0;
+}
+
+.task-status:is(:hover, [aria-expanded="true"]) > .state-icon {
+  opacity: 1;
+}
+
+.task-state:has(> .task-status) > .state-icon:not([data-state="recurring"]) > .activity-dot {
+  transition: filter 150ms ease;
+}
+
+.task-state:has(> .task-status:is(:hover, [aria-expanded="true"])) > .state-icon:not([data-state="recurring"]) > .activity-dot {
+  filter: opacity(0);
+}
+
+[data-dragging] .task-state:has(> .task-status:hover) > .state-icon > .activity-dot {
+  filter: none;
 }
 
 .task-history {

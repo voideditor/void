@@ -12,6 +12,7 @@ const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const { savedChats } = require("./lib/saved");
+const { openStatus, pickStatus } = require("./lib/rowButtons");
 const WORK = path.join(TMP, "audit");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -157,6 +158,11 @@ const byId = (id) => saved().find((t) => t.id === id);
       rows: document.querySelectorAll(".kanban .task-row").length,
       onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !h.querySelector(".state-icon")),
       rowIcons: [...document.querySelectorAll(".kanban .task-row")].every((r) => (["backlog", "todo", "done", "canceled", "recurring"].includes(r.dataset.status) ? !!r.querySelector(".task-state > .state-icon") : !r.querySelector(".task-state > .state-icon"))),
+      // Its status button's own icon, over that, while no row's pointed at: hidden (faded out).
+      statusAtRest: [...document.querySelectorAll(".kanban .task-row")].map((r) => {
+        const icon = r.querySelector(".task-state > .task-status > .state-icon");
+        return icon ? getComputedStyle(icon).opacity : null;
+      }),
       // A heading's background is its ::before's, 1 in from its top and bottom, as its rows' are.
       headings: [...document.querySelectorAll(".kanban-heading")].map((h) => getComputedStyle(h, "::before").backgroundColor),
     };
@@ -195,9 +201,9 @@ const byId = (id) => saved().find((t) => t.id === id);
   };
   const names = Object.keys(GROUPS);
   // Each row its group's icon, in its color, where its status goes; an In progress one its dot instead (one doing something,
-  // in its color), as the sidebar's rows.
+  // in its color), as the sidebar's rows. (Its status button's own icon, over it, is another: hidden.)
   const rowIcons = await page.evaluate(() =>
-    [...document.querySelectorAll(".kanban .task-row .task-state .state-icon")].map((i) => [i.dataset.state, getComputedStyle(i).color, i.closest(".kanban-group").dataset.group]),
+    [...document.querySelectorAll(".kanban .task-row .task-state > .state-icon")].map((i) => [i.dataset.state, getComputedStyle(i).color, i.closest(".kanban-group").dataset.group]),
   );
   const dots = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban .task-row .activity-dot")].map((d) => [d.dataset.activity, getComputedStyle(d).backgroundColor, d.closest(".kanban-group").dataset.group]),
@@ -213,13 +219,48 @@ const byId = (id) => saved().find((t) => t.id === id);
     "45. The board's groups and Bots top to bottom, no icon on a heading (its arrow there): Done, In progress, Bots, Repeats, Todo, Backlog, Canceled (Bots and Repeats under In progress); each row its group's icon in its color (Done's green), an In progress one its dot in its color (asking you orange, new to you blue), a Backlog, Todo or Repeats one's over its icon, none in Done or Canceled",
     { statuses, rowIcons, dots },
   );
+  // Its status button's icon (the first row's, over Done's): not for its row pointed at elsewhere, only for the button itself
+  // (the icon's own 14) pointed at, faded in (150ms) over its own icon, which stays as it is (the user's calls, Dec 19: "only
+  // appear when you hover directly over the exact spot", "the fadein and out on the status hover thing isnt smooth").
+  const firstRow = page.locator(".kanban .task-row").first();
+  const spotLook = () => firstRow.evaluate((r) => {
+    const look = (q) => {
+      const el = r.querySelector(q);
+      return el && { opacity: getComputedStyle(el).opacity, fading: el.getAnimations().length };
+    };
+    return { title: r.dataset.title, status: look(".task-status > .state-icon"), state: look(".task-state > .state-icon") };
+  });
+  await firstRow.locator(".task-title").hover();
+  await frames(2);
+  const rowPointed = await spotLook();
+  await firstRow.locator(".task-status").hover();
+  const spotShown = async () => {
+    const got = await spotLook();
+    return got.status?.opacity === "1" && got.state?.opacity === "1" && got;
+  };
+  const spotPointed = (await until(spotShown, 3000)) || (await spotLook());
+  const pointed = { row: rowPointed, spot: spotPointed };
   await doneHeading.click();
+  // A row's menu (right-click, as its ⋯'s): its Priority first, no Status, its row's own button (the user's calls, Dec 19).
   await row(MANAGER.title).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Status" }).click();
+  await page.locator(".menu .menu-item").first().waitFor();
+  const rowMenu = await menu();
+  await page.keyboard.press("Escape");
+  await page.locator(".menu").first().waitFor({ state: "detached" });
+  check(rowMenu[0] === "Priority" && !rowMenu.includes("Status"), "A row's menu: Priority first, no Status (its row's own button)", rowMenu);
+  // Its status button, where its status goes, its picker opened from it.
+  await openStatus(page, row(MANAGER.title));
   const statusMenu = page.locator(".menu", { has: page.locator(".menu-item", { hasText: "In progress" }) });
   await statusMenu.waitFor();
   const moves = await statusMenu.locator(".menu-item").evaluateAll((items) => items.map((item) => [item.querySelector(".label")?.textContent, item.querySelector(".menu-key")?.textContent]));
-  check(same(moves, [["Backlog", "0"], ["Todo", "1"], ["In progress", "2"], ["Done", "3"], ["Canceled", "4"]]), "Status: Backlog, Todo, In progress, Done and Canceled, Linear's keys 0 to 4 by them", moves);
+  check(
+    same(moves, [["Backlog", "0"], ["Todo", "1"], ["In progress", "2"], ["Done", "3"], ["Canceled", "4"]]) &&
+      looks.statusAtRest.length === looks.rows && looks.statusAtRest.every((opacity) => opacity === "0") &&
+      pointed.row.status?.opacity === "0" && pointed.row.status.fading === 0 && pointed.row.state?.opacity === "1" &&
+      pointed.spot.status?.opacity === "1" && pointed.spot.state?.opacity === "1",
+    "Status: its row's button where its status goes, its icon faded in over its own only while the button's pointed at (not for its row pointed at elsewhere); its picker Backlog, Todo, In progress, Done and Canceled, Linear's keys 0 to 4 by them",
+    { moves, statusAtRest: looks.statusAtRest, pointed },
+  );
   for (let i = 0; i < 2 && (await page.locator(".menu").count()) > 0; i++) await page.keyboard.press("Escape");
   // A row with none: its priority's menu from its right-click menu's Priority.
   await page.locator(".kanban .task-row").first().click({ button: "right" });
@@ -541,26 +582,18 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".page-title .crumb").click();
   await row("Footer links tidy").waitFor();
 
-  // ---- No Run on a backlog row (the user's call, Dec 18: "just dont have that"); started by its Status's In progress, a
-  // task of its own (no subtasks, no row under another)
+  // ---- No Run on a backlog row (the user's call, Dec 18: "just dont have that"); started by its status button's In progress
+  // (the user's call, Dec 19), a task of its own (no subtasks, no row under another)
   await row("Show a receipt on the checkout page").hover();
   const runs = await row("Show a receipt on the checkout page").locator('[aria-label="Run"], svg.lucide-play').count();
   check(runs === 0, "14. A backlog row pointed at: no Run (▶)", runs);
-  await row("Show a receipt on the checkout page").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Status" }).hover();
-  // Into the submenu as a hand goes (a jump straight there closes it, as Radix reads it).
-  const inProgress = page.locator(".menu .menu-item", { hasText: "In progress" }).last();
-  await inProgress.waitFor();
-  const at = await inProgress.boundingBox();
-  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 12 });
-  await inProgress.click();
-  await page.locator(".menu").first().waitFor({ state: "detached" });
+  await pickStatus(page, row("Show a receipt on the checkout page"), "In progress");
   const started = await until(() => !byId(UNSTARTED.id)?.unassigned && byId(UNSTARTED.id), 15000);
   const own = await until(async () => (await row("Show a receipt on the checkout page").count()) === 1 && (await page.locator('.kanban-group[data-group="backlog"] .task-row[data-title="Show a receipt on the checkout page"]').count()) === 0, 5000);
   const rowsLook = await page.evaluate(() => ({ subs: document.querySelectorAll(".kanban .task-row.sub").length, branches: [...document.querySelectorAll(".kanban .task-row")].filter((r) => getComputedStyle(r, "::after").content !== "none").length }));
   check(
     !!started && !started.role && !!started.worktreePath && started.worktreePath !== TASK && !!own && rowsLook.subs === 0 && rowsLook.branches === 0,
-    "15. Its Status's In progress: a task of its own (its own worktree, no role), its row a row of its own out of Backlog; no row under another, no branch",
+    "15. Its status button's In progress: a task of its own (its own worktree, no role), its row a row of its own out of Backlog; no row under another, no branch",
     { role: started?.role ?? null, worktree: !!started?.worktreePath, ...rowsLook },
   );
 

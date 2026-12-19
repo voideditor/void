@@ -1,6 +1,7 @@
 // The board (docs/design.md, The Kanban): a project's home, its name with ⋯ (Project settings, Just me), its tasks in groups
-// from the top and the new task's input box kept at the bottom, no tabs and no column beside it. Enter starts a task and
-// opens it. ⌘Enter makes a review bot. An older task saved before it was started can still run from its row. Tasks are shared with the team unless
+// from the top and the new task's input box kept at the bottom, no tabs and no column beside it. Enter starts a task, In
+// progress, and opens it. ⌘Enter makes a review bot. An older task saved before it was started can still be started from its
+// row (its status button). Tasks are shared with the team unless
 // made in Just me, which tints the window and shows a person by its name till the next task's sent; each row says who sees it
 // task's row. A task (docs/design.md, A task): its project › its title over Main agent, its agents' tabs (each a branch of its own, in a new worktree: + or ⌘T adds one, × deletes it after
 // asking), each tab with a column beside it of its own. The sidebar has New at its top, Projects (with + for a new one) a
@@ -16,6 +17,7 @@ const ELECTRON = require("electron");
 const { pickSpecView } = require("./lib/specMenu");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
+const { pickStatus } = require("./lib/rowButtons");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "kanban");
 const DATA = path.join(WORK, "data");
@@ -149,18 +151,26 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     home,
   );
   const stateOf = (title) => row(title).evaluate((el) => el.dataset.status ?? null).catch(() => null);
-  check((await groupOf("Plan the work")) === "in_progress" && (await stateOf("Plan the work")) === "ready", "the task already there is In progress with Ready status", { group: await groupOf("Plan the work"), state: await stateOf("Plan the work") });
+  // Its status as its row's status button names it ("Status: In progress"; lib/rowButtons.js), where its status goes.
+  const statusOf = (title) => row(title).evaluate((el) => el.querySelector(".task-state > .task-status")?.getAttribute("aria-label") ?? null).catch(() => null);
+  const already = { group: await groupOf("Plan the work"), state: await stateOf("Plan the work"), status: await statusOf("Plan the work") };
+  check(already.group === "in_progress" && already.state === "ready" && already.status === "Status: In progress", "the task already there is In progress with Ready status", already);
   const ends = { top: await page.locator(".sidebar-top .row-main .label").allInnerTexts(), bottom: await page.locator(".sidebar-bottom .row-main .label").allInnerTexts() };
   check(JSON.stringify(ends) === JSON.stringify({ top: ["New"], bottom: ["Settings"] }), "New is at the sidebar's top, Settings at its bottom (New project is the + by Projects)", ends);
   await shot("kanban");
 
   // Previously saved, unstarted tasks sit in the Backlog (not started), nothing working on them; no Run on any row (the
-  // user's call, Dec 18: "just dont have that"): its Status starts one.
-  const headings = await page.locator(".kanban .kanban-heading .label").allInnerTexts();
+  // user's call, Dec 18: "just dont have that"): its status button starts one.
+  const placed = {
+    headings: await page.locator(".kanban .kanban-heading .label").allInnerTexts(),
+    group: await groupOf(docs.title),
+    statuses: [await statusOf(docs.title), await statusOf(T.title)],
+    runs: await page.locator(".kanban .task-run").count(),
+  };
   check(
-    JSON.stringify(headings) === JSON.stringify(["In progress", "Backlog"]) && (await groupOf(docs.title)) === "backlog" && (await page.locator(".kanban .task-run").count()) === 0,
+    JSON.stringify(placed.headings) === JSON.stringify(["In progress", "Backlog"]) && placed.group === "backlog" && JSON.stringify(placed.statuses) === JSON.stringify(["Status: Backlog", "Status: In progress"]) && placed.runs === 0,
     "an unstarted task sits in the Backlog, the active one In progress",
-    headings,
+    placed,
   );
   const runsBefore = await row("Write the docs").locator('[aria-label="Run"], svg.lucide-play').count();
   await row("Write the docs").hover();
@@ -201,7 +211,12 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     }, 20000);
     await page.locator(".page-title .crumb").click();
     await row(title).waitFor({ timeout: 5000 });
-    check(task && !task.unassigned && (await groupOf(title)) === "in_progress" && (await row(title).locator(".task-run").count()) === 0 && (await page.inputValue(box)) === "", `Enter starts “${title}” in its own worktree and clears the board input`);
+    // In progress, where the box's Status starts (opened out, it picks another; not here).
+    check(
+      task && !task.unassigned && (await groupOf(title)) === "in_progress" && (await statusOf(title)) === "Status: In progress" && (await row(title).locator(".task-run").count()) === 0 && (await page.inputValue(box)) === "",
+      `Enter starts “${title}” in its own worktree and clears the board input`,
+      { group: await groupOf(title), status: await statusOf(title) },
+    );
     return task;
   };
   const chore = await runAndReturn("Private chore");
@@ -255,16 +270,35 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await row("Write the docs").waitFor();
 
   // ---- a row's state, title with line counts and Just me, history, priority, creator and time.
-  // An older unstarted task, in the Backlog: its group's icon where its status goes; ⋯ only on hover, no Run.
+  // An older unstarted task, in the Backlog: its group's icon where its status goes; its status button's own icon over it,
+  // faded out till that spot itself is pointed at (its row pointed at elsewhere leaves it be: the user's call, Dec 19), then
+  // fading in over it, the button with no background of its own; ⋯ only on hover, no Run.
   await page.mouse.move(2, 400);
+  /** Its status button's icon's opacity, its RowState icon's (Backlog's), and the button's background, once they're `want`. */
+  const statusLook = async (want) => {
+    const read = () => row("Write the docs").evaluate((r) => {
+      const button = r.querySelector(".task-state > .task-status");
+      const icons = [button?.querySelector(".state-icon"), r.querySelector(".task-state > .state-icon")];
+      return [...icons.map((el) => (el ? getComputedStyle(el).opacity : null)), button && getComputedStyle(button).backgroundColor].join(" ");
+    });
+    let got;
+    await until(async () => (got = await read()) === want, 3000);
+    return got;
+  };
+  const statusHidden = "0 1 rgba(0, 0, 0, 0)";
+  // Faded in over its own, which stays as it is: the two never fading at once (the user's call, Dec 19: "isnt smooth").
+  const statusShown = "1 1 rgba(0, 0, 0, 0)";
+  const atRest = await statusLook(statusHidden);
   const rowLook = await page.evaluate(() => {
     const r = [...document.querySelectorAll(".kanban .task-row")].find((el) => el.dataset.title === "Write the docs");
     const group = r.closest(".kanban-group");
+    const status = r.querySelector(".task-state > .task-status");
     return {
       columns: [...r.children].map((c) => c.getAttribute("class")),
       under: Math.round(r.querySelector(".task-title > .label").getBoundingClientRect().left - group.querySelector(".kanban-heading .label").getBoundingClientRect().left),
       inset: r.querySelector(".task-title").getBoundingClientRect().left - r.getBoundingClientRect().left,
       icon: r.querySelector(".task-state > .state-icon")?.dataset.state ?? null,
+      status: status?.getAttribute("aria-label") ?? null,
       headingIcons: group.querySelectorAll(".kanban-heading .state-icon").length,
       avatar: r.querySelector(".task-person .avatar")?.textContent ?? null,
       height: Math.round(r.getBoundingClientRect().height),
@@ -274,11 +308,18 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       count: group.querySelector(".kanban-count").textContent,
     };
   });
+  // Its status spot itself pointed at, then its title (its row still pointed at).
+  await row("Write the docs").locator(".task-state").hover();
+  const onSpot = await statusLook(statusShown);
+  await row("Write the docs").locator(".task-title > .label").hover();
+  const onRow = await statusLook(statusHidden);
   check(
     JSON.stringify(rowLook.columns) === JSON.stringify(["task-state", "task-title", "task-history", "task-priority", "task-person", "task-time", "row-buttons task-more"]) &&
       // Its rows a level in (the user's call, Dec 17): the title 22 past the heading's name, 52 into the row.
       rowLook.under === 22 && rowLook.inset === 52 &&
       rowLook.icon === "backlog" &&
+      rowLook.status === "Status: Backlog" &&
+      JSON.stringify([atRest, onSpot, onRow]) === JSON.stringify([statusHidden, statusShown, statusHidden]) &&
       rowLook.headingIcons === 0 &&
       rowLook.avatar === "S" &&
       rowLook.height === 36 &&
@@ -286,8 +327,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       rowLook.runs === 0 &&
       rowLook.heading === "Backlog" &&
       rowLook.count === "1",
-    "an unstarted row in the Backlog: its icon where its status goes, ⋯ hidden until hover, no Run",
-    rowLook,
+    "an unstarted row in the Backlog: its icon where its status goes (its status button's own only with that spot pointed at), ⋯ hidden until hover, no Run",
+    { ...rowLook, atRest, onSpot, onRow },
   );
   await row("Private chore").hover();
   const privateHover = await rowFill("Private chore");
@@ -400,16 +441,9 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   );
   check(JSON.stringify(await inProgress()) === JSON.stringify(five) && (await page.locator(".drag-stack").count()) === 0, "Esc while dragging: nothing moved, the stack gone", await inProgress());
 
-  // ---- its Status's In progress starts the older task: its worktree's made and its agent starts; it leaves the Backlog
-  await row("Write the docs").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Status" }).hover();
-  // Into the submenu as a hand goes (a jump straight there closes it, as Radix reads it).
-  const toInProgress = page.locator(".menu .menu-item", { hasText: "In progress" }).last();
-  await toInProgress.waitFor();
-  const statusAt = await toInProgress.boundingBox();
-  await page.mouse.move(statusAt.x + statusAt.width / 2, statusAt.y + statusAt.height / 2, { steps: 12 });
-  await toInProgress.click();
-  await page.locator(".menu").first().waitFor({ state: "detached" });
+  // ---- its status button's In progress (its Status picker, out of its ⋯ menu: the user's call, Dec 19) starts the older
+  // task: its worktree's made and its agent starts; it leaves the Backlog
+  await pickStatus(page, row(docs.title), "In progress");
   const started = await until(() => {
     const t = savedTitled("Write the docs");
     return t && !t.unassigned && t.worktreePath ? t : null;
@@ -417,8 +451,12 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   check(!!started && fs.existsSync(started.worktreePath), "its Status's In progress makes its worktree", started?.worktreePath);
   const alongside = savedThreads().filter((t) => t.id !== started?.id && t.worktreePath === started?.worktreePath).map((t) => t.title);
   check(!!started && alongside.length === 0, "a task of its own: no other task's chats in its worktree", alongside);
-  const running = await until(async () => (await groupOf(docs.title)) === "in_progress" && (await row(docs.title).locator(".task-run").count()) === 0);
-  check(!!running, "started, it leaves the Backlog for In progress");
+  const startedRow = async () => ({ group: await groupOf(docs.title), status: await statusOf(docs.title), runs: await row(docs.title).locator(".task-run").count() });
+  const running = await until(async () => {
+    const now = await startedRow();
+    return now.group === "in_progress" && now.status === "Status: In progress" && now.runs === 0;
+  });
+  check(!!running, "started, it leaves the Backlog for In progress", await startedRow());
   await until(async () => savedTitled("Write the docs")?.messages.some((m) => m.role === "assistant"), 20000);
   check(!!savedTitled("Write the docs")?.messages.some((m) => m.role === "assistant"), "its agent replies to its spec");
 

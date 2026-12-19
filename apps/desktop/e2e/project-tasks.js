@@ -2,9 +2,9 @@
 // under it, flat, In progress first (a dot, or none, at the right), then the rest by group, Done and Canceled last, none archived, each
 // its group's icon; ten at a time, See more for ten more; a task's ⋯ while it's pointed at, its board
 // row's menu cut short (Edit in project board first: its board, its row shown there; then Mark as unread, Rename, Archive,
-// Delete…); Mark as unread on the board's menus too; clicked, its page, its row marked (the project's not, while it's
-// open); one shown from elsewhere past the ten, the list goes as far as it, scrolled to it; open kept over a restart. The
-// pointing hand over the sidebar's buttons.
+// Delete…); Mark as unread on the board's menus too, after Priority (no Status there: its board row's own button); clicked,
+// its page, its row marked (the project's not, while it's open); one shown from elsewhere past the ten, the list goes as far
+// as it, scrolled to it; open kept over a restart. The pointing hand over the sidebar's buttons.
 // Driven through the built app, hidden, --mock-ai.
 // Usage: node e2e/project-tasks.js
 const { _electron: electron } = require("playwright-core");
@@ -47,16 +47,24 @@ const thread = (title, extra = {}) => {
   const started = { messages: [{ id: `m-${id}`, role: "user", text: `[text 1] ${title}`, createdAt: at }, { id: `r-${id}`, role: "assistant", text: "Done.", createdAt: at + 1 }], finishedAt: at + 1, seenAt: at + 1 };
   fs.writeFileSync(path.join(DATA, "threads", `${id}.json`), JSON.stringify({ id, projectId: "p-demo", worktreePath: null, worktreeLabel: "", title, createdAt: at - n * 60_000, updatedAt: at - n * 60_000, readAt: at, mode: "legacy", ...started, ...extra }));
 };
-// Of 22 tasks in progress, the second has an unseen reply; Task 8, saved before its first run, is in the Backlog (after them).
-// Two completed tasks and one canceled task follow. Six archived tasks stay hidden.
+// Each made a minute before the last. Of 22 tasks in progress, the second has an unseen reply; Task 8, saved before its first
+// run, is in the Backlog (after them). Two completed tasks (Done 1 made between Task 18 and Task 19: Done's last all the same)
+// and one canceled task follow. Six archived tasks stay hidden. A session that repeats, the newest of all, is in Repeats
+// (after In progress, before the Backlog, as the board has them).
 thread("Started one");
 thread("Started two", { finishedAt: at + 5, seenAt: at });
 thread("Started three");
-for (let i = 1; i <= 20; i++) thread(`Task ${i}`, i === 8 ? { messages: [], unassigned: true } : {});
-for (let i = 1; i <= 2; i++) thread(`Done ${i}`, { doneAt: at + 5 + i });
+for (let i = 1; i <= 20; i++) {
+  thread(`Task ${i}`, i === 8 ? { messages: [], unassigned: true } : {});
+  if (i === 18) thread("Done 1", { doneAt: at + 6 });
+}
+thread("Done 2", { doneAt: at + 7 });
 thread("Canceled 1", { canceledAt: at + 9 });
 for (let i = 1; i <= 6; i++) thread(`Archived ${i}`, { archivedAt: at + i });
 thread("Archived without a project", { projectId: null, archivedAt: at });
+// Asked again next week (never while the checks run).
+fs.writeFileSync(path.join(DATA, "recurring.json"), JSON.stringify([{ id: "r-weekly", projectId: "p-demo", title: "Weekly report", text: "Weekly report", every: "week", visibility: "shared", from: at, nextAt: Date.now() + 7 * 86400_000 }]));
+thread("Weekly report", { recurringId: "r-weekly", createdAt: at, updatedAt: at });
 
 const launch = async () => {
   const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
@@ -126,8 +134,9 @@ const launch = async () => {
   await page.locator(".project-tasks").waitFor();
   const first = await listed();
   const turned = await arrow().evaluate((b) => getComputedStyle(b.querySelector("svg")).rotate);
-  // In progress, then the Backlog (the sidebar's lists go in the board's order): Task 8, not started, its Backlog icon.
-  const active = ["- Started one", "dot:new Started two", "- Started three", ...Array.from({ length: 20 }, (_, i) => i + 1).filter((n) => n !== 8).map((n) => `- Task ${n}`), "backlog Task 8"];
+  // In progress, then the board's other groups in its order (the sidebar's lists go in the board's order): Repeats (Weekly
+  // report, the newest of all), then the Backlog (Task 8, not started, its Backlog icon).
+  const active = ["- Started one", "dot:new Started two", "- Started three", ...Array.from({ length: 20 }, (_, i) => i + 1).filter((n) => n !== 8).map((n) => `- Task ${n}`), "recurring Weekly report", "backlog Task 8"];
   check(
     same(first, active.slice(0, 10)) && (await seeMore()) === 1 && turned === "90deg",
     "Opening the project turns the arrow down and shows ten tasks with one unread dot and See more",
@@ -189,12 +198,12 @@ const launch = async () => {
   const all = await listed();
   check(
     same(all, [...active, "done Done 1", "done Done 2", "canceled Canceled 1"]) && (await seeMore()) === 0,
-    "again: the rest, Done then Canceled last (its icon a ring with an x), none archived, and no See more",
+    "again: the rest, Repeats then the Backlog, then Done (Done 1, made among those in progress, too) and Canceled last (its icon a ring with an x), none archived, and no See more",
     all.slice(18),
   );
 
   // The sidebar menu starts with Edit in project board, followed by Mark as unread, Rename, Archive and Delete.
-  // On the board, Mark as unread follows Status for an unscheduled task.
+  // On the board, Mark as unread follows Priority for an unscheduled task (no Status there: its row's own button).
   const sideRow = (title) => page.locator(".project-tasks .row", { has: page.locator(`.label:text-is("${title}")`) });
   const taskThree = sideRow("Task 3");
   /** The menu of the sidebar's row `title`, from its ⋯: its entries' words, and whether the first has an icon. */
@@ -213,7 +222,12 @@ const launch = async () => {
   await page.locator('.kanban .task-row[data-title="Task 3"] .row-buttons button[aria-label="More"]').click();
   const boardMenu = await page.locator(".menu .menu-item > .label").allTextContents();
   await page.keyboard.press("Escape");
-  check(same(boardMenu, ["Priority", "Status", "Mark as unread", "Rename", "Archive", "Delete…"]), "the task has Mark as unread after Status and no Repeats setting", boardMenu);
+  const status = await page.evaluate(() => document.querySelector('.kanban .task-row[data-title="Task 3"] .task-state > .task-status')?.getAttribute("aria-label") ?? null);
+  check(
+    same(boardMenu, ["Priority", "Mark as unread", "Rename", "Archive", "Delete…"]) && status === "Status: In progress",
+    "the task has Mark as unread after Priority and no Repeats setting; its Status its row's own button, not in its menu",
+    { boardMenu, status },
+  );
 
   // ---- Mark as unread: its blue dot, on its board row and in the sidebar; then Mark as read, gone
   const dots = (title) =>

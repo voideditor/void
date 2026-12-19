@@ -589,8 +589,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // ---- its Instructions' Onboard me (the user's calls, Dec 18: "it should just be a Onboard me (recommended)", over the
   // words as its suggestions were, "only fade in on focus not on hover"): one text button (no border or fill, --muted, its
   // hat mark), "(recommended)" --faint, its mark where the words start, 16 under the tab bar and 12 over the words (52
-  // under it either way); hidden and out of reach till the instructions are typed in (pointing at the words doesn't bring
-  // it), then fading up at once; pointed at, a little brighter, the hand, no background; none on Runs.
+  // under it either way); always shown, with no fade in or out: at rest, its words pointed at, or typed in, the same;
+  // pointed at itself, a little brighter, the hand, no background; none on Runs.
   await openBoard();
   await botRow("Tests").click();
   await tab("Instructions").click();
@@ -624,7 +624,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.evaluate(() => document.activeElement?.blur());
   const onboardRest = await until(async () => {
     const got = await onboardLook();
-    return got.hidden && got;
+    return got.shown && got;
   }, 3000);
   await page.locator(".bot-page .bot-instructions-box").hover();
   await sleep(250);
@@ -655,15 +655,15 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const onboardOnRuns = await page.locator(".bot-page .bot-onboard:visible").count();
   await tab("Instructions").click();
   await page.locator(".bot-page .bot-instructions-box").waitFor();
+  const ONBOARD = { words: "Onboard me (recommended)", mark: true, shown: true, hidden: false, quiet: true, markAtWords: 0, underBar: 16, overWords: 12, wordsUnderBar: 52 };
   check(
-    !!onboardRest &&
-      onboardRest.wordsUnderBar === 52 &&
-      onboardPointed.hidden &&
-      same(onboardTyping && { ...onboardTyping, hidden: undefined }, { words: "Onboard me (recommended)", mark: true, shown: true, hidden: undefined, quiet: true, markAtWords: 0, underBar: 16, overWords: 12, wordsUnderBar: 52 }) &&
+    same(onboardRest, ONBOARD) &&
+      same(onboardPointed, ONBOARD) &&
+      same(onboardTyping, ONBOARD) &&
       same(onboardHover, { words: true, cursor: "pointer", background: "rgba(0, 0, 0, 0)" }) &&
       onboardOnRuns === 0,
-    "on its Instructions, right over its words: Onboard me (recommended), a text button (no border or fill, --muted, its hat mark where the words start), 16 under the tab bar and 12 over the words (52 under it either way); hidden till the words are typed in (not as they're pointed at); pointed at: a little brighter, the hand, no background; none on Runs",
-    { onboardRest, onboardPointed: onboardPointed.hidden, onboardTyping, onboardHover, onboardOnRuns },
+    "on its Instructions, right over its words: Onboard me (recommended), a text button (no border or fill, --muted, its hat mark where the words start), 16 under the tab bar and 12 over the words (52 under it either way); always shown, no fade (at rest, its words pointed at, or typed in, the same); pointed at: a little brighter, the hand, no background; none on Runs",
+    { onboardRest, onboardPointed, onboardTyping, onboardHover, onboardOnRuns },
   );
 
   // ---- its onboarding (the user's calls, Dec 18: "it opens modal", three pages, "forces you to read each page before
@@ -750,7 +750,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       filling === "onboard-fill" &&
       stillFirst === "1 of 3" &&
       firstWait > 3000 &&
-      same(second, { step: "2 of 3", title: "Bots continuously improve using your context", sub: null, sources: ["Sessions", "Git history", "Teammate sessions", "Memories"], picture: true, next: "Next", ready: false, waiting: "true", back: true }) &&
+      same(second, { step: "2 of 3", title: "Bots continuously improve using context from", sub: null, sources: ["Sessions", "Git history", "Teammate sessions", "Memories"], picture: true, next: "Next", ready: false, waiting: "true", back: true }) &&
       backAgain.step === "1 of 3" &&
       backAgain.ready &&
       same(third, {

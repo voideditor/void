@@ -94,13 +94,19 @@ function setStatus(chat: Thread, to: WorkState) {
 /** The Status menu's places, Linear's keys by them (0 to 4, Canceled's 4), the same for every task. */
 const PLACES = [["backlog", "Backlog"], ["todo", "Todo"], ["in_progress", "In progress"], ["done", "Done"], ["canceled", "Canceled"]] as const;
 
-/** The same places, as the box's Status picks one for a new session (NewChat.tsx, opened out): each its icon and key. */
+/**
+ * The same places, as the box's Status picks one for a new session (NewChat.tsx, opened out): each its icon and key, Done and
+ * Canceled too (the user's call, Dec 19: "you SHOULD be able to send as done or canceled or anything ... it actually makes
+ * sense for organization").
+ */
 export const STATUS_OPTIONS = PLACES.map(([value, label], i) => ({ value, label, icon: <StateIcon state={value} />, keys: String(i) }));
 
 /**
- * A task's Status, the same for every task, as Linear's (its keys 0 to 4): Backlog, Todo, In progress, Done, Canceled, each
- * with its group's icon, the one it's in picked out (a recurring one's In progress: Recurring is where that shows). Any one
- * picked moves it there, whatever it was. Archiving isn't a status: its menu's Archive puts it away, off the board.
+ * A task's Status picker, its board row's status button's (TaskRow's RowStatus; the user's call, Dec 19: out of the ⋯ menu,
+ * clicked where its status goes, as Linear's), the same for every task, its keys 0 to 4: Backlog, Todo, In progress, Done,
+ * Canceled, each with its group's icon, the one it's in picked out (a recurring one's In progress: Recurring is where that
+ * shows). Any one picked moves it into that group, whatever it was (the user's call, Dec 19: "categories you can set, move
+ * freely ... its a feature not a bug"). Archiving isn't a status: its menu's Archive puts it away, off the board.
  */
 export function statusMenu({ group, chat }: { group: GroupId; chat: Thread }): MenuEntry[] {
   const now = group === "recurring" ? "in_progress" : group;

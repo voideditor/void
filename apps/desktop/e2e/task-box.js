@@ -13,6 +13,7 @@ const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const { savedChats } = require("./lib/saved");
+const { pickStatus } = require("./lib/rowButtons");
 const WORK = path.join(TMP, "task-box");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -162,8 +163,10 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     "a row's priority icon only once it has one (Private chore's none: nothing there); Low thing's, clicked: No priority to Low, keys 0 to 4, the one picked by its background (no check); 1, Urgent saved, the row where it was",
     { icons, priorities, look, saved: titled("Low thing")?.priority, order: await inGroup("backlog") },
   );
+  // Its menu starts with Priority, where a row with none sets one; no Status there (its row's own button).
   await row("Private chore").click({ button: "right" });
-  check((await menu())[0] === "Priority", "its right-click menu starts with Priority (where a row with none sets one)", await menu());
+  const rowMenu = await menu();
+  check(rowMenu[0] === "Priority" && !rowMenu.includes("Status"), "its right-click menu starts with Priority (where a row with none sets one); no Status (its row's own button)", rowMenu);
   // Its Priority clicked (its submenu open, the focus still on Priority): 2, High, as in its own menu.
   await page.locator(".menu .menu-item", { hasText: "Priority" }).first().click();
   await page.locator(".menu .menu-item", { hasText: "No priority" }).waitFor({ timeout: 3000 });
@@ -374,7 +377,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
 
   // ---- Repeats: a task as any other (in the board's Repeats group), made now and opened, as a run task is, then asked
   // its words again on its schedule. Its row a task's (its priority, its icon, Repeats', dragged into order, its menu:
-  // Status, then Repeats, its schedule or Never). Stopping repeats keeps the task. Deleting the task stops repeats too.
+  // Priority, then Repeats, its schedule or Never). Stopping repeats keeps the task. Deleting the task stops repeats too.
   /** Into a menu's part as a hand goes (a jump straight there closes a submenu, as Radix reads it), then clicked. */
   const into = async (target) => {
     await target.waitFor();
@@ -505,8 +508,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const hour = await until(() => recurring().find((r) => r.title === "Check the logs" && r.every === "hour" && r.minute === dayMinute && r.nextAt > Date.now() && r.nextAt <= Date.now() + 60 * 60_000), 5000);
   await page.keyboard.press("Escape");
   check(
-    held && its[0] === "Priority" && its[1] === "Status" && its[2] === "Repeats" && !its.includes("Stop repeating") && its.includes("Rename") && its.includes("Delete…") && same(options, ["Never", "Minutes", "Hourly", "Daily", "Weekly", "Monthly"]) && daily.every === "Daily" && /^Next: (Today|Tomorrow) at /.test(nextLine) && !!hour && saveFirst === 0,
-    "its menu: Status, then Repeats, its schedule (its kinds down the left: Never, Minutes, Hourly, Daily picked, Weekly, Monthly; when it's next asked; no Save till something's changed); Hourly picked, nothing changes till Save; saved, its minute kept, next within the hour",
+    held && its[0] === "Priority" && its[1] === "Repeats" && !its.includes("Status") && !its.includes("Stop repeating") && its.includes("Rename") && its.includes("Delete…") && same(options, ["Never", "Minutes", "Hourly", "Daily", "Weekly", "Monthly"]) && daily.every === "Daily" && /^Next: (Today|Tomorrow) at /.test(nextLine) && !!hour && saveFirst === 0,
+    "its menu: Priority, then Repeats (no Status: its row's own button), its schedule (its kinds down the left: Never, Minutes, Hourly, Daily picked, Weekly, Monthly; when it's next asked; no Save till something's changed); Hourly picked, nothing changes till Save; saved, its minute kept, next within the hour",
     { its, options, daily, nextLine, held, hour, saveFirst },
   );
   await page.locator(".board-more").click();
@@ -535,9 +538,9 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const gone = await until(async () => !(await row("Check the logs").getAttribute("data-every")) && (await shown()).includes("Check the logs") && (await row("Check the logs").evaluate((r) => r.closest(".kanban-group").dataset.group)) !== "recurring", 5000);
   check(!!none && !!gone && !!flashed, "Repeats › Never, saved: no longer asked again; a task as any, out of Repeats among the others, its row flashing where it went", { left: recurring(), flashed });
   await row("Check the logs").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Status" }).waitFor();
+  await page.getByRole("menuitem", { name: "Priority" }).waitFor();
   const stoppedMenu = await menu();
-  check(stoppedMenu.includes("Priority") && stoppedMenu.includes("Status") && !stoppedMenu.includes("Repeats"), "A task loses its Repeats setting when its schedule stops", stoppedMenu);
+  check(stoppedMenu.includes("Priority") && stoppedMenu.includes("Rename") && !stoppedMenu.includes("Repeats"), "A task loses its Repeats setting when its schedule stops (its menu a task's as any: Priority, Rename…)", stoppedMenu);
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
   await recur("Rotate the keys", "Hourly");
@@ -551,8 +554,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const water = await recur("Water the plants", "Hourly");
   const asked = (t) => (t?.messages ?? []).filter((m) => m.role === "user" && m.text.includes("Water the plants")).length;
   const before = asked(titled("Water the plants"));
-  // Marked Done meanwhile (its Status): asked again, it stays in Done (only its Status moves it: the user's call, Dec 18).
-  if (water.task) await page.evaluate((id) => window.api.setStatus(id, "done"), water.task.id);
+  // Marked Done meanwhile (its row's status button): asked again, it stays in Done (only its Status moves it: the user's call, Dec 18).
+  if (water.task) await pickStatus(page, row("Water the plants"), "Done");
   const markedDone = await until(() => !!titled("Water the plants")?.doneAt, 5000);
   fs.writeFileSync(path.join(DATA, "recurring.json"), JSON.stringify(recurring().map((r) => ({ ...r, nextAt: 0 }))));
   await page.evaluate(() => window.api.deleteRecurring("none"));
@@ -563,7 +566,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const stayed = await until(async () => (await row("Water the plants").evaluate((r) => r.closest(".kanban-group").dataset.group).catch(() => null)) === "done", 5000);
   check(
     !!water.task && !!markedDone && !!again && !!stayed && again.id === water.task.id && saved().filter((t) => t.title === "Water the plants").length === 1,
-    "due again (marked Done meanwhile): asked its words again in its own chat, and replied to, still in Done; no other task made",
+    "due again (marked Done meanwhile, by its row's status button): asked its words again in its own chat, and replied to, still in Done; no other task made",
     { before, after: asked(titled("Water the plants")), tasks: saved().filter((t) => t.title === "Water the plants").length },
   );
 

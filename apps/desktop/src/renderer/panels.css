@@ -859,15 +859,12 @@
  * text in best way possible", "not in a box but freefloating text", then "it should just be a Onboard me (recommended)"):
  * .button.ghost.small, its mark and words --muted, "(recommended)" --faint, its icon where the words start (the row hung
  * its padding and border past their edge: what lines up is what's seen), 16 under the tab bar and 12 over the words, so the
- * room above its words and below them is about even. Its room is kept, shown or not, so the words never move.
+ * room above its words and below them is about even.
  *
- * There while the instructions are typed in (the caret in them, or the focus on it) or its onboarding's open (the user's
- * call, Dec 18: "only fade in on focus not on hover"); hidden, out of reach too (a press there puts the caret in the
- * words). In at once, fading up into place: from 8 low and clear, its rise 1400ms on Material 3's emphasized decelerate
- * curve, its opacity 900ms ("significantly slower"); out quicker (450ms), back down. Pointed at, its words and mark
- * brighten a little (35% of the way from --muted to --text, fading 250ms) with the pointing hand, no background ("just
- * dont give them hover bg when hover", "the fade between brightness needs to exist"). Only opacity, a transform and a
- * color: nothing's laid out again as it plays. At once with less motion asked for.
+ * Always there, still: no fading in or out (the user's call, Dec 19: "the onboard me shouldnt fade in and out it should
+ * just permanently be there"). Pointed at, its words and mark brighten a little (35% of the way from --muted to --text,
+ * fading 250ms) with the pointing hand, no background ("just dont give them hover bg when hover", "the fade between
+ * brightness needs to exist"). At once with less motion asked for.
  */
 .bot-onboard {
   display: flex;
@@ -877,26 +874,7 @@
 }
 
 .bot-onboard > .button {
-  visibility: hidden;
-  opacity: 0;
-  transform: translateY(8px);
-  transition:
-    opacity 350ms ease-in,
-    transform 450ms cubic-bezier(0.3, 0, 0.8, 0.15),
-    color 250ms ease,
-    visibility 0s linear 450ms;
-}
-
-.bot-instructions:focus-within > .bot-onboard > .button,
-.bot-onboard[data-open] > .button {
-  visibility: visible;
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity 900ms ease-out,
-    transform 1400ms cubic-bezier(0.05, 0.7, 0.1, 1),
-    color 250ms ease,
-    visibility 0s;
+  transition: color 250ms ease;
 }
 
 .bot-instructions > .bot-onboard > .button.ghost {
@@ -913,9 +891,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bot-onboard > .button,
-  .bot-instructions:focus-within > .bot-onboard > .button,
-  .bot-onboard[data-open] > .button {
+  .bot-onboard > .button {
     transition: none;
   }
 }

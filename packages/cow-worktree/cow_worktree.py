@@ -854,6 +854,12 @@ def create_worktree(
     src_head = _git(src, "rev-parse", "--verify", "HEAD^{commit}").strip()
     worktrees = _worktrees(src)
 
+    # A branch name, not a revision expression: `feature^` or `feature@{0}` resolves too, and would be
+    # taken for an existing branch below, checkout making a detached worktree of it instead.
+    checked = _git(src, "check-ref-format", "--branch", branch, check=False).strip()
+    if checked != branch:
+        raise WorktreeError(f"{branch!r} isn't a branch name")
+
     # Resolve what we'll check out *before* doing any work, so failures are cheap.
     local = _ref_exists(src, f"refs/heads/{branch}")
     if local:
@@ -865,7 +871,6 @@ def create_worktree(
         checkout = ["checkout", "-q", branch]
         plain = [], [branch]  # what `git worktree add` is told: before the path, and after it
     else:
-        _git(src, "check-ref-format", "--branch", branch)
         remotes = [] if base is not None else _git(
             src, "for-each-ref", "--format=%(refname:short)", f"refs/remotes/*/{branch}").split()
         if len(remotes) == 1:

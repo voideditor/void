@@ -285,6 +285,16 @@ class CowWorktreeTest(unittest.TestCase):
         self.assertFalse((self.tmp / "wts/main").exists())
         self.assertEqual(git(self.repo, "worktree", "list", "--porcelain"), before)
 
+    def test_a_revision_expression_is_not_a_branch(self):
+        # `feature^` and `feature@{0}` resolve, so they were taken for an existing branch and checked
+        # out detached; `@{-1}`, git expands to the previous branch's name, made or refused that one.
+        for branch in ["feature^", "feature~1", "feature@{0}", "@{-1}"]:
+            with self.subTest(branch=branch), self.assertRaisesRegex(WorktreeError, "isn't a branch name"):
+                create_worktree(branch, self.tmp / "wts/rev", source=self.repo)
+            self.assertFalse((self.tmp / "wts").exists())
+        self.assertEqual(sorted(line.lstrip("* ").strip() for line in git(self.repo, "branch", "--list").splitlines()),
+                         ["feature", "main"])
+
     def test_failure_midway_cleans_up(self):
         before = git(self.repo, "worktree", "list", "--porcelain")
         with mock.patch.object(cow_worktree, "_check_clonable"), \

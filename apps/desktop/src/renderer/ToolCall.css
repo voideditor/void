@@ -54,6 +54,65 @@
   color: var(--danger);
 }
 
+/* The pictures are buttons beside the fold, so opening one never folds or unfolds the call. */
+.with-images {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
+
+.with-images > :is(.tool-group-body, .tool-call-body) {
+  flex-basis: 100%;
+  min-width: 0;
+}
+
+.with-images > .tool-call-head {
+  overflow-wrap: anywhere;
+}
+
+.tool-images {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tool-thumbnail,
+.tool-images-more {
+  height: var(--control-sm);
+  border-radius: var(--radius-sm);
+  cursor: zoom-in;
+}
+
+.tool-thumbnail {
+  width: var(--control-sm);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--bubble);
+}
+
+.tool-thumbnail:is(:hover, :focus-visible) {
+  border-color: var(--muted);
+}
+
+.tool-thumbnail img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tool-images-more {
+  min-width: var(--control-sm);
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.tool-images-more:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+
 /* An opened run of calls, a line each along a thin rule. */
 .tool-group-body {
   display: flex;
@@ -130,9 +189,11 @@
   color: var(--danger);
 }
 
+.tool-image-open,
 .tool-call-image {
   display: block;
   max-width: 100%;
+  cursor: zoom-in;
 }
 
 .tool-call-answers {

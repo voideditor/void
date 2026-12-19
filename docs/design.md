@@ -577,6 +577,18 @@ Chat and Spec mode omit item lookups, item and task status updates, and GitHub p
 The spec and board still reflect those changes. `tell_user` shows just the message. Only visible calls count toward
 a group or supply the current activity label.
 
+### Images in tool calls
+
+A file, screenshot or plugin image the agent saw gets a thumbnail beside its call. A run of calls shows its first
+three images in order, 8 after its caret, even when folded. Each thumbnail is a small control (24 square, 4 apart,
+`--radius-sm`, `--border`), cropped to fill. A small `+N` after the third opens the first image past those shown.
+Opening the run shows each call's own thumbnails beside its words. An image opens independently of the fold.
+
+The attachment viewer opens at the image picked. For a set, a bar centered below the image shows its place in the
+set between Previous and Next (icon buttons). The bar is on `--input` with `--radius-md` and `--shadow-sm`, 8 from
+the window's bottom. The buttons and the left and right arrow keys cycle through just that run of calls. Escape,
+Close or a click outside the bar returns to the chat.
+
 ### Caret — `Caret`
 
 What folds has a caret (`ui/Caret.tsx`): a chevron 12 wide in `--muted` (every chevron's gray, a folder's icon's and a

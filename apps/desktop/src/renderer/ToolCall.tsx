@@ -1,4 +1,4 @@
-import { getToolName, type DynamicToolUIPart, type ToolUIPart } from "ai";
+import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
 import { Blocks, BookOpen, Camera, ChevronRight, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
 import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, Sparkles, SquareTerminal, Timer, Type, Wrench, type LucideIcon } from "lucide-react";
@@ -10,6 +10,7 @@ import type { Approval, RequestAnswer, WorkItem } from "../shared/types";
 import { Markdown } from "./Markdown";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import { BotIcon } from "./stateIcons";
+import { imagesOf, ToolImage, ToolImages, type Pictures } from "./ToolImages";
 import "./ToolCall.css";
 
 export type Part = ToolUIPart | DynamicToolUIPart;
@@ -239,18 +240,25 @@ const chevron = <ChevronRight size={12} className="tool-call-chevron" />;
  */
 export function ToolGroup({ calls, opened = false }: { calls: Part[]; opened?: boolean | undefined }) {
   const [open, setOpen] = useState(opened);
-  const first = calls.at(0);
+  const gallery: FileUIPart[] = [];
+  const rows = calls.map((part) => {
+    const start = gallery.length;
+    if (part.state === "output-available" && isRecord(part.output)) gallery.push(...imagesOf(part.output));
+    return { part, pictures: { gallery, start, count: gallery.length - start } };
+  });
+  const first = rows.at(0);
+  if (calls.length <= 1) return first && <ToolCall {...first} />;
   const busy = calls.some(running);
-  if (calls.length <= 1) return first && <ToolCall part={first} />;
   return (
-    <Collapsible.Root className="tool-group" open={open} onOpenChange={setOpen}>
+    <Collapsible.Root className={clsx("tool-group", gallery.length > 0 && "with-images")} open={open} onOpenChange={setOpen}>
       <Collapsible.Trigger className="tool-group-head">
         {busy ? <LoaderCircle size={13} className="spin" /> : <Wrench size={13} />}
         <span className="tool-group-title">{busy ? "Running tools" : "Ran tools"}</span>
         {chevron}
       </Collapsible.Trigger>
+      <ToolImages gallery={gallery} start={0} count={gallery.length} />
       {/* Closed, no body, rather than Radix's hidden one: a long chat has hundreds of groups. */}
-      {open && <Collapsible.Content className="tool-group-body">{calls.map((call) => <ToolCall key={call.toolCallId} part={call} />)}</Collapsible.Content>}
+      {open && <Collapsible.Content className="tool-group-body">{rows.map((row) => <ToolCall key={row.part.toolCallId} {...row} />)}</Collapsible.Content>}
     </Collapsible.Root>
   );
 }
@@ -277,17 +285,17 @@ export const WorkLinks = createContext<{ itemOf: (toolCallId: string) => WorkIte
  * and output are copied from its right-click menu. A background agent's or command's opens its tab in the side column (an
  * arrow where a chevron is), turning while it works.
  */
-export function ToolCall({ part }: { part: Part }) {
+function ToolCall({ part, pictures }: { part: Part; pictures: Pictures }) {
   const links = useContext(WorkLinks);
   const work = links?.itemOf(part.toolCallId);
-  return work && links ? <WorkLine part={part} work={work} onOpen={() => links.open(work.id)} /> : <CallLine part={part} />;
+  return work && links ? <WorkLine part={part} work={work} onOpen={() => links.open(work.id)} /> : <CallLine part={part} pictures={pictures} />;
 }
 
 /** A call's line, as ToolCall says. */
-function CallLine({ part }: { part: Part }) {
+function CallLine({ part, pictures }: { part: Part; pictures: Pictures }) {
   const [Icon, title] = describeCall(part);
   const no = part.state === "output-error" && saidNo(part.errorText);
-  const body = part.state === "output-error" ? <p className={no ? "tool-call-note" : "tool-call-error"}>{no || part.errorText}</p> : part.state === "output-available" && shownOutput(part.output);
+  const body = part.state === "output-error" ? <p className={no ? "tool-call-note" : "tool-call-error"}>{no || part.errorText}</p> : part.state === "output-available" && shownOutput(part.output, pictures);
   const head = (
     <>
       {running(part) ? <LoaderCircle size={13} className="spin" /> : <Icon size={13} />}
@@ -297,8 +305,9 @@ function CallLine({ part }: { part: Part }) {
   );
   return (
     <MenuOn entries={() => menuOf(part)}>
-      <Collapsible.Root className={clsx("tool-call", failedCall(part) && "failed")}>
+      <Collapsible.Root className={clsx("tool-call", failedCall(part) && "failed", pictures.count > 0 && "with-images")}>
         {body ? <Collapsible.Trigger className="tool-call-head">{head}</Collapsible.Trigger> : <div className="tool-call-head">{head}</div>}
+        <ToolImages {...pictures} />
         {body && <Collapsible.Content className="tool-call-body">{body}</Collapsible.Content>}
       </Collapsible.Root>
     </MenuOn>
@@ -399,8 +408,9 @@ function commandOutput(printed: string, exitCode: unknown, timedOut: unknown): R
  * What reads as itself in a call's output, opened: a command's output (and a background one's, check_background's), a background
  * agent's report, a file it read (an image; else by its name), a search's links, answers, a screenshot.
  */
-function shownOutput(output: unknown): ReactElement | null {
+function shownOutput(output: unknown, pictures: Pictures): ReactElement | null {
   if (!isRecord(output)) return null;
+  if (pictures.count && !Array.isArray(output.content)) return <ToolImage {...pictures} />;
   return wordsOutput(output) ?? mediaOutput(output);
 }
 
@@ -410,11 +420,10 @@ function wordsOutput(output: Input): ReactElement | null {
   return isString(output.report) && output.report.trim() ? <div className="tool-call-report"><Markdown text={output.report} /></div> : null;
 }
 
-/** A file it read, a search's links, answers, a screenshot. */
+/** A file other than an image, a search's links, answers. */
 function mediaOutput(output: Input): ReactElement | null {
-  const { data, mediaType, sources, answers, image } = output;
+  const { data, mediaType, sources, answers } = output;
   if (isString(data) && isString(mediaType)) {
-    if (mediaType.startsWith("image/")) return <img className="tool-call-image" alt={str(output.path) || "Image"} src={`data:${mediaType};base64,${data}`} />;
     return <p className="tool-call-note">{`${str(output.path ?? output.url)} (${mediaType})`}</p>;
   }
   const links = [output, sources].find((value): value is unknown[] => Array.isArray(value)) ?? [];
@@ -424,5 +433,5 @@ function mediaOutput(output: Input): ReactElement | null {
   if (isRecord(answers)) {
     return <dl className="tool-call-answers">{Object.entries(answers).map(([question, answer]) => <div key={question}><dt>{question}</dt><dd>{str(answer)}</dd></div>)}</dl>;
   }
-  return isString(image) ? <img className="tool-call-image" alt="Screenshot" src={`data:${str(mediaType) || "image/png"};base64,${image}`} /> : null;
+  return null;
 }

@@ -1,7 +1,7 @@
 import type { FileUIPart } from "ai";
 import clsx from "clsx";
-import { FileText, X } from "lucide-react";
-import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type RefObject } from "react";
+import { ChevronLeft, ChevronRight, FileText, X } from "lucide-react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { Attachment } from "../shared/types";
 import { OpenAttachment } from "./attachmentFiles";
@@ -28,11 +28,10 @@ const UNKNOWN_FROM = "Local file";
  */
 export function FileCard({ file, onRemove }: { file: Attachment; onRemove?: (() => void) | undefined }) {
   const open = useContext(OpenAttachment);
-  const viewed = useViewed(file);
   const name = file.filename ?? (isImage(file) ? "Image" : "File");
-  const onClick = isImage(file) ? (e: MouseEvent<HTMLElement>) => viewFrom(file, e.currentTarget) : open && (() => open(file));
+  const onClick = isImage(file) ? (e: MouseEvent<HTMLElement>) => viewFrom([file], e.currentTarget) : open && (() => open(file));
   const face = isImage(file) ? (
-    <img className={viewed ? "viewed" : undefined} src={file.url} alt="" draggable={false} />
+    <img src={file.url} alt="" draggable={false} />
   ) : (
     <>
       <FileText size={16} />
@@ -62,12 +61,6 @@ export function FileCard({ file, onRemove }: { file: Attachment; onRemove?: (() 
   );
 }
 
-/** An image's card clicked: it opens over the window, grown from the card's image. */
-function viewFrom(file: FileUIPart, card: HTMLElement) {
-  const image = card.querySelector("img");
-  if (image) viewImage(file, image);
-}
-
 /** A row of them (`className` says where: the input box's, an edit box's, a message's); nothing, with none. */
 export function FileCards({ files, className, onRemove }: { files: Attachment[]; className: string; onRemove?: ((file: FileUIPart) => void) | undefined }) {
   if (files.length === 0) return null;
@@ -82,10 +75,10 @@ export function FileCards({ files, className, onRemove }: { files: Attachment[];
 
 // ---- An image opened: over the window, as big as it fits (never bigger than it is), grown from its card and back into it.
 
-type Viewing = { file: FileUIPart; from: HTMLImageElement } | null;
-let viewing: Viewing = null;
+type Viewing = { files: FileUIPart[]; start: number; from: HTMLImageElement | null };
+let viewing: Viewing | null = null;
 const watching = new Set<() => void>();
-const setViewing = (next: Viewing) => {
+const setViewing = (next: Viewing | null) => {
   viewing = next;
   for (const changed of watching) changed();
 };
@@ -94,76 +87,91 @@ const watch = (changed: () => void) => {
   return () => void watching.delete(changed);
 };
 
-/** Whether `file`'s open over the window, till it's shrunk back: its card's image hidden meanwhile, so it moves, never two of it. */
-const useViewed = (file: FileUIPart) => useSyncExternalStore(watch, () => viewing?.file === file);
 export const useImageViewerOpen = () => useSyncExternalStore(watch, () => viewing !== null);
 
-/** Opens `file` over the window, grown from `from`, its card's image. */
-export const viewImage = (file: FileUIPart, from: HTMLImageElement) => setViewing({ file, from });
+/** Open at the clicked image. A run of tools supplies its images in order, including those past the first few. */
+export function viewFrom(files: FileUIPart[], card: HTMLElement, start = 0) {
+  if (files[start]) setViewing({ files, start, from: card.querySelector("img") });
+}
 
-/** Its room from the window's edges, at least. */
-const MARGIN = 48;
 const MS = 240;
 const EASE = "cubic-bezier(0.2, 0, 0, 1)";
-/** As a card's and a dialog's (--radius-lg). */
-const RADIUS = 12;
-
-/** Where it shows: as big as it fits in the window, MARGIN in, never bigger than it is; centered, on whole pixels. */
-function placed(natural: { width: number; height: number }) {
-  const scale = Math.min(1, (innerWidth - 2 * MARGIN) / natural.width, (innerHeight - 2 * MARGIN) / natural.height);
-  const width = Math.max(1, Math.round(natural.width * scale));
-  const height = Math.max(1, Math.round(natural.height * scale));
-  return { left: Math.round((innerWidth - width) / 2), top: Math.round((innerHeight - height) / 2), width, height };
-}
 
 /**
  * The image shown as its card shows it, from where it shows: scaled evenly to cover the card, on its middle, cut to the card's
  * rounded box, as the card crops it. Played to the image itself (none), it grows out of the card; back, it shrinks into it.
  */
-function asCard(card: DOMRect, at: ReturnType<typeof placed>): Keyframe {
+function asCard(from: HTMLImageElement, image: HTMLImageElement): Keyframe {
+  const card = from.getBoundingClientRect();
+  const at = image.getBoundingClientRect();
+  if (!card.width || !card.height || !at.width || !at.height) return { opacity: 0 };
+  const radius = parseFloat(getComputedStyle(from.parentElement ?? from).borderRadius);
   const scale = Math.max(card.width / at.width, card.height / at.height);
   const dx = card.left + card.width / 2 - (at.left + at.width / 2);
   const dy = card.top + card.height / 2 - (at.top + at.height / 2);
   const inX = Math.max(0, (at.width - card.width / scale) / 2);
   const inY = Math.max(0, (at.height - card.height / scale) / 2);
-  return { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, clipPath: `inset(${inY}px ${inX}px round ${RADIUS / scale}px)` };
+  return { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, clipPath: `inset(${inY}px ${inX}px round ${radius / scale}px)` };
 }
 
-const AS_ITSELF: Keyframe = { transform: "none", clipPath: `inset(0px 0px round ${RADIUS}px)` };
+const AS_ITSELF: Keyframe = { transform: "none", clipPath: "inset(0px 0px round var(--radius-lg))" };
 
 /** The image opened, if one is; mounted once, by the app. */
 export function ImageViewer() {
   const shown = useSyncExternalStore(watch, () => viewing);
-  return shown ? createPortal(<Viewer key={shown.file.url} file={shown.file} from={shown.from} />, document.body) : null;
+  return shown ? createPortal(<Viewer {...shown} />, document.body) : null;
+}
+
+/** Keep the focus on the viewer's controls, including when Close is the only one. */
+function viewerKey(e: KeyboardEvent, close: () => void, move: (by: number) => void) {
+  if (e.key === "Escape") close();
+  else if (e.key === "ArrowLeft") move(-1);
+  else if (e.key === "ArrowRight") move(1);
+  else if (e.key === "Tab") {
+    const buttons = [...e.currentTarget.querySelectorAll("button")];
+    const at = buttons.findIndex((button) => button === document.activeElement);
+    buttons[(at + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus();
+  } else return;
+  e.preventDefault();
+  e.stopPropagation();
 }
 
 /**
- * Over a dimmed window (`.overlay`), the image as big as it fits, grown from its card (MS, eased), its card's image hidden
- * meanwhile, so it moves; a click anywhere, or Escape, shrinks it back into its card (or fades it, its card gone) and closes
- * it, the card's image back, the focus back where it was. With less motion asked for, at once.
+ * Grow from the clicked card, hiding just that copy. Fade out on another slide or if the card has gone away.
+ * With less motion asked for, show and dismiss at once.
  */
-function Viewer({ file, from }: { file: FileUIPart; from: HTMLImageElement }) {
+function Viewer({ files, start, from }: Viewing) {
+  const [index, setIndex] = useState(start);
+  const file = files[index];
   const image = useRef<HTMLImageElement>(null);
   const dim = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const closing = useRef(false);
-  const [at] = useState(() => placed({ width: from.naturalWidth || from.width, height: from.naturalHeight || from.height }));
   const ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : MS;
   useLayoutEffect(() => {
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     closeButton.current?.focus({ preventScroll: true });
-    if (from.isConnected) image.current?.animate([asCard(from.getBoundingClientRect(), at), AS_ITSELF], { duration: ms, easing: EASE });
+    if (from?.isConnected && image.current) image.current.animate([asCard(from, image.current), AS_ITSELF], { duration: ms, easing: EASE });
     dim.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: EASE });
     return () => before?.focus({ preventScroll: true });
-  }, [from, at, ms]);
+  }, [from, ms]);
+  useLayoutEffect(() => {
+    if (!from || index !== start) return;
+    from.classList.add("viewed");
+    return () => from.classList.remove("viewed");
+  }, [from, index, start]);
+  const move = (by: number) => {
+    if (!closing.current) setIndex((i) => (i + by + files.length) % files.length);
+  };
   const close = () => {
     const [img, backdrop] = [image.current, dim.current];
     if (closing.current || !img || !backdrop) return;
     closing.current = true;
-    const back = from.isConnected && from.checkVisibility() ? asCard(from.getBoundingClientRect(), at) : { ...AS_ITSELF, opacity: 0 };
+    const back = index === start && from?.isConnected && from.checkVisibility() ? asCard(from, img) : { opacity: 0 };
     const going = [img.animate([AS_ITSELF, back], { duration: ms, easing: EASE, fill: "forwards" }), backdrop.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: EASE, fill: "forwards" })];
     void Promise.all(going.map((a) => a.finished)).finally(() => setViewing(null));
   };
+  if (!file) return null;
   return (
     <div
       className="image-viewer"
@@ -171,17 +179,18 @@ function Viewer({ file, from }: { file: FileUIPart; from: HTMLImageElement }) {
       aria-modal="true"
       aria-label={file.filename ?? "Image"}
       onClick={close}
-      onKeyDown={(e) => {
-        // Close is the only tab stop in the viewer.
-        if (e.key !== "Escape" && e.key !== "Tab") return;
-        e.preventDefault();
-        e.stopPropagation();
-        if (e.key === "Escape") close();
-      }}
+      onKeyDown={(e) => viewerKey(e, close, move)}
     >
       <div ref={dim} className="overlay image-viewer-dim" />
-      <img ref={image} className="image-viewer-image" src={file.url} alt={file.filename ?? ""} draggable={false} style={at} />
+      <img key={index} ref={image} className="image-viewer-image" src={file.url} alt={file.filename ?? "Image"} draggable={false} />
       <DialogClose ref={closeButton} />
+      {files.length > 1 && (
+        <div className="image-viewer-nav" onClick={(e) => e.stopPropagation()}>
+          <button type="button" className="icon-button" aria-label="Previous image" aria-keyshortcuts="ArrowLeft" onClick={() => move(-1)}><ChevronLeft size={16} /></button>
+          <span aria-live="polite">{index + 1} / {files.length}</span>
+          <button type="button" className="icon-button" aria-label="Next image" aria-keyshortcuts="ArrowRight" onClick={() => move(1)}><ChevronRight size={16} /></button>
+        </div>
+      )}
     </div>
   );
 }

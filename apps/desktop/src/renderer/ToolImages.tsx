@@ -1,0 +1,80 @@
+import type { FileUIPart } from "ai";
+import { viewFrom } from "./FileCards";
+
+const PREVIEWS = 3;
+
+/** Only use bytes the tool returned. A path or web address alone may no longer show what the agent saw. */
+function image(data: unknown, mediaType: unknown, filename: string): FileUIPart[] {
+  if (typeof data !== "string" || !data || typeof mediaType !== "string" || !mediaType.startsWith("image/")) return [];
+  return [{ type: "file", filename, mediaType, url: `data:${mediaType};base64,${data}` }];
+}
+
+/** A plugin can return several images interleaved with text. */
+function pluginImage(part: unknown): FileUIPart[] {
+  if (!part || typeof part !== "object" || !("type" in part) || part.type !== "image" || !("data" in part) || !("mimeType" in part)) return [];
+  return image(part.data, part.mimeType, "Image");
+}
+
+/** A file read from disk or the web, a browser screenshot, or an MCP result. */
+function readImages(output: Record<string, unknown>): FileUIPart[] {
+  if (Array.isArray(output.content)) return output.isError === true ? [] : output.content.flatMap(pluginImage);
+  if (typeof output.image === "string") return image(output.image, output.mediaType || "image/png", "Screenshot");
+  const name = output.path ?? output.url;
+  return image(output.data, output.mediaType, typeof name === "string" ? name : "Image");
+}
+
+// The SDK keeps completed results while streaming the rest of a reply. Build their data URLs just once.
+const byOutput = new WeakMap<object, FileUIPart[]>();
+export function imagesOf(output: Record<string, unknown>): FileUIPart[] {
+  const saved = byOutput.get(output);
+  if (saved) return saved;
+  const images = readImages(output);
+  if (images.length) byOutput.set(output, images);
+  return images;
+}
+
+/** Each call shows its own images but opens the whole run, in call order. */
+export type Pictures = { gallery: FileUIPart[]; start: number; count: number };
+
+export function ToolImages({ gallery, start, count }: Pictures) {
+  if (!count) return null;
+  const more = count - PREVIEWS;
+  return (
+    <div className="tool-images">
+      {gallery.slice(start, start + Math.min(count, PREVIEWS)).map((file, i) => (
+        <button
+          key={i}
+          type="button"
+          className="tool-thumbnail"
+          aria-haspopup="dialog"
+          aria-label={`View ${file.filename ?? "image"} (${start + i + 1} of ${gallery.length})`}
+          onClick={(e) => viewFrom(gallery, e.currentTarget, start + i)}
+        >
+          <img src={file.url} alt="" loading="lazy" draggable={false} />
+        </button>
+      ))}
+      {more > 0 && (
+        <button
+          type="button"
+          className="tool-images-more"
+          aria-haspopup="dialog"
+          aria-label={`View ${more} more ${more === 1 ? "image" : "images"}`}
+          onClick={(e) => viewFrom(gallery, e.currentTarget, start + PREVIEWS)}
+        >
+          +{more}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The full image in an expanded file or screenshot result opens the same viewer as its thumbnail. */
+export function ToolImage({ gallery, start }: Pictures) {
+  const file = gallery[start];
+  if (!file) return null;
+  return (
+    <button type="button" className="tool-image-open" aria-haspopup="dialog" onClick={(e) => viewFrom(gallery, e.currentTarget, start)}>
+      <img className="tool-call-image" alt={file.filename} src={file.url} draggable={false} />
+    </button>
+  );
+}

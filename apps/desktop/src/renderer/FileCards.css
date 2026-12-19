@@ -46,8 +46,8 @@
   cursor: zoom-in;
 }
 
-/* Open over the window (ImageViewer): hidden here, so it moves out of the card and back, never two of it. */
-.file-card.image img.viewed {
+/* Hide only the image the viewer grew from. The same image may also be in a tool group's heading. */
+img.viewed {
   visibility: hidden;
 }
 
@@ -117,7 +117,7 @@
 
 /*
  * An image opened: over everything, dialogs too, the window dimmed as under a dialog (.overlay), the image on whole pixels
- * (Viewer), --radius-lg and --shadow-lg, as a dialog is. A click anywhere closes it.
+ * (Viewer), --radius-lg and --shadow-lg, as a dialog is. Leave 48 on each side for the controls.
  */
 .image-viewer {
   position: fixed;
@@ -134,10 +134,37 @@
 
 .image-viewer-image {
   position: fixed;
+  inset: 0;
   z-index: 1;
+  max-width: calc(100vw - 96px);
+  max-height: calc(100vh - 96px);
+  margin: auto;
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   will-change: transform, clip-path;
+}
+
+.image-viewer-nav {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--input);
+  box-shadow: var(--shadow-sm);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+}
+
+.image-viewer-nav .icon-button:focus-visible {
+  background: var(--hover);
 }
 
 /* As in a dialog's header, on its own surface so the dimmed window can't obscure the X. */

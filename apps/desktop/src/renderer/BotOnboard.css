@@ -321,11 +321,11 @@
   animation: onboard-commit 6.5s infinite both;
 }
 
-.onboard-art :is(.c1, .ok1 .okin) {
+.onboard-art :is(.c1, .pk1, .ok1 .okin) {
   animation-delay: 180ms;
 }
 
-.onboard-art :is(.c2, .ok2 .okin) {
+.onboard-art :is(.c2, .pk2, .ok2 .okin) {
   animation-delay: 360ms;
 }
 
@@ -349,24 +349,9 @@
   }
 }
 
-/*
- * Each commit's dot, all sent at once when the first was before (13%), at one speed (the far one's, 110px in 16%), drawn
- * under the commits and the bot's tile: they go in a row as far apart as the commits (38px), behind the commits they pass,
- * and into the bot one by one, the nearest first, the last in at 29% as before (the user's call, Dec 18: "space those out
- * (so they dont group together) but not make it slower": each took the same time whatever its way, so the far one, three
- * times faster, caught the others up at the bot).
- */
 .onboard-art .pk {
   fill: var(--text);
-  animation: onboard-packet 6.5s linear infinite both;
-}
-
-.onboard-art .pk1 {
-  animation-name: onboard-packet-1;
-}
-
-.onboard-art .pk2 {
-  animation-name: onboard-packet-2;
+  animation: onboard-packet 6.5s infinite both;
 }
 
 @keyframes onboard-packet {
@@ -376,64 +361,16 @@
     transform: translateX(0);
   }
 
-  13.5% {
+  15% {
     opacity: 1;
   }
 
   29% {
-    opacity: 1;
+    opacity: 0.9;
     transform: translateX(var(--dx));
   }
 
-  29.1%,
-  100% {
-    opacity: 0;
-    transform: translateX(var(--dx));
-  }
-}
-
-/* The middle commit's, 72px: in 10.47%. */
-@keyframes onboard-packet-1 {
-  0%,
-  13% {
-    opacity: 0;
-    transform: translateX(0);
-  }
-
-  13.5% {
-    opacity: 1;
-  }
-
-  23.47% {
-    opacity: 1;
-    transform: translateX(var(--dx));
-  }
-
-  23.57%,
-  100% {
-    opacity: 0;
-    transform: translateX(var(--dx));
-  }
-}
-
-/* The nearest's, 34px: in 4.95%. */
-@keyframes onboard-packet-2 {
-  0%,
-  13% {
-    opacity: 0;
-    transform: translateX(0);
-  }
-
-  13.5% {
-    opacity: 1;
-  }
-
-  17.95% {
-    opacity: 1;
-    transform: translateX(var(--dx));
-  }
-
-  18.05%,
+  31%,
   100% {
     opacity: 0;
     transform: translateX(var(--dx));

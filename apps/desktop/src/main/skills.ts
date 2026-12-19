@@ -41,21 +41,6 @@ const BUILT_IN = [
       "If a teammate is working on the same thing, stop before changing anything and ask the user with ask_user_options whether to go ahead anyway, saying who, their task, and where it stands (its status, and how long ago). " +
       "If theirs is only related, say so in a line, then go on. If nothing overlaps, say nothing about it.\n",
   },
-  {
-    id: "build-bot",
-    name: "Build a review bot",
-    description: "A Main agent follows this in a session started to build one of the project's review bots (a bot's Onboard me, Build for me).",
-    content: [
-      "You're building a review bot with the user: the instructions it checks each session's commits against, when the session finishes. Its name, and whatever they've written for it so far, are in their message.",
-      "",
-      "1. First, before any tool, tell them in a line what you'll do: look through the project for a minute, then ask what the bot should check. Never work long without a word to them.",
-      "2. Look, briefly: a minute at most, a handful of calls, only enough to ask good questions. What the project says of itself (its README, AGENTS.md or CLAUDE.md), how it's tested, linted and built, and its recent git history (what keeps breaking or getting reverted). With list_chats, search_chats and read_chat, its recent sessions, teammates' too, for what the user kept asking agents to fix. With list_reviewers, its other bots, so this one doesn't repeat them.",
-      "3. Ask what matters. With ask_user_options, offer the two to four checks the project needs most, each with a line on what you saw that makes it matter, and let them add their own. One round of questions, two at most. Build on what they've written; never drop it unless they say so. A word or two (\"hi\", \"test\") is a placeholder, not instructions, and the bot's name may have been made up from it: then guess nothing from either, and ask what it should check.",
-      "4. Draft it the way the project's bots are written: a sentence or two per check, what to check in each commit and what fails it (\"Check that …. Fail on …\"), concrete to this project (its folders, commands, conventions), nothing a linter or the tests already catch, and nothing the bot can't see from the commit and the repository.",
-      "5. Show the draft and ask whether to save it. Once they agree, save it with set_reviewer_instructions, by the bot's name, and say it's saved.",
-      "",
-    ].join("\n"),
-  },
 ] satisfies Omit<Skill, "custom">[];
 
 /** Each as built in unless the user changed it in Settings: theirs is kept as a Markdown file, skills/<id>.md. */

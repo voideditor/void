@@ -680,11 +680,11 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await page.locator(".skill").first().waitFor();
   const skillNames = await until(async () => {
     const names = await page.locator(".skill-name").allInnerTexts();
-    return names.length === 7 && names;
+    return names.length === 6 && names;
   }, 5000);
   check(
-    JSON.stringify(skillNames) === JSON.stringify(["Push", "Create PR", "Merge PR", "Merge branches", "Check for overlap", "Build a review bot", "System prompt"]),
-    "Settings has Skills: Push, Create PR, Merge PR, Merge branches, Check for overlap, Build a review bot; then the System prompt, to read",
+    JSON.stringify(skillNames) === JSON.stringify(["Push", "Create PR", "Merge PR", "Merge branches", "Check for overlap", "System prompt"]),
+    "Settings has Skills: Push, Create PR, Merge PR, Merge branches, Check for overlap; then the System prompt, to read",
     await page.locator(".skill-name").allInnerTexts(),
   );
   const createSkill = page.locator('.skill[data-skill="create-pr"]');

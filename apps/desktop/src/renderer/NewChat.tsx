@@ -88,8 +88,8 @@ const PRIORITY_OPTIONS = [
   ...PRIORITIES.map((p, i) => ({ value: p, label: PRIORITY_LABEL[p], icon: <PriorityIcon priority={p} />, keys: String(i + 1) })),
 ];
 
-/** What the box sends: what it makes, its name (blank, the model names it), priority, where it starts (its Status), who sees it, and the bot a session's started to build (Onboard me). */
-export type NewTask = { title: string; priority?: Priority; status?: WorkState; visibility: Visibility; buildsBot?: string } & ({ kind: "run" | "reviewer" } | { kind: "recurring"; schedule: Schedule });
+/** What the box sends: what it makes, its name (blank, the model names it), priority, where it starts (its Status), and who sees it. */
+export type NewTask = { title: string; priority?: Priority; status?: WorkState; visibility: Visibility } & ({ kind: "run" | "reviewer" } | { kind: "recurring"; schedule: Schedule });
 
 type Fields = { title: string; priority: Priority | undefined; status: WorkState; kind: Kind };
 const NO_FIELDS: Fields = { title: "", priority: undefined, status: "in_progress", kind: "run" };

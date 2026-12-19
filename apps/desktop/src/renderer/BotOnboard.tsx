@@ -88,7 +88,7 @@ export function BotOnboard({ bot, shell }: { bot: RepoReviewer; shell: Shell }) 
  * right"), a page once read not again; once its first two have been read, ever, on this computer, it opens on its last
  * ("remember if the user has seen the onboarding before, ever, and if thats the case just bring them to pick a starting
  * bot page"). Then a bot to start from: Build for me (a session that builds it with you, from
- * what's written: the Main agent follows Build a review bot, never named to it), or one of the examples, its words added
+ * what's written: an ordinary session, only its first message written for you), or one of the examples, its words added
  * to the bot's (yours to change).
  */
 function Onboarding({ bot, shell, onClose }: { bot: RepoReviewer; shell: Shell; onClose: () => void }) {
@@ -247,12 +247,16 @@ function NextButton({ ready, label, onPress }: { ready: boolean; label: string; 
   );
 }
 
-/** Build for me: a session in the bot's project, opened, asking its Main agent to build the bot with you, with what's written for it so far. */
+/**
+ * Build for me: a session in the bot's project, opened, asking its Main agent to build the bot with you, with what's
+ * written for it so far; an ordinary session, as the board's box makes one, no skill of its own (the user's call, Dec 18:
+ * "dont add this skill ... we will add skills and uversally give it to all sessiions in the future").
+ */
 function buildForMe(bot: RepoReviewer, shell: Shell) {
   const target = projectTarget(bot.projectId);
   const now = asTyped(bot.instructions).trim();
   const text = [`Build the review bot “${bot.name}” with me.`, ...(now ? [`What I've written for it so far:\n\n${now}`] : [])].join("\n\n");
-  makeTask(shell, { target, send: null, files: [] }, target, { text, task: { title: "", visibility: "shared", kind: "run", buildsBot: bot.id } }).catch(report);
+  makeTask(shell, { target, send: null, files: [] }, target, { text, task: { title: "", visibility: "shared", kind: "run" } }).catch(report);
 }
 
 /** An example to start from: its words the bot's instructions, after what's there (nothing written over). */

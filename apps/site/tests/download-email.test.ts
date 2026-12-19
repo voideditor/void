@@ -67,11 +67,11 @@ test("reserve pseudonymous quotas before sending a fixed desktop link, with the 
   assert.ok(message.text.split("\n").includes(url));
   assert.match(message.html, /<h1\b[^>]*>Download Void<\/h1>/);
   assert.ok(message.html.includes(`<a href="${url}" style="`));
-  const body = "Use this link to download Void for macOS, Windows, or Linux.";
+  const body = "You asked us to send you a reminder email to download Void, so here we are! Whenever you're ready to download Void on your computer, just follow the link below.";
   assert.ok(message.text.includes(body));
-  assert.ok(message.html.includes(body));
-  assert.match(message.html, />Download Void<\/a>/);
-  assert.ok(message.text.includes("Download Void\n" + url));
+  assert.ok(message.html.includes(body.replaceAll("'", "&#39;")));
+  assert.match(message.html, />Go to download<\/a>/);
+  assert.ok(message.text.includes("Go to download\n" + url));
   assert.doesNotMatch(JSON.stringify(message), /INJECTED/i);
 });
 

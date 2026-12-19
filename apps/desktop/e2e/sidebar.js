@@ -195,14 +195,36 @@ const savedThreads = () => savedChats(DATA);
     page
       .waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, title, { timeout: 5000 })
       .then(() => true, () => false);
-  /** Open the named board from its sidebar row. */
-  const openKanban = async (name) => {
-    await projectRow(name).locator(".row-main").click();
-    await page.waitForFunction((t) => document.querySelector(".kanban .board-title")?.textContent === t, name, { timeout: 5000 });
+  /** The Done group's heading on the Kanban shown: Done starts folded; clicked, its rows slide open. */
+  const doneHeading = page.locator('.kanban .kanban-group[data-group="done"] > .kanban-heading');
+  /** Done's rows, once they've slid open: a transition, slower in a hidden window, during which they'd still move. */
+  const doneOpened = () =>
+    page.waitForFunction(
+      () => document.querySelector('.kanban .kanban-group[data-group="done"] > .kanban-heading')?.getAttribute("aria-expanded") === "true" && !!document.querySelector('.kanban .kanban-group[data-group="done"] .task-row'),
+      null,
+      { polling: 100, timeout: 5000 },
+    );
+  /** Opens Done, if it's there and folded. */
+  const openDone = async () => {
+    if ((await doneHeading.count()) === 0 || (await doneHeading.getAttribute("aria-expanded")) === "true") return;
+    await doneHeading.click();
+    await doneOpened();
   };
-  /** Open a task's first chat from its board row. */
+  /** `name`'s Kanban (a project's, or the No project one), from its row in the sidebar; with `done`, its Done group unfolded. */
+  const openKanban = async (name, { done = false } = {}) => {
+    await projectRow(name).locator(".row-main").click();
+    await page.waitForFunction((t) => document.querySelector(".kanban .board-title")?.textContent === t, name === "No project" ? name : `${name}`, { timeout: 5000 });
+    if (done) await openDone();
+  };
+  /** Opens a task from its project's Kanban (shop's, unless said): its row there (under Done, unfolded, if it's there), its first chat. */
   const openTask = async (title, project = "shop") => {
     await openKanban(project);
+    // Not there, or there but folded (a folded group's rows are kept, out of reach): under Done.
+    const reachable = await page.evaluate((t) => {
+      const row = [...document.querySelectorAll(".kanban .task-row")].find((r) => r.dataset.title === t);
+      return !!row;
+    }, title);
+    if (!reachable) await openDone();
     await taskRow(title).click();
     await titleIs(title);
   };
@@ -312,12 +334,12 @@ const savedThreads = () => savedChats(DATA);
   const dbRow = taskRow("Refactor the DB");
   const loginRow = taskRow("Add login");
 
-  // A merge leaves the task's activity at Ready.
+  // ---- The first project's tasks are In progress. A merged task stays Ready until marked Done.
   // Each heading has a caret, name and count. The sidebar's rows show no line counts or next steps.
   await loginRow.waitFor({ timeout: 15000 });
   await longRow.waitFor({ timeout: 15000 });
   const docsTask = await longRow.evaluate((el) => ({ group: el.closest(".kanban-group").dataset.group, status: el.dataset.status ?? null }));
-  check(same(docsTask, { group: "in_progress", status: "ready" }), "the merged docs task stays Ready in In progress", docsTask);
+  check(same(docsTask, { group: "in_progress", status: "ready" }), "merged into main, the docs' task stays In progress, Ready (Done is marked, by its Main agent or you: never by a merge)", docsTask);
   const headings = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban .kanban-group > .kanban-heading")].map((h) => ({
       name: h.querySelector(".label")?.textContent,
@@ -347,7 +369,7 @@ const savedThreads = () => savedChats(DATA);
   const look = await page.evaluate(() => {
     const newTask = [...document.querySelectorAll(".sidebar-top .row")].find((r) => r.querySelector(".label")?.textContent === "New");
     const head = document.querySelector(".sidebar-head");
-    const style = (el, size) => { const s = getComputedStyle(el); return `${size ?? s.fontSize} ${s.fontWeight} ${s.color}`; };
+    const style = (el) => { const s = getComputedStyle(el); return `${s.fontSize} ${s.fontWeight} ${s.color}`; };
     const left = (el) => Math.round(el.getBoundingClientRect().left);
     const rows = [...document.querySelectorAll(".tree .row")];
     return {
@@ -356,7 +378,16 @@ const savedThreads = () => savedChats(DATA);
       extras: document.querySelectorAll(".sidebar :is(.sidebar-top, .tree, .sidebar-bottom) :is([data-chat], [data-title], .row-caret, .caret, .lucide-message-square)").length,
       slots: rows.map((r) => r.querySelector(".row-main").firstElementChild?.className),
       text: [...new Set(rows.map((r) => style(r.querySelector(".label"))))],
-      expectedName: style(newTask.querySelector(".label"), getComputedStyle(newTask).getPropertyValue("--text-sm").trim()),
+      newTask: style(newTask.querySelector(".label")),
+      // A project's name, as Claude's group names: 12, New's weight, --muted.
+      groupName: (() => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--muted)";
+        document.body.append(probe);
+        const muted = getComputedStyle(probe).color;
+        probe.remove();
+        return `12px ${getComputedStyle(newTask.querySelector(".label")).fontWeight} ${muted}`;
+      })(),
       heights: rows.map((r) => Math.round(r.getBoundingClientRect().height)),
       apart: rows.slice(1).map((r, i) => Math.round(r.getBoundingClientRect().top - rows[i].getBoundingClientRect().bottom)),
       // Where its background shows (pointed at, chosen): in from its top and its bottom.
@@ -376,9 +407,9 @@ const savedThreads = () => savedChats(DATA);
   check(look.extras === 0, "no row has a caret, a chat's icon, or a chat of its own");
   check(look.slots.every((c) => c === "label"), "each row is its name alone, no letter before it", look.slots);
   check(
-    same(look.text, [look.expectedName]),
-    "project names use the smaller text size with the same weight and color as New",
-    { rows: look.text, expected: look.expectedName },
+    look.text.length === 1 && look.text[0] === look.groupName && look.text[0] !== look.newTask,
+    "project names a step smaller than the rows' words and dimmer (12, --muted, regular: never the small medium label), as Claude's group names are",
+    { rows: look.text, groupName: look.groupName, newTask: look.newTask },
   );
   check(
     look.heights.every((h) => h === 34) && look.apart.every((a) => a === 0) && same(look.insets, ["1px 1px"]),
@@ -497,14 +528,14 @@ const savedThreads = () => savedChats(DATA);
   await page.locator(".kanban .composer-more").click();
   await page.locator(".kanban .composer-props").waitFor({ timeout: 3000 });
   const noProjectBox = { props: (await page.locator(".kanban .composer-props .pill .pill-label").allInnerTexts()).map((t) => t.trim()) };
-  await page.locator('.kanban .composer-settings .pill[aria-label="Makes"]').click();
+  await page.locator('.kanban .pill[aria-label="Makes"]').click();
   noProjectBox.makes = await page.locator(".select-menu .menu-item .label").allInnerTexts();
   await page.keyboard.press("Escape");
   await page.locator(".select-menu").waitFor({ state: "detached" });
   await page.locator(".kanban .composer-more").click();
   check(
-    same(noProjectBox, { props: ["No priority", "You"], makes: ["Session", "Review bot", "Repeats"] }),
-    "No project has the same priority and task kinds as a project board",
+    same(noProjectBox, { props: ["In progress", "No priority", "You"], makes: ["Session", "Review bot", "Repeats"] }),
+    "No project has the same status, priority and task kinds as a project board",
     noProjectBox,
   );
   await shot("no-project.png", { x: 0, y: 0, width: 1200, height: 780 });
@@ -531,7 +562,7 @@ const savedThreads = () => savedChats(DATA);
   for (const title of ["Sketch an idea", "Call the bank"]) {
     await taskRow(title).click({ button: "right" });
     await page.getByRole("menu").waitFor();
-    if (title === "Sketch an idea") check(same(await menuEntries(), ["Priority", "Rename R", "Archive A", "Delete… D"]), "a chat in No project offers Priority, Rename, Archive and Delete", await menuEntries());
+    if (title === "Sketch an idea") check(same(await menuEntries(), ["Priority", "Status", "Rename R", "Archive A", "Delete… D"]), "a chat in No project offers Priority, Status, Rename, Archive and Delete", await menuEntries());
     await page.getByRole("menuitem", { name: "Delete…" }).click();
     await alert.getByRole("button", { name: "Delete" }).click();
     await taskRow(title).waitFor({ state: "detached", timeout: 5000 });
@@ -549,7 +580,7 @@ const savedThreads = () => savedChats(DATA);
   );
 
   // ---- on the board, a task's ⋯ over the time
-  await openKanban("shop");
+  await openKanban("shop", { done: true });
   await longRow.waitFor();
   const rows = { project: shopRow, task: dbRow, long: longRow };
   // The board's column is wide (up to 1100): a long name's cut with an ellipsis once it doesn't fit.
@@ -590,7 +621,7 @@ const savedThreads = () => savedChats(DATA);
   );
 
   // ---- a row clicked opens its task: its chat, and (its branch has changes) them beside it, Changes in front
-  await openKanban("shop");
+  await openKanban("shop", { done: true });
   await longRow.click();
   await titleIs(DOCS_TASK);
   await page.waitForTimeout(300);
@@ -783,8 +814,8 @@ const savedThreads = () => savedChats(DATA);
   await outline.click({ button: "right" });
   await page.getByRole("menu").waitFor();
   check(
-    JSON.stringify(await menuEntries()) === JSON.stringify(["Priority", "Rename R", "Archive A", "Delete… D"]),
-    "a chat without a worktree or schedule offers Priority, Rename, Archive and Delete",
+    JSON.stringify(await menuEntries()) === JSON.stringify(["Priority", "Status", "Rename R", "Archive A", "Delete… D"]),
+    "a chat without a worktree or schedule offers Priority, Status, Rename, Archive and Delete",
     await menuEntries(),
   );
   await away();
@@ -886,7 +917,7 @@ const savedThreads = () => savedChats(DATA);
   await away();
 
   // ---- nothing uncommitted any more
-  await openKanban("shop");
+  await openKanban("shop", { done: true });
   git(docs, "checkout", "--", "docs.txt");
   fs.rmSync(path.join(docs, "notes.txt"));
 
@@ -926,7 +957,7 @@ const savedThreads = () => savedChats(DATA);
   );
 
   // ---- every icon centered in its box, and on its row's center line (its name's line)
-  await openKanban("shop");
+  await openKanban("shop", { done: true });
   for (const [name, row] of Object.entries(rows)) {
     await row.hover();
     const off = await row.evaluate((el) => {
@@ -973,11 +1004,11 @@ const savedThreads = () => savedChats(DATA);
   });
   await dbRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();
-  // After a reply, the read action follows Priority.
+  // After a reply, the read action follows Status.
   const dbMenu = await menuItems();
   check(
-    /^Mark as (un)?read U$/.test(dbMenu[1] ?? "") && JSON.stringify(dbMenu.filter((_, i) => i !== 1)) === JSON.stringify(["Priority", "Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]),
-    "a task's menu shows the read action after Priority and before worktree actions",
+    /^Mark as (un)?read U$/.test(dbMenu[2] ?? "") && JSON.stringify(dbMenu.filter((_, i) => i !== 2)) === JSON.stringify(["Priority", "Status", "Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]),
+    "a task's menu shows the read action after Status and before worktree actions",
     dbMenu,
   );
   const worktreeLook = await dbRow.evaluate((el) => ({ background: getComputedStyle(el, "::before").backgroundColor, buttons: getComputedStyle(el.querySelector(".row-buttons")).visibility }));
@@ -1043,8 +1074,8 @@ const savedThreads = () => savedChats(DATA);
   await blogRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();
   check(
-    JSON.stringify(await menuItems()) === JSON.stringify(["Rename R", "Project settings S", "Delete project…"]),
-    "a project's menu has Rename, Project settings and Delete project…",
+    JSON.stringify(await menuItems()) === JSON.stringify(["New session N", "New review bot B", "Rename R", "Project settings S", "Delete project…"]),
+    "a project's menu has New session, New review bot, Rename, Project settings and Delete project…",
     await menuItems(),
   );
   await page.getByRole("menuitem", { name: "Delete project…" }).click();

@@ -3,10 +3,12 @@ import { api } from "./api";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { removeRecurring, updateState } from "./queries";
 import type { MenuEntry } from "./RightClickMenu";
+import { watchMove } from "./moved";
 import { ScheduleDraft } from "./Schedule";
 import { showError } from "./ui/ErrorPopups";
 
 function setPriority(threadId: string, priority: Priority | null) {
+  watchMove(threadId);
   const set = (t: Thread): Thread => {
     const { priority: _, ...rest } = t;
     return priority ? { ...rest, priority } : rest;
@@ -46,6 +48,7 @@ export const repeatMenu = (threadId: string, repeats: Recurring): MenuEntry[] =>
       <ScheduleDraft
         schedule={repeats}
         onSave={(schedule) => {
+          watchMove(threadId);
           if (!schedule) return removeRecurring(repeats.id);
           void updateState(
             () => api.repeatTask(threadId, schedule),

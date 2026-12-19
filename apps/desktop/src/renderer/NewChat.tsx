@@ -1,8 +1,10 @@
 import { CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Play, Plus, RotateCw, User, X } from "lucide-react";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import type { WorkState } from "../shared/kanban";
 import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, type Schedule, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage, platform } from "./api";
+import { STATUS_OPTIONS } from "./boardStatus";
 import { useStacked } from "./boxStack";
 import { agentKey } from "./ChatTabs";
 import { Composer } from "./Composer";
@@ -11,7 +13,7 @@ import { ModelPicker } from "./ModelPicker";
 import { draftKey, draftOf, moveDraft, setDraft } from "./newChatDrafts";
 import { useEasing } from "./newChatEasing";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
-import { BotIcon } from "./stateIcons";
+import { BotIcon, StateIcon } from "./stateIcons";
 import { PermissionPicker } from "./PermissionPicker";
 import { Picker } from "./Picker";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
@@ -46,8 +48,11 @@ let asking: { projectId: string | null; ask: (asked: Ask) => void } | null = nul
 let waiting: Ask | null = null;
 
 /**
- * The board’s New menu picks a mode in the visible composer. + New and ⌘N request a session in the selected project.
- * Focus the matching composer when shown, preserving its draft and whether it’s expanded.
+ * New › picked on a board (no project given: the box shown), + New, a project's row's New session or New review bot
+ * (`projectId`): its box making `kind`, its description focused, what's typed in it kept, folded or out as it was, never
+ * opened out (the user's call, Dec 17: "it should not open expanded mode but instead just focus the chat and choose the
+ * correct setting"). The box shown, if it's that project's (its board's, or All projects' with it picked); else the one
+ * drawn next, as its board shows, takes it as it's drawn (none drawn then, it's forgotten).
  */
 export function askBox(kind: Kind, projectId?: string): void {
   if (asking && (projectId === undefined || asking.projectId === projectId)) return asking.ask({ kind });
@@ -69,11 +74,13 @@ function useAsked(projectId: string | null, asked: (asked: Ask) => void) {
   }, [projectId]);
 }
 
-const enter = platform === "darwin" ? "↩" : "Enter";
+/** What ⌘↩ does, whatever's picked, at the end of the box's placeholder (Ctrl+Enter off a Mac): a Review bot made of what's typed (the user's call, Dec 17). */
+const TO_BOT = `${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} creates a review bot`;
+/** The box's placeholder, as what's picked has ↩ do: a Session, ↩ runs it (Enter off a Mac); a Review bot, what to ask of it. */
 const HINT: Record<Kind, string> = {
-  run: `${enter} to run`,
+  run: `${platform === "darwin" ? "↩" : "Enter"} to run, ${TO_BOT}`,
   reviewer: "Check each PR for…",
-  recurring: `${enter} to schedule`,
+  recurring: TO_BOT,
 };
 /** Linear's keys: 0 none, 1 urgent to 4 low. */
 const PRIORITY_OPTIONS = [
@@ -81,11 +88,11 @@ const PRIORITY_OPTIONS = [
   ...PRIORITIES.map((p, i) => ({ value: p, label: PRIORITY_LABEL[p], icon: <PriorityIcon priority={p} />, keys: String(i + 1) })),
 ];
 
-/** New sessions start in In progress. */
-export type NewTask = { title: string; priority?: Priority; visibility: Visibility } & ({ kind: "run" | "reviewer" } | { kind: "recurring"; schedule: Schedule });
+/** What the box sends: what it makes, its name (blank, the model names it), priority, where it starts (its Status) and who sees it. */
+export type NewTask = { title: string; priority?: Priority; status?: WorkState; visibility: Visibility } & ({ kind: "run" | "reviewer" } | { kind: "recurring"; schedule: Schedule });
 
-type Fields = { title: string; priority: Priority | undefined; kind: Kind };
-const NO_FIELDS: Fields = { title: "", priority: undefined, kind: "run" };
+type Fields = { title: string; priority: Priority | undefined; status: WorkState; kind: Kind };
+const NO_FIELDS: Fields = { title: "", priority: undefined, status: "in_progress", kind: "run" };
 
 export const firstLine = (text: string) => text.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
 
@@ -144,7 +151,7 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
   };
 }
 
-/** The footer shows the selected task type next to the model. */
+/** The task type stays inside the box beside dictation and Send. More options shows the optional title and priority. */
 export function NewChat({ shell: { state, view, justMeFor }, box: { target, send, files }, actions }: { shell: Shell; box: Box; actions: ShellActions }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -164,7 +171,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   // A project made or added from its picker: its page at once, then its board, with what's in the box.
   const here: Box = { target, send: null, files };
   /** Just me applies to one task and resets when the task is sent. */
-  const submit = async (typed: string) => {
+  const submit = (how: Kind) => async (typed: string) => {
     setBusy(true);
     setError(null);
     // Sent: a session's page shows at once, so the box clears and eases shut at once (what was typed put back if it fails); a
@@ -174,13 +181,13 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
       box.fold();
       box.write("");
     };
-    if (making === "run") shut();
-    const { title, priority } = box.fields;
-    const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }) } as const;
-    const made: NewTask = making === "recurring" ? { ...task, kind: making, schedule } : { ...task, kind: making };
+    if (how === "run") shut();
+    const { title, priority, status } = box.fields;
+    const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }), ...(status !== "in_progress" && { status }) } as const;
+    const made: NewTask = how === "recurring" ? { ...task, kind: how, schedule } : { ...task, kind: how };
     try {
       await actions.makeTask({ target, send, files }, target, typed, made);
-      if (making !== "run") shut();
+      if (how !== "run") shut();
       if (justMe.on) setIncognito(justMe.on, false);
       box.clear();
     } catch (err) {
@@ -211,15 +218,16 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
           head={box.shown && <input className="composer-title" aria-label="Name" value={box.fields.title} placeholder="Name" onChange={(e) => box.change({ title: e.target.value })} />}
           props={box.shown && <TaskOptions fields={box.fields} onChange={box.change} me={state.cloud.me?.name} />}
           beside={justMe.pill}
+          kindPicker={<KindPicker kind={making} status={box.fields.status} onChange={(kind) => box.change({ kind })} />}
           trailing={
             <div className="composer-settings">
               {making === "recurring" && <SchedulePill schedule={schedule} onChange={setSchedule} />}
-              <KindPicker kind={making} onChange={(kind) => box.change({ kind })} />
               <ModelPicker onChange={setDefaultModel} onOpenSettings={actions.openApiKeys} />
               <PermissionPicker />
             </div>
           }
-          onSubmit={submit}
+          onSubmit={submit(making)}
+          onSubmitAlt={submit("reviewer")}
         >
           <Expander open={box.open} onToggle={box.toggle} />
           <WorktreePicker target={target} project={project} onPick={(to) => move(to, "worktree")} />
@@ -245,11 +253,21 @@ function Expander({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   );
 }
 
-/** The expanded box shows priority and who's making the session. */
+/**
+ * Opened out, along its bottom: its Status (where it starts on its board, Linear's; In progress at first: running moves it
+ * nowhere, the user's call, Dec 18), its Priority and who's making it (you: only to read). Just me stays by Makes.
+ */
 function TaskOptions({ fields, onChange, me }: { fields: Fields; onChange: (next: Partial<Fields>) => void; me: string | undefined }) {
-  const { priority } = fields;
+  const { status, priority } = fields;
   return (
     <>
+      <Picker
+        label="Status"
+        icon={<StateIcon state={status} />}
+        value={status}
+        options={STATUS_OPTIONS}
+        onChange={(value) => onChange({ status: STATUS_OPTIONS.find((o) => o.value === value)?.value ?? "in_progress" })}
+      />
       <Picker
         label="Priority"
         icon={<PriorityIcon priority={priority} />}
@@ -265,14 +283,20 @@ function TaskOptions({ fields, onChange, me }: { fields: Fields; onChange: (next
   );
 }
 
-function KindPicker({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => void }) {
+/** What the box makes, each its tooltip; a Session's says where it adds to, its Status (opened out; In progress at first). */
+function KindPicker({ kind, status, onChange }: { kind: Kind; status: WorkState; onChange: (kind: Kind) => void }) {
+  const keysOf = (value: string) => {
+    if (value === kind) return "↩";
+    return value === "reviewer" ? "⌘↩" : undefined;
+  };
+  const tipOf = (value: string, tip: string) => (value === "run" ? `Adds to ${STATUS_OPTIONS.find((o) => o.value === status)?.label ?? "In progress"}` : tip);
   return (
     <Picker
       label="Makes"
       align="end"
       icon={KIND[kind].icon}
       value={kind}
-      options={Object.entries(KIND).map(([value, option]) => ({ value, ...option, keys: value === kind ? enter : undefined }))}
+      options={Object.entries(KIND).map(([value, option]) => ({ value, ...option, tip: tipOf(value, option.tip), keys: keysOf(value) }))}
       onChange={(value) => isKind(value) && onChange(value)}
     />
   );

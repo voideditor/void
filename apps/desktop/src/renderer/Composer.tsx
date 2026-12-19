@@ -3,11 +3,12 @@ import clsx from "clsx";
 import { CircleArrowUp, LoaderCircle, Square } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
 import { useDictation } from "./Dictation";
+import { platform } from "./api";
 import { FileCards, useFileTarget } from "./FileCards";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Keys } from "./ui/Keys";
 
-/** Keyboard icons in a placeholder. */
+/** A placeholder's keys (the task box's ↩ and ⌘↩). */
 const KEYS = /([⌘⇧⌥↩]+)/;
 /** Its own unseen, where Hint draws it. */
 const hinted = (placeholder: string) => (KEYS.test(placeholder) ? "hinted" : undefined);
@@ -32,6 +33,8 @@ interface ComposerProps {
   onTextChange: (text: string) => void;
   /** The caller clears the draft on submit and restores it if saving fails. */
   onSubmit: (text: string) => Promise<void>;
+  /** ⌘Enter (Ctrl+Enter off a Mac): the task box's creates a review bot. */
+  onSubmitAlt?: ((text: string) => Promise<void>) | undefined;
   /** Sends what's typed as soon as it's drawn. */
   autoSubmit?: boolean | undefined;
   /** Takes the focus as it's drawn (unless told not to). */
@@ -54,6 +57,7 @@ interface ComposerProps {
   head?: ReactNode;
   props?: ReactNode;
   beside?: ReactNode;
+  kindPicker?: ReactNode;
   /** Under the box, at its left (pickers) and at its right (the model's). */
   children?: ReactNode;
   trailing: ReactNode;
@@ -71,7 +75,7 @@ function useAutoSubmit(autoSubmit: boolean, submit: () => Promise<void>) {
 }
 
 export function Composer(composer: ComposerProps) {
-  const { text, onTextChange, onSubmit, autoSubmit = false, autoFocus = true, busy, onStop, error, onClearError, files = [] } = composer;
+  const { text, onTextChange, onSubmit, onSubmitAlt, autoSubmit = false, autoFocus = true, busy, onStop, error, onClearError, files = [] } = composer;
   const { onRemoveFile, onAttach, onError, head, props, beside, children, trailing } = composer;
   useErrorPopup(error, "Couldn’t send");
   const input = useRef<HTMLTextAreaElement>(null);
@@ -82,10 +86,10 @@ export function Composer(composer: ComposerProps) {
   const filled = text.trim().length > 0 || files.length > 0;
   const readOnly = busy || voice.active;
   const ready = filled && !busy && !composer.saving;
-  const submit = async () => {
+  const submit = async (send = onSubmit) => {
     if (!ready) return;
     voice.stopForSend();
-    await onSubmit(text.trim()).catch(() => {});
+    await send(text.trim()).catch(() => {});
   };
   useAutoSubmit(autoSubmit, submit);
   return (
@@ -123,12 +127,13 @@ export function Composer(composer: ComposerProps) {
           }}
           onKeyDown={(e) => {
             if (voice.keyDown(e)) return;
+            const command = platform === "darwin" ? e.metaKey : e.ctrlKey;
             if (e.key === "Escape" && onStop) {
               e.preventDefault();
               onStop();
             } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              if (!e.repeat) void submit();
+              if (!e.repeat) void submit(command ? onSubmitAlt : onSubmit);
             }
           }}
         />
@@ -136,6 +141,7 @@ export function Composer(composer: ComposerProps) {
         {props && <div className="composer-props">{props}</div>}
         <div className="composer-actions">
           {beside}
+          {composer.kindPicker}
           {voice.button}
           <SendButton ready={ready} busy={busy} onStop={filled || voice.active ? undefined : onStop} />
         </div>

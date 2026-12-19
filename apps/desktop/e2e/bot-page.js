@@ -827,12 +827,10 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // ---- a bot made in the box (its Makes, Review bot): its page once it's made, its first line its name, every line kept
   await openBoard();
   const desc = page.locator(".kanban .composer textarea");
-  const pickReviewBot = async () => {
-    await page.locator('.kanban .composer-settings > [aria-label="Makes"]').click();
-    await page.locator(".select-menu .menu-item", { hasText: "Review bot" }).click();
-    await page.locator(".select-menu").waitFor({ state: "detached" });
-  };
-  await pickReviewBot();
+  await page.locator('.kanban .composer-actions > .pill[aria-label="Makes"]').click();
+  await page.locator(".select-menu .menu-item", { hasText: "Review bot" }).click();
+  await page.locator(".select-menu").waitFor({ state: "detached" });
+  await sleep(300);
   await desc.click();
   await page.keyboard.type("Check the copy reads well");
   await page.keyboard.press("Shift+Enter");
@@ -929,11 +927,10 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // ---- a bot with next to nothing written (under 5 words) opens on its onboarding as its Instructions are come to (the
   // user's call, Dec 18: "if the user gets to the instructions page and there's very little text like <5 words, just open
   // the onboarding to begin with"); Escape closes it; one with 5 or more (Docs) doesn't.
-  // Enter with Review bot selected opens onboarding for a short prompt.
+  // Made in the box (⌘↩) of a few words, its page opened on its Instructions.
   await openBoard();
-  await pickReviewBot();
-  await desc.fill("Check the lint");
-  await desc.press("Enter");
+  await page.fill(".kanban .composer textarea", "Check the lint");
+  await page.press(".kanban .composer textarea", "Meta+Enter");
   await page.locator(".bot-page .bot-instructions-box").waitFor({ timeout: 8000 });
   const autoOpened = await onboard.waitFor({ timeout: 3000 }).then(() => true, () => false);
   const autoStep = autoOpened ? (await pageLook()).step : null;

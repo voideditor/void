@@ -1,12 +1,13 @@
 import { Circle, CircleCheck, CircleDashed, CircleX, createLucideIcon, RotateCw, type LucideIcon } from "lucide-react";
-import { rowStateName, type TaskRowState } from "../shared/kanban";
+import { boardGroupName, type BoardGroup } from "../shared/kanban";
 
 /**
- * The board and sidebar use the same icons for saved task states and bots.
+ * The board's states, each one icon, drawn the same wherever it's shown: on a row where its status goes and by its name in a
+ * Status menu (docs/design.md, State icon): its groups' (Done, In progress, Repeats, Todo, Backlog, Canceled), and Bots'.
  * Lucide's at 14, Bots' our own, all one gray, --muted, but Done's green check (styles.css). In progress's and Recurring's
  * are a ring with a dot in it.
  */
-export type BoardState = TaskRowState | "bots";
+export type BoardState = BoardGroup | "bots";
 
 /** What a task's agents are doing, by its row's dot: at work (the void's static), asking you, or done since you last looked. */
 export type Activity = "running" | "asking" | "new";
@@ -39,15 +40,15 @@ const ICONS: Record<BoardState, LucideIcon> = {
 const DOTTED: ReadonlySet<BoardState> = new Set(["in_progress", "recurring"]);
 
 /**
- * A board state's icon: on a row where its status goes (a task's status or a bot's robot), as the
- * sidebar's rows have it, under its heading's arrow, never on a heading (the user's calls, Dec 17:
+ * A board state's icon: on a row where its status goes (a task's not in progress: its group's; a bot's, Bots'), as the
+ * sidebar's rows have it, under its heading's arrow, and in a Status menu; never on a heading (the user's calls, Dec 17:
  * its arrow in the icon's place). A row's at work, asking or new to you: its dot over it (`activity`, in its ring's place
  * for one with a dot; the user's call, Dec 18: "everything should overlay both (dot and symbol)").
  */
 export function StateIcon({ state, activity = null }: { state: BoardState; activity?: Activity | null }) {
   const Icon = ICONS[state];
   return (
-    <span className="state-icon" data-state={state} role="img" aria-label={state === "bots" ? "Bots" : rowStateName(state)}>
+    <span className="state-icon" data-state={state} role="img" aria-label={state === "bots" ? "Bots" : boardGroupName(state)}>
       <Icon size={14} />
       {activity ? <ActivityDot activity={activity} /> : DOTTED.has(state) && <span className="state-icon-dot" />}
     </span>

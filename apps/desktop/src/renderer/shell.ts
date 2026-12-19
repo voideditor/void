@@ -10,7 +10,7 @@ import { useConnectGitHub } from "./ConnectGitHub";
 import type { Scope } from "./Kanban";
 import { madeWith, whenChangesRead } from "./changesFirst";
 import { agentBeingMade, startMaking } from "./making";
-import { askBox } from "./NewChat";
+import { askBox, type Kind } from "./NewChat";
 import { draftKey } from "./newChatDrafts";
 import { sidebarProjects } from "./openProjects";
 import { useRemoteNavigation } from "./remoteReads";
@@ -433,14 +433,15 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     whenChangesRead(chat, () => openThread(threadId), !((chat.sideOf ?? threadId) in s.sides));
   };
   const showBoard = (target: Target) => (s.boxPlaces.has(draftKey(target)) ? s.setView(boxAt(target)) : startNew(target));
-  /** + New and ⌘N focus the session composer on the current board or the first available project. */
-  const newTask = () => {
-    const projectId = s.at?.projectId ?? s.listedProjects.at(0)?.id;
-    askBox("run", projectId);
+  /** A project's board (none: All projects), its box making `kind`, focused, folded or out as it was (the user's call, Dec 17). */
+  const newTaskIn = (projectId: string | undefined, kind: Kind = "run") => {
+    askBox(kind, projectId);
     if (projectId) showBoard(projectTarget(projectId));
     else s.setView({ kind: "all" });
     requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".kanban .new-chat textarea")?.focus());
   };
+  /** + New and ⌘N focus the session composer on the current board or the first available project. */
+  const newTask = () => newTaskIn(s.at?.projectId ?? s.listedProjects.at(0)?.id);
   /**
    * Where a page's Back goes (as ⌘W does, and ⌘← with its box empty): the page a link on it opened this one from, if one
    * did; else All projects if it was opened from there, else its board; the page it leaves kept for ⌘→.
@@ -468,7 +469,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
   };
   return {
     markBox, startNew, openThread, pickThread, showBoard, goBack, goForward,
-    newTask,
+    newTask, newTaskIn,
     /** The chat shown, deleted: the place's tab shown before it, else its neighbor, else its project's board. */
     leaveChat: (threadId: string) => {
       if (threadId !== s.shownKey || !s.at || !s.atPlace) return;

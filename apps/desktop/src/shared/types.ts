@@ -1,4 +1,5 @@
 import type { FileUIPart, UIMessage } from "ai";
+import type { WorkState } from "./kanban";
 import type { ReviewRun } from "./reviewRuns";
 import type { CloudState, RemoteTask, TeammateRequest } from "./teams";
 import type { WorkItem } from "./work";
@@ -339,13 +340,16 @@ export interface Thread {
   mode?: ChatMode;
   /** Saved by an older version before the task was started. No worktree or reply until the user starts it. */
   unassigned?: true;
-  /** The user chose Todo for an unstarted or shelved task. Otherwise its row shows Backlog. */
+  /** In the Kanban's Todo, not its Backlog: one not started, or one started and moved back (`shelved`), by its Status. */
   todo?: true;
-  /** A started task marked Backlog or Todo keeps its worktree and chats. Replies leave the chosen status unchanged. */
+  /**
+   * Started, and put in the Backlog (or Todo, `todo`) by its Status: its worktree, chats and work kept as they are, at work
+   * all the same; written to, it stays there: only its Status moves it (the user's call, Dec 18).
+   */
   shelved?: true;
-  /** When the user marked the task Done. A new message leaves it Done. */
+  /** When it was marked done (the Kanban's Done): only ever yours to mark (its Status); written to, it stays done. */
   doneAt?: number;
-  /** When the user marked the task Canceled. */
+  /** When it was marked canceled (the Kanban's Canceled, Linear's: closed, not done): only ever yours to mark (its Status). */
   canceledAt?: number;
   /** When its agent last finished a reply: a task's newer than when it was last seen has its row's blue dot. */
   finishedAt?: number;
@@ -355,7 +359,7 @@ export interface Thread {
   startedAt?: number;
   /** How soon it's wanted; unset, no priority. */
   priority?: Priority;
-  /** The schedule that runs this task again every hour, day or week and gives its row the Repeats state. */
+  /** A recurring task (its id): asked its words again every hour, day or week; on the board, in Recurring. */
   recurringId?: string;
   /**
    * Where it is on its board, as it was dragged there: a fractional index (fractional-indexing's), compared as text; unset,
@@ -442,6 +446,8 @@ export interface Recurring extends Schedule {
   title: string;
   text: string;
   priority?: Priority;
+  /** Where its task starts on its board, made (the box's Status); In progress (Repeats) if not given. */
+  status?: WorkState;
   visibility: Visibility;
   /** When it's next asked (ms since the epoch). */
   nextAt: number;
@@ -608,6 +614,8 @@ export interface CreateThreadInput {
   /** Its name; else its message's first line. */
   title?: string;
   priority?: Priority;
+  /** Where it starts on its board (the box's Status, opened out): In progress if not given. */
+  status?: WorkState;
   /** The recurring task making it. */
   recurringId?: string;
 }

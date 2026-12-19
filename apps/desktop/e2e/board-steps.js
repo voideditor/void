@@ -1,5 +1,5 @@
-// A project's board (docs/design.md, The board; Task row; State dot): one session list and Bots. A task's state at its row's
-// left (a saved unassigned task's Backlog icon, a started one's dot alone, blue till it's seen), its history (See history: a
+// A project's board (docs/design.md, The board; Task row; State dot): its groups in order; a task's state at its row's
+// left (Run on hover for saved unassigned tasks; a started one's dot alone: blue till it's seen), its history (See history: a
 // menu, newest first; opened beside its chat), its uncommitted lines; written to once its pull request merged, a task goes
 // on on a new branch off the default branch, its earlier one's pull request still its; a task opened, its changes beside
 // it and nothing over its input box (what ships its work is its Main agent's); and Bots, its PR reviewers, one
@@ -157,43 +157,34 @@ const reviewers = () => {
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor({ timeout: 15000 });
   const statusOf = (title) =>
-    row(title).evaluate((r) => ({
-      group: r.closest(".kanban-group").dataset.group,
-      status: r.dataset.status,
-      icon: r.querySelector(".task-state > .state-icon")?.dataset.state ?? null,
-      dot: r.querySelector(".task-state .activity-dot")?.dataset.activity ?? null,
-      icons: r.querySelectorAll(".task-title .state-icon, .task-state .state-icon").length,
-    }));
-  const titles = () => page.locator('.kanban-group[data-group="in_progress"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title));
+    row(title).evaluate((r) => ({ group: r.closest(".kanban-group").dataset.group, dot: r.querySelector(".task-state .activity-dot")?.dataset.activity ?? null, icons: r.querySelectorAll(".task-title .state-icon, .task-state .state-icon").length }));
   // Its history's button: its name (no words: its icon alone) and its icon.
   const prsOf = (title) =>
     row(title).evaluate((r) => ({ label: r.querySelector(".row-pr")?.getAttribute("aria-label") ?? null, words: r.querySelector(".row-pr")?.textContent ?? null, icon: r.querySelector(".row-pr .pr-icon")?.getAttribute("class") ?? null }));
   await until(async () => (await prsOf("Fix the totals")).label === "See history", 15000);
-  check(same(await headings(), ["In progress"]), "the only heading before a bot is added is In progress", await headings());
+  check(same(await headings(), ["In progress", "Backlog"]), "its groups top to bottom, the latest in a task's life first (those with tasks): In progress, Backlog; no Bots, with none yet", await headings());
   // Each row keeps its place as its task changes: newest first by when it was made or started, not by when it last changed.
-  const order = { titles: await titles(), time: await row("Add the receipt").locator(".task-time").innerText() };
+  const order = { titles: await page.locator('.kanban-group[data-group="in_progress"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title)), time: await row("Add the receipt").locator(".task-time").innerText() };
   check(
-    same(order.titles, ["Tidy the logs", "Ship the login", "Write the docs", "Fix the totals", "Add the receipt"]) && ["1m", "2m"].includes(order.time),
+    same(order.titles, ["Tidy the logs", "Ship the login", "Fix the totals", "Add the receipt"]) && ["1m", "2m"].includes(order.time),
     "In progress, newest first by when each was made or started (Tidy the logs made first, started last): Add the receipt, changed a minute ago, keeps its place, last, its row saying when it changed",
     order,
   );
 
   // ---- a started task's state: its dot alone (in progress, no group icon: the sidebar's rows' way), blue while its agents
-  // finished since it was last shown, 8 across, under its heading's caret.
+  // finished since it was last shown, 8 across (Claude's), under its heading's icon; no state icon by the title
   const states = { receipt: await statusOf("Add the receipt"), totals: await statusOf("Fix the totals") };
   const under = await row("Add the receipt").evaluate((r) => {
     const mine = r.querySelector(".task-state .activity-dot");
     const dot = mine.getBoundingClientRect();
-    const heading = r.closest(".kanban-group").querySelector(".kanban-heading");
-    const caret = heading.querySelector(".caret").getBoundingClientRect();
-    const [title, name] = [r.querySelector(".task-title .label").getBoundingClientRect(), heading.querySelector(".label").getBoundingClientRect()];
+    const [title, name] = [r.querySelector(".task-title .label").getBoundingClientRect(), r.closest(".kanban-group").querySelector(".kanban-heading .label").getBoundingClientRect()];
     const probe = document.createElement("span");
     probe.style.color = "var(--unread)";
     document.body.append(probe);
     const blue = getComputedStyle(probe).color;
     probe.remove();
     return {
-      centered: Math.abs(caret.left + caret.width / 2 - (dot.left + dot.width / 2)) <= 0.5,
+      centered: Math.abs(name.left + 7 - (dot.left + dot.width / 2)) <= 0.5,
       alone: r.querySelectorAll(".task-state > :not(.row-buttons)").length === 1 && !r.querySelector(".task-state > :not(.row-buttons) svg"),
       size: Math.round(dot.width),
       titleIn: Math.round(title.left - name.left),
@@ -201,13 +192,13 @@ const reviewers = () => {
     };
   });
   check(
-    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, alone: true, size: 8, titleIn: 0, blue: true }),
-    "an unseen task has a blue dot under the caret and a title under the heading. A seen task has no activity dot",
+    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, alone: true, size: 8, titleIn: 22, blue: true }),
+    "an unseen task has a blue dot 8 across under the heading's name. A seen task has no activity dot. Neither has a state icon by its title",
     { states, under },
   );
 
   // ---- no Run on any row (the user's call, Dec 18: "remove the overlayed playbutton ... just dont have that"): a backlog
-  // task's row pointed at has no ▶; a message or Start session in its menu starts it
+  // task's row pointed at has no ▶; a message sent to it starts it, or its Status
   await row("Write the docs").hover();
   // On rows (the box's Session pill has ▶, what it makes).
   const runs = await page.locator('.kanban .task-row [aria-label="Run"], .kanban .task-row svg.lucide-play').count();
@@ -415,48 +406,79 @@ const reviewers = () => {
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
 
-  // ---- Saved statuses still render on the row, even though its menu no longer offers a status picker.
-  for (const [title, canStart] of [["Write the docs", true], ["Tidy the logs", false]]) {
-    await row(title).click({ button: "right" });
-    const menu = page.locator(".menu").first();
-    await menu.waitFor();
-    const labels = await menu.locator(".menu-item > .label").allTextContents();
-    check(!labels.includes("Status") && labels.includes("Start session") === canStart,
-      title + " has no status picker, and only an unstarted task offers Start session", labels);
-    await page.keyboard.press("Escape");
-    await menu.waitFor({ state: "detached" });
-  }
+  // ---- Status moves a task to Done, opening the folded group, and back to In progress.
   const thread = (title) => savedChats(DATA).find((t) => t.title === title);
-  const beforeStatus = await titles();
-  const inState = async (title, status) => {
-    const state = await statusOf(title);
-    return state.group === "in_progress" && state.status === status && state.icon === (status === "ready" ? null : status);
+  const moveBy = async (title, status) => {
+    await row(title).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Status" }).hover();
+    // Into the submenu as a hand goes (a jump straight there closes it, as Radix reads it).
+    const item = page.locator(".menu .menu-item", { hasText: status }).last();
+    await item.waitFor();
+    const at = await item.boundingBox();
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 12 });
+    await item.click();
+    await page.locator(".menu").first().waitFor({ state: "detached" });
   };
-  // Seed each older state through the same storage API as a restored chat.
-  const seedStatus = async (title, status) => {
-    await page.evaluate(([id, saved]) => window.api.setStatus(id, saved), [thread(title).id, status]);
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
-    const shown = await until(() => inState(title, status === "in_progress" ? "ready" : status), 3000);
-    const flashed = await row(title).evaluate(async (el) => {
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      return el.getAnimations({ subtree: true }).some((a) => a.effect?.pseudoElement === "::before");
-    });
-    const after = await titles();
-    check(!!shown && !flashed && same(after, beforeStatus) && same(await headings(), ["In progress"]),
-      title + " shows the saved " + status + " state without moving or flashing", { after, flashed, shown });
+  await moveBy("Write the docs", "Todo");
+  const inTodo = await until(async () => (await statusOf("Write the docs")).group === "todo" && thread("Write the docs")?.todo === true, 3000);
+  await moveBy("Write the docs", "Backlog");
+  const backAgain = await until(async () => (await statusOf("Write the docs")).group === "backlog" && !thread("Write the docs")?.todo, 3000);
+  await moveBy("Tidy the logs", "Done");
+  const marked = await until(async () => (await headings()).includes("Done") && !!thread("Tidy the logs")?.doneAt, 3000);
+  // Done, folded at first, opened as it's added to (the user's call, Dec 17): its row there.
+  const openedOnAdd = await row("Tidy the logs").waitFor({ timeout: 3000 }).then(() => true, () => false);
+  const doneGroup = (await statusOf("Tidy the logs")).group;
+  const statusKey = async (title, key) => {
+    await row(title).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Status" }).hover();
+    await page.locator(".menu").last().locator(`.menu-item[data-key="${key}"]`).waitFor();
+    await page.keyboard.press(key);
+    await page.locator(".menu").first().waitFor({ state: "detached" });
   };
-  await seedStatus("Write the docs", "todo");
-  await seedStatus("Write the docs", "backlog");
-  const place = thread("Tidy the logs")?.worktreePath;
-  await seedStatus("Tidy the logs", "done");
-  await seedStatus("Tidy the logs", "in_progress");
-  await seedStatus("Tidy the logs", "canceled");
+  await statusKey("Tidy the logs", "2");
+  const undone = await until(async () => (await statusOf("Tidy the logs")).group === "in_progress" && !thread("Tidy the logs")?.doneAt, 3000);
+  check(
+    !!inTodo && !!backAgain && !!marked && openedOnAdd && doneGroup === "done" && !!undone,
+    "Todo and Done by a row's Status: a task not started to Todo and back; a started one to Done (folded at first, opened as it's added to, its row there) and back to In progress",
+    { inTodo: !!inTodo, backAgain: !!backAgain, marked: !!marked, openedOnAdd, doneGroup, undone: !!undone },
+  );
+  // Canceled by its Status (4, Linear's): in Canceled, folded at first, its row's icon a ring with an x; marked so
+  // (canceledAt), its worktree kept; back to In progress, not canceled any more.
+  const canceledTree = thread("Tidy the logs")?.worktreePath;
+  await statusKey("Tidy the logs", "4");
+  const canceled = await until(async () => (await headings()).includes("Canceled") && !!thread("Tidy the logs")?.canceledAt, 3000);
+  // Canceled, folded at first, opened as it's added to: its row there.
+  const canceledShown = await row("Tidy the logs").waitFor({ timeout: 3000 }).then(() => true, () => false);
+  // Its row's icon, where its status goes (no heading has one).
   const canceledIcon = await row("Tidy the logs").evaluate((r) => r.querySelector(".task-state .state-icon svg")?.getAttribute("class") ?? null);
-  check(/circle-x|x-circle/.test(canceledIcon ?? ""), "Canceled displays a ring with an x", canceledIcon);
-  await seedStatus("Tidy the logs", "in_progress");
-  check(thread("Tidy the logs")?.worktreePath === place, "Restoring a canceled task preserves its worktree");
-  await seedStatus("Tidy the logs", "backlog");
-  const shelved = await until(async () => (await inState("Tidy the logs", "backlog")) && thread("Tidy the logs")?.shelved === true && !thread("Tidy the logs")?.unassigned && thread("Tidy the logs")?.worktreePath === place, 3000);
+  const canceledGroup = (await statusOf("Tidy the logs")).group;
+  await moveBy("Tidy the logs", "In progress");
+  const uncanceled = await until(async () => (await statusOf("Tidy the logs")).group === "in_progress" && !thread("Tidy the logs")?.canceledAt && thread("Tidy the logs")?.worktreePath === canceledTree, 3000);
+  check(
+    !!canceled && canceledShown && /circle-x|x-circle/.test(canceledIcon ?? "") && canceledGroup === "canceled" && !!uncanceled,
+    "Canceled by a row's Status (Linear's): in Canceled (folded at first, opened as it's added to), its row's icon a ring with an x; back to In progress, not canceled, its worktree kept",
+    { canceled: !!canceled, canceledShown, canceledIcon, canceledGroup, uncanceled: !!uncanceled },
+  );
+  // The same Status on every task, Linear's keys by them: 0 Backlog, 1 Todo, 2 In progress, 3 Done, 4 Canceled, the one
+  // it's in picked out. A started one moved to Backlog is shelved there, its worktree kept; written to, it stays there (only
+  // its Status moves it: the user's call, Dec 18), its dot over its Backlog icon while there's something to see; its Status
+  // brings it back to In progress, as it was. A key picks one, as a click does.
+  const statusEntries = async (title) => {
+    await row(title).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Status" }).hover();
+    const sub = page.locator(".menu").last();
+    await sub.locator(".menu-item", { hasText: "Canceled" }).waitFor();
+    const got = await sub.evaluate((m) => [...m.querySelectorAll(".menu-item")].map((i) => `${i.dataset.key} ${i.querySelector(".label").textContent}${i.hasAttribute("data-checked") ? " ✓" : ""}`));
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.locator(".menu").first().waitFor({ state: "detached" });
+    return got;
+  };
+  const notStarted = await statusEntries("Write the docs");
+  const startedOne = await statusEntries("Tidy the logs");
+  const place = thread("Tidy the logs")?.worktreePath;
+  await moveBy("Tidy the logs", "Backlog");
+  const shelved = await until(async () => (await statusOf("Tidy the logs")).group === "backlog" && thread("Tidy the logs")?.shelved === true && !thread("Tidy the logs")?.unassigned && thread("Tidy the logs")?.worktreePath === place, 3000);
   const said = thread("Tidy the logs")?.messages.length ?? 0;
   await row("Tidy the logs").click();
   await page.locator(".thread-composer textarea").waitFor({ timeout: 5000 });
@@ -469,7 +491,7 @@ const reviewers = () => {
   }, 10000);
   await page.locator(".page-title .crumb").click();
   await row("Tidy the logs").waitFor({ timeout: 5000 });
-  const stayed = await until(async () => (await inState("Tidy the logs", "backlog")) && thread("Tidy the logs")?.shelved === true && thread("Tidy the logs")?.worktreePath === place, 3000);
+  const stayed = await until(async () => (await statusOf("Tidy the logs")).group === "backlog" && thread("Tidy the logs")?.shelved === true && thread("Tidy the logs")?.worktreePath === place, 3000);
   // Its last reply new to you again (its menu's Mark as unread): its blue dot over its Backlog icon, in its ring, 6 across.
   await row("Tidy the logs").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Mark as unread" }).click();
@@ -484,12 +506,21 @@ const reviewers = () => {
       }),
     3000,
   );
-  await seedStatus("Tidy the logs", "in_progress");
-  const resumed = await until(async () => (await inState("Tidy the logs", "ready")) && !thread("Tidy the logs")?.shelved && thread("Tidy the logs")?.worktreePath === place, 3000);
+  await moveBy("Tidy the logs", "In progress");
+  const resumed = await until(async () => (await statusOf("Tidy the logs")).group === "in_progress" && !thread("Tidy the logs")?.shelved && thread("Tidy the logs")?.worktreePath === place, 3000);
+  await row("Write the docs").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Status" }).hover();
+  await page.locator(".menu").last().locator('.menu-item[data-key="1"]').waitFor();
+  await page.keyboard.press("1");
+  const keyed = await until(async () => (await statusOf("Write the docs")).group === "todo" && thread("Write the docs")?.todo === true, 3000);
+  await page.locator(".menu").first().waitFor({ state: "detached" }).catch(() => {});
+  await moveBy("Write the docs", "Backlog");
+  const names = ["0 Backlog", "1 Todo", "2 In progress", "3 Done", "4 Canceled"];
   check(
-    !!shelved && !!stayed && same(over, { activity: "new", ring: true, size: 6, centered: true }) && !!resumed,
-    "A saved Backlog task keeps its worktree and status after a follow-up and shows its unread dot centered on its icon",
-    { shelved: !!shelved, stayed: !!stayed, over, resumed: !!resumed, place },
+    same(notStarted, names.map((n) => (n === "0 Backlog" ? `${n} ✓` : n))) && same(startedOne, names.map((n) => (n === "2 In progress" ? `${n} ✓` : n))) && !!shelved && !!stayed &&
+      same(over, { activity: "new", ring: true, size: 6, centered: true }) && !!resumed && !!keyed,
+    "every task's Status the same, keys 0 to 4 (Backlog, Todo, In progress, Done, Canceled; archiving's not one), its own picked out; a started one to Backlog, shelved (its worktree kept); written to, still in Backlog, its dot over its dashed ring (6 across, centered); its Status back to In progress; 1 picks Todo",
+    { notStarted, startedOne, shelved: !!shelved, stayed: !!stayed, over, resumed: !!resumed, keyed: !!keyed, place },
   );
 
   // ---- archived (its menu's Archive): off the board, no Archived group (Settings has it, to restore); a link to it, its page
@@ -538,7 +569,7 @@ const reviewers = () => {
 
   // ---- one made in the box, its Makes a Review bot: nothing beside it to pick where it runs (the cloud's out of the app)
   const desc = page.locator(".kanban .composer textarea");
-  await page.locator('.kanban .composer-settings > .pill[aria-label="Makes"]').click();
+  await page.locator('.kanban .composer-actions > .pill[aria-label="Makes"]').click();
   await page.locator(".select-menu .menu-item", { hasText: "Review bot" }).click();
   await page.locator(".select-menu").waitFor({ state: "detached" });
   await sleep(300);
@@ -580,11 +611,7 @@ const reviewers = () => {
     { made, itsPage, bot },
   );
   const withOne = await botsGroup();
-  const titleInsets = await page.locator(".kanban-group :is(.kanban-heading, .bot-row, .task-row)").evaluateAll((rows) =>
-    rows.map((r) => r.querySelector(".label").getBoundingClientRect().left - r.getBoundingClientRect().left),
-  );
-  check(titleInsets.every((inset) => inset === 22), "bot, session and heading titles all reserve one icon slot", titleInsets);
-  check(same(await headings(), ["In progress", "Bots"]) && /lucide-bot|bot-icon/.test(withOne?.icon ?? "") && !withOne.headingIcon && withOne?.count === "1" && withOne.buttons === 0 && withOne.above === "in_progress", "Bots shows its count and robot icon immediately below the single session list", withOne);
+  check(/lucide-bot|bot-icon/.test(withOne?.icon ?? "") && !withOne.headingIcon && withOne?.count === "1" && withOne.buttons === 0 && withOne.above === "in_progress", "Bots, once there's one: its count (its arrow where an icon would be), its row our robot's head, no +, right under In progress", withOne);
   // Clicked, its page, not its project's settings.
   await page.locator(".bot-row").click();
   const botOpened = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Bot: Check every change has a test", 5000);

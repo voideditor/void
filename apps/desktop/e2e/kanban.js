@@ -1,6 +1,10 @@
-// A project's board lists sessions together and keeps the composer at the bottom. Enter submits the selected kind.
-// Older saved sessions can still start from their row. Sessions are shared unless Just me is enabled.
-// Each task opens a page with a tab and side column for each agent. The sidebar shows New, Projects and Settings.
+// The board (docs/design.md, The Kanban): a project's home, its name with ⋯ (Project settings, Just me), its tasks in groups
+// from the top and the new task's input box kept at the bottom, no tabs and no column beside it. Enter starts a task and
+// opens it. ⌘Enter makes a review bot. An older task saved before it was started can still run from its row. Tasks are shared with the team unless
+// made in Just me, which tints the window and shows a person by its name till the next task's sent; each row says who sees it
+// task's row. A task (docs/design.md, A task): its project › its title over Main agent, its agents' tabs (each a branch of its own, in a new worktree: + or ⌘T adds one, × deletes it after
+// asking), each tab with a column beside it of its own. The sidebar has New at its top, Projects (with + for a new one) a
+// row each, Settings at its bottom.
 // Usage: node e2e/kanban.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -135,13 +139,13 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       toggles: document.querySelectorAll(".panel-toggles").length,
       boxAtBottom: !!composer && window.innerHeight - composer.bottom < 80,
       under: [...(kanban?.querySelectorAll(".composer-footer .composer-options > :is(button, .pill)") ?? [])].map((el) => el.getAttribute("aria-label") ?? el.textContent),
-      makes: kanban?.querySelector('.composer-footer .composer-settings > .pill[aria-label="Makes"]')?.textContent,
+      makes: kanban?.querySelector('.composer-box .composer-actions > .pill[aria-label="Makes"]')?.textContent,
       eye: kanban?.querySelectorAll(".composer-eye").length,
     };
   });
   check(
     home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["Expand", "Worktree"]) && home.makes === "Session" && home.eye === 0,
-    "the board shows the project name and ⋯ without tabs or a side column, with Session, Expand and Worktree in the footer",
+    "the board shows the project name and ⋯ without tabs or a side column, with Session inside the box and Expand and Worktree below it",
     home,
   );
   const stateOf = (title) => row(title).evaluate((el) => el.dataset.status ?? null).catch(() => null);
@@ -150,11 +154,12 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   check(JSON.stringify(ends) === JSON.stringify({ top: ["New"], bottom: ["Settings"] }), "New is at the sidebar's top, Settings at its bottom (New project is the + by Projects)", ends);
   await shot("kanban");
 
-  // Unstarted tasks keep Backlog status in the same list. Start session runs one.
+  // Previously saved, unstarted tasks sit in the Backlog (not started), nothing working on them; no Run on any row (the
+  // user's call, Dec 18: "just dont have that"): its Status starts one.
   const headings = await page.locator(".kanban .kanban-heading .label").allInnerTexts();
   check(
-    JSON.stringify(headings) === JSON.stringify(["In progress"]) && (await groupOf(docs.title)) === "in_progress" && (await stateOf(docs.title)) === "backlog" && (await page.locator(".kanban .task-run").count()) === 0,
-    "the In progress list includes the older task with its Backlog status",
+    JSON.stringify(headings) === JSON.stringify(["In progress", "Backlog"]) && (await groupOf(docs.title)) === "backlog" && (await page.locator(".kanban .task-run").count()) === 0,
+    "an unstarted task sits in the Backlog, the active one In progress",
     headings,
   );
   const runsBefore = await row("Write the docs").locator('[aria-label="Run"], svg.lucide-play').count();
@@ -250,7 +255,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await row("Write the docs").waitFor();
 
   // ---- a row's state, title with line counts and Just me, history, priority, creator and time.
-  // An older unstarted task has the Backlog icon, ⋯ only on hover and no Run.
+  // An older unstarted task, in the Backlog: its group's icon where its status goes; ⋯ only on hover, no Run.
   await page.mouse.move(2, 400);
   const rowLook = await page.evaluate(() => {
     const r = [...document.querySelectorAll(".kanban .task-row")].find((el) => el.dataset.title === "Write the docs");
@@ -271,16 +276,17 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   });
   check(
     JSON.stringify(rowLook.columns) === JSON.stringify(["task-state", "task-title", "task-history", "task-priority", "task-person", "task-time", "row-buttons task-more"]) &&
-      rowLook.under === 0 && rowLook.inset === 22 &&
+      // Its rows a level in (the user's call, Dec 17): the title 22 past the heading's name, 52 into the row.
+      rowLook.under === 22 && rowLook.inset === 52 &&
       rowLook.icon === "backlog" &&
       rowLook.headingIcons === 0 &&
       rowLook.avatar === "S" &&
       rowLook.height === 36 &&
       rowLook.buttons === "hidden" &&
       rowLook.runs === 0 &&
-      rowLook.heading === "In progress" &&
-      rowLook.count === "3",
-    "titles start under the heading text, with room for the Backlog icon and hover menu",
+      rowLook.heading === "Backlog" &&
+      rowLook.count === "1",
+    "an unstarted row in the Backlog: its icon where its status goes, ⋯ hidden until hover, no Run",
     rowLook,
   );
   await row("Private chore").hover();
@@ -312,8 +318,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   );
   const inProgress = () => page.locator('.kanban-group[data-group="in_progress"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title));
   const ranked = (...titles) => titles.map((t) => savedTitled(t)?.rank ?? null);
-  const ordered = (ranks) => ranks.every((r, i) => typeof r === "string" && (!i || ranks[i - 1] < r));
-  check(JSON.stringify(await inProgress()) === JSON.stringify(["Tidy the README", "Private chore", docs.title, T.title]), "started and unstarted sessions sort together by date", await inProgress());
+  check(JSON.stringify(await inProgress()) === JSON.stringify(["Tidy the README", "Private chore", T.title]), "not dragged yet, newest first", await inProgress());
   /** Drags `from`'s row (by its title's middle) till it's over `onto`'s, as a hand does: down, a little along, then across. */
   const drag = async (from, onto) => {
     const a = await row(from).locator(".task-title > .label").boundingBox();
@@ -333,11 +338,10 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const runs = [];
   await drag(T.title, "Tidy the README");
   check(runs[0] === 0, "while a task's dragged over others, no row shows its Run, the one held neither", runs);
-  const firstOrder = [T.title, "Tidy the README", "Private chore", docs.title];
-  await until(async () => JSON.stringify(await inProgress()) === JSON.stringify(firstOrder) && ordered(ranked(...firstOrder)), 5000);
-  const once = { order: await inProgress(), ranks: ranked(...firstOrder), board: await page.locator(".kanban").count() };
+  await until(async () => JSON.stringify(await inProgress()) === JSON.stringify([T.title, "Tidy the README", "Private chore"]), 5000).catch(() => {});
+  const once = { order: await inProgress(), ranks: ranked(T.title, "Tidy the README", "Private chore"), board: await page.locator(".kanban").count() };
   check(
-    JSON.stringify(once.order) === JSON.stringify(firstOrder) && ordered(once.ranks) && once.board === 1,
+    JSON.stringify(once.order) === JSON.stringify([T.title, "Tidy the README", "Private chore"]) && once.ranks.every((r) => typeof r === "string") && once.ranks[0] < once.ranks[1] && once.ranks[1] < once.ranks[2] && once.board === 1,
     "dragged to the top, it stays there, ranked over the rest (the board's ranked, as it showed); the drag opens nothing",
     once,
   );
@@ -348,29 +352,23 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   check((await rowFill("Private chore")) === (await rowFill("Tidy the README")), "private and shared tasks use the same selection background");
   check(JSON.stringify(picked) === JSON.stringify(["Tidy the README", "Private chore"]) && (await page.locator(".kanban").count()) === 1, "⌘-clicked, they're picked (nothing opens)", picked);
   await drag("Private chore", T.title);
-  const nextOrder = ["Tidy the README", "Private chore", T.title, docs.title];
-  await until(async () => JSON.stringify(await inProgress()) === JSON.stringify(nextOrder) && ordered(ranked(...nextOrder)), 5000);
-  const together = { order: await inProgress(), ranks: ranked(...nextOrder) };
+  await until(async () => JSON.stringify(await inProgress()) === JSON.stringify(["Tidy the README", "Private chore", T.title]), 5000).catch(() => {});
+  const together = { order: await inProgress(), ranks: ranked("Tidy the README", "Private chore", T.title) };
   check(
-    JSON.stringify(together.order) === JSON.stringify(nextOrder) && ordered(together.ranks),
+    JSON.stringify(together.order) === JSON.stringify(["Tidy the README", "Private chore", T.title]) && together.ranks[0] < together.ranks[1] && together.ranks[1] < together.ranks[2],
     "dragging one of those picked takes both, in their order",
     together,
   );
   await page.keyboard.press("Escape");
   check((await page.locator(".kanban .task-row[data-selected]").count()) === 0, "Esc lets them go");
 
-  // A session added to the folded list opens it, including the existing Backlog row.
-  const listHeading = page.locator('.kanban-group[data-group="in_progress"] .kanban-heading');
-  await listHeading.click();
-  check((await listHeading.getAttribute("aria-expanded")) === "false" && (await inProgress()).length === 0, "the single session list folds");
+  // ---- Four picked and dragged. The held task shows a count, the others fold away, and Escape restores all five.
   await runAndReturn("Plan the beta");
-  check((await listHeading.getAttribute("aria-expanded")) === "true" && JSON.stringify(await inProgress()) === JSON.stringify(["Plan the beta", ...nextOrder]), "adding a session opens the list above the ranked rows");
-  // Four picked and dragged. The held task shows a count, the others fold away, and Escape restores all six.
+  // Five in progress (the unstarted one's in the Backlog): one more.
   await runAndReturn("Plan the launch");
-  const beforeDrag = await inProgress();
-  check(JSON.stringify(beforeDrag) === JSON.stringify(["Plan the launch", "Plan the beta", ...nextOrder]), "the two newest sessions precede all four ranked rows");
-  for (const title of beforeDrag.slice(0, 4)) await row(title).click({ modifiers: [mod] });
-  const held = beforeDrag[3];
+  const five = await inProgress();
+  for (const title of five.slice(0, 4)) await row(title).click({ modifiers: [mod] });
+  const held = five[3];
   const heldAt = await row(held).locator(".task-title > .label").boundingBox();
   await page.mouse.move(heldAt.x + 10, heldAt.y + heldAt.height / 2);
   await page.mouse.down();
@@ -396,28 +394,31 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.mouse.up();
   await sleep(300);
   check(
-    !!stack && JSON.stringify(stack.titles) === JSON.stringify([held]) && stack.count === "4" && !stack.inScroll && !!stack.lifted && stack.lifted.image === "none" && stack.lifted.bg !== "rgba(0, 0, 0, 0)" && stack.lifted.shadow !== "none" && !/ 0px 0px 0px 1px/.test(stack.lifted.shadow) && JSON.stringify(listed) === JSON.stringify(beforeDrag.slice(3)) && JSON.stringify(dimmed) === JSON.stringify([held]) && spot.visibility === "hidden" && spot.height >= 36 && headingLook === "rgba(0, 0, 0, 0)",
+    !!stack && JSON.stringify(stack.titles) === JSON.stringify([held]) && stack.count === "4" && !stack.inScroll && !!stack.lifted && stack.lifted.image === "none" && stack.lifted.bg !== "rgba(0, 0, 0, 0)" && stack.lifted.shadow !== "none" && !/ 0px 0px 0px 1px/.test(stack.lifted.shadow) && JSON.stringify(listed) === JSON.stringify([held, five[4]]) && JSON.stringify(dimmed) === JSON.stringify([held]) && spot.visibility === "hidden" && spot.height >= 36 && headingLook === "rgba(0, 0, 0, 0)",
     "four picked and dragged: over the board its row alone, 4 on it, lifted (its surface, a shadow, no outline, no gray); the other three fold into it, out of the list (only the rest make way); where it'll land, its room kept with nothing in it; no heading pointed at meanwhile",
-    { stack, listed, dimmed, spot, headingLook, beforeDrag },
+    { stack, listed, dimmed, spot, headingLook, five },
   );
-  check(JSON.stringify(await inProgress()) === JSON.stringify(beforeDrag) && (await page.locator(".drag-stack").count()) === 0, "Esc while dragging: nothing moved, the stack gone", await inProgress());
+  check(JSON.stringify(await inProgress()) === JSON.stringify(five) && (await page.locator(".drag-stack").count()) === 0, "Esc while dragging: nothing moved, the stack gone", await inProgress());
 
-  // ---- The older task can still start in its ranked position.
+  // ---- its Status's In progress starts the older task: its worktree's made and its agent starts; it leaves the Backlog
   await row("Write the docs").click({ button: "right" });
-  const start = page.getByRole("menuitem", { name: "Start session" });
-  await start.waitFor();
-  check(!(await page.getByRole("menuitem", { name: "Status" }).count()), "the older task has no status picker");
-  await start.click();
+  await page.getByRole("menuitem", { name: "Status" }).hover();
+  // Into the submenu as a hand goes (a jump straight there closes it, as Radix reads it).
+  const toInProgress = page.locator(".menu .menu-item", { hasText: "In progress" }).last();
+  await toInProgress.waitFor();
+  const statusAt = await toInProgress.boundingBox();
+  await page.mouse.move(statusAt.x + statusAt.width / 2, statusAt.y + statusAt.height / 2, { steps: 12 });
+  await toInProgress.click();
   await page.locator(".menu").first().waitFor({ state: "detached" });
   const started = await until(() => {
     const t = savedTitled("Write the docs");
     return t && !t.unassigned && t.worktreePath ? t : null;
   }, 10000);
-  check(!!started && fs.existsSync(started.worktreePath), "Start session creates its worktree", started?.worktreePath);
+  check(!!started && fs.existsSync(started.worktreePath), "its Status's In progress makes its worktree", started?.worktreePath);
   const alongside = savedThreads().filter((t) => t.id !== started?.id && t.worktreePath === started?.worktreePath).map((t) => t.title);
   check(!!started && alongside.length === 0, "a task of its own: no other task's chats in its worktree", alongside);
-  const running = await until(async () => (await groupOf(docs.title)) === "in_progress" && ["working", "ready", "needs_you"].includes(await stateOf(docs.title)) && (await row(docs.title).locator(".task-run, .task-state .state-icon").count()) === 0);
-  check(!!running && JSON.stringify(await inProgress()) === JSON.stringify(beforeDrag), "starting the session clears the Backlog icon and keeps its ranked position", await inProgress());
+  const running = await until(async () => (await groupOf(docs.title)) === "in_progress" && (await row(docs.title).locator(".task-run").count()) === 0);
+  check(!!running, "started, it leaves the Backlog for In progress");
   await until(async () => savedTitled("Write the docs")?.messages.some((m) => m.role === "assistant"), 20000);
   check(!!savedTitled("Write the docs")?.messages.some((m) => m.role === "assistant"), "its agent replies to its spec");
 

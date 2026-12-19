@@ -189,14 +189,14 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const capped = await page.evaluate(() => ((m) => m && { max: getComputedStyle(m).maxHeight, scroll: getComputedStyle(m).overflowY })(document.querySelector(".menu")));
   check(capped?.max === "420px" && capped.scroll === "auto", "a menu's at most 420 tall, scrolled inside past that", capped);
   check(
-    same(frontMore, ["Priority", "Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]) && same(frontMore, frontRight),
-    "⋯ and right-click show the same menu without a status picker or an unscheduled task’s Repeats submenu",
+    same(frontMore, ["Priority", "Status", "Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]) && same(frontMore, frontRight),
+    "⋯ and right-click show the same menu and omit Repeats for a task without a schedule",
     { frontMore, frontRight },
   );
   const sections = await menu.evaluate((el) => [...el.children].map((c) => (c.classList.contains("menu-separator") ? "—" : c.querySelector(".label")?.textContent)));
   check(
-    same(sections, ["Priority", "—", "Open in", "Copy worktree name", "—", "Rename", "—", "Archive", "Delete…"]),
-    "Priority comes first, followed by worktree actions, Rename, then Archive and Delete",
+    same(sections, ["Priority", "Status", "—", "Open in", "Copy worktree name", "—", "Rename", "—", "Archive", "Delete…"]),
+    "Priority and Status share the first section, followed by worktree actions, Rename, then Archive and Delete",
     sections,
   );
   // Its entries light as the pointer reaches them, however fast: none kept dark for an open submenu but by a pointer heading
@@ -219,14 +219,14 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     });
   const litSince = (t0) => page.evaluate((t) => window.__lit.map(([at, label]) => ({ ms: Math.round(at - t), label })), t0);
   const menus = () => page.getByRole("menu").count();
-  const [priority, openIn, rename] = [await entryAt("Priority"), await entryAt("Open in"), await entryAt("Rename")];
-  await page.mouse.move(openIn.x, openIn.y);
+  const [priority, status, openIn, rename] = [await entryAt("Priority"), await entryAt("Status"), await entryAt("Open in"), await entryAt("Rename")];
+  await page.mouse.move(status.x, status.y);
   await page.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 2);
   let t0 = await watchLit();
   await page.mouse.move(priority.x, priority.y, { steps: 3 });
   await page.waitForFunction(() => document.querySelector('[role="menuitem"][data-highlighted] > .label')?.textContent === "Priority", null, { timeout: 2000 }).catch(() => {});
   const stopped = (await litSince(t0)).find((l) => l.label === "Priority");
-  check(!!stopped && stopped.ms <= 200, "up from Open in, its submenu open, to Priority, and stopped: Priority lights at once (not 300ms on)", { stopped, lit: await litSince(t0) });
+  check(!!stopped && stopped.ms <= 200, "up from Status, its submenu open, to Priority, and stopped: Priority lights at once (not 300ms on)", { stopped, lit: await litSince(t0) });
   await page.mouse.move(openIn.x, openIn.y, { steps: 4 });
   await page.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 2);
   t0 = await watchLit();
@@ -244,7 +244,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await sleep(150);
   const across = (await litSince(t0)).map((l) => l.label);
   const still = await page.getByRole("menu").nth(1).textContent().catch(() => "");
-  check(!across.includes("Open in") && (await menus()) === 2 && still.includes("No priority"), "Open in stays unhighlighted as the pointer crosses it to reach the Priority submenu", { across, still });
+  check(!across.includes("Status") && (await menus()) === 2 && still.includes("No priority"), "heading across to Priority's submenu over Status: Status stays dark, the submenu open, the pointer in it", { across, still });
   await page.mouse.move(rename.x, rename.y, { steps: 4 });
   await page.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 1);
   await page.mouse.move(700, 400);
@@ -259,25 +259,25 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   check(kept.buttons === "visible" && kept.background === kept.hover, "while it's open, the row keeps its ⋯ and hover look", kept);
   await shot("worktree-menu");
   await closeMenu();
-  // Its submenus, as Effort's (model-menu.js): Open in reached off the entry over it from either side, down across to it as a
+  // Its submenus, as Effort's (model-menu.js): Status reached off the entry over it from either side, down across to it as a
   // hand goes (Priority's submenu opening as the pointer crosses it), opens (at once, or, come to rest on it while the way to
   // Priority's was still being made, once that's over: never a wiggle or a click); then, on to its submenu's first entry,
   // it stays open all the way there, the entry reached lit, whichever side it opens at (right-clicked near the board's right
   // edge, the menu's there, and its submenus open at its left).
-  const reachOpenIn = async (at, from) => {
+  const reachStatus = async (at, from) => {
     await task("Plan the store").click({ button: "right", position: at });
     await menu.first().waitFor();
-    const trigger = page.getByRole("menuitem", { name: "Open in", exact: true });
-    const [root, open] = [await menu.first().boundingBox(), await trigger.boundingBox()];
-    await page.mouse.move(from === "left" ? root.x + 14 : root.x + root.width - 14, (await entryAt("Priority")).y, { steps: 4 });
-    await page.mouse.move(from === "left" ? open.x + open.width * 0.7 : open.x + open.width * 0.3, open.y + open.height / 2, { steps: 10 });
+    const trigger = page.getByRole("menuitem", { name: "Status" });
+    const [root, status] = [await menu.first().boundingBox(), await trigger.boundingBox()];
+    await page.mouse.move(from === "left" ? root.x + 14 : root.x + root.width - 14, status.y - 20, { steps: 4 });
+    await page.mouse.move(from === "left" ? status.x + status.width * 0.7 : status.x + status.width * 0.3, status.y + status.height / 2, { steps: 10 });
     // Its own submenu, once it's open: the one its entry controls.
     for (let i = 0; i < 40 && (await trigger.getAttribute("aria-expanded")) !== "true"; i++) await sleep(25);
     const sub = page.locator(`[id="${await trigger.getAttribute("aria-controls")}"]`);
     const first = sub.getByRole("menuitem").first();
     const box = await first.boundingBox({ timeout: 2000 }).catch(() => null);
     const name = box && (await first.textContent());
-    const side = box && (box.x > open.x ? "right" : "left");
+    const side = box && (box.x > status.x ? "right" : "left");
     if (box) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 14 });
     const lit = () => sub.getByRole("menuitem").evaluateAll((els) => els.filter((el) => el.hasAttribute("data-highlighted")).map((el) => el.textContent));
     // Lit once the pointer's there (a moment, under load), or never, its submenu shut.
@@ -291,12 +291,12 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const rowBox = await task("Plan the store").boundingBox();
   for (const [where, at] of [["left", { x: 20, y: rowBox.height / 2 }], ["right", { x: rowBox.width - 20, y: rowBox.height / 2 }]])
     for (const from of ["left", "right"]) {
-      const got = await reachOpenIn(at, from);
-      check(got.open === 1 && !!got.first && same(got.lit, [got.first]), `a row's Open in, its menu opened at the row's ${where}, reached off Priority from its ${from}: its own submenu opens (at its ${got.side}) and stays open all the way to its first entry, which lights`, got);
+      const got = await reachStatus(at, from);
+      check(got.open === 1 && !!got.first && same(got.lit, [got.first]), `a row's Status, its menu opened at the row's ${where}, reached off Priority from its ${from}: its own submenu opens (at its ${got.side}) and stays open all the way to its first entry, which lights`, got);
     }
   check(
-    same(await rightClickMenu(task("Jot it down")), ["Priority", "Rename R", "Archive A", "Delete… D"]),
-    "a chat without a worktree or schedule offers Priority, Rename, Archive and Delete",
+    same(await rightClickMenu(task("Jot it down")), ["Priority", "Status", "Rename R", "Archive A", "Delete… D"]),
+    "a chat without a worktree or schedule offers Priority, Status, Rename, Archive and Delete",
     await entries(),
   );
   check((await menu.locator(".menu-separator").count()) === 2, "with a line under Priority and above Delete…");
@@ -317,8 +317,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const shopMore = await moreMenu(project("shop"));
   await rows("opened project ⋯");
   check(
-    same(shopMore, ["Rename R", "Project settings S", "Delete project…"]) && same(shopMore, shopRight),
-    "its ⋯ and right-click menus offer only project management actions",
+    same(shopMore, ["New session N", "New review bot B", "Rename R", "Project settings S", "Delete project…"]) && same(shopMore, shopRight),
+    "its ⋯ and right-click menus: New session, New review bot (the user's calls, Dec 17), then Rename, Project settings and Delete project…",
     { shopMore, shopRight },
   );
   await shot("project-menu");
@@ -476,7 +476,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     "a task's priority on its row": await edgeOf(task("Jot it down").getByRole("button", { name: "Priority: High" }), task("Jot it down")),
     "a bot's ⋯": await edgeOf(bot.getByRole("button", { name: "More" }), bot),
     "the box's worktree": await edgeOf(box.locator('button[aria-label="Worktree"]')),
-    "what the box makes, by the model": await edgeOf(box.locator('.composer-settings > button[aria-label="Makes"]')),
+    "what the box makes, by Send": await edgeOf(box.locator('.composer-actions > button[aria-label="Makes"]')),
   };
   await box.getByRole("button", { name: "Expand" }).click();
   const boxPriority = box.locator('.composer-props button[aria-label="Priority"]');
@@ -499,7 +499,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       // At its right end too, as a task's.
       "a bot's ⋯": "end",
       "the box's worktree": "start",
-      "what the box makes, by the model": "end",
+      "what the box makes, by Send": "end",
       "the box's Priority, opened out": "start",
       "a task's priority, in its title bar": "end",
     }),
@@ -542,7 +542,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   /** The board's box as it is: opened out, what it makes, its words, and whether they're focused (once the menu's let the focus go). */
   const boxNow = async () => ({
     out: (await page.locator(`${boxOf} .composer-props`).count()) === 1 && (await page.locator(`${boxOf} .composer-title`).count()) === 1,
-    makes: await page.locator(`${boxOf} .composer-settings > button[aria-label="Makes"] .pill-label`).innerText().catch(() => null),
+    makes: await page.locator(`${boxOf} .composer-actions > button[aria-label="Makes"] .pill-label`).innerText().catch(() => null),
     text: await page.locator(`${boxOf} textarea`).inputValue(),
     focused: await page.waitForFunction((sel) => document.activeElement === document.querySelector(`${sel} textarea`), boxOf, { timeout: 3000 }).then(() => true, () => false),
   });

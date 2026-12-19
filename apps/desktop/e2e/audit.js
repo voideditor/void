@@ -140,16 +140,18 @@ const byId = (id) => saved().find((t) => t.id === id);
   check(projectRow.marks === 0 && projectRow.label === "demo", "1. Projects in the sidebar: their names alone, no letter on a square", projectRow);
   const sizes = { row: (await style(".kanban .task-row", "fontSize")).fontSize, title: (await style(".kanban .board-title", "fontSize", "fontWeight")) };
   check(sizes.row === "13px" && sizes.title.fontSize === "13px", "2. Smaller text: the board's rows and its title 13px", sizes);
+  const doneHeading = page.locator('.kanban-group[data-group="done"] > .kanban-heading');
+  await doneHeading.click();
   await row(FINISHED.title).waitFor();
-  const heading = page.locator('.kanban-group[data-group="in_progress"] > .kanban-heading');
-  const resting = await heading.evaluate((h) => getComputedStyle(h, "::before").backgroundColor);
-  await heading.hover();
+  await page.locator(".kanban-heading").first().hover();
   const looks = await page.evaluate(() => {
     const r = document.querySelector(".kanban .task-row");
     return {
       // A row with no priority (these checks' tasks have none): nothing where its priority goes.
       noPriority: r?.querySelector(".task-priority")?.childElementCount === 0,
-      // The row's first column carries its status. Only Just me belongs by the title, after its change counts.
+      // A task's state is its row's, in its first column: in progress, its dot (a faint one with nothing new); else its group's
+      // icon, under its heading's (the user's call, Dec 17: icons on both). No icon by its title but Just me's, right after its
+      // change counts.
       onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-share-icon")).length,
       states: document.querySelectorAll(".kanban .task-row > .task-state").length,
       rows: document.querySelectorAll(".kanban .task-row").length,
@@ -164,20 +166,24 @@ const byId = (id) => saved().find((t) => t.id === id);
       looks.rows > 0 && looks.onRows === 0 && looks.states === looks.rows &&
       looks.onHeadings &&
       looks.rowIcons &&
-      resting === "rgba(0, 0, 0, 0)" &&
-      looks.headings.length === 1 && looks.headings[0] !== resting,
-    "3. Rows show priority only when set and keep state icons in the first column. The heading highlights on hover",
+      looks.headings.length > 1 &&
+      looks.headings[0] !== "rgba(0, 0, 0, 0)" &&
+      looks.headings.slice(1).every((bg) => bg === "rgba(0, 0, 0, 0)"),
+    "3. Rows show priority only when set and keep state icons in the first column. Only the hovered heading is highlighted",
     looks,
   );
-  // This project has no bots. Done, unstarted and active sessions share the same heading and sort by creation time.
-  const headings = await page.locator(".kanban .kanban-heading .label").allTextContents();
-  const sessions = await page.locator('.kanban-group[data-group="in_progress"] .task-row').evaluateAll((rows) =>
-    rows.map((row) => row.dataset.title),
+  // The board's groups top to bottom, no icon on any heading, its arrow in the icon's place (its rows have theirs: the user's
+  // call, Dec 17).
+  const statuses = await page.evaluate(() =>
+    [...document.querySelectorAll(".kanban-heading")].map((h) => [h.querySelector(".label")?.textContent, h.closest(".kanban-group")?.dataset.group, h.querySelectorAll(".state-icon").length]),
   );
+  const GROUPS = { Done: "done", "In progress": "in_progress", Bots: "bots", Repeats: "recurring", Todo: "todo", Backlog: "backlog", Canceled: "canceled" };
   // Light or dark: every row's icon but Done's the one shade, --muted; Done the
   // check, --added (green). An In progress row's dot: one asking you
   // --busy (orange), one new to you --unread (blue), one at work the void's static on --faint.
   const COLOR = {
+    in_progress: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
+    bots: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     recurring: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     todo: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     backlog: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
@@ -187,27 +193,34 @@ const byId = (id) => saved().find((t) => t.id === id);
     new: ["rgb(9, 105, 218)", "rgb(68, 147, 248)"],
     running: ["rgb(154, 148, 140)", "rgb(111, 106, 99)"],
   };
-  // Icon and dot colors follow each session's own status.
+  const names = Object.keys(GROUPS);
+  // Each row its group's icon, in its color, where its status goes; an In progress one its dot instead (one doing something,
+  // in its color), as the sidebar's rows.
   const rowIcons = await page.evaluate(() =>
-    [...document.querySelectorAll(".kanban .task-row .task-state .state-icon")].map((i) => [i.dataset.state, getComputedStyle(i).color, i.closest(".task-row").dataset.status]),
+    [...document.querySelectorAll(".kanban .task-row .task-state .state-icon")].map((i) => [i.dataset.state, getComputedStyle(i).color, i.closest(".kanban-group").dataset.group]),
   );
   const dots = await page.evaluate(() =>
-    [...document.querySelectorAll(".kanban .task-row .activity-dot")].map((d) => [d.dataset.activity, getComputedStyle(d).backgroundColor, d.closest(".task-row").dataset.status]),
+    [...document.querySelectorAll(".kanban .task-row .activity-dot")].map((d) => [d.dataset.activity, getComputedStyle(d).backgroundColor, d.closest(".kanban-group").dataset.group]),
   );
   check(
-    same(headings, ["In progress"]) &&
-      same(sessions, [FINISHED.title, UNSTARTED.title, MANAGER.title]) &&
-      same(rowIcons.map(([state]) => state), ["done", "backlog"]) &&
-      rowIcons.every(([state, color, status]) => state === status && COLOR[state]?.includes(color)) &&
-      dots.every(([state, color, status]) => status !== "done" && status !== "canceled" && COLOR[state]?.includes(color)),
-    "45. In progress lists every session newest first. Its rows show status icons and activity colors",
-    { headings, sessions, rowIcons, dots },
+    statuses.length > 1 &&
+      statuses.every(([name, group, icons]) => GROUPS[name] === group && icons === 0) &&
+      statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)) &&
+      rowIcons.length > 0 &&
+      rowIcons.every(([state, color, group]) => state === group && group !== "in_progress" && COLOR[state]?.includes(color)) &&
+      // A dot alone in In progress; over its icon in Backlog, Todo or Repeats; never in Done or Canceled (the user's calls, Dec 18).
+      dots.every(([state, color, group]) => group !== "done" && group !== "canceled" && COLOR[state]?.includes(color)),
+    "45. The board's groups and Bots top to bottom, no icon on a heading (its arrow there): Done, In progress, Bots, Repeats, Todo, Backlog, Canceled (Bots and Repeats under In progress); each row its group's icon in its color (Done's green), an In progress one its dot in its color (asking you orange, new to you blue), a Backlog, Todo or Repeats one's over its icon, none in Done or Canceled",
+    { statuses, rowIcons, dots },
   );
+  await doneHeading.click();
   await row(MANAGER.title).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Priority" }).waitFor();
-  const rowActions = await page.locator(".menu .menu-item .label").allInnerTexts();
-  check(!rowActions.includes("Status") && !rowActions.includes("Start session"), "A started session has no status picker or start action", rowActions);
-  await page.keyboard.press("Escape");
+  await page.getByRole("menuitem", { name: "Status" }).click();
+  const statusMenu = page.locator(".menu", { has: page.locator(".menu-item", { hasText: "In progress" }) });
+  await statusMenu.waitFor();
+  const moves = await statusMenu.locator(".menu-item").evaluateAll((items) => items.map((item) => [item.querySelector(".label")?.textContent, item.querySelector(".menu-key")?.textContent]));
+  check(same(moves, [["Backlog", "0"], ["Todo", "1"], ["In progress", "2"], ["Done", "3"], ["Canceled", "4"]]), "Status: Backlog, Todo, In progress, Done and Canceled, Linear's keys 0 to 4 by them", moves);
+  for (let i = 0; i < 2 && (await page.locator(".menu").count()) > 0; i++) await page.keyboard.press("Escape");
   // A row with none: its priority's menu from its right-click menu's Priority.
   await page.locator(".kanban .task-row").first().click({ button: "right" });
   await page.getByRole("menuitem", { name: "Priority" }).click();
@@ -312,7 +325,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   const desc = page.locator(".kanban .composer textarea");
   const toggle = page.locator(".kanban .composer-options > .composer-more");
   const props = page.locator(".kanban .composer-props");
-  const makePicker = page.locator('.kanban .composer-settings > [aria-label="Makes"]');
+  const makePicker = page.locator('.kanban .composer-box .composer-actions > [aria-label="Makes"]');
   const optionsState = async () => ({
     label: await toggle.getAttribute("aria-label"),
     expanded: await toggle.getAttribute("aria-expanded"),
@@ -340,8 +353,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     maker: await page.locator('.kanban .composer [aria-label="Made by you"]').count(),
   };
   check(
-    box.titles === 1 && box.placeholder === "Name" && same(box.pills, ["No priority", "You"]) && box.maker === 1,
-    "11. The expanded composer shows Name above the message and Priority and You below it",
+    box.titles === 1 && box.placeholder === "Name" && same(box.pills, ["In progress", "No priority", "You"]) && box.maker === 1,
+    "11. Opened out: the title atop, its Status (In progress at first), its Priority and who's making it (You) along its bottom",
     box,
   );
   await desc.fill("Add a receipt page");
@@ -369,12 +382,12 @@ const byId = (id) => saved().find((t) => t.id === id);
   });
   await page.keyboard.press("Escape");
   await page.locator(".select-menu").waitFor({ state: "detached" });
-  const byModel = await makePicker.evaluate((picker) => {
+  const byAction = await makePicker.evaluate((picker) => {
     const makes = picker.getBoundingClientRect();
-    const next = picker.parentElement.querySelector('[aria-label="Model"]').getBoundingClientRect();
+    const next = picker.parentElement.querySelector(".dictation, .send").getBoundingClientRect();
     return { gap: next.left - makes.right, level: makes.top + makes.height / 2 - (next.top + next.height / 2) };
   });
-  check(byModel.gap === 2 && Math.abs(byModel.level) <= 0.5, "46. Session sits 2px left of the model picker and is centered with it in the footer", byModel);
+  check(byAction.gap === 2 && Math.abs(byAction.level) <= 0.5, "46. Session sits 2px left of dictation or Send, centered with it inside the box", byAction);
   // Opened out, the description is the box's whole width, as the title is: its scrollbar at the box's right.
   const wide = await page.evaluate(() => {
     const r = (q) => document.querySelector(q).getBoundingClientRect();
@@ -416,8 +429,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   // Out still, for Just me in its options.
   check(
-    makes === "Session" && same(kinds, [["Session", process.platform === "darwin" ? "↩" : "Enter"], ["Review bot", null], ["Repeats", null]]),
-    "13. The task menu defaults to Session and shows Enter only beside the selected mode",
+    makes === "Session" && same(kinds, [["Session", "↩"], ["Review bot", "⌘↩"], ["Repeats", null]]),
+    "13. The task menu defaults to Session and shows its choices and keyboard shortcuts",
     { makes, kinds },
   );
   check(
@@ -425,9 +438,10 @@ const byId = (id) => saved().find((t) => t.id === id);
     "42. Its menu shows the one picked by a darker background, not a check",
     shades,
   );
-  // Just me stays beside the send controls when the box opens or folds.
+  // Just me in the box only while it's on: the board's ⋯ turns it on (a little hidden); the box shows it right before Makes,
+  // opened out or one line (the user's call, Dec 18: "expanding/collapsing jitters just me ... should be just consistent look
+  // like how session option picker looks"), and only turns it off.
   const chip = () => page.locator(".kanban .composer .just-me");
-  const chipBySend = page.locator(".kanban .composer-actions > .just-me + :is(.dictation, .send)");
   const offFirst = { chip: await chip().count(), choice: await page.locator('.kanban .pill[aria-label="Who sees it"]').count() };
   await page.locator(".board-more").click();
   await page.locator(".menu .menu-item", { hasText: "Just me" }).click();
@@ -435,19 +449,19 @@ const byId = (id) => saved().find((t) => t.id === id);
   const openedOut = {
     chip: await chip().count(),
     tinted: await page.locator(".app.incognito").count(),
-    bySend: await chipBySend.isVisible(),
+    byMakes: await page.locator('.kanban .composer-actions > .just-me + [aria-label="Makes"]').isVisible(),
   };
   await toggle.click();
   await props.waitFor({ state: "detached" });
   await chip().locator(".pill-label").hover();
-  const oneLine = { bySend: await chipBySend.isVisible(), tip: await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null) };
+  const oneLine = { chip: await page.locator('.kanban .composer-actions > .just-me + [aria-label="Makes"]').count(), tip: await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null) };
   await page.mouse.move(700, 300);
   await chip().locator('button[aria-label="Turn off Just me"]').click();
   await until(async () => (await chip().count()) === 0, 3000);
   const removed = { chip: await chip().count(), tinted: await page.locator(".app.incognito").count() };
   check(
-    offFirst.chip === 0 && offFirst.choice === 0 && openedOut.chip === 1 && openedOut.tinted === 1 && openedOut.bySend && oneLine.bySend && oneLine.tip === null && removed.chip === 0 && removed.tinted === 0,
-    "41. Just me appears by the send controls only when enabled from the board menu. Its × turns it off.",
+    offFirst.chip === 0 && offFirst.choice === 0 && openedOut.chip === 1 && openedOut.tinted === 1 && openedOut.byMakes && oneLine.chip === 1 && oneLine.tip === null && removed.chip === 0 && removed.tinted === 0,
+    "41. Just me appears only when enabled from the board menu, right before Makes, opened out or one line. Its × turns it off.",
     { offFirst, openedOut, oneLine, removed },
   );
   // Opening and folding ease the box (its arrows, a line more): typed in opened out, or narrowed by Just me, its description
@@ -527,19 +541,26 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".page-title .crumb").click();
   await row("Footer links tidy").waitFor();
 
-  // Older unstarted sessions have a direct menu action and no extra row button.
+  // ---- No Run on a backlog row (the user's call, Dec 18: "just dont have that"); started by its Status's In progress, a
+  // task of its own (no subtasks, no row under another)
   await row("Show a receipt on the checkout page").hover();
   const runs = await row("Show a receipt on the checkout page").locator('[aria-label="Run"], svg.lucide-play').count();
   check(runs === 0, "14. A backlog row pointed at: no Run (▶)", runs);
   await row("Show a receipt on the checkout page").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Start session" }).click();
+  await page.getByRole("menuitem", { name: "Status" }).hover();
+  // Into the submenu as a hand goes (a jump straight there closes it, as Radix reads it).
+  const inProgress = page.locator(".menu .menu-item", { hasText: "In progress" }).last();
+  await inProgress.waitFor();
+  const at = await inProgress.boundingBox();
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 12 });
+  await inProgress.click();
   await page.locator(".menu").first().waitFor({ state: "detached" });
   const started = await until(() => !byId(UNSTARTED.id)?.unassigned && byId(UNSTARTED.id), 15000);
-  const own = await until(async () => (await row(UNSTARTED.title).count()) === 1 && row(UNSTARTED.title).evaluate((r) => r.closest(".kanban-group").dataset.group === "in_progress" && r.dataset.status !== "backlog"), 5000);
+  const own = await until(async () => (await row("Show a receipt on the checkout page").count()) === 1 && (await page.locator('.kanban-group[data-group="backlog"] .task-row[data-title="Show a receipt on the checkout page"]').count()) === 0, 5000);
   const rowsLook = await page.evaluate(() => ({ subs: document.querySelectorAll(".kanban .task-row.sub").length, branches: [...document.querySelectorAll(".kanban .task-row")].filter((r) => getComputedStyle(r, "::after").content !== "none").length }));
   check(
     !!started && !started.role && !!started.worktreePath && started.worktreePath !== TASK && !!own && rowsLook.subs === 0 && rowsLook.branches === 0,
-    "15. Setting In progress starts a session in its own worktree and updates the status of its single board row",
+    "15. Its Status's In progress: a task of its own (its own worktree, no role), its row a row of its own out of Backlog; no row under another, no branch",
     { role: started?.role ?? null, worktree: !!started?.worktreePath, ...rowsLook },
   );
 

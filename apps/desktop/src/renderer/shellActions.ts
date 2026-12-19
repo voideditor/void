@@ -153,6 +153,7 @@ function projectActions(s: Shell) {
     openNewTeam: () => s.settingsAt({ to: "new-team" }),
     openBilling: () => s.settingsAt({ to: "team-billing" }),
     newTask: s.newTask,
+    newTaskIn: s.newTaskIn,
     // Settings' (its Closed chats, Worktrees and Projects).
     renameProject, setProjectFolder, restoreWorktree, unarchive,
   };

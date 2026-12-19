@@ -87,9 +87,9 @@ export function TeamsSettings({ cloud, projects, actions, show }: TeamProjectPro
           <TeamSettings billing={billing} team={team} me={cloud.me?.id} deletable={cloud.teams.length > 1}>
             {links(team.id)}
           </TeamSettings>
-          <Setting label="" className="share-add">
+          <div className="setting share-add">
             <button type="button" className="button" onClick={(e) => showInvite(e.currentTarget)}>Add a member</button>
-          </Setting>
+          </div>
         </div>
       ))}
       <CreateTeam />
@@ -184,14 +184,16 @@ function TeamSettings({ team, me, deletable, billing, showBilling = true, invite
       ))}
       {children}
       {owner && showBilling && <TeamBilling teamId={team.id} billing={billing} />}
-      <Setting label="Invite link">
+      <h3 className="share-heading">Invite link</h3>
+      <div className="setting">
         <CopyField value={link} label="Invite link" />
         {owner && (
           <MoreMenu className="icon-button small" entries={[{ label: "Reset link", icon: <RotateCcw size={14} />, disabled: !link, run: reset, danger: true }]} />
         )}
-      </Setting>
-      {members.map((member, i) => (
-        <Setting key={member.userId} label={i === 0 ? "Members" : ""} className={member.role === "owner" ? "share-member share-owner" : "share-member"}>
+      </div>
+      {members.length > 0 && <h3 className="share-heading">Members</h3>}
+      {members.map((member) => (
+        <div key={member.userId} className={member.role === "owner" ? "setting share-member share-owner" : "setting share-member"}>
           <span className="setting-value share-person">
             <Avatar name={member.name} />
             <span className="share-name">{member.name}</span>
@@ -201,7 +203,7 @@ function TeamSettings({ team, me, deletable, billing, showBilling = true, invite
           {owner && member.userId !== me && (
             <MoreMenu className="icon-button small" entries={[{ label: "Remove member", icon: <UserMinus size={14} />, run: () => remove(member.userId, member.name), danger: true }]} />
           )}
-        </Setting>
+        </div>
       ))}
     </>
   );

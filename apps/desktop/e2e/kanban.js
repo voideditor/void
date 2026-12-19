@@ -145,7 +145,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     home,
   );
   const stateOf = (title) => row(title).evaluate((el) => el.dataset.status ?? null).catch(() => null);
-  check((await groupOf("Plan the work")) === "in_progress" && (await stateOf("Plan the work")) === "ready", "the task already there is In progress with Ready status", { group: await groupOf("Plan the work"), state: await stateOf("Plan the work") });
+  check((await groupOf("Plan the work")) === "in_progress" && (await stateOf("Plan the work")) === "ready", "the existing task is under Sessions with Ready status", { group: await groupOf("Plan the work"), state: await stateOf("Plan the work") });
   const ends = { top: await page.locator(".sidebar-top .row-main .label").allInnerTexts(), bottom: await page.locator(".sidebar-bottom .row-main .label").allInnerTexts() };
   check(JSON.stringify(ends) === JSON.stringify({ top: ["New"], bottom: ["Settings"] }), "New is at the sidebar's top, Settings at its bottom (New project is the + by Projects)", ends);
   await shot("kanban");
@@ -153,8 +153,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   // Unstarted tasks keep Backlog status in the same list. Start session runs one.
   const headings = await page.locator(".kanban .kanban-heading .label").allInnerTexts();
   check(
-    JSON.stringify(headings) === JSON.stringify(["In progress"]) && (await groupOf(docs.title)) === "in_progress" && (await stateOf(docs.title)) === "backlog" && (await page.locator(".kanban .task-run").count()) === 0,
-    "the In progress list includes the older task with its Backlog status",
+    JSON.stringify(headings) === JSON.stringify(["Sessions"]) && (await groupOf(docs.title)) === "in_progress" && (await stateOf(docs.title)) === "backlog" && (await page.locator(".kanban .task-run").count()) === 0,
+    "the Sessions list includes the older task with its Backlog status",
     headings,
   );
   const runsBefore = await row("Write the docs").locator('[aria-label="Run"], svg.lucide-play').count();
@@ -278,7 +278,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       rowLook.height === 36 &&
       rowLook.buttons === "hidden" &&
       rowLook.runs === 0 &&
-      rowLook.heading === "In progress" &&
+      rowLook.heading === "Sessions" &&
       rowLook.count === "3",
     "titles start under the heading text, with room for the Backlog icon and hover menu",
     rowLook,

@@ -32,8 +32,7 @@ export const NAMED: Files = {
 
 /**
  * The latest release's file for each platform and chip, as GitHub's API lists them: fetched on the server, again at most each ten
- * minutes, so Download always names a file the latest release has, whatever it was called when it was made (as when Dispatch
- * became Void); NAMED's if GitHub doesn't say.
+ * minutes. Use the published filenames when available and fall back to NAMED when GitHub doesn't list them.
  */
 export async function latestFiles(): Promise<Files> {
   try {

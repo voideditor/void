@@ -181,7 +181,7 @@ export function BoardTasks<R extends Ordered>({ rows, folded, order, renaming, l
     <section className="kanban-group" data-group="in_progress">
       <button type="button" className="kanban-heading" aria-expanded={!folded} onClick={onFold}>
         <Caret open={!folded} />
-        <span className="label">In progress</span>
+        <span className="label">Sessions</span>
         <span className="kanban-count">{rows.length}</span>
       </button>
       {!folded && (

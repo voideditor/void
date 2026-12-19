@@ -274,12 +274,21 @@ const mutedNow = (page) => page.evaluate(() => {
   };
   await checkAccessPrompt(team(ACME).locator(".share-member", { hasText: "Sam Rivera" }), "Remove member", "Remove Sam Rivera?", "Sam Rivera will lose access to Acme. Are you sure you want to continue?");
   await checkAccessPrompt(teamName(SIDE), "Leave team", "Leave Side project?", "You’ll lose access to Side project. Are you sure you want to continue?");
-  // Add a member aligns with the avatars in the members column.
+  // Both headings sit above their contents, flush with the team's left edge.
   at = await team(ACME).evaluate((el) => {
-    const [add, last, person] = [el.querySelector(".share-add .button"), [...el.querySelectorAll(".share-member")].at(-1), el.querySelector(".share-person")].map((e) => e.getBoundingClientRect());
-    return { addX: add.x, addTop: add.top, lastBottom: last.bottom, personX: person.x };
+    const [invite, members] = [...el.querySelectorAll(".share-heading")].map((heading) => heading.getBoundingClientRect());
+    const link = el.querySelector(".copy-field").getBoundingClientRect();
+    const first = el.querySelector(".share-person").getBoundingClientRect();
+    const last = [...el.querySelectorAll(".share-member")].at(-1).getBoundingClientRect();
+    const add = el.querySelector(".share-add .button").getBoundingClientRect();
+    return {
+      left: el.getBoundingClientRect().x,
+      edges: [invite.x, link.x, members.x, first.x, add.x],
+      stacked: invite.bottom <= link.top && link.bottom < members.top && members.bottom <= first.top,
+      gap: add.top - last.bottom,
+    };
   });
-  check(near(at.addX, at.personX) && near(at.addTop, at.lastBottom + 6), "Add a member sits under the last member and aligns with the avatars", at);
+  check(at.stacked && at.edges.every((x) => near(x, at.left)) && near(at.gap, 6), "Invite link and Members stack above their controls, all flush left with Add a member", at);
   const create = await page.locator('.settings-section[data-section="share"] .share-new .button').textContent();
   const lastTeam = await page.evaluate(() => {
     const section = document.querySelector('.settings-section[data-section="share"]');
@@ -296,11 +305,12 @@ const mutedNow = (page) => page.evaluate(() => {
   const projectPage = page.locator(".page.project-settings");
   await settings.locator(".settings-nav-item", { hasText: /^Team$/ }).click();
   await currentList(ACME).waitFor();
-  const tool = projectLinks(SIDE).filter({ hasText: /^tool settings$/ });
+  const tool = projectLinks(SIDE).filter({ hasText: /^tool$/ });
   await tool.waitFor();
   const local = await projectLinks(ACME).allTextContents();
   const shared = await projectLinks(SIDE).allTextContents();
-  check(same(local.sort(), ["No project settings", "demo settings"]) && same(shared, ["tool settings"]), "Projects appear under their own team with No project listed only once", { local, shared });
+  check(same(local.sort(), ["No project", "demo"]) && same(shared, ["tool"]), "Projects appear under their own team with No project listed only once", { local, shared });
+  check((await tool.locator("svg.lucide-settings").count()) === 1, "A gear identifies the project settings link");
   await tool.click();
   await projectPage.waitFor();
   check((await projectPage.locator(".project-settings-title").textContent()) === "tool" && !(await projectPage.getByRole("button", { name: /^(Remove|Delete) project$/ }).count()),
@@ -309,7 +319,7 @@ const mutedNow = (page) => page.evaluate(() => {
   await projectPage.waitFor({ state: "detached" });
   await currentList(SIDE).waitFor();
   check((await settings.locator(".settings-nav-item[aria-current]").textContent()) === "Team", "Back returns to Team");
-  await projectLinks(ACME).filter({ hasText: /^demo settings$/ }).click();
+  await projectLinks(ACME).filter({ hasText: /^demo$/ }).click();
   await projectPage.waitFor();
   check((await projectPage.locator(".project-settings-title").textContent()) === "demo", "A link in the first team opens that team's project");
   await projectPage.locator(".page-back").click();

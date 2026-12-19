@@ -70,7 +70,7 @@ void (async () => {
     await revoke.getByRole("button", { name: "Remove key" }).click();
     await old.waitFor({ state: "detached" });
     assert.deepEqual(cloud.db.projectKeys.map((k) => k.name), ["TEAM_TOKEN"]);
-    await settings.getByRole("button", { name: "Storefront settings", exact: true }).click();
+    await settings.getByRole("button", { name: "Open Storefront settings", exact: true }).click();
     await page.locator(".project-settings .settings-nav").getByRole("button", { name: "Environment variables", exact: true }).click();
     const ui = controls(page, cloud);
     await checkMemberAccess(ui);

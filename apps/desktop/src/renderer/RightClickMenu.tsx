@@ -21,6 +21,7 @@ export type MenuEntry =
   // Fields of its own in the menu (a recurring task's schedule): what's typed or picked in it stays in it.
   | { panel: ReactNode; id: string }
   | { heading: string }
+  | { note: string; icon: ReactNode }
   | { empty: string }
   | "separator";
 
@@ -192,11 +193,13 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
           </KitOf.Provider>
         );
       }
-      if ("heading" in entry) {
+      if ("heading" in entry) return <kit.Label key={`heading:${entry.heading}`} className="menu-label">{entry.heading}</kit.Label>;
+      if ("note" in entry) {
         return (
-          <kit.Label key={`heading:${entry.heading}`} className="menu-label">
-            {entry.heading}
-          </kit.Label>
+          <kit.Item key={`note:${entry.note}`} className="menu-item menu-note" disabled>
+            {entry.icon}
+            <span className="label">{entry.note}</span>
+          </kit.Item>
         );
       }
       if ("empty" in entry) {

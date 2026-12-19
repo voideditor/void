@@ -195,12 +195,12 @@ const byId = (id) => saved().find((t) => t.id === id);
     [...document.querySelectorAll(".kanban .task-row .activity-dot")].map((d) => [d.dataset.activity, getComputedStyle(d).backgroundColor, d.closest(".task-row").dataset.status]),
   );
   check(
-    same(headings, ["In progress"]) &&
+    same(headings, ["Sessions"]) &&
       same(sessions, [FINISHED.title, UNSTARTED.title, MANAGER.title]) &&
       same(rowIcons.map(([state]) => state), ["done", "backlog"]) &&
       rowIcons.every(([state, color, status]) => state === status && COLOR[state]?.includes(color)) &&
       dots.every(([state, color, status]) => status !== "done" && status !== "canceled" && COLOR[state]?.includes(color)),
-    "45. In progress lists every session newest first. Its rows show status icons and activity colors",
+    "45. Sessions lists every session newest first. Its rows show status icons and activity colors",
     { headings, sessions, rowIcons, dots },
   );
   await row(MANAGER.title).click({ button: "right" });
@@ -282,7 +282,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".app.incognito").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   const after = (await style(".kanban", "backgroundColor")).backgroundColor;
   const group = await row("Tidy the footer").evaluate((r) => r.closest(".kanban-group").dataset.group);
-  check(!!tidy?.worktreePath && tidy.visibility === "private" && !tidy.unassigned && group === "in_progress" && after === plain.page, "7. Enter starts a private task in In progress, then turns Just me off", { visibility: tidy?.visibility, group, after });
+  check(!!tidy?.worktreePath && tidy.visibility === "private" && !tidy.unassigned && group === "in_progress" && after === plain.page, "7. Enter starts a private task in Sessions, then turns Just me off", { visibility: tidy?.visibility, group, after });
   check(
     (await row("Tidy the footer").locator('.task-title > .task-share-icon[aria-label="Just me"] svg.lucide-user').count()) === 1 &&
       (await row("Build the checkout page").evaluate((r) => r.getAttribute("aria-description") === "Shared with team" && !r.querySelector(".task-share-icon"))),

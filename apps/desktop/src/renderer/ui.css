@@ -1255,6 +1255,11 @@
   animation: linked 0.8s ease-in-out 2;
 }
 
+/* Keep the outline inside the visible part of the board when scrolling to a session. */
+.task-row[data-linked] {
+  scroll-margin-block: 4px;
+}
+
 @keyframes linked {
   from,
   75%,
@@ -1695,7 +1700,7 @@
 
 /* An item that can't be chosen now (a model's Effort, where it has no levels): at 40%, as a disabled button is. Radix marks it
    data-disabled=""; cmdk marks every item, "true" or "false". */
-.menu-item:is([data-disabled=""], [data-disabled="true"]) {
+.menu-item:not(.menu-note):is([data-disabled=""], [data-disabled="true"]) {
   opacity: 0.4;
 }
 
@@ -1863,8 +1868,12 @@
 }
 
 /* Radix marks a disabled entry with the attribute; cmdk marks every entry, "false" when it's not. */
-.menu-item[data-disabled]:not([data-disabled="false"]) {
+.menu-item[data-disabled]:not(.menu-note, [data-disabled="false"]) {
   color: var(--faint);
+}
+
+.menu-item.menu-note {
+  color: var(--muted);
 }
 
 .menu-separator {

@@ -30,7 +30,7 @@ const NEW_WORKTREE = "__new_worktree__";
 export type Kind = "run" | "reviewer" | "recurring";
 // Each its tooltip in Makes' menu: what it makes.
 const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
-  run: { label: "Session", icon: <Play size={14} />, tip: "Adds to In progress" },
+  run: { label: "Session", icon: <Play size={14} />, tip: "Adds to Sessions" },
   reviewer: { label: "Review bot", icon: <BotIcon size={14} />, tip: "Reviews new PRs" },
   recurring: { label: "Repeats", icon: <RotateCw size={14} />, tip: "Runs on a schedule" },
 };
@@ -81,7 +81,7 @@ const PRIORITY_OPTIONS = [
   ...PRIORITIES.map((p, i) => ({ value: p, label: PRIORITY_LABEL[p], icon: <PriorityIcon priority={p} />, keys: String(i + 1) })),
 ];
 
-/** New sessions start in In progress. */
+/** The board creates sessions, review bots and scheduled runs. */
 export type NewTask = { title: string; priority?: Priority; visibility: Visibility } & ({ kind: "run" | "reviewer" } | { kind: "recurring"; schedule: Schedule });
 
 type Fields = { title: string; priority: Priority | undefined; kind: Kind };

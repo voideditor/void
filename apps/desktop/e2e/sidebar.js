@@ -317,7 +317,7 @@ const savedThreads = () => savedChats(DATA);
   await loginRow.waitFor({ timeout: 15000 });
   await longRow.waitFor({ timeout: 15000 });
   const docsTask = await longRow.evaluate((el) => ({ group: el.closest(".kanban-group").dataset.group, status: el.dataset.status ?? null }));
-  check(same(docsTask, { group: "in_progress", status: "ready" }), "the merged docs task stays Ready in In progress", docsTask);
+  check(same(docsTask, { group: "in_progress", status: "ready" }), "the merged docs task stays Ready in Sessions", docsTask);
   const headings = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban .kanban-group > .kanban-heading")].map((h) => ({
       name: h.querySelector(".label")?.textContent,
@@ -328,7 +328,7 @@ const savedThreads = () => savedChats(DATA);
     })),
   );
   check(
-    same(headings.map((h) => h.name), ["In progress"]) && headings.every((h) => h.caret && !h.icon && h.count === h.rows) && (await page.locator(".kanban-bots").count()) === 0,
+    same(headings.map((h) => h.name), ["Sessions"]) && headings.every((h) => h.caret && !h.icon && h.count === h.rows) && (await page.locator(".kanban-bots").count()) === 0,
     "the board's groups' headings: each its caret at its left (where an icon would be), then its name and count; no PR Reviewers",
     headings,
   );
@@ -436,7 +436,7 @@ const savedThreads = () => savedChats(DATA);
   const ready = { group: "in_progress", status: "ready", why: null, first: "task-state", dot: null };
   check(
     same(blogState, { group: "in_progress", status: "needs_you", why: null, first: "task-state", dot: "asking" }) && same(notesStates, { draft: ready, jot: ready }),
-    "their tasks say it on their Kanbans by the dot at their left, all In progress: blog's chat waits on you (orange; no words after its title); notes' are Ready (none: nothing new)",
+    "their tasks say it on their Kanbans by the dot at their left, all under Sessions: blog's chat waits on you (orange; no words after its title); notes' are Ready (none: nothing new)",
     { blogState, notesStates },
   );
   await openTask("Refactor the DB");

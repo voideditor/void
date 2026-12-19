@@ -380,8 +380,11 @@ async function billingSettings(app, page, { db, billing }) {
   await side.locator(".share-member").getByText("Lee Park").waitFor();
   await side.getByText("Join requests", { exact: true }).waitFor();
   await side.scrollIntoViewIfNeeded();
-  const columns = await side.locator(".setting-value").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().left));
-  assert.equal(new Set(columns).size, 1, "team settings share a value column");
+  const columns = await side.locator(".setting-label + .setting-value").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().left));
+  assert.equal(new Set(columns).size, 1, "team name, plan and join requests share a value column");
+  const members = await side.locator(".share-member .share-person").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().left));
+  const left = await side.evaluate((el) => el.getBoundingClientRect().left);
+  assert.deepEqual(members, [left, left], "both members align with the left edge of the team");
   await page.mouse.move(0, 0);
   await capture(page, "team-settings");
   await inviteSettings(app, page);

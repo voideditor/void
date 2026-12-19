@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { light } from "./ui/light";
 
 /**
  * How long a moved row's watched for its new place (the change made at once, then as it's saved), and how long it flashes:
@@ -76,7 +77,7 @@ const told = () => {
 
 /**
  * Its board opened (`open`) to show the task `key`'s row: the board opens its group if it's folded and lets it through its
- * filter (useRevealing); once it's drawn, it's scrolled to and flashes, as a moved row does.
+ * filter (useRevealing). Highlight the visible row with the same two flashes as a link into Settings.
  */
 export function revealOnBoard(key: string, open: () => void): void {
   revealing = key;
@@ -84,10 +85,14 @@ export function revealOnBoard(key: string, open: () => void): void {
   open();
   const until = performance.now() + WATCH;
   const look = () => {
-    const el = document.querySelector<HTMLElement>(`.kanban .task-row[data-key="${CSS.escape(key)}"]`);
-    if (el) flash(el);
-    if (!el && performance.now() < until) return void requestAnimationFrame(look);
-    if (revealing === key) revealing = null;
+    if (revealing !== key) return;
+    const row = placeOf(key);
+    if (!row && performance.now() < until) return void requestAnimationFrame(look);
+    if (row) {
+      light(row.el);
+      row.el.scrollIntoView({ block: "nearest", behavior: "instant" });
+    }
+    revealing = null;
     told();
   };
   requestAnimationFrame(look);

@@ -160,7 +160,7 @@ async function projectLinks(page) {
       await settings.locator('[data-section="share"][data-state="inactive"]').waitFor();
     }
     const before = await position();
-    const link = settings.locator('.team-projects[data-current]').getByRole("button", { name: `${name} settings`, exact: true });
+    const link = settings.locator('.team-projects[data-current]').getByRole("button", { name: `Open ${name} settings`, exact: true });
     await follow(page, "Team › " + name, link);
     const title = await project.locator(".project-settings-title").textContent();
     check(title === name && (await settings.count()) === 1, name + " has its own page over the existing Settings page", title);

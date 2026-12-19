@@ -48,36 +48,34 @@ export default function MemoryDemo() {
       role="img"
       aria-label={`New project memories sync automatically between ${ME} and ${TEAMMATE}.`}
     >
-      <div className={styles.stack} aria-hidden="true">
-        <div className={styles.sync}>
-          {SIDES.map((name, side) => {
-            const scrolled = MEMORIES.filter((_, item) => item >= ROWS && shown(item, side)).length;
-            return (
-              <div key={name} className={styles.pane}>
-                <div className={styles.head}>
-                  <Avatar name={name} />
-                  {name}
-                </div>
-                <div className={styles.items}>
-                  <div className={styles.list} style={{ "--scrolled": scrolled } as CSSProperties}>
-                    {MEMORIES.map((text, item) => (
-                      <div key={text} className={styles.item} data-shown={(shown(item, side) && item >= scrolled) || undefined} data-fresh={fresh(item, side) || undefined}>
-                        <LuBookOpen />
-                        <span>{text}</span>
-                      </div>
-                    ))}
-                  </div>
+      <div className={styles.sync} aria-hidden="true">
+        {SIDES.map((name, side) => {
+          const scrolled = MEMORIES.filter((_, item) => item >= ROWS && shown(item, side)).length;
+          return (
+            <div key={name} className={styles.pane}>
+              <div className={styles.head}>
+                <Avatar name={name} />
+                {name}
+              </div>
+              <div className={styles.items}>
+                <div className={styles.list} style={{ "--scrolled": scrolled } as CSSProperties}>
+                  {MEMORIES.map((text, item) => (
+                    <div key={text} className={styles.item} data-shown={(shown(item, side) && item >= scrolled) || undefined} data-fresh={fresh(item, side) || undefined}>
+                      <LuBookOpen />
+                      <span>{text}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
-            );
-          })}
-          <div className={styles.wires}>
-            {SYNCS.map(({ item, from, at }) => (
-              <div key={item} className={styles.wire} data-on={beat === at + 1 || undefined} data-from={from ? "right" : "left"}>
-                <i />
-              </div>
-            ))}
-          </div>
+            </div>
+          );
+        })}
+        <div className={styles.wires}>
+          {SYNCS.map(({ item, from, at }) => (
+            <div key={item} className={styles.wire} data-on={beat === at + 1 || undefined} data-from={from ? "bottom" : "top"}>
+              <i />
+            </div>
+          ))}
         </div>
       </div>
     </div>

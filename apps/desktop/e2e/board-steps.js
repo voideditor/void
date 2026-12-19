@@ -153,7 +153,7 @@ const reviewers = () => {
   const theme = await page.evaluate(async () => ({ saved: await window.api.getTheme(), dark: matchMedia("(prefers-color-scheme: dark)").matches }));
   check(theme.saved === "dark" && theme.dark, "no theme picked yet: the app's dark", theme);
 
-  // ---- saved unassigned tasks appear alongside started tasks in In progress
+  // ---- saved unassigned tasks appear alongside started tasks in Sessions
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor({ timeout: 15000 });
   const statusOf = (title) =>
@@ -169,12 +169,12 @@ const reviewers = () => {
   const prsOf = (title) =>
     row(title).evaluate((r) => ({ label: r.querySelector(".row-pr")?.getAttribute("aria-label") ?? null, words: r.querySelector(".row-pr")?.textContent ?? null, icon: r.querySelector(".row-pr .pr-icon")?.getAttribute("class") ?? null }));
   await until(async () => (await prsOf("Fix the totals")).label === "See history", 15000);
-  check(same(await headings(), ["In progress"]), "the only heading before a bot is added is In progress", await headings());
+  check(same(await headings(), ["Sessions"]), "the only heading before a bot is added is Sessions", await headings());
   // Each row keeps its place as its task changes: newest first by when it was made or started, not by when it last changed.
   const order = { titles: await titles(), time: await row("Add the receipt").locator(".task-time").innerText() };
   check(
     same(order.titles, ["Tidy the logs", "Ship the login", "Write the docs", "Fix the totals", "Add the receipt"]) && ["1m", "2m"].includes(order.time),
-    "In progress, newest first by when each was made or started (Tidy the logs made first, started last): Add the receipt, changed a minute ago, keeps its place, last, its row saying when it changed",
+    "Sessions, newest first by when each was made or started (Tidy the logs made first, started last): Add the receipt, changed a minute ago, keeps its place, last, its row saying when it changed",
     order,
   );
 
@@ -442,7 +442,7 @@ const reviewers = () => {
       return el.getAnimations({ subtree: true }).some((a) => a.effect?.pseudoElement === "::before");
     });
     const after = await titles();
-    check(!!shown && !flashed && same(after, beforeStatus) && same(await headings(), ["In progress"]),
+    check(!!shown && !flashed && same(after, beforeStatus) && same(await headings(), ["Sessions"]),
       title + " shows the saved " + status + " state without moving or flashing", { after, flashed, shown });
   };
   await seedStatus("Write the docs", "todo");
@@ -494,7 +494,7 @@ const reviewers = () => {
 
   // ---- archived (its menu's Archive): off the board, no Archived group (Settings has it, to restore); a link to it, its page
   // only to read: a bar where its input box was, Archived and Restore; Restore brings it back, its input box too, its row
-  // in In progress
+  // in Sessions
   await row("Add the receipt").click({ button: "right" });
   await page.locator(".menu .menu-item", { hasText: "Archive" }).click();
   const offBoard = await until(async () => (await row("Add the receipt").count()) === 0 && !(await headings()).includes("Archived") && (await page.locator('.kanban-group[data-group="archived"]').count()) === 0, 5000);
@@ -514,7 +514,7 @@ const reviewers = () => {
   const restoredTo = await until(async () => (await statusOf("Add the receipt").catch(() => ({ group: null }))).group === "in_progress" && "in_progress", 5000);
   check(
     !!offBoard && same(reading, { title: "Add the receipt", bar: "Archived Restore", input: 0, popups: 0 }) && !!back && restoredTo === "in_progress",
-    "archived: off the board, no Archived group; a link to it, its page only to read, Archived and Restore where its input box was; Restore brings it back, its input box and its row in In progress",
+    "archived: off the board, no Archived group; a link to it, its page only to read, Archived and Restore where its input box was; Restore brings it back, its input box and its row in Sessions",
     { offBoard: !!offBoard, reading, back, restoredTo },
   );
 
@@ -530,7 +530,7 @@ const reviewers = () => {
         count: group.querySelector(".kanban-count")?.textContent ?? null,
         // Its own, not its rows' (a bot's ⋯): no +.
         buttons: [...group.querySelectorAll("button:not(.kanban-heading)")].filter((b) => !b.closest(".list-item")).length,
-        // Right under In progress (the user's call, Dec 17: "bots immediately below in progress").
+        // Right under Sessions.
         above: group.previousElementSibling?.dataset.group ?? null,
       };
     });
@@ -584,7 +584,7 @@ const reviewers = () => {
     rows.map((r) => r.querySelector(".label").getBoundingClientRect().left - r.getBoundingClientRect().left),
   );
   check(titleInsets.every((inset) => inset === 22), "bot, session and heading titles all reserve one icon slot", titleInsets);
-  check(same(await headings(), ["In progress", "Bots"]) && /lucide-bot|bot-icon/.test(withOne?.icon ?? "") && !withOne.headingIcon && withOne?.count === "1" && withOne.buttons === 0 && withOne.above === "in_progress", "Bots shows its count and robot icon immediately below the single session list", withOne);
+  check(same(await headings(), ["Sessions", "Bots"]) && /lucide-bot|bot-icon/.test(withOne?.icon ?? "") && !withOne.headingIcon && withOne?.count === "1" && withOne.buttons === 0 && withOne.above === "in_progress", "Bots shows its count and robot icon immediately below the single session list", withOne);
   // Clicked, its page, not its project's settings.
   await page.locator(".bot-row").click();
   const botOpened = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Bot: Check every change has a test", 5000);

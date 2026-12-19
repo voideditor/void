@@ -157,7 +157,7 @@ export function GroupHeading({ count }: { count: number }) {
     <div className="aw-heading">
       <LuChevronDown className="aw-caret" />
       <LuCircle className="aw-status in_progress" />
-      <span>In progress</span>
+      <span>Sessions</span>
       <span className="aw-count">{count}</span>
     </div>
   );

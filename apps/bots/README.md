@@ -76,10 +76,13 @@ The secrets, made empty by the stack and set once it's up (a deploy after that l
 
 | Secret | Its JSON |
 |---|---|
-| `dispatch-bots/github-app` | `{"appId": "…", "privateKey": "-----BEGIN RSA PRIVATE KEY-----\n…", "webhookSecret": "…"}` |
-| `dispatch-bots/supabase` | `{"url": "https://mehuvnuwnhrvuirpuipr.supabase.co", "serviceRoleKey": "…"}` |
+| `void-bots/github-app` | `{"appId": "…", "privateKey": "-----BEGIN RSA PRIVATE KEY-----\n…", "webhookSecret": "…"}` |
+| `void-bots/supabase` | `{"url": "https://mehuvnuwnhrvuirpuipr.supabase.co", "serviceRoleKey": "…"}` |
 
 ## Setting it up, once
+
+The stack is named `VoidBots`. Deploying under a new stack name creates separate secrets and a new webhook URL.
+If replacing an existing stack, populate both secrets before switching the GitHub App to the new URL.
 
 Apply all Supabase migrations before deploying the worker and webhook. Confirm the service role alone can call
 `pr_bots_for` and `reserve_pr_review_call`. You need AWS credentials for the account (the AWS CLI's).
@@ -102,13 +105,13 @@ Apply all Supabase migrations before deploying the worker and webhook. Confirm t
    `-c workerConcurrency=0`.
 3. **The GitHub App.** `pnpm --filter @void/bots create-app --webhook <WebhookUrl>` (and `--org <organization>` to make it
    an organization's). It opens GitHub to create void-swarm from the manifest (if the name's taken, change it there: checks and
-   comments still say `red-bot`), then keeps the app's id, private key and webhook secret in `dispatch-bots/github-app`, and
+   comments still say `red-bot`), then keeps the app's id, private key and webhook secret in `void-bots/github-app`, and
    prints the link to install it. Made by hand instead: the manifest's permissions (pull requests: write, checks: write,
    contents: read, metadata: read) and event (pull request), the webhook URL `WebhookUrl` and a webhook secret; then generate
    a private key, and put the three in the secret as above.
 4. **Supabase's key.** From Supabase's dashboard, Project Settings › API Keys, a secret key (or the legacy `service_role` key):
    ```bash
-   aws secretsmanager put-secret-value --secret-id dispatch-bots/supabase \
+   aws secretsmanager put-secret-value --secret-id void-bots/supabase \
      --secret-string '{"url":"https://mehuvnuwnhrvuirpuipr.supabase.co","serviceRoleKey":"…"}'
    ```
 5. **Install void-swarm** on the repositories of the projects with bots. A pull request then gets the bots of its project if its

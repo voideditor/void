@@ -303,8 +303,9 @@ Changing a task's status, priority or schedule updates the row in place. Startin
 change its position if it has no saved rank. If the row moves, scroll it into view and flash a soft blue
 (`--flash`) overlay for 3.2 seconds with an ease-out fade. Leave rows that stay in place alone.
 
-View on board reveals and flashes the chosen row, opening In progress and clearing any filter that hides it.
-The Session crumb above a review transcript does the same for the corresponding run in Background tasks.
+The Session crumb above a review transcript uses the moved-row fade for the corresponding run in Background tasks.
+View on board opens Sessions, clears any filter hiding the chosen row and scrolls its full outline into view.
+It uses the same two outline flashes as a Settings link (`[data-linked]`).
 
 ### Undo in text — `installTextUndo` (`textUndo.ts`)
 
@@ -1010,10 +1011,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   A 12px `ChevronRight` beside each project name sits in a 24px square icon button with a hover background.
   The 5px gap after the label matches the button’s top inset. It points down when expanded. An empty list adds no rows or placeholder. Sessions appear in board order.
   Their status uses a 14px slot before the title, left blank when there is no indicator. While a teammate’s session opens,
-  its spinner stays visible in that slot even when the ⋯ menu appears on the right on hover or right-click. The first menu item is View on board (`ArrowUpRight`, B). It opens the
+  its spinner stays visible in that slot even when the ⋯ menu appears on the right on hover or right-click.
+  The first action is View on board (`ArrowUpRight`, B). It opens the
   project board, reveals the task and flashes its row. Local sessions also offer Mark as read or unread when
   applicable, Rename, Archive where available and Delete…. Sessions on another computer have no read state.
   Their sidebar and board menus offer View on board and, when available, Open pull request (P).
+  A disabled “This is someone else's session” line with a `UsersRound` icon comes last.
+  Use `--muted` at full opacity for menu notes so people can read them even though they can’t select them.
   Click a row to open a session. Double-click to rename a local session in place.
   Ten at a time, See more (in --muted, where a title starts) for ten more. The task shown is marked (--selected) in its project's list while that's open, the project's row then
   not (it is while it's closed, and while the task shown is an archived one, not listed), and the list goes as far as it and is scrolled to show it, as it's shown from anywhere.
@@ -1032,8 +1036,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   middle (Empty); with none left by its filter, "No sessions match" in its first heading's place, its words where that heading's
   name would be (`.empty`). Under it,
   the scrollable column is at most 1100px wide, with at least 28px on either side.
-  The only two headings are **In progress** and **Bots**, in that order. Hide empty sections.
-  In progress contains every unarchived session, including teammates' sessions and those on schedules.
+  The only two headings are **Sessions** and **Bots**, in that order. Hide empty sections.
+  Sessions contains every unarchived session, including teammates' sessions and those on schedules.
   Its count includes all sessions matching the creator filter. Bots contains the project's review bots.
 
   Each heading is a 36px button with a caret, a medium-weight name and a count in `--faint`.
@@ -1077,7 +1081,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   staying in the description; never off. + New and New › preserve the current expansion state.
   The box grows up or folds over 200ms (`ease`). Opened out, its Name field appears above the description (`--text-lg` 600,
   placeholder "Name"). Priority and the creator (You, your avatar) appear at the bottom left, with Send at the bottom right.
-  The description uses the full width of the box and is at least a few lines tall. New sessions start in In progress.
+  The description uses the full width of the box and is at least a few lines tall. New sessions appear under Sessions.
   Repeating sessions appear in the same list with a cycle icon. Priority shows its
   icon and name, starting at No priority; its menu uses Linear's keys from 0 for none through 1 for urgent to 4 for low.
   A Name typed overrides automatic naming. When left blank, the first line stands in until the default model supplies a title
@@ -1091,7 +1095,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   sits immediately before the model picker, followed by permissions. The schedule appears before the task type
   for Repeats. These controls wrap together when space runs out.
   Session (`Play`) is the default. The other choices are Review bot (`BotIcon`) and Repeats (`RotateCw`).
-  The menu shows ↩ only beside the selection. The respective tooltips read "Adds to In progress",
+  The menu shows ↩ only beside the selection. The respective tooltips read "Adds to Sessions",
   "Reviews new PRs" and "Runs on a schedule". A review bot uses its Name, else its first line till the default model names
   it by what it checks (two to six words, as a session's is: the user's call, Dec 18, "bots are autonamed ... following
   similar rules to how it works for sessions"; renamed meanwhile, its name's kept; the new name swapped in place on its row
@@ -1496,7 +1500,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **Setting explanations** use a small `Info` icon (14px, `--faint`) 6px to the right of the setting name.
   Hover, keyboard focus and click each show the tooltip. Clicking a visible hint keeps it open. The label and selected value have no help tooltip.
 - **Settings** has a column of sections, with Account first and About last.
-  New projects follows Team. Each team’s project links show a folder, “[project name] settings” and a
+  New projects follows Team. Each team’s project links show a settings gear, the project name and a
   chevron. They start at the same left edge as the Team projects heading. The ⋯ beside a link opens
   its menu. Beside the navigation, every section, one under the other, 24 apart (32 under the last), in a column at most 640 wide in
   the middle, each as tall as what's in it: its name in a divider, then its rows, undivided; each setting a row 36 tall:
@@ -1700,7 +1704,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **Settings › Team** lists teams in the switcher’s order. Each team’s name has a ⋯ menu. Owners can edit the
   name there or delete the team if they have another one. Other members can leave. Enter or clicking away
   saves an edit. Escape cancels. Reset link and Remove member appear in the corresponding ⋯ menus for owners.
-  Each destructive action asks for confirmation. Add a member lines up with the member avatars and
+  Each destructive action asks for confirmation. Invite link and Members sit above their contents, aligned
+  with the team’s left edge. Add a member lines up with the member avatars and
   highlights the invite link. Invite people shows the team name in its title and omits the name row.
   Settings checks the account's teams and their members when it opens and every 15 seconds while open.
   Invite people refreshes the displayed team's members on the same schedule. Last, a little apart (16), under them at

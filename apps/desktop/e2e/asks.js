@@ -140,7 +140,7 @@ const saved = (t) => JSON.parse(threadFile(t));
     await taskRow(task).waitFor({ timeout: 5000 });
     const got = await taskRow(task).evaluate((el) => {
       const why = el.querySelector(".task-title > .task-why");
-      // Its state: the icon before its title (its group, In progress, says only that it's started).
+      // The icon before the title shows the session’s state..
       return { group: el.dataset.status ?? null, why: why?.textContent ?? null, color: why && getComputedStyle(why).color };
     });
     if (back) await open(back);

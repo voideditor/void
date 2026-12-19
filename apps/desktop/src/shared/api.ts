@@ -20,7 +20,7 @@ export interface Api {
   getState: () => Promise<AppState>;
   suggestProjects: () => Promise<Suggestion[]>;
   /** A folder the user picks (the system's picker); null, none (canceled). */
-  pickFolder: () => Promise<string | null>;
+  pickFolder: (purpose?: "folder" | "clone-to") => Promise<string | null>;
   /** Adds the repo at `path`, or asks for a folder with none; `error` says why the folder can't be a project. */
   addProject: (path?: string, confirmed?: ProjectDestination) => Promise<{ state: AppState; projectId: string | null; error?: string }>;
   /** The team's shared and device-only projects, without switching the active board. */
@@ -40,7 +40,7 @@ export interface Api {
    * Set up a team project or reconnect a local project. `path` is the existing checkout or the chosen parent for a clone.
    * `projectId`: the project here (null on cancellation or a wrong checkout).
    */
-  setUpProject: (projectId: string, how: ProjectSetup, path?: string) => Promise<{ state: AppState; projectId: string | null; error?: string }>;
+  setUpProject: (projectId: string, how: ProjectSetup, path?: string, confirmed?: ProjectDestination) => Promise<{ state: AppState; projectId: string | null; error?: string }>;
   /** The project's folder: the repository `path` is in, a folder asked for with none, or (null) none. */
   setProjectFolder: (projectId: string, path?: string | null) => Promise<{ state: AppState; error?: string }>;
   /** Deletes the worktree's folder and branch, then its chats once the folder's gone (`deleted`). */

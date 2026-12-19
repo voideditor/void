@@ -110,7 +110,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const originalOrder = ["Low thing", "Private chore", "Old shared task"];
   check(
     same(await inGroup("in_progress"), originalOrder) && loaded?.priority === "low",
-    "In progress includes older unstarted sessions in newest-first order and preserves saved priorities",
+    "The Sessions list includes older unstarted sessions in newest-first order and preserves saved priorities",
     { order: await inGroup("in_progress"), priority: loaded?.priority },
   );
   const everyTask = (await page.evaluate(() => window.api.getState())).threads.map((t) => t.title);
@@ -276,7 +276,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.keyboard.press("2");
   await page.locator(".select-menu").waitFor({ state: "detached" });
   // Each pointed at: what it makes, in its tooltip at its right; Escape, with one showing, shuts the menu at once.
-  const TIPS = { Session: "Adds to In progress", "Review bot": "Reviews new PRs", Repeats: "Runs on a schedule" };
+  const TIPS = { Session: "Adds to Sessions", "Review bot": "Reviews new PRs", Repeats: "Runs on a schedule" };
   const kinds = await (async () => {
     await makes.click();
     const got = await page.locator(".select-menu .menu-item .label").allInnerTexts();
@@ -318,7 +318,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   );
   await page.locator(".page-title .crumb").click();
   await row("Release notes").waitFor({ timeout: 5000 });
-  check((await inGroup("in_progress")).includes("Release notes") && (await row("Release notes").locator(".task-run").count()) === 0, "The new Session appears in In progress and is already running");
+  check((await inGroup("in_progress")).includes("Release notes") && (await row("Release notes").locator(".task-run").count()) === 0, "The new Session appears in Sessions and is already running");
   await props.waitFor({ state: "detached" });
   check(
     (await title.count()) === 0 && (await page.inputValue(box)) === "" && (await makes.innerText()).trim() === "Session",

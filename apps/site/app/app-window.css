@@ -778,7 +778,7 @@
   color: #39c5bb;
 }
 
-/* The board's In progress rows above the task box. */
+/* The board's session rows above the task box. */
 .aw-groups {
   position: relative;
   flex: 1;

@@ -123,7 +123,13 @@
   padding: 8px 0;
 }
 
-.team-project-label {
+.share-heading {
+  margin: 12px 0 0;
+  font: inherit;
+}
+
+.team-project-label,
+.share-heading {
   margin-bottom: 4px;
   line-height: var(--leading-md);
 }
@@ -472,7 +478,6 @@
   background: none;
 }
 
-/* Use the same label column as the member rows so the button starts at the avatars. */
 .share-add {
   margin-top: 2px;
 }

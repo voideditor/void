@@ -32,8 +32,8 @@ const USED = path.join(WORK, "used");
 const OUT = path.join(TMP, "shots");
 const EMAIL = "someone@example.com";
 const WELCOME = "Welcome to Void";
-const LOG_IN = "Log in to start working with specs, sessions, and dispatch agents.";
-const SIGN_UP = "Sign up to start working with specs, sessions, and dispatch agents.";
+const LOG_IN = "Log in to start working with specs, sessions, and Void agents.";
+const SIGN_UP = "Sign up to start working with specs, sessions, and Void agents.";
 
 let failures = 0;
 function check(ok, what, got) {

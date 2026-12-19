@@ -242,16 +242,18 @@ const launch = async () => {
         if (!row) return null;
         const scroller = row.closest(".kanban-scroll").getBoundingClientRect();
         const box = row.getBoundingClientRect();
-        const film = document.getAnimations().find((a) => a.effect?.target === row && a.effect?.pseudoElement === "::before");
-        // Slow (3.2 s), its color a soft blue (--flash: --unread's), not the hover's gray.
-        const color = film?.effect.getKeyframes().map((k) => k.backgroundColor).find((c) => c && c !== "transparent" && !/0\)$/.test(c)) ?? null;
-        return { inView: box.top >= scroller.top && box.bottom <= scroller.bottom, flashing: !!film, ms: film?.effect.getTiming().duration ?? null, color };
+        const animations = row.getAnimations();
+        const ring = animations.find((a) => a.animationName === "linked");
+        if (!ring) return null;
+        const { duration, iterations } = ring.effect.getTiming();
+        const overlay = animations.some((a) => a.effect?.pseudoElement === "::before");
+        return { inView: box.top >= scroller.top + 4 && box.bottom <= scroller.bottom - 4, duration, iterations, overlay };
       }),
     3000,
   );
   check(
-    !!revealed && revealed.inView && revealed.flashing && revealed.ms === 3200 && /^rgba?\(9, 105, 218|^rgb\(9 105 218/.test(revealed.color ?? "") && (await page.locator(".kanban").count()) === 1,
-    "View on board reveals a Done session and flashes its row in soft blue for 3.2 seconds",
+    same(revealed, { inView: true, duration: 800, iterations: 2, overlay: false }) && (await page.locator(".kanban").count()) === 1,
+    "View on board reveals a Done session and flashes the Settings outline twice without a background fade",
     revealed,
   );
 

@@ -141,7 +141,7 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
     await until(async () => (await active.getAttribute("data-section")) === id, 3000);
   };
   await openSection("Team", "share");
-  check((await active.getByRole("button", { name: "No project settings", exact: true }).isVisible()) && !(await dialog.count()),
+  check((await active.getByRole("button", { name: "Open No project settings", exact: true }).isVisible()) && !(await dialog.count()),
     "Signed out of GitHub, Settings links to No project without asking for sign-in");
   await openSection("New projects", "projects");
   const row = (label) => active.locator(".setting", { has: page.locator(`.setting-label:text-is("${label}")`) });
@@ -187,6 +187,19 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
     const reset = row(label).getByRole("button", { name: "Reset" });
     await reset.waitFor({ timeout: 5000 });
     check(layout && (await picker.locator(".folder-path").textContent()) === DATA, label + " stacks name and path, and accepts a new folder by drop");
+    // Hold the native picker open so we catch a premature disabled state even when cancellation restores the row.
+    await app.evaluate(({ dialog }) => {
+      dialog.cancelPick = null;
+      dialog.showOpenDialog = () => new Promise((resolve) => {
+        dialog.cancelPick = () => resolve({ canceled: true, filePaths: [] });
+      });
+    });
+    await picker.click();
+    const picking = await until(() => app.evaluate(({ dialog }) => !!dialog.cancelPick), 3000);
+    check(picking && await picker.isEnabled() && await reset.isEnabled() && (await picker.locator(".folder-path").textContent()) === DATA,
+      label + " keeps its path and buttons unchanged while the picker is open");
+    await app.evaluate(({ dialog }) => dialog.cancelPick?.());
+    check((await picker.locator(".folder-path").textContent()) === DATA && await reset.isVisible(), label + " keeps the custom location after cancellation");
     await reset.click();
     await reset.waitFor({ state: "detached", timeout: 5000 });
     check((await picker.locator(".folder-path").textContent()) === original, label + " resets after a drop");

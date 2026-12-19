@@ -285,19 +285,22 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     await setUp.evaluate((el) => getComputedStyle(el).borderStyle === "none") &&
     await defaultLocation.isVisible() && await folderOptions.isVisible() && (await setUp.locator("button").count()) === 2;
   const chooseLocation = async (key, folder) => {
-    await app.evaluate(({ dialog }, dir) => {
-      dialog.showOpenDialog = async (...args) => {
+    await app.evaluate(({ dialog }) => {
+      dialog.showOpenDialog = (...args) => new Promise((resolve) => {
         dialog.lastFolderPick = args.at(-1).buttonLabel;
-        return dir === null ? { canceled: true, filePaths: [] } : { canceled: false, filePaths: [dir] };
-      };
+        dialog.finishFolderPick = (dir) => resolve(dir === null ? { canceled: true, filePaths: [] } : { canceled: false, filePaths: [dir] });
+      });
       dialog.lastFolderPick = null;
-    }, folder);
+    });
     await folderOptions.click();
     await page.getByRole("menuitem", { name: "Folder already exists" }).waitFor();
     await page.keyboard.press(key);
     const label = key === "e" ? "Use folder" : "Clone here";
     check(await within(async () => (await app.evaluate(({ dialog }) => dialog.lastFolderPick)) === label, 3000),
       `${key.toUpperCase()} opens the ${label} folder picker`);
+    check(await setupShown() && await defaultLocation.isEnabled() && await folderOptions.isEnabled(),
+      `While ${label} is open, Default location keeps its label and both buttons remain enabled`, await setUp.locator("button").allTextContents());
+    await app.evaluate(({ dialog }, dir) => dialog.finishFolderPick(dir), folder);
   };
   const titles = () => page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => r.dataset.title));
   check(

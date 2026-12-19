@@ -73,7 +73,7 @@ save("plugin-secrets", {
     const project = page.locator(".page.project-settings");
     const variables = project.locator('[data-section="env-vars"][data-state="active"]');
     const openKeys = async (name) => {
-      await settings.locator('.team-projects[data-current]').getByRole("button", { name: `${name} settings`, exact: true }).click();
+      await settings.locator('.team-projects[data-current]').getByRole("button", { name: `Open ${name} settings`, exact: true }).click();
       await project.locator(".settings-nav").getByRole("button", { name: "Environment variables", exact: true }).click();
       await variables.getByText("Environment variables", { exact: true }).waitFor();
       await variables.getByText("STRIPE_TEST_KEY", { exact: true }).waitFor();

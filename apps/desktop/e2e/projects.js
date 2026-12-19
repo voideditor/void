@@ -300,9 +300,9 @@ const threads = () =>
   await settings.locator(".settings-nav-item", { hasText: /^Team$/ }).click();
   const links = active.locator(".team-projects[data-current] button[data-project-id]");
   const projects = await links.evaluateAll((buttons) => buttons.map((b) => [b.dataset.projectId, b.getAttribute("aria-label"), b.innerText.trim()]));
-  const expected = await page.evaluate(() => window.api.getState().then((s) => s.projects.map((p) => [p.id, `${p.name} settings`, `${p.name} settings`])));
+  const expected = await page.evaluate(() => window.api.getState().then((s) => s.projects.map((p) => [p.id, `Open ${p.name} settings`, p.name])));
   check((await activeSection()) === "Team" && same(projects, expected), "Team links to every project by name in sidebar order", { projects, expected });
-  await active.getByRole("button", { name: "No project settings", exact: true }).click();
+  await active.getByRole("button", { name: "Open No project settings", exact: true }).click();
   await projectPage.waitFor();
   check((await projectPage.locator(".project-settings-title").textContent()) === "No project", "No project has its own settings page");
   await projectPage.locator(".dialog-close").click();

@@ -150,7 +150,7 @@ function Page(props: PageProps & ChatProps) {
 function BoardBox({ scope, box, shell, actions }: PageProps & ChatProps & { scope: Scope; box: Box }) {
   if (scope.kind === "project" && scope.project.needsSetup) {
     const { project } = scope;
-    return <SetUp key={project.id} project={project} onSetUp={(how) => actions.setUpProject(project.id, how)} />;
+    return <SetUp key={project.id} project={project} onSetUp={(how, onStart) => actions.setUpProject(project.id, how, onStart)} />;
   }
   return <NewChat key={box.send?.id} shell={shell} box={box} actions={actions} />;
 }

@@ -5,18 +5,17 @@
 # machine of its own chip (node-pty has no Linux builds to bring), and latest-linux.yml or latest-linux-arm64.yml.
 # It's called Void everywhere it's shown (Void.app, the Start menu, the app's menu and window). What the OS tells apps apart by
 # is its own, apart from the original Void editor's (legacy.voideditor.com), which is called Void too:
-# - its id, com.void.dispatch (the Mac's bundle id, and Windows' app id: main.ts); the editor's, com.voideditor.code and Void.Editor
-# - its data folder, dispatch (main.ts); the editor's, Void
-# - the name it runs under, package.json's productName, Dispatch, which Electron files its Keychain key under (the key its
+# - its id, com.void.desktop (the Mac's bundle id, and Windows' app id: main.ts); the editor's, com.voideditor.code and Void.Editor
+# - its data folder, Void Desktop (data.ts); the editor's, Void
+# - the name it runs under, package.json's productName, Void Desktop, which Electron files its Keychain key under (the key its
 #   sign-in, provider keys and plugin tokens are encrypted with); the editor's, Void Safe Storage
 # - on Windows, its folder (named for package.json's name, @void/desktop) and program, void-desktop.exe; the editor's,
 #   Programs\Void\Void.exe (without PowerShell, the installer closes the running app by its program's name: the editor too).
 #   And no desktop icon: the editor's is called Void too
 # - on Linux, its package, command, .desktop file and window class, void-desktop; the editor's, void
 # - its links, void-desktop:// (src/shared/chatLinks.ts); the editor's, void://
-# The id, the data folder and productName are also the ones it had before it was Void, so an update keeps everything. None of
-# these may be Void's: never nsis.deleteAppDataOnUninstall either, which deletes %APPDATA%\Void, the editor's.
-appId: com.void.dispatch
+# Keep nsis.deleteAppDataOnUninstall off. It would delete %APPDATA%\Void, the editor's folder.
+appId: com.void.desktop
 productName: Void
 protocols:
   - name: Void desktop

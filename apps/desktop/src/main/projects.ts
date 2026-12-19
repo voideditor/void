@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import path from "node:path";
-import { NO_PROJECT, type AppState, type FolderSetting, type ProjectSetup, type Thread, type Worktree } from "../shared/types";
+import { NO_PROJECT, type AppState, type FolderSetting, type ProjectDestination, type ProjectSetup, type Thread, type Worktree } from "../shared/types";
 import { track } from "./analytics";
 import { clearProjectEnv } from "./ai";
 import { findAgentThreads, readAgentThread } from "./chats";
@@ -233,6 +233,13 @@ export async function projectWorktreeStatus(projectId: string) {
 const projectPath = async (projectId: string | null) => (await projectOf(projectId))?.path;
 const shownTeam = () => cloudState().currentTeam;
 
+/** Keep a folder selection tied to the account and team that opened the picker. */
+function projectDestination(confirmed?: ProjectDestination) {
+  const { currentTeam, me } = cloudState();
+  if (confirmed && (confirmed.teamId !== currentTeam || confirmed.userId !== (me?.id ?? null))) throw new Error("The account or team changed. Try again.");
+  return { currentTeam, me };
+}
+
 /** Put in the team shown (added, made or set up while it shows), its list in the cloud too: not reached, it's put on it later. */
 async function joinShown(projectId: string, team = shownTeam(), session = cloudSession()): Promise<void> {
   await joinTeam(session, team, projectId).catch((err: unknown) => console.error("couldn't put a project on its team's list:", err));
@@ -277,7 +284,7 @@ export const projectHandlers = {
     return arrange(links, (link) => link.id, layout.projects, true).items;
   },
   suggestProjects: async () => suggestProjects(await shownFolders()),
-  pickFolder: () => folderFor(),
+  pickFolder: (purpose) => folderFor(undefined, purpose),
   addProject: async (dir, confirmed) => {
     const folder = await folderFor(dir);
     if (!folder) return { state: await loadState(), projectId: null };
@@ -285,8 +292,7 @@ export const projectHandlers = {
     const projects = await store.projects();
     const repo = await repoOf(root, true);
     // Check after the folder lookup and keep the same team through the asynchronous save.
-    const { currentTeam, me } = cloudState();
-    if (confirmed && (confirmed.teamId !== currentTeam || confirmed.userId !== (me?.id ?? null))) throw new Error("The account or team changed. Try again.");
+    const { currentTeam } = projectDestination(confirmed);
     const session = cloudSession();
     let project = projects.find((p) => p.path === root) ?? (repo ? projects.find((p) => p.detachedRepo === repo) : undefined);
     if (!project?.path || project.removedAt) {
@@ -335,8 +341,8 @@ export const projectHandlers = {
     if (scope) return saveTeamGit(projectId, scope, kept);
     return changeProject(projectId, (project) => void (project.gitPermissions = { ...project.gitPermissions, ...kept }));
   },
-  setUpProject: async (projectId, how, dir) => {
-    const { currentTeam: team, me } = cloudState();
+  setUpProject: async (projectId, how, dir, confirmed) => {
+    const { currentTeam: team, me } = projectDestination(confirmed);
     const location = await setupLocation(how, dir);
     if (!location) return { state: await loadState(), projectId: null };
     const local = await projectOf(projectId);

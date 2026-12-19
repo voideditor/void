@@ -1,16 +1,23 @@
 import { ChevronDown, Folder } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Project, ProjectSetup } from "../shared/types";
 import { Dropdown } from "./RightClickMenu";
+import { report } from "./ui/ErrorPopups";
 import { GitHubMark } from "./ui/GitHubMark";
 
 /** A disconnected folder can still be on disk. Only offer Clone when we know the repository. */
-export function SetUp({ project, onSetUp }: { project: Project; onSetUp: (how: ProjectSetup) => Promise<void> }) {
+export function SetUp({ project, onSetUp }: { project: Project; onSetUp: (how: ProjectSetup, onStart: () => void) => Promise<void> }) {
   const [pending, setPending] = useState<ProjectSetup | null>(null);
+  const active = useRef(false);
   const busy = pending !== null;
   const start = (how: ProjectSetup) => {
-    setPending(how);
-    void onSetUp(how).finally(() => setPending(null));
+    // Ignore duplicate clicks without changing either button while the native picker is open.
+    if (active.current) return;
+    active.current = true;
+    void onSetUp(how, () => setPending(how)).catch(report).finally(() => {
+      active.current = false;
+      setPending(null);
+    });
   };
   return (
     <div className="new-chat set-up">

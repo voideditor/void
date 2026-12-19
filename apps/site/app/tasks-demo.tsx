@@ -174,7 +174,7 @@ export default function TasksDemo() {
         ref={windowRef}
         className={`aw board${live ? " live" : ""}`}
         role="img"
-        aria-label="Void starts each task in In progress alongside teammates’ tasks. Rows show code changes, a request for input, and when work is ready for a pull request or merge."
+        aria-label="The Sessions section shows your work alongside your teammates’ sessions. Rows show code changes, a request for input, and when work is ready for a pull request or merge."
       >
         <Sidebar projects={["web"]} board="web" />
         <TitleBar project="web" />

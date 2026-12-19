@@ -432,7 +432,7 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   await page.locator(".page-title .crumb").click();
   const done = page.locator('.kanban-group[data-group="in_progress"] .task-row[data-title="Write the notes"][data-status="done"]');
   await done.waitFor({ timeout: 8000 });
-  check((await done.locator('.task-state .state-icon[data-state="done"]').count()) === 1, "The task stays in In progress with its Done checkmark");
+  check((await done.locator('.task-state .state-icon[data-state="done"]').count()) === 1, "The task stays in Sessions with its Done checkmark");
   await done.click();
   await page.locator(".messages:not([hidden]):visible").waitFor();
   await turn(ROOT, "One more thing");

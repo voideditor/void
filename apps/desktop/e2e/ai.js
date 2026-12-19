@@ -755,7 +755,7 @@ const litIn = (page, selector) =>
   await send(page, "Status check ".repeat(40));
   await page.waitForSelector('button[aria-label="Stop"]');
   await projectRow.locator(".row-main").click();
-  // Its status, the icon before its name (its group's In progress, as it's started).
+  // The icon before the session name shows its status.
   const statusIs = (want, timeout) =>
     page
       .waitForFunction((want) => document.querySelector('.kanban .task-row[data-title^="Hello there"]')?.dataset.status === want, want, { timeout, polling: 25 })
@@ -775,13 +775,13 @@ const litIn = (page, selector) =>
   });
   check(
     working && JSON.stringify(marks) === JSON.stringify({ group: "in_progress", first: "task-state", dot: "running", before: 0, spinners: 0 }),
-    `status: its task's In progress on the Kanban while the agent's reply streams, its state a dot in its row's first column (running: the void's static), nothing before its title, nothing turning (${JSON.stringify(marks)})`,
+    `status: its task is in Sessions on the board while the agent's reply streams, its state a dot in its row's first column (running: the void's static), nothing before its title, nothing turning (${JSON.stringify(marks)})`,
   );
   check((await projectRow.locator(".row-main > :not(.label)").count()) === 0, "status: the project's row in the sidebar has none: its name alone");
   const finished = await statusIs("ready", 20000);
   await shot(app, "8-finished.png");
   const newDot = await taskRow.locator(".task-state .activity-dot").getAttribute("data-activity").catch(() => null);
-  check(finished && newDot === "new" && (await projectRow.locator(".row-main > :not(.mark, .label)").count()) === 0, "status: once it's done, its task's Ready (still In progress), its dot blue (done while it wasn't shown), the project's row still with nothing", newDot);
+  check(finished && newDot === "new" && (await projectRow.locator(".row-main > :not(.mark, .label)").count()) === 0, "status: once it's done, its task's Ready (still in Sessions), its dot blue (done while it wasn't shown), the project's row still with nothing", newDot);
 
   await app.close();
 

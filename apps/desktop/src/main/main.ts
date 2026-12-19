@@ -109,8 +109,8 @@ function quitWithParent(): void {
 }
 
 /**
- * The name the app's shown by (electron-builder.yml's productName). Electron's own, app.name, is still Dispatch (see there):
- * it would name the menu's About, Hide and Quit, and the About panel. Never Void: its Keychain key would be the Void editor's.
+ * Use the display name from electron-builder.yml for the app menu and About panel.
+ * Electron uses its internal name, Void Desktop, to keep its Keychain entry separate from the original editor.
  */
 const NAME = "Void";
 
@@ -319,7 +319,7 @@ if (process.platform !== "darwin" && !hidden) {
   });
 }
 // So Windows shows its notifications as the app's (its id: not the Void editor's, Void.Editor).
-if (process.platform === "win32") app.setAppUserModelId("com.void.dispatch");
+if (process.platform === "win32") app.setAppUserModelId("com.void.desktop");
 
 void app.whenReady().then(async () => {
   // The NSIS installer registers file associations only.

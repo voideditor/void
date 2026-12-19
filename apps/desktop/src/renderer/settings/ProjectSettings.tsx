@@ -1,6 +1,6 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ChevronRight, Folder, FolderMinus, FolderPlus, Info, Pencil, Trash2, UserRound, UsersRound } from "lucide-react";
+import { ChevronRight, Folder, FolderMinus, FolderPlus, Info, Pencil, Settings, Trash2, UserRound, UsersRound } from "lucide-react";
 import { useState, type DragEvent, type ReactNode } from "react";
 import { NO_PROJECT, type CloudState, type MemoryScope, type Project, type TeamProjectLink } from "../../shared/types";
 import { api, pathOf } from "../api";
@@ -106,15 +106,15 @@ export function ProjectLinks({ teamId, projects, actions, current }: { teamId: s
         type="button"
         className="list-item project-settings-link"
         data-project-id={project.id}
-        aria-label={`${project.name} settings`}
+        aria-label={`Open ${project.name} settings`}
         aria-busy={choice.loading === project.id || undefined}
         onPointerEnter={() => void read(project)}
         onFocus={() => void read(project)}
         onBlur={choice.cancel}
         onClick={() => choice.pick(project.id, read(project), () => actions.openProjectSettings(teamId, project))}
       >
-        <Folder size={14} />
-        <Tip label={`${project.name} settings`} cut><span className="label">{project.name} settings</span></Tip>
+        <Settings size={14} />
+        <Tip label={project.name} cut><span className="label">{project.name}</span></Tip>
         <ChevronRight size={14} />
       </button>
       {project.id !== NO_PROJECT && (

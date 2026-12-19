@@ -3,7 +3,7 @@ const { settingsAction } = require("./settingsMenu");
 /** The board and sidebar menus highlight a project in Settings. Opening its details takes a second click. */
 async function followProjectLink(page, name) {
   const list = page.locator('.page.settings [data-section="share"][data-state="active"] .team-projects[data-current]');
-  const link = list.getByRole("button", { name: `${name} settings`, exact: true });
+  const link = list.getByRole("button", { name: `Open ${name} settings`, exact: true });
   await link.and(page.locator("[data-project-id][data-linked]")).waitFor({ timeout: 5000 });
   await link.click();
   const project = page.locator(".page.project-settings");
@@ -13,7 +13,7 @@ async function followProjectLink(page, name) {
 
 /** Ask for deletion through the project's own menu in Team. Leave the confirmation open. */
 async function askDeleteProject(page, name) {
-  const row = page.locator(".page.settings .team-projects[data-current] .team-project-row").filter({ has: page.getByRole("button", { name: `${name} settings`, exact: true }) });
+  const row = page.locator(".page.settings .team-projects[data-current] .team-project-row").filter({ has: page.getByRole("button", { name: `Open ${name} settings`, exact: true }) });
   await settingsAction(page, row, "Delete project");
   await page.getByRole("alertdialog").waitFor();
 }

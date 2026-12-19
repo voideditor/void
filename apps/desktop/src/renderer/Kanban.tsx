@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { DropdownMenu } from "radix-ui";
 import { useMemo, useState, type ReactNode } from "react";
 import { rowStateOf, taskStatus } from "../shared/kanban";
-import { ArrowUpRight, House } from "lucide-react";
+import { ArrowUpRight, House, UsersRound } from "lucide-react";
 import { isSideChat, type AppState, type Project, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { BoardBots } from "./BoardBots";
@@ -231,6 +231,7 @@ export function menuOf(row: Row, context: MenuContext): MenuEntry[] {
     const { prUrl } = row.task;
     const entries: MenuEntry[] = [viewOnBoard(row, context.actions)];
     if (prUrl) entries.push({ label: "Open pull request", key: "p", run: () => openPr(row, prUrl, context.actions) });
+    entries.push({ note: "This is someone else's session", icon: <UsersRound size={14} aria-hidden /> });
     return entries;
   }
   const { chat } = row;

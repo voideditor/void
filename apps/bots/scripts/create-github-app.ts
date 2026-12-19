@@ -22,7 +22,7 @@ const arg = (name: string) => {
 };
 const webhook = arg("webhook");
 const org = arg("org");
-const secretId = arg("secret") ?? "dispatch-bots/github-app";
+const secretId = arg("secret") ?? "void-bots/github-app";
 if (!webhook) console.warn("No --webhook: the app is made with the manifest's placeholder, to be set to the stack's WebhookUrl in the app's settings.");
 
 const manifest = JSON.parse(readFileSync(path.join(__dirname, "..", "github-app-manifest.json"), "utf8"));

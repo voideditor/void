@@ -224,7 +224,7 @@ function handOff(part: ToolPart, { items }: Fields, byId: ReadonlyMap<number, It
 
 /** Whose an agent's report or line is: an agent's by its chat's link, a background agent's by its ID (agent/agents.ts whose). */
 function reportedAgent(text: string): string | null {
-  return /\]\((?:void-desktop|void|dispatch):\/\/chat\/([\w-]+)\)/.exec(text)?.[1] ?? /^- Id: ([\w-]+)$/m.exec(text)?.[1] ?? null;
+  return /\]\(void-desktop:\/\/chat\/([\w-]+)\)/.exec(text)?.[1] ?? /^- Id: ([\w-]+)$/m.exec(text)?.[1] ?? null;
 }
 
 /** How an earlier version went on with an item. */

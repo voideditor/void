@@ -1,4 +1,5 @@
 import type { FileUIPart } from "ai";
+import { placedAt } from "./kanban";
 import { sentText } from "./spec";
 import type { Attachment, ChatMode, CreateThreadInput, Message, Thread } from "./types";
 
@@ -79,18 +80,20 @@ export function plainChatMessage(message: Message): Message {
 const isModel = (id: unknown): id is string => typeof id === "string" && id.length > 0 && id.length < 300;
 
 /**
- * The optimistic and saved versions of a new chat share its model settings, visibility, priority and recurring task.
- * The main process picks Chat or Spec (threads.ts worktreeFor).
+ * Settings shared by the optimistic and saved versions of a new chat: what it has only if it's given it: its model, its team
+ * (a project's), priority, where it starts on its board (its Status: started all the same, shelved in Backlog or Todo) and
+ * recurring task. Its mode (Chat or Spec) is the main process's to pick (threads.ts worktreeFor).
  */
 export const givenOf = (
   input: CreateThreadInput,
   inProject: boolean,
-): Pick<Thread, "model" | "effort" | "fast" | "autoApprove" | "visibility" | "priority" | "recurringId"> => ({
+): Pick<Thread, "model" | "effort" | "fast" | "autoApprove" | "visibility" | "priority" | "recurringId" | "doneAt" | "canceledAt" | "todo" | "shelved"> => ({
   ...(isModel(input.model) && { model: input.model }),
   ...(input.effort && { effort: input.effort }),
   ...(input.fast && { fast: true }),
   ...(typeof input.autoApprove === "boolean" && { autoApprove: input.autoApprove }),
   ...(inProject && input.visibility && { visibility: input.visibility }),
   ...(input.priority && { priority: input.priority }),
+  ...(input.status && placedAt(input.status, Date.now(), false)),
   ...(input.recurringId ? { recurringId: input.recurringId } : {}),
 });

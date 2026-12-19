@@ -11,8 +11,10 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **Recurring is Repeats.** Wherever the app names sessions asked again on a schedule (Makes, New ›, the board's group,
   its icon's name, what's said when one can't be made) it says Repeats, or repeating in a sentence (the user's call,
   Dec 17: "rename recurring to repeats everywhere"); the code still says recurring (`kind: "recurring"`, `addRecurring`).
-- **A sidebar row's menu floats.** The ⋯ button sits over the row's words, 4px from the end, with a 16px fade.
-  The status icon stays visible at the left.
+- **A sidebar row's end floats.** A project's ⋯ and a session's status and ⋯ sit over the row's words, 4 from its end, not
+  beside them, so a name runs the row's whole width; while the end shows something, the row's own color is under it, fading
+  in over the 16 to its left (the user's call, Dec 17: "... shouldnt take up space in left sidebar it should just overlay
+  the stuff with a dropshadow to its left ... that way the text can run whole way through").
 - **A session's title in the sidebar never ends in an ellipsis.** It's as wide as its row, as many of its words as fit,
   the last fading out over its last 16 (the user's call, Dec 17: "the session rows in the side never gets ellipses it just
   goes as far as it can").
@@ -284,20 +286,24 @@ task's, "Next: Today at 3:15 PM" (Tomorrow, the day's short name within a week, 
 tall as its tabs whatever's picked, so nothing moves. Every so many minutes counts from the minute it was set; the rest
 from the first of its times after it was set (every 2 weeks on Monday and Friday: this week's Friday, then the Monday and
 Friday two weeks on). In Repeats, what's picked is held till Save (`ScheduleDraft`: at the fields' bottom right, a small
-primary button that appears after a change and closes the menu). Escape cancels the edit.
-Only tasks with an existing schedule have Repeats.
+primary button, a menu entry, so it closes the menu; there only once something's changed), so its row moves only once the menu's
+gone (Moved rows); Escape leaves it as it was. Only tasks with an existing schedule have Repeats.
 In the task box's pill each change is made at once (nothing moves). What's
 typed or picked in it stays in it (its menu takes no keys from it but Escape). It's this computer's clock (a change of
 the clocks too); a time that's passed today is tomorrow's.
 
 ### Moved rows — `watchMove`, `--flash`
 
-Changing a task's status, priority or schedule updates the row in place. Starting a previously unstarted task can
-change its position if it has no saved rank. If the row moves, scroll it into view and flash a soft blue
-(`--flash`) overlay for 3.2 seconds with an ease-out fade. Leave rows that stay in place alone.
-
-Edit in project board reveals and flashes the chosen row, opening In progress and clearing any filter that hides it.
-The Session crumb above a review transcript does the same for the corresponding run in Background tasks.
+A task's row moved by what was picked in its menu (Status, Priority, Repeats' Save) is shown where it went: the view
+goes to it at once if it's out of view (no smooth scroll), and a film of `--flash` over it, a soft blue (`--unread`'s, faint:
+not `--hover`'s gray, which is everywhere else), holds a moment and fades away over 3.2 s, ease-out, slowly enough to follow
+to where it went, as Apple's lists show a moved item. One that stays put
+doesn't flash; one moved again as its change is saved flashes again where it went. Only a move seen is one: drawn before
+and after on the same board, in sight; a board come back to (Back from the task's page, after changing its Priority
+there), its row only drawn now, doesn't flash (the user's call, Dec 17: "the row acts like it was moved"). A row shown on
+purpose is flashed the same way once it's drawn: a task's on its board (Edit in project board), and a review's run in a
+task's Background tasks, its Session crumb clicked atop its Transcript on a bot's page (`revealRow`; the user's call,
+Dec 18: "the corresponding bot row is scrolled to and shows the colored indicator fadeout").
 
 ### Undo in text — `installTextUndo` (`textUndo.ts`)
 
@@ -481,7 +487,7 @@ group's heading, every row's columns the same, 8 apart, each cell in its own col
 its heading's icon (a box as wide as a row button, its center where the heading's icon's is), only while there's something
 to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, gray, the void's static; asking you, `--busy` (it
 wins over at work); done since you last looked, `--unread`; none once you've seen it. That's an In progress task's (its dot
-alone, no icon); any other has its status icon there, Backlog's, Todo's and Repeats' with the same dot over it while
+alone, no icon); any other has its group's icon there, Backlog's, Todo's and Repeats' with the same dot over it while
 there's something to see (6 across, in the middle of its ring: a task at work in Backlog still says so), Done's and
 Canceled's their icon alone, never a dot (the user's calls, Dec 18: "everything should overlay both (dot and symbol) ...
 except for inprogress", "done and canceled shouldnt show status dot just the icon"; `RowState`, the sidebar's rows' too); a
@@ -489,7 +495,7 @@ teammate's request waiting on it shows its dot alone, on any task, its row not m
 hover or with the menu open, ⋯ replaces the time, keeping Just me visible. History, priority, creator and time each have a
 24px column, even when empty, their centers 32px apart. The title takes the remaining space and truncates with an
 ellipsis. No Run on a row (the user's call, Dec 18: "remove the overlayed playbutton ... just dont have that"): a task not
-started (one an older version saved so) starts as a message is sent to it (staying where it is) or when the user sets its status
+started (one an older version saved so) starts as a message is sent to it (staying where it is) or as its Status moves it
 to In progress. The line counts and optional Just me icon align to the right of the title. On All projects, the project
 name follows by 8px (`--text-sm`, `--faint`, right-aligned, 96px capped at a third of the title column, with an ellipsis
 if needed). Below 180px of title space, the project name disappears to keep the task name visible.
@@ -514,28 +520,27 @@ buttons (See history, its priority, its ⋯) show the pointing hand and the row 
 the row, which opens the task. A bot's row (Bots)
 has the same columns, empty where it has nothing. Every row is a task of its own: none is ever under another's, nor has a
 branch to it. Its background (`--hover`, `--radius-md`) is 1 in from its top and
-bottom, the rows touching. All sessions share the order the team dragged them into (each task's rank; a shared one's in the
+bottom, the rows touching. In its group, in the order the team dragged them into (each task's rank; a shared one's in the
 cloud, the same for everyone), those not dragged yet first, newest first by when each was made or started; a row keeps its place as its task changes (a reply, a question, its status: only its dot, its pull
 requests, its +N −M and its time tell), and a priority doesn't move it either. Dragged by its
 row (5 along first, so a click still opens it), a copy of its row, as the row is there (in its board, over its scroll),
-goes along the list with the pointer, lifted over the
+goes along its group with the pointer, lifted over the
 rows it passes (lifted, as Material, Atlassian and NN/g draw a dragged item: its own surface, `--input`, white in light,
 as a menu's; `--shadow-md` for its lift; no outline and no gray, a hover's at rest), while where it'll land its room's kept
 with nothing in it, so only what's dragged shows; nothing under the pointer's pointed at meanwhile (no row's or heading's
-background, no row's Start, the held one's neither); let go, it stays there. ⌘-click picks a task (or takes it back), ⇧-click every one from the last picked across all
-statuses, `--selected` behind them; dragging one of them takes them all, as one: the others picked fold into it, out of the
+background, no row's Start, the held one's neither); let go, it stays there. ⌘-click picks a task (or takes it back), ⇧-click every one from the last picked, in one
+group, `--selected` behind them; dragging one of them takes them all, as one: the others picked fold into it, out of the
 list till it's let go (so only the rest make way, none of them for each other), and land with it, in their order; its
 copy is its row alone, with how many go (a Count where its title's in from). Esc, or a click elsewhere on the board, lets
 them go. A click with neither opens the task; right-clicking it, or its ⋯, gives its menu: Priority (its menu, as the
-icon's), Status (0 Backlog, 1 Todo, 2 In progress, 3 Done, 4 Canceled), Repeats (only for a task with a schedule),
+icon's), Status (2 In progress, 3 Done, 4 Canceled), Repeats (only for a task with a schedule),
 Mark as unread (U; one with something finished to read: its agents' last finish new to you again, its blue dot
 back, every chat of its as if never shown; while it's unread, Mark as read; none on one with nothing finished yet), Merge
 branches (while its agents' branches have work it hasn't), Open in (the editors installed, then Finder, each by its number's key, 1, 2… in order, Finder's after the editors'; never the
 system's default app), Copy worktree name, then Rename (its name typed in place), then Archive, Delete…; a chat's with no
 worktree has Priority, Status, Repeats if scheduled, Mark as unread, Rename, Archive (its chat closed) and Delete….
 
-A task keeps its board status when the user sends another message. Canceled marks work that was abandoned.
-It keeps the chat and files available. Stop ends a running reply and Archive takes a task off the board.
+A task goes on as long as it's written to. Written to once it's Done (or Canceled), it's not Done any more (back in In progress).
 Its pull request merged (its chats' turns all over, its Main agent having merged it; or written to after one merged by hand),
 it goes on at once on a branch of its own off the default branch's newest as origin has it now (0 changes, the repository
 as it is) (its name and
@@ -584,12 +589,7 @@ of the line. A pointing hand and a small change in the arrow's color mark a clic
 underlines the label. A group of calls scrolls past 360px or half the window height, whichever comes first.
 An individual result, checklist, report or compaction summary scrolls past 240px or 35% of the window height.
 Inside a group the result stops at 160px or 25% so neighboring calls stay in view. Images in reports fit within
-the result and at most 168px of height. The current plan opens at the end of the scrolling chat, after any questions.
-Its checklist scrolls internally above 168px. Earlier plans stay folded in the replies that created them.
-
-While waiting for a response, an active plan step shows a steady orange `ActivityDot` in the spinner's place.
-An unanswered choice shows `MessageCircleQuestion` in `--busy`. A group containing a pending request shows
-“Waiting for you” even when another tool in the group is running. Individual tools doing work keep their spinners.
+the result and at most 168px of height. The pinned plan keeps its 168px limit.
 
 A file, screenshot or plugin image the agent saw gets a thumbnail beside its call. A run of calls shows its first
 three images in order, 8 after its caret, even when folded. Each thumbnail is a small control (24 square, 4 apart,
@@ -859,7 +859,7 @@ commands above the input box (Running).
 
 ### Running — `Running`, `RunningTab`
 
-What a chat has running beside its reply, over its input box (in its column, 6 over the box), in Chat view
+What a chat has running beside its reply, over its input box as its plan is (in its column, 6 over the box), in Chat view
 and Spec mode alike: one line (a call's, `LoaderCircle` turning, `ArrowUpRight` after it) saying how many of each, "2
 background agents and 1 command running", which opens the side column's Background tab on its list. Nothing running, no line.
 
@@ -922,7 +922,7 @@ once, and the next one waiting shows. What a chat-mode reply ended waiting
 for (ask_user_text) is about "Waiting for you", its few words its line, with no field: the input box answers it, and its
 next message ends it. In Chat, choice and text questions appear together at the end of the conversation and scroll
 with it. This includes questions from a spec and from background agents. Approvals, secrets and proposals
-stay above the input box, below Running. In Spec mode, each message's own are under it, and those that name none (a tool call
+stay above the input box, below the plan and Running. In Spec mode, each message's own are under it, and those that name none (a tool call
 to allow, a question asked in Chat view, Waiting for you) after the last (A spec's messages). Switching views loses none.
 Settled, each stays in the chat as its call's line. In Spec mode it stays among its message's followups with the answer
 under it. A failed call replaces its tool icon with a yellow `TriangleAlert` (13px, `--warning`, “Tool failed”).
@@ -986,22 +986,32 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   even when choosing the default project. Choosing a worktree keeps the current board.
   The sidebar lists the current team's projects. GitHub repositories are shared live across the team
   (`main/teamProjects.ts`). Local folders appear only on this computer in the teams they were added to.
-  Project names line up with the heading and use regular `--text-sm` in `--text`. Click a name to open the
+  Project names line up with the heading and use regular `--text-sm` in `--muted`, a step under the sessions' titles and
+  dimmer, as Claude has a group's name, kept so pointed at, picked or typed over (the user's call, Dec 17: "make it so the
+  project name is smaller and slightly dimmer like how claude does it"). Click a name to open the
   board. Keep the row selected while showing its board or one of its sessions. Double-click to rename in
   place and drag to reorder. A shared repository's name applies to this team alone.
   The right-click and ⋯ menus offer New session (N), New review bot (B), Rename, Project settings and
-  **Remove…**. The first two focus the composer in the chosen mode and keep its draft and expansion state.
+  **Remove…**. The first two focus the composer in the chosen mode and keep its draft and expansion state (the user's calls, Dec 17:
+  "create new swarm should also open that box", then "it should not open expanded mode but instead just focus the chat and
+  choose the correct setting").
   **Project settings** highlights its row in **Settings → Project settings**. **Remove…** highlights its row in **Settings → Team**.
   A team repository that hasn't been set up here shows the team's sessions and a Set up button on its board.
   **No project** has a repository in the app's folder and holds unfiled sessions. It stays in the composer picker.
   Hide its sidebar row when it has no open sessions, schedules or bots. On startup open the first visible project,
   or All projects when none are visible.
-  A 12px `ChevronRight` beside each project name sits in a 24px square icon button with a hover background.
-  It points down when expanded. An empty list adds no rows or placeholder. Sessions appear in board order.
-  Their status uses a 14px slot before the title, left blank when there is no indicator. The ⋯ menu appears at
-  the right on hover or right-click. The first menu item is Edit in project
+  Right after a project's name, its arrow (`ChevronRight` 10, very small, in `--muted`, in a box 16 wide and 24 tall to
+  click, with no background of its own; pointed at, its arrow a little brighter, a third of the way to `--text`: the user's
+  calls, Dec 17; the chevron about 6 from the name's words, "too much space between projectname and downarrow") points down
+  while the list is open. An empty list says No sessions (`--muted`, where a title starts). The list is flat: all of
+  In progress first, then the rest by their group as the board orders them, Done and Canceled (folded there) last; no
+  archived ones (Settings has them). Each is a sidebar row, as Claude and ChatGPT list chats (the user's call, Dec 17): its
+  title from the row's start, nothing before it; at its right end, in its ⋯'s box (24, 4 from the row's end), its status,
+  as its board row's (`RowState`): its dot alone while it's In progress, else its group's icon, Backlog's, Todo's and
+  Repeats' with its dot over it, Done's and Canceled's alone (`.row-end`, `.row-mark`). The ⋯ takes the status's place
+  while the row's pointed at or right-clicked. The first menu item is Edit in project
   board (`ArrowUpRight` before it, E): its board, the task's row there scrolled to and flashing, as a moved row does (its
-  In progress section opened if it was folded, let through the board's filter); then Mark as unread (as on its board), Rename, Archive
+  group opened if it was folded, let through the board's filter); then Mark as unread (as on its board), Rename, Archive
   (wherever it can be archived) and Delete…; a teammate's, none; nothing that only its board shows (Priority, Status,
   Repeats). Clicked, its task's page; double-clicked, its name in place to type over, as Rename (Enter keeps it; a teammate's,
   with no ⋯, not). Ten at a time, See more (in --muted, where a title starts) for ten more. The task shown is marked (--selected) in its project's list while that's open, the project's row then
@@ -1020,31 +1030,53 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Everyone and each one who made a task there); none of who sees them. With none, "Send a message to start a session" in its
   middle (Empty); with none left by its filter, "No sessions match" in its first heading's place, its words where that heading's
   name would be (`.empty`). Under it,
-  the scrollable column is at most 1100px wide, with at least 28px on either side.
-  The only two headings are **In progress** and **Bots**, in that order. Hide empty sections.
-  In progress contains every unarchived session, including teammates' sessions and those on schedules.
-  Its count includes all sessions matching the creator filter. Bots contains the project's review bots.
-
-  Each heading is a 36px button with a caret, a medium-weight name and a count in `--faint`.
-  It spans the width of the rows and uses `--hover` inset 1px above and below on hover, except during a drag.
-  Rows touch. A 14px status icon aligns under the heading caret, 4px from the left edge.
-  Heading and row titles start 22px from the left edge.
-  Sections fold independently. Adding a local session or a bot opens its section. A status change,
-  reordering or a teammate's first sync leaves the fold alone.
-
-  The status icon belongs to the row. The Status submenu offers 0 Backlog, 1 Todo, 2 In progress,
-  3 Done and 4 Canceled. Changing it keeps the task's chat, files and saved rank. Backlog and Todo
-  mark a started task as shelved. Setting an unstarted task to In progress starts it.
-  Sending a message or running a scheduled session preserves the status the user chose.
-  Archive takes a task off the board and sidebar. Settings lists archived worktrees and closed chats
-  for restoration or deletion. An archived chat opens read-only with Restore in place of its input.
-
-  A repeating session shows the cycle icon while its status is In progress. Its Repeats menu edits the schedule.
-  Saving Never stops the schedule and keeps the session in place. Deleting a scheduled session also removes its schedule.
-
-  The Bots section on All projects lists review bots from every project, each with its project's name.
-  Each bot uses the same columns as a task, with its robot icon where the task's dot sits
-  and its name where the title sits (its name alone, no
+  scrolled, a column at most 1100 wide in the middle (28 in at least), its tasks (Task row) from the top, in groups, each
+  with a heading as wide as its rows and 36px tall. The heading is transparent at rest and while dragging a task.
+  On hover, it shows `--hover` inset 1px from the top and bottom. No room between groups, nor between a heading and its
+  rows: headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). The rows touch. Each heading is a button that folds or opens the group, nothing of it out in the
+  column's margin: 8 in, its caret (Caret: right while it's folded, down while open) in an icon's room (14), no icon (the
+  user's calls, Dec 17: the arrow in the icon's place), its name (500) and its count (`--faint`); its rows a level in (the
+  user's call, Dec 17: "tab all the rows on projectboard out"), their icons where its name starts, where a row's status
+  goes. An In progress session shows its dot
+  (what its agents are doing: at work, asking you, done since you last looked; seen, nothing, its place blank: the user's
+  call, Dec 17, after a day with a faint dot there); any other its group's State
+  icon (Todo's ring, Backlog's dashed one, Done's check, Canceled's x, Repeats' cycle); a bot its robot; their titles a
+  level past its name (22). Its groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those
+  marked done (its Status; In progress takes one back); In progress, every started task, its
+  icon's dot saying what its agents are doing, its history a button (its newest's icon alone, no tooltip: its pushes and pull requests); right under
+  it Bots, then Repeats (the user's calls, Dec 17: "bots immediately below in progress", "recurring immediately below
+  bots"); Todo, those moved there;
+  Backlog, those not started, and those moved back there. A row's Status (a submenu under its Priority) is the same on
+  every task's menu, recurring ones' too, as Linear's, its keys by them: 0 Backlog, 1 Todo, 2 In progress, 3 Done,
+  4 Canceled, each with its group's icon, the one it's in picked out (a recurring one in Repeats, In progress).
+  Any task goes to any of them: one started, moved to Backlog or Todo, is shelved there (`shelved`: its worktree, chats
+  and work kept as they are; its Status's In progress, and it's in progress as it was); one not started, moved to In
+  progress, starts there (a message sent to it starts it too, where it is: shelved there); Done and Canceled mark it so
+  (`doneAt`, `canceledAt`: its worktree and work kept). Written to, run or at work, a task stays where its Status put it
+  (the user's call, Dec 18: "running it doesnt automatically bring it to in progress", "running agents shouldnt
+  automatically bring them anywhere"). Out of that line: Repeats (under Bots), the tasks asked again on a schedule (in
+  progress: one moved to Done, Canceled, Backlog or Todo stays there, asked again all the same);
+  Canceled, last, those marked so (Linear's: closed, not done). Done and Canceled are folded at first; a folded group opens
+  as something's added to it, so it shows there: a row new on the board or come from another group (its Status picked,
+  a teammate's moved), a bot made; not as a board's first shown, nor for a teammate's task first synced in (the user's call,
+  Dec 17: "if something gets added to a category ... it should always do this"). The sidebar's lists go in the board's
+  order (In progress, Repeats, Todo, Backlog, then Done and Canceled). An archived
+  task (its menu's Archive: its worktree archived, the app's, or its own chat closed) isn't on the board, nor in the
+  sidebar: Settings has them, to restore or delete (Archived worktrees, Closed chats); one shown (from a link) opens only to
+  read, a bar in its input box's place (its icon, Archived, and Restore, its task's worktree back, or its own chat). A task never moves on its own: only its Status
+  moves it (yours, or a teammate's on theirs). Its state as it's worked out and shared with the team (`TaskStatus`:
+  working, needs you, ready, in PR, backlog, done) stays the same; Todo, Done and shelved are this computer's. A recurring task is a task as any other (its row a task's: its
+  priority, dragged into order, opened, its whole menu), asked its words again in its chat on its schedule, in
+  Repeats; its menu's Repeats, after its Status, is its schedule (Schedule: Never, Hourly, Daily, Weekly, then its
+  days and time, and when it's next asked, then Save; changed, next as the new one has it, from now); Never (as its × in the
+  project's settings) makes it a task as any, out of Repeats into its own group; deleted, it's gone, not made again.
+  Every task's menu has Repeats (Never, till it repeats; opened, Daily is picked as if just clicked, and Save makes it so):
+  Hourly, Daily or Weekly picked, it repeats from then on,
+  at now's minute, time and day till they're changed, in Repeats, asked its words (its first message) again at the
+  schedule's next time, not now (it's run); so one taken out of Repeats is put back the same way. Then Bots, its project's review bots (every
+  project's, on All projects, each with its project's name), only while there are any, as any group: its heading a group's (Bots' robot, State icon; one's
+  made in the box, its Makes Review bot); each bot a row as a task's is, in its columns (Task row): its robot where a task's dot is
+  (Bot icon, `--muted`, as its heading's: no row brighter than another), its name where a title is (its name alone, no
   "Bot: " before it on a board: the user's call, Dec 18; swapped in place as it changes, NameIn), its priority where a
   task's is, once it has one, then shared (every bot's the team's: `Users`, "Shared with team") and who made it (their
   Avatar), where a task's are (it runs on this computer, so nothing says where: Andrew's, the where tag gone); its ⋯ where
@@ -1067,9 +1099,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   turned in once it's out: `Minimize2`; their tooltip "Expand", then "Collapse") open it out or fold it, eased, the cursor
   staying in the description; never off. Nothing else opens it out: not + New, New session, New review bot or New ›.
   The box grows up or folds over 200ms (`ease`). Opened out, its Name field appears above the description (`--text-lg` 600,
-  placeholder "Name"). Priority and the creator (You, your avatar) appear at the bottom left, with Send at the bottom right.
-  The description uses the full width of the box and is at least a few lines tall. New sessions start in In progress.
-  Repeating sessions appear in the same list with a cycle icon. Only an existing task's row offers Status. Priority shows its
+  placeholder "Name"), along its bottom its Status, its Priority and who's making it (You, your Avatar; only to read), in the box's pills' color (faded
+  ones were too dim: the user's call, Dec 17), and Send stays
+  at the bottom right; the description uses the full width of the box and is at least a few lines tall. Status (Linear's,
+  the user's call, Dec 18: "when expanded let the user choose the linear status") shows its group's icon and name,
+  starting at In progress; its menu is a row's Status menu's (Backlog, Todo, In progress, Done, Canceled, keys 0 to 4). The
+  session made starts there, at work all the same; a repeating one's task too. Priority shows its
   icon and name, starting at No priority; its menu uses Linear's keys from 0 for none through 1 for urgent to 4 for low.
   A Name typed overrides automatic naming. When left blank, the first line stands in until the default model supplies a title
   of two to six words. In the board row and task header, the first line and the new title crossfade in the same spot over
@@ -1198,7 +1233,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   hasn't said yes, or never wants them (and with Don’t commit, a commit); said yes to, they run that turn without being
   asked again (Ask permissions). One approval covers one matching command on the task branch and the named target.
   Approving a PR also covers the push it needs. A separate push follows the user's push setting.
-  Void adds `Co-Authored-By: Void <noreply@voideditor.com>` to initial commits and ordinary agent commits with literal messages.
+  Void adds its GitHub bot as a co-author of initial commits and ordinary agent commits with literal messages.
   The published PR includes the Made with Void link. The preview omits it. Void's shell and terminal
   tools add missing credit before approval. Scripts and coding agents' own shells rely on the same instructions in
   the prompt. Commands the user types in their terminal stay unchanged. A task's agent
@@ -1742,8 +1777,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (`main/teamChats.ts`, `agent/history.ts`): the chats, by who, team, project, branch, status, kind, title, or since and
   until when (`list_chats`), visible messages (`search_chats`), and paged history (`read_chat`).
   Tool details are available only for local chats. The default scope is the current team. An explicit request
-  can include every team the user belongs to. The current chat is always excluded. Each session's `board` field reports the row's status
-  (In progress, Done, Canceled, Todo, Backlog or Repeats), as determined by `rowStateOf` in `shared/kanban.ts`. A removed project's chats are
+  can include every team the user belongs to. The current chat is always excluded. Each session's `board` field is its board group, one of In progress, Done,
+  Canceled or Repeats, as determined by `boardGroupOf` in `shared/kanban.ts`. A removed project's chats are
   included only when archived chats are requested, with "removed" after the project name. These tools run without
   prompting. Their activity lines use `MessagesSquare` (Read the team's chats, Searched your chats, Read a chat).
   Before changing files for a task in a GitHub repository, the agent checks for overlapping work by teammates.

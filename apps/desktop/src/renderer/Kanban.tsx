@@ -2,13 +2,13 @@ import { useQueries } from "@tanstack/react-query";
 import clsx from "clsx";
 import { DropdownMenu } from "radix-ui";
 import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
-import { rowStateOf, taskStatus } from "../shared/kanban";
+import { boardGroupOf, taskStatus } from "../shared/kanban";
 import { House } from "lucide-react";
 import { isSideChat, type AppState, type Project, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { BoardBots } from "./BoardBots";
-import { statusMenu } from "./boardStatus";
-import { BoardTasks, byOrder, useBoardOrder, type Drag } from "./boardOrder";
+import { FOLDED, GROUPS, OVER_BOTS, statusMenu, useOpenAdded, type GroupId } from "./boardStatus";
+import { byOrder, Group, useBoardOrder, type Drag } from "./boardOrder";
 import { useOpenIn } from "./fileMenu";
 import { setIncognito, useIncognito } from "./incognito";
 import { NameInput } from "./NameInput";
@@ -90,11 +90,11 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
     // Only a project on GitHub has its tasks sent to its team (cloud.ts); any other's, just its maker's.
     const shared = projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
     const history = worktreePath ? historyOf(projects, statuses, worktreePath) : [];
-    return { kind: "local", chat, worktreePath, attentionId, repeats, at, since, status, rowState: rowStateOf(status, chat, repeats !== null), key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, place: placeOf(chat.projectId), unread, history };
+    return { kind: "local", chat, worktreePath, attentionId, repeats, at, since, status, group: boardGroupOf(status, chat, repeats !== null), key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, place: placeOf(chat.projectId), unread, history };
   });
   const remote = state.remoteTasks
     .filter((t) => projects.some((p) => p.id === t.projectId))
-    .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, rowState: rowStateOf(task.status), status: task.status, repeats: null, at: task.updatedAt, since: task.createdAt, person: task.creatorName, shared: true, priority: undefined, rank: task.rank, place: placeOf(task.projectId), unread: false, history: remoteHistory(task) }));
+    .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, group: boardGroupOf(task.status), status: task.status, repeats: null, at: task.updatedAt, since: task.createdAt, person: task.creatorName, shared: true, priority: undefined, rank: task.rank, place: placeOf(task.projectId), unread: false, history: remoteHistory(task) }));
   // An archived task isn't on the board (Settings has it, to restore).
   return [...local, ...remote].sort(byOrder);
 }
@@ -265,7 +265,7 @@ const offRows = (e: MouseEvent) => e.target instanceof Element && e.target.close
 
 /**
  * A board, as Linear's: its name; its filters and ⋯ (its settings, and Just me, which keeps the next task sent from it off
- * the team: `justMeFor`, whose it is); its tasks in the order they were dragged into (those not dragged yet first,
+ * the team: `justMeFor`, whose it is); its tasks in groups, in the order they were dragged into (those not dragged yet first,
  * newest first), those shared from elsewhere too (to read); then the box that makes another. Right-clicked anywhere but a row
  * (its own menu, or none: a teammate's task) or the box, its own menu (BoardMenu). Its filters and ⋯ at its title bar's right.
  * Never beside a task's chat: the board is its page (docs/design.md, The board).
@@ -274,24 +274,39 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
   const project = scope.kind === "project" ? scope.project : null;
   const projects = useMemo(() => (scope.kind === "all" ? state.projects : [project].filter((p) => p !== null)), [scope.kind, project, state.projects]);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [folded, setFolded] = useState<ReadonlySet<GroupId | "bots">>(() => new Set(FOLDED));
+  // Each board's filter: who made the tasks shown (none picked, everyone), kept as it's left.
+  const [filters, setFilters] = useState<Readonly<Record<string, string | null>>>({});
   const scopeKey = project?.id ?? scope.kind;
+  const person = filters[scopeKey] ?? null;
   // A project's own board keeps its worktrees' pull requests and merges fresh.
   const statuses = useQueries({ queries: projects.map((p) => ({ ...statusQuery(p.id), refetchInterval: project ? STATUS_EVERY : false, refetchOnWindowFocus: true })), combine: statusesOf });
   const context = { state, projects, statuses, actions, openIn: useOpenIn(), rename: setRenaming };
   const { menu, incognito } = useBoardMenu(project, justMeFor, actions);
   const rows = useMemo(() => rowsOf(state, scope.kind, projects, statuses), [state, scope.kind, projects, statuses]);
   const order = useBoardOrder(rows);
+  const unfold = (id: GroupId) => setFolded((was) => new Set([...was].filter((g) => g !== id)));
   // Where a dragged row's copy goes: the board's own element, so it's laid out as its rows are.
   const [board, root] = useState<HTMLDivElement | null>(null);
-  const { person, onFilter, visible, sessions } = useSessions(scopeKey, rows);
+  useRevealed(rows, { folded, person, unfold, unfilter: () => setFilters((all) => ({ ...all, [scopeKey]: null })) });
   const people = peopleOf(state, rows);
+  const groups = GROUPS.map(([id, label]) => ({ id, label, rows: rows.filter((r) => r.group === id && (!person || r.person === person)) })).filter((g) => g.rows.length > 0);
+  const fold = (id: GroupId | "bots") => () => setFolded((was) => new Set(was.has(id) ? [...was].filter((g) => g !== id) : [...was, id]));
   const placeOf = (projectId: string) => (scope.kind === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
+  // Its projects' review bots, right under In progress, while there are any, as a group of tasks is (one's made in the box: Review bot).
   const reviewers = state.repoReviewers.filter((r) => projects.some((p) => p.id === r.projectId));
-  const bots = useSectionFold(scopeKey, reviewers.map((r) => r.id));
-  const tasks = visible.length > 0 && (
-    <BoardTasks
-      rows={visible}
-      {...sessions}
+  useOpenAdded(scopeKey, rows, reviewers, { folded, unfold: (added) => setFolded((was) => new Set([...was].filter((g) => !added.has(g)))) });
+  const bots = reviewers.length > 0 && (
+    <BoardBots key="bots" bots={reviewers} me={state.cloud.me?.name ?? null} placeOf={placeOf} folded={folded.has("bots")} onFold={fold("bots")} renaming={renaming} setRenaming={setRenaming} actions={actions} />
+  );
+  // Each group, Bots right under In progress (OVER_BOTS).
+  const groupView = ({ id, label, rows: inGroup }: (typeof groups)[number]) => (
+    <Group
+      key={id}
+      id={id}
+      label={label}
+      rows={inGroup}
+      folded={folded.has(id)}
       order={order}
       renaming={renaming}
       layer={board}
@@ -308,7 +323,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
             renameThread(row.key, title);
           }}
           onOpen={(e) => {
-            if (e && order.pick(visible, row.key, e)) return;
+            if (e && order.pick(inGroup, row.key, e)) return;
             openRow(row, actions);
           }}
           onOpenPr={(url) => openPr(row, url, actions)}
@@ -316,20 +331,20 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
           lines={linesOfRow(row, projects, statuses)}
         />
       )}
+      onFold={fold(id)}
     />
   );
   return (
     <div ref={root} className={clsx("kanban", incognito && "incognito")}>
-      <BoardHead project={project} menu={menu} person={person} people={people} onFilter={onFilter} />
+      <BoardHead project={project} menu={menu} person={person} people={people} onFilter={(next) => setFilters((all) => ({ ...all, [scopeKey]: next }))} />
       <BoardMenu menu={menu} project={project}>
         <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()} onContextMenu={offRows}>
           <div className="kanban-tasks">
-            {visible.length === 0 && rows.length > 0 && <p className="empty kanban-empty">No sessions match</p>}
+            {groups.length === 0 && rows.length > 0 && <p className="empty kanban-empty">No sessions match</p>}
             {rows.length === 0 && !project?.needsSetup && <EmptyState>Send a message to start a session</EmptyState>}
-            {tasks}
-            {reviewers.length > 0 && (
-              <BoardBots bots={reviewers} me={state.cloud.me?.name ?? null} placeOf={placeOf} {...bots} renaming={renaming} setRenaming={setRenaming} actions={actions} />
-            )}
+            {groups.filter((g) => OVER_BOTS.has(g.id)).map(groupView)}
+            {bots}
+            {groups.filter((g) => !OVER_BOTS.has(g.id)).map(groupView)}
           </div>
         </div>
       </BoardMenu>
@@ -340,29 +355,12 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
 
 const statusesOf = (all: { data?: Statuses | undefined }[]): Statuses => Object.fromEntries(all.flatMap((q) => Object.entries(q.data ?? {})));
 
-/** Keep each board's creator filter. Edit in project board reveals the task even when filtered out or folded. */
-function useSessions(scope: string, rows: Row[]) {
-  const [filters, setFilters] = useState<Readonly<Record<string, string | null>>>({});
-  const person = filters[scope] ?? null;
-  const onFilter = (next: string | null) => setFilters((all) => ({ ...all, [scope]: next }));
+/** A task to show on the board (Edit in project board, the sidebar's): its group opened if it's folded, its row let through the filter. */
+function useRevealed(rows: Row[], board: { folded: ReadonlySet<GroupId | "bots">; person: string | null; unfold: (id: GroupId) => void; unfilter: () => void }) {
   const revealing = useRevealing();
-  const target = revealing ? rows.find((row) => row.key === revealing) : undefined;
-  if (target && person && target.person !== person) onFilter(null);
-  const visible = person ? rows.filter((row) => row.person === person) : rows;
-  const sessions = useSectionFold(scope, rows.flatMap((row) => row.kind === "local" ? [row.key] : []), !!target);
-  return { person, onFilter, visible, sessions };
-}
-
-/** Reopen a folded section for a new local task or bot, or to reveal a task from the sidebar.
- * Only membership matters. Status changes, reordering and teammate sync leave it folded. */
-function useSectionFold(scope: string, ids: string[], reveal = false) {
-  const [closed, setClosed] = useState<{ scope: string; ids: Set<string> } | null>(null);
-  const snapshot = () => ({ scope, ids: new Set(ids) });
-  if (closed) {
-    if (reveal || (closed.scope === scope && ids.some((id) => !closed.ids.has(id)))) setClosed(null);
-    else if (closed.scope !== scope || ids.length !== closed.ids.size) setClosed(snapshot());
-  }
-  return { folded: closed !== null, onFold: () => setClosed(closed ? null : snapshot()) };
+  const shown = revealing ? rows.find((r) => r.key === revealing) : undefined;
+  if (shown && board.folded.has(shown.group)) board.unfold(shown.group);
+  if (shown && board.person && shown.person !== board.person) board.unfilter();
 }
 
 /** Who made its tasks, you first: the filter's faces. */

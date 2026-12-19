@@ -1,8 +1,10 @@
 import { CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Play, Plus, RotateCw, User, X } from "lucide-react";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import type { WorkState } from "../shared/kanban";
 import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, type Schedule, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage, platform } from "./api";
+import { STATUS_OPTIONS } from "./boardStatus";
 import { useStacked } from "./boxStack";
 import { agentKey } from "./ChatTabs";
 import { Composer } from "./Composer";
@@ -11,7 +13,7 @@ import { ModelPicker } from "./ModelPicker";
 import { draftKey, draftOf, moveDraft, setDraft } from "./newChatDrafts";
 import { useEasing } from "./newChatEasing";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
-import { BotIcon } from "./stateIcons";
+import { BotIcon, StateIcon } from "./stateIcons";
 import { PermissionPicker } from "./PermissionPicker";
 import { Picker } from "./Picker";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
@@ -86,11 +88,11 @@ const PRIORITY_OPTIONS = [
   ...PRIORITIES.map((p, i) => ({ value: p, label: PRIORITY_LABEL[p], icon: <PriorityIcon priority={p} />, keys: String(i + 1) })),
 ];
 
-/** New sessions start in In progress. */
-export type NewTask = { title: string; priority?: Priority; visibility: Visibility } & ({ kind: "run" | "reviewer" } | { kind: "recurring"; schedule: Schedule });
+/** What the box sends: what it makes, its name (blank, the model names it), priority, where it starts (its Status) and who sees it. */
+export type NewTask = { title: string; priority?: Priority; status?: WorkState; visibility: Visibility } & ({ kind: "run" | "reviewer" } | { kind: "recurring"; schedule: Schedule });
 
-type Fields = { title: string; priority: Priority | undefined; kind: Kind };
-const NO_FIELDS: Fields = { title: "", priority: undefined, kind: "run" };
+type Fields = { title: string; priority: Priority | undefined; status: WorkState; kind: Kind };
+const NO_FIELDS: Fields = { title: "", priority: undefined, status: "in_progress", kind: "run" };
 
 export const firstLine = (text: string) => text.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
 
@@ -182,8 +184,8 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
       box.write("");
     };
     if (how === "run") shut();
-    const { title, priority } = box.fields;
-    const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }) } as const;
+    const { title, priority, status } = box.fields;
+    const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }), ...(status !== "in_progress" && { status }) } as const;
     const made: NewTask = how === "recurring" ? { ...task, kind: how, schedule } : { ...task, kind: how };
     try {
       await actions.makeTask({ target, send, files }, target, typed, made);
@@ -218,7 +220,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
           head={box.shown && <input className="composer-title" aria-label="Name" value={box.fields.title} placeholder="Name" onChange={(e) => box.change({ title: e.target.value })} />}
           props={box.shown && <TaskOptions fields={box.fields} onChange={box.change} me={state.cloud.me?.name} />}
           beside={justMe.pill}
-          kindPicker={<KindPicker kind={making} onChange={(kind) => box.change({ kind })} />}
+          kindPicker={<KindPicker kind={making} status={box.fields.status} onChange={(kind) => box.change({ kind })} />}
           trailing={
             <div className="composer-settings">
               {making === "recurring" && <SchedulePill schedule={schedule} onChange={setSchedule} />}
@@ -253,11 +255,21 @@ function Expander({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   );
 }
 
-/** The expanded box shows priority and who's making the session. Just me stays by Makes. */
+/**
+ * Opened out, along its bottom: its Status (where it starts on its board, Linear's; In progress at first: running moves it
+ * nowhere, the user's call, Dec 18), its Priority and who's making it (you: only to read). Just me stays by Makes.
+ */
 function TaskOptions({ fields, onChange, me }: { fields: Fields; onChange: (next: Partial<Fields>) => void; me: string | undefined }) {
-  const { priority } = fields;
+  const { status, priority } = fields;
   return (
     <>
+      <Picker
+        label="Status"
+        icon={<StateIcon state={status} />}
+        value={status}
+        options={STATUS_OPTIONS}
+        onChange={(value) => onChange({ status: STATUS_OPTIONS.find((o) => o.value === value)?.value ?? "in_progress" })}
+      />
       <Picker
         label="Priority"
         icon={<PriorityIcon priority={priority} />}
@@ -273,18 +285,20 @@ function TaskOptions({ fields, onChange, me }: { fields: Fields; onChange: (next
   );
 }
 
-function KindPicker({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => void }) {
+/** What the box makes, each its tooltip; a Session's says where it adds to, its Status (opened out; In progress at first). */
+function KindPicker({ kind, status, onChange }: { kind: Kind; status: WorkState; onChange: (kind: Kind) => void }) {
   const keysOf = (value: string) => {
     if (value === kind) return "↩";
     return value === "reviewer" ? "⌘↩" : undefined;
   };
+  const tipOf = (value: string, tip: string) => (value === "run" ? `Adds to ${STATUS_OPTIONS.find((o) => o.value === status)?.label ?? "In progress"}` : tip);
   return (
     <Picker
       label="Makes"
       align="end"
       icon={KIND[kind].icon}
       value={kind}
-      options={Object.entries(KIND).map(([value, option]) => ({ value, ...option, keys: keysOf(value) }))}
+      options={Object.entries(KIND).map(([value, option]) => ({ value, ...option, tip: tipOf(value, option.tip), keys: keysOf(value) }))}
       onChange={(value) => isKind(value) && onChange(value)}
     />
   );

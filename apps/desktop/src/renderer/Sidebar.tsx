@@ -9,7 +9,7 @@ import { DropdownMenu } from "radix-ui";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { NO_PROJECT, type AppState, type CloudState, type Project, type Thread } from "../shared/types";
 import { api } from "./api";
-import { archivedOf } from "./boardStatus";
+import { archivedOf, FOLDED, GROUPS, type GroupId } from "./boardStatus";
 import { useOpenIn } from "./fileMenu";
 import { awayOf, boardState, openRow, readOf, rowsOf, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
 import { revealOnBoard } from "./moved";
@@ -168,8 +168,8 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
             dragProps={{ ...sortable.attributes, ...sortable.listeners }}
             fill={sortable.listeners}
             after={
-              <button type="button" className="icon-button small row-expand" aria-label="Sessions" aria-description={project.name} aria-expanded={open} onClick={onToggle}>
-                <ChevronRight size={12} />
+              <button type="button" className="row-expand" aria-label="Sessions" aria-description={project.name} aria-expanded={open} onClick={onToggle}>
+                <ChevronRight size={10} />
               </button>
             }
             onClick={() => actions.openKanban(project.id)}
@@ -227,21 +227,26 @@ function Row({ icon, label, selected = false, onClick, onDoubleClick, dragProps,
   );
 }
 
-/** A row's name typed over, keeping its icon and label in place. */
-function RenameRow({ children, ...trigger }: ComponentProps<"div">) {
+/** A row's name typed over, where its label was; `end`, what's at its right end as it was (a session's status). */
+function RenameRow({ children, end, ...trigger }: ComponentProps<"div"> & { end?: ReactNode }) {
   return (
     <div {...trigger} className="row">
       <span className="row-edit">{children}</span>
+      {end}
     </div>
   );
 }
 
 /** How many of a project's tasks show at a time; See more shows as many again. */
 const PAGE = 10;
+/** In progress first; then the board's other groups as it orders them, Done and Canceled (folded there) last; archived tasks not at all. */
+const ORDER: readonly GroupId[] = ["in_progress", ...GROUPS.map(([id]) => id).filter((id) => id !== "in_progress" && !FOLDED.includes(id)), "done", "canceled"];
 const NO_STATUSES: Statuses = {};
 
 /**
- * The project's tasks in board order, with their status on the left and a menu on the right on hover.
+ * A project's tasks, under its row while it's opened out: one flat list, In progress first, then the rest but the archived
+ * (ORDER). Each title from its row's start, its status (its dot while In progress, else its group's icon) at its right end,
+ * its ⋯ in its place while it's pointed at (menuIn; TaskItem).
  * PAGE at a time, See more for the next. The task shown (`current`) marked, and in view: the list goes as
  * far as it, and is scrolled to it as it's shown.
  */
@@ -250,7 +255,10 @@ function ProjectTasks({ state, project, thread, current, actions }: { state: App
   // Its board's (no side chats); the task shown seen, its dot never blue for the frames till that's saved (as on its board).
   const board = useMemo(() => boardState(state), [state]);
   const seen = useMemo(() => seenBeside(board, thread), [board, thread]);
-  const rows = useMemo(() => rowsOf(seen, "project", [project], statuses), [seen, project, statuses]);
+  const rows = useMemo(() => {
+    const all = rowsOf(seen, "project", [project], statuses);
+    return ORDER.flatMap((group) => all.filter((row) => row.group === group));
+  }, [seen, project, statuses]);
   const [pages, setPages] = useState(1);
   const at = rows.findIndex((row) => row.key === current);
   if (at >= pages * PAGE) setPages(Math.floor(at / PAGE) + 1);
@@ -260,9 +268,9 @@ function ProjectTasks({ state, project, thread, current, actions }: { state: App
   useLayoutEffect(() => {
     if (current) list.current?.querySelector(".row.selected")?.scrollIntoView({ block: "nearest" });
   }, [current]);
-  if (rows.length === 0) return null;
   return (
     <div ref={list} className="project-tasks">
+      {rows.length === 0 && <p className="project-tasks-none">No sessions</p>}
       {rows.slice(0, pages * PAGE).map((row) => (
         <TaskItem
           key={row.key}
@@ -278,7 +286,7 @@ function ProjectTasks({ state, project, thread, current, actions }: { state: App
           onRename={() => setRenaming(row.key)}
         />
       ))}
-      {rows.length > pages * PAGE && <Row icon={<span className="row-mark" />} label="See more" className="see-more" onClick={() => setPages(pages + 1)} />}
+      {rows.length > pages * PAGE && <Row label="See more" className="see-more" onClick={() => setPages(pages + 1)} />}
     </div>
   );
 }
@@ -296,8 +304,13 @@ function menuIn(row: TaskRowData, board: () => void, context: MenuContext): Menu
 }
 
 /**
- * A task in its project's list: its dot or its status icon, its title, its ⋯ while it's pointed at (and on a right-click);
+ * A task in its project's list: its dot or its group's icon, its title, its ⋯ while it's pointed at (and on a right-click);
  * double-clicked, renamed in place, as its ⋯'s Rename does (a teammate's, with no menu, not: it's theirs).
+ */
+/**
+ * A session in its project's list, as Claude and ChatGPT have a chat in theirs (the user's call, Dec 17): its title from the
+ * row's start, nothing before it; at its right end its status (its dot while In progress, else its group's icon) in its ⋯'s
+ * box, the ⋯ in its place while the row's pointed at or its menu's open. A teammate's, with no ⋯, keeps its status.
  */
 function TaskItem(props: { row: TaskRowData; selected: boolean; menu: MenuEntry[] | null; renaming: boolean; onRenamed: (title: string | null) => void; onOpen: () => void; onRename: () => void }) {
   const { row, selected, menu, renaming, onRenamed, onOpen, onRename } = props;
@@ -309,13 +322,22 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; menu: MenuEntry[
   );
   if (renaming) {
     return (
-      <RenameRow>
-        {mark}
+      <RenameRow end={<span className="row-end">{mark}</span>}>
         <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} />
       </RenameRow>
     );
   }
-  const item = <Row icon={mark} label={row.title} selected={selected} onClick={onOpen} {...(menu && { onDoubleClick: onRename })} buttons={menu && <MoreMenu entries={menu} />} data-title={row.title} data-group="in_progress" />;
+  const end = (
+    <span className="row-end">
+      {mark}
+      {menu && (
+        <span className="row-buttons">
+          <MoreMenu entries={menu} />
+        </span>
+      )}
+    </span>
+  );
+  const item = <Row label={row.title} selected={selected} onClick={onOpen} {...(menu && { onDoubleClick: onRename })} end={end} data-title={row.title} data-group={row.group} />;
   return menu ? <RightClickMenu entries={menu}>{item}</RightClickMenu> : item;
 }
 

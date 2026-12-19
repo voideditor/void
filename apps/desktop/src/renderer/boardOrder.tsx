@@ -154,7 +154,10 @@ export function useBoardOrder(rows: Ordered[]) {
 }
 
 
-interface BoardTasksProps<R extends Ordered> {
+interface GroupProps<R extends Ordered> {
+  /** Its status (Kanban.tsx, Linear's). */
+  id: string;
+  label: string;
   rows: R[];
   folded: boolean;
   order: ReturnType<typeof useBoardOrder>;
@@ -171,17 +174,17 @@ interface BoardTasksProps<R extends Ordered> {
  * user's call, Dec 17; its name and count), its caret over its rows' icons, its name over their titles; its tasks, dragged
  * into order in it.
  */
-export function BoardTasks<R extends Ordered>({ rows, folded, order, renaming, layer, row, onFold }: BoardTasksProps<R>) {
+export function Group<R extends Ordered>({ id, label, rows, folded, order, renaming, layer, row, onFold }: GroupProps<R>) {
   // What's dragged: the task held; it picked, those picked with it too, folded into it (out of the list till it's let go), so
   // only the rest make way as it goes, and they land together, in their order, where it does.
   const held = rows.find((r) => r.key === order.dragging);
   const along = held && order.selected.has(held.key) ? rows.filter((r) => r !== held && order.selected.has(r.key)) : [];
   const shown = along.length > 0 ? rows.filter((r) => !along.includes(r)) : rows;
   return (
-    <section className="kanban-group" data-group="in_progress">
+    <section className="kanban-group" data-group={id}>
       <button type="button" className="kanban-heading" aria-expanded={!folded} onClick={onFold}>
         <Caret open={!folded} />
-        <span className="label">In progress</span>
+        <span className="label">{label}</span>
         <span className="kanban-count">{rows.length}</span>
       </button>
       {!folded && (

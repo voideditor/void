@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { rowStateName, rowStateOf, taskStatus, type TaskStatus } from "../../shared/kanban";
+import { boardGroupName, boardGroupOf, taskStatus, type TaskStatus } from "../../shared/kanban";
 import { isHiddenChat, type Message, type Thread } from "../../shared/types";
 import { liveReply, replyingThreads } from "../ai";
 import { runningSubagents } from "../backgroundChats";
@@ -42,7 +42,7 @@ const filters = {
   status: z
     .array(z.enum(STATUSES))
     .optional()
-    .describe("Filter by task activity. Options are needs_you (waiting on the creator), working, ready (to review), in_pr (open pull request), unassigned (never started) and done. Use the returned board field for the row's status."),
+    .describe("Only those whose task is: needs_you (waiting on whoever made it), working, ready (to review), in_pr (its pull request open), unassigned (not started: in its board's Backlog or Todo, or Canceled before it started), done"),
   kind: z.array(z.enum(KINDS)).optional().describe("Only these: task (a task's own chat, its Main agent's), agent (one of its agents'), side (a side chat), background (a background agent's)"),
   title: z.string().optional().describe("Only those whose title, or their task's, has this in it"),
   since: z.string().optional().describe("Only those active since then: a date (2026-12-01), a time, or days back (7d)"),
@@ -125,8 +125,8 @@ function passes(thread: Thread, f: ChatFilters, root: Thread | undefined, window
 }
 
 /**
- * A local chat with its task's activity (`status`) and row state (`board`).
- * `gone` means the chat is archived or its project was removed.
+ * One of this computer's chats as the tools say it: its task's (`root`), its project's name, its task's status and its group
+ * on its board (`board`); `gone`, archived, or its project removed from the app (on no board).
  */
 function entryOf(thread: Thread, { kind, root, project, status, board, gone }: { kind: ChatKind; root: Thread | undefined; project: string; status: TaskStatus; board: string; gone: boolean }): ChatEntry {
   const first = kind === "task" ? thread.messages.find((m) => m.role === "user")?.text : undefined;
@@ -174,7 +174,7 @@ async function localOf(thread: Thread, me: string, f: ChatFilters, seen: Seen): 
   if (!kind || (removed && !f.include_archived) || (f.project && !(await projectIs(project, f.project)))) return null;
   const status = await seen.statusOf(seen.keyOf(thread), root);
   if (f.status?.length && !f.status.includes(status)) return null;
-  const board = rowStateName(rowStateOf(status, root, !!root?.recurringId && seen.repeating.has(root.recurringId)));
+  const board = boardGroupName(boardGroupOf(status, root, !!root?.recurringId && seen.repeating.has(root.recurringId)));
   return { thread, entry: entryOf(thread, { kind, root, project: name, status, board, gone: removed || thread.archivedAt !== undefined }) };
 }
 
@@ -209,7 +209,7 @@ const shownOf = ({ at: _, ...entry }: ChatEntry) => entry;
 function listTool(ctx: ToolContext, store: Store) {
   return tool({
     description:
-      "List local chats and tasks shared by the user or their teammates on other computers, most recently active first. Each result includes an id for read_chat, title, parent task if applicable, kind, creator, location, project, branch, activity status, board, pull request and last activity. A task's own chat also includes what it was asked. The board field gives the task row's status (Backlog, Todo, In progress, Done, Canceled or Repeats). For the user's backlog, select tasks with board equal to Backlog in the current project unless they specify another project. An unassigned task can have a different row status. Use search_chats to search what was said and done.",
+      "The user's chats in this app and their team's, most recently active first: on this computer (every one), and the tasks their teams share, teammates' and theirs from other computers. Each its id (read_chat takes it), title, its task's (if it isn't the task's own), kind, who made it, where it is, project, branch, status, board (its task's group on its project's board: Backlog, Todo, In progress, Done, Canceled or Repeats), pull request, when it was last active, and (a task's own) what it was asked. Each project has a board of its own: the user's backlog is a board's Backlog (this task's project's, unless they say), its tasks' board Backlog, not every task not started. The filters narrow it; search_chats searches what was said and done in them.",
     inputSchema: z.object({ ...filters, limit: z.number().int().min(1).max(MOST_LISTED).optional().describe(`How many, at most (${LISTED} if not given)`) }),
     execute: async ({ limit = LISTED, ...f }) => {
       const local = await localChats(ctx, store, f);

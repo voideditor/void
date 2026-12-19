@@ -379,13 +379,18 @@ svg {
   mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
 }
 
-/* Project names are one size smaller than session titles and keep the same contrast. */
+/*
+ * A project's name in the sidebar, as Claude has a group's (the user's call, Dec 17: "make it so the project name is smaller
+ * and slightly dimmer like how claude does it"): a step under its sessions' titles (12, regular: never the small medium
+ * label) in --muted, kept so pointed at or picked (hover never recolors); typed over, the same.
+ */
 .tree .group > .row > .row-main > .label,
 .tree .group > .row .row-input {
+  color: var(--muted);
   font-size: var(--text-sm);
 }
 
-/* Keep the smaller text on the same baseline when renaming. */
+/* Typed over, its 12 on its name's screen pixels: half a pixel lower than a row's 13 sits in the box (room under it 2, not 3). */
 .tree .group > .row .row-input {
   padding-bottom: 2px;
 }
@@ -475,36 +480,55 @@ svg {
   visibility: visible;
 }
 
-/* A project's arrow follows its name. Leave room for ⋯ even on long names, so both buttons remain clickable. */
+/*
+ * A project's arrow, right after its name (Sidebar): its tasks under it while it points down. Its name's button as wide as
+ * its name, the arrow's box (16 wide, 24 tall to click, no background of its own) right after its words, its chevron about
+ * 6 from them (the user's call, Dec 17: "too much space between projectname and downarrow"); the room after it still the
+ * row's (`.row-fill`: clicked, the project's board; dragged, the project).
+ */
 .row-main.fit {
   flex: 0 1 auto;
   padding-right: 0;
 }
 
+/* Room for the ⋯ even after a long name, so both buttons stay clickable. */
 .row-fill {
   flex: 1;
   align-self: stretch;
   min-width: calc(var(--control-sm) + var(--inset-row));
 }
 
+/*
+ * A project's arrow: very small (10, the user's call, Dec 17: "arrow should be very small even smaller"), 24 to click,
+ * --muted; pointed at, no background of its own, the arrow a little brighter, a third of the way to --text (the user's
+ * calls, Dec 17: "just make it so u can click the downarrow and it changes textcolor on hover", then "the hover effect
+ * should also be subtler and not as strong color on hover"). Never pressed: open is its arrow pointing down.
+ */
 .row-expand {
-  margin-left: 2px;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: var(--control-sm);
+  border-radius: var(--radius-xs);
+  color: var(--muted);
 }
 
-/* The arrow's direction shows whether the list is expanded. Only highlight the button under the pointer. */
-.row-expand.icon-button[aria-expanded] {
-  background: none;
-}
-
-.row-expand.icon-button:hover {
-  background: var(--selected);
+.row-expand:hover {
+  color: color-mix(in srgb, var(--muted), var(--text) 35%);
 }
 
 .row-expand[aria-expanded="true"] > svg {
   rotate: 90deg;
 }
 
-/* A session's status has its own slot before the title, even when there's no indicator. */
+/*
+ * A project's sessions, opened out under it: the sidebar's rows, each title from the row's start as a project's name is
+ * (nothing before it: the user's call, Dec 17, as Claude and ChatGPT list chats); See more and No sessions in --muted, where
+ * a title starts. At a row's right end (`.row-end`) its status (`.row-mark`, RowState: its dot alone while In progress,
+ * else its group's icon, 14, Backlog's, Todo's and Repeats' with its dot over it) in a ⋯'s box (24, as far in from the row's end as a ⋯ is), and over it the ⋯, which takes its place while the
+ * row's pointed at or its menu's open; a teammate's row, with no ⋯, keeps its status.
+ */
 .row-mark {
   display: inline-grid;
   flex: none;
@@ -513,8 +537,29 @@ svg {
   height: 14px;
 }
 
+.row-end {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  margin-right: calc((var(--row-bg) - var(--control-sm)) / 2);
+}
+
+.row-end > * {
+  grid-area: 1 / 1;
+}
+
+.row-end > .row-buttons {
+  margin-right: 0;
+}
+
+.row:is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) .row-end:has(.row-buttons) > .row-mark {
+  visibility: hidden;
+}
+
 /*
- * A sidebar row's ⋯ over its words, so a session's name runs the row's
+ * A sidebar row's end (a project's ⋯, a session's status and ⋯) over its words, not beside them, so its name runs the row's
  * whole width (the user's call, Dec 17: "... shouldnt take up space in left sidebar it should just overlay the stuff with a
  * dropshadow to its left ... that way the text can run whole way through"): 4 from the row's end, as it was. While it shows
  * something, the row's own color under it (the sidebar's, the row's tint over it: pointed at, --hover; picked, --selected),
@@ -532,17 +577,22 @@ svg {
   --row-tint: var(--selected);
 }
 
-.sidebar .row > .row-buttons {
+.sidebar .row > :is(.row-buttons, .row-end) {
   position: absolute;
   top: 50%;
   right: calc((var(--row-bg) - var(--control-sm)) / 2);
   margin-right: 0;
   translate: 0 -50%;
+}
+
+.sidebar .row > :is(.row-buttons, .row-end:has(.row-mark > *)),
+.sidebar .row:where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) > .row-end:has(.row-buttons) {
   background: linear-gradient(var(--row-tint), var(--row-tint)), var(--sidebar);
 }
 
-/* Only session titles run under the menu. A fade on a project's row would cover its chevron. */
-.project-tasks .row > .row-buttons::before {
+/* Only a session's title runs under its end (Andrew's: a fade on a project's row would cover its arrow). */
+.project-tasks .row > :is(.row-buttons, .row-end:has(.row-mark > *))::before,
+.project-tasks .row:where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) > .row-end:has(.row-buttons)::before {
   content: "";
   position: absolute;
   top: 0;
@@ -554,6 +604,15 @@ svg {
 }
 
 .see-more .label {
+  color: var(--muted);
+}
+
+.project-tasks-none {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  margin: 0;
+  padding-left: 8px;
   color: var(--muted);
 }
 
@@ -808,12 +867,20 @@ svg {
   pointer-events: none;
 }
 
+/* Its rows in a level from their headings (the user's call, Dec 17: "tab all the rows on projectboard out so they dont all
+   align with the dropdown"): their icons where their headings' names start (past the arrow's room, 14, and its gap, 8,
+   8 in), their titles past those (another 14 and 8). */
+.kanban-tasks,
+.drag-stack {
+  --title-in: calc(var(--inset-row) + 14px + 8px + 14px + 8px);
+}
+
 /* No tasks (or none its filters leave): the line in its first heading's place (right under its filters), as tall, its words where that heading's name is. */
 .kanban-empty {
   display: flex;
   align-items: center;
   height: 36px;
-  padding-left: calc(4px + 14px + 4px);
+  padding-left: calc(var(--inset-row) + 14px + 8px);
 }
 
 .kanban-group {
@@ -824,8 +891,8 @@ svg {
 /*
  * What's dragged, over the board (a drag's copy, with the pointer, in the board's element: laid out as its rows are there):
  * the task held, as its row is (not picked out, nothing
- * pointed at), on a lifted card (a raised surface, as a menu's: --input, --shadow-md, no outline). The count sits on the
- * corner, clear of the status and title. Its own box is the held task's, which is what's measured
+ * pointed at), on a lifted card (a raised surface, as a menu's: --input, --shadow-md, no outline); picked with others, how many go in all, a Count where
+ * its title's in from (as a heading's caret is, its row's middle). Its own box is the held task's, which is what's measured
  * for where they land; the card hangs from its top, over what's under it.
  */
 .drag-stack {
@@ -852,12 +919,13 @@ svg {
 
 .drag-count {
   position: absolute;
-  top: calc(-1 * var(--inset-row));
-  left: calc(-1 * var(--inset-row));
+  top: calc((36px - 18px) / 2);
+  left: var(--inset-row);
 }
 
 /*
- * A group's heading is as wide and tall as its rows. No room over or under it: headings and rows all 36 tall, touching, every line as far from
+ * A group's heading is as wide and tall as its rows. Its caret, state icon, name and count start 8px in, with the name
+ * aligned to the task titles. No room over or under it: headings and rows all 36 tall, touching, every line as far from
  * the next (the user's call, Dec 17). Click to fold or open.
  */
 .kanban-heading {
@@ -869,16 +937,6 @@ svg {
   padding: 0 var(--inset-row);
   font-weight: var(--weight-medium);
   text-align: left;
-}
-
-/* Board headings align with the rows. Running keeps its wider indentation. */
-.kanban-group > .kanban-heading {
-  padding-left: 4px;
-  gap: 4px;
-}
-
-.kanban-group .kanban-count {
-  margin-left: 2px;
 }
 
 /*
@@ -917,7 +975,7 @@ svg {
   background: currentColor;
 }
 
-/* A row's at work, asking or new to you: its dot over its status icon (StateIcon's `activity`), as small as a ring's dot. */
+/* A row's at work, asking or new to you: its dot over its group's icon (StateIcon's `activity`), as small as a ring's dot. */
 .state-icon > .activity-dot {
   width: 6px;
   height: 6px;
@@ -1048,7 +1106,7 @@ svg {
 }
 
 /*
- * A chat's (ThreadView): no room taken, just over all that's over its input box (what's running, messages
+ * A chat's (ThreadView): no room taken, just over all that's over its input box (its pinned plan, what's running, messages
  * waiting), so its suggestion floats 8 over the top of them, never on them.
  */
 .thread-suggestion {

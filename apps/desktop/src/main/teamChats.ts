@@ -1,4 +1,4 @@
-import { rowStateName, rowStateOf, type TaskStatus } from "../shared/kanban";
+import { boardGroupName, boardGroupOf, type TaskStatus } from "../shared/kanban";
 import { syncedChatMode } from "../shared/newChat";
 import { fromApp, userCall } from "../shared/spec";
 import { trimmed } from "./sharedTranscript";
@@ -48,7 +48,7 @@ export interface ChatEntry {
   project: string;
   branch?: string;
   status?: TaskStatus;
-  /** The status shown on the task's board row. */
+  /** Its task's group on its project's board (In progress, Done, Canceled, Recurring), as the board has it. */
   board?: string;
   pullRequest?: string;
   active: string;
@@ -223,8 +223,8 @@ function entryOf(scope: Scope, task: TaskRow, chat: { id: string; kind: keyof ty
     project: project?.repo ?? project?.name ?? "",
     ...(task.branch && { branch: task.branch }),
     status: task.status,
-    // A remote task's row state comes from its shared status.
-    board: rowStateName(rowStateOf(task.status)),
+    // A teammate's, by its status, as the board puts their rows.
+    board: boardGroupName(boardGroupOf(task.status)),
     ...(task.pr_url && { pullRequest: task.pr_url }),
     active: ago(at),
     ...(kind === "task" && asked && { asked }),

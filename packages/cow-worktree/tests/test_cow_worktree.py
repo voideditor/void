@@ -575,6 +575,13 @@ class CowWorktreeTest(unittest.TestCase):
         self.assertEqual((wt / "node_modules/ro.js").read_bytes(), b"read-only\n")
 
     @unittest.skipUnless(WINDOWS, "Windows")
+    def test_a_destination_in_windows_extended_form(self):
+        # os.path.realpath can keep Windows' \\?\ prefix as it resolves a path that appears (it
+        # only strips it when its retry fails the same way), and git's worktree add refuses one.
+        wt = self.create("topic", "\\\\?\\" + str(self.tmp / "wts" / "topic"))
+        self.assertMatchesCommit(wt, "main")
+
+    @unittest.skipUnless(WINDOWS, "Windows")
     def test_windows_removing_never_follows_a_junction(self):
         target = self.tmp / "target"
         target.mkdir()

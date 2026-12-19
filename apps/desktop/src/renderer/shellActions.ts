@@ -109,8 +109,8 @@ function projectActions(s: Shell) {
     removeProject: (projectId: string) =>
       void (async () => {
         const project = s.state.projects.find((p) => p.id === projectId);
-        const team = project?.repo ? s.state.cloud.teams.find((t) => t.id === s.state.cloud.currentTeam) : undefined;
-        const description = team ? `Removes it for everyone in ${team.name}. Nothing on disk is deleted.` : "Removes it from the sidebar. Nothing on disk is deleted.";
+        const team = project?.gitScope || project?.repo ? s.state.cloud.teams.find((t) => t.id === s.state.cloud.currentTeam) : undefined;
+        const description = team ? `Removes it for everyone in ${team.name} and permanently deletes the project’s shared API keys. Nothing on disk is deleted.` : "Removes it from the sidebar. Nothing on disk is deleted.";
         if (!project || !(await s.confirm({ title: `Remove “${project.name}”?`, description, action: "Remove" }))) return;
         // What's shown there goes with it, not after: the first project's board, as at the start.
         s.setView((current) => (showing(s.state, current, projectId) ? null : current));
@@ -444,6 +444,10 @@ export function useShellActions(s: Shell) {
       // A reply started or ended, or a tool call started or stopped waiting: the state's read again; now too, for what
       // changed while the window read what it first shows.
       on("state:changed", () => void queryClient.invalidateQueries({ queryKey: stateKey })),
+      on("saved-keys:changed", () => {
+        void queryClient.invalidateQueries({ queryKey: ["saved-keys"] });
+        void queryClient.invalidateQueries({ queryKey: ["env-vars"] });
+      }),
       on("worktree:changed", (worktree) => refreshWorktree(queryClient, worktree)),
       on("browser:state", (id, browser) => queryClient.setQueryData(["browser", id], browser)),
       on("panel:show", (_panel, threadId) => actions.openBesideChat(threadId, (p) => openSide(p, "terminal"))),

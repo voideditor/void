@@ -1,6 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import type { WorkItem, WorkLog } from "../shared/types";
 import { signal as kill, spawnChild } from "./children";
+import { redact } from "./envVars";
 import { watch } from "./runaway";
 import { commandLine, shellEnv } from "./shellEnv";
 
@@ -21,6 +22,8 @@ interface Task {
   title: string;
   /** What it's printed. */
   output: string;
+  /** The keys it started with, released once its final output has been masked. */
+  secrets: Record<string, string> | null;
   /** null while it runs. */
   exitCode: number | null;
   done: Promise<void>;
@@ -100,7 +103,7 @@ export async function run(command: string, cwd: string, timeoutMs: number, signa
   await proc.done;
   clearTimeout(timer);
   signal.removeEventListener("abort", proc.stop);
-  return { exitCode: proc.exitCode, output: clip(proc.output), timedOut };
+  return { exitCode: proc.exitCode, output: clip(redact({ output: proc.output }, env).output), timedOut };
 }
 
 const tasks = new Map<string, Task>();
@@ -115,6 +118,9 @@ export function onTasksChange(listener: () => void): void {
 /** A command in the background that ended on its own, not stopped: its id, its command, its exit code or the signal that ended it, and what it printed. */
 export type CommandEnded = { id: string; command: string; exitCode: number; signal: string | null; output: string };
 
+/** Mask before clipping, using the original values even if a key has since been replaced or removed. */
+const visibleOutput = (task: Task) => task.secrets ? redact({ output: task.output }, task.secrets).output : task.output;
+
 /**
  * A command that keeps running after the tool returns (a dev server, a long test run), run with `env`: the same object, its
  * output updating; its id bg-1, bg-2…, as its agent's told of it; `toolCallId`, the agent's call that ran it (none: the app's
@@ -122,20 +128,26 @@ export type CommandEnded = { id: string; command: string; exitCode: number; sign
  * Stop, its chat archived, its background agent's turn over, the app quitting, a preview's server replaced).
  */
 export async function startTask(command: string, cwd: string, threadId: string, { env = {}, toolCallId = null, ended }: { env?: Record<string, string>; toolCallId?: string | null; ended?: (ended: CommandEnded) => void } = {}): Promise<string> {
-  const proc = await spawn(command, cwd, env);
-  const task: Task = Object.assign(proc, { threadId, title: command, toolCallId, startedAt: Date.now(), endedAt: null });
+  const secrets = { ...env };
+  const proc = await spawn(command, cwd, secrets);
+  // A preview's PORT is assigned by the app. Keep it visible in server diagnostics.
+  if (toolCallId === null) delete secrets.PORT;
+  const title = redact({ command }, secrets).command;
+  const task: Task = Object.assign(proc, { threadId, title, toolCallId, secrets, startedAt: Date.now(), endedAt: null });
   const id = `bg-${++count}`;
   tasks.set(id, task);
   void proc.done.then(() => {
+    task.output = visibleOutput(task);
+    task.secrets = null;
     task.endedAt = Date.now();
     changed();
-    if (!proc.stopped) ended?.({ id, command, exitCode: proc.exitCode ?? 1, signal: proc.signal, output: proc.output });
+    if (!proc.stopped) ended?.({ id, command: task.title, exitCode: proc.exitCode ?? 1, signal: proc.signal, output: task.output });
   });
   changed();
   return id;
 }
 
-const status = (id: string, task: Task) => ({ id, command: task.title, running: task.exitCode === null, exitCode: task.exitCode, output: clip(task.output) });
+const status = (id: string, task: Task) => ({ id, command: task.title, running: task.exitCode === null, exitCode: task.exitCode, output: clip(visibleOutput(task)) });
 
 function taskIn(id: string, threadId: string): Task {
   const task = tasks.get(id);
@@ -159,7 +171,7 @@ export function stopTask(id: string, threadId: string) {
 /** A command's background task as the app follows it (a preview's server): whether it's running, what it's printed, its end. */
 export function commandTask(id: string): { running: boolean; output: string; done: Promise<void> } | null {
   const task = tasks.get(id);
-  return task ? { running: task.exitCode === null, output: task.output, done: task.done } : null;
+  return task ? { running: task.exitCode === null, output: visibleOutput(task), done: task.done } : null;
 }
 
 /** Stops a task, whoever's it is (a preview's server, replaced). */
@@ -201,7 +213,7 @@ export function workOf(): Record<string, WorkItem[]> {
 export function workLog(threadId: string, id: string): WorkLog | null {
   const task = tasks.get(id);
   if (task?.threadId !== threadId || task.toolCallId === null) return null;
-  return { item: itemOf(id, task, task.toolCallId), output: task.output.slice(-200_000), log: null };
+  return { item: itemOf(id, task, task.toolCallId), output: visibleOutput(task).slice(-200_000), log: null };
 }
 
 /** The user's Stop of a command (over the input box, or on its card), as stop_background: once it's ended, or a moment's passed. */

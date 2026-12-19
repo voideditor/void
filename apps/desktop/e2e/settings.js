@@ -185,7 +185,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await page.locator(".page.settings .settings-nav-item", { hasText: /^Account$/ }).click();
   let got = (await atTop("account", "Account")) || (await layout());
   check(
-    same(got.sections.map((s) => s.id), ["account", "share", "providers", "plugins", "configurations", "skills", "archived", "worktrees", "project-settings", "projects"]),
+    same(got.sections.map((s) => s.id), ["account", "share", "providers", "api-keys", "plugins", "configurations", "skills", "archived", "worktrees", "project-settings", "projects"]),
     "Settings ends with Project settings followed by New projects",
     got.sections.map((s) => s.id),
   );

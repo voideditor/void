@@ -24,7 +24,6 @@ import { editorHandlers } from "./editors";
 import { createWorktree } from "./git";
 import { gitHubHandlers } from "./github";
 import { appWindow, emit, serve, type Handlers } from "./ipc";
-import { pluginHandlers } from "./plugins";
 import { previewHandlers } from "./previews";
 import { onVerdict, prReviewEnded, prReviewHandlers, startPrReviews } from "./prReviews";
 import { look as lookAtReviewAsks, watchAsks } from "./reviewAsks";
@@ -154,7 +153,6 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...billingHandlers,
     ...memoryHandlers,
     ...dictationHandlers,
-    ...pluginHandlers(store.dir),
     ...terminalHandlers,
     ...(await browserHandlers(store.dir)),
     ...previewHandlers,

@@ -119,8 +119,33 @@
   padding: 0 calc(round(up, var(--settings-side), 1px) - var(--scrollbar-size)) 32px round(down, var(--settings-side), 1px);
 }
 
-.project-settings-link > svg:last-child {
+.project-settings-link > svg:last-child,
+.saved-key > svg:last-child {
   margin-left: auto;
+}
+
+.setting-list:has(> .saved-project-key) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content max-content;
+  column-gap: 8px;
+}
+
+.saved-project-key {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.saved-project-key > .list-detail {
+  padding-inline: var(--inset-row);
+}
+
+.key-note {
+  font-size: var(--text-sm);
+  color: var(--muted);
+  padding: 4px 0;
+  overflow-wrap: anywhere;
 }
 
 .project-settings-title > .label {

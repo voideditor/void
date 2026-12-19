@@ -112,7 +112,10 @@ function workLines(ctx: PromptContext): string[] {
     lead
       ? `For what needs no branch (research across many files, a review, a check), start background agents (start_background_agent): several at once, where you can go on meanwhile. ${BACKGROUND_REPORTS}`
       : `Start background agents (start_background_agent) for self-contained work: research across many files, a separate change, a review, a check. Start several at once, where you can go on meanwhile. ${BACKGROUND_REPORTS}`,
-    ...(ctx.cwd === null ? [] : [COMMAND_REPORTS]),
+    ...(ctx.cwd === null ? [] : [
+      COMMAND_REPORTS,
+      'Request secrets only through ask_user_env_var. Suggest scope "local" for personal credentials or when unsure. Suggest "shared" only for a project key intended for everyone on the team. The user can change the suggestion before saving. Never print a secret or ask for it in a message.',
+    ]),
     "When your work has something the user can look at (a page or screen you changed, a design, a report), start a preview of it with start_preview, check it in its tab, and put its link in what you tell them.",
     "For work with several steps, keep a checklist with todo_write.",
   ];

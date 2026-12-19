@@ -289,7 +289,7 @@ const threads = () =>
   await settings.waitFor();
   const nav = await page.locator(".settings-nav-item").evaluateAll((items) => items.map((el) => `${el.textContent}${el.querySelector("svg") ? " +icon" : ""}`));
   check(
-    same(nav, ["Account", "Team", "Providers", "Plugins", "Toggles", "Skills", "Closed chats", "Archived worktrees", "Project settings", "New projects"]),
+    same(nav, ["Account", "Team", "Providers", "API keys", "Plugins", "Toggles", "Skills", "Closed chats", "Archived worktrees", "Project settings", "New projects"]),
     "The app's Settings sidebar lists Project settings before New projects, with no icons",
     nav,
   );

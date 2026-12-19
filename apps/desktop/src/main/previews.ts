@@ -188,7 +188,7 @@ const crashed = (threadId: string, env: Record<string, string>) => (ended: Comma
 async function start(preview: Preview, thread: Thread, waitMs: number, coming?: (url: string) => void): Promise<string> {
   const cwd = thread.worktreePath;
   if (!cwd || !existsSync(cwd)) throw new Error("Its worktree isn't there any more: it was archived or deleted.");
-  const env = await projectEnv(thread.projectId);
+  const env = await projectEnv(thread);
   for (let tries = 1; ; tries++) {
     const port = await freePort();
     coming?.(addressOf(preview, port));

@@ -153,7 +153,7 @@ const litIn = (page, selector) =>
   await page.waitForSelector(".page.settings .connect-list");
   const tabs = await page.locator(".settings-nav-item").allTextContents();
   check(
-    JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "Providers", "Plugins", "Toggles", "Skills", "Closed chats", "Archived worktrees", "Project settings", "New projects"]),
+    JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "Providers", "API keys", "Plugins", "Toggles", "Skills", "Closed chats", "Archived worktrees", "Project settings", "New projects"]),
     "The Settings sidebar lists only app sections. Project settings open separately.",
     tabs,
   );

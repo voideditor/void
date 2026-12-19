@@ -2,11 +2,10 @@ import { app } from "electron";
 import os from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
 import { emit, type Handlers } from "../ipc";
-import { fakeEncryptor, safeStorageEncryptor } from "../secrets";
 import { PluginHub, type Approver } from "./hub";
 import { findServers } from "./imports";
 import { aboutOf, iconData, planFor, registryPage, serverNamed } from "./registry";
-import { PluginStore, type SavedPlugin } from "./store";
+import type { PluginStore, SavedPlugin } from "./store";
 
 // Checks (--mock-ai): secrets skip the keychain (whose first use can prompt), and other apps' servers are only those in the home
 // they give (VOID_PLUGIN_HOME), Codex's there too whatever CODEX_HOME says.
@@ -21,8 +20,7 @@ function foundServers() {
   return home ? findServers(home, process.platform, mock ? { ...process.env, CODEX_HOME: undefined, APPDATA: undefined } : process.env) : Promise.resolve([]);
 }
 
-export function pluginHandlers(dir: string) {
-  const store = new PluginStore(dir, mock ? fakeEncryptor : safeStorageEncryptor);
+export function pluginHandlers(store: PluginStore) {
   const plugins = new PluginHub(store);
   hub = plugins;
   app.on("will-quit", () => void plugins.closeAll());
@@ -53,6 +51,7 @@ export function pluginHandlers(dir: string) {
       const plan = planFor(server);
       if (!plan) throw new Error("This server can’t be added: it has no address, and no package that runs here.");
       const plugin = await store.add({ ...aboutOf(server), kind: plan.kind, where: plan.where, inputs: plan.inputs }, plan.build(values), values);
+      emit("saved-keys:changed");
       emit("plugins:changed");
       return after(plugin.id, () => connected(plugin));
     },
@@ -65,12 +64,14 @@ export function pluginHandlers(dir: string) {
         const values = { ...(await store.values(id)), ...given };
         await store.setJson(id, "connection", plan.build(values));
         await store.setJson(id, "values", values);
+        emit("saved-keys:changed");
         await plugins.reconnect(plugin);
       }),
     reconnectPlugin: (id) => after(id, (plugin) => plugins.reconnect(plugin)),
     removePlugin: async (id) => {
       await plugins.forget(id);
       await store.remove(id);
+      emit("saved-keys:changed");
       emit("plugins:changed");
     },
     setToolPermission: (id, tool, permission) => after(id, () => plugins.setPermission(id, tool, permission)),
@@ -83,6 +84,7 @@ export function pluginHandlers(dir: string) {
         const kind = transport.kind === "stdio" ? "package" : "remote";
         imported.push(await store.add({ name: key, title: name, description: "", icon: null, kind, where, inputs: [] }, { transport, headers, env }));
       }
+      if (imported.length) emit("saved-keys:changed");
       emit("plugins:changed");
       const connecting = imported.map(connected);
       if (wait !== false) await Promise.all(connecting);

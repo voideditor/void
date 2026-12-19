@@ -901,15 +901,15 @@ background agent's call), then its question or line (`--text-lg`, 500), then wha
 are (a radio or a checkbox each, its words, what it means under them), the last Something else…, one more of them, no field
 of its own: its radio or checkbox, and what's typed in it where an option's words are, in theirs (the words before any,
 `--text`); typing in it or clicking into it picks it (one choice: in place of the option picked), and picking another, or
-unpicking it, clears it; the secret's hidden field and "Encrypted on your computer. The AI never sees this key."; a field to
+unpicking it, clears it; the secret's hidden field and its access choices (below); a field to
 reply on (`ReplyField`), Enter sending it; a plugin tool's input, as it's to be given (Code); a proposal's title and Markdown description.
 Push names the branch and Merge PR names the pull request and target. Create PR previews the title and description
 without the attribution footer, with the target branch in its primary button. Each uses the same single card with two buttons. Under it, on the card's own
 `--bg` (no strip of a gray of its own), 12 in as its
 words are: the step's buttons at its left, under its words, its main one first: Next and Skip (Submit on its call's last
-question; either only once it's answered), Save and Skip, Allow, Always allow (a plugin's tool) and Deny, a step proposed's
+question; either only once it's answered), Save or Share and Skip, Allow, Always allow (a plugin's tool) and Deny, a step proposed's
 words (Push, Create PR, Merge PR: a pull request's connects GitHub first, if it isn't) and Not now; none for a field
-to reply on; "2 of 5" at its right while there's more than one step. Enter presses the main one. Answered, a step goes at
+to reply on; "2 of 5" at its right while there's more than one step. Enter presses the main one except when sharing a key. Answered, a step goes at
 once, and the next one waiting shows. What a chat-mode reply ended waiting
 for (ask_user_text) is about "Waiting for you", its few words its line, with no field: the input box answers it, and its
 next message ends it. In Chat, choice and text questions appear together at the end of the conversation and scroll
@@ -921,6 +921,12 @@ it): a call that failed is in `--danger`, opening to its error in it; one the
 user said no to (questions skipped, a secret not given, a call not allowed, an agent's own too: `shared/saidNo.ts`) is no
 failure, its line as any call's, opening to Skipped (questions, a secret) or Denied (a call), in `--muted`; the agent's told
 it in full.
+
+The key prompt uses a password field. On a team project, eligible credentials have two choices under the
+field, **Local** and **Shared with [team]**. The agent can suggest either choice and defaults to Local when
+unsure. The user can change it before saving. Local keys stay encrypted on the computer. Sharing requires
+activating **Share** and warns that everyone on the named team can use and copy the key. **Skip** saves
+nothing. If sharing is unavailable, the prompt explains that the key stays on this computer.
 
 ### Empty — `EmptyState`, `.empty`
 
@@ -1146,11 +1152,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Each icon’s tooltip and accessible name say **Syncs across the team**
   (`UsersRound`) or **Only you** (`UserRound`). These icons are informational.
   Name shows the project name and Edit, as for teams. Enter or clicking away saves it. Escape cancels.
-  A team project’s name is shared. Other projects’ names, the folder and environment variables are local.
+  A team project’s name is shared. Other projects’ names and the folder are local.
   Folder uses the full width beside the label in a 60px panel with the name above the path. When empty, click
   the dashed panel to pick a folder or drag one onto it. The border turns to the accent color during a drag.
   Removing the folder keeps the project's AI GitHub instructions, team association and saved merge target.
-  The **Env variables** row lists variable names. With no variables, the row is disabled and shows **None**.
+  The **Env variables** row lists local variable names. With no local variables, the row is disabled and shows **None**.
+  Team projects direct people to **Settings → API keys** to manage sharing.
   Merge into shows the saved branch or Repository default
   until a Git repository is attached. Then its menu sets the target for new pull requests and the comparison
   branch for task changes and reviews. The menu lists
@@ -1531,6 +1538,16 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   how each task, branch or review gets its worktree. “Void's version (fast)” uses copy-on-write to include
   ignored files such as node_modules. “Git's default (slow)” leaves them out. On Windows, Void copies file by file,
   so the speed labels switch places. The faster mode starts selected (`defaultWorktreeMode`).
+  API keys follows Providers. It lists keys saved on this computer and keys shared with the selected team,
+  grouped by Providers, Projects and Plugins. Provider and plugin credentials stay local.
+  Each group uses the setting label and list from Project settings. Each list item has a key icon, the name,
+  its scope or field as the detail, and a chevron if its settings are available. Project keys show the variable
+  name and project. Opening a row goes to the settings where that key is managed. Values stay hidden.
+  On team projects, a picker next to eligible keys switches between **Local** and **Shared**. Changing
+  scope asks for confirmation naming the team. All team members can use and copy shared keys. Only the
+  person who shared a key can change or remove it. Moving it back to Local stops future retrievals.
+  Copies and running commands can retain the value. Local keys take precedence over shared keys of the same
+  name. Removing a team project permanently removes its shared keys, as the confirmation explains.
   Providers that require an API key include “API” in their names throughout Settings and the model picker
   (OpenAI API, Anthropic API). Each connected provider shows its name, how it's signed in and its trash (`Trash2`, an icon button, "Remove" its tooltip),
   which asks first ("Remove OpenAI API?", "Its models won’t be offered till it’s connected again.", Remove in red); then, at

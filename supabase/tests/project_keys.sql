@@ -1,0 +1,161 @@
+-- As the migration role on a scratch database with Vault installed.
+begin;
+do $$
+declare
+  author uuid := gen_random_uuid();
+  peer uuid := gen_random_uuid();
+  outsider uuid := gen_random_uuid();
+  team uuid := gen_random_uuid();
+  other_team uuid := gen_random_uuid();
+  project uuid := gen_random_uuid();
+  sibling uuid := gen_random_uuid();
+  elsewhere uuid := gen_random_uuid();
+  initial uuid;
+  rotated uuid;
+  secret_id uuid;
+  bad text;
+  entry record;
+begin
+  insert into auth.users(id) values (author), (peer), (outsider);
+  insert into public.orgs(id, name, created_by) values (team, 'Project keys', peer), (other_team, 'Elsewhere', author);
+  insert into public.org_members(org_id, user_id, role) values
+    (team, author, 'member'), (team, peer, 'owner'), (other_team, author, 'owner'), (other_team, outsider, 'member');
+  insert into public.projects(id, org_id, name, repo, created_by) values
+    (project, team, 'Demo', 'github.com/test/demo', author),
+    (sibling, team, 'Second', 'github.com/test/second', peer),
+    (elsewhere, other_team, 'Demo', 'github.com/test/demo', author);
+
+  if has_table_privilege('authenticated', 'void_access.project_keys', 'SELECT,INSERT,UPDATE,DELETE')
+     or has_schema_privilege('authenticated', 'vault', 'USAGE')
+     or has_schema_privilege('anon', 'vault', 'USAGE')
+     or has_function_privilege('authenticated', 'void_access.lock_key_project(uuid,uuid,boolean)', 'EXECUTE')
+     or exists (select from pg_proc f where f.pronamespace in ('void_access'::regnamespace, 'public'::regnamespace)
+       and f.proname in ('list_project_keys','read_project_keys','save_project_key','remove_project_key')
+       and (has_function_privilege('anon',f.oid,'EXECUTE') or (f.pronamespace = 'public'::regnamespace and f.prosecdef)))
+    then raise exception 'Unexpected direct access to project credentials'; end if;
+
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub', author::text, true);
+  foreach bad in array array['PATH', 'NODE_OPTIONS', 'LD_PRELOAD', 'lower_api_key', 'BAD-KEY', '_TOKEN', '1_TOKEN',
+      'KEY=value', E'KEY\n', repeat('A', 125) || '_KEY', null] loop
+    begin
+      perform public.save_project_key(team, project, bad, 'fixture only', null);
+      raise exception 'Invalid name accepted';
+    exception when invalid_parameter_value then null; end;
+  end loop;
+  foreach bad in array array['', E' \t\n', repeat('x', 16385), null] loop
+    begin
+      perform public.save_project_key(team, project, 'API_KEY', bad, null);
+      raise exception 'Invalid value accepted';
+    exception when invalid_parameter_value then null; end;
+  end loop;
+
+  perform public.save_project_key(team, project, 'API_KEY', 'fixture one', null);
+  perform public.save_project_key(team, sibling, 'API_KEY', 'sibling fixture', null);
+  if (select count(*) from public.list_project_keys(team)) <> 2 then raise exception 'Keys with the same name collided'; end if;
+  if exists (select from public.list_project_keys(other_team)) then raise exception 'Same repository leaked across teams'; end if;
+  select * into strict entry from public.list_project_keys(team) where project_id = project;
+  if entry.owner_id <> author or entry.name <> 'API_KEY' or entry.version is null
+     or to_jsonb(entry) - array['name','project_id','owner_id','version'] <> '{}'::jsonb then
+    raise exception 'List must return metadata only';
+  end if;
+  initial := entry.version;
+  begin
+    perform public.save_project_key(team, project, 'API_KEY', 'duplicate', null);
+    raise exception 'Duplicate insert succeeded';
+  exception when unique_violation then null; end;
+  begin
+    perform public.save_project_key(other_team, project, 'API_KEY', 'cross-team', initial);
+    raise exception 'Team/project mismatch accepted';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.read_project_keys(team, elsewhere);
+    raise exception 'Cross-team read accepted';
+  exception when insufficient_privilege then null; end;
+
+  -- The team owner is a reader, and cannot rewrite another member's key.
+  perform set_config('request.jwt.claim.sub', peer::text, true);
+  select * into strict entry from public.read_project_keys(team, project);
+  if entry.name <> 'API_KEY' or entry.value <> 'fixture one' or entry.version <> initial then raise exception 'Peer read failed'; end if;
+  begin
+    perform public.save_project_key(team, project, 'API_KEY', 'peer write', initial);
+    raise exception 'Peer edit succeeded';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.remove_project_key(team, project, 'API_KEY', initial);
+    raise exception 'Peer removal succeeded';
+  exception when insufficient_privilege then null; end;
+
+  perform set_config('request.jwt.claim.sub', outsider::text, true);
+  begin
+    perform public.list_project_keys(team);
+    raise exception 'Outsider could list keys';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.read_project_keys(team, project);
+    raise exception 'Outsider could read keys';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.save_project_key(team, project, 'EXTRA_TOKEN', 'wrong user', null);
+    raise exception 'Outsider could add a key';
+  exception when insufficient_privilege then null; end;
+
+  perform set_config('request.jwt.claim.sub', author::text, true);
+  reset role;
+  select vault_id into strict secret_id from void_access.project_keys where project_id = project;
+  set local role authenticated;
+  perform public.save_project_key(team, project, 'API_KEY', 'fixture two', initial);
+  select * into strict entry from public.read_project_keys(team, project);
+  rotated := entry.version;
+  if rotated = initial or entry.value <> 'fixture two' then raise exception 'Rotation failed'; end if;
+  begin
+    perform public.save_project_key(team, project, 'API_KEY', 'stale', initial);
+    raise exception 'Stale edit succeeded';
+  exception when unique_violation then null; end;
+  begin
+    perform public.remove_project_key(team, project, 'API_KEY', initial);
+    raise exception 'Stale removal succeeded';
+  exception when unique_violation then null; end;
+  reset role;
+  if exists (select from vault.secrets where id = secret_id) then raise exception 'Rotation retained old secret'; end if;
+  select vault_id into strict secret_id from void_access.project_keys where project_id = project;
+  if not exists (select from vault.secrets where id = secret_id and secret <> 'fixture two') then raise exception 'Missing encrypted Vault record'; end if;
+  set local role authenticated;
+  perform public.remove_project_key(team, project, 'API_KEY', rotated);
+  begin
+    perform public.save_project_key(team, project, 'API_KEY', 'stale', rotated);
+    raise exception 'Stale update recreated the key';
+  exception when unique_violation then null; end;
+  reset role;
+  if exists (select from vault.secrets where id = secret_id) then raise exception 'Removed key still in Vault'; end if;
+
+  select vault_id into strict secret_id from void_access.project_keys where project_id = sibling;
+  set local role authenticated;
+  update public.projects set removed_at = now() where id = sibling;
+  begin
+    perform public.save_project_key(team, sibling, 'EXTRA_TOKEN', 'inactive', null);
+    raise exception 'Write to removed project succeeded';
+  exception when insufficient_privilege then null; end;
+  update public.projects set removed_at = null where id = sibling;
+  if exists (select from public.read_project_keys(team, sibling)) then raise exception 'Re-adding restored keys'; end if;
+  perform public.save_project_key(team, project, 'NEW_CREDENTIALS', 'temporary', null);
+  reset role;
+  if exists (select from vault.secrets where id = secret_id) then raise exception 'Soft-deleted project retained secret'; end if;
+  select vault_id into strict secret_id from void_access.project_keys where project_id = project;
+  delete from public.org_members where org_id = team and user_id = author;
+  if exists (select from vault.secrets where id = secret_id) then raise exception 'Departed owner left a secret'; end if;
+  set local role authenticated;
+  begin
+    perform public.read_project_keys(team, project);
+    raise exception 'Revoked account could still read keys';
+  exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claim.sub', peer::text, true);
+  perform public.save_project_key(team, project, 'NEW_PASSWORD', 'temporary', null);
+  reset role;
+  select vault_id into strict secret_id from void_access.project_keys where project_id = project;
+  delete from public.projects where id = project;
+  if exists (select from vault.secrets where id = secret_id) then raise exception 'Deleted project retained secret'; end if;
+end;
+$$;
+select 'Project key access, rotation and Vault cleanup passed' as result;
+rollback;

@@ -1,4 +1,4 @@
-import type { Approval, GitStep, Proposal, Question, RequestAnswer, UserRequest } from "../shared/types";
+import type { Approval, EnvRequest, GitStep, KeyScope, Proposal, Question, RequestAnswer, UserRequest } from "../shared/types";
 
 const pending = new Map<string, { request: UserRequest; resolve: (answer: RequestAnswer) => void }>();
 
@@ -53,6 +53,15 @@ export async function requestApproval(approval: Omit<Approval, "kind">, signal: 
   return answer === "always" ? "always" : answer === true;
 }
 
+/** Only the user's explicit choice counts. Sharing also requires a team named on the original request. */
+export function envAnswer(request: EnvRequest, answer: RequestAnswer): { value: string; scope: KeyScope } | null {
+  if (typeof answer !== "object" || answer === null || !("value" in answer)) return null;
+  const { value, scope } = answer;
+  if (typeof value !== "string" || !value) return null;
+  if (scope === "local" || (scope === "shared" && request.team?.trim())) return { value, scope };
+  return null;
+}
+
 /** The answer, as the request takes it: "always" only where it was offered; a secret or answers with nothing in them skip it. */
 function taken(request: UserRequest, answer: RequestAnswer): RequestAnswer {
   switch (request.kind) {
@@ -60,10 +69,8 @@ function taken(request: UserRequest, answer: RequestAnswer): RequestAnswer {
       return answer === true || (answer === "always" && request.always === true) ? answer : false;
     case "proposal":
       return answer === true;
-    case "env": {
-      const value = typeof answer === "object" && answer !== null && "value" in answer ? answer.value : "";
-      return value ? { value } : null;
-    }
+    case "env":
+      return envAnswer(request, answer);
     case "questions": {
       const given: Record<string, string> = typeof answer === "object" && answer !== null ? answer : {};
       const answers = Object.fromEntries(

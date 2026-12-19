@@ -184,7 +184,7 @@ async function extract(thread: Thread, user: string, answer: Message): Promise<v
   const prior = source.rows.filter((row) => row.sourceTaskId === thread.id).slice(0, MAX_NOTES);
   if (prior.some((row) => !row.mine || row.createdBy !== user || row.origin !== "automatic")) return;
   const { projectEnv, quickAsk } = await import("./ai.js");
-  const secrets = Object.values(await projectEnv(thread.projectId)).filter((value) => value.length >= 4);
+  const secrets = Object.values(await projectEnv(thread)).filter((value) => value.length >= 4);
   const { requests, result } = evidence(thread, answer, secrets);
   if (!requests.length || !result) return;
   if (prior.some((row) => !safeNote(row, secrets))) return;

@@ -52,6 +52,8 @@ type Rpc<Args, Returns> = { Args: Args; Returns: Returns };
 type Nothing = Record<string, never>;
 type Member = { user_id: string; display_name: string | null; github_login: string | null; role: Team["role"] };
 export type Device = { install: string; platform: string; arch: string; os_version: string; app_version: string };
+type KeyProject = { p_org: string; p_project: string };
+type KeyRevision = KeyProject & { p_name: string; p_version: string };
 /** The tables and functions the app uses (supabase/migrations), as far as it uses them. */
 export type Database = {
   public: {
@@ -70,6 +72,10 @@ export type Database = {
     };
     Views: Nothing;
     Functions: {
+      list_project_keys: Rpc<{ p_org: string }, { project_id: string; name: string; owner_id: string; version: string }[]>;
+      read_project_keys: Rpc<KeyProject, { name: string; value: string; version: string }[]>;
+      save_project_key: Rpc<KeyProject & { p_name: string; p_value: string; p_version: string | null }, undefined>;
+      remove_project_key: Rpc<KeyRevision, undefined>;
       send_chat_message: Rpc<{ chat: string; body: string; request_id: string }, string>;
       revoke_chat_message: Rpc<{ request_id: string }, undefined>;
       respond_chat_message: Rpc<{ request_id: string; device: string; decision: "accept" | "auto" | "decline" | "deliver" }, undefined>;

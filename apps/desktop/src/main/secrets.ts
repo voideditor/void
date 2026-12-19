@@ -47,6 +47,10 @@ export class Secrets {
     return Object.fromEntries(Object.entries(await this.keys.read()).map(([name, saved]) => [name, saved.hint]));
   }
 
+  async names(): Promise<string[]> {
+    return Object.keys(await this.keys.read());
+  }
+
   async save(name: string, value: string): Promise<void> {
     const encrypted = (await this.encryptor.encrypt(value)).toString("base64");
     await this.keys.change((keys) => ({ ...keys, [name]: { encrypted, hint: value.slice(-4) } }));
@@ -58,11 +62,11 @@ export class Secrets {
     if (Object.keys(await this.keys.read()).some(gone)) await this.keys.change((keys) => Object.fromEntries(Object.entries(keys).filter(([key]) => !gone(key))));
   }
 
-  async get(name: string): Promise<string | null> {
+  async get(name: string, options?: { readOnly: boolean }): Promise<string | null> {
     const saved = (await this.keys.read())[name];
     if (!saved) return null;
     const { result, shouldReEncrypt } = await this.encryptor.decrypt(Buffer.from(saved.encrypted, "base64"));
-    if (shouldReEncrypt) await this.save(name, result);
+    if (shouldReEncrypt && !options?.readOnly) await this.save(name, result);
     return result;
   }
 }

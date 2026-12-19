@@ -5,7 +5,7 @@ import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdat
 import type { WorkState } from "./kanban";
 import type { BillingTeam, MemorySettings, TeamLimit } from "./teams";
 import type { WorktreeMode } from "./worktreeMode";
-import type { OutgoingMessage, TeammateMessages } from "./types";
+import type { OutgoingMessage, SavedKeyInfo, TeamKeyInfo, TeammateMessages } from "./types";
 
 /** The ID of the message the page is already showing, and whether the chat's branch was merged. */
 type SendOptions = { id?: string | undefined; pastMerge?: boolean };
@@ -156,6 +156,11 @@ export interface Api {
   /** A new order for all projects (parent null), or a project's worktrees. */
   reorder: (kind: SortableKind, parent: string | null, ids: string[]) => Promise<AppState>;
   getAiSettings: () => Promise<AiSettings>;
+  savedKeys: () => Promise<SavedKeyInfo[]>;
+  teamKeys: (teamId: string, userId: string) => Promise<TeamKeyInfo[]>;
+  /** null publishes a local key. A specific revision moves that shared key back to this computer. */
+  changeKeyScope: (id: string, scope: GitScope, name: string, version: string | null) => Promise<void>;
+  removeTeamKey: (scope: GitScope, name: string, version: string) => Promise<void>;
   /** Connects a provider with an API key, kept encrypted in the main process. */
   saveApiKey: (provider: string, key: string) => Promise<AiSettings>;
   providerChoices: () => Promise<ProviderChoice[]>;
@@ -381,6 +386,7 @@ export interface Events {
   /** What the sign-in's terminal shows. */
   "provider:sign-in-data": [data: string];
   "plugins:changed": [];
+  "saved-keys:changed": [];
   "cloud:task-changed": [taskId: string];
   "cloud:team-limit": [limit: TeamLimit];
   /** A PR reviewer's run started or ended, or a bot changed. */

@@ -147,7 +147,7 @@ export function ProjectGeneralSettings({ project, onRename, onSetFolder }: Proje
   const client = useQueryClient();
   // A folder moved or deleted on disk still has its saved path, but no longer has a checkout or folder label.
   const folder = project.branch === null ? null : project.path;
-  const { data: envVars, isError } = useQuery({ queryKey: ["env-vars", project.id], queryFn: () => api.envVarNames(project.id) });
+  const { data: envVars, isError } = useQuery({ queryKey: ["env-vars", project.id], queryFn: () => api.envVarNames(project.id), networkMode: "always" });
   const empty = envVars ? "None" : "";
   const setFolder = (path?: string | null) =>
     void onSetFolder(path).then(
@@ -185,6 +185,7 @@ export function ProjectGeneralSettings({ project, onRename, onSetFolder }: Proje
         )}
         <SettingScope scope="local" />
       </div>
+      {project.gitScope && <div className="key-note">This list shows local variables only. Manage shared project keys in Settings › API keys.</div>}
     </>
   );
 }

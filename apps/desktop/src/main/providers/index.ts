@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { LanguageModel, LanguageModelMiddleware } from "ai";
 import { PROVIDER_WANTED } from "../../shared/settingsWords";
-import type { ConnectMethod, Effort, ModelOption, ProviderChoice, ProviderStatus } from "../../shared/types";
+import type { ConnectMethod, Effort, ModelOption, ProviderChoice, ProviderStatus, SavedKeyInfo } from "../../shared/types";
 import { AGENTS, type Agent, type CliAgents, type Found, type SignIn } from "../cli-agents";
 import type { Levels } from "../cli-agents/types";
 import type { Secrets } from "../secrets";
@@ -9,7 +9,7 @@ import { readJson, writeJson } from "../store";
 import { caching } from "./caching";
 import { ModelCatalog, type Catalog } from "./catalog";
 import { awsProfiles, hasAzureCli, vertexProject, type Env } from "./cloud";
-import { callSettings, custom, fromAgent, fromLocal, KEY, kindOf, make, own, PACKAGE_NAMES, providerName, type Connected, type Entry, type ProviderModel } from "./connections";
+import { AWS_KEYS, callSettings, custom, fromAgent, fromLocal, KEY, kindOf, make, own, PACKAGE_NAMES, providerName, type Connected, type Entry, type ProviderModel } from "./connections";
 import { localRuntimes } from "./local";
 
 export type { ProviderModel } from "./connections";
@@ -74,6 +74,23 @@ export class Providers {
 
   private async saved(): Promise<Record<string, Saved>> {
     return (await readJson<Record<string, Saved>>(this.file)) ?? {};
+  }
+
+  /** Include older keys with no provider settings, without discovering providers or reading any credentials. */
+  async savedKeys(): Promise<SavedKeyInfo[]> {
+    const [names, saved, catalog] = await Promise.all([this.secrets.names(), this.saved(), this.catalog.cached()]);
+    return names.flatMap((key): SavedKeyInfo[] => {
+      const [id, field, extra] = key.split(":");
+      if (!id || field === "" || extra !== undefined) return [];
+      const label = field ? AWS_KEYS.find((f) => f.secret && f.name === field)?.label : KEY.label;
+      if (!label) return [];
+      const config = own(saved, id);
+      const customName = config && "method" in config && config.method === "custom" && config.settings.name;
+      const provider = own(catalog, id) ?? own(BUILT_IN, id);
+      const fallback = id === "amazon-bedrock" ? "Amazon Bedrock" : id;
+      const name = customName || (provider ? providerName(provider) : fallback);
+      return [{ kind: "provider", id, name, label }];
+    });
   }
 
   private secret = async (name: string): Promise<string> => {

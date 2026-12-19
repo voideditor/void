@@ -3,6 +3,8 @@ import type { WorkState } from "./kanban";
 import type { ReviewRun } from "./reviewRuns";
 import type { CloudState, RemoteTask, TeammateRequest } from "./teams";
 import type { WorkItem } from "./work";
+import type { EnvRequest, KeyScope } from "./keys";
+export { canShareKey, type EnvRequest, type KeyScope, type SavedKeyInfo, type TeamKeyInfo } from "./keys";
 import type { GitPermissions, GitScope, Proposal } from "./shipping";
 export type { GitAsk, GitPermissions, GitScope, GitStep, Proposal } from "./shipping";
 
@@ -204,14 +206,11 @@ export interface Question {
   multiSelect?: boolean | undefined;
 }
 
-/**
- * A tool call waiting for the user: to allow it, to answer questions, or to type in a secret
- * (an environment variable) the agent's commands will have but the agent never sees.
- */
+/** A tool call waiting for the user to approve it, answer questions or provide a secret for project commands. */
 export type UserRequest = { id: string; threadId: string; reviewer?: string } & (
   | { kind: "approval"; tool: string; summary: string; always?: boolean }
   | { kind: "questions"; questions: Question[] }
-  | { kind: "env"; name: string; reason: string }
+  | EnvRequest
   | Proposal
 );
 
@@ -223,7 +222,7 @@ export type Approval = Extract<UserRequest, { kind: "approval" }>;
  * What the user said to a request: whether they allow it (or, a plugin's tool, "always": from then on, without asking), their
  * answer to each question (by question), or the secret. null: skipped.
  */
-export type RequestAnswer = boolean | "always" | Record<string, string> | { value: string } | null;
+export type RequestAnswer = boolean | "always" | Record<string, string> | { value: string; scope?: KeyScope } | null;
 
 /** The browser panel's page, for its toolbar. */
 export interface BrowserState {

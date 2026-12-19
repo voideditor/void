@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { SAID_NO } from "../../shared/saidNo";
+import type { EnvRequest } from "../../shared/types";
 import { ENV_NAME } from "../envVars";
+import { envAnswer } from "../requests";
 import { tool, type ToolContext } from "./context";
 
 /** The tool that ends a chat's reply, waiting on the user. */
@@ -117,23 +119,28 @@ function envTool(ctx: ToolContext) {
   if (!env || ctx.cwd === null) return {};
   return {
     ask_user_env_var: tool({
-      description: spec
-        ? "Ask the user for a secret your commands need for an item of their spec, like an API key, as an environment variable. It shows under the item, where they type it into a hidden field: you never see it, and from then on every command you run in this project has it (in later chats too), with its value hidden from the output. Never ask for a secret any other way."
-        : "Ask the user for a secret your commands need, like an API key, as an environment variable. They type it into a hidden field: you never see it, and from then on every command you run in this project has it (in later chats too), with its value hidden from the output. Never ask for a secret in the chat instead.",
+      description: `Ask for a secret your project's commands need, like an API key. The user enters it in a hidden field${spec ? " under the spec item" : ""} and chooses where to save it. Commands get the environment variable. This tool returns only its status. Never ask for secrets in chat or print their values.`,
       inputSchema: z.object({
         ...(spec && { id: itemId }),
         name: z.string().regex(ENV_NAME).describe("e.g. STRIPE_SECRET_KEY"),
         reason: z.string().describe("What it's for, in a sentence the user sees"),
+        scope: z.enum(["local", "shared"]).optional().describe("Suggest local for personal keys or when unsure (default). Suggest shared only for a project key meant for every team member. The user decides."),
         replace: z.boolean().optional().describe("Ask again though it's set, e.g. when the value they gave was wrong"),
       }),
       execute: async (input, { toolCallId }) => {
         await known(ctx, input);
         const { name, reason, replace } = input;
-        if (!replace && (await env.names()).includes(name)) return { name, set: true, note: "It was already set." };
-        const answer = await ctx.ask(toolCallId, { kind: "env", name, reason });
-        const value = typeof answer === "object" && answer !== null && "value" in answer ? answer.value : undefined;
-        if (!value) throw new Error(SAID_NO.notGiven(name));
-        await env.set(name, value);
+        const prompt = await env.request(name, input.scope ?? "local", replace === true);
+        if (!prompt) return { name, set: true, note: "It was already set." };
+        const request: EnvRequest = { kind: "env", name, reason, ...prompt.options };
+        const answer = envAnswer(request, await ctx.ask(toolCallId, request));
+        if (!answer) throw new Error(SAID_NO.notGiven(name));
+        try {
+          await prompt.save(answer.value, answer.scope);
+        } catch {
+          // A storage error could include the submitted value. Only the outcome goes back to the agent.
+          throw new Error(`Couldn’t save ${name}. Check the project’s key settings.`);
+        }
         return { name, set: true };
       },
     }),

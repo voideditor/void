@@ -385,7 +385,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   await alert.waitFor({ timeout: 5000 });
   await shot("remove-from-team");
   check(
-    (await alert.locator(".alert-title").textContent()) === "Remove “demo”?" && (await alert.locator(".alert-description").textContent()) === "Removes it for everyone in Acme. Nothing on disk is deleted.",
+    (await alert.locator(".alert-title").textContent()) === "Remove “demo”?" && (await alert.locator(".alert-description").textContent()) === "Removes it for everyone in Acme and permanently deletes the project’s shared API keys. Nothing on disk is deleted.",
     "Remove… in Acme asks first, saying it's for everyone in Acme",
     await alert.textContent(),
   );

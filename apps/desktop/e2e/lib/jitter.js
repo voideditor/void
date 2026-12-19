@@ -126,7 +126,7 @@ async function sweep(part, names, only = []) {
     await page.waitForFunction((s) => document.querySelector(".settings-nav-item[aria-current]")?.textContent === s, section);
     await sleep(500);
   };
-  const SECTIONS = { account: "Account", share: "Team", providers: "Providers", plugins: "Plugins", configurations: "Toggles", skills: "Skills", archived: "Closed chats", worktrees: "Archived worktrees", "project-settings": "Project settings", projects: "New projects" };
+  const SECTIONS = { account: "Account", share: "Team", providers: "Providers", "api-keys": "API keys", plugins: "Plugins", configurations: "Toggles", skills: "Skills", archived: "Closed chats", worktrees: "Archived worktrees", "project-settings": "Project settings", projects: "New projects" };
 
   const SCREENS = [
     // The sidebar, over a board.

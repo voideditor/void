@@ -24,7 +24,9 @@ import { compactWhenIdle, notIdle, type IdleChats } from "./idle";
 import { appWindow, emit, type Handlers } from "./ipc";
 import { serialized } from "./layout";
 import { notifyWaiting } from "./notify";
-import { pluginTools } from "./plugins";
+import { pluginHandlers, pluginTools } from "./plugins";
+import { PluginStore } from "./plugins/store";
+import { keyHandlers, projectKeys } from "./projectKeys";
 import { Providers, type ProviderModel } from "./providers";
 import { failed, going, replies, type Going } from "./replies";
 import { mockModel } from "./providers/mock";
@@ -38,6 +40,7 @@ import type { Store } from "./store";
 
 // For automated checks: keys skip the system keychain (whose first use can prompt), and replies come from a mock model.
 const mockAi = process.argv.includes("--mock-ai");
+const keysChanged = () => emit("saved-keys:changed");
 
 /** How a reply ended: as the agent ended it (or out of steps), stopped by the user, or failed. */
 export type ReplyOutcome = "done" | "stopped" | "error";
@@ -201,7 +204,8 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     // VOID_AGENT_BIN, stand-ins for them, there (cli-agents/types.ts).
     agents: new CliAgents(store.dir, { mock: mockAi && !process.env.VOID_REAL_AGENTS && !process.env.VOID_AGENT_BIN, env: shellEnv, changed: onChange }),
   });
-  const envVars = new EnvVars(path.join(store.dir, "env-vars.json"), encryptor);
+  const envVars = new EnvVars(path.join(store.dir, "env-vars.json"), encryptor, keysChanged);
+  const plugins = new PluginStore(store.dir, encryptor);
   ai = { store, providers, envVars, onChange };
   keepSettingsIn(path.join(store.dir, "chat-settings.json"));
   await keepBefore();
@@ -213,17 +217,27 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
   };
   const connect = async (id: string, method: ConnectMethod, values: Record<string, string>) => {
     await providers.connect(id, method, values);
+    keysChanged();
     track("provider_connected", { provider: providerOf(id), method });
     return settings();
   };
 
   return {
+    ...pluginHandlers(plugins),
+    savedKeys: async () => {
+      const groups = await Promise.all([providers.savedKeys(), store.projects().then((projects) => envVars.savedKeys(projects)), plugins.savedKeys()]);
+      return groups.flatMap((keys) => keys.sort((a, b) => a.name.localeCompare(b.name) || a.label.localeCompare(b.label) || a.id.localeCompare(b.id)));
+    },
     getAiSettings: settings,
     saveApiKey: (provider, key) => connect(provider, "key", { key }),
     providerChoices: () => providers.choices(),
     connectProvider: connect,
     ...providerSignIn(providers, settings),
-    disconnectProvider: (id) => andSettings(providers.disconnect(id)),
+    disconnectProvider: async (id) => {
+      await providers.disconnect(id);
+      keysChanged();
+      return settings();
+    },
     setModel: async (model) => {
       if (!(await settings()).models.some((m) => m.id === model)) throw new Error("Unknown model.");
       return andSettings(save(() => ({ model })));
@@ -243,12 +257,7 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     // What new tasks start with: a chat's own is its own (setChatSettings).
     setAutoApprove: (on) => andSettings(save(() => ({ autoApprove: on }))),
     answerRequest,
-    // Only their names ever leave the main process.
-    envVarNames: (projectId) => envVars.names(projectId),
-    removeEnvVar: async (projectId, name) => {
-      await envVars.remove(projectId, name);
-      return envVars.names(projectId);
-    },
+    ...keyHandlers(envVars, keysChanged),
     reply,
     stopReply: interrupt,
     compactChat,
@@ -304,7 +313,7 @@ export async function reply(id: string): Promise<void> {
 }
 
 /** A project's environment variables, which its agents' commands get: a preview's server's too, started again from its link. */
-export const projectEnv = async (projectId: string | null | undefined): Promise<Record<string, string>> => (projectId ? app().envVars.values(projectId) : {});
+export const projectEnv = async (thread: Thread): Promise<Record<string, string>> => (await projectKeys(thread, app().envVars, keysChanged))?.values() ?? {};
 
 /** Reviews and their background helpers wait in the task chat. The review transcript has no input. */
 async function requestDestination(thread: Thread) {
@@ -339,7 +348,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   const { option, effort, fast, ...listed } = await modelFor(thread);
   if (!option) throw new Error(PROVIDER_WANTED.toReply);
   const via = await providers.agentFor(option);
-  const { id, projectId } = thread;
+  const { id } = thread;
   const { signal } = entry.controller;
   const { requestTarget, notify } = await requestDestination(thread);
   const ctx: ToolContext = {
@@ -364,7 +373,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
       const kept = await store.thread(id);
       return kept ? specOf(logOf(kept, going(id)?.message ?? null), true) : [];
     },
-    env: projectId ? { names: () => envVars.names(projectId), values: () => envVars.values(projectId), set: (name, value) => envVars.set(projectId, name, value) } : null,
+    env: await projectKeys(thread, envVars, keysChanged),
     chatModels: modelChoices(listed.models),
   };
   // An agent's told its default effort too, where it says one (its own config's might be another), and its word for fast.

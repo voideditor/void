@@ -105,9 +105,9 @@ function TeamSettings({ team, me, deletable, billing, showBilling = true }: { te
       client.setQueryData(["invite-link", team.id], await api.resetInvite(team.id)),
     );
   const remove = (userId: string, name: string) =>
-    asked({ title: `Remove ${name}?`, description: `${name} won’t see ${team.name}’s shared sessions any more.`, action: "Remove", danger: true }, `Couldn’t remove ${name}`, async () => {
+    asked({ title: `Remove ${name}?`, description: `${name} will lose access to ${team.name}’s sessions and keys. Void will delete the keys they shared with this team. Copies they already made will still work.`, action: "Remove", danger: true }, `Couldn’t remove ${name}`, async () => {
       await api.removeMember(team.id, userId);
-      await Promise.all([client.invalidateQueries({ queryKey: ["team-members", team.id] }), client.invalidateQueries({ queryKey: billingKey })]);
+      await Promise.all([client.invalidateQueries({ queryKey: ["team-members", team.id] }), client.invalidateQueries({ queryKey: billingKey }), client.invalidateQueries({ queryKey: ["saved-keys", "team", team.id] })]);
     });
   const deleteTeam = () =>
     asked({ title: `Delete ${team.name}?`, description: "Deletes everything in it, for everyone. Can’t be undone.", action: "Delete", danger: true, typed: team.name }, `Couldn’t delete ${team.name}`, async () => {
@@ -115,7 +115,7 @@ function TeamSettings({ team, me, deletable, billing, showBilling = true }: { te
       await client.invalidateQueries({ queryKey: stateKey });
     });
   const leave = () =>
-    asked({ title: `Leave ${team.name}?`, description: "You won’t see its shared sessions, until someone invites you again.", action: "Leave", danger: true }, `Couldn’t leave ${team.name}`, async () => {
+    asked({ title: `Leave ${team.name}?`, description: "You’ll lose access to the team’s sessions and keys. Void will permanently delete the keys you shared with this team.", action: "Leave", danger: true }, `Couldn’t leave ${team.name}`, async () => {
       await api.leaveTeam(team.id);
       await client.invalidateQueries({ queryKey: stateKey });
     });

@@ -13,6 +13,7 @@ import { GitSettings } from "./settings/GitSettings";
 import { MemoryControls, memoryQuery } from "./settings/MemorySettings";
 import { MemorySetting, projectAccess, ProjectGeneralSettings, type ProjectSettingsProps } from "./settings/ProjectSettings";
 import { ProjectsSettings } from "./settings/ProjectsSettings";
+import { SavedKeys } from "./settings/SavedKeys";
 import { TeamsSettings } from "./settings/ShareSettings";
 import { SkillsSettings } from "./settings/SkillsSettings";
 import type { SettingsLink } from "./settingsLinks";
@@ -62,7 +63,7 @@ export function whenSettingsRead(open: () => void): void {
 }
 
 /** Settings' sections (sectionsOf). */
-export type SettingsSection = "account" | "share" | "providers" | "plugins" | "configurations" | "skills" | "archived" | "worktrees" | "project-settings" | "projects";
+export type SettingsSection = "account" | "share" | "providers" | "api-keys" | "plugins" | "configurations" | "skills" | "archived" | "worktrees" | "project-settings" | "projects";
 type ProjectSection = "general" | "memories" | "git";
 
 /**
@@ -126,7 +127,7 @@ export function SettingsModal({ open, onOpenChange, section, onSectionChange, st
   const at = typeof section === "string" ? { section, part: null, link: null } : { ...placeOf(section), link: section };
   // A link to a coding agent's Sign in opens its form there.
   const signIn = at.link?.to === "sign-in" ? at.link : null;
-  const sections = sectionsOf(state, actions, <ProviderSettings onUnsavedChange={setUnsaved} onEscapeChange={onEscapeChange} signIn={signIn} />);
+  const sections = sectionsOf(state, actions, onSectionChange, <ProviderSettings onUnsavedChange={setUnsaved} onEscapeChange={onEscapeChange} signIn={signIn} />);
   return (
     // Back, the header × and Escape all respect an unsaved sign-in.
     <Dialog.Root open={open} onOpenChange={(next) => (next || !unsaved ? onOpenChange(next) : onSectionChange("providers"))}>
@@ -214,7 +215,7 @@ function SettingsExit({ back, unsaved }: { back?: boolean; unsaved: boolean }) {
 }
 
 /** Every section, in order. */
-function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactNode): Section[] {
+function sectionsOf(state: AppState, actions: SettingsActions, show: (id: SettingsSection) => void, providers: ReactNode): Section[] {
   const archived = state.threads.filter((t) => t.archivedAt).sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0));
   const worktrees = state.projects.flatMap((project) => project.archived.map((worktree) => ({ project, worktree })));
   // Where they're from, when they're from more than one project.
@@ -239,6 +240,7 @@ function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactN
     { id: "account", label: "Account", content: <AccountSettings me={state.cloud.me?.name ?? null} /> },
     { id: "share", label: "Team", content: <TeamsSettings cloud={state.cloud} show={showLit} /> },
     { id: "providers", label: "Providers", content: providers },
+    { id: "api-keys", label: "API keys", content: <SavedKeys projects={state.projects} cloud={state.cloud} openProject={actions.openProjectSettings} show={show} /> },
     { id: "plugins", label: "Plugins", content: <Suspense fallback={null}><PluginsPage /></Suspense> },
     { id: "configurations", label: "Toggles", content: <><ChatSettings /><MemoryControls /><TeammateSettings account={state.cloud.me?.id} /><ReviewSettings /><CaffeinateSettings /><AppearanceSettings /><BrowserSettings /><PrivacySettings /><UpdateSettings /></> },
     { id: "skills", label: "Skills", content: <SkillsSettings /> },

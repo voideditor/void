@@ -842,6 +842,9 @@ async function teamScreens() {
   await shot("settings-providers-add");
   const backToProviders = page.locator('.connect-list .command-search button[aria-label="Cancel"]');
   if (await backToProviders.isVisible()) await backToProviders.click();
+  await page.locator(".settings-nav").getByRole("button", { name: "API keys", exact: true }).click();
+  await page.locator('[data-section="api-keys"] .list-item').first().waitFor();
+  await shot("settings-api-keys");
   await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
   await sleep(500);
   await shot("settings-config");

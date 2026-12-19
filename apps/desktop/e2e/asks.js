@@ -295,8 +295,8 @@ const saved = (t) => JSON.parse(threadFile(t));
   await replyDone(A);
   check(saved(A).messages.at(-1).text.includes("The user skipped these questions."), "Skip tells the agent they were skipped", saved(A).messages.at(-1).text);
 
-  // ---- ask_user_env_var: a hidden field; the agent's commands get it, the agent never sees it
-  await send(`/tool ask_user_env_var ${JSON.stringify({ name: "DEMO_TOKEN", reason: "The tests call the demo API with it." })}`);
+  // A suggestion to share can't offer sharing in a local project.
+  await send(`/tool ask_user_env_var ${JSON.stringify({ name: "DEMO_TOKEN", reason: "The tests call the demo API with it.", scope: "shared" })}`);
   await dock.locator(".secret-input").waitFor({ timeout: 8000 });
   check((await dock.locator(".asks-title").innerText()) === "The tests call the demo API with it.", "the agent's reason shows");
   check((await dock.locator(".secret-input").getAttribute("type")) === "password" && (await dock.locator(".secret-input").getAttribute("placeholder")) === "DEMO_TOKEN", "in a hidden field named for the variable");
@@ -310,7 +310,7 @@ const saved = (t) => JSON.parse(threadFile(t));
     note: el.querySelector(".secret-note")?.textContent,
     reply: el.querySelector(".reply-field") !== null,
   }));
-  check(JSON.stringify(card) === JSON.stringify({ buttons: ["Save", "Skip"], note: "Encrypted on your computer. The AI never sees this key.", reply: false }), "Save and Skip, its main one first", card);
+  check(JSON.stringify(card) === JSON.stringify({ buttons: ["Save", "Skip"], note: "Encrypted on this computer. Commands in this project can access the key.", reply: false }), "only a local save is offered without a team", card);
   await shot("light-secret");
   await dock.locator(".secret-input").fill(SECRET);
   await save.click();

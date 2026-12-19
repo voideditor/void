@@ -3,7 +3,7 @@ import { ArrowUp, Check, GitMerge, GitPullRequestArrow, Hourglass, KeyRound, Mes
 import { Checkbox, RadioGroup } from "radix-ui";
 import { useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type ReactNode, type SetStateAction } from "react";
 import { waitingFor, type Item } from "../shared/specState";
-import type { GitStep, Proposal, Question, RequestAnswer, UserRequest } from "../shared/types";
+import type { EnvRequest, GitStep, KeyScope, Proposal, Question, RequestAnswer, UserRequest } from "../shared/types";
 import { useConnectGitHub, WHY } from "./ConnectGitHub";
 import { Markdown } from "./Markdown";
 import { ReplyField, type Reply } from "./Requests";
@@ -14,7 +14,7 @@ import "./Asks.css";
 export type Ask = { key: string; about?: string | undefined } & (
   | { kind: "questions"; questions: Question[]; answer: (answer: RequestAnswer) => void }
   | { kind: "approval"; icon: LucideIcon; title: string; input?: string | undefined; always: boolean; answer: (answer: RequestAnswer) => void }
-  | { kind: "secret"; name: string; reason: string; answer: (answer: RequestAnswer) => void }
+  | (Omit<EnvRequest, "kind"> & { kind: "secret"; answer: (answer: RequestAnswer) => void })
   | { kind: "text"; what: string; message?: string | undefined; send?: Reply | undefined }
   | (Proposal & { answer: (answer: RequestAnswer) => void })
 );
@@ -301,23 +301,47 @@ function ProposalStep({ ask, count, onDone }: { ask: AskOf<"proposal">; count: s
   );
 }
 
-/** A secret typed into a hidden field: it goes to the main process only, which keeps it encrypted. */
+/** The agent suggests a scope. Only the user can confirm sharing with the team named by the app. */
 function SecretStep({ ask, count, onDone }: { ask: AskOf<"secret">; count: string | null; onDone: () => void }) {
   const [value, setValue] = useState("");
+  const team = ask.team?.trim();
+  const [scope, setScope] = useState<KeyScope>(team ? ask.scope : "local");
   const answer = (given: RequestAnswer) => {
     ask.answer(given);
     onDone();
   };
+  const save = () => value && answer({ value, scope });
+  const option = (choice: KeyScope, label: string, detail: string) => (
+    <label className="question-option">
+      <RadioGroup.Item className="radio" value={choice}><RadioGroup.Indicator className="radio-dot" /></RadioGroup.Item>
+      <span className="question-option-text">
+        <span className="question-option-label">{label}</span>
+        <span className="question-option-description">{detail}</span>
+      </span>
+    </label>
+  );
   const buttons = (
     <>
-      <button type="submit" className="button primary" disabled={!value}>Save</button>
+      {scope === "shared" ? (
+        <button type="button" className="button primary" disabled={!value} onClick={save}>Share</button>
+      ) : (
+        <button type="submit" className="button primary" disabled={!value}>Save</button>
+      )}
       <button type="button" className="button" onClick={() => answer(null)}>Skip</button>
     </>
   );
+  // Enter in the password field can save locally. Sharing requires activating Share.
   return (
-    <Shell about={ask.about} title={ask.reason} count={count} onSubmit={() => value && answer({ value })} buttons={buttons}>
+    <Shell about={ask.about} title={ask.reason} count={count} onSubmit={() => scope === "local" && save()} buttons={buttons}>
       <input type="password" className="secret-input" aria-label={ask.name} placeholder={ask.name} value={value} autoComplete="off" spellCheck={false} onChange={(e) => setValue(e.target.value)} />
-      <p className="secret-note">Encrypted on your computer. The AI never sees this key.</p>
+      {team ? (
+        <RadioGroup.Root className="question-options secret-scope" aria-label="Key access" value={scope} onValueChange={(next) => setScope(next === "shared" ? "shared" : "local")}>
+          {option("local", "Local", "Only on this computer. Overrides a shared key of the same name for project commands.")}
+          {option("shared", `Shared with ${team}`, "Everyone on the team can use and copy this key. Project commands can read it.")}
+        </RadioGroup.Root>
+      ) : (
+        <p className="secret-note">Encrypted on this computer. Commands in this project can access the key.</p>
+      )}
     </Shell>
   );
 }
@@ -341,7 +365,7 @@ export function requestAsk(request: UserRequest, part: Part | undefined, onAnswe
     case "questions":
       return { kind: "questions", key, about: request.reviewer, questions: request.questions, answer };
     case "env":
-      return { kind: "secret", key, about: request.reviewer, name: request.name, reason: request.reason, answer };
+      return { ...request, kind: "secret", key, about: request.reviewer, answer };
     case "approval": {
       const always = request.always === true;
       if (!part) return { kind: "approval", key, ...backgroundCall(request), title: request.summary, always, answer };

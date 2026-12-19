@@ -169,6 +169,7 @@ async function fakeCloud(seed, options = {}) {
   db.team_subscriptions = [...(seed.team_subscriptions ?? [])];
   db.team_sends = [...(seed.team_sends ?? [])];
   db.team_trials = (seed.team_trials ?? []).map((row) => ({ ...row }));
+  db.projectKeys = (seed.projectKeys ?? []).map((key) => ({ ...key }));
   for (const row of db.projects) row.git_project_settings ??= {};
   for (const row of db.profiles) row.teammate_messages ??= "ask";
   const people = new Map(db.profiles.map((p) => [p.id, p]));
@@ -371,7 +372,26 @@ async function fakeCloud(seed, options = {}) {
   }
   for (const { id } of db.orgs) planFor(id);
 
+  // The fake never needs a real Vault. Only these RPCs have access to its synthetic values.
+  function keysOf(who, org, project) {
+    const active = (id) => db.projects.some((p) => p.id === id && p.org_id === org && !p.removed_at);
+    if (!member(who, org) || (project && !active(project))) throw denied("No project access.");
+    return db.projectKeys.filter((k) => k.org_id === org && active(k.project_id) && (!project || k.project_id === project));
+  }
+
+  function changeKey(who, { p_org, p_project, p_name, p_version, p_value }, remove) {
+    const existing = keysOf(who, p_org, p_project).find((k) => k.name === p_name);
+    if (existing && existing.owner_id !== who) throw denied("Not your key.");
+    if ((existing?.version ?? null) !== p_version || (!existing && remove)) throw Object.assign(new Error("Stale key"), { code: "23505" });
+    if (existing) db.projectKeys.splice(db.projectKeys.indexOf(existing), 1);
+    if (!remove) db.projectKeys.push({ org_id: p_org, project_id: p_project, name: p_name, owner_id: who, value: p_value, version: randomUUID() });
+  }
+
   const RPC = {
+    list_project_keys: (who, { p_org }) => keysOf(who, p_org).map(({ project_id, owner_id, name, version }) => ({ project_id, owner_id, name, version })),
+    read_project_keys: (who, { p_org, p_project }) => keysOf(who, p_org, p_project).map(({ name, value, version }) => ({ name, value, version })),
+    save_project_key: (who, args) => changeKey(who, args, false),
+    remove_project_key: (who, args) => changeKey(who, args, true),
     my_orgs: (who) => db.org_members.filter((m) => m.user_id === who).map((m) => ({ id: m.org_id, name: db.orgs.find((o) => o.id === m.org_id)?.name, role: m.role })),
     org_members_of: (who, { org }) => {
       if (!member(who, org)) throw Object.assign(new Error("You’re not in that team."), { code: "42501", status: 403 });

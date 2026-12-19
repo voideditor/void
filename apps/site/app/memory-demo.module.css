@@ -164,7 +164,6 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 28px auto;
     width: min(320px, calc(100% - 32px));
-    margin-block: 24px;
   }
 
   .pane + .pane {

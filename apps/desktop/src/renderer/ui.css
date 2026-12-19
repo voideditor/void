@@ -521,6 +521,26 @@
   color: var(--muted);
 }
 
+/*
+ * A steady pill's words (Picker's steady: the task box's Makes): as wide as its widest choice's, each choice's laid over the
+ * others unseen, so picking another moves nothing, as a Mac pop-up button keeps its width; the picked one's at its start.
+ */
+.pill-label:has(> .pill-label-fit) {
+  display: inline-grid;
+}
+
+.pill-label:has(> .pill-label-fit) > * {
+  grid-area: 1 / 1;
+}
+
+.pill-label-fit {
+  visibility: hidden;
+}
+
+.pill-label-fit::before {
+  content: attr(data-label);
+}
+
 /* Its chevron, in its middle as its icon is: not sat on its words' baseline (wrapped in a span, its svg's a box of its own). */
 .pill-chevron {
   display: flex;

@@ -437,8 +437,9 @@ const byId = (id) => saved().find((t) => t.id === id);
     "42. Its menu shows the one picked by a darker background, not a check",
     shades,
   );
-  // Just me in the box only while it's on: the board's ⋯ turns it on (a little hidden); the box shows it, opened out or one line,
-  // and only turns it off.
+  // Just me in the box only while it's on: the board's ⋯ turns it on (a little hidden); the box shows it right before Makes,
+  // opened out or one line (the user's call, Dec 18: "expanding/collapsing jitters just me ... should be just consistent look
+  // like how session option picker looks"), and only turns it off.
   const chip = () => page.locator(".kanban .composer .just-me");
   const offFirst = { chip: await chip().count(), choice: await page.locator('.kanban .pill[aria-label="Who sees it"]').count() };
   await page.locator(".board-more").click();
@@ -447,19 +448,19 @@ const byId = (id) => saved().find((t) => t.id === id);
   const openedOut = {
     chip: await chip().count(),
     tinted: await page.locator(".app.incognito").count(),
-    inOptions: await props.locator(".just-me").isVisible(),
+    byMakes: await page.locator('.kanban .composer-actions > .just-me + [aria-label="Makes"]').isVisible(),
   };
   await toggle.click();
   await props.waitFor({ state: "detached" });
   await chip().locator(".pill-label").hover();
-  const oneLine = { chip: await page.locator(".kanban .composer-box > .just-me").count(), tip: await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null) };
+  const oneLine = { chip: await page.locator('.kanban .composer-actions > .just-me + [aria-label="Makes"]').count(), tip: await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null) };
   await page.mouse.move(700, 300);
   await chip().locator('button[aria-label="Turn off Just me"]').click();
   await until(async () => (await chip().count()) === 0, 3000);
   const removed = { chip: await chip().count(), tinted: await page.locator(".app.incognito").count() };
   check(
-    offFirst.chip === 0 && offFirst.choice === 0 && openedOut.chip === 1 && openedOut.tinted === 1 && openedOut.inOptions && oneLine.chip === 1 && oneLine.tip === null && removed.chip === 0 && removed.tinted === 0,
-    "41. Just me appears only when enabled from the board menu, beside Send or in the options. Its × turns it off.",
+    offFirst.chip === 0 && offFirst.choice === 0 && openedOut.chip === 1 && openedOut.tinted === 1 && openedOut.byMakes && oneLine.chip === 1 && oneLine.tip === null && removed.chip === 0 && removed.tinted === 0,
+    "41. Just me appears only when enabled from the board menu, right before Makes, opened out or one line. Its × turns it off.",
     { offFirst, openedOut, oneLine, removed },
   );
   // Opening and folding ease the box (its arrows, a line more): typed in opened out, or narrowed by Just me, its description

@@ -393,7 +393,8 @@ A chevron separates the breadcrumb from the run title.
 Every task in a project on GitHub (its folder's origin there: the only ones sync sends) is shared with the team, unless
 it's made in Just me (not "incognito" or "private": nothing's deleted or kept from anything, it's only not shared):
 each local board offers Just me in both its ⋯ and right-click menus. The choice applies to the next task sent from
-that board and turns off once the task is sent. While its board shows in Just me, the whole window is violet
+that board and turns off once the task is sent, or once the board's left for another page or board (the user's call,
+Dec 18: "if i navigate away to other page it should turn just me off"; held only while the app's open). While its board shows in Just me, the whole window is violet
 (`.app.incognito`: the page, the sidebar a shade deeper, the lines, the input box, hover and picked rows all of that hue,
 nothing plain white or black) and the task box says it (its Just me pill); nothing at the board's top does.
 On a GitHub board, only Just me tasks show an icon (`User`, 14 wide, `--muted`). It sits 8px after the change counts
@@ -1089,8 +1090,17 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   of two to six words. In the board row and task header, the first line and the new title crossfade in the same spot over
   250ms. Background runs, bot runs and closed chats use the same transition. Reduced motion and switching tasks show the title
   immediately.
-  Inside the box, the task type (Makes) sits immediately left of the dictation button, or of Send when dictation
-  is unavailable. It stays there when the box opens out. Below the box, its arrows and the Worktree and Project
+  Inside the box, its buttons: Just me (while it's on), the task type (Makes), dictation (where it's available) and Send.
+  While its words are one line they sit beside them, at its right; once the words need more (a line break, or wider than
+  the room beside the buttons: `boxStack`'s `useStacked`, measured against that room however it's laid out, so it never
+  flips back and forth), the words take the box's whole width and the buttons a row of their own under them, at its right
+  (the user's call, Dec 18: "session and just me and send button shouldnt push the textbox leftwards ... if its multiline,
+  there should be a footer row with all those buttons so they dont take up right whitespace"), as ChatGPT's box does.
+  Opened out, they're at its bottom right, by the Status, Priority and You pills, where they were folded: Just me is
+  never moved by opening or folding, and is in Makes' color (the user's call, Dec 18: "expanding/collapsing jitters just
+  me ... should be just consistent look like how session option picker looks"). Makes is as wide as its widest choice
+  whatever it's on (Picker's `steady`, as a Mac pop-up button keeps its width), so picking another moves nothing (the
+  user's call, Dec 18: "switching between session, reviewbot, repeats ... something is jittering"). Below the box, its arrows and the Worktree and Project
   pickers sit on the left. The model and permissions stay together on the right and wrap if space runs out.
   Session (`Play`) is the default. The other choices are Review bot (`BotIcon`) and Repeats (`RotateCw`), those three
   alone: no Backlog (the user's call, Dec 17; a session still goes to Backlog or Todo by the box's Status, opened out).
@@ -1102,8 +1112,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   and its page's title, NameIn), and the description as its instructions, and the box's model (its pill), with that
   model's effort and fast mode, as its own. Repeats shows its schedule below the box before the model picker, initially every day at
   the current time. Both run on this computer.
-  Just me is available from the board's ⋯ or by right-clicking the board. While enabled, its pill (`User`, "Just me", × to turn it off) sits by Send,
-  on the priority row when the box is open. Sending folds the box and resets the title, priority and task type: a session's at once (its page shows at once); a review bot's or a recurring one's once it's made and its page shows, the box keeping what's typed till then (no frame of the board with its box emptied).
+  Just me is available from the board's ⋯ or by right-clicking the board. While enabled, its pill (`User`, "Just me", × to
+  turn it off) sits right before Makes, folded or opened out. Sending folds the box and resets the title, priority and task type: a session's at once (its page shows at once); a review bot's or a recurring one's once it's made and its page shows, the box keeping what's typed till then (no frame of the board with its box emptied).
   The Worktree picker lists its project's worktrees (each `GitBranch`, its branches'
   `CornerDownRight` under it), then a new one's, `Plus`, named by the branch it comes off (its project's own checkout's, the
   default branch as a rule; a plain folder's, its name; with no folder, or its folder gone, No folder): never "New worktree". With a worktree picked that other agents

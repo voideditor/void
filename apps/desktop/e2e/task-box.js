@@ -608,6 +608,79 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     { first: firstNamed?.name ?? null, now: botsSaved().find((b) => b.instructions.startsWith("Check every change has a test"))?.name ?? null, botTitle: !!botTitle },
   );
 
+  // ---- its buttons (Just me, Makes, dictation, Send) (the user's calls, Dec 18: "session and just me and send button
+  // shouldnt push the textbox leftwards ... if its multiline, there should be a footer row with all those buttons",
+  // "expanding/collapsing jitters just me ... should be just consistent look like how session option picker looks",
+  // "switching between session, reviewbot, repeats ... something is jittering", "if i navigate away to other page it should
+  // turn just me off"): beside its words while they're one line; once they're more (a line break, or wider than the room
+  // beside the buttons), the words the box's whole width and the buttons a row of their own under them; Just me right
+  // before Makes, in its color, opened out or not, never moved by opening or folding; Makes as wide whatever it's on; Just
+  // me off once its board's left.
+  await page.locator(".tree .row-main", { hasText: "demo" }).click();
+  await page.locator(".kanban .composer textarea").waitFor();
+  const layout = () =>
+    page.evaluate(() => {
+      const r = (s) => document.querySelector(s).getBoundingClientRect();
+      const [words, buttons] = [r(".kanban .composer-box > textarea"), r(".kanban .composer-box > .composer-actions")];
+      return {
+        stacked: document.querySelector(".kanban .new-chat-box").classList.contains("stacked"),
+        under: buttons.top >= words.bottom - 1,
+        wide: Math.abs(words.right - buttons.right) < 1,
+      };
+    });
+  const shapes = {};
+  for (const [name, text] of [["one line", "Write the release notes"], ["too wide", "Write the release notes for the checkout flow, ".repeat(6)], ["a line break", "Write them\nshort"], ["one line again", "Write the release notes"]]) {
+    await page.fill(box, text);
+    shapes[name] = await layout();
+  }
+  check(
+    same(shapes, {
+      "one line": { stacked: false, under: false, wide: false },
+      "too wide": { stacked: true, under: true, wide: true },
+      "a line break": { stacked: true, under: true, wide: true },
+      "one line again": { stacked: false, under: false, wide: false },
+    }),
+    "its buttons beside its words while they're one line; more (wider than the room, or a line break), the words the box's whole width and the buttons a row of their own under them; one line again, beside them",
+    shapes,
+  );
+  const makesWide = {};
+  for (const kind of ["Review bot", "Repeats", "Session"]) {
+    await pick("Makes", kind);
+    makesWide[kind] = await page.locator('.kanban .composer-actions > [aria-label="Makes"]').evaluate((el) => Math.round(el.getBoundingClientRect().width * 10) / 10);
+  }
+  check(new Set(Object.values(makesWide)).size === 1, "Makes as wide on Session, Review bot or Repeats (its widest choice's): picking another moves nothing", makesWide);
+  await page.locator(".board-more").click();
+  await page.locator(".menu .menu-item", { hasText: "Just me" }).click();
+  const justMe = page.locator('.kanban .composer-actions > .just-me:has(+ [aria-label="Makes"])');
+  await justMe.waitFor({ timeout: 3000 });
+  const justMeAt = () =>
+    page.evaluate(() => {
+      const [chip, makes] = [".kanban .composer-actions > .just-me", '.kanban .composer-actions > [aria-label="Makes"]'].map((s) => document.querySelector(s));
+      const at = chip.getBoundingClientRect();
+      return { left: Math.round(at.left), top: Math.round(at.top), sameColor: getComputedStyle(chip).color === getComputedStyle(makes).color };
+    });
+  const settled = () => page.locator(".kanban .composer-box").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
+  const justMeFolded = await justMeAt();
+  await page.locator(".kanban .composer-more").click();
+  await page.locator(".kanban .composer-props").waitFor();
+  await settled();
+  const justMeOut = await justMeAt();
+  await page.locator(".kanban .composer-more").click();
+  await page.locator(".kanban .composer-props").waitFor({ state: "detached" });
+  await settled();
+  const justMeBack = await justMeAt();
+  check(
+    justMeFolded.sameColor && same(justMeOut, justMeFolded) && same(justMeBack, justMeFolded),
+    "Just me right before Makes, in its color, opened out or folded, where it was either way",
+    { justMeFolded, justMeOut, justMeBack },
+  );
+  await row("Old shared task").click();
+  await page.locator(".kanban").waitFor({ state: "detached" });
+  await page.locator(".tree .row-main", { hasText: "demo" }).click();
+  await page.locator(".kanban .composer textarea").waitFor();
+  const afterLeaving = { chip: await page.locator(".kanban .composer .just-me").count(), tinted: await page.locator(".app.incognito").count() };
+  check(same(afterLeaving, { chip: 0, tinted: 0 }), "Just me off once its board's left (a session opened, then back)", afterLeaving);
+
   check(logs.length === 0, "no errors", logs);
   await app.close();
   console.log(failures === 0 ? "\nall passed" : `\n${failures} failed`);

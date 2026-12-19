@@ -15,7 +15,7 @@ import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
 import { agentsAtWork, agentTabs, linesOf } from "./taskTabs";
 import { useConfirming } from "./ConfirmDialog";
 import { useConnectingGitHub } from "./ConnectGitHub";
-import { useIncognito } from "./incognito";
+import { useIncognito, useIncognitoLeft } from "./incognito";
 import { Kanban, TaskFacts, type Scope } from "./Kanban";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { NewChat } from "./NewChat";
@@ -88,6 +88,7 @@ function Shell({ state }: { state: AppState }) {
   const { view } = shell;
   // A board in Just me (All projects', for its box's project): the whole window tinted, so it's plain the next task won't be shared.
   const incognito = useIncognito(shell.justMeFor ?? undefined);
+  useIncognitoLeft(shell.justMeFor);
   const kept = useKeptChats(shell.thread?.id, state.threads);
   const sideKept = useKeptChats(shownSideChats(shell), state.threads);
   const tabsKept = useKeptTabs(shell);

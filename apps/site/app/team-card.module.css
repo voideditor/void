@@ -1,10 +1,10 @@
-/* Center the team demos on the page, gray until the illustration starts. */
+/* Start each demo at the top of its shared row, gray until the illustration starts. */
 .card {
   position: relative;
   display: grid;
-  place-items: center;
+  align-self: start;
+  justify-items: center;
   width: 100%;
-  min-height: 300px;
   filter: grayscale(1);
   transition: filter 500ms ease;
 }
@@ -25,9 +25,7 @@
   --pad: clamp(12px, 4cqw, 24px);
   display: flex;
   flex-direction: column;
-  align-self: stretch;
   width: min(400px, calc(100% - 32px));
-  margin-block: clamp(16px, 7cqw, 36px);
   overflow: hidden;
   border: 1px solid var(--pane-line);
   border-radius: 10px;

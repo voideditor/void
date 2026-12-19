@@ -317,8 +317,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const shopMore = await moreMenu(project("shop"));
   await rows("opened project ⋯");
   check(
-    same(shopMore, ["New session N", "New review bot B", "Rename R", "Project settings S", "Remove…"]) && same(shopMore, shopRight),
-    "its ⋯ and right-click menus: New session, New review bot, then Rename, Project settings and Remove…",
+    same(shopMore, ["New session N", "New review bot B", "Rename R", "Project settings S", "Delete project…"]) && same(shopMore, shopRight),
+    "its ⋯ and right-click menus: New session, New review bot (the user's calls, Dec 17), then Rename, Project settings and Delete project…",
     { shopMore, shopRight },
   );
   await shot("project-menu");

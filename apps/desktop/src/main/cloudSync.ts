@@ -13,6 +13,7 @@ import { rememberCompletedTask } from "./memoryExtraction";
 import { pendingRequests } from "./requests";
 import { acknowledgeSends, checkTeamSync, prepareAdmitted, syncRefused, type SyncPlan } from "./teamSync";
 import type { StoredProject } from "./store";
+import type { TeamProject } from "./teamProjects";
 
 // This computer's shared tasks, sent to their teams as they change (cloud.ts follows the team's): each task, its chats and their
 // messages, only what's changed since it was last sent.
@@ -55,7 +56,7 @@ export const sentRanks = new Map<string, string>();
 let lastSharing: Set<string> | null = null;
 /** Each chat's reply going, and when it was first sent: its row's time, so the row changes only as the reply grows. */
 const goingSince = new Map<string, { id: string; at: number }>();
-const projectRows = new Map<string, Promise<string>>();
+const projectRows = new Map<string, { id: Promise<string>; cutoff?: number }>();
 const repos = new Map<string, Promise<string | null>>();
 const statuses = new Map<string, { at: number; status: Promise<Record<string, WorktreeStatus>> }>();
 /** What's gone wrong sharing, as it was last said: a round's (""), or a task's (its id). */
@@ -172,11 +173,17 @@ async function sync<R extends { id: string }>(kept: Map<string, string>, rows: R
   }
 }
 
+/** Deleting a project replaces its id. Never upload its old chats into the replacement, even after an explicit re-add. */
+export function replaceProjectRow(row: TeamProject): void {
+  const cutoff = row.removed_at ? Infinity : Date.parse(row.deleted_before ?? "");
+  projectRows.set(`${row.org_id}\n${row.repo}`, { id: Promise.resolve(row.id), cutoff });
+}
+
 /** The team's project for the repository, made if it hasn't got one. */
 export function projectRow({ client }: Session, team: string, repo: string, name: string): Promise<string> {
   const key = `${team}\n${repo}`;
   const known = projectRows.get(key);
-  if (known) return known;
+  if (known) return known.id;
   const find = () => client.from("projects").select("id").eq("org_id", team).eq("repo", repo);
   const made = (async () => {
     const existing = ok(await find().maybeSingle());
@@ -185,15 +192,15 @@ export function projectRow({ client }: Session, team: string, repo: string, name
     // Someone in the team added it meanwhile: theirs (members can add projects, not change them).
     return (added.error?.code === "23505" ? ok(await find().single()) : ok(added)).id;
   })();
-  made.catch(() => projectRows.delete(key));
-  projectRows.set(key, made);
+  made.catch(() => { if (projectRows.get(key)?.id === made) projectRows.delete(key); });
+  projectRows.set(key, { id: made });
   return made;
 }
 
 /** The team's project for the repository, if it has one: not made by looking. */
 export async function existingProjectRow({ client }: Session, team: string, repo: string): Promise<string | undefined> {
   const known = projectRows.get(`${team}\n${repo}`);
-  if (known) return known;
+  if (known) return known.cutoff === Infinity ? undefined : known.id;
   return ok(await client.from("projects").select("id").eq("org_id", team).eq("repo", repo).maybeSingle())?.id;
 }
 
@@ -249,7 +256,10 @@ async function upload(s: Session, deps: Deps): Promise<void> {
   const snapshot = { ...deps, liveReply: (id: string) => replies.get(id) ?? null };
   const active = s.current;
   const threads = await store.threads();
-  const tasks = await sharedTasks(threads);
+  const tasks = (await sharedTasks(threads)).filter(({ root, repo }) => {
+    const cutoff = projectRows.get(`${root.teamId ?? active}\n${repo}`)?.cutoff;
+    return cutoff === undefined || root.createdAt > cutoff;
+  });
   checkSession();
   const sharing = new Set(tasks.filter(({ root }) => s.teams.some((o) => o.id === (root.teamId ?? active))).map(({ root }) => root.id));
   // What's up is the server's to say (one may have stopped being shared while the app was closed): asked as the account

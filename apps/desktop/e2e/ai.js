@@ -9,6 +9,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { removeProvider } = require("./lib/settingsMenu");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "ai");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -153,7 +154,7 @@ const litIn = (page, selector) =>
   await page.waitForSelector(".page.settings .connect-list");
   const tabs = await page.locator(".settings-nav-item").allTextContents();
   check(
-    JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "Project settings", "New projects", "Providers", "Plugins", "Toggles", "Skills", "Closed chats", "Archived worktrees", "About"]),
+    JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "New projects", "Providers", "Plugins", "Toggles", "Skills", "Closed chats", "Archived worktrees", "About"]),
     "The Settings sidebar lists only app sections. Project settings open separately.",
     tabs,
   );
@@ -193,7 +194,7 @@ const litIn = (page, selector) =>
   const pageKnows = await page.evaluate(async () => JSON.stringify(await window.api.getAiSettings()));
   check(!pageKnows.includes(anthropicKey) && pageKnows.includes("API key ••••ABCD"), "page only learns the hint");
 
-  await page.click('button[aria-label="Remove Anthropic API"]');
+  await removeProvider(page, "Anthropic API");
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await page.waitForSelector(".connect-list");
   check(!("anthropic" in readJson("api-keys.json")), "disconnect: the key removed from the file");
@@ -227,7 +228,7 @@ const litIn = (page, selector) =>
 
   // A typed key keeps Settings open until it's connected or cancelled, though another section's shown: Back shows it.
   await section("Providers");
-  await page.click('button[aria-label="Remove OpenAI API"]');
+  await removeProvider(page, "OpenAI API");
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await typeKey("OpenAI", "sk-e2e-fake-openai-WXYZ");
   await section("Toggles");

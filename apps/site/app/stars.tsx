@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { LuCheck, LuCrosshair, LuLoaderCircle } from "react-icons/lu";
-import { Avatar, BotRobot, ME, MORGAN, Replay, type BotColor } from "./app-window";
+import { Avatar, BotRobot, ME, TEAMMATE, Replay, type BotColor } from "./app-window";
 import { usePlayback } from "./walkthrough";
 
 /*
@@ -497,9 +497,9 @@ const TREE: Scene = {
         { kind: "bot", text: "UI quality", color: "purple" },
       ],
     },
-    { id: "a", from: "n2", to: "a", after: "2", delay: 1500, items: [{ kind: "task", text: "Retry webhooks with backoff", person: MORGAN }] },
+    { id: "a", from: "n2", to: "a", after: "2", delay: 1500, items: [{ kind: "task", text: "Retry webhooks with backoff", person: TEAMMATE }] },
     { id: "b", from: "n2", to: "b", after: "2", delay: 2600, items: [{ kind: "task", text: "Dark mode for settings", person: ME }] },
-    { id: "c", from: "n2", to: "c", after: "2", delay: 3700, items: [{ kind: "task", text: "Rate-limit the search API", person: MORGAN }] },
+    { id: "c", from: "n2", to: "c", after: "2", delay: 3700, items: [{ kind: "task", text: "Rate-limit the search API", person: TEAMMATE }] },
     // The last five, the top and bottom first, so they fly at once (each leaves when its way's clear).
     { id: "a1", from: "a", to: "a1", after: "a", delay: 500, items: [{ kind: "bot", text: "Retry tests", color: "teal", check: true }] },
     { id: "c1", from: "c", to: "c1", after: "c", delay: 500, items: [{ kind: "bot", text: "API tests", color: "teal", check: true }] },
@@ -557,6 +557,6 @@ const RING: Scene = {
     { id: "se", from: "home", to: "se", at: 1500 },
     { id: "sw", from: "home", to: "sw", at: 2700, items: [{ kind: "bot", text: "Code quality", color: "blue" }] },
     { id: "w", from: "home", to: "w", at: 4700 },
-    { id: "n", from: "home", to: "n", at: 5900, items: [{ kind: "task", text: "Export invoices as CSV", person: MORGAN }] },
+    { id: "n", from: "home", to: "n", at: 5900, items: [{ kind: "task", text: "Export invoices as CSV", person: TEAMMATE }] },
   ],
 };

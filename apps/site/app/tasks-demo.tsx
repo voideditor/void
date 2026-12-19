@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
-import { GroupHeading, ME, MORGAN, Pointer, Replay, Sidebar, TaskBox, TaskRow, TitleBar, movePointer, pressPointer, type Ready, type Status } from "./app-window";
+import { GroupHeading, ME, TEAMMATE, Pointer, Replay, Sidebar, TaskBox, TaskRow, TitleBar, movePointer, pressPointer, type Ready, type Status } from "./app-window";
 import { Script, ending, rise, useWalkthrough, within } from "./walkthrough";
 
 /** The board's tasks: yours, sent from its box as it plays; your teammate's, coming in as they start them. */
@@ -10,8 +10,8 @@ const TASKS: Record<string, { title: string; person: string }> = {
   webhooks: { title: "Stripe webhooks retry on 5xx", person: ME },
   dark: { title: "Dark mode for settings", person: ME },
   search: { title: "Rate-limit the search API", person: ME },
-  node: { title: "Upgrade to Node 22", person: MORGAN },
-  alt: { title: "Alt text for product images", person: MORGAN },
+  node: { title: "Upgrade to Node 22", person: TEAMMATE },
+  alt: { title: "Alt text for product images", person: TEAMMATE },
 };
 
 /** The window at a moment of the walkthrough. Tasks stay in start order, newest first. */

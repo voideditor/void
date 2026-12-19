@@ -11,6 +11,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { removeProvider } = require("./lib/settingsMenu");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "agent-sign-in");
 const HOME = path.join(WORK, "home");
@@ -245,7 +246,7 @@ ${acp("cursor", [{ type: "terminal", id: "login", name: "Log in", args: ["--logi
 
   // ---- signed in already: removed, then Sign in connects it at once, nothing opened
   const pages = opened().length;
-  await page.click('button[aria-label="Remove Claude Code"]');
+  await removeProvider(page, "Claude Code");
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   await until(async () => !(await connected()).some(([n]) => n === "Claude Code"), 5000);
   await choose("Claude Code");

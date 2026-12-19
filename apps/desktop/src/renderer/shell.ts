@@ -13,6 +13,7 @@ import { agentBeingMade, startMaking } from "./making";
 import { askBox, type Kind } from "./NewChat";
 import { draftKey } from "./newChatDrafts";
 import { sidebarProjects } from "./openProjects";
+import { useRemoteNavigation } from "./remoteReads";
 import { aiSettingsKey, chatOriginQuery, copiedStatus, editThread, queryClient, stateKey, statusQuery, useAgentThreads, useAiSettings } from "./queries";
 import { readSettings, whenSettingsRead, type SettingsSection } from "./SettingsModal";
 import { followLinksWith, type SettingsLink } from "./settingsLinks";
@@ -172,11 +173,6 @@ export function boxOf(state: AppState, view: View): Box | null {
   return { target: lastProject(state), send: null, files: [] };
 }
 
-/** Whose Just me a board has: every board its own (a project's, No project's, All projects'), for the next task sent from it. */
-function justMeOf(board: Scope | null): string | null {
-  return board?.kind === "project" ? board.project.id : board?.kind ?? null;
-}
-
 /** A page's board: its project's. Its name in the title bar leads to it. The All projects crumb returns to the board the page opened from. */
 function backOf(view: View, project: Project | undefined) {
   return view.kind === "new" || !project ? null : { name: project.name, target: projectTarget(project.id) };
@@ -203,7 +199,7 @@ function locate(state: AppState, view: View) {
   const here: Scope | null = board ?? (project ? { kind: "project", project } : null);
   const box = boxOf(state, view);
   return {
-    thread, at, task, taskRoot, board, here, box, justMeFor: justMeOf(board), back: backOf(view, project),
+    thread, at, task, taskRoot, board, here, box, justMeFor: board?.kind === "project" ? board.project.id : board?.kind ?? null, back: backOf(view, project),
     agentChats: taskRoot ? agentsOf(state.threads, task, taskRoot) : null,
     ...reviewsOf(state, task),
     // A bot's page is in its project, at no place with chats: ⌃Tab goes from it to its board's box, not into a chat there.
@@ -352,6 +348,7 @@ function useShellState(state: AppState) {
     threadsNow.current = state.threads;
   });
   const located = useMemo(() => locate(state, view), [state, view]);
+  const remote = useRemoteNavigation(state, located.board, view, setView);
   // The page Back goes back to, if a link on one opened this one.
   const behind = useMemo(() => behindOf(state, view, trail), [state, view, trail]);
   const { agentThread, shownKey, shownTab, sideKey } = shownOf(view, located, useAgentThreads(located.at?.projectId ?? null));
@@ -371,7 +368,7 @@ function useShellState(state: AppState) {
   }, [shownTab]);
   const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, projectSettingsFor, setProjectSettingsFor };
   const shown = { view, setView, openFrom, behind, backTo, allBoard, ahead, setAhead, viewNow, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
-  return { state, listedProjects, ...dialogs, ...shown, requestToShow, setRequestToShow, sides, setSides, sideKey, sideChats, sideSize: side.size, threadsNow, panes, sideShown: side.open && panes.side.length > 0 };
+  return { state, listedProjects, ...dialogs, ...shown, ...remote, requestToShow, setRequestToShow, sides, setSides, sideKey, sideChats, sideSize: side.size, threadsNow, panes, sideShown: side.open && panes.side.length > 0 };
 }
 
 type ShellState = ReturnType<typeof useShellState>;
@@ -436,17 +433,15 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     whenChangesRead(chat, () => openThread(threadId), !((chat.sideOf ?? threadId) in s.sides));
   };
   const showBoard = (target: Target) => (s.boxPlaces.has(draftKey(target)) ? s.setView(boxAt(target)) : startNew(target));
-  /**
-   * A project's board (none: every project's), its box making `kind` (a Session unless asked otherwise: New review bot's,
-   * askBox) and its input focused once it's drawn, folded or out as it was, never opened out (the user's call, Dec 17): + New's,
-   * ⌘N's, a project's New session.
-   */
-  const newTaskIn = (projectId: string | null, kind: Kind = "run") => {
-    askBox(kind, projectId ?? undefined);
+  /** A project's board (none: All projects), its box making `kind`, focused, folded or out as it was (the user's call, Dec 17). */
+  const newTaskIn = (projectId: string | undefined, kind: Kind = "run") => {
+    askBox(kind, projectId);
     if (projectId) showBoard(projectTarget(projectId));
     else s.setView({ kind: "all" });
     requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".kanban .new-chat textarea")?.focus());
   };
+  /** + New and ⌘N focus the session composer on the current board or the first available project. */
+  const newTask = () => newTaskIn(s.at?.projectId ?? s.listedProjects.at(0)?.id);
   /**
    * Where a page's Back goes (as ⌘W does, and ⌘← with its box empty): the page a link on it opened this one from, if one
    * did; else All projects if it was opened from there, else its board; the page it leaves kept for ⌘→.
@@ -461,6 +456,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
   };
   /** ⌘→ with the board's box empty: the page Back left, again. */
   const goForward = () => {
+    if (s.ahead?.kind === "remote") return s.openRemote(s.ahead.taskId);
     if (s.ahead) s.setView(s.ahead);
   };
   /** The place's tabs, oldest first: its open chats (and the shown one, closed or not), and the agent's chat shown. */
@@ -473,9 +469,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
   };
   return {
     markBox, startNew, openThread, pickThread, showBoard, goBack, goForward,
-    /** The board of the chat shown, its box's input focused: its project's; else the first project's; with none, every project's. */
-    newTask: () => newTaskIn(s.at?.projectId ?? s.listedProjects.at(0)?.id ?? null),
-    newTaskIn,
+    newTask, newTaskIn,
     /** The chat shown, deleted: the place's tab shown before it, else its neighbor, else its project's board. */
     leaveChat: (threadId: string) => {
       if (threadId !== s.shownKey || !s.at || !s.atPlace) return;

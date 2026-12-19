@@ -3,11 +3,11 @@
 import { useRef, type CSSProperties } from "react";
 import { LuBookOpen } from "react-icons/lu";
 import { useBeats } from "./alive";
-import { Avatar, ME, MORGAN } from "./app-window";
+import { Avatar, ME, TEAMMATE } from "./app-window";
 import styles from "./memory-demo.module.css";
 import card from "./team-card.module.css";
 
-const SIDES = [ME, MORGAN] as const;
+const SIDES = [ME, TEAMMATE] as const;
 
 const MEMORIES = [
   "Prices are in cents",
@@ -46,7 +46,7 @@ export default function MemoryDemo() {
       className={card.card}
       data-alive={alive || undefined}
       role="img"
-      aria-label="New project memories sync automatically between Alex and Morgan."
+      aria-label={`New project memories sync automatically between ${ME} and ${TEAMMATE}.`}
     >
       <div className={styles.stack} aria-hidden="true">
         <div className={styles.sync}>

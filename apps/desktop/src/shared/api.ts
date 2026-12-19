@@ -5,7 +5,7 @@ import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdat
 import type { WorkState } from "./kanban";
 import type { BillingTeam, MemorySettings, TeamLimit } from "./teams";
 import type { WorktreeMode } from "./worktreeMode";
-import type { OutgoingMessage, TeamKeyInfo, TeammateMessages } from "./types";
+import type { OutgoingMessage, ProjectDestination, ProjectSetup, TeamKeyInfo, TeamProjectLink, TeammateMessages } from "./types";
 
 /** The ID of the message the page is already showing, and whether the chat's branch was merged. */
 type SendOptions = { id?: string | undefined; pastMerge?: boolean };
@@ -22,8 +22,10 @@ export interface Api {
   /** A folder the user picks (the system's picker); null, none (canceled). */
   pickFolder: () => Promise<string | null>;
   /** Adds the repo at `path`, or asks for a folder with none; `error` says why the folder can't be a project. */
-  addProject: (path?: string) => Promise<{ state: AppState; projectId: string | null; error?: string }>;
-  /** Takes the project out of the app; adding it again brings its chats back. */
+  addProject: (path?: string, confirmed?: ProjectDestination) => Promise<{ state: AppState; projectId: string | null; error?: string }>;
+  /** The team's shared and device-only projects, without switching the active board. */
+  teamProjects: (teamId: string) => Promise<TeamProjectLink[]>;
+  /** Deletes the confirmed team's project. The checkout stays on disk. */
   removeProject: (projectId: string, teamId: string | null, scope?: GitScope) => Promise<AppState>;
   /** A new project: with a private repository on the user's GitHub, or local. `error`: made, but its first push failed. */
   createProject: (name: string, how: NewProjectKind) => Promise<{ state: AppState; projectId: string; error?: string }>;
@@ -35,10 +37,10 @@ export interface Api {
   /** Update the scoped team's GitHub instructions or, without a scope, the local project's instructions. */
   setGitPermissions: (projectId: string, change: Partial<GitPermissions>, scope?: GitScope) => Promise<AppState>;
   /**
-   * Set up a team project or reconnect a local project by cloning its repository or choosing its folder
-   * (at `path`, or asked for). `projectId`: the project here (null, none chosen, or `error`: the folder isn't its checkout).
+   * Set up a team project or reconnect a local project. `path` is the existing checkout or the chosen parent for a clone.
+   * `projectId`: the project here (null on cancellation or a wrong checkout).
    */
-  setUpProject: (projectId: string, how: "clone" | "folder", path?: string) => Promise<{ state: AppState; projectId: string | null; error?: string }>;
+  setUpProject: (projectId: string, how: ProjectSetup, path?: string) => Promise<{ state: AppState; projectId: string | null; error?: string }>;
   /** The project's folder: the repository `path` is in, a folder asked for with none, or (null) none. */
   setProjectFolder: (projectId: string, path?: string | null) => Promise<{ state: AppState; error?: string }>;
   /** Deletes the worktree's folder and branch, then its chats once the folder's gone (`deleted`). */
@@ -92,7 +94,7 @@ export interface Api {
   deleteTeam: (teamId: string) => Promise<void>;
   renameTeam: (teamId: string, name: string) => Promise<void>;
   /** A shared task's chats as they are now. */
-  remoteTask: (taskId: string) => Promise<RemoteChat[]>;
+  remoteTask: (taskId: string, scope?: { teamId: string; userId: string }) => Promise<RemoteChat[]>;
   sendTeammateMessage: (chatId: string, text: string, requestId: string) => Promise<string>;
   revokeTeammateMessage: (id: string) => Promise<void>;
   declinedMessages: (chatId: string, conversation: string) => Promise<OutgoingMessage[]>;

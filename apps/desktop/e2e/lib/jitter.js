@@ -126,8 +126,13 @@ async function sweep(part, names, only = []) {
     await page.waitForFunction((s) => document.querySelector(".settings-nav-item[aria-current]")?.textContent === s, section);
     await sleep(500);
   };
-  const SECTIONS = { account: "Account", share: "Team", "project-settings": "Project settings", projects: "New projects", providers: "Providers", plugins: "Plugins", configurations: "Toggles", skills: "Skills", archived: "Closed chats", worktrees: "Archived worktrees", about: "About" };
+  const SECTIONS = { account: "Account", share: "Team", projects: "New projects", providers: "Providers", plugins: "Plugins", configurations: "Toggles", skills: "Skills", archived: "Closed chats", worktrees: "Archived worktrees", about: "About" };
 
+  // The checkout has changes. Keep watching the new tab until Git has counted them on its branch, before hovering its end.
+  const newAgent = {
+    wait: () => page.locator('.main-tab-item.selected:has([data-view^="agent:"]) .main-tab-lines').waitFor({ timeout: 8000 }),
+    stops: 2,
+  };
   const SCREENS = [
     // The sidebar, over a board.
     screen("sidebar", () => board("shop"), boardHere("shop"), [".sidebar"]),
@@ -140,7 +145,7 @@ async function sweep(part, names, only = []) {
     screen("chat", async () => {
       await task("Add the checkout flow");
       await side(false);
-    }, onTask("Add the checkout flow"), ["main"], { group: "a task's chats" }),
+    }, onTask("Add the checkout flow"), ["main"], { group: "a task's chats", afterClick: { "New agent": newAgent } }),
     screen("spec", async () => {
       await task("Fix totals");
       await side(false);
@@ -213,7 +218,7 @@ async function sweep(part, names, only = []) {
     await watched("⌃⇧Tab: the chat before, the task's own", () => shortcut("Tab", "control", "shift"));
     // Watched till its branch is made (half a second or so): its tab and chat whole at once, its tab's lines none till its
     // branch is made and its status read (taskTabs.ts), then there (a stop for each), its column as it was.
-    await watched("⌘T: a new agent, its tab and chat, then its tab's lines once its branch is read", () => shortcut("T", "meta"), { quiet: 150, timeout: 8000, stops: 2 });
+    await watched("⌘T: a new agent, its tab and chat, then its tab's lines once its branch is read", () => shortcut("T", "meta").then(newAgent.wait), { stops: newAgent.stops });
     // As the tab in front's × does: the new agent's, asking first; Escape keeps it.
     await watched("⌘W: the tab in front's ×, its asking first", () => shortcut("W", "meta"));
     await watched("Escape: the tab's kept", () => page.keyboard.press("Escape"));

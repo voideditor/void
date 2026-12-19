@@ -4,6 +4,7 @@ import { canShareKey, type CloudState, type Project, type Team, type TeamKeyInfo
 import { api } from "../api";
 import { useConfirm, type Confirmation } from "../ConfirmDialog";
 import { Picker } from "../Picker";
+import { MoreMenu } from "../RightClickMenu";
 import { Tip } from "../Tip";
 import { showError } from "../ui/ErrorPopups";
 import { envVarsQuery, projectAccess, Setting, SettingScope } from "./ProjectSettings";
@@ -61,6 +62,10 @@ function readOnly(label: string, reason: string) {
   return <Tip label={reason}><span className="list-detail" tabIndex={0} aria-description={reason}>{label}</span></Tip>;
 }
 
+function RemoveKeyMenu({ pending, remove }: { pending: boolean; remove: () => void }) {
+  return <MoreMenu className="icon-button small" entries={[{ label: "Remove key", icon: <Trash2 size={14} />, run: remove, danger: true, disabled: pending }]} />;
+}
+
 function KeyScope({ item, project, team, collision, change }: {
   item: Key; project: Project; team: Team | undefined; collision: boolean; change: ReturnType<typeof useKeyChange>;
 }) {
@@ -68,7 +73,6 @@ function KeyScope({ item, project, team, collision, change }: {
   const scope = project.gitScope;
   if (!canShareKey(name)) return readOnly("Local", "Only credential names such as API_KEY can be shared.");
   if (!team || !scope) return readOnly("Local", "Sharing requires an available team project.");
-  if (shared && shared.ownerId !== scope.userId) return readOnly("Shared", "Only the person who shared this key can change or remove it.");
   const move = () => change.ask(changeQuestion(team, project, name, !!shared), () => api.changeKeyScope(project.id, scope, name, shared?.version ?? null));
   const reason = project.remote ? "Set up this project on this computer to change the key’s scope." : "Remove one copy before changing the scope.";
   return (
@@ -77,48 +81,45 @@ function KeyScope({ item, project, team, collision, change }: {
         <Picker label={`Scope of ${name} in ${project.name}`} options={scopes} value={shared ? "shared" : "local"} onChange={move} disabled={change.pending} align="end" />
       )}
       {shared && (
-        <button
-          type="button" className="icon-button small" disabled={change.pending} aria-label={`Remove shared ${name} from ${project.name}`}
-          onClick={() => change.ask({
+        <RemoveKeyMenu
+          pending={change.pending}
+          remove={() => change.ask({
             title: `Remove ${name} from ${team.name}?`,
-            description: `Future commands in ${project.name} will lose access to this shared key. Void can’t recall copies people already made.`,
+            description: `This removes the variable from ${project.name} for everyone on the team.`,
             action: "Remove key", danger: true,
           }, () => api.removeTeamKey(scope, name, shared.version))}
-        >
-          <Trash2 size={14} />
-        </button>
+        />
       )}
     </>
   );
 }
 
-/** A key's author can revoke it even if the team has removed its last project. */
+/** Team members can revoke keys left by earlier versions' reversible project removal. */
 export function InactiveKeys({ cloud }: { cloud: CloudState }) {
   const shared = useTeamKeys(cloud);
   const change = useKeyChange();
   const { team } = shared;
-  const keys = shared.keys.filter((k) => k.removedProject && k.ownerId === cloud.me?.id);
-  if (!team || !keys.length) return null;
+  const userId = cloud.me?.id;
+  const keys = shared.keys.filter((k) => k.removedProject);
+  if (!userId || !team || !keys.length) return null;
   return (
     <Setting className="list-setting" label="Inactive keys">
       <div className="setting-list" role="group" aria-label="Inactive keys">
         <div className="key-note">These keys are inactive until someone adds the project back to {team.name}.</div>
         <ul className="setting-list">
-          {keys.map(({ name, projectId, ownerId, removedProject, version }) => (
+          {keys.map(({ name, projectId, removedProject, version }) => (
             <li key={version} className="saved-project-key">
               <KeyRound size={14} />
               <Tip label={name} cut><span className="setting-list-name">{name}</span></Tip>
               <span className="list-detail">{removedProject}</span>
-              <button
-                type="button" className="icon-button small" disabled={change.pending} aria-label={`Remove shared ${name} from ${removedProject}`}
-                onClick={() => change.ask({
+              <RemoveKeyMenu
+                pending={change.pending}
+                remove={() => change.ask({
                   title: `Remove ${name} from ${team.name}?`,
                   description: `This key will no longer be available if someone adds ${removedProject} back to the team.`,
                   action: "Remove key", danger: true,
-                }, () => api.removeTeamKey({ teamId: team.id, projectId, userId: ownerId }, name, version))}
-              >
-                <Trash2 size={14} />
-              </button>
+                }, () => api.removeTeamKey({ teamId: team.id, projectId, userId }, name, version))}
+              />
             </li>
           ))}
         </ul>
@@ -138,10 +139,14 @@ export function ProjectKeys({ project, cloud }: { project: Project; cloud: Cloud
   const teamKeys = shared.keys.filter((k) => k.projectId === project.gitScope?.projectId && !k.removedProject);
   const entries: Key[] = [...names.map((name) => ({ name })), ...teamKeys.map((key) => ({ name: key.name, shared: key }))];
   const collisions = new Set(teamKeys.filter((k) => names.includes(k.name)).map((k) => k.name));
-  const remove = (name: string) => void api.removeEnvVar(project.id, name).then(
-    (left) => client.setQueryData(["env-vars", project.id], left),
-    (err: unknown) => showError(`Couldn’t remove ${name}`, err),
-  );
+  const remove = (name: string) => change.ask({
+    title: `Remove ${name}?`,
+    description: `This removes the local variable from ${project.name} on this computer.`,
+    action: "Remove key", danger: true,
+  }, async () => {
+    const left = await api.removeEnvVar(project.id, name);
+    client.setQueryData(["env-vars", project.id], left);
+  });
   const empty = local.isPending ? "" : "None";
   return (
     <>
@@ -153,11 +158,7 @@ export function ProjectKeys({ project, cloud }: { project: Project; cloud: Cloud
                 <KeyRound size={14} />
                 <Tip label={item.name} cut><span className="setting-list-name">{item.name}</span></Tip>
                 {project.gitScope && <KeyScope item={item} project={project} team={shared.ready ? shared.team : undefined} collision={collisions.has(item.name)} change={change} />}
-                {!item.shared && (
-                  <button type="button" className="icon-button small" aria-label={`Remove ${item.name}`} disabled={change.pending} onClick={() => remove(item.name)}>
-                    <Trash2 size={14} />
-                  </button>
-                )}
+                {!item.shared && <RemoveKeyMenu pending={change.pending} remove={() => remove(item.name)} />}
               </li>
             ))}
           </ul>

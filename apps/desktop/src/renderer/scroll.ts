@@ -29,6 +29,20 @@ const quietTop = new WeakMap<HTMLElement, number>();
 /** Whether a box is where the app last scrolled it itself: a scroll that left it there was the app's, not the user's. */
 export const scrolledQuietly = (scroll: HTMLElement) => quietTop.get(scroll) === scroll.scrollTop;
 
+/** Show only the scrollbar being used. Keep the native thumb draggable and its gutter fixed between scrolls. */
+export function installScrollbars() {
+  const timers = new WeakMap<HTMLElement, number>();
+  document.addEventListener("scroll", ({ target }) => {
+    if (!(target instanceof HTMLElement) || (quietTop.has(target) && scrolledQuietly(target))) return;
+    if (!timers.has(target)) target.dataset.scrolling = "";
+    window.clearTimeout(timers.get(target));
+    timers.set(target, window.setTimeout(() => {
+      delete target.dataset.scrolling;
+      timers.delete(target);
+    }, 800));
+  }, { capture: true, passive: true });
+}
+
 /**
  * Scrolls without macOS's overlay scrollbar showing, as it does for a script's scroll: it doesn't while the box can't scroll.
  * A scrollbar that takes room shows anyway: taking it away would lay the chat out again. Sideways too (`left`), the same way.

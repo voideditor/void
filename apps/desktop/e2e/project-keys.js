@@ -51,7 +51,7 @@ const another = "synthetic-new-value";
 test("project key suggestions, consent, movement and access", async (t) => {
   const fake = await fakeCloud({
     projects, org_members: [
-      { org_id: teamId, user_id: "me" }, { org_id: "second", user_id: "me" }, { org_id: teamId, user_id: "peer" },
+      { org_id: teamId, user_id: "me", role: "owner" }, { org_id: "second", user_id: "me" }, { org_id: teamId, user_id: "peer", role: "member" },
     ],
   });
   t.after(() => fake.close());
@@ -98,7 +98,7 @@ test("project key suggestions, consent, movement and access", async (t) => {
   assert.deepEqual(await local.names("local"), []);
   assert.equal(fake.db.projectKeys[0].value, value);
   const [row] = await api.teamKeys(teamId, "me");
-  assert.deepEqual(row, { projectId: "shop", name: key, ownerId: "me", version: fake.db.projectKeys[0].version });
+  assert.deepEqual(row, { projectId: "shop", name: key, version: fake.db.projectKeys[0].version });
   assert.deepEqual(await (await access()).values(), { [key]: value });
   await move(row.version);
   assert.equal(await local.value("local", key), value);
@@ -132,7 +132,7 @@ test("project key suggestions, consent, movement and access", async (t) => {
     await assert.rejects(prompt.save(value, "shared"));
   }
 
-  // Current members can run commands with a shared key and override it locally. Only its owner can change it.
+  // Any member can use, override, change, or delete a shared project key.
   signIn("peer");
   const peer = await access();
   assert.deepEqual(await peer.values(), { [key]: another });
@@ -145,34 +145,74 @@ test("project key suggestions, consent, movement and access", async (t) => {
   await commandTask(task).done;
   assert.equal((await taskOutput(task, thread.id, 0)).output, "[" + key + "]");
   assert.equal(workLog(thread.id, task).output, "[" + key + "]");
+  const previous = fake.db.projectKeys[0].version;
+  await reply("shared", { scope: "shared", value }, true);
+  assert.deepEqual(await peer.values(), { [key]: value });
+  await reply("shared", { scope: "shared", value: another }, true);
   const version = fake.db.projectKeys[0].version;
+  assert.notEqual(version, previous);
   const peerScope = { ...scope, userId: "peer" };
-  await assert.rejects(api.changeKeyScope("local", peerScope, key, version));
+  await api.changeKeyScope("local", peerScope, key, version);
+  assert.equal(await local.value("local", key), another);
+  assert.deepEqual(fake.db.projectKeys, []);
+  await api.changeKeyScope("local", peerScope, key, null);
+  assert.deepEqual(await local.names("local"), []);
   await assert.rejects(api.removeTeamKey(peerScope, key, version));
   const override = await peer.request(key, "shared", true);
-  assert.deepEqual(override.options, { scope: "local" });
+  assert.deepEqual(override.options, { scope: "shared", team: "Studio" });
   await override.save(value, "local");
   assert.deepEqual(await peer.values(), { [key]: value });
   await api.removeEnvVar("local", key);
   assert.deepEqual(await peer.values(), { [key]: another });
-  // A member removes the project. Neither account can run commands with its keys.
+  const current = fake.db.projectKeys[0].version;
+  // Legacy clients can hide a project. Any member can revoke the inactive keys.
   const removed = await session.client.rpc("remove_team_project", { p_org: teamId, p_project: "shop" });
   assert.equal(removed.error, null);
   keepTeamProjects(fake.db.projects);
   assert.deepEqual(await peer.values(), {});
-  assert.deepEqual(await api.teamKeys(teamId, "peer"), []);
+  assert.equal((await api.teamKeys(teamId, "peer"))[0].removedProject, "Shop");
   signIn("me");
   assert.deepEqual(await (await access()).values(), {});
   assert.equal((await api.teamKeys(teamId, "me"))[0].removedProject, "Shop");
-  assert.equal(fake.db.projectKeys[0].version, version);
+  assert.equal(fake.db.projectKeys[0].version, current);
   fake.db.projects.find((p) => p.id === "shop").removed_at = null;
   keepTeamProjects(fake.db.projects);
   signIn("peer");
   assert.deepEqual(await (await access()).values(), { [key]: another });
-  fake.db.org_members = fake.db.org_members.filter((m) => m.user_id !== "peer");
+
+  // A key survives its contributor leaving or being removed. Their old session immediately loses access.
+  assert.equal((await session.client.rpc("leave_org", { org: teamId })).error, null);
   assert.deepEqual(await peer.values(), {});
   await assert.rejects(api.teamKeys(teamId, "peer"));
   signIn("me");
-  await api.removeTeamKey(scope, key, version);
+  assert.deepEqual(await (await access()).values(), { [key]: another });
+  await api.removeTeamKey(scope, key, current);
   assert.deepEqual(await (await access()).values(), {});
+  fake.db.org_members.push({ org_id: teamId, user_id: "peer", role: "member" });
+  await reply("shared", { scope: "shared", value }, true);
+  signIn("peer");
+  await api.removeTeamKey(peerScope, key, fake.db.projectKeys[0].version);
+  assert.deepEqual(fake.db.projectKeys, []);
+  await reply("shared", { scope: "shared", value: another }, true);
+  signIn("me");
+  assert.equal((await session.client.rpc("remove_member", { org: teamId, person: "peer" })).error, null);
+  assert.deepEqual(await (await access()).values(), { [key]: another });
+  signIn("peer");
+  assert.deepEqual(await peer.values(), {});
+  await assert.rejects(api.teamKeys(teamId, "peer"));
+  signIn("me");
+
+  // Permanent deletion gives a re-added repository a new identity and invalidates the old keys and scope.
+  const deleted = await session.client.rpc("delete_team_project", { p_org: teamId, p_project: "shop" });
+  assert.equal(deleted.error, null);
+  assert.equal(fake.db.projects.some((p) => p.id === scope.projectId), false);
+  assert.equal(fake.db.projectKeys.some((k) => k.project_id === scope.projectId), false);
+  const marker = fake.db.projects.find((p) => p.org_id === teamId && p.repo === repo);
+  assert.ok(marker.removed_at && marker.deleted_before);
+  marker.removed_at = null;
+  keepTeamProjects(fake.db.projects);
+  assert.deepEqual(await api.teamKeys(teamId, "me"), []);
+  assert.deepEqual(await (await access()).values(), {});
+  assert.ok((await session.client.rpc("delete_team_project", { p_org: teamId, p_project: "shop" })).error);
+  assert.equal(marker.removed_at, null);
 });

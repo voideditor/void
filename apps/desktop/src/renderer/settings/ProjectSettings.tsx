@@ -1,10 +1,12 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ChevronRight, Folder, FolderPlus, Info, Pencil, UserRound, UsersRound, X } from "lucide-react";
+import { ChevronRight, Folder, FolderMinus, FolderPlus, Info, Pencil, Trash2, UserRound, UsersRound } from "lucide-react";
 import { useState, type DragEvent, type ReactNode } from "react";
-import { NO_PROJECT, type CloudState, type MemoryScope, type Project } from "../../shared/types";
+import { NO_PROJECT, type CloudState, type MemoryScope, type Project, type TeamProjectLink } from "../../shared/types";
 import { api, pathOf } from "../api";
 import { NameInput } from "../NameInput";
+import { useReadChoice } from "../queries";
+import { MoreMenu, type MenuEntry } from "../RightClickMenu";
 import { Tip } from "../Tip";
 import { showError, useErrorPopup } from "../ui/ErrorPopups";
 import { folderName } from "../target";
@@ -39,12 +41,12 @@ export function Setting({ label, tip, className, scope, disabled, children }: {
   children?: ReactNode;
 }) {
   return (
-    <div className={clsx("setting", className)} aria-disabled={disabled}>
+    <div className={clsx("setting", className)} aria-disabled={tip ? undefined : disabled} data-disabled={tip && disabled || undefined}>
       <span className="setting-label">
         {label}
         {tip && (
-          <Tip label={tip}>
-            <span className="setting-info" role="img" tabIndex={0} aria-label={`About ${label}`}><Info size={14} /></span>
+          <Tip label={tip} openOnClick>
+            <button type="button" className="setting-info" aria-label={`About ${label}`}><Info size={14} /></button>
           </Tip>
         )}
       </span>
@@ -70,43 +72,63 @@ function FolderLabel({ path }: { path: string }) {
 export interface ProjectSettingsProps {
   project: Project;
   onRename: (name: string) => void;
-  onRemove: () => void;
   /** Asks for a folder when there's no path; null takes it away. Resolves to why it can't be the folder, if it can't. */
   onSetFolder: (path?: string | null) => Promise<string | undefined>;
 }
 
-export interface ProjectListProps {
-  projects: Project[];
-  openProject: (id: string) => void;
+export interface ProjectListActions {
+  openProjectSettings: (teamId: string | null, project: TeamProjectLink) => void;
+  deleteProject: (teamId: string | null, project: TeamProjectLink) => void;
 }
 
 export const envVarsQuery = (id: string) => queryOptions({ queryKey: ["env-vars", id], queryFn: () => api.envVarNames(id), networkMode: "always" });
 
-/** The same project links in Settings › Team and Settings › Project settings. */
-export function ProjectLinks({ projects, openProject }: ProjectListProps) {
+// The preferences are read locally. The memory API needs the checkout's ID even if its team entry has a different ID.
+export const memoryQuery = (scope: MemoryScope | null) =>
+  queryOptions({ queryKey: ["memory-settings", scope], queryFn: () => api.getMemorySettings(scope), networkMode: "always" });
+export const projectMemoryScope = (project: TeamProjectLink) =>
+  project.repo && project.gitScope ? { ...project.gitScope, projectId: project.id } : null;
+
+/** Keep the settings link and its menu separate so opening the menu never navigates. */
+export function ProjectLinks({ teamId, projects, actions, current }: { teamId: string | null; projects: TeamProjectLink[]; actions: ProjectListActions; current: boolean }) {
   const client = useQueryClient();
-  // Read local names as the link is reached, so they appear alongside shared keys on the first frame.
-  const read = (id: string) => void client.prefetchQuery(envVarsQuery(id));
+  const choice = useReadChoice();
+  // Only the active team's links have their local IDs. A quick click joins the hover read so both memory choices
+  // have their actual values on the project's first frame.
+  const read = async (project: TeamProjectLink) => {
+    if (!current) return;
+    const scope = projectMemoryScope(project);
+    await Promise.all([client.prefetchQuery(envVarsQuery(project.id)), scope && client.prefetchQuery(memoryQuery(scope))]);
+  };
   return projects.map((project) => (
-    <button
-      key={project.id}
-      type="button"
-      className="list-item project-settings-link"
-      data-project-id={project.id}
-      aria-label={project.name}
-      onPointerEnter={() => read(project.id)}
-      onFocus={() => read(project.id)}
-      onClick={() => openProject(project.id)}
-    >
-      <Folder size={14} />
-      <Tip label={project.name} cut><span className="label">{project.name}</span></Tip>
-      <ChevronRight size={14} />
-    </button>
+    <div key={project.id} className="team-project-row">
+      <button
+        type="button"
+        className="list-item project-settings-link"
+        data-project-id={project.id}
+        aria-label={`${project.name} settings`}
+        aria-busy={choice.loading === project.id || undefined}
+        onPointerEnter={() => void read(project)}
+        onFocus={() => void read(project)}
+        onBlur={choice.cancel}
+        onClick={() => choice.pick(project.id, read(project), () => actions.openProjectSettings(teamId, project))}
+      >
+        <Folder size={14} />
+        <Tip label={`${project.name} settings`} cut><span className="label">{project.name} settings</span></Tip>
+        <ChevronRight size={14} />
+      </button>
+      {project.id !== NO_PROJECT && (
+        <MoreMenu
+          className="icon-button small"
+          entries={[{ label: "Delete project", icon: <Trash2 size={14} />, danger: true, run: () => actions.deleteProject(teamId, project) }]}
+        />
+      )}
+    </div>
   ));
 }
 
-/** Project and team names are read-only until Edit is clicked. */
-export function NameSetting({ name, label, scope, onRename, children }: { name: string; label: string; scope?: Scope; onRename: (name: string) => void; children?: ReactNode }) {
+/** Team management actions share one menu. Project details have a standalone Edit button. */
+export function NameSetting({ name, label, scope, onRename, menu }: { name: string; label: string; scope?: Scope; onRename: (name: string) => void; menu?: MenuEntry[] }) {
   const [editing, setEditing] = useState(false);
   const done = (next: string | null) => {
     setEditing(false);
@@ -119,13 +141,16 @@ export function NameSetting({ name, label, scope, onRename, children }: { name: 
       ) : (
         <>
           <span className="setting-value">{name}</span>
-          <button type="button" className="button ghost" onClick={() => setEditing(true)}>
-            <Pencil size={14} />
-            Edit
-          </button>
+          {menu ? (
+            <MoreMenu className="icon-button small" entries={[{ label: "Edit team name", icon: <Pencil size={14} />, run: () => setEditing(true) }, ...menu]} />
+          ) : (
+            <button type="button" className="button ghost" onClick={() => setEditing(true)}>
+              <Pencil size={14} />
+              Edit
+            </button>
+          )}
         </>
       )}
-      {children}
     </Setting>
   );
 }
@@ -172,7 +197,7 @@ export function FolderPicker({ path, choose, disabled = false }: { path?: string
   );
 }
 
-export function ProjectGeneralSettings({ project, onRename, onSetFolder, onRemove, access }: ProjectSettingsProps & { access: ReturnType<typeof projectAccess> }) {
+export function ProjectGeneralSettings({ project, onRename, onSetFolder }: ProjectSettingsProps) {
   const scope = project.gitScope || project.remote ? "shared" : "local";
   // A folder moved or deleted on disk still has its saved path, but no longer has a checkout or folder label.
   const folder = project.branch === null ? null : project.path;
@@ -188,18 +213,12 @@ export function ProjectGeneralSettings({ project, onRename, onSetFolder, onRemov
         {folder ? (
           <span className="project-folder-setting">
             <FolderLabel path={folder} />
-            <button type="button" className="icon-button" aria-label="Remove folder" onClick={() => setFolder(null)}><X size={14} /></button>
+            <MoreMenu className="icon-button small" entries={[{ label: "Disconnect folder", icon: <FolderMinus size={14} />, run: () => setFolder(null) }]} />
           </span>
         ) : (
           <FolderPicker choose={setFolder} />
         )}
       </Setting>
-      {project.id !== NO_PROJECT && access !== "unavailable" && (
-        <div className="setting setting-choice">
-          <button type="button" className="button" onClick={onRemove}>Remove project</button>
-          <SettingScope scope={scope} />
-        </div>
-      )}
     </>
   );
 }

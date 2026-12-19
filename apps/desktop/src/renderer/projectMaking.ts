@@ -1,4 +1,4 @@
-import type { NewProjectKind } from "../shared/types";
+import type { AppState, NewProjectKind } from "../shared/types";
 import { api } from "./api";
 import { draftKey, moveDraft } from "./newChatDrafts";
 import { addProject, queryClient, stateKey } from "./queries";
@@ -42,8 +42,22 @@ export const created = (name: string, how: NewProjectKind) => () =>
     return projectId;
   });
 
-/** A folder added as a project (`path`, else one the user picks first): its page at once, as a project made's, its folder's name over it. */
+/** Suggested folders need confirmation before opening a board or moving its draft. The native picker has its own confirmation. */
 export async function addFolder(s: Shell, path: string | undefined, from?: Box) {
   const folder = path ?? (await api.pickFolder());
-  if (folder) makeProject(s, folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder, () => addProject(folder), from);
+  if (!folder) return;
+  const name = folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder;
+  if (!path) return makeProject(s, name, () => addProject(folder), from);
+
+  const { currentTeam, me, teams } = s.state.cloud;
+  const team = teams.find((t) => t.id === currentTeam);
+  if (currentTeam && !team) throw new Error("The team changed. Try again.");
+  const description = team
+    ? `Void will use the folder “${folder}” and add the project to the “${team.name}” team. If the folder is connected to GitHub, teammates will see the project too.`
+    : `Void will create a project on this computer using the folder “${folder}”.`;
+  if (!(await s.confirm({ title: `Add “${name}” as a project?`, description, action: "Add project" }))) return;
+
+  const current = queryClient.getQueryData<AppState>(stateKey)?.cloud;
+  if (!current || current.currentTeam !== currentTeam || current.me?.id !== me?.id) throw new Error("The account or team changed. Try again.");
+  makeProject(s, name, () => addProject(folder, { teamId: currentTeam, userId: me?.id ?? null }), from);
 }

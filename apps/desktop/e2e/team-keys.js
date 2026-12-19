@@ -8,6 +8,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { fakeCloud } = require("./fakes/cloud");
 const { TMP } = require("./lib/scratch");
+const { askDeleteProject, askRemoveKey } = require("./lib/projectSettings");
 
 const work = fs.mkdtempSync(path.join(TMP, "team-keys-"));
 const home = path.join(work, "home");
@@ -17,7 +18,7 @@ const out = process.argv[2];
 for (const dir of [home, bin, path.join(data, "threads")]) fs.mkdirSync(dir, { recursive: true });
 for (const name of ["gh", "git"]) fs.writeFileSync(path.join(bin, name), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
 const save = (file, value) => fs.writeFileSync(path.join(data, file + ".json"), JSON.stringify(value));
-const [me, lee, team, project, version] = [1, 2, 11, 21, 45].map((n) => "00000000-0000-4000-8000-" + String(n).padStart(12, "0"));
+const [me, lee, team, project, version, legacy, inactive] = [1, 2, 11, 21, 45, 22, 46].map((n) => "00000000-0000-4000-8000-" + String(n).padStart(12, "0"));
 const repo = "github.com/acme/shop";
 const secret = "fake-stripe-key-8721";
 const teammate = "fake-teammate-key-5442";
@@ -32,8 +33,14 @@ void (async () => {
     profiles: [{ id: me, display_name: "Andrew", email: "me@example.com" }, { id: lee, display_name: "Lee Park" }],
     orgs: [{ id: team, name: "Acme" }],
     org_members: [{ org_id: team, user_id: me, role: "member" }, { org_id: team, user_id: lee, role: "owner" }],
-    projects: [{ id: project, org_id: team, repo, name: "Storefront", removed_at: null }],
-    projectKeys: [{ org_id: team, project_id: project, name: "TEAM_TOKEN", value: teammate, owner_id: lee, version }],
+    projects: [
+      { id: project, org_id: team, repo, name: "Storefront", removed_at: null },
+      { id: legacy, org_id: team, repo: "github.com/acme/old", name: "Old site", removed_at: new Date().toISOString() },
+    ],
+    projectKeys: [
+      { org_id: team, project_id: project, name: "TEAM_TOKEN", value: teammate, version },
+      { org_id: team, project_id: legacy, name: "OLD_TOKEN", value: "synthetic-inactive", version: inactive },
+    ],
   });
   let app;
   try {
@@ -56,16 +63,23 @@ void (async () => {
     const nav = settings.locator(".settings-nav");
     await nav.getByRole("button", { name: "Team", exact: true }).click();
     assert.doesNotMatch(await settings.innerHTML(), /STRIPE_TEST_KEY|TEAM_TOKEN|DATABASE_URL|MAPS_API_KEY/);
-    await settings.locator('.team-projects [data-project-id="shop"]').click();
+    // A member can still revoke keys from a project hidden by an older version of Void.
+    const old = settings.getByRole("group", { name: "Inactive keys" });
+    const revoke = await askRemoveKey(page, old.locator(".saved-project-key", { hasText: "OLD_TOKEN" }));
+    assert.match(await revoke.innerText(), /adds Old site back/);
+    await revoke.getByRole("button", { name: "Remove key" }).click();
+    await old.waitFor({ state: "detached" });
+    assert.deepEqual(cloud.db.projectKeys.map((k) => k.name), ["TEAM_TOKEN"]);
+    await settings.getByRole("button", { name: "Storefront settings", exact: true }).click();
     await page.locator(".project-settings .settings-nav").getByRole("button", { name: "Environment variables", exact: true }).click();
     const ui = controls(page, cloud);
-    await checkReadOnly(ui);
+    await checkMemberAccess(ui);
     await checkCancelAndFailure(ui);
     await checkShared(ui);
     if (out) await screenshots(page, app);
     await checkLocalAndRemoval(ui);
-    await checkInactive(ui);
-    console.log("Passed project key scope, teammate permissions, failure recovery and revocation after a member removes the project.");
+    await checkProjectDeletion(ui);
+    console.log("Passed project key scope, teammate permissions, failure recovery and permanent deletion by a member.");
   } catch (error) {
     console.error(error);
     process.exitCode = 1;
@@ -76,7 +90,7 @@ void (async () => {
 })();
 
 /** @param {import("playwright-core").Page} page
- *  @param {{refusing: Record<string, string>, db: {projectKeys: {name: string, value: string, owner_id: string, project_id: string}[]}}} cloud */
+ *  @param {{refusing: Record<string, string>, db: {projectKeys: {name: string, value: string, project_id: string}[]}}} cloud */
 function controls(page, cloud) {
   const section = page.locator('.page.project-settings [data-section="env-vars"]');
   const picker = section.getByRole("combobox", { name: "Scope of STRIPE_TEST_KEY in Storefront" });
@@ -100,14 +114,24 @@ function local() {
 }
 
 /** @param {ReturnType<typeof controls>} ui */
-async function checkReadOnly({ section, page }) {
+async function checkMemberAccess({ section, page, answer, cloud }) {
   const other = section.locator(".saved-project-key", { hasText: "TEAM_TOKEN" });
-  await other.getByText("Shared", { exact: true }).waitFor();
-  assert.equal(await other.getByRole("combobox").count(), 0);
-  assert.equal(await other.getByRole("button", { name: /Remove/ }).count(), 0);
-  const scope = { teamId: team, projectId: project, userId: me };
-  await assert.rejects(page.evaluate(({ scope, version }) => window.api.changeKeyScope("shop", scope, "TEAM_TOKEN", version), { scope, version }));
-  await assert.rejects(page.evaluate(({ scope, version }) => window.api.removeTeamKey(scope, "TEAM_TOKEN", version), { scope, version }));
+  const scope = other.getByRole("combobox", { name: "Scope of TEAM_TOKEN in Storefront" });
+  await scope.filter({ hasText: "Shared" }).waitFor();
+  const dialog = await askRemoveKey(page, other);
+  assert.match(await dialog.innerText(), /from Storefront for everyone on the team/);
+  await answer("Cancel");
+  await dialog.waitFor({ state: "detached" });
+  await scope.click();
+  await page.getByRole("option", { name: "Local", exact: true }).click();
+  await answer("Make local");
+  await scope.filter({ hasText: "Local" }).waitFor();
+  assert.equal(cloud.db.projectKeys.length, 0);
+  await scope.click();
+  await page.getByRole("option", { name: "Shared", exact: true }).click();
+  await answer("Share key");
+  await scope.filter({ hasText: "Shared" }).waitFor();
+  assert.equal(cloud.db.projectKeys[0].value, teammate);
   await section.locator(".saved-project-key", { hasText: "DATABASE_URL" }).getByText("Local", { exact: true }).waitFor();
 }
 
@@ -141,12 +165,12 @@ async function checkShared({ picker, choose, answer, shared, page, section }) {
   await picker.filter({ hasText: "Shared" }).waitFor();
   assert.equal(local(), undefined);
   assert.equal(shared()?.value, secret);
-  assert.equal(shared()?.owner_id, me);
+  assert.equal(Object.hasOwn(shared(), "owner_id"), false);
   assert.equal(shared()?.project_id, project);
   assert.deepEqual(await page.evaluate(() => window.api.envVarNames("shop")), ["DATABASE_URL", "MAPS_API_KEY"]);
   const keys = await page.evaluate(([team, me]) => window.api.teamKeys(team, me), [team, me]);
   assert.equal(keys.length, 2);
-  for (const key of keys) assert.deepEqual(Object.keys(key).sort(), ["name", "ownerId", "projectId", "version"]);
+  for (const key of keys) assert.deepEqual(Object.keys(key).sort(), ["name", "projectId", "version"]);
   assert.equal(await page.locator(".page.settings .saved-project-key").count(), 0);
   for (const value of [secret, teammate, encrypted(secret), encrypted(teammate)]) assert.ok(!(await section.innerHTML()).includes(value));
 }
@@ -165,7 +189,7 @@ async function screenshots(page, app) {
 }
 
 /** @param {ReturnType<typeof controls>} ui */
-async function checkLocalAndRemoval({ picker, choose, answer, dialog, error, shared, section, cloud }) {
+async function checkLocalAndRemoval({ page, picker, choose, answer, dialog, error, shared, section, cloud }) {
   await choose("Local");
   assert.match(await dialog.innerText(), /Acme.*will lose access.*can’t recall copies/);
   await answer("Make local");
@@ -176,7 +200,7 @@ async function checkLocalAndRemoval({ picker, choose, answer, dialog, error, sha
   await answer("Share key");
   await picker.filter({ hasText: "Shared" }).waitFor();
 
-  // If the local write succeeds but remote removal fails, show both copies until the owner resolves it.
+  // If the local write succeeds but remote removal fails, show both copies until the user resolves it.
   cloud.refusing["rpc/remove_project_key"] = secret;
   await choose("Local");
   await answer("Make local");
@@ -189,7 +213,7 @@ async function checkLocalAndRemoval({ picker, choose, answer, dialog, error, sha
   delete cloud.refusing["rpc/remove_project_key"];
   await error.locator(".error-popup-close").click();
   await error.waitFor({ state: "detached" });
-  await section.getByRole("button", { name: "Remove shared STRIPE_TEST_KEY from Storefront" }).click();
+  await askRemoveKey(page, section.locator(".saved-project-key", { hasText: "STRIPE_TEST_KEY" }).filter({ hasText: "Shared" }));
   assert.match(await dialog.innerText(), /Remove STRIPE_TEST_KEY from Acme\?/);
   await answer("Remove key");
   await picker.filter({ hasText: "Local" }).waitFor();
@@ -199,32 +223,31 @@ async function checkLocalAndRemoval({ picker, choose, answer, dialog, error, sha
 }
 
 /** @param {ReturnType<typeof controls>} ui */
-async function checkInactive({ page, picker, choose, answer, dialog, shared, cloud }) {
+async function checkProjectDeletion({ page, picker, choose, answer, dialog, shared, cloud }) {
   await choose("Shared");
   await answer("Share key");
   await picker.filter({ hasText: "Shared" }).waitFor();
   const projectPage = page.locator(".page.project-settings");
-  await projectPage.locator(".settings-nav").getByRole("button", { name: "General", exact: true }).click();
-  await projectPage.getByRole("button", { name: "Remove project", exact: true }).click();
-  await dialog.waitFor();
-  assert.match(await dialog.innerText(), /Shared environment variables stay saved/);
-  await answer("Remove");
+  assert.equal(await projectPage.getByRole("button", { name: /^(Remove|Delete) project$/ }).count(), 0);
+  await projectPage.locator(".page-back").click();
   await projectPage.waitFor({ state: "detached" });
-  const teamPage = page.locator('.page.settings [data-section="share"]');
-  await teamPage.locator('.team-projects [data-project-id="shop"]').waitFor({ state: "detached" });
-  const remove = teamPage.getByRole("button", { name: "Remove shared STRIPE_TEST_KEY from Storefront", exact: true });
-  await remove.waitFor();
+  const teamPage = page.locator('.page.settings [data-section="share"] .team-projects[data-current]');
+  const shop = teamPage.locator('[data-project-id="shop"]');
+  await askDeleteProject(page, "Storefront");
+  assert.match(await dialog.innerText(), /Delete “Storefront”\?/);
+  assert.match(await dialog.innerText(), /permanently deletes the project from Acme/);
+  assert.doesNotMatch(await dialog.innerText(), /environment variables|keys|STRIPE_TEST_KEY|TEAM_TOKEN/i);
+  await answer("Cancel");
+  await dialog.waitFor({ state: "detached" });
+  assert.ok(await shop.isVisible());
   assert.equal(shared()?.value, secret);
   assert.equal(cloud.db.projectKeys.length, 2);
-  // The teammate's key is inactive too, and only its author can see or revoke it.
-  assert.equal(await teamPage.getByText("TEAM_TOKEN", { exact: true }).count(), 0);
-  const inactive = await page.evaluate(([team, me]) => window.api.teamKeys(team, me), [team, me]);
-  assert.deepEqual(inactive.map((key) => [key.name, key.removedProject]), [["STRIPE_TEST_KEY", "Storefront"]]);
-  assert.equal(await page.locator(".page.settings .saved-project-key").count(), 1);
-  for (const value of [secret, teammate, encrypted(secret), encrypted(teammate)]) assert.ok(!(await teamPage.innerHTML()).includes(value));
-  await remove.click();
-  await answer("Remove key");
-  await remove.waitFor({ state: "detached" });
-  assert.equal(shared(), undefined);
-  assert.deepEqual(cloud.db.projectKeys.map((key) => key.value), [teammate]);
+  assert.deepEqual(await page.evaluate(() => window.api.envVarNames("shop")), ["DATABASE_URL", "MAPS_API_KEY"]);
+  await askDeleteProject(page, "Storefront");
+  await answer("Delete project");
+  await shop.waitFor({ state: "detached" });
+  assert.deepEqual(cloud.db.projectKeys, []);
+  assert.deepEqual(await page.evaluate(([team, me]) => window.api.teamKeys(team, me), [team, me]), []);
+  assert.equal(await teamPage.locator(".saved-project-key").count(), 0);
+  assert.equal(Object.hasOwn(JSON.parse(fs.readFileSync(path.join(data, "env-vars.json"), "utf8")), "shop"), false);
 }

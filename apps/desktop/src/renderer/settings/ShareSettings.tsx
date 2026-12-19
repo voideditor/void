@@ -1,16 +1,17 @@
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import { RotateCcw } from "lucide-react";
+import { LogOut, RotateCcw, Trash2, UserMinus } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { NO_PROJECT, type CloudState, type Project, type Team } from "../../shared/types";
+import type { CloudState, Project, Team, TeamProjectLink } from "../../shared/types";
 import { api } from "../api";
 import { useConfirm, type Confirmation } from "../ConfirmDialog";
 import { useOwnEscape } from "../NameInput";
+import { MoreMenu } from "../RightClickMenu";
 import { showError } from "../ui/ErrorPopups";
 import { Avatar } from "../ui/Avatar";
 import { CopyField } from "../ui/CopyField";
-import { stateKey, switchTeam } from "../queries";
+import { stateKey } from "../queries";
 import { teammateSettingsQuery } from "./ConfigurationSettings";
-import { NameSetting, ProjectLinks, Setting, type ProjectListProps } from "./ProjectSettings";
+import { NameSetting, ProjectLinks, Setting, type ProjectListActions } from "./ProjectSettings";
 import { billingKey, billingQuery, TeamBilling, useBilling } from "./TeamBilling";
 import { InactiveKeys } from "./SavedKeys";
 import "./Settings.css";
@@ -19,22 +20,38 @@ import "./Settings.css";
 const unavailable = <p className="setting empty">Teams aren’t available right now</p>;
 const MEMBERSHIP_INTERVAL = 15_000;
 
-/** Only the selected team's projects are in AppState, including its repositories waiting for setup. */
-function TeamProjects({ cloud, projects, openProject }: ProjectListProps & { cloud: CloudState }) {
-  const shared = projects.filter(({ gitScope }) => gitScope?.teamId === cloud.currentTeam && gitScope.userId === cloud.me?.id);
-  const local = projects.filter((p) => p.id !== NO_PROJECT && !p.gitScope && !p.remote);
-  const list = (label: string, items: Project[]) => (
-    <Setting label={label} className="list-setting">
-      <div className="setting-list" role="group" aria-label={label}>
-        <ProjectLinks projects={items} openProject={openProject} />
-      </div>
-    </Setting>
+interface TeamProjectProps {
+  cloud: CloudState;
+  projects: Project[];
+  actions: ProjectListActions;
+}
+
+const teamProjectsQuery = (account: string | undefined, teamId: string) => queryOptions({
+  queryKey: ["team-projects", account, teamId],
+  queryFn: () => api.teamProjects(teamId),
+  staleTime: 0,
+  refetchInterval: MEMBERSHIP_INTERVAL,
+});
+
+/** Use live board state for the current team. Reading other teams' lists leaves the board and drafts in place. */
+function TeamProjects({ cloud, projects, actions, teamId }: TeamProjectProps & { teamId: string | null }) {
+  const current = teamId === cloud.currentTeam;
+  const other = useQuery({ ...teamProjectsQuery(cloud.me?.id, teamId ?? ""), enabled: !current && !!teamId });
+  const links = current ? projects : other.data ?? [];
+  const shared = links.filter(({ gitScope }) => gitScope?.teamId === teamId && gitScope.userId === cloud.me?.id);
+  const local = links.filter((p) => !p.gitScope && !("remote" in p && p.remote));
+  const list = (label: string, items: TeamProjectLink[]) => items.length > 0 && (
+    <div className="team-project-list" role="group" aria-label={label}>
+      <div className="team-project-label">{label}</div>
+      <ProjectLinks projects={items} teamId={teamId} actions={actions} current={current} />
+    </div>
   );
   return (
-    <div className="team-projects">
-      {shared.length > 0 && list("Team projects", shared)}
-      {local.length > 0 && list("On this computer", local)}
-      <InactiveKeys cloud={cloud} />
+    <div className="team-projects" data-current={current || undefined}>
+      {!current && other.isError && <p className="setting empty">Couldn’t load team projects</p>}
+      {list("Team projects", shared)}
+      {list("On this computer", local)}
+      {current && <InactiveKeys cloud={cloud} />}
     </div>
   );
 }
@@ -45,7 +62,7 @@ function TeamProjects({ cloud, projects, openProject }: ProjectListProps & { clo
  * Under each team's members, Add a member, which shows its invite link lit (`show`: as Settings shows what a link points at).
  * Last, Create a new team.
  */
-export function TeamsSettings({ cloud, projects, openProject, show }: ProjectListProps & { cloud: CloudState; show: (el: HTMLElement) => void }) {
+export function TeamsSettings({ cloud, projects, actions, show }: TeamProjectProps & { show: (el: HTMLElement) => void }) {
   const billing = useBilling(cloud);
   // An owner can approve our request after we've already returned from the browser. Main publishes changes in AppState.
   useQuery({
@@ -56,8 +73,8 @@ export function TeamsSettings({ cloud, projects, openProject, show }: ProjectLis
     gcTime: 0,
     refetchInterval: MEMBERSHIP_INTERVAL,
   });
-  const links = <TeamProjects cloud={cloud} projects={projects} openProject={openProject} />;
-  if (!cloud.available || cloud.teams.length === 0) return <>{unavailable}{links}</>;
+  const links = (teamId: string | null) => <TeamProjects teamId={teamId} cloud={cloud} projects={projects} actions={actions} />;
+  if (!cloud.available || cloud.teams.length === 0) return <>{unavailable}{links(cloud.currentTeam)}</>;
   // The team's invite link: the field in its settings, the button's.
   const showInvite = (button: HTMLElement) => {
     const link = button.closest(".team-settings")?.querySelector<HTMLElement>(".copy-field > .input");
@@ -68,15 +85,11 @@ export function TeamsSettings({ cloud, projects, openProject, show }: ProjectLis
       {cloud.teams.map((team) => (
         <div key={team.id} className="team-settings" data-team={team.id}>
           <TeamSettings billing={billing} team={team} me={cloud.me?.id} deletable={cloud.teams.length > 1}>
-            {team.id === cloud.currentTeam ? links : (
-              <Setting label="Team projects">
-                <button type="button" className="button" onClick={() => switchTeam(team.id)}>Switch team</button>
-              </Setting>
-            )}
+            {links(team.id)}
           </TeamSettings>
-          <div className="share-add">
+          <Setting label="" className="share-add">
             <button type="button" className="button" onClick={(e) => showInvite(e.currentTarget)}>Add a member</button>
-          </div>
+          </Setting>
         </div>
       ))}
       <CreateTeam />
@@ -88,7 +101,7 @@ export function TeamsSettings({ cloud, projects, openProject, show }: ProjectLis
 export function ShareSettings({ cloud, billing, showBilling }: { cloud: CloudState; billing: ReturnType<typeof useBilling>; showBilling: boolean }) {
   const team = cloud.teams.find((o) => o.id === cloud.currentTeam);
   if (!cloud.available || !team) return unavailable;
-  return <TeamSettings billing={billing} showBilling={showBilling} key={team.id} team={team} me={cloud.me?.id} deletable={false} />;
+  return <TeamSettings billing={billing} showBilling={showBilling} key={team.id} team={team} me={cloud.me?.id} inviteOnly />;
 }
 
 /** A team's members, and its invite link: read as the teams are known (TeamsSettings), so its rows are there as it opens. */
@@ -118,14 +131,16 @@ export function useTeamsRead(cloud: CloudState) {
     for (const id of ids.split(" ").filter(Boolean)) {
       void client.prefetchQuery(teamMembersQuery(id));
       void client.prefetchQuery(inviteLinkQuery(id));
+      if (id !== cloud.currentTeam) void client.prefetchQuery(teamProjectsQuery(account, id));
     }
-  }, [client, ids]);
+  }, [account, client, cloud.currentTeam, ids]);
 }
 
-function TeamSettings({ team, me, deletable, billing, showBilling = true, children }: {
+function TeamSettings({ team, me, deletable, billing, showBilling = true, inviteOnly = false, children }: {
   team: Team;
   me: string | undefined;
-  deletable: boolean;
+  deletable?: boolean;
+  inviteOnly?: boolean;
   billing: ReturnType<typeof useBilling>;
   showBilling?: boolean;
   children?: ReactNode;
@@ -143,7 +158,7 @@ function TeamSettings({ team, me, deletable, billing, showBilling = true, childr
       client.setQueryData(["invite-link", team.id], await api.resetInvite(team.id)),
     );
   const remove = (userId: string, name: string) =>
-    asked({ title: `Remove ${name}?`, description: `${name} will lose access to ${team.name}’s sessions and keys. Void will delete the keys they shared with this team. Copies they already made will still work.`, action: "Remove", danger: true }, `Couldn’t remove ${name}`, async () => {
+    asked({ title: `Remove ${name}?`, description: `${name} will lose access to ${team.name}. Are you sure you want to continue?`, action: "Remove", danger: true }, `Couldn’t remove ${name}`, async () => {
       await api.removeMember(team.id, userId);
       await Promise.all([client.invalidateQueries({ queryKey: ["team-members", team.id] }), client.invalidateQueries({ queryKey: billingKey }), client.invalidateQueries({ queryKey: ["saved-keys", "team", team.id] })]);
     });
@@ -153,32 +168,26 @@ function TeamSettings({ team, me, deletable, billing, showBilling = true, childr
       await client.invalidateQueries({ queryKey: stateKey });
     });
   const leave = () =>
-    asked({ title: `Leave ${team.name}?`, description: "You’ll lose access to the team’s sessions and keys. Void will permanently delete the keys you shared with this team.", action: "Leave", danger: true }, `Couldn’t leave ${team.name}`, async () => {
+    asked({ title: `Leave ${team.name}?`, description: `You’ll lose access to ${team.name}. Are you sure you want to continue?`, action: "Leave", danger: true }, `Couldn’t leave ${team.name}`, async () => {
       await api.leaveTeam(team.id);
       await client.invalidateQueries({ queryKey: stateKey });
     });
   return (
     <>
-      {owner ? (
-        // Keyed to show a name changed elsewhere.
-        <TeamName key={team.name} team={team}>
-          {deletable && <button type="button" className="button" onClick={deleteTeam}>Delete</button>}
-        </TeamName>
+      {!inviteOnly && (owner ? (
+        <TeamName key={team.name} team={team} onDelete={deletable ? deleteTeam : null} />
       ) : (
         <Setting label="Name">
           <span className="setting-value">{team.name}</span>
-          <button type="button" className="button" onClick={leave}>Leave</button>
+          <MoreMenu className="icon-button small" entries={[{ label: "Leave team", icon: <LogOut size={14} />, run: leave, danger: true }]} />
         </Setting>
-      )}
+      ))}
       {children}
       {owner && showBilling && <TeamBilling teamId={team.id} billing={billing} />}
       <Setting label="Invite link">
         <CopyField value={link} label="Invite link" />
         {owner && (
-          <button type="button" className="button ghost" disabled={!link} onClick={reset}>
-            <RotateCcw size={14} />
-            Reset link
-          </button>
+          <MoreMenu className="icon-button small" entries={[{ label: "Reset link", icon: <RotateCcw size={14} />, disabled: !link, run: reset, danger: true }]} />
         )}
       </Setting>
       {members.map((member, i) => (
@@ -189,19 +198,17 @@ function TeamSettings({ team, me, deletable, billing, showBilling = true, childr
             {member.githubLogin && <span className="share-detail">{member.githubLogin}</span>}
             {member.role === "owner" && <span className="share-detail">Owner</span>}
           </span>
-          {owner && member.userId !== me && <button type="button" className="button" onClick={() => remove(member.userId, member.name)}>Remove</button>}
+          {owner && member.userId !== me && (
+            <MoreMenu className="icon-button small" entries={[{ label: "Remove member", icon: <UserMinus size={14} />, run: () => remove(member.userId, member.name), danger: true }]} />
+          )}
         </Setting>
       ))}
     </>
   );
 }
 
-/**
- * A team's name, for its owners: its words, and Edit, which has it typed over in place (renaming's rare, so not till then):
- * Enter or clicking away saves it, shown as saved at once; Escape, emptied or the same, it's as it was. `children`, after it
- * (Delete).
- */
-function TeamName({ team, children }: { team: Team; children?: ReactNode }) {
+/** Team owners can edit the name from Settings. The invite dialog already names the team in its title. */
+function TeamName({ team, onDelete }: { team: Team; onDelete: (() => void) | null }) {
   // What it was renamed to, till the team's name is that (this is keyed to it) or renaming it failed.
   const [saved, setSaved] = useState<string | null>(null);
   const name = saved ?? team.name;
@@ -212,7 +219,8 @@ function TeamName({ team, children }: { team: Team; children?: ReactNode }) {
       showError("Couldn’t rename the team", err);
     });
   };
-  return <NameSetting name={name} label="Team name" onRename={rename}>{children}</NameSetting>;
+  const menu = onDelete ? [{ label: "Delete team", icon: <Trash2 size={14} />, run: onDelete, danger: true }] : [];
+  return <NameSetting name={name} label="Team name" onRename={rename} menu={menu} />;
 }
 
 /**

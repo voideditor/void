@@ -12,6 +12,8 @@ const CHANGED = "The account, team or project changed. Open the project and try 
 const UNAVAILABLE = "Couldn’t reach the team’s keys. Check your connection and try again.";
 const CONFLICT = "This key changed or already exists. Check Environment variables in Project settings and try again.";
 const write = oneAtATime();
+/** Finish any in-flight save or scope change before discarding a deleted project's local variables. */
+export const clearProjectKeys = (local: EnvVars, id: string) => write(() => local.clear(id));
 type Team = Pick<GitScope, "teamId" | "userId">;
 
 function sessionFor({ teamId, userId }: Team): Session {
@@ -43,9 +45,9 @@ async function list(teamId: string, userId: string): Promise<TeamKeyInfo[]> {
     const rows = await result(session, team, session.client.rpc("list_project_keys", { p_org: teamId })
       .order("project_id").order("name").range(start, start + size - 1).abortSignal(AbortSignal.timeout(5000)));
     for (const row of rows) {
-      const key: TeamKeyInfo = { projectId: row.project_id, name: row.name, ownerId: row.owner_id, version: row.version };
+      const key: TeamKeyInfo = { projectId: row.project_id, name: row.name, version: row.version };
       const removed = teamProjects().find((p) => p.org_id === teamId && p.id === key.projectId && p.removed_at);
-      if (removed && key.ownerId === userId) key.removedProject = removed.name;
+      if (removed) key.removedProject = removed.name;
       keys.push(key);
     }
     if (rows.length < size) return keys;
@@ -95,8 +97,6 @@ async function move(local: EnvVars, [id, scope, name, version]: Parameters<Handl
     return;
   }
   if (exists) throw new Error("A local key with this name already exists. Remove one of the two keys first.");
-  const mine = (await forProject(scope)).some((k) => k.name === name && k.version === version && k.ownerId === scope.userId);
-  if (!mine) throw new Error(CONFLICT);
   const key = (await read(scope)).find((k) => k.name === name && k.version === version);
   if (!key) throw new Error(CONFLICT);
   await checkProject(id, scope);
@@ -146,12 +146,16 @@ export async function projectKeys(thread: Thread, local: EnvVars, changed: () =>
       const keys = scope && canShareKey(name) ? await forProject(scope).catch(() => null) : null;
       const existing = keys?.find((key) => key.name === name);
       if (existing && !replace) return null;
-      const team = scope && keys && (!existing || existing.ownerId === scope.userId)
-        ? sessionFor(scope).teams.find((t) => t.id === scope.teamId) : null;
+      const team = scope && keys ? sessionFor(scope).teams.find((t) => t.id === scope.teamId) : null;
       return {
         options: team ? { scope: suggested, team: team.name } : { scope: "local" },
         save: (value, choice) => write(async () => {
-          if (choice === "local") return local.set(id, name, value);
+          if (choice === "local") {
+            const current = (await store.projects()).find((p) => p.id === id && !p.removedAt);
+            if (!current) throw new Error(CHANGED);
+            if (scope) await checkProject(id, scope);
+            return local.set(id, name, value);
+          }
           if (!scope || !team) throw new Error(CHANGED);
           const now = await store.thread(thread.id);
           if (!now || now.teamId !== scope.teamId || now.projectId !== id) throw new Error(CHANGED);

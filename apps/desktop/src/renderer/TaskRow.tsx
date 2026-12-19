@@ -1,5 +1,5 @@
 import { ArrowUp, History, LoaderCircle } from "lucide-react";
-import { type MouseEvent, type ReactNode } from "react";
+import { useContext, type MouseEvent, type ReactNode } from "react";
 import type { BoardGroup, TaskStatus } from "../shared/kanban";
 import type { Priority, Project, PullRequestSummary, Recurring, RemoteTask, Thread } from "../shared/types";
 import type { Drag } from "./boardOrder";
@@ -12,6 +12,7 @@ import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu } from "./priorityMenu";
 import { PullRequestIcon } from "./PullRequestIcon";
 import { readPr, useReadMenu } from "./queries";
+import { OpeningRemote, readRemote } from "./remoteReads";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { RowPerson, RowShare } from "./RowPeople";
 import { ActivityDot, StateIcon, type Activity } from "./stateIcons";
@@ -78,7 +79,7 @@ export function since(at: number, now = Date.now()): string {
 
 interface TaskRowProps {
   row: Row;
-  menu: MenuEntry[] | null;
+  menu: MenuEntry[];
   renaming: boolean;
   /** Picked (⌘ or ⇧ clicked), to drag with others. */
   selected: boolean;
@@ -102,6 +103,7 @@ interface TaskRowProps {
  * visible. No Run (the user's call, Dec 18).
  */
 export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, onOpenPr, onOpenChanges, lines }: TaskRowProps) {
+  const read = () => row.kind === "local" ? readChangesOf(row.chat.projectId, row.worktreePath) : readRemote(row.task);
   const line = (
     <div
       {...drag?.listeners}
@@ -119,9 +121,8 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
       data-selected={selected || undefined}
       // Anywhere on it but its buttons opens it (React passes its menus' clicks up to it, though they're not in it).
       onClick={(e) => !renaming && e.target instanceof Element && e.currentTarget.contains(e.target) && !e.target.closest("button") && onOpen(e)}
-      // Its changes read as it's reached: opened, its page shows with them beside it at once.
-      onPointerEnter={() => row.kind === "local" && readChangesOf(row.chat.projectId, row.worktreePath)}
-      onFocus={() => row.kind === "local" && readChangesOf(row.chat.projectId, row.worktreePath)}
+      onPointerEnter={read}
+      onFocus={read}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
         e.preventDefault();
@@ -145,14 +146,12 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
       <RowPriority row={row} />
       <RowPerson person={row.person} />
       <RowTime at={row.at} />
-      {menu && (
-        <span className="row-buttons task-more">
-          <MoreMenu entries={menu} align="end" />
-        </span>
-      )}
+      <span className="row-buttons task-more">
+        <MoreMenu entries={menu} align="end" />
+      </span>
     </div>
   );
-  return menu ? <RightClickMenu entries={menu}>{line}</RightClickMenu> : line;
+  return <RightClickMenu entries={menu}>{line}</RightClickMenu>;
 }
 
 /**
@@ -162,6 +161,7 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
  * request waiting on it shows on any task, its dot alone, without moving its row.
  */
 export function RowState({ row }: { row: Row }) {
+  if (useContext(OpeningRemote) === row.key && row.kind === "remote") return <LoaderCircle className="spin" size={14} aria-label="Opening session" />;
   if (row.group === "in_progress" || (row.kind === "local" && row.attentionId)) return <ActivityDot activity={activityOf(row)} />;
   const iconOnly = row.group === "done" || row.group === "canceled";
   return <StateIcon state={row.group} activity={iconOnly ? null : activityOf(row)} />;

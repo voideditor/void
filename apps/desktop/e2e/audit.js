@@ -736,14 +736,17 @@ const byId = (id) => saved().find((t) => t.id === id);
     const css = getComputedStyle(el);
     const end = el.getBoundingClientRect().right - (css.backgroundClip === "padding-box" ? parseFloat(css.borderRightWidth) : 0);
     // The SVG box includes empty space. Measure to the round cap of the chevron's stroke.
-    const path = el.nextElementSibling.querySelector("path");
+    const separator = el.nextElementSibling;
+    const path = separator.querySelector("path");
     const stroke = parseFloat(getComputedStyle(path).strokeWidth) * path.getScreenCTM().a;
-    const inkLeft = path.getBoundingClientRect().left - stroke / 2;
-    return { fontSize: css.fontSize, radius: css.borderTopLeftRadius, fill: css.backgroundColor, gap: inkLeft - end };
+    const { left, right } = path.getBoundingClientRect();
+    const titleStart = separator.nextElementSibling.getBoundingClientRect().left;
+    return { fontSize: css.fontSize, radius: css.borderTopLeftRadius, fill: css.backgroundColor, before: left - stroke / 2 - end, after: titleStart - right - stroke / 2 };
   });
   check(
-    crumb.fontSize === sizes.title.fontSize && crumb.radius !== "0px" && crumb.fill !== "rgba(0, 0, 0, 0)" && Math.abs(crumb.gap - 4) < 0.1,
-    "20. Back and the project name share a rounded hover background ending 4px before the visible chevron",
+    crumb.fontSize === sizes.title.fontSize && crumb.radius !== "0px" && crumb.fill !== "rgba(0, 0, 0, 0)" &&
+      Math.abs(crumb.before - 14) < 0.1 && Math.abs(crumb.after - 14) < 0.1,
+    "20. The visible chevron is 14px from both the project's rounded hover background and the title",
     crumb,
   );
   const inTask = await page.evaluate(() => {

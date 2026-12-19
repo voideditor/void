@@ -130,6 +130,12 @@ export interface Project {
   remote?: true;
 }
 
+/** A link in Settings for any of the signed-in account's teams, even one whose board isn't open. */
+export type TeamProjectLink = Pick<Project, "id" | "name" | "repo" | "gitScope">;
+
+/** The account and team shown when confirming a suggested folder. Both are null when signed out. */
+export type ProjectDestination = { userId: string | null; teamId: string | null };
+
 /**
  * A chat's message. A user's is their call to the agent (a `UserCall`, see shared/spec.ts), the
  * other way round from a tool call, the agent's to the app; an assistant's is the reply to it.
@@ -512,6 +518,9 @@ export interface PrBot {
 
 /** How a new project's made: its folder and a private repository on the user's GitHub; or its folder only (local). */
 export type NewProjectKind = "github" | "local";
+
+/** Auto uses the default project location. Otherwise choose an existing checkout or a parent folder to clone into. */
+export type ProjectSetup = "clone" | "folder" | "clone-to";
 
 /** A task shared with the team, or kept on this Mac. */
 export type Visibility = "shared" | "private";

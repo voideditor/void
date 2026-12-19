@@ -64,7 +64,7 @@ export type Database = {
       memory_preferences: Columns<{ project_id: string; org_id: string; user_id: string }>;
       devices: Columns<{ id: string; install_id: string }>;
       // removed_at: taken off its team's list (none before supabase/migrations' team_projects).
-      projects: Columns<{ id: string; org_id: string; repo: string; name: string; removed_at?: string | null; git_project_settings: Partial<GitPermissions> }>;
+      projects: Columns<{ id: string; org_id: string; repo: string; name: string; removed_at?: string | null; deleted_before?: string | null; git_project_settings: Partial<GitPermissions> }>;
       tasks: Pointing<TaskRow, "tasks_project", ["project_id", "org_id"], "projects", ["id", "org_id"]>;
       task_chats: Pointing<{ id: string; task_id: string; conversation_id: string | null; kind: "manager" | "agent"; mode: "chat" | "spec" | null; ordinal: number; title: string; branch: string | null }, "task_chats_task_id_fkey", ["task_id"], "tasks", ["id"]>;
       messages: Pointing<{ id: string; chat_id: string; seq: number; role: string; parts: unknown; done: boolean; created_at: string; sender_id: string | null; inbox_id: string | null; is_app: boolean }, "messages_chat_id_fkey", ["chat_id"], "task_chats", ["id"]>;
@@ -72,8 +72,8 @@ export type Database = {
     };
     Views: Nothing;
     Functions: {
-      remove_team_project: Rpc<KeyProject, undefined>;
-      list_project_keys: Rpc<{ p_org: string }, { project_id: string; name: string; owner_id: string; version: string }[]>;
+      delete_team_project: Rpc<KeyProject, undefined>;
+      list_project_keys: Rpc<{ p_org: string }, { project_id: string; name: string; version: string }[]>;
       read_project_keys: Rpc<KeyProject, { name: string; value: string; version: string }[]>;
       save_project_key: Rpc<KeyProject & { p_name: string; p_value: string; p_version: string | null }, undefined>;
       remove_project_key: Rpc<KeyRevision, undefined>;

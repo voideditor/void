@@ -8,7 +8,7 @@ import { providerWanted, signedOut } from "../shared/settingsWords";
  */
 export type SettingsLink =
   | { to: "team-members"; teamId: string }
-  | { to: "team-project" | "project-settings"; projectId: string }
+  | { to: "team-project"; projectId: string }
   | { to: "team-billing" }
   | { to: "new-team" }
   | { to: "add-provider" }

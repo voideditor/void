@@ -140,6 +140,7 @@
 .button:disabled,
 .button[aria-disabled="true"],
 .setting[aria-disabled="true"],
+.setting[data-disabled] > :not(.setting-label),
 .page-back[aria-disabled="true"],
 .changed-file-toggle[data-disabled] .changed-file-chevron,
 .changed-file-header .row-button:disabled {
@@ -180,9 +181,27 @@
   color: var(--on-danger);
 }
 
+/* A primary action with its alternatives in the menu immediately to its right. */
+.split-button {
+  display: inline-flex;
+  flex: none;
+}
+
+.split-button > .button:first-child {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+
+.split-button > .button:last-child {
+  width: var(--control-md);
+  padding: 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  border-left-color: color-mix(in srgb, currentColor 24%, transparent);
+}
+
 /* Pointed at, a button in its own color (Resume over the input box, the update button too) has a film of its words' color
    over it, as Create PR's halves do: lighter on a dark fill, darker on a light one, so it shows on any. */
 .button:is(.primary, .danger):hover:not(:disabled, [aria-disabled="true"]),
+.split-button > .button[data-state="open"],
 .pr-suggestion:hover:not(:disabled),
 .update-button:hover:not(:disabled) {
   background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
@@ -638,20 +657,14 @@
 }
 
 /*
- * The title bar's crumbs (Back's arrow and its project's name, a page's way back): pointed at, a box 32 tall, 4 from all
- * that's round it: under the bar's ceiling (under the window's edge's pixel), over its line, from its left, and from the
- * chevron's ink after it (the user's calls, Dec 17: a tab's 28, then 2 from the bar's walls (36), then "smaller but still
- * larger than before" (32), then "the top/bottom gap ... use it for left and right too"). In it, the arrow's ink as far from
- * its left, top and bottom (10.67: 8, then the arrow's own 2.67), the words' end 10 from its right. Its whole height the
- * bar's room (40) to point at, the background inside a clear border (4 over and under, 2 beside: background-clip), round
- * inside it (a radius each way, --radius-sm within). The chevron after it (14: its ink 14/3 in from its box's left, and as
- * far from its right) 14 from the words on each side: from the crumb's end and to what follows (Title, or a crumb's words).
+ * The arrow and project name share a 32px hover background, inset 4px from the bar's top, bottom and left.
+ * Transparent borders extend the hit area to the full bar height. Discount the 2px side border beside a chevron
+ * so spacing starts at the visible edge of the button.
  */
 .bar.page-title > .crumb {
   top: 0;
   height: var(--title-bar);
-  /* The chevron's ink 4 after its box: its own clear border (2) and the bar's gap (4) less the chevron's -4, less its ink's 14/3. */
-  margin-right: calc(2px - 14px / 3);
+  margin-right: -2px;
   margin-left: -4px;
   padding: 0 10px 0 8px;
   border: solid transparent;
@@ -675,17 +688,14 @@
   top: 0;
 }
 
-/*
- * What follows a title bar's chevron, its words 14 from the chevron's ink (its box ends 14/3 past that ink): its title, or a
- * bot's robot where a task's title starts (its name after it)...
- */
-.bar.page-title > .crumb-sep + :is(.bar-title, .bot-icon) {
-  margin-left: calc(14px - (2px + 4px + 14px / 3));
+/* Leave 14px on both sides of the chevron, including the bar's 4px gap and the SVG's 14/3px inset. */
+.bar.page-title > .crumb-sep {
+  margin: 0 calc(14px - 4px - 14px / 3);
 }
 
-/* ...or a crumb (a page opened from All projects: its project's), its box 4 from that ink and its words 10 in, no arrow in it. */
+/* A second button follows the All projects chevron. */
 .bar.page-title > .crumb-sep + .crumb {
-  margin-left: calc(4px - 2px - (2px + 4px + 14px / 3));
+  margin-left: -2px;
   padding-left: 10px;
 }
 

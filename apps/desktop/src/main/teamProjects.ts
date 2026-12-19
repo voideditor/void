@@ -2,12 +2,14 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { NO_PROJECT, type GitPermissions, type GitScope } from "../shared/types";
 import { ok } from "./account";
-import { projectRepo, projectRow, repoOf, type Session } from "./cloudSync";
+import { projectRepo, projectRow, repoOf, replaceProjectRow, type Session } from "./cloudSync";
 import { store } from "./data";
 import { resolveGitPermissions } from "./gitPermissions";
 import { projectRoot } from "./git";
 import { cloneRepo } from "./github";
 import { oneAtATime, serialized } from "./layout";
+import { retainMemoryProjects } from "./memoryCache";
+import type { Shared } from "./remoteBoard";
 import type { StoredProject } from "./store";
 
 // Projects per team (docs/design.md, The sidebar): a team's projects are one list its members share, the cloud's
@@ -15,13 +17,14 @@ import type { StoredProject } from "./store";
 // it by its folder's repository; one not on GitHub can't be shared, so it's in the teams it's been put in here alone
 // (StoredProject's teams). One on a team's list that isn't on this computer is shown too, to set up.
 
-/** One of a team's projects, as the cloud has it. removed_at: taken off the team's list (kept, for if it's added again). */
+/** A deleted repository keeps a fresh, empty marker so older clients cannot automatically add it back. */
 export interface TeamProject {
   id: string;
   org_id: string;
   repo: string;
   name: string;
   removed_at: string | null;
+  deleted_before?: string | null;
   git?: { defaults: Partial<GitPermissions> };
 }
 
@@ -30,6 +33,7 @@ export interface Listed {
   project: StoredProject;
   name: string;
   remote: string | null;
+  deletedBefore?: number;
 }
 
 /** The account's teams' projects, as they were last read (as the app starts, as they were kept: cloud.ts). */
@@ -54,10 +58,22 @@ export const readTeamProjects = ({ client, teams }: Session): Promise<void> =>
     }
     const projects = ok(await client.from("projects").select("*").in("org_id", ids));
     rows = projects.map((r) => ({
-      id: r.id, org_id: r.org_id, repo: r.repo, name: r.name, removed_at: r.removed_at ?? null,
+      id: r.id, org_id: r.org_id, repo: r.repo, name: r.name, removed_at: r.removed_at ?? null, deleted_before: r.deleted_before ?? null,
       git: { defaults: r.git_project_settings },
     }));
+    for (const row of rows) if (row.deleted_before) replaceProjectRow(row);
   });
+
+/** Drop stale remote tasks and memory snapshots immediately, including if the same repository was re-added. */
+export function forgetDeleted(s: Session, others: Map<string, Shared>): void {
+  const current = rows.filter((row) => row.org_id === s.current);
+  const replacements = new Map(current.filter((row) => row.deleted_before).map((row) => [row.repo, row]));
+  for (const [id, task] of others) {
+    const project = task.projects && replacements.get(task.projects.repo);
+    if (project && (project.removed_at || project.id !== task.project_id)) others.delete(id);
+  }
+  retainMemoryProjects(s, new Set(current.filter((row) => !row.removed_at).map((row) => row.id)));
+}
 
 /** Each team's repositories on its list, to the project here of each (its first), else to the list's. */
 export function listedRepos(team: string, here: { project: StoredProject; repo: string }[]): Map<string, string> {
@@ -122,7 +138,7 @@ export async function listedIn(team: string, stored: StoredProject[]): Promise<L
     const row = repo === null ? undefined : ofTeam.find((r) => r.repo === repo);
     if (!isOn(project, team, row) || (repo !== null && here.has(repo))) continue;
     if (repo !== null) here.add(repo);
-    listed.push({ project, name: row?.name ?? project.name, remote: null });
+    listed.push({ project, name: row?.name ?? project.name, remote: null, ...(row?.deleted_before && { deletedBefore: Date.parse(row.deleted_before) }) });
   }
   for (const r of ofTeam) if (onList(r) && !here.has(r.repo)) listed.push({ project: { id: r.id, name: r.name }, name: r.name, remote: r.repo });
   return listed;
@@ -154,33 +170,51 @@ export async function joinTeam(s: Session | null, team: string | null, projectId
   const repo = project?.path ? await repoOf(project.path) : null;
   if (!s || !project || !repo) return;
   const id = await projectRow(s, team, repo, project.name);
-  if (rows.some((r) => r.id === id && !onList(r))) ok(await s.client.from("projects").update({ removed_at: null }).eq("id", id));
+  const removed = rows.find((r) => r.id === id && !onList(r));
+  if (removed) {
+    const change = { removed_at: null, ...(removed.deleted_before && { name: project.name }) };
+    ok(await s.client.from("projects").update(change).eq("org_id", team).eq("id", id));
+  }
   await readTeamProjects(s);
 }
 
-/**
- * Taken off the team shown's list: off the cloud's, for everyone in the team (one on GitHub, or not on this computer), and
- * out of the team here; in no team then, out of the app (its chats kept: added again, they're back).
- */
-export async function leaveTeam(s: Session | null, team: string, projectId: string, scope?: GitScope): Promise<void> {
+async function deleteShared(s: Session | null, row: TeamProject, scope?: GitScope): Promise<void> {
+  if (!s) throw new Error(NOT_REACHED);
+  if (s.current !== row.org_id || scope?.teamId !== row.org_id || scope.userId !== s.me.id) throw new Error("The account or team changed. Try again.");
+  const result = await s.client.rpc("delete_team_project", { p_org: row.org_id, p_project: row.id });
+  if (result.error?.code === "PGRST202") throw new Error("Project deletion isn’t available on this server yet.");
+  ok(result);
+  // A successful delete must still hide the project and clear local values if the follow-up read fails.
+  const cached = rows.find((r) => r.id === row.id);
+  if (cached) {
+    cached.removed_at = cached.deleted_before = new Date().toISOString();
+    replaceProjectRow(cached);
+    await readTeamProjects(s).catch(() => {});
+  }
+}
+
+/** Delete only the confirmed team project. A local checkout's variables are still needed by any other team using it. */
+export async function deleteFromTeam(session: () => Session | null, team: string, projectId: string, scope?: GitScope): Promise<boolean> {
   const { row, stored } = await rowOf(team, projectId);
   if (scope?.projectId !== row?.id || (!row && !stored)) throw new Error("The project changed. Try again.");
-  if (row) {
-    if (!s) throw new Error(NOT_REACHED);
-    if (s.current !== team || scope?.userId !== s.me.id) throw new Error("The account or team changed. Try again.");
-    const result = await s.client.rpc("remove_team_project", { p_org: team, p_project: row.id });
-    if (result.error?.code === "PGRST202") throw new Error("Project removal is unavailable until the server can preserve shared keys.");
-    ok(result);
-    await readTeamProjects(s);
-  }
-  if (!stored) return;
-  await serialized(async () => {
+  if (row) await deleteShared(session(), row, scope);
+  if (!stored) return false;
+  return serialized(async () => {
     const projects = await store.projects();
-    const p = projects.find((x) => x.id === projectId);
-    if (!p) return;
-    p.teams = (p.teams ?? []).filter((t) => t !== team);
+    const p = projects.find((x) => x.id === projectId && !x.removedAt);
+    if (!p) return false;
+    if (!row && p.teams && !p.teams.includes(team)) throw new Error("The project changed. Try again.");
+    const others = new Set((p.teams ?? []).filter((t) => t !== team));
+    // The same repository can have been added to another team on a teammate's computer.
+    if (row) for (const other of rows) {
+      if (other.repo !== row.repo || other.org_id === team) continue;
+      if (onList(other)) others.add(other.org_id);
+      else others.delete(other.org_id);
+    }
+    p.teams = [...others];
     if (p.teams.length === 0) p.removedAt = Date.now();
     await store.saveProjects(projects);
+    return p.teams.length === 0;
   });
 }
 
@@ -194,42 +228,47 @@ export async function renameInTeam(s: Session | null, team: string, projectId: s
   return true;
 }
 
-/** `folder`'s checkout of the repository (its main one's folder); null, not one. */
-async function checkoutOf(folder: string, repo: string): Promise<string | null> {
-  const root = await projectRoot(folder);
-  return (await repoOf(root, true)) === repo ? root : null;
-}
+/** The existing checkout, or the parent of a new checkout. An undefined parent uses the default location. */
+export type ProjectLocation = { folder: string } | { cloneIn: string | undefined };
 
-/** The repository cloned into the folder new projects go in (one there already of it, as it is). */
-export async function cloned(repo: string): Promise<string> {
-  const folder = path.join((await store.projectsFolder()).path, repo.split("/").at(-1) ?? repo);
-  if (!(existsSync(folder) && (await repoOf(folder)) === repo)) await cloneRepo(repo, folder);
+/** A team-supplied repository name must resolve to one child of the selected folder. Never overwrite an existing checkout. */
+async function cloned(repo: string | null, parent?: string): Promise<string> {
+  if (!repo) throw new Error("Choose a folder for this project.");
+  const name = /^github\.com\/[a-z0-9][\w-]*\/([\w.-]+)$/i.exec(repo)?.[1];
+  if (!name || name === "." || name === "..") throw new Error("Invalid GitHub repository.");
+  const folder = path.join(parent ?? (await store.projectsFolder()).path, name);
+  if (!existsSync(folder)) await cloneRepo(repo, folder);
   return folder;
 }
 
+/** Verify both a selected checkout and anything already at the clone location against its current origin. */
+export async function checkoutFor(repo: string | null, location: ProjectLocation): Promise<string | { error: string }> {
+  const root = "folder" in location ? await projectRoot(location.folder) : await cloned(repo, location.cloneIn);
+  const actual = await repoOf(root, true);
+  if (repo && actual !== repo) return { error: `That folder isn’t a checkout of ${repo.replace(/^github\.com\//, "")}.` };
+  return root;
+}
+
 /**
- * A team's project not on this computer (`id`, on the team shown's list), set up here: the folder chosen (a checkout of its
- * repository: else, `error`), else a project here of it already (removed from the app, say), else it cloned. Made a project
- * here, it has the list's id, so its board stays the one shown. Its id here.
+ * A team's project set up here. Reuse the project at the chosen destination, even one removed from the app.
+ * A new project keeps the team's id so the board stays where it is.
  */
-export async function setUpHere(s: Session | null, team: string, id: string, folder: string | null): Promise<{ projectId: string } | { error: string }> {
-  const row = rows.find((r) => r.id === id && r.org_id === team);
+export async function setUpHere(s: Session | null, team: string, id: string, location: ProjectLocation): Promise<{ projectId: string } | { error: string }> {
+  const row = rows.find((r) => r.id === id && r.org_id === team && onList(r));
   if (!row) throw new Error("Project not found.");
-  const root = folder === null ? null : await checkoutOf(folder, row.repo);
-  if (folder !== null && root === null) return { error: `That folder isn’t a checkout of ${row.repo.replace(/^github\.com\//, "")}.` };
-  const all = await store.projects();
-  const repos = await Promise.all(all.map(async (p) => (p.path && existsSync(p.path) ? repoOf(p.path) : null)));
-  const known = root === null ? all.find((_, i) => repos[i] === row.repo) : all.find((p) => p.path === root);
-  const where = known?.path ?? root ?? (await cloned(row.repo));
-  const projectId = known?.id ?? row.id;
-  await serialized(async () => {
+  const where = await checkoutFor(row.repo, location);
+  if (typeof where !== "string") return where;
+  const projectId = await serialized(async () => {
+    if (!rows.some((r) => r.id === id && r.org_id === team && onList(r))) throw new Error("Project not found.");
     const projects = await store.projects();
-    const project = projects.find((p) => p.id === projectId);
+    const project = projects.find((p) => p.path === where) ?? projects.find((p) => p.id === row.id);
     if (project) {
+      if (!project.removedAt && project.path !== where) throw new Error("The project folder changed. Try again.");
       delete project.removedAt;
       attachFolder(project, where);
-    } else projects.push({ id: projectId, name: row.name, path: where, teams: [] });
+    } else projects.push({ id: row.id, name: row.name, path: where, teams: [] });
     await store.saveProjects(projects);
+    return project?.id ?? row.id;
   });
   await joinTeam(s, team, projectId);
   return { projectId };

@@ -1,7 +1,7 @@
 import { useQueries } from "@tanstack/react-query";
 import clsx from "clsx";
 import { DropdownMenu } from "radix-ui";
-import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { boardGroupOf, taskStatus } from "../shared/kanban";
 import { House } from "lucide-react";
 import { isSideChat, type AppState, type Project, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
@@ -221,8 +221,14 @@ function removeOf({ chat, worktreePath }: LocalRow, { projects, actions }: MenuC
   return worktree.isMain ? null : () => actions.deleteWorktree(where.id, worktree.path);
 }
 
-export function menuOf(row: Row, context: MenuContext): MenuEntry[] | null {
-  if (row.kind === "remote") return null;
+export function menuOf(row: Row, context: MenuContext): MenuEntry[] {
+  if (row.kind === "remote") {
+    const { prUrl } = row.task;
+    const entries: MenuEntry[] = [{ label: "Open session", key: "o", run: () => openRow(row, context.actions) }];
+    if (prUrl) entries.push({ label: "Open pull request", key: "p", run: () => openPr(row, prUrl, context.actions) });
+    entries.push({ label: "Copy session title", key: "c", run: () => void navigator.clipboard.writeText(row.title).catch(report) });
+    return entries;
+  }
   // The same Status on every task's menu: any to any.
   const status: MenuEntry = { label: "Status", submenu: statusMenu(row) };
   const { chat } = row;
@@ -260,14 +266,11 @@ function BoardMenu({ project, menu, children }: { menu: MenuEntry[]; project: Pr
   );
 }
 
-/** A row right-clicked: its own menu (the innermost's, which opens first), or none (a teammate's task), never the board's. */
-const offRows = (e: MouseEvent) => e.target instanceof Element && e.target.closest(".task-row") && e.preventDefault();
-
 /**
  * A board, as Linear's: its name; its filters and ⋯ (its settings, and Just me, which keeps the next task sent from it off
  * the team: `justMeFor`, whose it is); its tasks in groups, in the order they were dragged into (those not dragged yet first,
  * newest first), those shared from elsewhere too (to read); then the box that makes another. Right-clicked anywhere but a row
- * (its own menu, or none: a teammate's task) or the box, its own menu (BoardMenu). Its filters and ⋯ at its title bar's right.
+ * or the box, its own menu (BoardMenu). Its filters and ⋯ at its title bar's right.
  * Never beside a task's chat: the board is its page (docs/design.md, The board).
  */
 export function Kanban({ state, scope, justMeFor, composer, actions }: { state: AppState; scope: Scope; justMeFor: string | null; composer: ReactNode; actions: BoardActions }) {
@@ -315,7 +318,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
           key={row.key}
           row={row}
           menu={menuOf(row, context)}
-          renaming={renaming === row.key}
+          renaming={row.kind === "local" && renaming === row.key}
           selected={order.selected.has(row.key)}
           {...(drag && { drag })}
           onRenamed={(title) => {
@@ -338,7 +341,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
     <div ref={root} className={clsx("kanban", incognito && "incognito")}>
       <BoardHead project={project} menu={menu} person={person} people={people} onFilter={(next) => setFilters((all) => ({ ...all, [scopeKey]: next }))} />
       <BoardMenu menu={menu} project={project}>
-        <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()} onContextMenu={offRows}>
+        <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()}>
           <div className="kanban-tasks">
             {groups.length === 0 && rows.length > 0 && <p className="empty kanban-empty">No sessions match</p>}
             {rows.length === 0 && !project?.needsSetup && <EmptyState>Send a message to start a session</EmptyState>}

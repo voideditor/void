@@ -16,9 +16,9 @@ import { store } from "./data";
 import { emit, type Handlers } from "./ipc";
 import { APP_WEBSITE } from "./identity";
 import { oneAtATime } from "./layout";
-import { clearMemoryCache, retainMemoryProjects } from "./memoryCache";
+import { clearMemoryCache } from "./memoryCache";
 import { readJson, writeJson } from "./store";
-import { keepTeamProjects, listedRepos, placeProjects, readTeamProjects, teamProjects, type TeamProject } from "./teamProjects";
+import { forgetDeleted, keepTeamProjects, listedRepos, placeProjects, readTeamProjects, teamProjects, type TeamProject } from "./teamProjects";
 
 // What's shared with the account's teams (orgs, to the database): this computer's shared tasks, sent as they change
 // (cloudSync.ts), and others' in the team picked, followed live. Supabase's row level security says who
@@ -111,12 +111,13 @@ export const cloudSession = (): Session | null => session;
 /** The cloud's, as it's last said; till it's reached as the app starts, as it was last time (kept). */
 export const cloudState = (): CloudState => {
   const known = session ?? kept;
-  return known ? { available: true, me: known.me, teams: known.teams, currentTeam: known.current } : { available: false, me: null, teams: [], currentTeam: null };
+  return known ? { available: true, me: known.me, teams: known.teams, currentTeam: known.current, ...(!session && { cached: true }) } : { available: false, me: null, teams: [], currentTeam: null };
 };
 
 export const remoteTasks = (): RemoteTask[] =>
   [...board.others.values()].map((row) => ({
     id: row.id,
+    teamId: row.org_id,
     projectId: projectByRepo.get(row.projects?.repo ?? "") ?? null,
     repo: row.projects?.repo ?? "",
     title: row.title,
@@ -261,12 +262,13 @@ async function remap(team: string | null): Promise<void> {
   if (team) {
     const projects = await gitHubProjects();
     if (team !== (session?.current ?? kept?.current)) return;
+    if (session) forgetDeleted(session, board.others);
     projectByRepo = listedRepos(team, projects);
   }
   keepSoon();
 }
 
-/** Projects here changed (added, set up, renamed, taken off a list), for the boards: teammates' tasks are shown on them. */
+/** Projects here changed (added, set up, renamed or deleted). */
 export const projectsChanged = (): Promise<void> => remap(session?.current ?? kept?.current ?? null);
 
 /** The team's list changed in the cloud (a teammate's added to it, say), or may have (the window's back): read again. */
@@ -275,10 +277,7 @@ async function relist(s: Session): Promise<void> {
   await readTeamProjects(s);
   if (session !== s) return keepTeamProjects([]);
   await remap(s.current);
-  if (JSON.stringify(teamProjects()) !== before) {
-    retainMemoryProjects(s, new Set(teamProjects().filter((row) => row.org_id === s.current && !row.removed_at).map((row) => row.id)));
-    changed();
-  }
+  if (JSON.stringify(teamProjects()) !== before) changed();
 }
 
 /** Read before replacing the active board. A failed switch leaves both the previous team
@@ -339,9 +338,11 @@ async function updateWatch() {
   watched = watchTranscript(session.client, taskId, chatIds, () => emit("cloud:task-changed", taskId));
 }
 
-async function remoteTask(id: string) {
+async function remoteTask(id: string, scope?: { teamId: string; userId: string }) {
   const current = board;
   const s = session;
+  if (scope && (!s || scope.userId !== s.me.id || scope.teamId !== s.current || current.others.get(id)?.org_id !== scope.teamId))
+    throw new Error("This team session is unavailable. Try again when connected.");
   if (!s || !current.others.has(id)) return [];
   const load = () => chatsOf(s, id, current.names);
   const chats = await (watched?.taskId === id ? watched.read(load) : load());
@@ -405,7 +406,7 @@ async function pick(s: Session, team: string): Promise<void> {
   changed();
 }
 
-/** Pick a newly joined team or recover from removal. Only window focus also refreshes the board, projects and sync limits. */
+/** Refresh each team's projects for Settings. Only window focus also refreshes the board and sync limits. */
 const refreshTeams = (source: "focus" | "settings") => teamsWork(async () => {
   const s = session;
   if (!s) return source === "focus" ? startAgain() : undefined;
@@ -422,8 +423,7 @@ const refreshTeams = (source: "focus" | "settings") => teamsWork(async () => {
     return startAgain();
   }
   if (!same) changed();
-  if (source !== "focus") return;
-  followed?.refresh();
+  if (source === "focus") followed?.refresh();
   await relist(s);
 });
 

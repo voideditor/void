@@ -96,11 +96,11 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
   const folder = section.locator(".folder-setting");
   const choose = section.getByRole("button", { name: "Choose folder…" });
   const reset = section.getByRole("button", { name: "Reset" });
-  const openSettings = async () => {
+  const openSettings = async (name = "New projects") => {
     await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
     await settings.waitFor();
-    await page.locator(".settings-nav").getByRole("button", { name: "New projects", exact: true }).click();
-    await folder.waitFor();
+    await page.locator(".settings-nav").getByRole("button", { name, exact: true }).click();
+    if (name === "New projects") await folder.waitFor();
   };
   const closeSettings = async () => {
     await page.keyboard.press("Escape");
@@ -213,7 +213,7 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
   const settled = async (mode, name) => {
     for (let i = 0; i < 50 && (savedMode() !== mode || (await picked()) !== name); i++) await sleep(100);
   };
-  await openSettings();
+  await openSettings("Toggles");
   check((await picked()) === voidMode && savedMode() === undefined, "New worktree mode: Void CoW picked at first", await picked());
   await pickMode(gitMode);
   await settled("git", gitMode);
@@ -221,7 +221,7 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
   await shot("git-default");
   await page.reload();
   await page.waitForSelector(".sidebar .row");
-  await openSettings();
+  await openSettings("Toggles");
   check((await picked()) === gitMode, "it's still picked after a reload", await picked());
   await closeSettings();
   const plain = await newChat("plain chat");
@@ -243,7 +243,7 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
     gitBranch && where(gitBranch),
   );
   check(!!gitBranch && !fs.existsSync(path.join(gitBranch.worktreePath, "deps")), "and has none of them", gitBranch && where(gitBranch));
-  await openSettings();
+  await openSettings("Toggles");
   await pickMode(voidMode);
   await settled(undefined, voidMode);
   check((await picked()) === voidMode && savedMode() === undefined, "picking Void's version again restores the default", { picked: await picked(), saved: savedMode() });

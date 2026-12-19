@@ -1,6 +1,6 @@
 import type { FileUIPart } from "ai";
 import { useEffect, useState } from "react";
-import { isSideChat, type AgentThread, type AppCommand, type BrowserState, type Project, type RepoReviewer, type Thread } from "../shared/types";
+import { isSideChat, type AgentThread, type AppCommand, type BrowserState, type Project, type ProjectSetup, type RepoReviewer, type TeamProjectLink, type Thread } from "../shared/types";
 import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
 import { useBackKeys } from "./backKeys";
@@ -15,7 +15,7 @@ import { startDeleting } from "./making";
 import type { NewTask } from "./NewChat";
 import { addFolder, created, makeProject } from "./projectMaking";
 import type { NewProjectAsk } from "./newProject";
-import { chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
+import { chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, settingsProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
 import { botPage, boxAt, boxOf, showing, tabNames, type Box, type Shell } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
 import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, type Panes, type SideTab } from "./sideTabs";
@@ -104,32 +104,30 @@ function projectActions(s: Shell) {
       if (asked.kind === "local") return make();
       void s.connectGitHub(WHY.newRepo(name)).then((connected) => connected && make());
     },
-    /**
-     * Nothing on disk goes: a project with a folder comes back, chats and all, when that folder's added again. One on GitHub,
-     * while a team shows, goes from its list, for everyone in it.
-     */
-    removeProject: (projectId: string) =>
+    deleteProject: (teamId: string | null, link: TeamProjectLink) =>
       void (async () => {
-        const project = s.state.projects.find((p) => p.id === projectId);
-        if (!project) return;
-        const { currentTeam, teams } = s.state.cloud;
-        const team = teams.find((t) => t.id === project.gitScope?.teamId);
+        const team = s.state.cloud.teams.find((t) => t.id === link.gitScope?.teamId);
+        if (link.gitScope && !team) throw new Error("The team changed. Try again.");
         const description = team
-          ? `Removes it for everyone in ${team.name}. Shared environment variables stay saved and become available again if anyone on the team adds this repository back. Nothing on disk is deleted.`
-          : "Removes it from the sidebar. Nothing on disk is deleted.";
-        if (!(await s.confirm({ title: `Remove “${project.name}”?`, description, action: "Remove" }))) return;
-        await updateState(() => api.removeProject(projectId, currentTeam, project.gitScope));
-        s.setView((current) => (showing(s.state, current, projectId) ? null : current));
+          ? `This permanently deletes the project from ${team.name} for everyone on the team. Local files stay on disk.`
+          : "This permanently deletes the project from Void. Local files stay on disk.";
+        if (!(await s.confirm({ title: `Delete “${link.name}”?`, description, action: "Delete project", danger: true }))) return;
+        const project = await settingsProject(s.state.cloud, teamId, link);
+        if (project.name !== link.name) throw new Error("The project changed. Try again.");
+        await updateState(() => api.removeProject(project.id, teamId, project.gitScope));
+        s.setView((current) => (showing(s.state, current, project.id) ? null : current));
+        void queryClient.invalidateQueries({ queryKey: ["team-projects"] });
+        void queryClient.invalidateQueries({ queryKey: ["env-vars", project.id] });
         void queryClient.invalidateQueries({ queryKey: ["saved-keys"] });
       })().catch(report),
     /** Keep the same board except when setup finds an existing checkout with a different local id. */
-    setUpProject: (projectId: string, how: "clone" | "folder") =>
+    setUpProject: (projectId: string, how: ProjectSetup) =>
       setUpProject(projectId, how).then((here) => {
         if (here && here !== projectId) s.startNew(projectTarget(here));
       }),
     openPendingProject: (key: string) => s.setView({ kind: "making-project", key }),
     openAll: () => s.setView({ kind: "all" }),
-    openRemote: (taskId: string) => s.setView({ kind: "remote", taskId }),
+    openRemote: s.openRemote,
     /** A bot's row, clicked: its page (docs/design.md, A bot). */
     openBot: (bot: RepoReviewer) => s.setView(botPage(bot)),
     /** A bot deleted from its row's ⋯ on the board, asked first, as a task is. */
@@ -141,10 +139,10 @@ function projectActions(s: Shell) {
     /** A bot renamed in its row on the board: at once, then saved. */
     renameBot: (id: string, name: string) =>
       void updateState(() => api.renameRepoReviewer(id, name), (st) => ({ ...st, repoReviewers: st.repoReviewers.map((r) => (r.id === id ? { ...r, name } : r)) })).catch(report),
-    openProjectSettings: s.setProjectSettingsFor,
-    showProjectInSettings: (projectId: string) => s.settingsAt({ to: "project-settings", projectId }),
+    openProjectSettings: (teamId: string | null, link: TeamProjectLink) =>
+      void settingsProject(s.state.cloud, teamId, link).then((project) => s.setProjectSettingsFor(project.id), report),
+    showProjectInSettings: (projectId: string) => s.settingsAt({ to: "team-project", projectId }),
     openSettings: () => whenSettingsRead(() => s.setSettingsOpen(true)),
-    openTeamSettings: (projectId: string) => s.settingsAt({ to: "team-project", projectId }),
     // Add provider (the model menu's, the input box's): Settings › Providers, its Add a provider lit (with none connected, its
     // list's search).
     openApiKeys: () => s.settingsAt({ to: "add-provider" }),

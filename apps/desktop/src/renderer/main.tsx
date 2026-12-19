@@ -15,6 +15,7 @@ import { TeamLimitDialog } from "./TeamLimitDialog";
 import { ConnectGitHubProvider } from "./ConnectGitHub";
 import { onGettingStarted } from "./gettingStarted";
 import { installTextUndo } from "./textUndo";
+import { installScrollbars } from "./scroll";
 import { accountQuery, agentThreadsQuery, aiSettingsQuery, linkedQuery, queryClient, stateKey, statusQuery } from "./queries";
 import { ErrorPopups } from "./ui/ErrorPopups";
 import { VoidBraille } from "./ui/VoidBraille";
@@ -23,6 +24,7 @@ import "./styles.css";
 document.documentElement.dataset.platform = platform;
 // Every text field's undo, a run of typing at a time (textUndo.ts).
 installTextUndo();
+installScrollbars();
 // A press on a bar's empty room (the window's drag area, which the page never hears of) leaves the text field typed in, as
 // a press anywhere else does (the user's call, Dec 18: "I'm clicking out of text in header etc and it's not unfocusing").
 on("window:drag-pressed", () => {

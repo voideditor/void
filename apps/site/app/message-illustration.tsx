@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { LuArrowUp, LuCopy, LuMessageSquare } from "react-icons/lu";
 import { useBeats } from "./alive";
-import { Avatar, ME, MORGAN, Pointer, movePointer, pressPointer } from "./app-window";
+import { Avatar, ME, TEAMMATE, Pointer, movePointer, pressPointer } from "./app-window";
 import card from "./team-card.module.css";
 import styles from "./message-illustration.module.css";
 
@@ -37,7 +37,7 @@ export default function MessageIllustration() {
       data-phase={phase}
       data-alive={alive || undefined}
       role="img"
-      aria-label={`After Alex’s agent fixes checkout for saved cards, Morgan asks, “${question}” Alex clicks Accept and the agent reports that guest checkout passed.`}
+      aria-label={`After ${ME}’s agent fixes checkout for saved cards, ${TEAMMATE} asks, “${question}” ${ME} clicks Accept and the agent reports that guest checkout passed.`}
     >
       <div className={card.pane} aria-hidden="true">
         <div className={card.header}>
@@ -51,7 +51,7 @@ export default function MessageIllustration() {
           <div>Fixed. Checkout passed for signed-in users.</div>
           <div className={styles.incoming} data-accepted={accepted || undefined}>
             <div className={`${card.bubble} ${styles.message}`}>
-              <Avatar name={MORGAN} />
+              <Avatar name={TEAMMATE} />
               {question}
             </div>
             <div className={styles.actions}>

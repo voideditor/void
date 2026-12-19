@@ -151,17 +151,17 @@ async function projectLinks(page) {
     section: el.querySelector('.settings-section[data-state="active"]').dataset.section,
   }));
   await page.locator(".sidebar-bottom .row-main", { hasText: /^Settings$/ }).click();
-  await settings.locator(".settings-nav-item", { hasText: /^Project settings$/ }).click();
-  await settings.locator('[data-section="project-settings"][data-state="active"]').waitFor();
+  await settings.locator(".settings-nav-item", { hasText: /^Team$/ }).click();
+  await settings.locator('[data-section="share"][data-state="active"]').waitFor();
   for (const [name, exit] of [["shop", "Back"], ["blog", "Escape"]]) {
     if (exit === "Escape") {
       // A few lines up from the end, with the links still visible. Reopening the selected section would lose this offset.
       await view.evaluate((el) => { el.scrollTop -= 57; });
-      await settings.locator('[data-section="project-settings"][data-state="inactive"]').waitFor();
+      await settings.locator('[data-section="share"][data-state="inactive"]').waitFor();
     }
     const before = await position();
-    const link = settings.locator('[data-section="project-settings"]').getByRole("button", { name, exact: true });
-    await follow(page, "Project settings › " + name, link);
+    const link = settings.locator('.team-projects[data-current]').getByRole("button", { name: `${name} settings`, exact: true });
+    await follow(page, "Team › " + name, link);
     const title = await project.locator(".project-settings-title").textContent();
     check(title === name && (await settings.count()) === 1, name + " has its own page over the existing Settings page", title);
     if (exit === "Back") await project.locator(".page-back").click();

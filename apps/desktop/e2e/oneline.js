@@ -10,6 +10,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { settingsAction } = require("./lib/settingsMenu");
 const { followProjectLink } = require("./lib/projectSettings");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "oneline");
@@ -211,11 +212,12 @@ fs.writeFileSync(
   await shot("dark-settings");
   await page.evaluate(() => window.api.setTheme("light"));
 
-  await active.getByRole("button", { name: "Remove folder" }).click();
+  await settingsAction(page, active.locator(".project-folder-setting"), "Disconnect folder");
   await active.getByRole("button", { name: "Add folder…" }).waitFor();
   const mergeInto = active.locator(".setting", { has: page.locator('.setting-label:text-is("Merge into")') });
   const target = await line(mergeInto.locator(".label"));
-  check(labels.at(-1).text === "Merge into" && target.oneLine && target.ellipsis && target.text === BRANCH && !(await mergeInto.locator("button").count()), "after unlinking, the saved merge branch stays on one line with an ellipsis and no picker", target);
+  const branchPicker = mergeInto.getByRole("button", { name: "Merge into", exact: true });
+  check(labels.at(-1).text === "Merge into" && target.oneLine && target.ellipsis && target.text === BRANCH && !(await branchPicker.count()), "after unlinking, the saved merge branch stays on one line with an ellipsis and no picker", target);
   check((await active.locator('[data-setting="Environment variables"] .setting-list-name').textContent()) === VAR, "the project's environment variable stays visible too");
 
   check(logs.length === 0, "no errors or warnings in the console", logs);

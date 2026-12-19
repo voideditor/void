@@ -26,7 +26,7 @@ import { serialized } from "./layout";
 import { notifyWaiting } from "./notify";
 import { pluginHandlers, pluginTools } from "./plugins";
 import { PluginStore } from "./plugins/store";
-import { keyHandlers, projectKeys } from "./projectKeys";
+import { clearProjectKeys, keyHandlers, projectKeys } from "./projectKeys";
 import { Providers, type ProviderModel } from "./providers";
 import { failed, going, replies, type Going } from "./replies";
 import { mockModel } from "./providers/mock";
@@ -308,6 +308,7 @@ export async function reply(id: string): Promise<void> {
 
 /** A project's environment variables, which its agents' commands get: a preview's server's too, started again from its link. */
 export const projectEnv = async (thread: Thread): Promise<Record<string, string>> => (await projectKeys(thread, app().envVars, keysChanged))?.values() ?? {};
+export const clearProjectEnv = (projectId: string): Promise<void> => clearProjectKeys(app().envVars, projectId);
 
 /** Reviews and their background helpers wait in the task chat. The review transcript has no input. */
 async function requestDestination(thread: Thread) {

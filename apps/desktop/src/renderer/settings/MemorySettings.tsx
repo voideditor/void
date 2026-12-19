@@ -1,13 +1,10 @@
-import { hashKey, queryOptions, useMutation, useQueries } from "@tanstack/react-query";
+import { hashKey, useMutation, useQueries } from "@tanstack/react-query";
 import type { MemoryScope, MemorySettings } from "../../shared/types";
 import { api } from "../api";
 import { Picker } from "../Picker";
 import { queryClient, useAiSettings, useDrawnWithChanges } from "../queries";
 import { showError, useErrorPopup } from "../ui/ErrorPopups";
-import { Setting } from "./ProjectSettings";
-
-export const memoryQuery = (scope: MemoryScope | null) =>
-  queryOptions({ queryKey: ["memory-settings", scope], queryFn: () => api.getMemorySettings(scope) });
+import { memoryQuery, Setting } from "./ProjectSettings";
 
 const automatic = "Automatic memories";
 const model = "Memory model";

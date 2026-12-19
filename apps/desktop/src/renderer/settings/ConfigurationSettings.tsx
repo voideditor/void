@@ -1,7 +1,8 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { SearchEngine, TeammateMessages, Theme } from "../../shared/types";
-import { api } from "../api";
+import { defaultWorktreeMode, type WorktreeMode } from "../../shared/worktreeMode";
+import { api, platform } from "../api";
 import { Picker } from "../Picker";
 import { useAppUpdate, useDrawnWithChanges } from "../queries";
 import { showError } from "../ui/ErrorPopups";
@@ -27,7 +28,7 @@ function PickerSetting<T extends string>({ label, options, get, set }: { label: 
     if (picked) change(picked.value);
   };
   return (
-    <Setting label={label} disabled={!value}>
+    <Setting label={label} className="setting-choice" disabled={!value}>
       <Picker label={label} value={value ?? ""} disabled={!value} options={options} onChange={pick} align="end" />
     </Setting>
   );
@@ -39,6 +40,15 @@ const ENGINES: { value: SearchEngine; label: string }[] = [{ value: "google", la
 // Dark till one's picked (main/appearance.ts); Google (main/browser.ts).
 export const AppearanceSettings = () => <PickerSetting label="Theme" options={THEMES} get={api.getTheme} set={api.setTheme} />;
 export const BrowserSettings = () => <PickerSetting label="Search engine" options={ENGINES} get={api.getSearchEngine} set={api.setSearchEngine} />;
+
+// Git's is picked at first on Windows, where Void's clones are slower than git's (the copy says so there).
+const windows = defaultWorktreeMode(platform) === "git";
+const MODES: { value: WorktreeMode; label: string }[] = [
+  { value: "cow", label: windows ? "Void's version (slow)" : "Void's version (fast)" },
+  { value: "git", label: windows ? "Git's default (fast)" : "Git's default (slow)" },
+];
+
+export const WorktreeModeSetting = () => <PickerSetting label="New worktree mode" options={MODES} get={api.getWorktreeMode} set={api.setWorktreeMode} />;
 
 /** One of an on-or-off setting's two: its label and the value it sets. */
 type Choice = { label: string; value: boolean };
@@ -85,7 +95,7 @@ export function TeammateSettings({ account }: { account: string | undefined }) {
     }
   };
   return (
-    <Setting label={label} tip="Should we ask to receive messages from teammates?" className="setting-choice">
+    <Setting label={label} tip="Should we wait for you to approve agent messages from teammates?" className="setting-choice">
       <Picker
         label={label}
         value={saving ?? data ?? ""}

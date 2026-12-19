@@ -45,10 +45,14 @@
 ::-webkit-scrollbar-thumb {
   border: 2.5px solid transparent;
   border-radius: var(--radius-xs);
-  background: var(--scrollbar) padding-box;
+  background: transparent padding-box;
 }
 
-::-webkit-scrollbar-thumb:hover,
+[data-scrolling]::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar);
+}
+
+[data-scrolling]::-webkit-scrollbar-thumb:hover,
 ::-webkit-scrollbar-thumb:active {
   background-color: var(--scrollbar-hover);
 }
@@ -263,7 +267,7 @@ svg {
   flex: none;
   align-items: center;
   height: 34px;
-  margin: 10px 8px 0;
+  margin-top: 10px;
   /* Its + as far in from its end as from its background's top and bottom (32 tall: 4). */
   padding-right: calc((32px - var(--control-sm)) / 2);
 }
@@ -320,9 +324,10 @@ svg {
 /* A sidebar row: 34 tall, its background 32. */
 .row {
   --row-bg: 32px;
+  --row-height: 34px;
   display: flex;
   align-items: center;
-  height: 34px;
+  height: var(--row-height);
 }
 
 /* Its icon and name; or, in their place, the name typed (a new project's, or a project's new one). */
@@ -1060,6 +1065,11 @@ svg {
 /* Set up, in the box's place (SetUp.tsx): its bottom where the box's is, over where its pills' line would be. */
 .new-chat.set-up {
   padding-bottom: calc(var(--control-md) + 8px);
+}
+
+.set-up .notice {
+  border: none;
+  padding-inline: var(--inset-row);
 }
 
 /* Over the input box, 8 above it: the worktree's chats from other agents, three at most, each to go on with here; their icons and heading in line with its text, as the pills under it have theirs. */

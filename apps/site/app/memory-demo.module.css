@@ -151,7 +151,7 @@
   }
 }
 
-/* Narrow (a phone): Alex's window over Morgan's, the wire running down between them, so each row's words fit. */
+/* Narrow (a phone): the windows stacked, the wire running down between them, so each row's words fit. */
 .stack {
   container-type: inline-size;
   width: 100%;

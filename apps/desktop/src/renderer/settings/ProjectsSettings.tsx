@@ -1,38 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { FolderSetting } from "../../shared/types";
-import { defaultWorktreeMode, type WorktreeMode } from "../../shared/worktreeMode";
-import { api, platform } from "../api";
-import { Picker } from "../Picker";
+import { api } from "../api";
 import { useErrorPopup } from "../ui/ErrorPopups";
-import { useSetting } from "./ConfigurationSettings";
 import { FolderPicker, Setting } from "./ProjectSettings";
 import "./Settings.css";
-
-// Git's is picked at first on Windows, where Void's clones are slower than git's (the copy says so there).
-const windows = defaultWorktreeMode(platform) === "git";
-const MODES: { value: WorktreeMode; label: string }[] = [
-  { value: "cow", label: windows ? "Void's version (slow)" : "Void's version (fast)" },
-  { value: "git", label: windows ? "Git's default (fast)" : "Git's default (slow)" },
-];
-
-/**
- * How new worktrees are made, a dropdown of the two by name, as Toggles' are: by Void's copy-on-write tool, the repository's
- * ignored files (node_modules…) cloned in; or by git alone.
- */
-function WorktreeModeRow() {
-  const label = "New worktree mode";
-  const { value, change } = useSetting(label, api.getWorktreeMode, api.setWorktreeMode);
-  const picked = MODES.find((mode) => mode.value === value);
-  const pick = (next: string) => {
-    const mode = MODES.find((m) => m.value === next);
-    if (mode) change(mode.value);
-  };
-  return (
-    <Setting label={label} disabled={!picked}>
-      <Picker label={label} value={picked?.value ?? ""} disabled={!picked} options={MODES} onChange={pick} align="end" />
-    </Setting>
-  );
-}
 
 function FolderRow({ label, get, set }: { label: string; get: () => Promise<FolderSetting>; set: (path?: string | null) => Promise<FolderSetting> }) {
   const client = useQueryClient();
@@ -51,13 +22,12 @@ function FolderRow({ label, get, set }: { label: string; get: () => Promise<Fold
   );
 }
 
-/** Settings › New projects: where new projects and new worktrees go, and how new worktrees are made. GitHub, which new projects' repositories are made on, is Account's. */
+/** Settings › New projects: where new projects and new worktrees go. GitHub, which new projects' repositories are made on, is Account's. */
 export function ProjectsSettings() {
   return (
     <div className="projects-settings">
       <FolderRow label="Default project location" get={api.getProjectsFolder} set={api.setProjectsFolder} />
       <FolderRow label="Default worktree location" get={api.getWorktreesFolder} set={api.setWorktreesFolder} />
-      <WorktreeModeRow />
     </div>
   );
 }

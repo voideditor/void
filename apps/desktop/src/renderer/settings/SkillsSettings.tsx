@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, RotateCcw } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import type { ReactNode } from "react";
 import type { Skill, SkillId } from "../../shared/types";
 import { api } from "../api";
+import { useConfirm } from "../ConfirmDialog";
 import { useAppState } from "../queries";
+import { MoreMenu } from "../RightClickMenu";
 import { useErrorPopup } from "../ui/ErrorPopups";
 import "./Settings.css";
 
@@ -28,6 +30,7 @@ function SkillBox({ id, name, about, end, children }: { id: string; name: string
 
 /** Settings › Skills: what the app has an agent do for its buttons, saved as its box loses focus; then its own system prompt, to read. */
 export function SkillsSettings() {
+  const confirm = useConfirm();
   const client = useQueryClient();
   const skills = useQuery({ queryKey: ["skills"], queryFn: api.skills });
   // Its team's part comes with the team (signed in to one): read again as that changes, never one from before.
@@ -36,6 +39,10 @@ export function SkillsSettings() {
   const done = { onSuccess: (all: Skill[]) => client.setQueryData(["skills"], all) };
   const save = useMutation({ mutationFn: ({ id, content }: { id: SkillId; content: string }) => api.saveSkill(id, content), ...done });
   const reset = useMutation({ mutationFn: (id: SkillId) => api.resetSkill(id), ...done });
+  const askReset = async (skill: Skill) => {
+    const ok = await confirm({ title: `Reset “${skill.name}”?`, description: "This replaces your edits with the built-in instructions.", action: "Reset skill", danger: true });
+    if (ok) reset.mutate(skill.id);
+  };
   useErrorPopup(skills.error, "Couldn’t load the skills");
   useErrorPopup(save.error, "Couldn’t save the skill");
   useErrorPopup(reset.error, "Couldn’t reset the skill");
@@ -48,7 +55,9 @@ export function SkillsSettings() {
           id={skill.id}
           name={skill.name}
           about={skill.description}
-          end={skill.custom && <button type="button" className="button small" onClick={() => reset.mutate(skill.id)}>Reset</button>}
+          end={skill.custom && (
+            <MoreMenu className="icon-button small" entries={[{ label: "Reset skill", icon: <RotateCcw size={14} />, run: () => void askReset(skill), danger: true }]} />
+          )}
         >
           <textarea
             // Shown as saved, or as built in again once reset.

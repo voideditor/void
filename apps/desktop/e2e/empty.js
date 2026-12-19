@@ -9,7 +9,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
-const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
+const { askDeleteProject, closeSettingsAfterProject } = require("./lib/projectSettings");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "empty");
 const DATA = path.join(WORK, "data");
@@ -97,6 +97,10 @@ fs.writeFileSync(path.join(HOME, ".claude.json"), JSON.stringify({ projects: Obj
   await page.locator('.sidebar-head button[aria-label="New project"]').click();
   await page.getByRole("menuitem", { name: "Existing GitHub Repo" }).click();
   await page.getByRole("menuitem", { name: "blog" }).click();
+  const confirm = page.getByRole("alertdialog", { name: "Add “blog” as a project?" });
+  await confirm.waitFor();
+  check(same(await projectNames(), []) && same(await board(), allProjects), "the suggested folder stays out of the sidebar and board until confirmed");
+  await confirm.getByRole("button", { name: "Add project", exact: true }).click();
   await boardOf("blog");
   const blog = await board();
   check(same(blog, { title: "blog", all: false, empty: "Send a message to start a session", states: 0 }), "a project added, its board, Send a message to start a session", blog);
@@ -105,12 +109,11 @@ fs.writeFileSync(path.join(HOME, ".claude.json"), JSON.stringify({ projects: Obj
   await boardOf("blog");
   check(same(await projectNames(), ["blog"]), "opening again skips empty No project and starts at the first visible project", await projectNames());
 
-  // ---- removing the last visible project from its settings returns to All projects
+  // ---- deleting the last visible project from Team returns to All projects
   await projectRow("blog").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Project settings" }).click();
-  const project = await followProjectLink(page, "blog");
-  await project.getByRole("button", { name: "Remove project", exact: true }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+  await page.getByRole("menuitem", { name: "Delete project…" }).click();
+  await askDeleteProject(page, "blog");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete project" }).click();
   await closeSettingsAfterProject(page);
   await boardOf("All projects");
   const none = await board();

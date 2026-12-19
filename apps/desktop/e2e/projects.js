@@ -13,7 +13,8 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
-const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
+const { settingsAction } = require("./lib/settingsMenu");
+const { followProjectLink, askDeleteProject, closeSettingsAfterProject } = require("./lib/projectSettings");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "projects");
 const DATA = path.join(WORK, "data");
@@ -259,7 +260,7 @@ const threads = () =>
   );
   await projectPage.locator(".page-back").click();
   await projectPage.waitFor({ state: "detached" });
-  check((await settings.isVisible()) && (await activeSection()) === "Project settings", "Back from demo’s details returns to Project settings");
+  check((await settings.isVisible()) && (await activeSection()) === "Team", "Back from demo’s details returns to Team");
   await closeSettings();
   await kanbanOf("Research");
   check(await selected("Research"), "Closing Settings preserves the original Research board");
@@ -276,7 +277,7 @@ const threads = () =>
   const name = projectPage.getByRole("textbox", { name: "Project name" });
   const research = projectPage.locator(".setting-value", { hasText: "Research" });
   const add = projectPage.getByRole("button", { name: "Add folder…" });
-  const remove = projectPage.getByRole("button", { name: "Remove folder" });
+  const projectFolder = projectPage.locator(".project-folder-setting");
   check((await research.isVisible()) && (await edit.isVisible()) && !(await name.count()), "the project name is read-only until Edit");
   check((await add.boundingBox()).height > (await edit.boundingBox()).height, "Add folder is a larger drop target");
   await shot("project-settings");
@@ -292,21 +293,21 @@ const threads = () =>
   await settings.waitFor();
   const nav = await page.locator(".settings-nav-item").evaluateAll((items) => items.map((el) => `${el.textContent}${el.querySelector("svg") ? " +icon" : ""}`));
   check(
-    same(nav, ["Account", "Team", "Project settings", "New projects", "Providers", "Plugins", "Toggles", "Skills", "Closed chats", "Archived worktrees", "About"]),
-    "The app's Settings sidebar lists Project settings before New projects, with no icons",
+    same(nav, ["Account", "Team", "New projects", "Providers", "Plugins", "Toggles", "Skills", "Closed chats", "Archived worktrees", "About"]),
+    "The app's Settings sidebar lists Team before New projects, with no duplicate project list",
     nav,
   );
-  await settings.locator(".settings-nav-item", { hasText: /^Project settings$/ }).click();
-  const links = active.locator("button[data-project-id]");
+  await settings.locator(".settings-nav-item", { hasText: /^Team$/ }).click();
+  const links = active.locator(".team-projects[data-current] button[data-project-id]");
   const projects = await links.evaluateAll((buttons) => buttons.map((b) => [b.dataset.projectId, b.getAttribute("aria-label"), b.innerText.trim()]));
-  const expected = await page.evaluate(() => window.api.getState().then((s) => s.projects.map((p) => [p.id, p.name, p.name])));
-  check((await activeSection()) === "Project settings" && same(projects, expected), "Settings links to every project by name in sidebar order", { projects, expected });
-  await active.getByRole("button", { name: "No project", exact: true }).click();
+  const expected = await page.evaluate(() => window.api.getState().then((s) => s.projects.map((p) => [p.id, `${p.name} settings`, `${p.name} settings`])));
+  check((await activeSection()) === "Team" && same(projects, expected), "Team links to every project by name in sidebar order", { projects, expected });
+  await active.getByRole("button", { name: "No project settings", exact: true }).click();
   await projectPage.waitFor();
   check((await projectPage.locator(".project-settings-title").textContent()) === "No project", "No project has its own settings page");
   await projectPage.locator(".dialog-close").click();
   await projectPage.waitFor({ state: "detached" });
-  check((await settings.isVisible()) && (await activeSection()) === "Project settings", "Close returns to the project links in Settings");
+  check((await settings.isVisible()) && (await activeSection()) === "Team", "Close returns to the project links under Team");
   await closeSettings();
 
   // ---- no project to pick: a Kanban's box starts a task in its project; a worktree picked in it, the Kanban stays, the box set
@@ -399,7 +400,7 @@ const threads = () =>
   await projectSettings("Research");
   await pickFolder(OTHER);
   await add.click();
-  await remove.waitFor();
+  await projectFolder.waitFor();
   await edit.click();
   await name.fill("  Launch  ");
   await name.press("Enter");
@@ -424,11 +425,13 @@ const threads = () =>
   const commits = projectPage.locator('button.pill[aria-label="Commits"]');
   await push.click();
   await page.getByRole("option", { name: "Push without asking", exact: true }).click();
-  await remove.click();
+  await settingsAction(page, projectFolder, "Disconnect folder");
   await add.waitFor();
   check((await push.textContent()) === "Push without asking" && launch().gitPermissions?.push === "allow", "unlinking keeps the project's GitHub instructions visible and saved");
   const mergeInto = projectPage.locator(".setting", { has: page.locator('.setting-label:text-is("Merge into")') });
-  check((await mergeInto.textContent()).includes("Repository default") && !(await mergeInto.locator("button").count()), "without a checkout the merge target stays visible without a branch picker");
+  const branch = mergeInto.getByRole("button", { name: "Merge into", exact: true });
+  check((await mergeInto.locator(".saved-merge-target").textContent()) === "Repository default" && !(await branch.count()) &&
+    await mergeInto.getByRole("button", { name: "About Merge into" }).isVisible(), "without a checkout the merge target and its help stay visible without a branch picker");
   await commits.click();
   await page.getByRole("option", { name: "Don’t commit", exact: true }).click();
   await projectPage.locator('button.pill[aria-label="Push"]:disabled').waitFor({ timeout: 3000 });
@@ -465,12 +468,11 @@ const threads = () =>
   await taken.locator(".error-popup-close").click();
   await page.locator(".error-popup").waitFor({ state: "detached", timeout: 3000 });
   await drop(OTHER);
-  await remove.waitFor({ timeout: 5000 });
+  await projectFolder.waitFor({ timeout: 5000 });
   await cdp.detach();
-  const branch = mergeInto.getByRole("button", { name: "Merge into" });
   check(launch().path === OTHER && (await commits.textContent()) === "Don’t commit" && (await branch.isVisible()) && (await branch.isDisabled()),
     "dropping a folder keeps commits off and Merge into visible but disabled");
-  await remove.click();
+  await settingsAction(page, projectFolder, "Disconnect folder");
   await add.waitFor();
   await closeProjectPage();
   check(!("path" in launch()), "× took its folder away");
@@ -480,36 +482,38 @@ const threads = () =>
   await kanbanOf("Launch");
   const setUp = page.locator('.kanban .notice[aria-label="Set up"]');
   await setUp.waitFor({ timeout: 5000 });
-  check(!(await page.locator(".kanban .composer").count()) && same(await setUp.locator("button").allTextContents(), ["Choose folder…"]) &&
+  check(!(await page.locator(".kanban .composer").count()) && same(await setUp.locator(".notice-words p").allTextContents(), ["Folder disconnected", "Pick a location for this project."]) &&
+    same(await setUp.locator("button").allTextContents(), ["Choose folder…"]) &&
     same((await kanbanTasks()).sort(), ["plan the launch", toolMessage.slice(0, 80)].sort()),
-    "after Remove folder, Launch keeps its chats and offers only Choose folder… in place of the composer");
+    "after Disconnect folder, Launch keeps its chats and offers only Choose folder… in place of the composer");
   await pickFolder(OTHER);
   await setUp.getByRole("button", { name: "Choose folder…" }).click();
   await page.locator(".kanban .composer").waitFor({ timeout: 5000 });
   check(launch().path === OTHER && launch().gitPermissions?.commits === false && (await taskRow("plan the launch").isVisible()) && !(await setUp.count()),
     "Choose folder… restores the original project's composer with its chats and settings intact");
 
-  // ---- removing a project without a folder asks first too
+  // ---- deleting a project without a folder asks first too
   await projectSettings("Launch");
-  await remove.click();
+  await settingsAction(page, projectFolder, "Disconnect folder");
   await add.waitFor();
-  await projectPage.getByRole("button", { name: "Remove project" }).click();
+  await projectPage.locator(".page-back").click();
+  await projectPage.waitFor({ state: "detached" });
+  await askDeleteProject(page, "Launch");
   const alert = page.getByRole("alertdialog");
   await alert.waitFor({ timeout: 5000 });
   check(
-    (await alert.locator(".alert-title").textContent()) === "Remove “Launch”?" &&
-      (await alert.locator(".alert-description").textContent()) === "Removes it from the sidebar. Nothing on disk is deleted.",
-    "Remove project in a folderless project's settings asks first",
+    (await alert.locator(".alert-title").textContent()) === "Delete “Launch”?" &&
+      (await alert.locator(".alert-description").textContent()) === "This permanently deletes the project from Void. Local files stay on disk.",
+    "Deleting a folderless project from Team asks first",
     await alert.textContent(),
   );
-  await alert.getByRole("button", { name: "Remove" }).click();
+  await alert.getByRole("button", { name: "Delete project" }).click();
   await projectRow("Launch").waitFor({ state: "detached", timeout: 5000 });
   await closeSettingsAfterProject(page);
-  check(same(await projectNames(), ["demo", "No project", "My Notes"]) && fs.existsSync(path.join(DATA, "threads", `${planned.id}.json`)), "Remove takes it out of the app; its chat is still on disk", await projectNames());
+  check(same(await projectNames(), ["demo", "No project", "My Notes"]) && fs.existsSync(path.join(DATA, "threads", `${planned.id}.json`)), "Deleting the project preserves its chat on disk", await projectNames());
 
   // ---- New project's Existing GitHub Repo: with repositories to suggest (the folders Claude Code was used in, but the
-  // projects'), the menu stays open, in its place the suggestions, a folder each, then Choose folder… (the system's folder
-  // picker); closed, it's how a project's made again
+  // projects'), the menu stays open with Choose folder… (the system's folder picker) first and the suggestions below.
   const menuShown = () =>
     page.locator(".menu").last().locator(":scope .menu-item, :scope .menu-separator").evaluateAll((els) =>
       els.map((el) => (el.matches(".menu-separator") ? "—" : `${el.querySelector(".label")?.textContent} ${el.querySelector("svg")?.getAttribute("class")?.match(/lucide-([a-z-]+)/)?.[1] ?? ""}`.trim())),
@@ -523,8 +527,8 @@ const threads = () =>
   await page.getByRole("menuitem", { name: "other-repo" }).waitFor({ timeout: 5000 }).catch(() => {});
   const suggested = await menuShown();
   check(
-    same(suggested, ["other-repo folder", "sketches folder", "—", "Choose folder… folder-plus"]),
-    "Existing GitHub Repo keeps the menu open, its entries in its place: the repositories suggested (not demo's: it's a project), a folder each, then Choose folder…",
+    same(suggested, ["Choose folder… folder-plus", "—", "other-repo folder", "sketches folder"]),
+    "Existing GitHub Repo lists Choose folder… first, then suggested repositories excluding projects already added",
     suggested,
   );
   await shot("existing-repo");
@@ -541,6 +545,13 @@ const threads = () =>
   const worktreesOf = (dir) => execFileSync("git", ["worktree", "list", "--porcelain"], { cwd: dir, env }).toString().split("\n").filter((l) => l.startsWith("worktree ")).length;
   await page.getByRole("menuitem", { name: "Existing GitHub Repo" }).click();
   await page.getByRole("menuitem", { name: "sketches" }).click({ timeout: 5000 });
+  check(
+    (await alert.locator(".alert-title").textContent()) === "Add “sketches” as a project?" &&
+      (await alert.locator(".alert-description").textContent()).includes("sketches") &&
+      (await projectRow("sketches").count()) === 0 && (await page.locator(".page-pending").count()) === 0,
+    "a suggested folder asks first, before making a project or opening its board",
+  );
+  await alert.getByRole("button", { name: "Add project", exact: true }).click();
   // Its page at once, its folder's name over it, as a project made's: never waiting on the folder to be added (a page that
   // waited would show none of its own).
   const addedAtOnce = await page.waitForFunction(() => document.querySelector(".page-pending .bar-title")?.textContent === "sketches", null, { polling: "raf", timeout: 3000 }).then(() => true, () => false);
@@ -670,6 +681,15 @@ const threads = () =>
   );
   await shot("picker-suggested");
   await page.getByRole("menuitem", { name: "other-repo" }).click();
+  await alert.getByRole("button", { name: "Cancel" }).click();
+  await kanbanOf("All projects");
+  check(
+    (await projectRow("other-repo").count()) === 0 && (await page.locator(".kanban .composer textarea").inputValue()) === "Tidy the readme" && (await attachment.count()) === 1,
+    "canceling a suggestion leaves the board, draft and attached file in place",
+  );
+  await projectPicker.click();
+  await page.getByRole("menuitem", { name: "other-repo" }).click();
+  await alert.getByRole("button", { name: "Add project", exact: true }).click();
   await kanbanOf("other-repo");
   const picked = {
     picker: await projectPicker.count(),

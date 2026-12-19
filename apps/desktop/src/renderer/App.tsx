@@ -22,6 +22,7 @@ import { NewChat } from "./NewChat";
 import { PopupBoundary } from "./popups";
 import { answer, changeSettings, renameProject, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus } from "./queries";
 import { RemoteTaskPage } from "./RemoteTask";
+import { OpeningRemote } from "./remoteReads";
 import { ChatRequests } from "./ChatRequests";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
 import { InviteDialog } from "./InviteDialog";
@@ -97,7 +98,7 @@ function Shell({ state }: { state: AppState }) {
   useWindowDrops();
   const page = { shell, actions };
   return (
-    <>
+    <OpeningRemote.Provider value={shell.openingRemote}>
       <Group orientation="horizontal" className={clsx("app", incognito && "incognito")} defaultLayout={sidebarLayout.defaultLayout} onLayoutChanged={sidebarLayout.onLayoutChanged}>
         <Panel id="sidebar" defaultSize="264px" minSize="200px" maxSize="480px" groupResizeBehavior="preserve-pixel-size">
           <Sidebar state={state} projects={shell.listedProjects} shown={shell.here} thread={shell.thread ?? null} current={view.kind === "remote" ? view.taskId : (shell.taskRoot?.id ?? null)} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
@@ -120,7 +121,7 @@ function Shell({ state }: { state: AppState }) {
       </Group>
       <Dialogs {...page} />
       <ImageViewer />
-    </>
+    </OpeningRemote.Provider>
   );
 }
 
@@ -181,7 +182,8 @@ function Crumb({ shell: { back, allBoard, setView, showBoard } }: { shell: Shell
 
 function RemotePage({ shell, taskId }: PageProps & { taskId: string }) {
   const remote = shell.state.remoteTasks.find((t) => t.id === taskId);
-  if (remote) return <RemoteTaskPage task={remote} viewer={shell.state.cloud.me?.id} crumb={<Crumb shell={shell} />} />;
+  const viewer = shell.state.cloud.me?.id;
+  if (remote && viewer) return <RemoteTaskPage key={remote.id} task={remote} viewer={viewer} crumb={<Crumb shell={shell} />} />;
   return (
     <div className="remote-task">
       <EmptyState>No longer shared</EmptyState>
@@ -384,7 +386,6 @@ function Dialogs({ shell, actions }: PageProps) {
           project={project}
           onClose={() => shell.setProjectSettingsFor(null)}
           onRename={(name) => renameProject(project.id, name)}
-          onRemove={() => actions.removeProject(project.id)}
           onSetFolder={(path) => (project.remote ? setUpFolder(project.id, path ?? undefined) : setProjectFolder(project.id, path))}
         />
       )}

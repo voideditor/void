@@ -376,6 +376,10 @@ const launch = async () => {
     3000,
   );
   check(!!sessionAgain && sessionAgain.board === "demo", "New session after New review bot: its board's box making a Session again, folded, focused", sessionAgain);
+  // + New: the current project's board, its box focused (Andrew's).
+  await page.locator('.sidebar-top .row-main .label:text-is("New")').click();
+  const fromNew = await until(() => page.evaluate(() => (document.activeElement?.matches(".kanban .new-chat textarea") ? document.querySelector(".kanban .board-title")?.textContent : null)), 3000);
+  check(fromNew === "demo", "+ New opens the current project's board with the composer focused", fromNew);
 
   // ---- a task double-clicked in the sidebar: its name in place to type over, as its ⋯'s Rename (its page opened by the
   // first click); Enter renames it

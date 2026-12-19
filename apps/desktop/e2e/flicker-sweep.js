@@ -18,7 +18,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
-const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
+const { askDeleteProject, closeSettingsAfterProject } = require("./lib/projectSettings");
 const WORK = path.join(TMP, "flicker-sweep");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -262,18 +262,17 @@ const RECORDER = `(() => {
     );
     check(values(log).every((v) => v.input || v.row) && values(log).at(-1).row, "a new project's name stays until its row takes its place", values(log));
   }
-  // Removing the project shown: the Kanban goes to the first project's at once, not through none.
+  // Deleting the project shown goes straight to the first project's board.
   await more(row("fresh"));
-  await menuItem("Project settings").click();
-  const project = await followProjectLink(page, "fresh");
-  await project.getByRole("button", { name: "Remove project", exact: true }).click();
+  await menuItem("Delete project…").click();
+  await askDeleteProject(page, "fresh");
   {
     const first = await page.locator(".tree .row .label").first().textContent();
     const log = await watch(
       // The Kanban shown, by its title ("…"), its project's name.
       () => document.querySelector(".kanban .board-title")?.textContent.replace(/^Project /, "") ?? null,
       async () => {
-        await page.click('.alert button:has-text("Remove")');
+        await page.getByRole("alertdialog").getByRole("button", { name: "Delete project" }).click();
         await page.locator('.tree .row .label:text-is("fresh")').waitFor({ state: "detached", timeout: 15000 });
       },
     );

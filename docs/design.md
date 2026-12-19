@@ -1099,7 +1099,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   flips back and forth), the words take the box's whole width and the buttons a row of their own under them, at its right
   (the user's call, Dec 18: "session and just me and send button shouldnt push the textbox leftwards ... if its multiline,
   there should be a footer row with all those buttons so they dont take up right whitespace"), as ChatGPT's box does.
-  Opened out, they're at its bottom right, by the Status, Priority and You pills, where they were folded: Just me is
+  Opened out, they're at its bottom right, by the Status, Priority and You pills, where they were folded; words of more
+  than a line keep their row as it opens or folds, the pills growing in beside them, so neither the words nor the box
+  jump (the user's call, Dec 18: "if i have existing multiline and expand/collapse it looks buggy": they were taken out
+  of their row as it opened, over the words' last line, the box falling 32px before it grew). Just me is
   never moved by opening or folding, and is in Makes' color (the user's call, Dec 18: "expanding/collapsing jitters just
   me ... should be just consistent look like how session option picker looks"). Makes is as wide as its picked choice's words, fitting them (the user's call, Dec 18: "it should fit naturally": kept as
   wide as its widest choice, it left too much room after its mark). Below the box, its arrows and the Worktree and Project

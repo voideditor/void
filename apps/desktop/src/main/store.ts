@@ -15,8 +15,8 @@ export interface StoredProject {
   name: string;
   /** A repository's own checkout, or a plain folder; none for a project without one. */
   path?: string;
-  /** A folder removed in settings leaves the project's GitHub identity in place for team tasks and memories. */
-  detachedRepo?: string;
+  /** Disconnecting keeps the GitHub identity. Null marks a disconnected plain folder, absent means never disconnected. */
+  detachedRepo?: string | null;
   /** Removed from the app: its chats are kept, and come back if it's added again. */
   removedAt?: number;
   /**

@@ -58,9 +58,9 @@ async function readFirst(): Promise<Welcome | null> {
     ["privacy-mode", api.getPrivacyMode],
     ["cancel-stale-reviews", api.getCancelStaleReviews],
     ["caffeinate", api.getCaffeinate],
-    ["Project folder", api.getProjectsFolder],
-    ["Worktree folder", api.getWorktreesFolder],
-    ["Worktree mode", api.getWorktreeMode],
+    ["Default project location", api.getProjectsFolder],
+    ["Default worktree location", api.getWorktreesFolder],
+    ["New worktree mode", api.getWorktreeMode],
     ["skills", api.skills],
     // Providers' Add provider: its list there as it opens, not Loading providers… first.
     ["provider-choices", api.providerChoices],

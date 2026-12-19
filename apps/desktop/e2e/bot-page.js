@@ -14,6 +14,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "bot-page");
 const OUT = path.join(TMP, "shots");
@@ -854,11 +855,10 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // Even with saved reviewers, the project's settings have no reviewer list.
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click({ button: "right" });
   await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
-  const settings = page.locator(".page.project-settings");
-  await settings.locator(".settings-page").waitFor();
+  const settings = await followProjectLink(page, "demo");
   check(!(await settings.locator('.setting-label:text-is("Reviewers")').count()), "Project settings omit Reviewers even with saved bots");
   await page.keyboard.press("Escape");
-  await settings.waitFor({ state: "detached" });
+  await closeSettingsAfterProject(page);
 
   // Simulate removal elsewhere while the bot page is open. The board's own Delete action is tested below.
   await page.evaluate((id) => window.api.deleteRepoReviewer(id), made.id);

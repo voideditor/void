@@ -18,6 +18,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const WORK = path.join(TMP, "flicker-sweep");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -263,7 +264,9 @@ const RECORDER = `(() => {
   }
   // Removing the project shown: the Kanban goes to the first project's at once, not through none.
   await more(row("fresh"));
-  await menuItem("Remove").click();
+  await menuItem("Project settings").click();
+  const project = await followProjectLink(page, "fresh");
+  await project.getByRole("button", { name: "Remove project", exact: true }).click();
   {
     const first = await page.locator(".tree .row .label").first().textContent();
     const log = await watch(
@@ -275,6 +278,7 @@ const RECORDER = `(() => {
       },
     );
     check(JSON.stringify(values(log)) === JSON.stringify(["fresh", first]), "removing the project shown goes straight to the first project's Kanban", values(log));
+    await closeSettingsAfterProject(page);
   }
 
   // ---- archiving a task, from its row's menu on its project's Kanban: its row goes with its menu

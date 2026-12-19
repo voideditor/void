@@ -1,3 +1,7 @@
+.review {
+  margin-bottom: clamp(24px, 4vw, 44px);
+}
+
 /* Each pair shares three tracks so its titles, descriptions and demos line up. */
 .columns {
   display: grid;

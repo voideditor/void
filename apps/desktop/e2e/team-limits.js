@@ -1,5 +1,5 @@
 // Sharing is unlimited for a week from the second sender, or through ten sends if that lasts longer.
-// A detached project exercises real sharing without a checkout. External links open only in the test recorder.
+// A temporary checkout exercises the board composer and sharing. External links open only in the test recorder.
 // Usage: node e2e/team-limits.js [screenshot directory]
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
@@ -26,11 +26,23 @@ const PROJECT = "releases";
 function setup(cloud) {
   const WORK = fs.mkdtempSync(path.join(TMP, "team-limits-"));
   const DATA = path.join(WORK, "data"), HOME = path.join(WORK, "home"), BIN = path.join(WORK, "bin");
-  for (const dir of [DATA, HOME, BIN]) fs.mkdirSync(dir);
-  fs.writeFileSync(path.join(BIN, "git"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  const checkout = path.join(HOME, PROJECT);
+  for (const dir of [DATA, HOME, BIN, checkout]) fs.mkdirSync(dir);
+  // Sharing groups chats by worktree. Give each new task its own folder, with no real Git or network access.
+  const fakeGit = `#!/bin/sh
+[ "$PWD" = "$HOME/releases" ] || exit 1
+case "$*" in
+  "remote get-url origin") echo "https://github.com/acme/releases.git" ;;
+  "rev-parse --verify --quiet HEAD^{commit}") exit 0 ;;
+  "worktree add -b "*) mkdir "$5" ;;
+  *) exit 1 ;;
+esac
+`;
+  fs.writeFileSync(path.join(BIN, "git"), fakeGit, { mode: 0o755 });
   fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
   const write = (name, value) => fs.writeFileSync(path.join(DATA, name), JSON.stringify(value));
-  write("projects.json", [{ id: PROJECT, name: "Releases", detachedRepo: "github.com/acme/releases", teams: [ACME, SIDE] }]);
+  write("projects.json", [{ id: PROJECT, name: "Releases", path: checkout, teams: [ACME, SIDE] }]);
+  write("worktree-mode.json", { mode: "git" });
   write("team.json", { current: ACME });
   write("chat-settings.json", { mode: "legacy" });
   write("api-keys.json", { anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } });

@@ -18,7 +18,7 @@ const teamId = "team";
 const scope = { teamId, projectId: "shop", userId: "me" };
 const thread = { id: "chat", projectId: "local", teamId, creator: { id: "me" } };
 const projects = [
-  { id: "shop", org_id: teamId, repo: "github.com/test/shop" },
+  { id: "shop", org_id: teamId, repo: "github.com/test/shop", name: "Shop" },
   { id: "other", org_id: teamId, repo: "github.com/test/other" },
   { id: "another", org_id: "second", repo: "github.com/test/shop" },
 ].map((row) => ({ ...row, removed_at: null }));
@@ -155,6 +155,20 @@ test("project key suggestions, consent, movement and access", async (t) => {
   assert.deepEqual(await peer.values(), { [key]: value });
   await api.removeEnvVar("local", key);
   assert.deepEqual(await peer.values(), { [key]: another });
+  // A member removes the project. Neither account can run commands with its keys.
+  const removed = await session.client.rpc("remove_team_project", { p_org: teamId, p_project: "shop" });
+  assert.equal(removed.error, null);
+  keepTeamProjects(fake.db.projects);
+  assert.deepEqual(await peer.values(), {});
+  assert.deepEqual(await api.teamKeys(teamId, "peer"), []);
+  signIn("me");
+  assert.deepEqual(await (await access()).values(), {});
+  assert.equal((await api.teamKeys(teamId, "me"))[0].removedProject, "Shop");
+  assert.equal(fake.db.projectKeys[0].version, version);
+  fake.db.projects.find((p) => p.id === "shop").removed_at = null;
+  keepTeamProjects(fake.db.projects);
+  signIn("peer");
+  assert.deepEqual(await (await access()).values(), { [key]: another });
   fake.db.org_members = fake.db.org_members.filter((m) => m.user_id !== "peer");
   assert.deepEqual(await peer.values(), {});
   await assert.rejects(api.teamKeys(teamId, "peer"));

@@ -20,6 +20,7 @@ import { useRevealing } from "./moved";
 import { openProject } from "./openProjects";
 import { editThread, markRead, markUnread, renameProject, renameThread, STATUS_EVERY, statusQuery } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
+import { reachLink } from "./settingsLinks";
 import type { ShellActions } from "./shellActions";
 import { openSide } from "./sideTabs";
 import { taskChats } from "./seen";
@@ -123,7 +124,7 @@ export function TaskFacts({ state, task }: { state: AppState; task: Thread }) {
 /** A board's state (its page's, the sidebar's list's): no side chats, which are no task's rows (docs/design.md, A side chat). */
 export const boardState = (state: AppState): AppState => (state.threads.some(isSideChat) ? { ...state, threads: state.threads.filter((t) => !isSideChat(t)) } : state);
 
-export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openBot" | "removeBot" | "renameBot" | "openSettings" | "openProjectSettings" | "openKanban" | "mergeBranches" | "archiveWorktree" | "deleteWorktree" | "remove">;
+export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openBot" | "removeBot" | "renameBot" | "openSettings" | "showProjectInSettings" | "openKanban" | "mergeBranches" | "archiveWorktree" | "deleteWorktree" | "remove">;
 
 export type LocalRow = Extract<Row, { kind: "local" }>;
 
@@ -238,9 +239,9 @@ function useBoardMenu(project: Project | null, justMeFor: string | null, actions
   const key = justMeFor ?? project?.id;
   const incognito = useIncognito(key);
   const menu: MenuEntry[] = [
-    project ? { label: "Project settings", run: () => actions.openProjectSettings(project.id) } : { label: "Settings", run: actions.openSettings },
+    project ? { label: "Project settings", read: reachLink, run: () => actions.showProjectInSettings(project.id) } : { label: "Settings", run: actions.openSettings },
   ];
-  if (key && !project?.remote) menu.push({ label: "Just me", checked: incognito, run: () => setIncognito(key, !incognito) });
+  if (key && !project?.needsSetup) menu.push({ label: "Just me", checked: incognito, run: () => setIncognito(key, !incognito) });
   return { menu, incognito };
 }
 
@@ -252,7 +253,7 @@ function BoardMenu({ project, menu, children }: { menu: MenuEntry[]; project: Pr
   // New › on the board: its box making that, opened out, as every New opens it.
   const kinds = newEntries((kind) => askBox(kind));
   return (
-    <RightClickMenu entries={project?.remote ? menu : [{ label: "New", submenu: kinds }, "separator", ...menu]}>
+    <RightClickMenu entries={project?.needsSetup ? menu : [{ label: "New", submenu: kinds }, "separator", ...menu]}>
       {children}
     </RightClickMenu>
   );
@@ -322,7 +323,8 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
       <BoardMenu menu={menu} project={project}>
         <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()} onContextMenu={offRows}>
           <div className="kanban-tasks">
-            {visible.length === 0 && (rows.length > 0 ? <p className="empty kanban-empty">No sessions match</p> : <EmptyState>Send a message to start a session</EmptyState>)}
+            {visible.length === 0 && rows.length > 0 && <p className="empty kanban-empty">No sessions match</p>}
+            {rows.length === 0 && !project?.needsSetup && <EmptyState>Send a message to start a session</EmptyState>}
             {tasks}
             {reviewers.length > 0 && (
               <BoardBots bots={reviewers} me={state.cloud.me?.name ?? null} placeOf={placeOf} {...bots} renaming={renaming} setRenaming={setRenaming} actions={actions} />

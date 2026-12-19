@@ -1,4 +1,4 @@
-import { ArchiveRestore, ArrowLeft, ChevronRight, Folder, Trash2, Undo2, type LucideIcon } from "lucide-react";
+import { ArchiveRestore, ArrowLeft, Trash2, Undo2, type LucideIcon } from "lucide-react";
 import { Dialog, VisuallyHidden } from "radix-ui";
 import { Fragment, Suspense, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -11,9 +11,9 @@ import { ChatSettings, ProviderSettings } from "./settings/AiSettings";
 import { AppearanceSettings, BrowserSettings, CaffeinateSettings, PrivacySettings, ReviewSettings, TeammateSettings, UpdateSettings } from "./settings/ConfigurationSettings";
 import { GitSettings } from "./settings/GitSettings";
 import { MemoryControls, memoryQuery } from "./settings/MemorySettings";
-import { MemorySetting, projectAccess, ProjectGeneralSettings, type ProjectSettingsProps } from "./settings/ProjectSettings";
+import { MemorySetting, projectAccess, ProjectGeneralSettings, ProjectLinks, type ProjectSettingsProps } from "./settings/ProjectSettings";
 import { ProjectsSettings } from "./settings/ProjectsSettings";
-import { SavedKeys } from "./settings/SavedKeys";
+import { ProjectKeys } from "./settings/SavedKeys";
 import { TeamsSettings } from "./settings/ShareSettings";
 import { SkillsSettings } from "./settings/SkillsSettings";
 import type { SettingsLink } from "./settingsLinks";
@@ -63,8 +63,8 @@ export function whenSettingsRead(open: () => void): void {
 }
 
 /** Settings' sections (sectionsOf). */
-export type SettingsSection = "account" | "share" | "providers" | "api-keys" | "plugins" | "configurations" | "skills" | "archived" | "worktrees" | "project-settings" | "projects";
-type ProjectSection = "general" | "memories" | "git";
+export type SettingsSection = "account" | "share" | "project-settings" | "projects" | "providers" | "plugins" | "configurations" | "skills" | "archived" | "worktrees" | "about";
+type ProjectSection = "general" | "env-vars" | "memories" | "git";
 
 /**
  * Where a link goes (SettingsLink): its section, and the part it points at there, which is shown in the page's middle and lit
@@ -77,6 +77,10 @@ function placeOf(link: SettingsLink): { section: SettingsSection; part: string }
       return { section: "share", part: ".team-settings .setting-plan" };
     case "team-members":
       return { section: "share", part: `.team-settings[data-team="${CSS.escape(link.teamId)}"] .share-owner` };
+    case "team-project":
+      return { section: "share", part: `.team-projects [data-project-id="${CSS.escape(link.projectId)}"]` };
+    case "project-settings":
+      return { section: "project-settings", part: `[data-project-id="${CSS.escape(link.projectId)}"]` };
     case "new-team":
       return { section: "share", part: ".share-new .button" };
     case "add-provider":
@@ -127,7 +131,7 @@ export function SettingsModal({ open, onOpenChange, section, onSectionChange, st
   const at = typeof section === "string" ? { section, part: null, link: null } : { ...placeOf(section), link: section };
   // A link to a coding agent's Sign in opens its form there.
   const signIn = at.link?.to === "sign-in" ? at.link : null;
-  const sections = sectionsOf(state, actions, onSectionChange, <ProviderSettings onUnsavedChange={setUnsaved} onEscapeChange={onEscapeChange} signIn={signIn} />);
+  const sections = sectionsOf(state, actions, <ProviderSettings active={at.section === "providers"} onUnsavedChange={setUnsaved} onEscapeChange={onEscapeChange} signIn={signIn} />);
   return (
     // Back, the header × and Escape all respect an unsaved sign-in.
     <Dialog.Root open={open} onOpenChange={(next) => (next || !unsaved ? onOpenChange(next) : onSectionChange("providers"))}>
@@ -165,8 +169,9 @@ export function ProjectSettingsPage({ project, cloud, onClose, ...props }: Proje
       label: "General",
       headingClass: "divider project-settings-title",
       heading: <Tip label={project.name} cut><span className="label">{project.name}</span></Tip>,
-      content: <ProjectGeneralSettings project={project} {...props} />,
+      content: <ProjectGeneralSettings project={project} access={access} {...props} />,
     },
+    { id: "env-vars", label: "Environment variables", content: <ProjectKeys project={project} cloud={cloud} /> },
     {
       id: "memories", label: "Memories",
       content: (
@@ -186,7 +191,10 @@ export function ProjectSettingsPage({ project, cloud, onClose, ...props }: Proje
           aria-describedby={undefined}
           style={pageStyle()}
           onCloseAutoFocus={(event) => {
-            const link = document.querySelector<HTMLButtonElement>(`.page.settings [data-project-id="${CSS.escape(project.id)}"]`);
+            // Both sections can be visible at once. Prefer the link in the selected section.
+            const view = document.querySelector<HTMLElement>(".page.settings .settings-page");
+            const links = view ? [...view.querySelectorAll<HTMLButtonElement>(`[data-project-id="${CSS.escape(project.id)}"]`)].filter((el) => inSight(view, el)) : [];
+            const link = links.find((el) => el.closest('[data-section][data-state="active"]')) ?? links.at(0);
             if (!link) return;
             event.preventDefault();
             link.focus({ preventScroll: true });
@@ -215,7 +223,7 @@ function SettingsExit({ back, unsaved }: { back?: boolean; unsaved: boolean }) {
 }
 
 /** Every section, in order. */
-function sectionsOf(state: AppState, actions: SettingsActions, show: (id: SettingsSection) => void, providers: ReactNode): Section[] {
+function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactNode): Section[] {
   const archived = state.threads.filter((t) => t.archivedAt).sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0));
   const worktrees = state.projects.flatMap((project) => project.archived.map((worktree) => ({ project, worktree })));
   // Where they're from, when they're from more than one project.
@@ -238,33 +246,16 @@ function sectionsOf(state: AppState, actions: SettingsActions, show: (id: Settin
   }));
   return [
     { id: "account", label: "Account", content: <AccountSettings me={state.cloud.me?.name ?? null} /> },
-    { id: "share", label: "Team", content: <TeamsSettings cloud={state.cloud} show={showLit} /> },
+    { id: "share", label: "Team", content: <TeamsSettings cloud={state.cloud} projects={state.projects} openProject={actions.openProjectSettings} show={showLit} /> },
+    { id: "project-settings", label: "Project settings", content: <ProjectLinks projects={state.projects} openProject={actions.openProjectSettings} /> },
+    { id: "projects", label: "New projects", content: <ProjectsSettings /> },
     { id: "providers", label: "Providers", content: providers },
-    { id: "api-keys", label: "API keys", content: <SavedKeys projects={state.projects} cloud={state.cloud} openProject={actions.openProjectSettings} show={show} /> },
     { id: "plugins", label: "Plugins", content: <Suspense fallback={null}><PluginsPage /></Suspense> },
-    { id: "configurations", label: "Toggles", content: <><ChatSettings /><MemoryControls /><TeammateSettings account={state.cloud.me?.id} /><ReviewSettings /><CaffeinateSettings /><AppearanceSettings /><BrowserSettings /><PrivacySettings /><UpdateSettings /></> },
+    { id: "configurations", label: "Toggles", content: <><ChatSettings /><MemoryControls /><TeammateSettings account={state.cloud.me?.id} /><ReviewSettings /><CaffeinateSettings /><AppearanceSettings /><BrowserSettings /><PrivacySettings /></> },
     { id: "skills", label: "Skills", content: <SkillsSettings /> },
     { id: "archived", label: "Closed chats", content: <ArchivedList empty="No closed chats" back={{ label: "Restore", icon: Undo2 }} items={chats} /> },
     { id: "worktrees", label: "Archived worktrees", content: <ArchivedList empty="No archived worktrees" back={{ label: "Restore", icon: ArchiveRestore }} items={trees} /> },
-    {
-      id: "project-settings",
-      label: "Project settings",
-      content: state.projects.map((project) => (
-        <button
-          key={project.id}
-          type="button"
-          className="list-item project-settings-link"
-          data-project-id={project.id}
-          aria-label={project.name}
-          onClick={() => actions.openProjectSettings(project.id)}
-        >
-          <Folder size={14} />
-          <Tip label={project.name} cut><span className="label">{project.name}</span></Tip>
-          <ChevronRight size={14} />
-        </button>
-      )),
-    },
-    { id: "projects", label: "New projects", content: <ProjectsSettings /> },
+    { id: "about", label: "About", content: <UpdateSettings /> },
   ];
 }
 
@@ -300,11 +291,7 @@ const LINE = 36;
 /** What's lit, put out by this: one thing at a time. */
 let putOut: (() => void) | null = null;
 
-/**
- * Lights what a link into Settings points at (Lit: ui.css's `[data-linked]`, its ring flashing three times), as Team's Add
- * a member lights its invite link (showLit), from its start again if it's lit already; what was lit before goes out at
- * once. It goes out by itself once its third flash is over. Then nothing's left to light (null).
- */
+/** Restart the two flashes on each visit and clear the previous link immediately. */
 function light(el: HTMLElement): null {
   putOut?.();
   // A layout between, so its animation starts over.

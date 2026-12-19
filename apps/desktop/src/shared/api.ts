@@ -5,7 +5,7 @@ import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdat
 import type { WorkState } from "./kanban";
 import type { BillingTeam, MemorySettings, TeamLimit } from "./teams";
 import type { WorktreeMode } from "./worktreeMode";
-import type { OutgoingMessage, SavedKeyInfo, TeamKeyInfo, TeammateMessages } from "./types";
+import type { OutgoingMessage, TeamKeyInfo, TeammateMessages } from "./types";
 
 /** The ID of the message the page is already showing, and whether the chat's branch was merged. */
 type SendOptions = { id?: string | undefined; pastMerge?: boolean };
@@ -24,7 +24,7 @@ export interface Api {
   /** Adds the repo at `path`, or asks for a folder with none; `error` says why the folder can't be a project. */
   addProject: (path?: string) => Promise<{ state: AppState; projectId: string | null; error?: string }>;
   /** Takes the project out of the app; adding it again brings its chats back. */
-  removeProject: (projectId: string) => Promise<AppState>;
+  removeProject: (projectId: string, teamId: string | null, scope?: GitScope) => Promise<AppState>;
   /** A new project: with a private repository on the user's GitHub, or local. `error`: made, but its first push failed. */
   createProject: (name: string, how: NewProjectKind) => Promise<{ state: AppState; projectId: string; error?: string }>;
   renameProject: (projectId: string, name: string) => Promise<AppState>;
@@ -35,7 +35,7 @@ export interface Api {
   /** Update the scoped team's GitHub instructions or, without a scope, the local project's instructions. */
   setGitPermissions: (projectId: string, change: Partial<GitPermissions>, scope?: GitScope) => Promise<AppState>;
   /**
-   * A team's project not on this computer, set up here (main/teamProjects.ts): its repository cloned, or a folder of it chosen
+   * Set up a team project or reconnect a local project by cloning its repository or choosing its folder
    * (at `path`, or asked for). `projectId`: the project here (null, none chosen, or `error`: the folder isn't its checkout).
    */
   setUpProject: (projectId: string, how: "clone" | "folder", path?: string) => Promise<{ state: AppState; projectId: string | null; error?: string }>;
@@ -74,6 +74,7 @@ export interface Api {
   createAgent: (task: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
   /** A side chat beside the chat `beside` (docs/design.md, A side chat): a plain chat in its worktree; `id`, the page's, which shows it at once. */
   createSideChat: (beside: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
+  refreshTeams: () => Promise<void>;
   switchTeam: (teamId: string) => Promise<void>;
   /** Makes a team, its maker its owner, and shows it: its id. */
   createTeam: (name: string) => Promise<string>;
@@ -156,7 +157,6 @@ export interface Api {
   /** A new order for all projects (parent null), or a project's worktrees. */
   reorder: (kind: SortableKind, parent: string | null, ids: string[]) => Promise<AppState>;
   getAiSettings: () => Promise<AiSettings>;
-  savedKeys: () => Promise<SavedKeyInfo[]>;
   teamKeys: (teamId: string, userId: string) => Promise<TeamKeyInfo[]>;
   /** null publishes a local key. A specific revision moves that shared key back to this computer. */
   changeKeyScope: (id: string, scope: GitScope, name: string, version: string | null) => Promise<void>;

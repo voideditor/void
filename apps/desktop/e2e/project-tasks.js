@@ -37,7 +37,7 @@ git(REPO, "init", "-qb", "main");
 git(REPO, "add", ".");
 git(REPO, "commit", "-qm", "init");
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }, { id: "p-empty", name: "empty" }]));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 const at = Date.now() - 3 * 3600_000;
 let n = 0;
@@ -59,6 +59,7 @@ thread("Canceled 1", { canceledAt: at + 9 });
 thread("Task 20");
 thread("Done 2", { doneAt: at + 7 });
 for (let i = 1; i <= 6; i++) thread(`Archived ${i}`, { archivedAt: at + i });
+thread("Archived without a project", { projectId: null, archivedAt: at });
 
 const launch = async () => {
   const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
@@ -103,19 +104,19 @@ const launch = async () => {
     const arrowButton = row.querySelector(".row-expand");
     return {
       expanded: arrowButton.getAttribute("aria-expanded"),
-      // Its box (16 wide) right after the words; its icon (10, very small) centered in it, 3 on (the chevron's stroke ~6).
       gap: Math.round(arrowButton.getBoundingClientRect().left - row.querySelector(".row-main > .label").getBoundingClientRect().right),
-      icon: Math.round(arrowButton.querySelector("svg").getBoundingClientRect().left - row.querySelector(".row-main > .label").getBoundingClientRect().right),
+      size: [arrowButton.offsetWidth, arrowButton.offsetHeight],
+      icon: arrowButton.querySelector("svg").getBoundingClientRect().width,
+      background: getComputedStyle(arrowButton).backgroundColor,
       arrow: getComputedStyle(arrowButton).cursor,
       more: getComputedStyle(row.querySelector(".row-buttons button")).cursor,
       plus: getComputedStyle(document.querySelector('.sidebar-head button[aria-label="New project"]')).cursor,
     };
   });
-  check(
-    looks.expanded === "false" && Math.abs(looks.gap) <= 1 && Math.abs(looks.icon - 3) <= 1,
-    "a project's arrow right after its name, its chevron about 6 from its words, closed",
-    looks,
-  );
+  await arrow().hover();
+  const hovered = await arrow().evaluate((b) => getComputedStyle(b).backgroundColor);
+  check(looks.expanded === "false" && looks.gap === 2 && same(looks.size, [24, 24]) && looks.icon === 12 && hovered !== looks.background,
+    "a small project chevron sits in a 24px square button with a hover background", { looks, hovered });
   check(looks.arrow === "pointer" && looks.more === "pointer" && looks.plus === "pointer", "the pointing hand over a project's arrow and ⋯, and over Projects' +", looks);
 
   // ---- opening the project shows the first ten tasks and See more
@@ -134,42 +135,33 @@ const launch = async () => {
     { first, turned },
   );
 
-  // ---- the empty project takes one more row when expanded, its message aligned with task names
-  const empty = page.locator(".tree .group", { has: page.locator('.row-main > .label:text-is("No project")') });
+  // ---- No project is hidden with only archived sessions. Expanding a real empty project adds no placeholder.
+  check((await page.locator('.tree .row-main > .label:text-is("No project")').count()) === 0, "an archived session alone does not show No project");
+  const empty = page.locator(".tree .group", { has: page.locator('.row-main > .label:text-is("empty")') });
   const toggle = empty.getByRole("button", { name: "Sessions", exact: true });
   const closed = await empty.evaluate((group) => group.getBoundingClientRect().height);
-  await toggle.click();
-  const none = await empty.locator('.project-tasks-none:text-is("No sessions")').evaluate((el) => {
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    return {
-      height: el.getBoundingClientRect().height, margin: getComputedStyle(el).margin,
-      group: el.closest(".group").getBoundingClientRect().height,
-      left: range.getBoundingClientRect().left, taskLeft: document.querySelector(".project-tasks .row .label").getBoundingClientRect().left,
-    };
-  });
-  check(none.height === 34 && none.group - closed === 34 && none.margin === "0px" && none.left === none.taskLeft,
-    "The No sessions message takes exactly one sidebar row, with no extra margins and the same left edge as task titles", none);
+  await toggle.press("Enter");
+  const opened = await empty.evaluate((group) => group.getBoundingClientRect().height);
+  check((await toggle.getAttribute("aria-expanded")) === "true" && opened === closed && !(await empty.innerText()).includes("No sessions"),
+    "expanding an empty project from the keyboard adds no message or blank row", { closed, opened });
   await toggle.click();
 
-  // As Claude and ChatGPT list chats (the user's call, Dec 17): each title from its row's start, where its project's name starts,
-  // nothing before it; its status at its right end in its ⋯'s box (4 from the row's end), the ⋯ in its place while it's pointed at.
+  // A left slot for the indicator, including when it's blank. Only the menu on the right changes on hover.
   const listRow = page.locator('.project-tasks > .row[data-title="Started two"]');
   const rowLook = () =>
     listRow.evaluate((row) => {
       const r = (el) => el.getBoundingClientRect();
-      const mid = (el) => Math.round((r(el).left + r(el).width / 2) * 4) / 4;
       const name = r(row.closest(".group").querySelector(":scope > .row .row-main > .label"));
-      const end = row.querySelector(".row-end");
-      const mark = end.querySelector(".row-mark");
-      const more = end.querySelector(".row-buttons");
+      const mark = row.querySelector(".row-mark");
+      const more = row.querySelector(".row-buttons");
+      const title = r(row.querySelector(".row-main > .label"));
+      const blank = row.previousElementSibling.querySelector(".row-mark");
       return {
-        title: Math.round(r(row.querySelector(".row-main > .label")).left - name.left),
-        before: row.querySelector(".row-main").children.length,
-        end: Math.round(r(row).right - r(end).right),
+        before: r(mark).left === name.left && r(mark).right < title.left,
+        blank: !blank.childElementCount && r(blank).width === r(mark).width && r(blank.nextElementSibling).left === title.left,
+        end: Math.round(r(row).right - r(more).right),
         status: getComputedStyle(mark).visibility,
         more: getComputedStyle(more).visibility,
-        onePlace: mid(mark) === mid(more),
       };
     });
   const atRest = await rowLook();
@@ -177,8 +169,8 @@ const launch = async () => {
   const pointed = await rowLook();
   await page.mouse.move(700, 400);
   check(
-    same(atRest, { title: 0, before: 1, end: 4, status: "visible", more: "hidden", onePlace: true }) && same(pointed, { ...atRest, status: "hidden", more: "visible" }),
-    "a session's row, as Claude's and ChatGPT's chats: its title where its project's name starts, nothing before it; its status at its right end, the ⋯ in its place while it's pointed at",
+    same(atRest, { before: true, blank: true, end: 4, status: "visible", more: "hidden" }) && same(pointed, { ...atRest, more: "visible" }),
+    "session titles line up even with no status. Hover reveals ⋯ on the right and keeps the status visible on the left",
     { atRest, pointed },
   );
   await page.locator(".project-tasks .see-more").click();

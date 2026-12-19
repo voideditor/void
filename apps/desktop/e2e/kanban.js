@@ -11,6 +11,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { pickSpecView } = require("./lib/specMenu");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "kanban");
 const DATA = path.join(WORK, "data");
@@ -232,20 +233,20 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     "sent, Just me's off again: the box no longer says it, the board's own background",
   );
   check(JSON.stringify(await boardMenu()) === JSON.stringify(["Project settings", "Just me"]), "and unchecked in the ⋯");
-  // ⋯ › Project settings: the project's own settings page.
+  // ⋯ › Project settings highlights the project in Settings. Its link opens the details.
   await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
-  const projectSettings = page.locator(".page.project-settings");
-  await projectSettings.waitFor({ timeout: 5000 });
+  const projectSettings = await followProjectLink(page, "demo");
   const repo = await projectSettings.evaluate((el) => ({
     title: el.querySelector(".project-settings-title")?.textContent,
     rows: [...el.querySelectorAll(".setting-label")].map((l) => l.textContent),
     fullPage: el.clientWidth === window.innerWidth && el.clientHeight === window.innerHeight,
-    other: !!document.querySelector(".page.settings, .overlay"),
+    settings: !!document.querySelector(".page.settings"),
+    overlay: !!document.querySelector(".overlay"),
   }));
-  check(repo.title === "demo" && JSON.stringify(repo.rows.slice(0, 2)) === JSON.stringify(["Name", "Folder"]) && repo.fullPage && !repo.other, "Project settings fills the window with the project name and folder", repo);
+  check(repo.title === "demo" && JSON.stringify(repo.rows.slice(0, 2)) === JSON.stringify(["Name", "Folder"]) && repo.fullPage && repo.settings && !repo.overlay, "Project settings fills the window with the project name and folder", repo);
   check(!repo.rows.some((label) => label === "Reviewers" || label === "Repeats"), "Project settings omits Reviewers and Repeats", repo.rows);
   await page.keyboard.press("Escape");
-  await projectSettings.waitFor({ state: "detached" });
+  await closeSettingsAfterProject(page);
   await row("Write the docs").waitFor();
 
   // ---- a row's state, title with line counts and Just me, history, priority, creator and time.
@@ -257,6 +258,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     return {
       columns: [...r.children].map((c) => c.getAttribute("class")),
       under: Math.round(r.querySelector(".task-title > .label").getBoundingClientRect().left - group.querySelector(".kanban-heading .label").getBoundingClientRect().left),
+      inset: r.querySelector(".task-title").getBoundingClientRect().left - r.getBoundingClientRect().left,
       icon: r.querySelector(".task-state > .state-icon")?.dataset.state ?? null,
       headingIcons: group.querySelectorAll(".kanban-heading .state-icon").length,
       avatar: r.querySelector(".task-person .avatar")?.textContent ?? null,
@@ -269,7 +271,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   });
   check(
     JSON.stringify(rowLook.columns) === JSON.stringify(["task-state", "task-title", "task-history", "task-priority", "task-person", "task-time", "row-buttons task-more"]) &&
-      rowLook.under === 22 &&
+      rowLook.under === 0 && rowLook.inset === 22 &&
       rowLook.icon === "backlog" &&
       rowLook.headingIcons === 0 &&
       rowLook.avatar === "S" &&
@@ -278,7 +280,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       rowLook.runs === 0 &&
       rowLook.heading === "In progress" &&
       rowLook.count === "3",
-    "the single list counts all three rows and shows a Backlog icon and hover menu for an unstarted task",
+    "titles start under the heading text, with room for the Backlog icon and hover menu",
     rowLook,
   );
   await row("Private chore").hover();
@@ -290,12 +292,13 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     const visible = (el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true });
     return {
       visible: visible(share) && visible(more) && !visible(time),
+      inset: r.querySelector(".task-title").getBoundingClientRect().left - r.getBoundingClientRect().left,
       x: share.getBoundingClientRect().left,
       clear: share.getBoundingClientRect().right < more.getBoundingClientRect().left,
       aligned: more.querySelector("svg").getBoundingClientRect().right === time.getBoundingClientRect().right,
     };
   });
-  check(hover.visible && hover.x === choreShare.x && hover.clear && hover.aligned, "on hover ⋯ replaces the time and leaves the Just me icon visible in place", hover);
+  check(hover.visible && hover.x === choreShare.x && hover.clear && hover.aligned && hover.inset === rowLook.inset, "on hover ⋯ replaces the time and keeps the title and Just me in place", hover);
   await row("Write the docs").hover();
   check(privateHover === (await rowFill("Write the docs")), "private and shared tasks use the same hover background");
 

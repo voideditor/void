@@ -1,7 +1,7 @@
 import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import type { FileUIPart } from "ai";
-import { isHiddenChat, type AppState, type Message, type Project, type Thread, type WorkItem, type Worktree } from "../shared/types";
+import { isHiddenChat, NO_PROJECT, type AppState, type Message, type Project, type Thread, type WorkItem, type Worktree } from "../shared/types";
 import { backgroundWork, owing } from "./agent/agents";
 import { interrupt, isGoing, replyingThreads, replyStarts, replyTo, specSent } from "./ai";
 import { runningSubagents } from "./backgroundChats";
@@ -108,8 +108,10 @@ async function shownProject({ project, name, remote }: Listed, threads: Thread[]
   const arranged = arrange(worktrees, (w) => w.path, layout.worktrees[project.id]);
   layout.worktrees[project.id] = arranged.order;
   const { teams, detachedRepo, mergeInto, gitPermissions, ...shown } = project;
+  // A project created without a folder still supports text-only sessions. A disconnected one needs its folder back.
+  const needsSetup = project.id !== NO_PROJECT && branch === null && (remote !== null || detachedRepo !== undefined || !!project.path);
   // Archived ones keep their place in the order, for when they're back.
-  const listed = { ...shown, name, path: project.path ?? null, git, defaultBranch, ...instructions, branch, repo: remote ?? repo, worktrees: arranged.items.filter((w) => !archived(w)), archived: arranged.items.filter(archived) };
+  const listed = { ...shown, name, path: project.path ?? null, git, defaultBranch, ...instructions, branch, repo: remote ?? repo, needsSetup, worktrees: arranged.items.filter((w) => !archived(w)), archived: arranged.items.filter(archived) };
   return remote === null ? listed : { ...listed, remote: true };
 }
 

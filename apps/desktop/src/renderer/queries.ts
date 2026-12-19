@@ -376,8 +376,7 @@ export const answer = (id: string, value: RequestAnswer) => void api.answerReque
 export const switchTeam = (teamId: string) => void api.switchTeam(teamId).then(() => queryClient.invalidateQueries({ queryKey: stateKey }), report);
 
 /**
- * A team's project not on this computer, set up here (its repository cloned, or a folder of it chosen): the project here's
- * id; null, no folder chosen, or it couldn't be (why, in an error popup).
+ * Set up or reconnect a project. Returns its local id, or null on cancellation or error.
  */
 export const setUpProject = (projectId: string, how: "clone" | "folder"): Promise<string | null> =>
   api.setUpProject(projectId, how).then(

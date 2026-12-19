@@ -217,17 +217,12 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
   };
   const connect = async (id: string, method: ConnectMethod, values: Record<string, string>) => {
     await providers.connect(id, method, values);
-    keysChanged();
     track("provider_connected", { provider: providerOf(id), method });
     return settings();
   };
 
   return {
     ...pluginHandlers(plugins),
-    savedKeys: async () => {
-      const groups = await Promise.all([providers.savedKeys(), store.projects().then((projects) => envVars.savedKeys(projects)), plugins.savedKeys()]);
-      return groups.flatMap((keys) => keys.sort((a, b) => a.name.localeCompare(b.name) || a.label.localeCompare(b.label) || a.id.localeCompare(b.id)));
-    },
     getAiSettings: settings,
     saveApiKey: (provider, key) => connect(provider, "key", { key }),
     providerChoices: () => providers.choices(),
@@ -235,7 +230,6 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     ...providerSignIn(providers, settings),
     disconnectProvider: async (id) => {
       await providers.disconnect(id);
-      keysChanged();
       return settings();
     },
     setModel: async (model) => {

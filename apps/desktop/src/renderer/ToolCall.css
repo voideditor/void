@@ -38,8 +38,8 @@ button:is(.tool-call-head, .tool-group-head):hover > .tool-call-chevron,
   min-width: 0;
 }
 
-.tool-call.failed .tool-call-title {
-  color: var(--danger);
+.tool-call-warning {
+  color: var(--warning);
 }
 
 /* The pictures are buttons beside the fold, so opening one never folds or unfolds the call. */
@@ -143,12 +143,9 @@ button:is(.tool-call-head, .tool-group-head):hover > .tool-call-chevron,
 .tool-call-error {
   margin: 0;
   padding: 8px 10px;
+  color: var(--muted);
   white-space: pre-line;
   overflow-wrap: anywhere;
-}
-
-.tool-call-note {
-  color: var(--muted);
 }
 
 /* A command's output, as it printed it. */
@@ -183,10 +180,6 @@ button:is(.tool-call-head, .tool-group-head):hover > .tool-call-chevron,
   font-size: var(--text-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.tool-call-error {
-  color: var(--danger);
 }
 
 .tool-call-answers {

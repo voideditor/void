@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { NO_PROJECT, type GitPermissions } from "../shared/types";
+import { NO_PROJECT, type GitPermissions, type GitScope } from "../shared/types";
 import { ok } from "./account";
 import { projectRepo, projectRow, repoOf, type Session } from "./cloudSync";
 import { store } from "./data";
@@ -162,11 +162,15 @@ export async function joinTeam(s: Session | null, team: string | null, projectId
  * Taken off the team shown's list: off the cloud's, for everyone in the team (one on GitHub, or not on this computer), and
  * out of the team here; in no team then, out of the app (its chats kept: added again, they're back).
  */
-export async function leaveTeam(s: Session | null, team: string, projectId: string): Promise<void> {
+export async function leaveTeam(s: Session | null, team: string, projectId: string, scope?: GitScope): Promise<void> {
   const { row, stored } = await rowOf(team, projectId);
+  if (scope?.projectId !== row?.id || (!row && !stored)) throw new Error("The project changed. Try again.");
   if (row) {
     if (!s) throw new Error(NOT_REACHED);
-    ok(await s.client.from("projects").update({ removed_at: new Date().toISOString() }).eq("id", row.id));
+    if (s.current !== team || scope?.userId !== s.me.id) throw new Error("The account or team changed. Try again.");
+    const result = await s.client.rpc("remove_team_project", { p_org: team, p_project: row.id });
+    if (result.error?.code === "PGRST202") throw new Error("Project removal is unavailable until the server can preserve shared keys.");
+    ok(result);
     await readTeamProjects(s);
   }
   if (!stored) return;
@@ -197,7 +201,7 @@ async function checkoutOf(folder: string, repo: string): Promise<string | null> 
 }
 
 /** The repository cloned into the folder new projects go in (one there already of it, as it is). */
-async function cloned(repo: string): Promise<string> {
+export async function cloned(repo: string): Promise<string> {
   const folder = path.join((await store.projectsFolder()).path, repo.split("/").at(-1) ?? repo);
   if (!(existsSync(folder) && (await repoOf(folder)) === repo)) await cloneRepo(repo, folder);
   return folder;

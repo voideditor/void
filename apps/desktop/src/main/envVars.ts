@@ -1,4 +1,3 @@
-import type { SavedKeyInfo } from "../shared/types";
 import type { Encryptor } from "./secrets";
 import { jsonFile } from "./store";
 
@@ -19,14 +18,6 @@ export class EnvVars {
 
   async names(projectId: string): Promise<string[]> {
     return Object.keys((await this.saved.read())[projectId] ?? {}).sort();
-  }
-
-  /** Start from the saved names so projects removed from the sidebar keep their entries. */
-  async savedKeys(projects: { id: string; name: string }[]): Promise<SavedKeyInfo[]> {
-    const names = new Map(projects.map((p) => [p.id, p.name]));
-    return Object.entries(await this.saved.read()).flatMap(([id, vars]) =>
-      Object.keys(vars ?? {}).map((label) => ({ kind: "project" as const, id, name: names.get(id) || "Removed project", label })),
-    );
   }
 
   async set(projectId: string, name: string, value: string): Promise<void> {

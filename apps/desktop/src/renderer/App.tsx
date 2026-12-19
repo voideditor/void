@@ -100,7 +100,7 @@ function Shell({ state }: { state: AppState }) {
     <>
       <Group orientation="horizontal" className={clsx("app", incognito && "incognito")} defaultLayout={sidebarLayout.defaultLayout} onLayoutChanged={sidebarLayout.onLayoutChanged}>
         <Panel id="sidebar" defaultSize="264px" minSize="200px" maxSize="480px" groupResizeBehavior="preserve-pixel-size">
-          <Sidebar state={state} shown={shell.here} thread={shell.thread ?? null} current={view.kind === "remote" ? view.taskId : (shell.taskRoot?.id ?? null)} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
+          <Sidebar state={state} projects={shell.listedProjects} shown={shell.here} thread={shell.thread ?? null} current={view.kind === "remote" ? view.taskId : (shell.taskRoot?.id ?? null)} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
         </Panel>
         <Separator className="split-handle" />
         <Panel id="main" minSize="400px">
@@ -145,12 +145,11 @@ function Page(props: PageProps & ChatProps) {
   }
 }
 
-/** A board's box; a team's project not on this computer has Set up in its place. */
-/** The board's box: no task's green button over it (it's a task's chat's), a worktree picked in it or not. */
+/** New sessions require setup when a project's folder is disconnected or hasn't been checked out yet. */
 function BoardBox({ scope, box, shell, actions }: PageProps & ChatProps & { scope: Scope; box: Box }) {
-  if (scope.kind === "project" && scope.project.remote) {
-    const { id } = scope.project;
-    return <SetUp onSetUp={(how) => actions.setUpProject(id, how)} />;
+  if (scope.kind === "project" && scope.project.needsSetup) {
+    const { project } = scope;
+    return <SetUp key={project.id} project={project} onSetUp={(how) => actions.setUpProject(project.id, how)} />;
   }
   return <NewChat key={box.send?.id} shell={shell} box={box} actions={actions} />;
 }
@@ -385,6 +384,7 @@ function Dialogs({ shell, actions }: PageProps) {
           project={project}
           onClose={() => shell.setProjectSettingsFor(null)}
           onRename={(name) => renameProject(project.id, name)}
+          onRemove={() => actions.removeProject(project.id)}
           onSetFolder={(path) => (project.remote ? setUpFolder(project.id, path ?? undefined) : setProjectFolder(project.id, path))}
         />
       )}

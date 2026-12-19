@@ -10,6 +10,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { followProjectLink } = require("./lib/projectSettings");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "oneline");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -183,7 +184,7 @@ fs.writeFileSync(
   await projectRow.locator(".row-main").click({ button: "right" });
   await page.locator('[role="menu"]').waitFor();
   await page.keyboard.press("s");
-  const projectSettings = page.locator(".page.project-settings");
+  const projectSettings = await followProjectLink(page, PROJECT);
   const active = projectSettings.locator(".settings-page");
   await active.locator(".project-folder-setting").waitFor();
   check((await projectSettings.locator(".project-settings-title").textContent()) === PROJECT, "Project settings shows the selected project's name");
@@ -191,10 +192,10 @@ fs.writeFileSync(
   check(folder.oneLine && folder.cut && folder.ellipsis, "a long folder name is one line, cut with an ellipsis", folder);
   const folderPath = await line(active.locator(".folder-path"));
   check(folderPath.oneLine && folderPath.cut && folderPath.ellipsis, "the full path has its own line, cut with an ellipsis", folderPath);
-  const variable = await line(active.locator('[data-setting="Env variables"] .setting-list-name'));
+  const variable = await line(active.locator('[data-setting="Environment variables"] .setting-list-name'));
   check(variable.oneLine && variable.cut && variable.ellipsis, "a long environment variable's name is one line, cut with an ellipsis", variable);
-  const labels = await active.locator(".setting-label").evaluateAll((els) => els.map((el) => {
-    const row = el.closest(".setting");
+  const labels = await active.locator('.setting:has(.setting-label), .setting[data-setting="Environment variables"]').evaluateAll((rows) => rows.map((row) => {
+    const el = row.querySelector(".setting-label") ?? row.closest(".settings-section").querySelector("h2");
     const icon = row.querySelector(':scope > .setting-scope[role="img"]:last-child');
     const box = icon?.getBoundingClientRect();
     return {
@@ -202,7 +203,7 @@ fs.writeFileSync(
       gap: box?.width ? row.getBoundingClientRect().right - box.right : null,
     };
   }));
-  check(labels.length >= 3 && labels.every((l) => !l.cut) && labels.some((l) => l.text === "Env variables"), "the rows' labels fit, Env variables included", labels);
+  check(labels.length >= 3 && labels.every((l) => !l.cut) && labels.some((l) => l.text === "Environment variables"), "the row labels and Environment variables heading fit", labels);
   check(labels.every((l) => l.scope === "Only you"), "An unshared project's name, folder, environment variables and GitHub instructions are all local", labels);
   check(labels.every((l) => l.gap !== null && Math.abs(l.gap) <= 1), "Long paths and variable names keep scope icons at the right edge", labels);
   await shot("light-settings");
@@ -215,7 +216,7 @@ fs.writeFileSync(
   const mergeInto = active.locator(".setting", { has: page.locator('.setting-label:text-is("Merge into")') });
   const target = await line(mergeInto.locator(".label"));
   check(labels.at(-1).text === "Merge into" && target.oneLine && target.ellipsis && target.text === BRANCH && !(await mergeInto.locator("button").count()), "after unlinking, the saved merge branch stays on one line with an ellipsis and no picker", target);
-  check((await active.locator('[data-setting="Env variables"] .setting-list-name').textContent()) === VAR, "the project's environment variable stays visible too");
+  check((await active.locator('[data-setting="Environment variables"] .setting-list-name').textContent()) === VAR, "the project's environment variable stays visible too");
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

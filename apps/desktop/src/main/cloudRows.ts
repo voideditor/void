@@ -72,6 +72,7 @@ export type Database = {
     };
     Views: Nothing;
     Functions: {
+      remove_team_project: Rpc<KeyProject, undefined>;
       list_project_keys: Rpc<{ p_org: string }, { project_id: string; name: string; owner_id: string; version: string }[]>;
       read_project_keys: Rpc<KeyProject, { name: string; value: string; version: string }[]>;
       save_project_key: Rpc<KeyProject & { p_name: string; p_value: string; p_version: string | null }, undefined>;

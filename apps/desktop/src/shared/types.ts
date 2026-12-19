@@ -3,7 +3,7 @@ import type { ReviewRun } from "./reviewRuns";
 import type { CloudState, RemoteTask, TeammateRequest } from "./teams";
 import type { WorkItem } from "./work";
 import type { EnvRequest, KeyScope } from "./keys";
-export { canShareKey, type EnvRequest, type KeyScope, type SavedKeyInfo, type TeamKeyInfo } from "./keys";
+export { canShareKey, type EnvRequest, type KeyScope, type TeamKeyInfo } from "./keys";
 import type { GitPermissions, GitScope, Proposal } from "./shipping";
 export type { GitAsk, GitPermissions, GitScope, GitStep, Proposal } from "./shipping";
 
@@ -116,6 +116,8 @@ export interface Project {
    * sent to its team (cloud.ts). null: none, so its tasks are never shared.
    */
   repo: string | null;
+  /** New sessions need a checkout or folder first. Existing sessions and project settings remain available. */
+  needsSetup: boolean;
   /** Its folder's other worktrees: the repository's own checkout isn't one of them. */
   worktrees: Worktree[];
   /** Worktrees archived out of the sidebar, their folders moved out of the way (into .archived, beside where they were) until restored. */

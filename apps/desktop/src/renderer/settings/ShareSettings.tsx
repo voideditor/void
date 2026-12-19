@@ -1,21 +1,43 @@
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { CloudState, Team } from "../../shared/types";
+import { NO_PROJECT, type CloudState, type Project, type Team } from "../../shared/types";
 import { api } from "../api";
 import { useConfirm, type Confirmation } from "../ConfirmDialog";
 import { useOwnEscape } from "../NameInput";
 import { showError } from "../ui/ErrorPopups";
 import { Avatar } from "../ui/Avatar";
 import { CopyField } from "../ui/CopyField";
-import { stateKey } from "../queries";
+import { stateKey, switchTeam } from "../queries";
 import { teammateSettingsQuery } from "./ConfigurationSettings";
-import { NameSetting, Setting } from "./ProjectSettings";
+import { NameSetting, ProjectLinks, Setting, type ProjectListProps } from "./ProjectSettings";
 import { billingKey, billingQuery, TeamBilling, useBilling } from "./TeamBilling";
+import { InactiveKeys } from "./SavedKeys";
 import "./Settings.css";
 
 // Settings is only ever open signed in: no teams means Void's servers weren't reached (offline, or the checks' stand-in).
 const unavailable = <p className="setting empty">Teams aren’t available right now</p>;
+const MEMBERSHIP_INTERVAL = 15_000;
+
+/** Only the selected team's projects are in AppState, including its repositories waiting for setup. */
+function TeamProjects({ cloud, projects, openProject }: ProjectListProps & { cloud: CloudState }) {
+  const shared = projects.filter(({ gitScope }) => gitScope?.teamId === cloud.currentTeam && gitScope.userId === cloud.me?.id);
+  const local = projects.filter((p) => p.id !== NO_PROJECT && !p.gitScope && !p.remote);
+  const list = (label: string, items: Project[]) => (
+    <Setting label={label} className="list-setting">
+      <div className="setting-list" role="group" aria-label={label}>
+        <ProjectLinks projects={items} openProject={openProject} />
+      </div>
+    </Setting>
+  );
+  return (
+    <div className="team-projects">
+      {shared.length > 0 && list("Team projects", shared)}
+      {local.length > 0 && list("On this computer", local)}
+      <InactiveKeys cloud={cloud} />
+    </div>
+  );
+}
 
 /**
  * Settings › Team: every team the account's in, as the team switcher lists them, a little apart; each team's owners rename it
@@ -23,9 +45,19 @@ const unavailable = <p className="setting empty">Teams aren’t available right 
  * Under each team's members, Add a member, which shows its invite link lit (`show`: as Settings shows what a link points at).
  * Last, Create a new team.
  */
-export function TeamsSettings({ cloud, show }: { cloud: CloudState; show: (el: HTMLElement) => void }) {
+export function TeamsSettings({ cloud, projects, openProject, show }: ProjectListProps & { cloud: CloudState; show: (el: HTMLElement) => void }) {
   const billing = useBilling(cloud);
-  if (!cloud.available || cloud.teams.length === 0) return unavailable;
+  // An owner can approve our request after we've already returned from the browser. Main publishes changes in AppState.
+  useQuery({
+    queryKey: ["team-memberships", cloud.me?.id],
+    queryFn: () => api.refreshTeams().then(() => null),
+    enabled: cloud.available,
+    staleTime: 0,
+    gcTime: 0,
+    refetchInterval: MEMBERSHIP_INTERVAL,
+  });
+  const links = <TeamProjects cloud={cloud} projects={projects} openProject={openProject} />;
+  if (!cloud.available || cloud.teams.length === 0) return <>{unavailable}{links}</>;
   // The team's invite link: the field in its settings, the button's.
   const showInvite = (button: HTMLElement) => {
     const link = button.closest(".team-settings")?.querySelector<HTMLElement>(".copy-field > .input");
@@ -35,7 +67,13 @@ export function TeamsSettings({ cloud, show }: { cloud: CloudState; show: (el: H
     <>
       {cloud.teams.map((team) => (
         <div key={team.id} className="team-settings" data-team={team.id}>
-          <TeamSettings billing={billing} team={team} me={cloud.me?.id} deletable={cloud.teams.length > 1} />
+          <TeamSettings billing={billing} team={team} me={cloud.me?.id} deletable={cloud.teams.length > 1}>
+            {team.id === cloud.currentTeam ? links : (
+              <Setting label="Team projects">
+                <button type="button" className="button" onClick={() => switchTeam(team.id)}>Switch team</button>
+              </Setting>
+            )}
+          </TeamSettings>
           <div className="share-add">
             <button type="button" className="button" onClick={(e) => showInvite(e.currentTarget)}>Add a member</button>
           </div>
@@ -67,9 +105,12 @@ export function useTeamsRead(cloud: CloudState) {
   const ids = cloud.available ? cloud.teams.map((t) => t.id).join(" ") : "";
   const owner = cloud.teams.some((t) => t.role === "owner") ? cloud.me?.id : undefined;
   useEffect(() => {
-    if (!owner) return;
-    void client.prefetchQuery(billingQuery(owner));
-    const back = () => void client.invalidateQueries({ queryKey: billingKey });
+    if (!ids) return;
+    if (owner) void client.prefetchQuery(billingQuery(owner));
+    const back = () => {
+      if (owner) void client.invalidateQueries({ queryKey: billingKey });
+      void client.refetchQueries({ queryKey: ["team-members"], type: "active" }, { cancelRefetch: false });
+    };
     window.addEventListener("focus", back);
     return () => window.removeEventListener("focus", back);
   }, [client, ids, owner]);
@@ -81,23 +122,20 @@ export function useTeamsRead(cloud: CloudState) {
   }, [client, ids]);
 }
 
-/** A new price can reflect someone joining or leaving elsewhere. Refresh just this team's roster. */
-function useTeamMembers(teamId: string, billing: ReturnType<typeof useBilling>) {
-  const { data, refetch } = useQuery(teamMembersQuery(teamId));
-  const seats = billing.data?.find((t) => t.id === teamId)?.seats;
-  const known = data?.length;
-  useEffect(() => {
-    if (seats !== undefined && known !== undefined && seats !== known) void refetch();
-  }, [known, seats, refetch]);
-  return data ?? [];
-}
-
-function TeamSettings({ team, me, deletable, billing, showBilling = true }: { team: Team; me: string | undefined; deletable: boolean; billing: ReturnType<typeof useBilling>; showBilling?: boolean }) {
+function TeamSettings({ team, me, deletable, billing, showBilling = true, children }: {
+  team: Team;
+  me: string | undefined;
+  deletable: boolean;
+  billing: ReturnType<typeof useBilling>;
+  showBilling?: boolean;
+  children?: ReactNode;
+}) {
   const client = useQueryClient();
   const confirm = useConfirm();
   const owner = team.role === "owner";
   const link = useQuery(inviteLinkQuery(team.id)).data;
-  const members = useTeamMembers(team.id, billing);
+  // Refresh only displayed rosters. A join and a departure can leave the billed seat count unchanged.
+  const { data: members = [] } = useQuery({ ...teamMembersQuery(team.id), staleTime: 0, refetchInterval: MEMBERSHIP_INTERVAL });
   const attempt = (failed: string, action: () => Promise<unknown>) => void action().catch((err: unknown) => showError(failed, err));
   const asked = (question: Confirmation, failed: string, action: () => Promise<unknown>) => void confirm(question).then((yes) => yes && attempt(failed, action));
   const reset = () =>
@@ -132,6 +170,7 @@ function TeamSettings({ team, me, deletable, billing, showBilling = true }: { te
           <button type="button" className="button" onClick={leave}>Leave</button>
         </Setting>
       )}
+      {children}
       {owner && showBilling && <TeamBilling teamId={team.id} billing={billing} />}
       <Setting label="Invite link">
         <CopyField value={link} label="Invite link" />

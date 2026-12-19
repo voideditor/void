@@ -3,17 +3,19 @@ import DictationDemo from "./dictation-demo";
 import MemoryDemo from "./memory-demo";
 import MessageIllustration from "./message-illustration";
 import ReviewDemo from "./review-demo";
+import Stars from "./stars";
 import styles from "./team-features.module.css";
 
 export default function TeamFeatures() {
   return (
     <>
       <section className="feature" id="auto-review">
-        <h2>Intelligent review</h2>
-        <p className="feature-line">All changes are checked by reviewer bots that run locally in your project before a push is finalized.</p>
-        <div className="showcase-frame">
+        <h2>Self-steering</h2>
+        <p className="feature-line">Work with automatic testing mechanisms that steer your agents, without manually reviewing a single line of code.</p>
+        <div className={`showcase-frame ${styles.review}`}>
           <ReviewDemo />
         </div>
+        <Stars design="steps" />
       </section>
       <div className="feature" id="team-features">
         <div className={styles.columns}>
@@ -23,7 +25,7 @@ export default function TeamFeatures() {
             <MessageIllustration />
           </section>
           <section className={styles.column}>
-            <h2>Memories</h2>
+            <h2>Shared memories</h2>
             <p className="feature-line">Memories are automatically created for you and sync across your team.</p>
             <MemoryDemo />
           </section>

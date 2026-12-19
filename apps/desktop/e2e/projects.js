@@ -13,6 +13,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "projects");
 const DATA = path.join(WORK, "data");
@@ -112,17 +113,17 @@ const threads = () =>
   /** A project's row in the sidebar (the No project row too), by its name: not a task's, in a project's list opened out. */
   const projectRow = (name) => page.locator(".tree .row:not(.project-tasks .row)", { has: page.locator(`.row-main .label:text-is("${name}")`) });
   const selected = (name) => projectRow(name).evaluate((el) => el.classList.contains("selected"));
-  /** The project's ⋯ menu opens its settings page. */
+  /** The project's ⋯ menu highlights its link in Settings. Follow it to the project's page. */
   const projectPage = page.locator(".page.project-settings");
   const projectSettings = async (name) => {
     await projectRow(name).hover();
     await projectRow(name).getByRole("button", { name: "More" }).click();
     await page.getByRole("menuitem", { name: /^Project settings/ }).click();
-    await projectPage.waitFor({ timeout: 5000 });
+    await followProjectLink(page, name);
   };
   const closeProjectPage = async () => {
     await page.keyboard.press("Escape");
-    await projectPage.waitFor({ state: "detached" });
+    await closeSettingsAfterProject(page);
   };
   const projectNames = () => page.locator(".tree .row:not(.project-tasks .row) .label").allTextContents();
   /** The Kanban shown's tasks' rows, by title, as they're listed. */
@@ -250,7 +251,7 @@ const threads = () =>
   await sleep(1000);
   check((await page.locator("[data-radix-popper-content-wrapper]").count()) === 0, "hovering a project shows nothing beside it");
   await projectSettings("demo");
-  check((await projectPage.locator(".project-settings-title").textContent()) === "demo" && (await settings.count()) === 0, "The ⋯ menu opens the selected project’s settings page", await projectPage.locator(".project-settings-title").textContent());
+  check((await projectPage.locator(".project-settings-title").textContent()) === "demo" && (await settings.count()) === 1, "The ⋯ menu highlights demo in Settings and its link opens demo’s details", await projectPage.locator(".project-settings-title").textContent());
   check(
     (await projectPage.locator(".project-folder-setting .folder-name").textContent()) === "demo-repo" &&
       (await projectPage.locator(".project-folder-setting .folder-path").textContent()) === MAIN,
@@ -258,8 +259,10 @@ const threads = () =>
   );
   await projectPage.locator(".page-back").click();
   await projectPage.waitFor({ state: "detached" });
-  await kanbanOf("demo");
-  check(await selected("demo"), "Back from demo’s settings opens its board, even when Research was open before");
+  check((await settings.isVisible()) && (await activeSection()) === "Project settings", "Back from demo’s details returns to Project settings");
+  await closeSettings();
+  await kanbanOf("Research");
+  check(await selected("Research"), "Closing Settings preserves the original Research board");
   await projectRow("Research").hover();
   const buttons = await projectRow("Research").evaluate((row) => ({
     labels: [...row.querySelectorAll(".row-buttons button")].map((e) => e.getAttribute("aria-label")),
@@ -289,7 +292,7 @@ const threads = () =>
   await settings.waitFor();
   const nav = await page.locator(".settings-nav-item").evaluateAll((items) => items.map((el) => `${el.textContent}${el.querySelector("svg") ? " +icon" : ""}`));
   check(
-    same(nav, ["Account", "Team", "Providers", "API keys", "Plugins", "Toggles", "Skills", "Closed chats", "Archived worktrees", "Project settings", "New projects"]),
+    same(nav, ["Account", "Team", "Project settings", "New projects", "Providers", "Plugins", "Toggles", "Skills", "Closed chats", "Archived worktrees", "About"]),
     "The app's Settings sidebar lists Project settings before New projects, with no icons",
     nav,
   );
@@ -360,7 +363,7 @@ const threads = () =>
   // ---- a chat in a project with no folder
   await projectRow("Research").locator(".row-main").click();
   await kanbanOf("Research");
-  check((await selected("Research")) && (await page.locator(".kanban .new-chat").count()) === 1, "clicking a project with no folder opens its Kanban, its box to start a chat there");
+  check((await selected("Research")) && (await page.locator(".kanban .composer").isVisible()), "a legacy project that never had a folder still has a composer");
   await send("plan the launch");
   const planned = threads().find((t) => t.title === "plan the launch");
   check(planned?.projectId === saved.id && planned.worktreePath === null, "saved in the project, with no folder", planned && { projectId: planned.projectId, worktreePath: planned.worktreePath });
@@ -472,19 +475,36 @@ const threads = () =>
   await closeProjectPage();
   check(!("path" in launch()), "× took its folder away");
 
+  // Unlike a project that never had a folder, a disconnected one asks to reconnect. There's no GitHub repository to clone.
+  await projectRow("Launch").locator(".row-main").click();
+  await kanbanOf("Launch");
+  const setUp = page.locator('.kanban .notice[aria-label="Set up"]');
+  await setUp.waitFor({ timeout: 5000 });
+  check(!(await page.locator(".kanban .composer").count()) && same(await setUp.locator("button").allTextContents(), ["Choose folder…"]) &&
+    same((await kanbanTasks()).sort(), ["plan the launch", toolMessage.slice(0, 80)].sort()),
+    "after Remove folder, Launch keeps its chats and offers only Choose folder… in place of the composer");
+  await pickFolder(OTHER);
+  await setUp.getByRole("button", { name: "Choose folder…" }).click();
+  await page.locator(".kanban .composer").waitFor({ timeout: 5000 });
+  check(launch().path === OTHER && launch().gitPermissions?.commits === false && (await taskRow("plan the launch").isVisible()) && !(await setUp.count()),
+    "Choose folder… restores the original project's composer with its chats and settings intact");
+
   // ---- removing a project without a folder asks first too
-  await projectRow("Launch").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Remove…" }).click();
+  await projectSettings("Launch");
+  await remove.click();
+  await add.waitFor();
+  await projectPage.getByRole("button", { name: "Remove project" }).click();
   const alert = page.getByRole("alertdialog");
   await alert.waitFor({ timeout: 5000 });
   check(
     (await alert.locator(".alert-title").textContent()) === "Remove “Launch”?" &&
       (await alert.locator(".alert-description").textContent()) === "Removes it from the sidebar. Nothing on disk is deleted.",
-    "Remove… on a project without a folder asks first",
+    "Remove project in a folderless project's settings asks first",
     await alert.textContent(),
   );
   await alert.getByRole("button", { name: "Remove" }).click();
   await projectRow("Launch").waitFor({ state: "detached", timeout: 5000 });
+  await closeSettingsAfterProject(page);
   check(same(await projectNames(), ["demo", "No project", "My Notes"]) && fs.existsSync(path.join(DATA, "threads", `${planned.id}.json`)), "Remove takes it out of the app; its chat is still on disk", await projectNames());
 
   // ---- New project's Existing GitHub Repo: with repositories to suggest (the folders Claude Code was used in, but the
@@ -611,7 +631,7 @@ const threads = () =>
   logs.splice(logged, logs.length - logged, ...logs.slice(logged).filter((l) => !l.includes(`${EMPTY} isn’t there any more.`)));
 
   // ---- every project's board: its box's project picker lists, under Suggested, the repositories suggested (Existing GitHub
-  // Repo's, other-repo's left); one picked is a project at once and picked, what's typed going with it, the board staying
+  // Repo's, other-repo's left). Picking one adds it and opens its board with the draft and attachments.
   /** The menu open, top to bottom: each entry's name and icon, a group's name in brackets, — between groups. */
   const menuList = () =>
     page.locator(".menu").last().locator(":scope .menu-item, :scope .menu-separator, :scope .menu-label").evaluateAll((els) =>
@@ -626,6 +646,13 @@ const threads = () =>
   await page.locator(".sidebar-head-label").click();
   await kanbanOf("All projects");
   await page.fill(".kanban .composer textarea", "Tidy the readme");
+  await page.locator(".kanban .composer").evaluate((box) => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(["# Notes"], "notes.md", { type: "text/plain" }));
+    for (const type of ["dragenter", "dragover", "drop"]) box.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+  });
+  const attachment = page.locator('.kanban .composer-files .file-card[data-name="notes.md"]');
+  await attachment.waitFor({ timeout: 5000 });
   await projectPicker.click();
   await page.getByRole("menuitem", { name: "other-repo" }).waitFor({ timeout: 5000 }).catch(() => {});
   const withSuggested = await menuList();
@@ -643,20 +670,21 @@ const threads = () =>
   );
   await shot("picker-suggested");
   await page.getByRole("menuitem", { name: "other-repo" }).click();
-  await projectRow("other-repo").waitFor({ timeout: 5000 }).catch(() => {});
-  await page.waitForFunction(() => document.querySelector('.new-chat button[aria-label="Project"]')?.textContent.trim() === "other-repo", null, { timeout: 5000 }).catch(() => {});
+  await kanbanOf("other-repo");
   const picked = {
-    project: (await projectPicker.textContent()).trim(),
-    board: await page.locator(".kanban .board-title").textContent(),
+    picker: await projectPicker.count(),
+    selected: await selected("other-repo"),
     typed: await page.locator(".kanban .composer textarea").inputValue(),
-    rows: await projectRow("other-repo").count(),
+    attachments: await attachment.count(),
     menus: await page.locator(".menu").count(),
   };
   check(
-    same(picked, { project: "other-repo", board: "All projects", typed: "Tidy the readme", rows: 1, menus: 0 }),
-    "picked, it's a project at once (its row in the sidebar), and the box's: what's typed goes with it, the board stays",
+    same(picked, { picker: 0, selected: true, typed: "Tidy the readme", attachments: 1, menus: 0 }),
+    "a suggested project opens its board with the draft and attached file",
     picked,
   );
+  await page.locator(".sidebar-head-label").click();
+  await kanbanOf("All projects");
   await projectPicker.click();
   await page.getByRole("menuitem", { name: "No project" }).waitFor({ timeout: 5000 });
   const afterwards = await menuList();

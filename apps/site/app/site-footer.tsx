@@ -49,17 +49,22 @@ export default function SiteFooter() {
                 <li>
                   <CommunityLink name="GitHub" />
                 </li>
+              </ul>
+            </div>
+            <div>
+              <h2>Support</h2>
+              <ul>
                 <li>
                   <CommunityLink name="Discord" />
-                </li>
-                <li>
-                  <Link href="/enterprise#contact">Contact</Link>
                 </li>
                 <li>
                   <Link href="/privacy">Privacy</Link>
                 </li>
                 <li>
                   <Link href="/terms">Terms</Link>
+                </li>
+                <li>
+                  <a href="mailto:support@voideditor.com">Contact</a>
                 </li>
               </ul>
             </div>

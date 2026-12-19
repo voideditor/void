@@ -320,11 +320,16 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
   const NP = path.join(DATA, "no-project");
   const np = JSON.parse(fs.readFileSync(path.join(DATA, "projects.json"), "utf8")).find((p) => p.id === "no-project");
   check(!!np && np.name === "No project" && np.path === NP && fs.existsSync(path.join(NP, ".git")), "No project: on file as a project, its folder a repository in the app's own", np);
-  await page.locator(".tree .row-main", { hasText: "No project" }).click();
+  const unfiled = page.locator(".tree .row-main", { hasText: "No project" });
+  check((await unfiled.count()) === 0, "No project is absent from the sidebar while empty");
+  await page.locator(".sidebar-head-label").click();
+  await page.locator('.kanban .new-chat button[aria-label="Project"]').click();
+  await page.getByRole("menuitem", { name: "No project" }).click();
   await until(async () => (await page.locator(".kanban .board-title").innerText()) === "No project");
   await page.fill(".kanban .new-chat textarea", "Tidy the notes");
   await page.press(".kanban .new-chat textarea", "Enter");
   const tidy = await until(() => saved().find((t) => t.projectId === "no-project" && JSON.stringify(t.messages).includes("Tidy the notes")), 15000);
+  check(await until(() => unfiled.isVisible()), "creating a session from the picker makes No project appear in the sidebar");
   check(!!tidy && !!tidy.worktreePath && tidy.worktreePath !== NP, "a task sent from its board: in No project, in a worktree of its own", tidy && { projectId: tidy.projectId, worktreePath: tidy.worktreePath });
   if (tidy) {
     // Sent from a board, it stays there: its row opened.

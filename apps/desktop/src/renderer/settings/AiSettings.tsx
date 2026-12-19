@@ -47,7 +47,7 @@ interface Steps {
  * any OpenAI-compatible API. `signIn`, a link to a coding agent's Sign in (signed out, a reply's popup said so): its form,
  * opened as it comes, each such link afresh.
  */
-export function ProviderSettings({ onUnsavedChange, onEscapeChange, signIn }: Steps & { signIn: { agent: string } | null }) {
+export function ProviderSettings({ active, onUnsavedChange, onEscapeChange, signIn }: Steps & { active: boolean; signIn: { agent: string } | null }) {
   const { settings, change, connect } = useAiSettingsChange();
   const confirm = useConfirm();
   const [connecting, setConnecting] = useState(false);
@@ -84,6 +84,7 @@ export function ProviderSettings({ onUnsavedChange, onEscapeChange, signIn }: St
       {connecting || settings.providers.length === 0 ? (
         <ConnectProvider
           key={linked?.n ?? 0}
+          focusSearch={active || connecting}
           agent={linked?.link.agent ?? null}
           onConnect={(id, method, values) => connect(() => api.connectProvider(id, method, values)).then(done)}
           onSignIn={(id) => connect(() => api.signInProvider(id)).then(done)}
@@ -104,6 +105,7 @@ export function ProviderSettings({ onUnsavedChange, onEscapeChange, signIn }: St
 }
 
 interface ConnectProviderProps extends Steps {
+  focusSearch: boolean;
   /** A coding agent's name, whose form it opens on (a link to its Sign in); null, the list. */
   agent: string | null;
   onConnect: (id: string, method: ConnectMethod, values: Record<string, string>) => Promise<void>;
@@ -117,7 +119,7 @@ interface ConnectProviderProps extends Steps {
  * The providers to connect, searched, popular ones first (Claude Code and Codex, Recommended: its tag after their names), ×
  * at the search's right (as Escape) going back to those connected; then the one picked's ways of signing in.
  */
-function ConnectProvider({ agent, onConnect, onSignIn, onCancel, onUnsavedChange, onEscapeChange }: ConnectProviderProps) {
+function ConnectProvider({ agent, focusSearch, onConnect, onSignIn, onCancel, onUnsavedChange, onEscapeChange }: ConnectProviderProps) {
   const choices = useQuery({ queryKey: ["provider-choices"], queryFn: api.providerChoices });
   useErrorPopup(choices.error, "Couldn’t load the providers");
   const [chosen, setChosen] = useState<ProviderChoice | null>(() => (agent && choices.data?.find((c) => c.agent && c.name === agent)) || null);
@@ -156,9 +158,11 @@ function ConnectProvider({ agent, onConnect, onSignIn, onCancel, onUnsavedChange
   );
   return (
     <div className="connect">
-      <Command className="command connect-list" label="Providers">
+      {/* With no providers, this also mounts under other sections. An empty default makes cmdk select and scroll
+          to its first item, so start with an unmatched value unless the user opened the picker. */}
+      <Command className="command connect-list" label="Providers" defaultValue={focusSearch ? "" : "no selection"}>
         <SearchField close={onCancel ? { label: "Cancel", onClick: onCancel } : null}>
-          <Command.Input className="command-input" placeholder="Search providers" autoFocus />
+          <Command.Input className="command-input" placeholder="Search providers" autoFocus={focusSearch} />
         </SearchField>
         <Command.List className="command-list">
           {choices.isPending ? <Command.Loading>Loading providers…</Command.Loading> : <Command.Empty className="command-empty">No providers found</Command.Empty>}

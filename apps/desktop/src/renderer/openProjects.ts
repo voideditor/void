@@ -1,4 +1,19 @@
 import { useSyncExternalStore } from "react";
+import { isSideChat, NO_PROJECT, type AppState, type Project } from "../shared/types";
+
+/** No project stays available to the composer. Only list it or open it by default when it has work. */
+export function sidebarProjects(state: AppState): Project[] {
+  const project = state.projects.find((p) => p.id === NO_PROJECT);
+  if (!project) return state.projects;
+  const unfiled = (item: { projectId: string | null }) => (item.projectId ?? NO_PROJECT) === NO_PROJECT;
+  if (state.remoteTasks.some(unfiled) || state.repoReviewers.some(unfiled) || state.recurring.some(unfiled)) return state.projects;
+  // Archived worktrees are absent from worktrees even when their chats don't have an archivedAt.
+  const active = state.threads.some((t) => {
+    if (!unfiled(t) || t.archivedAt || isSideChat(t)) return false;
+    return !project.git || !t.worktreePath || project.worktrees.some((w) => !w.task && w.path === t.worktreePath);
+  });
+  return active ? state.projects : state.projects.filter((p) => p.id !== NO_PROJECT);
+}
 
 /**
  * Which projects are opened out in the sidebar, their tasks under them (docs/design.md, The sidebar): by their arrows, and

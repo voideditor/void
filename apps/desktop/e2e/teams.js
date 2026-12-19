@@ -8,7 +8,6 @@
 // with nothing typed, a name typed making it; no project's own settings in Settings.
 // Usage: node e2e/teams.js
 const { _electron: electron } = require("playwright-core");
-const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { fakeCloud } = require("./fakes/cloud");
@@ -20,7 +19,6 @@ const WORK = path.join(TMP, "teams");
 const HOME = path.join(WORK, "home");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
-const REPO = path.join(WORK, "demo");
 
 let failures = 0;
 function check(ok, what, got) {
@@ -44,6 +42,7 @@ const SEED = {
     { id: ACME, name: "Acme" },
     { id: SIDE, name: "Side project" },
   ],
+  projects: [{ id: id(200), org_id: SIDE, repo: "github.com/lee/tool", name: "tool", removed_at: null }],
   org_members: [
     { org_id: ACME, user_id: ME, role: "owner" },
     ...PEOPLE.map((p) => ({ org_id: ACME, user_id: p.id, role: "member" })),
@@ -53,12 +52,11 @@ const SEED = {
 };
 
 fs.rmSync(WORK, { recursive: true, force: true });
-for (const dir of [HOME, BIN, REPO, path.join(DATA, "threads")]) fs.mkdirSync(dir, { recursive: true });
+for (const dir of [HOME, BIN, path.join(DATA, "threads")]) fs.mkdirSync(dir, { recursive: true });
+// A team can be joined without a local checkout.
+fs.writeFileSync(path.join(BIN, "git"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
-const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
-fs.writeFileSync(path.join(REPO, "README.md"), "# Demo\n");
-for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"]]) execFileSync("git", args, { cwd: REPO, env });
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo" }, { id: "no-project", name: "No project" }]));
 fs.writeFileSync(path.join(DATA, "team.json"), JSON.stringify({ current: ACME }));
 
 /** In the page: an element's box, rounded to half pixels. */
@@ -157,7 +155,7 @@ const mutedNow = (page) => page.evaluate(() => {
   const app = await electron.launch({
     executablePath: ELECTRON,
     args: [APP, "--hidden", "--mock-ai"],
-    env: { ...env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" },
+    env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" },
     timeout: 30000,
   });
   app.process().stderr.on("data", (d) => /error|exception/i.test(String(d)) && !/Debugger|task_policy_set/.test(String(d)) && errors.push(`[main] ${d}`));
@@ -235,6 +233,7 @@ const mutedNow = (page) => page.evaluate(() => {
   check(!!newTeamLit?.lit && newTeamLit.text === "New team", "what it links to lit (Lit): Team's New team", newTeamLit);
   const middle = Math.abs((shown.top + shown.bottom) / 2 - (shown.pageTop + shown.pageBottom) / 2) <= 2;
   check(shown.chosen === "Team" && middle && shown.scrolled > 0, "it opens Settings on Team, its New team in the middle of the page", shown);
+  check(!(await page.locator(".connect-list :focus").count()), "the provider picker leaves the focus in the requested settings");
 
   // ---- Settings › Team: every team the account's in, as the switcher lists them; owners' controls on the one it owns alone
   const team = (teamId) => page.locator(`.team-settings[data-team="${teamId}"]`);
@@ -284,7 +283,28 @@ const mutedNow = (page) => page.evaluate(() => {
   check(create === "New team" && lastTeam.at(-1).includes("share-new"), "last, after the teams: New team", { create, lastTeam });
   // Project settings open separately.
   const sections = await page.locator(".settings-nav-item .label").allTextContents();
-  check(!sections.includes("demo") && sections.at(-1) === "New projects", "Settings has no project's own section", sections);
+  check(!sections.includes("demo") && sections.at(-1) === "About", "Settings ends with About and has no project's own section", sections);
+
+  // The selected team's shared repositories and local projects link to their own settings, even before setup here.
+  const projectLinks = (teamId) => team(teamId).locator(".team-projects [data-project-id]");
+  const switchTeam = (teamId) => team(teamId).getByRole("button", { name: "Switch team", exact: true }).click();
+  const projectPage = page.locator(".page.project-settings");
+  await settings.locator(".settings-nav-item", { hasText: /^Team$/ }).click();
+  const local = await team(ACME).getByRole("group", { name: "On this computer" }).locator("[data-project-id]").allTextContents();
+  check(same(local, ["demo"]) && !(await projectLinks(SIDE).count()), "Team links to the local project and omits No project", local);
+  await switchTeam(SIDE);
+  await projectLinks(SIDE).first().waitFor();
+  const shared = await team(SIDE).getByRole("group", { name: "Team projects" }).locator("[data-project-id]").allTextContents();
+  check(same(shared, ["tool"]) && !(await projectLinks(ACME).count()), "Switch team shows the other team's repository before local setup", shared);
+  await projectLinks(SIDE).first().click();
+  await projectPage.waitFor();
+  check((await projectPage.locator(".project-settings-title").textContent()) === "tool" && (await projectPage.getByRole("button", { name: "Remove project" }).isVisible()),
+    "A member can reach Remove project from the team's list");
+  await projectPage.locator(".page-back").click();
+  await projectPage.waitFor({ state: "detached" });
+  check((await settings.locator(".settings-nav-item[aria-current]").textContent()) === "Team", "Back returns to Team");
+  await switchTeam(ACME);
+  await projectLinks(ACME).first().waitFor();
 
   // ---- Renaming, rare: typed over only once Edit's pressed, in place (no box, its text where its words were, all of it picked
   // out), Edit gone meanwhile. Escape puts it back, Settings still open; Enter saves it, shown at once (no frame of the old
@@ -449,6 +469,21 @@ const mutedNow = (page) => page.evaluate(() => {
     form: await newTeam.locator("form").count(),
   };
   check(same(created, { owner: true, listed: [SIDE, made?.id], shown: "Side B", form: 0 }), "a name typed, Create team: the team made, theirs, listed, shown; New team back", created);
+
+  // Settings stays open and focused as one teammate replaces another and a separate team approves our request.
+  // The existing team's seat count doesn't change, so billing can't tell us its roster changed.
+  const accepted = id(102);
+  cloud.db.org_members = cloud.db.org_members.filter((m) => !(m.org_id === SIDE && m.user_id === LEE));
+  cloud.db.org_members.push({ org_id: SIDE, user_id: PEOPLE[0].id, role: "member" });
+  cloud.db.orgs.push({ id: accepted, name: "Design" });
+  cloud.db.org_members.push({ org_id: accepted, user_id: LEE, role: "owner" }, { org_id: accepted, user_id: ME, role: "member" });
+  await Promise.all([
+    team(SIDE).locator(".share-member").getByText(PEOPLE[0].display_name).waitFor({ timeout: 25_000 }),
+    team(accepted).getByRole("button", { name: "Leave" }).waitFor({ timeout: 25_000 }),
+  ]);
+  const refreshed = await team(SIDE).locator(".share-name").allTextContents();
+  check(same(refreshed, ["Andrew", PEOPLE[0].display_name]), "the owner sees an updated member list without a change in seat count", refreshed);
+  check(await page.locator(".team-switcher .label").textContent() === "Design", "a newly approved team appears in Settings and becomes the selected team");
 
   check(errors.length === 0, "no errors in the console", errors);
   await app.close();

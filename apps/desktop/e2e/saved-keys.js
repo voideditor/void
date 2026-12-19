@@ -1,4 +1,4 @@
-// Settings › API keys. The app's fake encryptor and folderless projects keep these fixtures on their own.
+// Providers and Plugins own their connections. Each project lists its own environment variables.
 // Usage: node e2e/saved-keys.js [screenshot-folder]
 const { _electron: electron } = require("playwright-core");
 const assert = require("node:assert/strict");
@@ -52,26 +52,36 @@ save("plugin-secrets", {
     const page = await app.firstWindow();
     page.setDefaultTimeout(8000);
     await page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
-    const section = page.locator('[data-section="api-keys"]');
-    const show = () => page.locator(".settings-nav").getByRole("button", { name: "API keys", exact: true }).click();
-    await show();
-    await section.getByText("WEATHER_API_KEY", { exact: true }).waitFor();
-    const keys = await page.evaluate(() => window.api.savedKeys());
-    assert.deepEqual(keys.map(({ kind, id, label }) => [kind, id, label]), [
-      ["provider", "anthropic", "API key"],
-      ["provider", "custom-labs", "API key"],
-      ["project", "shop", "DATABASE_URL"],
-      ["project", "shop", "STRIPE_TEST_KEY"],
-      ["project", "site", "STRIPE_TEST_KEY"],
-      ["plugin", "maps", "MAPS_API_KEY"],
-      ["plugin", "weather", "WEATHER_API_KEY"],
-    ]);
-    for (const key of keys) assert.deepEqual(Object.keys(key).sort(), ["id", "kind", "label", "name"]);
-    assert.equal(keys.find(({ id }) => id === "custom-labs").name, "Labs");
-    for (const value of [secret, encrypted(secret), "8791", "London", url]) {
-      assert.ok(!JSON.stringify(keys).includes(value));
-      assert.ok(!(await section.innerHTML()).includes(value));
-    }
+    const settings = page.locator(".page.settings");
+    const nav = (name) => settings.locator(".settings-nav").getByRole("button", { name, exact: true });
+    await nav("Providers").click();
+    const providers = settings.locator('[data-section="providers"][data-state="active"]');
+    await providers.getByRole("button", { name: "Remove Anthropic API", exact: true }).waitFor();
+    await nav("Plugins").click();
+    const plugins = settings.locator('[data-section="plugins"][data-state="active"]');
+    await plugins.locator('[data-plugin="weather"] .plugin-open').waitFor();
+    await plugins.locator('[data-plugin="maps"] .plugin-open').waitFor();
+    // A provider or plugin should have one entry in Settings, even with a saved key.
+    for (const name of ["Anthropic API", "Weather", "Maps"]) assert.equal(await settings.getByText(name, { exact: true }).count(), 1, name);
+    assert.equal(await nav("Environment variables").count(), 0);
+    const globalMarkup = await settings.innerHTML();
+    assert.doesNotMatch(globalMarkup, /STRIPE_TEST_KEY|DATABASE_URL|WEATHER_API_KEY|MAPS_API_KEY/);
+    for (const value of [secret, encrypted(secret)]) assert.ok(!globalMarkup.includes(value));
+    await nav("Project settings").click();
+    const project = page.locator(".page.project-settings");
+    const variables = project.locator('[data-section="env-vars"][data-state="active"]');
+    const openKeys = async (name) => {
+      await settings.locator('[data-section="project-settings"]').getByRole("button", { name, exact: true }).click();
+      await project.locator(".settings-nav").getByRole("button", { name: "Environment variables", exact: true }).click();
+      await variables.getByText("Environment variables", { exact: true }).waitFor();
+      await variables.getByText("STRIPE_TEST_KEY", { exact: true }).waitFor();
+      assert.equal(await project.getByText("STRIPE_TEST_KEY", { exact: true }).count(), 1);
+      const markup = await variables.innerHTML();
+      assert.doesNotMatch(markup, /WEATHER_API_KEY|MAPS_API_KEY|Anthropic API/);
+      for (const value of [secret, encrypted(secret), "8791"]) assert.ok(!markup.includes(value));
+    };
+    await openKeys("Storefront");
+    await variables.getByText("DATABASE_URL", { exact: true }).waitFor();
     if (out) {
       fs.mkdirSync(out, { recursive: true });
       for (const theme of ["light", "dark"]) {
@@ -79,36 +89,22 @@ save("plugin-secrets", {
         await app.evaluate(({ nativeTheme }, t) => (nativeTheme.themeSource = t), theme);
         await page.waitForFunction((t) => window.matchMedia("(prefers-color-scheme: " + t + ")").matches, theme);
         await page.screenshot({ path: path.join(out, theme + ".png"), scale: "css" });
-        await section.screenshot({ path: path.join(out, "section-" + theme + ".png"), scale: "css" });
+        await variables.screenshot({ path: path.join(out, "section-" + theme + ".png"), scale: "css" });
       }
     }
-    const projectKey = (name) => section.getByRole("button", { name: "STRIPE_TEST_KEY " + name, exact: true });
-    await projectKey("Storefront").click();
-    const project = page.locator(".page.project-settings");
-    await project.getByRole("button", { name: "Remove STRIPE_TEST_KEY" }).click();
-    await project.getByText("STRIPE_TEST_KEY", { exact: true }).waitFor({ state: "detached" });
+    await variables.getByRole("button", { name: "Remove STRIPE_TEST_KEY", exact: true }).click();
+    await variables.getByText("STRIPE_TEST_KEY", { exact: true }).waitFor({ state: "detached" });
+    assert.deepEqual(await page.evaluate(() => window.api.envVarNames("shop")), ["DATABASE_URL"]);
     await page.keyboard.press("Escape");
     await project.waitFor({ state: "detached" });
-    await projectKey("Storefront").waitFor({ state: "detached" });
-    await projectKey("Website").waitFor();
-    await section.getByText("Anthropic API", { exact: true }).click();
-    await page.locator('[data-section="providers"][data-state="active"]').waitFor();
-    await page.evaluate(() => window.api.disconnectProvider("anthropic"));
-    await section.getByText("Anthropic API", { exact: true }).waitFor({ state: "detached" });
-    await show();
-    await section.getByText("Weather", { exact: true }).click();
-    await page.locator('[data-section="plugins"][data-state="active"]').waitFor();
-    await page.evaluate(async () => {
-      await window.api.disconnectProvider("custom-labs");
-      await window.api.removePlugin("maps");
-      await window.api.removePlugin("weather");
-      await window.api.removeEnvVar("shop", "DATABASE_URL");
-      await window.api.removeEnvVar("site", "STRIPE_TEST_KEY");
-    });
-    await section.getByText("No API keys saved on this computer.").waitFor();
-    await page.evaluate((value) => window.api.saveApiKey("anthropic", value), secret);
-    await section.getByText("Anthropic API", { exact: true }).waitFor();
-    console.log("Passed saved-key metadata, scope, navigation, removal, empty state and live refresh.");
+    await openKeys("Website");
+    assert.equal(await variables.getByText("DATABASE_URL", { exact: true }).count(), 0);
+    assert.deepEqual(await page.evaluate(() => window.api.envVarNames("site")), ["STRIPE_TEST_KEY"]);
+    await variables.getByRole("button", { name: "Remove STRIPE_TEST_KEY", exact: true }).click();
+    await variables.getByText("None", { exact: true }).waitFor();
+    assert.deepEqual(await page.evaluate(() => window.api.envVarNames("site")), []);
+    assert.deepEqual(await page.evaluate(() => window.api.envVarNames("shop")), ["DATABASE_URL"]);
+    console.log("Passed provider and plugin navigation, project key isolation, removal and empty state.");
   } finally {
     await app.close();
   }

@@ -110,7 +110,7 @@ export default function SignIn({ title, detail, desktopHref, initialError }: Pro
               <div className={styles.or}>or</div>
             </>
           )}
-          <button className={`button ${desktopHref ? "primary" : ""} ${styles.action}`} onClick={google} disabled={busy}>
+          <button className={`button primary ${styles.action}`} onClick={google} disabled={busy}>
             <FaGoogle aria-hidden="true" />
             Continue with Google
           </button>
@@ -127,7 +127,7 @@ export default function SignIn({ title, detail, desktopHref, initialError }: Pro
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
-            <button className={`button ${desktopHref ? "" : "primary"} ${styles.action}`} disabled={busy}>
+            <button className={`button ${styles.action}`} disabled={busy}>
               {stage.signUp ? "Sign up" : "Log in"}
             </button>
           </form>

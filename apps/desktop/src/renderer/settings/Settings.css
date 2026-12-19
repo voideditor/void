@@ -78,7 +78,7 @@
   color: var(--text);
 }
 
-/* The variables list starts 6px above its label. Center the icon on the first variable. */
+/* Align the scope icon with the first variable. */
 .list-setting > .setting-scope {
   margin-top: -6px;
   height: var(--control-md);
@@ -119,22 +119,29 @@
   padding: 0 calc(round(up, var(--settings-side), 1px) - var(--scrollbar-size)) 32px round(down, var(--settings-side), 1px);
 }
 
-.project-settings-link > svg:last-child,
-.saved-key > svg:last-child {
+.project-settings-link > svg:last-child {
   margin-left: auto;
 }
 
 .setting-list:has(> .saved-project-key) {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content max-content;
+  grid-template-columns: calc(14px + var(--inset-row)) minmax(0, 1fr) fit-content(45%) var(--control-sm);
   column-gap: 8px;
 }
 
-.saved-project-key {
+.setting-list > .setting-list {
+  margin-top: 0;
+}
+
+.setting-list li.saved-project-key {
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
   align-items: center;
+}
+
+.saved-project-key > .icon-button {
+  grid-column: -2;
 }
 
 .saved-project-key > .list-detail {
@@ -229,8 +236,31 @@
 
 .setting:has(.provider-how) > .setting-label,
 .connect .setting-label,
-.projects-settings .setting-label {
+.team-projects .setting-label {
   width: 150px;
+}
+
+/* Use the longer location label to align both folder pickers without shortening either label. */
+.projects-settings {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 8px;
+}
+
+.projects-settings > .setting {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.projects-settings .setting-label {
+  width: auto;
+}
+
+.folder-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .connect {

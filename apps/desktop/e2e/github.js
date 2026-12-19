@@ -147,15 +147,15 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   const shown = async () => ({
     title: await active.locator(".divider").textContent(),
     labels: await active.locator(".setting-label").allTextContents(),
-    name: await row("Project folder").locator(".folder-name").textContent(),
-    path: await row("Project folder").locator(".folder-path").textContent(),
-    worktrees: await row("Worktree folder").locator(".folder-name").textContent(),
-    reset: await row("Project folder").getByRole("button", { name: "Reset" }).count(),
+    name: await row("Default project location").locator(".folder-name").textContent(),
+    path: await row("Default project location").locator(".folder-path").textContent(),
+    worktrees: await row("Default worktree location").locator(".folder-name").textContent(),
+    reset: await row("Default project location").getByRole("button", { name: "Reset" }).count(),
     lines: await active.evaluate((el) => [...el.querySelectorAll(".setting")].filter((r) => getComputedStyle(r).borderTopWidth !== "0px").length),
   });
   const before = await shown();
   check(
-    before.title === "New projects" && same(before.labels, ["Project folder", "Worktree folder", "Worktree mode"]) && before.lines === 0 &&
+    before.title === "New projects" && same(before.labels, ["Default project location", "Default worktree location", "New worktree mode"]) && before.lines === 0 &&
       before.name === "projects" && before.path === path.join(DATA, "projects") && before.worktrees === "worktrees" && before.reset === 0,
     "Settings › New projects, named in its divider, its rows undivided: the new project folder (the default: for data of its own, as the tests have, a folder in it) and the new worktree folder; GitHub isn't here",
     before,
@@ -169,12 +169,12 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
     const data = { items: [], files: [file], dragOperationsMask: 1 };
     for (const type of ["dragEnter", "dragOver", "drop"]) await cdp.send("Input.dispatchDragEvent", { type, x: x + width / 2, y: y + height / 2, data });
   };
-  await dropInto(row("Project folder").locator(".folder-setting"), __filename);
+  await dropInto(row("Default project location").locator(".folder-setting"), __filename);
   const error = page.locator('.error-popup[data-state="open"]', { hasText: "Choose an existing folder." });
   await error.waitFor({ timeout: 5000 });
   check((await shown()).path === before.path && !(await page.locator(".composer .file-card").count()), "A dropped file leaves the folder and the chat unchanged");
   await error.locator(".error-popup-close").click();
-  for (const label of ["Project folder", "Worktree folder"]) {
+  for (const label of ["Default project location", "Default worktree location"]) {
     const picker = row(label).locator(".folder-setting");
     const original = await picker.locator(".folder-path").textContent();
     const layout = await picker.evaluate((el) => {
@@ -194,8 +194,8 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   await app.evaluate(({ dialog }, dir) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
   }, CHOSEN);
-  await row("Project folder").getByRole("button", { name: "Choose folder…" }).click();
-  await until(async () => (await row("Project folder").locator(".folder-path").textContent()) === CHOSEN, 3000);
+  await row("Default project location").getByRole("button", { name: "Choose folder…" }).click();
+  await until(async () => (await row("Default project location").locator(".folder-path").textContent()) === CHOSEN, 3000);
   const after = await shown();
   check(after.name === "Code" && after.path === CHOSEN && after.reset === 1, "Choose folder…: another, with Reset to go back", after);
 

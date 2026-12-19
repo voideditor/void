@@ -7,7 +7,6 @@ import TeamFeatures from "./team-features";
 import PreviewsDemo from "./previews-demo";
 import SpecDemo from "./spec-demo";
 import TasksDemo from "./tasks-demo";
-import Stars from "./stars";
 import WorktreeRace from "./worktree-race";
 
 export const metadata = {
@@ -63,11 +62,6 @@ export default async function Home() {
             disk usage.
           </p>
           <WorktreeRace />
-        </section>
-        <section className="feature">
-          <h2>Self-steering</h2>
-          <p className="feature-line">Work with automatic testing mechanisms that steer your agents, without manually reviewing a single line of code.</p>
-          <Stars design="steps" />
         </section>
         <TeamFeatures />
         <section className="closing">

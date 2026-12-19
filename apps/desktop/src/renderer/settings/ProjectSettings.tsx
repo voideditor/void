@@ -1,8 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Folder, FolderPlus, Info, KeyRound, Pencil, UserRound, UsersRound, X } from "lucide-react";
+import { ChevronRight, Folder, FolderPlus, Info, Pencil, UserRound, UsersRound, X } from "lucide-react";
 import { useState, type DragEvent, type ReactNode } from "react";
-import type { CloudState, MemoryScope, Project } from "../../shared/types";
+import { NO_PROJECT, type CloudState, type MemoryScope, type Project } from "../../shared/types";
 import { api, pathOf } from "../api";
 import { NameInput } from "../NameInput";
 import { Tip } from "../Tip";
@@ -19,7 +19,7 @@ export function projectAccess({ gitScope, remote }: Project, cloud: CloudState) 
   return cloud.teams.find((team) => team.id === gitScope.teamId)?.role ?? "unavailable";
 }
 
-function SettingScope({ scope }: { scope: Scope }) {
+export function SettingScope({ scope }: { scope: Scope }) {
   const Icon = scope === "shared" ? UsersRound : UserRound;
   const label = scope === "shared" ? "Syncs across the team" : "Only you";
   return (
@@ -70,11 +70,40 @@ function FolderLabel({ path }: { path: string }) {
 export interface ProjectSettingsProps {
   project: Project;
   onRename: (name: string) => void;
+  onRemove: () => void;
   /** Asks for a folder when there's no path; null takes it away. Resolves to why it can't be the folder, if it can't. */
   onSetFolder: (path?: string | null) => Promise<string | undefined>;
 }
 
-const removing = (what: string, call: () => Promise<unknown>) => () => void call().catch((err: unknown) => showError(`Couldn’t remove ${what}`, err));
+export interface ProjectListProps {
+  projects: Project[];
+  openProject: (id: string) => void;
+}
+
+export const envVarsQuery = (id: string) => queryOptions({ queryKey: ["env-vars", id], queryFn: () => api.envVarNames(id), networkMode: "always" });
+
+/** The same project links in Settings › Team and Settings › Project settings. */
+export function ProjectLinks({ projects, openProject }: ProjectListProps) {
+  const client = useQueryClient();
+  // Read local names as the link is reached, so they appear alongside shared keys on the first frame.
+  const read = (id: string) => void client.prefetchQuery(envVarsQuery(id));
+  return projects.map((project) => (
+    <button
+      key={project.id}
+      type="button"
+      className="list-item project-settings-link"
+      data-project-id={project.id}
+      aria-label={project.name}
+      onPointerEnter={() => read(project.id)}
+      onFocus={() => read(project.id)}
+      onClick={() => openProject(project.id)}
+    >
+      <Folder size={14} />
+      <Tip label={project.name} cut><span className="label">{project.name}</span></Tip>
+      <ChevronRight size={14} />
+    </button>
+  ));
+}
 
 /** Project and team names are read-only until Edit is clicked. */
 export function NameSetting({ name, label, scope, onRename, children }: { name: string; label: string; scope?: Scope; onRename: (name: string) => void; children?: ReactNode }) {
@@ -143,21 +172,18 @@ export function FolderPicker({ path, choose, disabled = false }: { path?: string
   );
 }
 
-export function ProjectGeneralSettings({ project, onRename, onSetFolder }: ProjectSettingsProps) {
-  const client = useQueryClient();
+export function ProjectGeneralSettings({ project, onRename, onSetFolder, onRemove, access }: ProjectSettingsProps & { access: ReturnType<typeof projectAccess> }) {
+  const scope = project.gitScope || project.remote ? "shared" : "local";
   // A folder moved or deleted on disk still has its saved path, but no longer has a checkout or folder label.
   const folder = project.branch === null ? null : project.path;
-  const { data: envVars, isError } = useQuery({ queryKey: ["env-vars", project.id], queryFn: () => api.envVarNames(project.id), networkMode: "always" });
-  const empty = envVars ? "None" : "";
   const setFolder = (path?: string | null) =>
     void onSetFolder(path).then(
       (why) => why && showError("Couldn’t use that folder", why),
       (err: unknown) => showError("Couldn’t use that folder", err),
     );
-  const removeEnvVar = (name: string) => removing(name, () => api.removeEnvVar(project.id, name).then((left) => client.setQueryData(["env-vars", project.id], left)));
   return (
     <>
-      <NameSetting key={project.name} label="Project name" scope={project.gitScope || project.remote ? "shared" : "local"} name={project.name} onRename={onRename} />
+      <NameSetting key={project.name} label="Project name" scope={scope} name={project.name} onRename={onRename} />
       <Setting label="Folder" scope="local" className="project-folder-row">
         {folder ? (
           <span className="project-folder-setting">
@@ -168,24 +194,12 @@ export function ProjectGeneralSettings({ project, onRename, onSetFolder }: Proje
           <FolderPicker choose={setFolder} />
         )}
       </Setting>
-      <div className={clsx("setting", !!envVars?.length && "list-setting")} data-setting="Env variables" aria-disabled={!envVars?.length}>
-        <span className="setting-label">Env variables</span>
-        {envVars?.length ? (
-          <ul className="setting-list">
-            {envVars.map((name) => (
-              <li key={name}>
-                <KeyRound size={14} />
-                <span className="setting-list-name">{name}</span>
-                <button type="button" className="icon-button" aria-label={`Remove ${name}`} onClick={removeEnvVar(name)}><X size={14} /></button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <span className="setting-value">{isError ? "Unavailable" : empty}</span>
-        )}
-        <SettingScope scope="local" />
-      </div>
-      {project.gitScope && <div className="key-note">This list shows local variables only. Manage shared project keys in Settings › API keys.</div>}
+      {project.id !== NO_PROJECT && access !== "unavailable" && (
+        <div className="setting setting-choice">
+          <button type="button" className="button" onClick={onRemove}>Remove project</button>
+          <SettingScope scope={scope} />
+        </div>
+      )}
     </>
   );
 }

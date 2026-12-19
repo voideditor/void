@@ -6,11 +6,11 @@ import { store } from "./data";
 import type { EnvVars } from "./envVars";
 import type { Handlers } from "./ipc";
 import { oneAtATime } from "./layout";
-import { rowOf } from "./teamProjects";
+import { rowOf, teamProjects } from "./teamProjects";
 
 const CHANGED = "The account, team or project changed. Open the project and try again.";
 const UNAVAILABLE = "Couldn’t reach the team’s keys. Check your connection and try again.";
-const CONFLICT = "This key changed or already exists. Check API keys in Settings and try again.";
+const CONFLICT = "This key changed or already exists. Check Environment variables in Project settings and try again.";
 const write = oneAtATime();
 type Team = Pick<GitScope, "teamId" | "userId">;
 
@@ -42,7 +42,12 @@ async function list(teamId: string, userId: string): Promise<TeamKeyInfo[]> {
   for (let start = 0; ; start += size) {
     const rows = await result(session, team, session.client.rpc("list_project_keys", { p_org: teamId })
       .order("project_id").order("name").range(start, start + size - 1).abortSignal(AbortSignal.timeout(5000)));
-    for (const row of rows) keys.push({ projectId: row.project_id, name: row.name, ownerId: row.owner_id, version: row.version });
+    for (const row of rows) {
+      const key: TeamKeyInfo = { projectId: row.project_id, name: row.name, ownerId: row.owner_id, version: row.version };
+      const removed = teamProjects().find((p) => p.org_id === teamId && p.id === key.projectId && p.removed_at);
+      if (removed && key.ownerId === userId) key.removedProject = removed.name;
+      keys.push(key);
+    }
     if (rows.length < size) return keys;
   }
 }

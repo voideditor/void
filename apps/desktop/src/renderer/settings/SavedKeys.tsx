@@ -1,48 +1,27 @@
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, KeyRound, Trash2 } from "lucide-react";
-import { canShareKey, type AppState, type Project, type SavedKeyInfo, type Team, type TeamKeyInfo } from "../../shared/types";
+import { KeyRound, Trash2 } from "lucide-react";
+import { canShareKey, type CloudState, type Project, type Team, type TeamKeyInfo } from "../../shared/types";
 import { api } from "../api";
 import { useConfirm, type Confirmation } from "../ConfirmDialog";
 import { Picker } from "../Picker";
 import { Tip } from "../Tip";
 import { showError } from "../ui/ErrorPopups";
-import { Setting } from "./ProjectSettings";
-
-const groups = [
-  ["provider", "Providers"],
-  ["project", "Projects"],
-  ["plugin", "Plugins"],
-] as const;
-
-interface Props {
-  projects: AppState["projects"];
-  cloud: AppState["cloud"];
-  openProject: (id: string) => void;
-  show: (id: "providers" | "plugins") => void;
-}
+import { envVarsQuery, projectAccess, Setting, SettingScope } from "./ProjectSettings";
 
 const scopes = [{ value: "local", label: "Local" }, { value: "shared", label: "Shared" }];
-type Key = SavedKeyInfo & { shared?: TeamKeyInfo };
+type Key = { name: string; shared?: TeamKeyInfo };
 
-/** A project's local id can be different on every machine. Match its team row only in the active account. */
-function useTeamKeys(cloud: AppState["cloud"], projects: Project[]) {
+/** Only key names and revision ids are read here. Session commands fetch values separately. */
+function useTeamKeys(cloud: CloudState, enabled = true) {
   const user = cloud.me?.id;
-  const team = cloud.available && user ? cloud.teams.find((t) => t.id === cloud.currentTeam) : undefined;
-  const linked = projects.filter(({ gitScope }) => gitScope && gitScope.teamId === team?.id && gitScope.userId === user);
+  const team = enabled && cloud.available && user ? cloud.teams.find((t) => t.id === cloud.currentTeam) : undefined;
   const query = useQuery({
     queryKey: ["saved-keys", "team", team?.id, user],
-    queryFn: team && user && linked.length ? () => api.teamKeys(team.id, user) : skipToken,
+    queryFn: team && user ? () => api.teamKeys(team.id, user) : skipToken,
     staleTime: 0,
   });
-  const unavailable = linked.length > 0 && (query.isError || query.isPaused);
-  const rows: Key[] = [];
-  if (!unavailable) {
-    for (const shared of query.data ?? []) {
-      const project = linked.find((p) => p.gitScope?.projectId === shared.projectId);
-      if (project) rows.push({ kind: "project", id: project.id, name: project.name, label: shared.name, shared });
-    }
-  }
-  return { team, linked, rows, unavailable, ready: query.isSuccess && !query.isPaused, retry: query.refetch };
+  const unavailable = query.isError || query.isPaused;
+  return { team, keys: unavailable ? [] : query.data ?? [], unavailable, ready: query.isSuccess && !query.isPaused, retry: query.refetch };
 }
 
 function useKeyChange() {
@@ -83,15 +62,15 @@ function readOnly(label: string, reason: string) {
 }
 
 function KeyScope({ item, project, team, collision, change }: {
-  item: Key; project: Project | undefined; team: Team | undefined; collision: boolean; change: ReturnType<typeof useKeyChange>;
+  item: Key; project: Project; team: Team | undefined; collision: boolean; change: ReturnType<typeof useKeyChange>;
 }) {
-  const { label: name, shared } = item;
-  const scope = project?.gitScope;
+  const { name, shared } = item;
+  const scope = project.gitScope;
   if (!canShareKey(name)) return readOnly("Local", "Only credential names such as API_KEY can be shared.");
-  if (!team || !project || !scope) return readOnly("Local", "Sharing requires an available team project.");
+  if (!team || !scope) return readOnly("Local", "Sharing requires an available team project.");
   if (shared && shared.ownerId !== scope.userId) return readOnly("Shared", "Only the person who shared this key can change or remove it.");
   const move = () => change.ask(changeQuestion(team, project, name, !!shared), () => api.changeKeyScope(project.id, scope, name, shared?.version ?? null));
-  const reason = project.remote ? "Set up this project on this computer to change the key’s scope." : "Remove the local key to use the shared one.";
+  const reason = project.remote ? "Set up this project on this computer to change the key’s scope." : "Remove one copy before changing the scope.";
   return (
     <>
       {collision || project.remote ? readOnly(shared ? "Shared" : "Local", reason) : (
@@ -113,67 +92,85 @@ function KeyScope({ item, project, team, collision, change }: {
   );
 }
 
-/** Names only. Follow a key to its existing controls, including the right project for a repeated variable name. */
-export function SavedKeys({ projects, cloud, openProject, show }: Props) {
-  const { data, isError, refetch } = useQuery({ queryKey: ["saved-keys"], queryFn: api.savedKeys, staleTime: 0, networkMode: "always" });
-  const shared = useTeamKeys(cloud, projects);
+/** A key's author can revoke it even if the team has removed its last project. */
+export function InactiveKeys({ cloud }: { cloud: CloudState }) {
+  const shared = useTeamKeys(cloud);
   const change = useKeyChange();
-  if (isError) return (
-    <div className="setting">
-      <span className="setting-value">Couldn’t load saved keys.</span>
-      <button type="button" className="button" onClick={() => void refetch()}>Retry</button>
-    </div>
-  );
-  if (!data) return <div className="setting" aria-busy="true" />;
-  // Keep each project key in place as its scope changes, and put a local override beside its shared key.
-  const entries: Key[] = [...data, ...shared.rows].sort((a, b) => a.name.localeCompare(b.name) || a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
-  const collisions = shared.rows.filter((s) => data.some((k) => k.kind === "project" && k.id === s.id && k.label === s.label));
-  const row = (item: Key) => {
-    const { kind, name, id, label } = item;
-    const project = kind === "project" ? projects.find((p) => p.id === id) : undefined;
-    const title = kind === "project" ? label : name;
-    const field = kind === "provider" && label === "API key" ? "All projects" : label;
-    const detail = kind === "project" ? project?.name ?? name : field;
-    const open = kind === "project" ? project && (() => openProject(id)) : () => show(kind === "plugin" ? "plugins" : "providers");
-    const key = JSON.stringify([id, label, !!item.shared]);
-    const link = (
-      <button type="button" key={key} className="list-item saved-key" disabled={!open} onClick={open}>
-        <KeyRound size={14} />
-        <Tip label={title} cut><span className="label">{title}</span></Tip>
-        <Tip label={detail} cut><span className="list-detail">{detail}</span></Tip>
-        {open && <ChevronRight size={14} />}
-      </button>
-    );
-    if (kind !== "project") return link;
-    const team = shared.ready && project && shared.linked.includes(project) ? shared.team : undefined;
-    const collision = collisions.some((k) => k.id === id && k.label === label);
-    return (
-      <div key={key} className="saved-project-key">
-        {link}
-        <KeyScope item={item} project={project} team={team} collision={collision} change={change} />
+  const { team } = shared;
+  const keys = shared.keys.filter((k) => k.removedProject && k.ownerId === cloud.me?.id);
+  if (!team || !keys.length) return null;
+  return (
+    <Setting className="list-setting" label="Inactive keys">
+      <div className="setting-list" role="group" aria-label="Inactive keys">
+        <div className="key-note">These keys are inactive until someone adds the project back to {team.name}.</div>
+        <ul className="setting-list">
+          {keys.map(({ name, projectId, ownerId, removedProject, version }) => (
+            <li key={version} className="saved-project-key">
+              <KeyRound size={14} />
+              <Tip label={name} cut><span className="setting-list-name">{name}</span></Tip>
+              <span className="list-detail">{removedProject}</span>
+              <button
+                type="button" className="icon-button small" disabled={change.pending} aria-label={`Remove shared ${name} from ${removedProject}`}
+                onClick={() => change.ask({
+                  title: `Remove ${name} from ${team.name}?`,
+                  description: `This key will no longer be available if someone adds ${removedProject} back to the team.`,
+                  action: "Remove key", danger: true,
+                }, () => api.removeTeamKey({ teamId: team.id, projectId, userId: ownerId }, name, version))}
+              >
+                <Trash2 size={14} />
+              </button>
+            </li>
+          ))}
+        </ul>
       </div>
-    );
-  };
-  const local = data.length ? "Encrypted on this computer. Values are hidden." : "No API keys saved on this computer.";
-  const summary = shared.team && shared.linked.length && entries.length ? `Values are hidden here. Everyone on ${shared.team.name} can copy shared keys.` : local;
+    </Setting>
+  );
+}
+
+/** The id of a local checkout and the id of the team's repository can differ. */
+export function ProjectKeys({ project, cloud }: { project: Project; cloud: CloudState }) {
+  const client = useQueryClient();
+  const local = useQuery(envVarsQuery(project.id));
+  const access = projectAccess(project, cloud);
+  const shared = useTeamKeys(cloud, access === "owner" || access === "member");
+  const change = useKeyChange();
+  const names = local.data ?? [];
+  const teamKeys = shared.keys.filter((k) => k.projectId === project.gitScope?.projectId && !k.removedProject);
+  const entries: Key[] = [...names.map((name) => ({ name })), ...teamKeys.map((key) => ({ name: key.name, shared: key }))];
+  const collisions = new Set(teamKeys.filter((k) => names.includes(k.name)).map((k) => k.name));
+  const remove = (name: string) => void api.removeEnvVar(project.id, name).then(
+    (left) => client.setQueryData(["env-vars", project.id], left),
+    (err: unknown) => showError(`Couldn’t remove ${name}`, err),
+  );
+  const empty = local.isPending ? "" : "None";
   return (
     <>
-      <div className="setting"><Tip label={summary} cut><span className="setting-value">{summary}</span></Tip></div>
+      <div className={entries.length ? "setting list-setting" : "setting"} data-setting="Environment variables" aria-disabled={!entries.length}>
+        {entries.length ? (
+          <ul className="setting-list">
+            {entries.sort((a, b) => a.name.localeCompare(b.name)).map((item) => (
+              <li key={item.name + (item.shared ? ":shared" : ":local")} className="saved-project-key">
+                <KeyRound size={14} />
+                <Tip label={item.name} cut><span className="setting-list-name">{item.name}</span></Tip>
+                {project.gitScope && <KeyScope item={item} project={project} team={shared.ready ? shared.team : undefined} collision={collisions.has(item.name)} change={change} />}
+                {!item.shared && (
+                  <button type="button" className="icon-button small" aria-label={`Remove ${item.name}`} disabled={change.pending} onClick={() => remove(item.name)}>
+                    <Trash2 size={14} />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : <span className="setting-value">{local.isError ? "Unavailable" : empty}</span>}
+        {!project.gitScope && <SettingScope scope="local" />}
+      </div>
       {shared.unavailable && (
         <div className="setting">
           <span className="setting-value">Shared keys unavailable. Local keys are still available.</span>
           <button type="button" className="button" onClick={() => void shared.retry()}>Retry</button>
         </div>
       )}
-      {collisions.length > 0 && <div className="key-note">Local keys take priority over shared keys with the same name. Remove the local key in Project settings to use the shared key.</div>}
-      {groups.map(([kind, label]) => {
-        const keys = entries.filter((k) => k.kind === kind);
-        return keys.length > 0 && (
-          <Setting key={kind} className="list-setting" label={label}>
-            <div className="setting-list" role="group" aria-label={label}>{keys.map(row)}</div>
-          </Setting>
-        );
-      })}
+      {collisions.size > 0 && <div className="key-note">Local keys take priority over shared keys with the same name. Remove one copy to change the scope.</div>}
     </>
   );
 }

@@ -1,7 +1,7 @@
 import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
 import { Blocks, BookOpen, Camera, ChevronRight, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
-import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, Sparkles, SquareTerminal, Timer, Type, Wrench, type LucideIcon } from "lucide-react";
+import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, Sparkles, SquareTerminal, Timer, TriangleAlert, Type, Wrench, type LucideIcon } from "lucide-react";
 import { AppWindow, ArrowDownUp, ArrowUp, ArrowUpRight, Braces, GitMerge, GitPullRequestArrow, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { createContext, use, useContext, useState, type ReactElement, type ReactNode } from "react";
@@ -223,10 +223,7 @@ export function describeCall(part: Part, view: "short" | "whole" | "waiting" = "
   return [icon, `${running(part) && view !== "waiting" ? doing : said} ${what}`.trim()];
 }
 
-/**
- * A call that failed, its line in --danger: an error, but not the user's no (questions skipped, a secret not given, a call not
- * allowed), which is theirs: its line a call's as any, opening to Skipped or Denied (the agent's told it in full).
- */
+/** Skips and denials keep their tool's icon and open to the user's answer. */
 export const failedCall = (part: Part) => part.state === "output-error" && !saidNo(part.errorText);
 
 /** A checklist an agent keeps; one it got wrong shows as a failed call instead. */
@@ -308,22 +305,29 @@ function ToolCall(row: CallRow) {
   return work && links ? <WorkLine part={row.part} work={work} onOpen={() => links.open(work.id)} /> : <CallLine {...row} />;
 }
 
+/** A failed call keeps its usual text and replaces its icon with a warning. */
+function CallIcon({ icon: Icon, failed, busy, waiting = false }: { icon: LucideIcon; failed: boolean; busy: boolean; waiting?: boolean }) {
+  if (failed) return <TriangleAlert size={13} className="tool-call-warning" role="img" aria-label="Tool failed" />;
+  if (busy && !waiting) return <LoaderCircle size={13} className="spin" />;
+  return <Icon size={13} className={clsx(waiting && "tool-waiting")} />;
+}
+
 /** A call's line, as ToolCall says. */
 function CallLine({ part, pictures, waiting }: CallRow) {
-  const busy = running(part);
+  const failed = failedCall(part);
   const [Icon, title] = describeCall(part, waiting ? "waiting" : "short");
   const no = part.state === "output-error" && saidNo(part.errorText);
   const body = part.state === "output-error" ? <p className={no ? "tool-call-note" : "tool-call-error"}>{no || part.errorText}</p> : part.state === "output-available" && shownOutput(part.output);
   const head = (
     <>
-      {busy && !waiting ? <LoaderCircle size={13} className="spin" /> : <Icon size={13} className={clsx(waiting && "tool-waiting")} />}
+      <CallIcon icon={Icon} failed={failed} busy={running(part)} waiting={waiting} />
       <span className="tool-call-title">{title}</span>
       {body && chevron}
     </>
   );
   return (
     <MenuOn entries={() => menuOf(part)}>
-      <Collapsible.Root className={clsx("tool-call", failedCall(part) && "failed", pictures.count > 0 && "with-images")}>
+      <Collapsible.Root className={clsx("tool-call", failed && "failed", pictures.count > 0 && "with-images")}>
         {body ? <Collapsible.Trigger className="tool-call-head">{head}</Collapsible.Trigger> : <div className="tool-call-head">{head}</div>}
         <ToolImages {...pictures} />
         {body && <Collapsible.Content className="tool-call-body">{body}</Collapsible.Content>}
@@ -341,13 +345,14 @@ export const commandPreview = (command: string) => command.replace(/\s+/g, " ").
  */
 function WorkLine({ part, work, onOpen }: { part: Part; work: WorkItem; onOpen: () => void }) {
   const [Icon, title] = describeCall(part);
+  const failed = failedCall(part);
   const going = running(part) || work.endedAt === null;
   const command = work.kind === "command";
   return (
     <MenuOn entries={() => menuOf(part)}>
-      <div className={clsx("tool-call", failedCall(part) && "failed")} data-work={work.id}>
+      <div className={clsx("tool-call", failed && "failed")} data-work={work.id}>
         <button type="button" className="tool-call-head tool-call-opens" onClick={onOpen}>
-          {going ? <LoaderCircle size={13} className="spin" /> : <Icon size={13} />}
+          <CallIcon icon={Icon} failed={failed} busy={going} />
           <span className="tool-call-title">{command ? `${going ? "Running" : "Ran"} command` : title}</span>
           {command && <code className="tool-call-preview">{commandPreview(work.title)}</code>}
           <ArrowUpRight size={12} className="tool-call-chevron" />

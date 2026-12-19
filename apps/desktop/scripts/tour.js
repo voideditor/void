@@ -428,13 +428,13 @@ async function teamScreens() {
     await sleep(300);
     await shot("kanban-new");
     await recurring.click();
-    await page.locator('.kanban .composer-actions > button[aria-label="Makes"]', { hasText: "Repeats" }).waitFor();
+    await page.locator('.kanban .composer button[aria-label="Makes"]', { hasText: "Repeats" }).waitFor();
     await page.mouse.move(0, 400);
     await sleep(300);
     await shot("kanban-new-box");
     await page.click('.kanban .composer button[aria-label="Makes"]');
     await page.locator("[role=option]", { hasText: "Session" }).click();
-    await page.locator('.kanban .composer-actions > button[aria-label="Makes"]', { hasText: "Session" }).waitFor();
+    await page.locator('.kanban .composer button[aria-label="Makes"]', { hasText: "Session" }).waitFor();
   }
   // A new recurring task's schedule, first daily, then weekly and every three months.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("repeats"))) {
@@ -553,7 +553,7 @@ async function teamScreens() {
     await page.locator(".thread:not([hidden]) .running .running-line").waitFor();
     await shot("running");
     await page.locator(".thread:not([hidden]) .running .running-line").click();
-    await page.locator('.side-body .running-part[data-part="Background"] .running-row').nth(1).waitFor();
+    await page.locator('.side-body .running-part[data-part="Background tasks"] .running-row').nth(1).waitFor();
     await sleep(400);
     await shot("running-tab");
     await page.locator('.side-body .running-row[data-running^="work:"]').first().click();
@@ -747,24 +747,32 @@ async function teamScreens() {
   await shot("no-project");
   // Open Project settings from the board's ⋯ menu.
   const projectSettings = page.locator(".page.project-settings");
-  if (!ONLY.length || ONLY.includes("project-settings")) {
+  const openProjectSettings = async () => {
     await page.locator(".board-more").click();
     await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
+    await page.locator('.page.settings [data-section="project-settings"] [data-linked]').click();
+  };
+  const returnToBoard = async () => {
+    await projectSettings.waitFor({ state: "detached" });
+    await page.keyboard.press("Escape");
+    await page.locator(".page.settings").waitFor({ state: "detached" });
+  };
+  if (!ONLY.length || ONLY.includes("project-settings")) {
+    await openProjectSettings();
     await projectSettings.locator(".project-settings-title").waitFor();
     await shot("project-settings");
     await page.keyboard.press("Escape");
-    await projectSettings.waitFor({ state: "detached" });
+    await returnToBoard();
   }
   // A Git project's instructions, ending with its merge branch.
   if (!ONLY.length || ONLY.includes("project-settings-git")) {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
     await page.locator(".kanban .task-row").first().waitFor();
-    await page.locator(".board-more").click();
-    await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
+    await openProjectSettings();
     await projectSettings.locator(".git-settings-label").waitFor();
     await shot("project-settings-git");
     await projectSettings.locator(".page-back").click();
-    await projectSettings.waitFor({ state: "detached" });
+    await returnToBoard();
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("No project")') }).click();
     await page.locator('.kanban .task-row[data-title="Plan the launch"]').waitFor();
   }
@@ -832,6 +840,18 @@ async function teamScreens() {
   await page.locator(".page.settings").waitFor();
   await sleep(400);
   await shot("settings");
+  // Project links and the defaults for new projects follow Team.
+  if (!ONLY.length || ONLY.includes("settings-project-links")) {
+    await page.locator(".page.settings .settings-nav").getByRole("button", { name: "Project settings", exact: true }).click();
+    await page.locator('.page.settings [data-section="project-settings"][data-state="active"]').waitFor();
+    await shot("settings-project-links");
+  }
+  await page.locator(".settings-nav").getByRole("button", { name: "New projects", exact: true }).click();
+  const newProjects = page.locator('.page.settings [data-section="projects"][data-state="active"]');
+  for (const label of ["Default project location", "Default worktree location", "New worktree mode"]) {
+    await newProjects.locator(`.setting-label:text-is("${label}")`).waitFor();
+  }
+  await shot("settings-projects");
   // Providers' list of those to add (Add a provider's; with none connected, it's there already): the coding agents
   // first, Claude Code and Codex Recommended; then Popular and All providers. Its × back to those connected.
   await page.locator(".settings-nav").getByRole("button", { name: "Providers", exact: true }).click();
@@ -842,33 +862,20 @@ async function teamScreens() {
   await shot("settings-providers-add");
   const backToProviders = page.locator('.connect-list .command-search button[aria-label="Cancel"]');
   if (await backToProviders.isVisible()) await backToProviders.click();
-  await page.locator(".settings-nav").getByRole("button", { name: "API keys", exact: true }).click();
-  await page.locator('[data-section="api-keys"] .list-item').first().waitFor();
-  await shot("settings-api-keys");
   await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
   await sleep(500);
   await shot("settings-config");
-  // Links to each project's own settings page.
-  if (!ONLY.length || ONLY.includes("settings-project-links")) {
-    await page.locator(".page.settings .settings-nav").getByRole("button", { name: "Project settings", exact: true }).click();
-    await page.locator('.page.settings [data-section="project-settings"][data-state="active"]').waitFor();
-    await shot("settings-project-links");
-  }
-  // New projects, the last section: its folders, and Worktree mode's dropdown.
-  await page.locator(".settings-nav").getByRole("button", { name: "New projects", exact: true }).click();
-  await sleep(500);
-  await shot("settings-projects");
 
   // A newer version, downloaded: its small round button over Settings, at the left.
   await page.keyboard.press("Escape");
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("update:changed", { version: "9.9.9", downloaded: true }));
   await page.locator(".update-button").waitFor();
   await shot("update");
-  // Settings' Version, with it known: Update in Check for updates' place.
+  // About shows Update in place of Check for updates.
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".page.settings").waitFor();
-  await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
-  await page.locator(".setting", { has: page.locator('.setting-label:text-is("Version")') }).scrollIntoViewIfNeeded();
+  await page.locator(".settings-nav").getByRole("button", { name: "About", exact: true }).click();
+  await page.locator('[data-section="about"]').getByRole("button", { name: "Update", exact: true }).waitFor();
   await sleep(500);
   await shot("settings-update");
   await page.keyboard.press("Escape");

@@ -16,7 +16,7 @@ import type { NewTask } from "./NewChat";
 import { addFolder, created, makeProject } from "./projectMaking";
 import type { NewProjectAsk } from "./newProject";
 import { chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
-import { botPage, boxAt, showing, tabNames, type Box, type Shell } from "./shell";
+import { botPage, boxAt, boxOf, showing, tabNames, type Box, type Shell } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
 import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, type Panes, type SideTab } from "./sideTabs";
 import { projectTarget, type Target } from "./target";
@@ -48,22 +48,24 @@ function boxActions(s: Shell) {
   const changeFiles = (change: (files: FileUIPart[]) => FileUIPart[]) =>
     s.setView((current) => {
       const shown = current ?? s.view;
-      if (shown.kind !== "new") return shown;
-      const files = change(shown.files);
-      return files === shown.files ? shown : { ...shown, files };
+      const box = boxOf(s.state, shown);
+      if (!box) return shown;
+      const files = change(box.files);
+      if (files === box.files) return shown;
+      return shown.kind === "all" ? { ...shown, pick: box.target, files } : boxAt(box.target, box.send, files);
     });
   return {
     changeFiles,
     attachAgentChat: (agentThread: AgentThread) =>
       void agentChatFile(agentThread).then((file) => changeFiles((files) => (files.some((f) => f.filename === file.filename) ? files : [...files, file])), report),
-    /** Another place picked in the box, what it sends and its files going with it; on every project's board, it stays, its box in the project picked. */
-    moveBox: (target: Target) => {
-      const { view } = s;
-      if (view.kind === "all") return s.setView({ kind: "all", pick: target });
-      if (view.kind !== "new") return;
-      s.markBox(view.target, false);
+    /** Only a worktree choice leaves All projects open, even if the selected project was already the default. */
+    moveBox: (target: Target, via: "project" | "worktree") => {
+      const { view, box } = s;
+      if (!box) return;
+      if (view.kind === "all" && via === "worktree") return s.setView({ ...view, pick: target, files: box.files });
+      if (view.kind === "new") s.markBox(view.target, false);
       s.markBox(target, true);
-      s.setView({ ...view, target });
+      s.setView(boxAt(target, box.send, box.files));
     },
     makeTask: (box: Box, target: Target, text: string, task: NewTask) => makeTask(s, box, target, { text, task }),
   };
@@ -109,17 +111,18 @@ function projectActions(s: Shell) {
     removeProject: (projectId: string) =>
       void (async () => {
         const project = s.state.projects.find((p) => p.id === projectId);
-        const team = project?.gitScope || project?.repo ? s.state.cloud.teams.find((t) => t.id === s.state.cloud.currentTeam) : undefined;
-        const description = team ? `Removes it for everyone in ${team.name} and permanently deletes the project’s shared API keys. Nothing on disk is deleted.` : "Removes it from the sidebar. Nothing on disk is deleted.";
-        if (!project || !(await s.confirm({ title: `Remove “${project.name}”?`, description, action: "Remove" }))) return;
-        // What's shown there goes with it, not after: the first project's board, as at the start.
+        if (!project) return;
+        const { currentTeam, teams } = s.state.cloud;
+        const team = teams.find((t) => t.id === project.gitScope?.teamId);
+        const description = team
+          ? `Removes it for everyone in ${team.name}. Shared environment variables stay saved and become available again if anyone on the team adds this repository back. Nothing on disk is deleted.`
+          : "Removes it from the sidebar. Nothing on disk is deleted.";
+        if (!(await s.confirm({ title: `Remove “${project.name}”?`, description, action: "Remove" }))) return;
+        await updateState(() => api.removeProject(projectId, currentTeam, project.gitScope));
         s.setView((current) => (showing(s.state, current, projectId) ? null : current));
-        await updateState(
-          () => api.removeProject(projectId),
-          (st) => ({ ...st, projects: st.projects.filter((p) => p.id !== projectId), threads: st.threads.filter((t) => t.projectId !== projectId) }),
-        );
+        void queryClient.invalidateQueries({ queryKey: ["saved-keys"] });
       })().catch(report),
-    /** A team's project not on this computer, set up here (its Set up's Clone or Choose folder…): then the board of the project here. */
+    /** Keep the same board except when setup finds an existing checkout with a different local id. */
     setUpProject: (projectId: string, how: "clone" | "folder") =>
       setUpProject(projectId, how).then((here) => {
         if (here && here !== projectId) s.startNew(projectTarget(here));
@@ -138,12 +141,10 @@ function projectActions(s: Shell) {
     /** A bot renamed in its row on the board: at once, then saved. */
     renameBot: (id: string, name: string) =>
       void updateState(() => api.renameRepoReviewer(id, name), (st) => ({ ...st, repoReviewers: st.repoReviewers.map((r) => (r.id === id ? { ...r, name } : r)) })).catch(report),
-    openProjectSettings: (projectId: string) => {
-      // A sidebar shortcut to a different project returns to its board. Preserve a task already open in this one.
-      if (!s.settingsOpen && s.at?.projectId !== projectId) s.startNew(projectTarget(projectId));
-      s.setProjectSettingsFor(projectId);
-    },
+    openProjectSettings: s.setProjectSettingsFor,
+    showProjectInSettings: (projectId: string) => s.settingsAt({ to: "project-settings", projectId }),
     openSettings: () => whenSettingsRead(() => s.setSettingsOpen(true)),
+    openTeamSettings: (projectId: string) => s.settingsAt({ to: "team-project", projectId }),
     // Add provider (the model menu's, the input box's): Settings › Providers, its Add a provider lit (with none connected, its
     // list's search).
     openApiKeys: () => s.settingsAt({ to: "add-provider" }),

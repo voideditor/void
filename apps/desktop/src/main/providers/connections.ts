@@ -335,7 +335,7 @@ const azureKind: Kind = {
 
 /** What would sign Bedrock in from the environment by the credential chain. */
 const AWS_AMBIENT = ["AWS_PROFILE", "AWS_ACCESS_KEY_ID", "AWS_WEB_IDENTITY_TOKEN_FILE", "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "AWS_CONTAINER_CREDENTIALS_FULL_URI"];
-export const AWS_KEYS: ConnectField[] = [
+const AWS_KEYS: ConnectField[] = [
   { name: "accessKeyId", label: "Access key ID" },
   { name: "secretAccessKey", label: "Secret access key", secret: true },
   { name: "sessionToken", label: "Session token", secret: true, optional: true },

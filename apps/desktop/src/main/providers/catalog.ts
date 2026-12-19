@@ -181,13 +181,6 @@ export class ModelCatalog {
     return catalog;
   }
 
-  /** Display names for saved credentials, without fetching or refreshing the catalog. */
-  async cached(): Promise<Catalog> {
-    if (this.current) return this.current;
-    if (!this.fetches) return this.load();
-    return (await readJson<Saved>(this.file).catch(() => null))?.catalog ?? {};
-  }
-
   private async load(): Promise<Catalog> {
     if (this.source.fixture) return trim(JSON.parse(await readFile(this.source.fixture, "utf8")), this.packages);
     if (this.source.checks) return trim(CHECKS, this.packages);

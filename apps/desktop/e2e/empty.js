@@ -1,7 +1,5 @@
-// At first the app opens on No project's board (a project as any other, made at the start, the only one), saying Send a
-// task to get started as any board with none (docs/design.md, The sidebar; The board). A project added, its board; it
-// removed, No project's again; New there, its box ready to type in. No project, with no tasks in it, removed (Remove…
-// on): All projects, no projects; New there too; a task sent from its box, none picked, brings No project back, in it.
+// Empty sidebar opens All projects. Adding a project opens its board and makes it the first visible project.
+// Removing it returns to All projects. Sending an unfiled session makes No project visible.
 // Usage: node e2e/empty.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -11,6 +9,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "empty");
 const DATA = path.join(WORK, "data");
@@ -79,8 +78,7 @@ fs.writeFileSync(path.join(HOME, ".claude.json"), JSON.stringify({ projects: Obj
     }));
   const boardOf = (title) => page.waitForFunction((t) => document.querySelector(".kanban .board-title")?.textContent === t, title, { timeout: 15000 });
   const allProjects = { title: "All projects", all: true, empty: "Send a message to start a session", states: 0 };
-  const noProject = { title: "No project", all: false, empty: "Send a message to start a session", states: 0 };
-  const projectNames = () => page.locator(".tree .row .label").allTextContents();
+  const projectNames = () => page.locator(".tree .group > .row .label").allTextContents();
   const projectRow = (name) => page.locator(".tree .row", { has: page.locator(`.row-main .label:text-is("${name}")`) });
   const newTask = async () => {
     await page.locator(".sidebar-top .row-main", { has: page.locator('.label:text-is("New")') }).click();
@@ -88,11 +86,11 @@ fs.writeFileSync(path.join(HOME, ".claude.json"), JSON.stringify({ projects: Obj
     return { ...(await board()), focused: await page.evaluate(() => document.activeElement?.matches(".kanban .new-chat textarea") ?? false) };
   };
 
-  // ---- at first: No project's board (the only project), Send a message to start a session in its middle
-  await boardOf("No project");
+  // ---- at first, a blank project list and the All projects board
+  await boardOf("All projects");
   const first = await board();
-  check(same(first, noProject), "at first: No project's board, saying Send a message to start a session", first);
-  check(same(await projectNames(), ["No project"]), "No project in the sidebar: a project as any other, the only one", await projectNames());
+  check(same(first, allProjects), "the empty app opens on All projects", first);
+  check(same(await projectNames(), []), "an empty No project stays out of the sidebar", await projectNames());
   await shot("no-projects");
 
   // ---- a project added (the sidebar's +, Existing GitHub Repo, a suggestion): its board, Send a message to start a session
@@ -103,24 +101,17 @@ fs.writeFileSync(path.join(HOME, ".claude.json"), JSON.stringify({ projects: Obj
   const blog = await board();
   check(same(blog, { title: "blog", all: false, empty: "Send a message to start a session", states: 0 }), "a project added, its board, Send a message to start a session", blog);
 
-  // ---- it removed: No project's board again (the first project's)
+  await page.reload();
+  await boardOf("blog");
+  check(same(await projectNames(), ["blog"]), "opening again skips empty No project and starts at the first visible project", await projectNames());
+
+  // ---- removing the last visible project from its settings returns to All projects
   await projectRow("blog").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Remove…" }).click();
+  await page.getByRole("menuitem", { name: "Project settings" }).click();
+  const project = await followProjectLink(page, "blog");
+  await project.getByRole("button", { name: "Remove project", exact: true }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
-  await boardOf("No project");
-  const removed = await board();
-  check(same(removed, noProject), "the project removed, No project's board again", removed);
-
-  // ---- New: No project's board, its box ready to type in
-  const fromNewTask = await newTask();
-  check(same(fromNewTask, { ...noProject, focused: true }), "New: No project's board, its box ready to type in", fromNewTask);
-
-  // ---- No project, with no tasks in it, removed (its Remove… on, asked first): All projects, no projects
-  await projectRow("No project").click({ button: "right" });
-  const remove = page.getByRole("menuitem", { name: "Remove…" });
-  check((await remove.getAttribute("data-disabled")) === null, "No project's Remove…, with no tasks in it: on, as any project's");
-  await remove.click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+  await closeSettingsAfterProject(page);
   await boardOf("All projects");
   const none = await board();
   check(same(none, allProjects) && same(await projectNames(), []), "removed: All projects, picked in the sidebar, no projects", { ...none, names: await projectNames() });
@@ -130,7 +121,7 @@ fs.writeFileSync(path.join(HOME, ".claude.json"), JSON.stringify({ projects: Obj
   const fromNone = await newTask();
   check(same(fromNone, { ...allProjects, focused: true }), "New, with no projects: All projects, its box ready to type in", fromNone);
 
-  // ---- a task sent from it, no project picked: No project back, the task in it
+  // ---- sending from All projects while no project is picked reveals No project
   await page.fill(".kanban .new-chat textarea", "Plan the week");
   await page.press(".kanban .new-chat textarea", "Enter");
   const threadsDir = path.join(DATA, "threads");
@@ -142,7 +133,7 @@ fs.writeFileSync(path.join(HOME, ".claude.json"), JSON.stringify({ projects: Obj
   }
   await projectRow("No project").waitFor({ timeout: 5000 }).catch(() => {});
   const back = JSON.parse(fs.readFileSync(path.join(DATA, "projects.json"), "utf8")).find((p) => p.id === "no-project");
-  check(sent?.projectId === "no-project" && !!back && !back.removedAt && same(await projectNames(), ["No project"]), "a task sent from its box, none picked: No project back, the task in it", { projectId: sent?.projectId, back, names: await projectNames() });
+  check(sent?.projectId === "no-project" && !!back && !back.removedAt && same(await projectNames(), ["No project"]), "an unfiled session makes No project visible in the sidebar", { projectId: sent?.projectId, back, names: await projectNames() });
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   check(mainErrors.length === 0, "nothing failed in the app", mainErrors);

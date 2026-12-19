@@ -373,14 +373,14 @@ async function fakeCloud(seed, options = {}) {
   for (const { id } of db.orgs) planFor(id);
 
   // The fake never needs a real Vault. Only these RPCs have access to its synthetic values.
-  function keysOf(who, org, project) {
+  function keysOf(who, org, project, removing = false) {
     const active = (id) => db.projects.some((p) => p.id === id && p.org_id === org && !p.removed_at);
-    if (!member(who, org) || (project && !active(project))) throw denied("No project access.");
-    return db.projectKeys.filter((k) => k.org_id === org && active(k.project_id) && (!project || k.project_id === project));
+    if (!member(who, org) || (project && !removing && !active(project))) throw denied("No project access.");
+    return db.projectKeys.filter((k) => k.org_id === org && (active(k.project_id) || k.owner_id === who) && (!project || k.project_id === project));
   }
 
   function changeKey(who, { p_org, p_project, p_name, p_version, p_value }, remove) {
-    const existing = keysOf(who, p_org, p_project).find((k) => k.name === p_name);
+    const existing = keysOf(who, p_org, p_project, remove).find((k) => k.name === p_name);
     if (existing && existing.owner_id !== who) throw denied("Not your key.");
     if ((existing?.version ?? null) !== p_version || (!existing && remove)) throw Object.assign(new Error("Stale key"), { code: "23505" });
     if (existing) db.projectKeys.splice(db.projectKeys.indexOf(existing), 1);
@@ -388,6 +388,11 @@ async function fakeCloud(seed, options = {}) {
   }
 
   const RPC = {
+    remove_team_project: (who, { p_org, p_project }) => {
+      const project = visible("projects", who).find((p) => p.org_id === p_org && p.id === p_project && !p.removed_at);
+      if (!project) throw denied("This project is unavailable.");
+      project.removed_at = now();
+    },
     list_project_keys: (who, { p_org }) => keysOf(who, p_org).map(({ project_id, owner_id, name, version }) => ({ project_id, owner_id, name, version })),
     read_project_keys: (who, { p_org, p_project }) => keysOf(who, p_org, p_project).map(({ name, value, version }) => ({ name, value, version })),
     save_project_key: (who, args) => changeKey(who, args, false),

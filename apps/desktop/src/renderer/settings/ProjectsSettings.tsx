@@ -20,15 +20,16 @@ const MODES: { value: WorktreeMode; label: string }[] = [
  * ignored files (node_modules…) cloned in; or by git alone.
  */
 function WorktreeModeRow() {
-  const { value, change } = useSetting("Worktree mode", api.getWorktreeMode, api.setWorktreeMode);
+  const label = "New worktree mode";
+  const { value, change } = useSetting(label, api.getWorktreeMode, api.setWorktreeMode);
   const picked = MODES.find((mode) => mode.value === value);
   const pick = (next: string) => {
     const mode = MODES.find((m) => m.value === next);
     if (mode) change(mode.value);
   };
   return (
-    <Setting label="Worktree mode" disabled={!picked}>
-      <Picker label="Worktree mode" value={picked?.value ?? ""} disabled={!picked} options={MODES} onChange={pick} align="end" />
+    <Setting label={label} disabled={!picked}>
+      <Picker label={label} value={picked?.value ?? ""} disabled={!picked} options={MODES} onChange={pick} align="end" />
     </Setting>
   );
 }
@@ -42,8 +43,10 @@ function FolderRow({ label, get, set }: { label: string; get: () => Promise<Fold
   const folder = read.data;
   return (
     <Setting label={label} className="project-folder-row" disabled={!folder}>
-      <FolderPicker path={folder?.path} choose={(path) => change.mutate(path)} disabled={!folder || change.isPending} />
-      {folder?.custom && <button type="button" className="button" disabled={change.isPending && change.variables !== undefined} onClick={() => change.mutate(null)}>Reset</button>}
+      <div className="folder-controls">
+        <FolderPicker path={folder?.path} choose={(path) => change.mutate(path)} disabled={!folder || change.isPending} />
+        {folder?.custom && <button type="button" className="button" disabled={change.isPending && change.variables !== undefined} onClick={() => change.mutate(null)}>Reset</button>}
+      </div>
     </Setting>
   );
 }
@@ -52,8 +55,8 @@ function FolderRow({ label, get, set }: { label: string; get: () => Promise<Fold
 export function ProjectsSettings() {
   return (
     <div className="projects-settings">
-      <FolderRow label="Project folder" get={api.getProjectsFolder} set={api.setProjectsFolder} />
-      <FolderRow label="Worktree folder" get={api.getWorktreesFolder} set={api.setWorktreesFolder} />
+      <FolderRow label="Default project location" get={api.getProjectsFolder} set={api.setProjectsFolder} />
+      <FolderRow label="Default worktree location" get={api.getWorktreesFolder} set={api.setWorktreesFolder} />
       <WorktreeModeRow />
     </div>
   );

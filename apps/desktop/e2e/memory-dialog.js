@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { TMP } = require("./lib/scratch");
+const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 
 function bridge() {
   const team = { id: "team", name: "Studio", role: "owner" };
@@ -47,7 +48,7 @@ function bridge() {
           window.memories[scope ? "project" : "global"] = structuredClone(args[0]);
           return args[0];
         case "getStatus": return {};
-        case "plugins": case "importableServers": case "billingTeams": return [];
+        case "plugins": case "importableServers": case "billingTeams": case "teamKeys": case "savedKeys": return [];
         case "pluginRegistry": return { servers: [], next: null };
         case "getTeammateMessages": return "ask";
         case "getTheme": return "system";
@@ -121,11 +122,15 @@ async function check(page) {
   await page.keyboard.press("Escape");
   await settings.waitFor({ state: "detached" });
   console.log("ok global memory controls can disable automatic saving or choose a separate model");
-  const open = () => page.getByRole("menuitem", { name: /Project settings/ }).click();
+  const open = async () => {
+    await page.getByRole("menuitem", { name: /Project settings/ }).click();
+    await followProjectLink(page, "Orbit");
+  };
   await page.locator(".sidebar .row-main").filter({ hasText: "Orbit" }).click({ button: "right" });
   await open();
   assert.equal(await projectSettings.locator(".project-settings-title").innerText(), "Orbit");
-  assert.equal(await page.locator(".overlay, .page.settings").count(), 0);
+  assert.equal(await page.locator(".overlay").count(), 0);
+  assert.equal(await settings.count(), 1);
   await projectSettings.getByRole("button", { name: "Add folder…" }).evaluate((target) => {
     const dataTransfer = new DataTransfer();
     dataTransfer.items.add(new File([], "orbit"));
@@ -144,7 +149,7 @@ async function check(page) {
     await page.mouse.move(20, 90);
   }
   await heading.waitFor();
-  const variables = projectSettings.locator(".setting", { hasText: "Env variables" });
+  const variables = projectSettings.locator('[data-section="env-vars"] [data-setting="Environment variables"]');
   await variables.getByRole("button", { name: "Remove SHOP_REGION" }).click();
   await variables.getByText("None", { exact: true }).waitFor();
   assert.equal(await variables.getAttribute("aria-disabled"), "true");
@@ -174,7 +179,7 @@ async function check(page) {
   assert.equal(await controls.locator("input,textarea").count(), 0);
   console.log("ok project folder opens for the selected team and account");
   await close.click();
-  await projectSettings.waitFor({ state: "detached" });
+  await closeSettingsAfterProject(page);
   await page.locator(".board-more").click();
   await open();
   await view.waitFor();
@@ -191,7 +196,7 @@ async function check(page) {
   await screenshots("project-memory-settings", true);
   console.log("ok the project settings X stays visible off hover in both themes");
   await page.keyboard.press("Escape");
-  await projectSettings.waitFor({ state: "detached" });
+  await closeSettingsAfterProject(page);
   await page.locator(".board-more").click();
   await open();
   const configure = (changes) => page.evaluate((next) => window.memories.configure(next), changes);
@@ -239,7 +244,7 @@ async function check(page) {
   assert.deepEqual(await page.evaluate(() => window.memories.invalidRequests), []);
   console.log("ok memories remain visible but disabled when signed out or when the project has no repository");
   await projectSettings.locator(".page-back").click();
-  await projectSettings.waitFor({ state: "detached" });
+  await closeSettingsAfterProject(page);
   assert.equal(await page.locator(".kanban .board-title").innerText(), "Orbit");
   console.log("ok project settings closes with X, Escape or Back and returns to Orbit");
   await showSettings();

@@ -405,27 +405,27 @@ async function pick(s: Session, team: string): Promise<void> {
   changed();
 }
 
-/** As a window comes back (an invite accepted in the browser, say): a team joined is shown; out of the one shown, it starts again. */
-const refreshTeams = (): Promise<void> =>
-  teamsWork(async () => {
-    const s = session;
-    if (!s) return startAgain();
-    refreshSyncPlans(s);
-    const read = await readTeams(s.client).catch(() => null);
-    if (!read || session !== s) return;
-    const joined = read.find((t) => !s.teams.some((o) => o.id === t.id));
-    const same = JSON.stringify(read) === JSON.stringify(s.teams);
-    s.teams = read;
-    if (joined) await pick(s, joined.id);
-    else if (!read.some((o) => o.id === s.current)) {
-      forgetBoard();
-      await startAgain();
-    } else if (!same) changed();
-    if (!joined && session === s) {
-      followed?.refresh();
-      await relist(s);
-    }
-  });
+/** Pick a newly joined team or recover from removal. Only window focus also refreshes the board, projects and sync limits. */
+const refreshTeams = (source: "focus" | "settings") => teamsWork(async () => {
+  const s = session;
+  if (!s) return source === "focus" ? startAgain() : undefined;
+  if (source === "focus") refreshSyncPlans(s);
+  const read = await readTeams(s.client).catch(() => null);
+  if (!read || session !== s) return;
+  const joined = read.find((t) => !s.teams.some((o) => o.id === t.id));
+  const same = JSON.stringify(read) === JSON.stringify(s.teams);
+  s.teams = read;
+  // Still show a newly joined team in Settings if loading its board fails.
+  if (joined) return follow(s, joined.id).finally(() => { if (session === s) changed(); });
+  if (!read.some((o) => o.id === s.current)) {
+    forgetBoard();
+    return startAgain();
+  }
+  if (!same) changed();
+  if (source !== "focus") return;
+  followed?.refresh();
+  await relist(s);
+});
 
 export function registerCloud(deps: Deps) {
   kept = readKept();
@@ -436,9 +436,10 @@ export function registerCloud(deps: Deps) {
   onAccountChange(accountChanged);
   void restart();
   setInterval(() => void sendShared(session, deps), EVERY);
-  app.on("browser-window-focus", () => void refreshTeams().catch((err: unknown) => console.error("couldn't read the account's teams:", why(err))));
+  app.on("browser-window-focus", () => void refreshTeams("focus").catch((err: unknown) => console.error("couldn't read the account's teams:", why(err))));
   return {
     ...registerInbox(need),
+    refreshTeams: () => refreshTeams("settings"),
     switchTeam: (team) => teamsWork(() => pick(need(), team)),
     createTeam: async (name) => {
       const s = need();

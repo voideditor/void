@@ -1,6 +1,6 @@
 import path from "node:path";
 import { z } from "zod";
-import type { PluginInfo, PluginInput, SavedKeyInfo, ToolPermission } from "../../shared/types";
+import type { PluginInfo, PluginInput, ToolPermission } from "../../shared/types";
 import { parseAs } from "../json";
 import { serialized } from "../layout";
 import { Secrets, type Encryptor } from "../secrets";
@@ -11,14 +11,6 @@ import { BuiltSchema, type Built } from "./registry";
 export type SavedPlugin = Omit<PluginInfo, "status"> & { inputs: PluginInput[]; tools: Record<string, ToolPermission> };
 
 const Values = z.record(z.string(), z.string());
-
-/** Imports have no input definitions. Recognize only API key fields, never an address, argument or authorization value. */
-function importedKeys(connection: Built | null): string[] {
-  if (!connection) return [];
-  const names = Object.keys(connection.env).filter((name) => /^(?:[a-z_][a-z0-9_]*_)?api_?key$/i.test(name) && connection.env[name]?.trim());
-  if (Object.keys(connection.headers).some((name) => /^(?:x-)?api-?key$/i.test(name) && connection.headers[name]?.trim())) names.push("API key");
-  return names;
-}
 
 /** plugins.json, and plugin-secrets.json (encrypted) by "<id>:<what>": its connection, the values typed for it, its OAuth client and tokens. */
 export class PluginStore {
@@ -37,27 +29,6 @@ export class PluginStore {
 
   async get(id: string): Promise<SavedPlugin | undefined> {
     return (await this.list()).find((p) => p.id === id);
-  }
-
-  /** A plugin stores its inputs together, including optional blanks. Only their labels leave this process. */
-  async savedKeys(): Promise<SavedKeyInfo[]> {
-    const keys: SavedKeyInfo[] = [];
-    for (const plugin of await this.list()) {
-      const labels = await this.keyLabels(plugin).catch(() => []);
-      for (const label of new Set(labels)) keys.push({ kind: "plugin", id: plugin.id, name: plugin.title, label });
-    }
-    return keys;
-  }
-
-  private async keyLabels(plugin: SavedPlugin): Promise<string[]> {
-    const read = (what: string) => this.secrets.get(`${plugin.id}:${what}`, { readOnly: true });
-    const inputs = plugin.inputs.filter((input) => input.secret);
-    if (!inputs.length) {
-      if (!plugin.name.includes(":")) return [];
-      return importedKeys(parseAs((await read("connection")) ?? "", BuiltSchema));
-    }
-    const values = parseAs((await read("values")) ?? "", Values);
-    return inputs.filter((input) => values?.[input.id]?.trim()).map((input) => input.name);
   }
 
   /** Its id made from its title; what's left of one taken out with that id before, forgotten. */

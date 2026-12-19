@@ -10,6 +10,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const { savedChats } = require("./lib/saved");
 const WORK = path.join(TMP, "audit");
 const DATA = path.join(WORK, "data");
@@ -545,8 +546,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   // ---- The project's settings
   await page.locator(".board-more").click();
   await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
-  const projectSettings = page.locator(".page.project-settings");
-  await projectSettings.locator(".project-settings-title").waitFor();
+  const projectSettings = await followProjectLink(page, "demo");
   const repo = await projectSettings.locator(".settings-page .setting-label").allInnerTexts();
   // Each pill's chevron in its middle, as its icon is (Merge into's main ⌄)
   const chevrons = await projectSettings.locator(".settings-page .pill").evaluateAll((pills) =>
@@ -560,14 +560,15 @@ const byId = (id) => saved().find((t) => t.id === id);
   const viewMemories = projectSettings.getByRole("button", { name: "View memories", exact: true });
   const skills = await projectSettings.locator('[data-setting="Skills"]').count();
   check(
-    same(repo, ["Name", "Folder", "Env variables", "Automatic memories", "Memory model", "Commits", "Push", "Pull requests", "Create PR", "Merge PR", "Merge into"]) &&
-      (await viewMemories.isVisible()) && (await viewMemories.isDisabled()) && !skills && (await page.locator(".page.settings").count()) === 0 &&
+    same(repo, ["Name", "Folder", "Automatic memories", "Memory model", "Commits", "Push", "Pull requests", "Create PR", "Merge PR", "Merge into"]) &&
+      (await projectSettings.locator('[data-section="env-vars"] h2').textContent()) === "Environment variables" &&
+      (await viewMemories.isVisible()) && (await viewMemories.isDisabled()) && !skills && (await page.locator(".page.settings").count()) === 1 &&
       chevrons.length > 0 && chevrons.every((off) => off < 0.6),
-    "16. Project settings keep General, Memories and GitHub instructions visible without a team, with centered picker chevrons",
+    "16. Project settings show General, Environment variables, Memories and GitHub instructions without a team, with centered picker chevrons",
     { repo, skills, chevrons },
   );
   await projectSettings.locator(".page-back").click();
-  await projectSettings.waitFor({ state: "detached" });
+  await closeSettingsAfterProject(page);
 
   // ---- Renaming in place
   await page.locator(".kanban .board-title").dblclick();
@@ -603,7 +604,7 @@ const byId = (id) => saved().find((t) => t.id === id);
       plus: Math.round(box(head.querySelector('button[aria-label="New project"]')).width),
       height: Math.round(box(head).height),
       picked: getComputedStyle(head, "::before").backgroundColor,
-      // Its word, a section label's: as dark as the rows' (New's; a project's name is dimmer, as Claude's group names), in no capitals.
+      // A section label in the same color as the rows, in no capitals.
       words: getComputedStyle(head.querySelector(".sidebar-head-label")).color === getComputedStyle(document.querySelector(".sidebar-top .row .label")).color,
       capitals: getComputedStyle(head.querySelector(".sidebar-head-label")).textTransform,
     };
@@ -639,26 +640,34 @@ const byId = (id) => saved().find((t) => t.id === id);
     tags.map((tag) => Math.round(tag.closest(".task-title").getBoundingClientRect().right - tag.getBoundingClientRect().right)),
   );
   check(places.length > 1 && places.every((gap) => gap === 0), "54. On every project's board, each row's project right-aligned at its title's column's end", places);
-  // Its box's project picker, right of the worktree's: at first the project last written to; its list the projects, No
-  // project, New project. Picked, it stays (the board too) and what's sent goes there.
+  // All projects defaults to the last project written to. A choice opens its own board with the draft.
   const projectPill = page.locator('.kanban .composer button[aria-label="Project"]');
   // (Each pill's hidden <select>, Radix's, left out.)
   const pills = await page.locator(".kanban .composer-options > [aria-label]").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
   const first = (await projectPill.textContent()).trim();
+  const receipt = "Email the checkout page receipt again";
+  await page.fill(".kanban .composer textarea", receipt);
   await projectPill.click();
   const projectChoices = await menu();
+  const projectText = await style(".pill-menu .menu-item .label", "color", "fontSize");
+  const rowText = await style(".kanban .task-row .task-title .label", "color", "fontSize");
   await page.locator(".menu .menu-item", { hasText: "site" }).click();
-  const toSite = await runAndReturn("Email the checkout page receipt again", "All projects");
-  const stays = { board: await page.locator(".sidebar-head-label").getAttribute("aria-pressed"), pill: (await projectPill.textContent()).trim() };
+  await page.locator(".kanban .board-title", { hasText: "site" }).waitFor();
+  const pickedSite = { draft: await page.inputValue(".kanban .composer textarea"), pill: await projectPill.count() };
+  const toSite = await runAndReturn(receipt, "site");
   check(
-    pills.indexOf("Project") === pills.indexOf("Worktree") + 1 && first === "demo" && JSON.stringify(projectChoices) === JSON.stringify(["demo", "site", "No project", "New project"]) && toSite?.projectId === "p-site" && stays.board === "true" && stays.pill === "site",
-    "55. On every project's board, its box's project picker, right of the worktree's: at first the project last written to; picked, what's sent goes there, and it stays picked",
-    { pills, first, projectChoices, projectId: toSite?.projectId, stays },
+    pills.indexOf("Project") === pills.indexOf("Worktree") + 1 && first === "demo" && same(projectChoices, ["demo", "site", "No project", "New project"]) && same(projectText, rowText) && same(pickedSite, { draft: receipt, pill: 0 }) && toSite?.projectId === "p-site",
+    "55. All projects uses normal row text in the picker and opens the chosen project's board with the draft",
+    { pills, first, projectChoices, projectText, rowText, projectId: toSite?.projectId, pickedSite },
   );
+  await page.locator(".sidebar-head-label").click();
   await projectPill.click();
   await page.locator(".menu .menu-item", { hasText: "No project" }).click();
-  const toNone = await runAndReturn("Email the checkout page receipt once more", "All projects");
+  await page.locator(".kanban .board-title", { hasText: "No project" }).waitFor();
+  const toNone = await runAndReturn("Email the checkout page receipt once more", "No project");
   check(!!toNone && toNone.projectId === "no-project" && (await projectPill.textContent()).trim() === "No project", "56. No project picked: what's sent goes in No project, a project as any other", toNone && { projectId: toNone.projectId });
+  await page.locator(".sidebar-head-label").click();
+  await page.locator(".kanban .board-title", { hasText: "All projects" }).waitFor();
   const noneRow = row(byId(toNone?.id)?.title ?? "Email the checkout page receipt once more");
   const nonePlace = await until(async () => (await noneRow.count()) === 1 && (await noneRow.locator(".task-place").textContent())?.trim(), 5000);
   check(nonePlace === "No project", "59. Every project's board has No project's tasks too, each said to be in it", nonePlace);

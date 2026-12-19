@@ -1,7 +1,7 @@
 // Settings as one page, in the built app, hidden, with a mock model (--mock-ai): every section one under the other, 24
 // apart, each its name in a divider over its rows; the one at the page's top chosen in its sidebar as it
 // scrolls (and at its end, the last), and one chosen there scrolled to and kept
-// chosen, then shown again as Settings opens again. Toggles' last row, the app's Version, with Check for updates
+// chosen, then shown again as Settings opens again. About shows the Void version and Check for updates
 // (Update once one's known). Skills'
 // read-only System prompt, the app's own part of each agent's. The lists of closed chats and archived worktrees naming
 // their projects only when there's more than one. Each setting a click changes shown changed by the click itself, not a
@@ -16,6 +16,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "settings");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -166,17 +167,22 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     return !!s && s.top === (got.scrolled === 0 ? 0 : got.padding) && s.top >= got.fade && same(got.chosen, [label]) && got;
   }, 4000);
 
-  // ---- S on a project menu opens its Project settings page directly
+  // ---- S highlights the corresponding link in Settings › Project settings
   for (const name of ["shop", "blog"]) {
     await projectRow(name).click({ button: "right" });
     await page.locator('[role="menu"]').waitFor();
     await page.keyboard.press("s");
-    const repo = page.locator(".page.project-settings");
-    await repo.waitFor();
+    const repo = await followProjectLink(page, name);
     const title = await repo.locator(".project-settings-title").textContent();
-    check(title === name && (await modal.count()) === 0, `Project settings (S) opens the page for ${name}`, title);
+    check(title === name && (await modal.count()) === 1, `Project settings (S) highlights ${name} and its link opens that project's page`, title);
+    const sections = await repo.locator(".settings-section").evaluateAll((items) => items.map((el) => el.dataset.section));
+    check(same(sections, ["general", "env-vars", "memories", "git"]), "Project settings lists Environment variables between General and Memories", sections);
+    await repo.locator(".settings-nav").getByRole("button", { name: "Environment variables", exact: true }).click();
+    const variables = repo.locator('[data-section="env-vars"][data-state="active"] [data-setting="Environment variables"]');
+    const heading = repo.locator(".settings-page").getByText("Environment variables", { exact: true });
+    check(await until(async () => (await variables.count()) === 1 && (await heading.count()) === 1), "Environment variables has one heading and no duplicate row label");
     await page.keyboard.press("Escape");
-    await repo.waitFor({ state: "detached" });
+    await closeSettingsAfterProject(page);
   }
 
   // ---- one page: every section, each its name in a divider over its rows, as tall as they are, the next 24 under it
@@ -185,8 +191,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await page.locator(".page.settings .settings-nav-item", { hasText: /^Account$/ }).click();
   let got = (await atTop("account", "Account")) || (await layout());
   check(
-    same(got.sections.map((s) => s.id), ["account", "share", "providers", "api-keys", "plugins", "configurations", "skills", "archived", "worktrees", "project-settings", "projects"]),
-    "Settings ends with Project settings followed by New projects",
+    same(got.sections.map((s) => s.id), ["account", "share", "project-settings", "projects", "providers", "plugins", "configurations", "skills", "archived", "worktrees", "about"]),
+    "Project settings and New projects follow Team, ahead of Providers and Plugins",
     got.sections.map((s) => s.id),
   );
   check(
@@ -272,21 +278,22 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   check(await reviewInfo.isVisible() && await reviewInfo.evaluate((icon) => icon.tabIndex === 0 && !!icon.querySelector("svg")),
     "Interrupt review bots has a keyboard-focusable help icon next to its label");
 
-  // ---- Toggles' last row, Version: the app's, and Check for updates (run from source, it finds none: Up to date); once
+  // ---- About shows the Void version and Check for updates (run from source, it finds none: Up to date); once
   // one's known, that it's ready, with Update (which puts it in: never clicked here) in Check for updates' place
   const VERSION = JSON.parse(fs.readFileSync(path.join(APP, "package.json"), "utf8")).version;
-  const versionRow = page.locator('.page.settings [data-section="configurations"] .setting').last();
+  await page.locator(".page.settings .settings-nav-item", { hasText: /^About$/ }).click();
+  const versionRow = page.locator('.page.settings [data-section="about"][data-state="active"] .setting');
   const version = async () => ({
     label: await versionRow.locator(".setting-label").innerText(),
     value: await versionRow.locator(".setting-value").innerText(),
     buttons: await versionRow.getByRole("button").allInnerTexts(),
-    last: await versionRow.evaluate((el) => el === el.parentElement.lastElementChild),
   });
   await versionRow.locator(".setting-value", { hasText: VERSION }).waitFor({ timeout: 5000 });
   let shownVersion = await version();
   check(
-    shownVersion.label === "Version" && shownVersion.last && shownVersion.value === VERSION && same(shownVersion.buttons, ["Check for updates"]),
-    "Toggles ends with Version: the app's, and Check for updates",
+    shownVersion.label === "Void version" && shownVersion.value === VERSION && same(shownVersion.buttons, ["Check for updates"]) &&
+      (await modal.getByRole("button", { name: "Check for updates" }).count()) === 1,
+    "About shows the running Void version and the only Check for updates button",
     { ...shownVersion, VERSION },
   );
   await versionRow.getByRole("button", { name: "Check for updates" }).click();
@@ -336,7 +343,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     const view = document.querySelector(".page.settings .settings-page");
     view.scrollTop = view.scrollHeight;
   });
-  check(await chosen("New projects"), "scrolled by hand to the page's end: the last section's chosen", await layout());
+  check(await chosen("About"), "scrolled by hand to the page's end: the last section's chosen", await layout());
   // (Plugins: far enough up the page that its top can be the page's.)
   await page.locator(".page.settings .settings-nav-item", { hasText: /^Plugins$/ }).click();
   check(!!(await atTop("plugins", "Plugins")), "chosen in the sidebar again, back up the page");
@@ -408,7 +415,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     await back();
     return { was, now, back: await shown() };
   };
-  const PICKERS = ["Default model", "Permissions", "New Task Mode", "Automatic memories", "Memory model", "Teammate messages", "Interrupt review bots", "While agents are running", "Theme", "Search engine", "Analytics", "Worktree mode"];
+  const PICKERS = ["Default model", "Permissions", "New Task Mode", "Automatic memories", "Memory model", "Teammate messages", "Interrupt review bots", "While agents are running", "Theme", "Search engine", "Analytics", "New worktree mode"];
   /** Each one's icons, in its pill (its arrow aside) and its list: Settings' are words alone (docs/design.md, On or off). */
   const icons = {};
   const atFirst = {};
@@ -436,7 +443,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   check(Object.keys(icons).length === PICKERS.length && Object.values(icons).every((n) => n === 0), "no icon in any of Settings' dropdowns, in its pill or its list: words alone", icons);
   check(!marked.length, "Settings menus have no default indicators", marked);
   // Permissions and New Task Mode were saved in this fixture.
-  const DEFAULTS = { "New Task Mode": "Spec mode (experimental)", "Automatic memories": "Save", "Memory model": "Session model", "Teammate messages": "Ask", "Interrupt review bots": "Cancel", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", Analytics: "Share", "Worktree mode": process.platform === "win32" ? "Git's default (fast)" : "Void's version (fast)" };
+  const DEFAULTS = { "New Task Mode": "Spec mode (experimental)", "Automatic memories": "Save", "Memory model": "Session model", "Teammate messages": "Ask", "Interrupt review bots": "Cancel", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", Analytics: "Share", "New worktree mode": process.platform === "win32" ? "Git's default (fast)" : "Void's version (fast)" };
   check(Object.entries(DEFAULTS).every(([label, value]) => atFirst[label] === value), "Toggles and project defaults reflect saved choices", atFirst);
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });

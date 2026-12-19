@@ -9,17 +9,11 @@ export interface EnvRequest {
   team?: string;
 }
 
-/** A saved credential in Settings. Only the owner and field names are shown, never a value or hint. */
-export interface SavedKeyInfo {
-  kind: "provider" | "project" | "plugin";
-  id: string;
-  name: string;
-  label: string;
-}
-
 /** Team metadata only. A revision guards against changing someone else's newer key. */
 export interface TeamKeyInfo {
   projectId: string;
+  /** Only the key's author sees this entry, to revoke it while its project is off the team list. */
+  removedProject?: string;
   name: string;
   ownerId: string;
   version: string;

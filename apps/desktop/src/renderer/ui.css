@@ -759,19 +759,19 @@
 }
 
 /*
- * The board's task and bot rows share a grid. History, priority, creator and time
+ * Task and bot rows reserve a single icon slot under the heading caret. History, priority, creator and time
  * each keep a button's width, even when empty. The time ends 12px from the right.
  */
 .list-item:is(.task-row, .bot-row) {
   --row-bg: 34px;
   display: grid;
   grid-template-columns:
-    [state] calc(var(--title-in, 52px) - var(--inset-row) - 8px) [title] minmax(0, 1fr)
+    [state] 14px [title] minmax(0, 1fr)
     [history] var(--control-sm) [priority] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm);
   gap: 8px;
   height: auto;
   min-height: 36px;
-  padding: 0 calc(var(--inset-row) + 4px) 0 var(--inset-row);
+  padding: 0 calc(var(--inset-row) + 4px) 0 4px;
   border-radius: var(--radius-md);
 }
 
@@ -783,8 +783,6 @@
   grid-column: state;
   display: grid;
   place-items: center;
-  justify-self: end;
-  width: 14px;
   height: var(--control-sm);
 }
 
@@ -817,6 +815,8 @@
 
 .task-title {
   grid-column: title;
+  /* The icon is 4px from the title. Other columns keep the full 8px gap. */
+  margin-left: -4px;
   container: task-title / inline-size;
   display: flex;
   align-items: center;
@@ -1213,11 +1213,11 @@
 }
 
 /* Lit (docs/design.md): what a link sends the user to (a link into Settings, SettingsModal), in the middle of the page, a
-   ring round it (2 of --accent, 2 out from its edge: an outline, so nothing moves) flashing three times, 0.8 s each (in over
+   ring round it (2 of --accent, 2 out from its edge: an outline, so nothing moves) flashing twice, 0.8 s each (in over
    0.12 s, on 0.36 s, out over 0.12 s, then off); its background, words and own outline as they were. In the keyframes alone,
    so no rule of its own (a button's outline: none) keeps it off. */
 [data-linked] {
-  animation: linked 0.8s ease-in-out 3;
+  animation: linked 0.8s ease-in-out 2;
 }
 
 @keyframes linked {

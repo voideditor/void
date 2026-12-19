@@ -317,7 +317,7 @@ button.site-footer-download {
   }
 }
 
-/* On phones the cube sits above the two link columns. */
+/* On phones the cube sits above the link columns. */
 @media (max-width: 600px) {
   .site-footer-main {
     flex-direction: column;
@@ -326,7 +326,9 @@ button.site-footer-download {
   }
 
   .site-footer-nav {
-    gap: 80px;
+    width: min(100%, 380px);
+    justify-content: space-between;
+    gap: 12px;
   }
 }
 

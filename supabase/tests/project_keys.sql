@@ -88,6 +88,10 @@ begin
 
   perform set_config('request.jwt.claim.sub', outsider::text, true);
   begin
+    perform public.remove_team_project(team, sibling);
+    raise exception 'Outsider could remove project';
+  exception when insufficient_privilege then null; end;
+  begin
     perform public.list_project_keys(team);
     raise exception 'Outsider could list keys';
   exception when insufficient_privilege then null; end;
@@ -131,16 +135,39 @@ begin
 
   select vault_id into strict secret_id from void_access.project_keys where project_id = sibling;
   set local role authenticated;
-  update public.projects set removed_at = now() where id = sibling;
+  -- A member can remove and re-add the team's project. The original key stays
+  -- dormant until then, and its author can still revoke it in Settings.
+  begin
+    perform public.remove_team_project(other_team, sibling);
+    raise exception 'Mismatched project and team removed';
+  exception when insufficient_privilege then null; end;
+  perform public.save_project_key(team, sibling, 'REVOKE_TOKEN', 'short lived', null);
+  perform public.remove_team_project(team, sibling);
+  select * into strict entry from public.list_project_keys(team) where project_id = sibling and name = 'REVOKE_TOKEN';
+  perform public.remove_project_key(team, sibling, entry.name, entry.version);
+  select * into strict entry from public.list_project_keys(team) where project_id = sibling;
+  if entry.name <> 'API_KEY' then raise exception 'Revocation while removed failed'; end if;
+  begin
+    perform public.read_project_keys(team, sibling);
+    raise exception 'Read from removed project succeeded';
+  exception when insufficient_privilege then null; end;
   begin
     perform public.save_project_key(team, sibling, 'EXTRA_TOKEN', 'inactive', null);
     raise exception 'Write to removed project succeeded';
   exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claim.sub', peer::text, true);
+  if exists (select from public.list_project_keys(team) where project_id = sibling) then raise exception 'Inactive key name exposed'; end if;
+  begin
+    perform public.read_project_keys(team, sibling);
+    raise exception 'Owner read from removed project succeeded';
+  exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claim.sub', author::text, true);
   update public.projects set removed_at = null where id = sibling;
-  if exists (select from public.read_project_keys(team, sibling)) then raise exception 'Re-adding restored keys'; end if;
+  if not exists (select from public.read_project_keys(team, sibling) k where k.version = entry.version and k.value = 'sibling fixture')
+    then raise exception 'Re-adding did not restore the original key'; end if;
   perform public.save_project_key(team, project, 'NEW_CREDENTIALS', 'temporary', null);
   reset role;
-  if exists (select from vault.secrets where id = secret_id) then raise exception 'Soft-deleted project retained secret'; end if;
+  if not exists (select from vault.secrets where id = secret_id) then raise exception 'Soft removal lost secret'; end if;
   select vault_id into strict secret_id from void_access.project_keys where project_id = project;
   delete from public.org_members where org_id = team and user_id = author;
   if exists (select from vault.secrets where id = secret_id) then raise exception 'Departed owner left a secret'; end if;

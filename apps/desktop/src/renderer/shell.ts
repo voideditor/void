@@ -12,6 +12,7 @@ import { madeWith, whenChangesRead } from "./changesFirst";
 import { agentBeingMade, startMaking } from "./making";
 import { askBox, type Kind } from "./NewChat";
 import { draftKey } from "./newChatDrafts";
+import { sidebarProjects } from "./openProjects";
 import { aiSettingsKey, chatOriginQuery, copiedStatus, editThread, queryClient, stateKey, statusQuery, useAgentThreads, useAiSettings } from "./queries";
 import { readSettings, whenSettingsRead, type SettingsSection } from "./SettingsModal";
 import { followLinksWith, type SettingsLink } from "./settingsLinks";
@@ -38,8 +39,8 @@ export type View =
   // A bot's page (docs/design.md, A bot), on one of its tabs.
   | { kind: "bot"; projectId: string; botId: string; tab: BotTab }
   | { kind: "making-project"; key: string }
-  // `pick`, the project its box's picker has (or no project); till one's picked, the one last written to.
-  | { kind: "all"; pick?: Target };
+  // All projects defaults to the last project written to. Picking a worktree or attaching a file fixes its target.
+  | { kind: "all"; pick?: Target; files?: FileUIPart[] };
 
 export const boxAt = (target: Target, send: Box["send"] = null, files: FileUIPart[] = []): View => ({ kind: "new", target, send, files });
 
@@ -152,27 +153,28 @@ function boardOf(view: View, project: Project | undefined): Scope | null {
 
 /** Every project's board's box's project at first: the one a message was last sent in (a task's, or one sent to it); else the first. */
 function lastProject({ threads, projects }: AppState): Target {
-  // Not one of the team's not on this computer: nothing's sent there till it's set up.
-  let last: { at: number; projectId: string | null } = { at: 0, projectId: projects.find((p) => !p.remote)?.id ?? null };
+  const ready = projects.filter((p) => !p.needsSetup);
+  let last: { at: number; projectId: string | null } = { at: 0, projectId: ready.at(0)?.id ?? null };
   for (const thread of threads) {
     const sent = thread.messages.reduce((at, m) => (m.role === "user" && m.createdAt > at ? m.createdAt : at), 0);
-    if (sent > last.at && projects.some((p) => p.id === thread.projectId)) last = { at: sent, projectId: thread.projectId };
+    if (sent > last.at && ready.some((p) => p.id === thread.projectId)) last = { at: sent, projectId: thread.projectId };
   }
   return projectTarget(last.projectId);
 }
 
 /** A board's box: on every project's board, in the project picked in it, at first the one last written to. */
-function boxOf(state: AppState, view: View): Box | null {
+export function boxOf(state: AppState, view: View): Box | null {
   if (view.kind === "new") return view;
-  // The project picked in it, while it's in the team shown.
-  const picked = view.kind === "all" && view.pick && state.projects.some((p) => p.id === view.pick?.projectId) ? view.pick : null;
-  return view.kind === "all" ? { target: picked ?? lastProject(state), send: null, files: [] } : null;
+  if (view.kind !== "all") return null;
+  // Keep attachments with their target only while it belongs to the team shown.
+  const { pick } = view;
+  if (pick && (pick.projectId === null || state.projects.some((p) => p.id === pick.projectId && !p.needsSetup))) return { target: pick, send: null, files: view.files ?? [] };
+  return { target: lastProject(state), send: null, files: [] };
 }
 
 /** Whose Just me a board has: every board its own (a project's, No project's, All projects'), for the next task sent from it. */
 function justMeOf(board: Scope | null): string | null {
-  if (!board) return null;
-  return board.kind === "project" ? board.project.id : board.kind;
+  return board?.kind === "project" ? board.project.id : board?.kind ?? null;
 }
 
 /** A page's board: its project's. Its name in the title bar leads to it. The All projects crumb returns to the board the page opened from. */
@@ -240,7 +242,8 @@ const isBoard = (view: View | null): view is Board | null => view === null || vi
 
 /** All projects' board while it's the last board shown (none once another board is): a page opened from it goes back to it. */
 function lastAll(view: View | null, was: AllBoard | null): AllBoard | null {
-  if (view?.kind === "all") return view;
+  // Returning from a sent task mustn't reattach its files to the next one.
+  if (view?.kind === "all") return view.pick ? { kind: "all", pick: view.pick } : { kind: "all" };
   return view === null || view.kind === "new" ? null : was;
 }
 
@@ -334,17 +337,19 @@ function useShellState(state: AppState) {
   const [sides, setSides] = useState<Readonly<Record<string, Side>>>({});
   /** The places a box was on (by draftKey), till its chat's sent or it's moved: a board shown again shows its box as it was. */
   const [boxPlaces, setBoxPlaces] = useState<ReadonlySet<string>>(() => new Set());
-  // Until the user picks something, a new task on the first project's board; with no projects yet, every project's board
-  // (its box's picker the way to one).
-  const firstProject = state.projects.at(0)?.id;
+  // Start at the first visible project. An empty sidebar opens All projects with its project picker.
+  const listedProjects = useMemo(() => sidebarProjects(state), [state]);
+  const firstProject = listedProjects.at(0)?.id;
   const botGone = chosenView?.kind === "bot" && !state.repoReviewers.some((r) => r.id === chosenView.botId);
   // A board of a project not in the team shown (one picked before switching teams): the first project's then.
   const projectGone = chosenView?.kind === "new" && chosenView.target.projectId !== null && !state.projects.some((p) => p.id === chosenView.target.projectId);
   const view = useMemo((): View => shownView(chosenView, { bot: botGone, project: projectGone }, firstProject), [chosenView, botGone, projectGone, firstProject]);
-  // What's shown, for what's made: it shows what it made only if what was shown as it was made still is.
+  // Track the last drawn view and chats for sessions being made and side columns changed later.
   const viewNow = useRef(view);
+  const threadsNow = useRef(state.threads);
   useLayoutEffect(() => {
     viewNow.current = view;
+    threadsNow.current = state.threads;
   });
   const located = useMemo(() => locate(state, view), [state, view]);
   // The page Back goes back to, if a link on one opened this one.
@@ -359,11 +364,6 @@ function useShellState(state: AppState) {
     const placed = withoutBoard(tabs);
     return located.cwd === null && !located.thread?.making ? withoutFolder(placed) : placed;
   }, [side.panes, sideChats, located.cwd, located.thread?.making]);
-  // The chats as last drawn, for a column changed later: its side chats then.
-  const threadsNow = useRef(state.threads);
-  useLayoutEffect(() => {
-    threadsNow.current = state.threads;
-  });
   /** Tabs' keys in the order they were shown, latest last (a box's too): where deleting the one shown goes back to. */
   const shownBefore = useRef<string[]>([]);
   useEffect(() => {
@@ -371,7 +371,7 @@ function useShellState(state: AppState) {
   }, [shownTab]);
   const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, projectSettingsFor, setProjectSettingsFor };
   const shown = { view, setView, openFrom, behind, backTo, allBoard, ahead, setAhead, viewNow, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
-  return { state, ...dialogs, ...shown, requestToShow, setRequestToShow, sides, setSides, sideKey, sideChats, sideSize: side.size, threadsNow, panes, sideShown: side.open && panes.side.length > 0 };
+  return { state, listedProjects, ...dialogs, ...shown, requestToShow, setRequestToShow, sides, setSides, sideKey, sideChats, sideSize: side.size, threadsNow, panes, sideShown: side.open && panes.side.length > 0 };
 }
 
 type ShellState = ReturnType<typeof useShellState>;
@@ -474,7 +474,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
   return {
     markBox, startNew, openThread, pickThread, showBoard, goBack, goForward,
     /** The board of the chat shown, its box's input focused: its project's; else the first project's; with none, every project's. */
-    newTask: () => newTaskIn(s.at?.projectId ?? s.state.projects.at(0)?.id ?? null),
+    newTask: () => newTaskIn(s.at?.projectId ?? s.listedProjects.at(0)?.id ?? null),
     newTaskIn,
     /** The chat shown, deleted: the place's tab shown before it, else its neighbor, else its project's board. */
     leaveChat: (threadId: string) => {

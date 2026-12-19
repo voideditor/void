@@ -1,6 +1,6 @@
 // Where new worktrees go: ~/.void/worktrees/<repository>/<branch>, in the home the app sees (a
 // scratch one here), or under a folder chosen in Settings › Worktrees, which stays chosen after a
-// reload until Reset. Worktrees made before stay where they are. How they're made, Worktree mode: Void CoW at first,
+// reload until Reset. Worktrees made before stay where they are. How they're made, New worktree mode: Void CoW at first,
 // the repository's ignored files cloned in; Git default, by git alone, without them (a task's worktree and a branch's),
 // kept after a reload; a mode it doesn't know is Void CoW. Replies come from the mock model (--mock-ai).
 // Usage: node e2e/worktree-place.js [shots-prefix]
@@ -91,8 +91,8 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
   /** The project's row in the sidebar, which opens its Kanban. */
   const project = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') });
   const settings = page.locator(".page.settings");
-  // Its row in Settings › New projects (Project folder has a folder to choose too).
-  const section = settings.locator(".setting", { has: page.locator('.setting-label:text-is("Worktree folder")') });
+  // Its row in Settings › New projects (Default project location has a folder to choose too).
+  const section = settings.locator(".setting", { has: page.locator('.setting-label:text-is("Default worktree location")') });
   const folder = section.locator(".folder-setting");
   const choose = section.getByRole("button", { name: "Choose folder…" });
   const reset = section.getByRole("button", { name: "Reset" });
@@ -199,10 +199,10 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
   check(third?.worktreePath === thirdAt && worktrees().includes(thirdAt), "and the next new chat's worktree goes there again", where(third));
   check(worktrees().includes(secondAt), "the one in the folder chosen stays there", worktrees());
 
-  // ---- Worktree mode: Void CoW at first; Git default makes the next one by git alone, without the ignored files
+  // ---- New worktree mode: Void CoW at first; Git default makes the next one by git alone, without the ignored files
   const voidMode = "Void's version (fast)";
   const gitMode = "Git's default (slow)";
-  const modePicker = settings.locator('button.pill[aria-label="Worktree mode"]');
+  const modePicker = settings.locator('button.pill[aria-label="New worktree mode"]');
   const pickMode = async (name) => {
     await modePicker.click();
     await page.getByRole("option", { name, exact: true }).click();
@@ -214,7 +214,7 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
     for (let i = 0; i < 50 && (savedMode() !== mode || (await picked()) !== name); i++) await sleep(100);
   };
   await openSettings();
-  check((await picked()) === voidMode && savedMode() === undefined, "Worktree mode: Void CoW picked at first", await picked());
+  check((await picked()) === voidMode && savedMode() === undefined, "New worktree mode: Void CoW picked at first", await picked());
   await pickMode(gitMode);
   await settled("git", gitMode);
   check((await picked()) === gitMode && savedMode() === "git", "Git, picked, is so and saved", { picked: await picked(), saved: savedMode() });

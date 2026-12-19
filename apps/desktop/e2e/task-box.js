@@ -11,6 +11,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const { savedChats } = require("./lib/saved");
 const WORK = path.join(TMP, "task-box");
 const DATA = path.join(WORK, "data");
@@ -519,11 +520,10 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   );
   await page.locator(".board-more").click();
   await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
-  const settings = page.locator(".page.project-settings");
-  await settings.locator(".settings-page").waitFor();
+  const settings = await followProjectLink(page, "demo");
   check(recurring().length === 2 && !(await settings.locator('.setting-label:text-is("Repeats")').count()), "Project settings omit Repeats even with active schedules");
   await page.keyboard.press("Escape");
-  await settings.waitFor({ state: "detached" });
+  await closeSettingsAfterProject(page);
 
   await row("Update dependencies").waitFor();
   const beforeStopping = await inGroup("in_progress");

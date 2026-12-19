@@ -15,6 +15,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const WORK = path.join(TMP, "shipping");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -159,8 +160,7 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   await page.locator('.kanban .task-row[data-title="Write the notes"]').waitFor({ timeout: 15000 });
   await page.locator(".board-more").click();
   await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
-  const projectSettings = page.locator(".page.project-settings");
-  await projectSettings.waitFor();
+  const projectSettings = await followProjectLink(page, "demo");
   const rows = () =>
     projectSettings.locator(".setting").evaluateAll(
       (all, names) => all.flatMap((r) => {
@@ -229,7 +229,7 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
     await list.waitFor({ state: "detached" });
   }
   await page.keyboard.press("Escape");
-  await projectSettings.waitFor({ state: "detached" });
+  await closeSettingsAfterProject(page);
 
   // ---- the task: its Main agent's told it ships its work, and reads what it may do and where the work stands
   await page.locator('.kanban .task-row[data-title="Write the notes"]').click();

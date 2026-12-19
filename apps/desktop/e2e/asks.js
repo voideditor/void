@@ -10,6 +10,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "asks");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -344,25 +345,35 @@ const saved = (t) => JSON.parse(threadFile(t));
   check(skipped?.state === "output-error" && skipped.errorText === "The user didn't give OTHER_TOKEN.", "Skip ends the call: the user didn't give it", skipped);
   check((await dock.count()) === 0 && !JSON.parse(fs.readFileSync(path.join(DATA, "env-vars.json"), "utf8"))["p-demo"]?.OTHER_TOKEN, "the sequence is gone, and nothing's kept");
 
-  // Said no to (the secret skipped, a command denied), a call's line is a call's as any, not red, opening to what the agent
-  // was told; one that failed (a file that isn't there, read) is red.
+  // Only the failed read gets a warning. Skipped and denied calls keep their ordinary icons.
   await send('/tool bash {"command":"rm -rf dist"}');
   await dock.getByRole("button", { name: "Deny" }).waitFor({ timeout: 8000 });
   await dock.getByRole("button", { name: "Deny" }).click();
   await replyDone(A);
-  await send('/tool read_file {"path":"missing.txt"}');
+  await send('/tool str_replace_based_edit_tool {"command":"view","path":"missing.txt"}');
   await replyDone(A);
   const lines = await page.evaluate(() => {
     const look = (words) => {
       const call = [...document.querySelectorAll(".messages .tool-call")].find((c) => c.querySelector(".tool-call-title")?.textContent === words);
-      return call && { failed: call.classList.contains("failed"), color: getComputedStyle(call.querySelector(".tool-call-title")).color };
+      const warning = call?.querySelector('.tool-call-head > svg:first-child[role="img"][aria-label="Tool failed"]:not([aria-hidden="true"])');
+      return call && {
+        failed: call.classList.contains("failed"),
+        color: getComputedStyle(call.querySelector(".tool-call-title")).color,
+        warning: warning && getComputedStyle(warning).color,
+      };
     };
-    return { set: look("Asked for DEMO_TOKEN"), skipped: look("Asked for OTHER_TOKEN"), denied: look("Run rm"), failed: look("Read missing.txt") };
+    const probe = document.createElement("span");
+    probe.style.color = "var(--warning)";
+    document.body.append(probe);
+    const yellow = getComputedStyle(probe).color;
+    probe.remove();
+    return { set: look("Asked for DEMO_TOKEN"), skipped: look("Asked for OTHER_TOKEN"), denied: look("Run rm"), failed: look("Read missing.txt"), yellow };
   });
   const { set, skipped: notGiven, denied, failed } = lines;
   check(
-    !!set && !!notGiven && !!denied && !!failed && !notGiven.failed && !denied.failed && notGiven.color === set.color && denied.color === set.color && failed.failed && failed.color !== set.color,
-    "said no to (a secret skipped, a command denied), a call's line as any, not red; one that failed, red",
+    [set, notGiven, denied].every((line) => line && !line.failed && !line.warning && line.color === set.color) &&
+      failed?.failed && failed.color === set.color && failed.warning === lines.yellow && failed.warning !== failed.color,
+    "Only a failed tool gets a yellow warning icon. Every tool uses the same title color.",
     lines,
   );
   /** A call's line, by its words, opened: what it says, and as what. */
@@ -377,22 +388,25 @@ const saved = (t) => JSON.parse(threadFile(t));
     "opened, Denied or Skipped, as a note, not an error (the agent's told it in full)",
     told,
   );
+  const detail = await opened("Read missing.txt");
+  const detailColor = await page.locator(".messages .tool-call-error:visible").last().evaluate((el) => getComputedStyle(el).color);
+  check(!!detail.text && detailColor === set?.color, "The error opens in the usual text color", { detail, detailColor });
 
   await projectRow.hover();
   await projectRow.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: /^Project settings/ }).click();
-  const projectSettings = page.locator(".page.project-settings");
-  const envRow = projectSettings.locator('[data-setting="Env variables"]');
+  const projectSettings = await followProjectLink(page, "demo");
+  const envRow = projectSettings.locator('[data-setting="Environment variables"]');
   const variables = envRow.locator(".setting-list");
   await variables.waitFor();
   check((await variables.locator("li").allInnerTexts()).map((t) => t.trim()).join() === "DEMO_TOKEN", "the project's settings list it by name");
   await shot("light-env-settings");
   await variables.getByRole("button", { name: "Remove DEMO_TOKEN" }).click();
   await envRow.getByText("None", { exact: true }).waitFor();
-  check((await envRow.getAttribute("aria-disabled")) === "true" && !(await variables.locator("li").count()), "removing the last variable keeps the disabled Env variables row visible");
+  check((await envRow.getAttribute("aria-disabled")) === "true" && !(await variables.locator("li").count()), "removing the last variable keeps the disabled Environment variables row visible");
   check(!JSON.parse(fs.readFileSync(path.join(DATA, "env-vars.json"), "utf8"))["p-demo"]?.DEMO_TOKEN, "and Remove takes it away");
   await page.keyboard.press("Escape");
-  await projectSettings.waitFor({ state: "detached" });
+  await closeSettingsAfterProject(page);
 
   // ---- ask_user_text: the reply ends, and a notification says what the chat waits for
   await clearNotes();

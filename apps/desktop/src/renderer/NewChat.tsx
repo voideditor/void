@@ -15,7 +15,7 @@ import { BotIcon } from "./stateIcons";
 import { PermissionPicker } from "./PermissionPicker";
 import { Picker } from "./Picker";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
-import { addProject, setDefaultModel, useAgentThreads, useSuggestions } from "./queries";
+import { setDefaultModel, useAgentThreads, useSuggestions } from "./queries";
 import { PillMenu, type MenuEntry } from "./RightClickMenu";
 import { newSchedule, SchedulePill } from "./Schedule";
 import type { Box, Shell } from "./shell";
@@ -161,17 +161,13 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   const schedule = picked ?? newSchedule();
   const box = useEditor(target, send?.text ?? null, () => setError(null));
   const making = isKind(box.fields.kind) ? box.fields.kind : NO_FIELDS.kind;
-  /**
-   * Another place picked for it (a worktree; a project, on every project's board, the board staying; on No project's, that
-   * project's board instead): what's typed goes with it.
-   */
-  const move = (moved: Target) => {
+  // Picking a project opens its board. Picking a worktree keeps the board. Both take the draft with them.
+  const move = (moved: Target, via: "project" | "worktree") => {
     box.move(moved);
-    actions.moveBox(moved);
+    actions.moveBox(moved, via);
   };
   // A project made or added from its picker: its page at once, then its board, with what's in the box.
   const here: Box = { target, send: null, files };
-  const add = (path: string) => (onNoProject ? actions.askNewProject({ add: path }, here) : void addProject(path).then((id) => id && move(projectTarget(id))));
   /** Just me applies to one task and resets when the task is sent. */
   const submit = async (typed: string) => {
     setBusy(true);
@@ -231,9 +227,8 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
           onSubmit={submit}
         >
           <Expander open={box.open} onToggle={box.toggle} />
-          <WorktreePicker target={target} project={project} onPick={move} />
-          {/* On every project's board and No project's, the project it goes in, right of its worktree. */}
-          {(view.kind === "all" || onNoProject) && <ProjectPicker projects={state.projects.filter((p) => !p.remote)} target={target} onPick={move} onAdd={add} onAsk={(what) => actions.askNewProject(what, here)} />}
+          <WorktreePicker target={target} project={project} onPick={(to) => move(to, "worktree")} />
+          {(view.kind === "all" || onNoProject) && <ProjectPicker projects={state.projects.filter((p) => !p.remote)} target={target} onPick={(id) => move(projectTarget(id), "project")} onAsk={(what) => actions.askNewProject(what, here)} />}
         </Composer>
       </div>
     </div>
@@ -313,17 +308,15 @@ function WorktreePicker({ target, project, onPick }: { target: Target; project: 
 /**
  * On every project's board (and No project's), right of the worktree's, where what's sent goes: a project (No project's one),
  * or New project, whose menu (the sidebar's +'s) opens beside it, what's chosen there done as from the sidebar; then, under
- * Suggested, the repositories other agents were used in (Existing GitHub Repo's), one picked a project at once (`onAdd`). What's
- * typed goes with what's picked. At first, the project a message was last sent in.
+ * Suggested, the repositories other agents were used in (Existing GitHub Repo's). Each opens its board with the draft.
  */
-function ProjectPicker({ projects, target, onPick, onAdd, onAsk }: { projects: Project[]; target: Target; onPick: (target: Target) => void; onAdd: (path: string) => void; onAsk: (what: NewProjectAsk) => void }) {
+function ProjectPicker({ projects, target, onPick, onAsk }: { projects: Project[]; target: Target; onPick: (id: string) => void; onAsk: (what: NewProjectAsk) => void }) {
   // After this menu has closed and let the focus go, so a name's field the sidebar shows keeps it.
   const newProject = useNewProjectMenu((what) => void window.setTimeout(() => onAsk(what)));
   const suggestions = useSuggestions();
   const picked = projects.find((p) => p.id === target.projectId) ?? null;
-  const pick = (projectId: string | null) => () => onPick({ projectId, worktreePath: null });
   const suggested: MenuEntry[] =
-    suggestions.length === 0 ? [] : ["separator", { heading: "Suggested" }, ...suggestions.map((s): MenuEntry => ({ label: s.label, icon: <Folder size={14} />, run: () => onAdd(s.path) }))];
+    suggestions.length === 0 ? [] : ["separator", { heading: "Suggested" }, ...suggestions.map((s): MenuEntry => ({ label: s.label, icon: <Folder size={14} />, run: () => onAsk({ add: s.path }) }))];
   return (
     <PillMenu
       label="Project"
@@ -331,7 +324,7 @@ function ProjectPicker({ projects, target, onPick, onAdd, onAsk }: { projects: P
       text={picked?.name ?? "No project"}
       onOpenChange={newProject.onOpenChange}
       entries={[
-        ...projects.map((p): MenuEntry => ({ label: p.name, icon: <Folder size={14} />, checked: p === picked, run: pick(p.id) })),
+        ...projects.map((p): MenuEntry => ({ id: p.id, label: p.name, icon: <Folder size={14} />, checked: p === picked, run: () => onPick(p.id) })),
         { label: "New project", icon: <Plus size={14} />, submenu: newProject.entries },
         ...suggested,
       ]}

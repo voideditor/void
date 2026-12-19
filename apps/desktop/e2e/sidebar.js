@@ -345,7 +345,7 @@ const savedThreads = () => savedChats(DATA);
   const look = await page.evaluate(() => {
     const newTask = [...document.querySelectorAll(".sidebar-top .row")].find((r) => r.querySelector(".label")?.textContent === "New");
     const head = document.querySelector(".sidebar-head");
-    const style = (el) => { const s = getComputedStyle(el); return `${s.fontSize} ${s.fontWeight} ${s.color}`; };
+    const style = (el, size) => { const s = getComputedStyle(el); return `${size ?? s.fontSize} ${s.fontWeight} ${s.color}`; };
     const left = (el) => Math.round(el.getBoundingClientRect().left);
     const rows = [...document.querySelectorAll(".tree .row")];
     return {
@@ -354,16 +354,7 @@ const savedThreads = () => savedChats(DATA);
       extras: document.querySelectorAll(".sidebar :is(.sidebar-top, .tree, .sidebar-bottom) :is([data-chat], [data-title], .row-caret, .caret, .lucide-message-square)").length,
       slots: rows.map((r) => r.querySelector(".row-main").firstElementChild?.className),
       text: [...new Set(rows.map((r) => style(r.querySelector(".label"))))],
-      newTask: style(newTask.querySelector(".label")),
-      // A project's name, as Claude's group names: 12, New's weight, --muted.
-      groupName: (() => {
-        const probe = document.createElement("span");
-        probe.style.color = "var(--muted)";
-        document.body.append(probe);
-        const muted = getComputedStyle(probe).color;
-        probe.remove();
-        return `12px ${getComputedStyle(newTask.querySelector(".label")).fontWeight} ${muted}`;
-      })(),
+      expectedName: style(newTask.querySelector(".label"), getComputedStyle(newTask).getPropertyValue("--text-sm").trim()),
       heights: rows.map((r) => Math.round(r.getBoundingClientRect().height)),
       apart: rows.slice(1).map((r, i) => Math.round(r.getBoundingClientRect().top - rows[i].getBoundingClientRect().bottom)),
       // Where its background shows (pointed at, chosen): in from its top and its bottom.
@@ -383,9 +374,9 @@ const savedThreads = () => savedChats(DATA);
   check(look.extras === 0, "no row has a caret, a chat's icon, or a chat of its own");
   check(look.slots.every((c) => c === "label"), "each row is its name alone, no letter before it", look.slots);
   check(
-    look.text.length === 1 && look.text[0] === look.groupName && look.text[0] !== look.newTask,
-    "project names a step smaller than the rows' words and dimmer (12, --muted, regular: never the small medium label), as Claude's group names are",
-    { rows: look.text, groupName: look.groupName, newTask: look.newTask },
+    same(look.text, [look.expectedName]),
+    "project names use the smaller text size with the same weight and color as New",
+    { rows: look.text, expected: look.expectedName },
   );
   check(
     look.heights.every((h) => h === 34) && look.apart.every((a) => a === 0) && same(look.insets, ["1px 1px"]),
@@ -528,18 +519,13 @@ const savedThreads = () => savedChats(DATA);
     .waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "No project", null, { timeout: 5000 })
     .then(() => true, () => false);
   check(backToLoose && same(await selected(), ["No project"]), "Back goes to No project's Kanban", await selected());
-  /** Whether `name`'s row's menu's Remove… can be chosen. */
-  const removeOn = async (name) => {
-    await projectRow(name).click({ button: "right" });
-    await page.getByRole("menu").waitFor();
-    const on = (await page.getByRole("menuitem", { name: "Remove…" }).getAttribute("data-disabled")) === null;
-    await page.keyboard.press("Escape");
-    await page.getByRole("menu").waitFor({ state: "detached" });
-    return on;
-  };
-  check(!(await removeOn("No project")), "No project's Remove…, while it has tasks: off");
-  // Deleted, from their rows' menus.
   const looseRow = projectRow("No project");
+  await looseRow.click({ button: "right" });
+  await page.getByRole("menu").waitFor();
+  check(!(await menuEntries()).includes("Remove…"), "No project has no removal action");
+  await page.keyboard.press("Escape");
+  await page.getByRole("menu").waitFor({ state: "detached" });
+  // Deleted, from their rows' menus.
   for (const title of ["Sketch an idea", "Call the bank"]) {
     await taskRow(title).click({ button: "right" });
     await page.getByRole("menu").waitFor();
@@ -555,11 +541,10 @@ const savedThreads = () => savedChats(DATA);
     selected: document.querySelectorAll(".sidebar .row.selected").length,
   }));
   check(
-    (await looseRow.count()) === 1 && same(await projectNames(), ["shop", "blog", "notes", "No project"]) && same(emptied, { title: "No project", tasks: 0, box: 1, selected: 1 }),
-    "with no tasks left in No project, its row stays, as any project's; its board, empty, its box to start one; its row picked out",
+    (await looseRow.count()) === 0 && same(await projectNames(), ["shop", "blog", "notes"]) && same(emptied, { title: "No project", tasks: 0, box: 1, selected: 0 }),
+    "deleting the last unfiled session hides No project in the sidebar and leaves its board ready for another session",
     { names: await projectNames(), ...emptied },
   );
-  check(await removeOn("No project"), "and its Remove… on, as any project's");
 
   // ---- on the board, a task's ⋯ over the time
   await openKanban("shop");
@@ -1057,26 +1042,35 @@ const savedThreads = () => savedChats(DATA);
   await page.getByRole("menu").waitFor();
   check(
     JSON.stringify(await menuItems()) === JSON.stringify(["New session N", "New review bot B", "Rename R", "Project settings S", "Remove…"]),
-    "a project's menu: New session, New review bot, Rename, Project settings, Remove (clicked, it opens its Kanban)",
+    "a project's menu has New session, New review bot, Rename, Project settings and Remove",
     await menuItems(),
   );
   await page.getByRole("menuitem", { name: "Remove…" }).click();
+  const teamProject = page.locator('.team-projects [data-project-id="p-blog"]');
+  await teamProject.waitFor({ timeout: 5000 });
+  check(!(await alert.count()) && (await blogRow.count()) === 1, "Remove… opens Team settings without removing the project or prompting for deletion");
+  await teamProject.click();
+  const removeProject = page.locator(".page.project-settings").getByRole("button", { name: "Remove project", exact: true });
+  await removeProject.click();
   await alert.waitFor({ timeout: 5000 });
   const removeAsk = await alertText();
   check(
     removeAsk.title === "Remove “blog”?" &&
       removeAsk.detail === "Removes it from the sidebar. Nothing on disk is deleted." &&
       JSON.stringify(removeAsk.buttons) === JSON.stringify(["Cancel", "Remove"]),
-    "Remove… asks first",
+    "Remove project in Project settings asks first",
     removeAsk,
   );
   await alert.getByRole("button", { name: "Cancel" }).click();
   await alert.waitFor({ state: "detached" });
   check((await blogRow.count()) === 1 && !JSON.parse(fs.readFileSync(path.join(DATA, "projects.json"), "utf8")).find((p) => p.id === "p-blog").removedAt, "Cancel keeps it");
-  await blogRow.click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Remove…" }).click();
+  await removeProject.click();
   await alert.getByRole("button", { name: "Remove" }).click();
   await blogRow.waitFor({ state: "detached" });
+  await page.locator(".page.project-settings").waitFor({ state: "detached" });
+  await teamProject.waitFor({ state: "detached" });
+  await page.keyboard.press("Escape");
+  await page.locator(".page.settings").waitFor({ state: "detached" });
   const savedBlog = JSON.parse(fs.readFileSync(path.join(DATA, "projects.json"), "utf8")).find((p) => p.id === "p-blog");
   check(
     typeof savedBlog?.removedAt === "number" && fs.existsSync(path.join(blog, "README.md")) && fs.existsSync(blogDone) && fs.existsSync(threadFile("Blog chat")),

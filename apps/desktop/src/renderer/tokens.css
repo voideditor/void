@@ -29,6 +29,7 @@
   --on-accent: #ffffff;
   --danger: #b42318;
   --on-danger: #ffffff;
+  --warning: var(--bot-yellow);
   --busy: #ea7a0c;
   --added: #1a7f37;
   --removed: #cf222e;

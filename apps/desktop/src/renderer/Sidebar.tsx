@@ -26,7 +26,7 @@ import type { ShellActions } from "./shellActions";
 import { RowState, type Row as TaskRowData } from "./TaskRow";
 import { Tip } from "./Tip";
 
-type SidebarActions = Pick<ShellActions, "openKanban" | "removeProject" | "openSettings" | "openShare" | "openChatRequests" | "newTask" | "newTaskIn" | "askNewProject" | "nameProject" | "openPendingProject" | "openProjectSettings" | "openAll"> & BoardActions;
+type SidebarActions = Pick<ShellActions, "openKanban" | "openSettings" | "openTeamSettings" | "openShare" | "openChatRequests" | "newTask" | "newTaskIn" | "askNewProject" | "nameProject" | "openPendingProject" | "openAll"> & BoardActions;
 
 // The same object each time (DRAG's too): dnd-kit's sensors are made from them, and new ones would draw every row again.
 const VERTICAL = [restrictToVerticalAxis];
@@ -37,19 +37,23 @@ const VERTICAL = [restrictToVerticalAxis];
  * but while it's opened out: then the task's own row is). Each project opened out by its arrow lists its tasks under it
  * (ProjectTasks), the task shown (`current`, of the chat shown: `thread`) marked there.
  */
-export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Scope | null; thread: Thread | null; current: string | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: boolean; actions: SidebarActions }) {
-  const { state, shown, thread, current, pending, pendingShown, naming, actions } = props;
+export const Sidebar = memo(function Sidebar(props: { state: AppState; projects: Project[]; shown: Scope | null; thread: Thread | null; current: string | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: boolean; actions: SidebarActions }) {
+  const { state, projects, shown, thread, current, pending, pendingShown, naming, actions } = props;
   // Opened out: by its arrow, or as one of its tasks is opened from a board (openProjects.ts).
   const opened = useOpenProjects();
   const { teammateRequests } = state;
   const newProjectMenu = useNewProjectMenu(actions.askNewProject);
   const [renaming, setRenaming] = useState<string | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, DRAG));
-  const projectIds = useMemo(() => state.projects.map((p) => p.id), [state.projects]);
+  const projectIds = useMemo(() => projects.map((p) => p.id), [projects]);
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     const from = projectIds.indexOf(String(active.id));
     const to = over ? projectIds.indexOf(String(over.id)) : -1;
-    if (from >= 0 && to >= 0 && from !== to) reorderProjects(arrayMove(projectIds, from, to));
+    if (from < 0 || to < 0 || from === to) return;
+    const next = arrayMove(projectIds, from, to);
+    // Keep a hidden No project in its original position, including during the optimistic reorder.
+    if (next.length < state.projects.length) next.splice(state.projects.findIndex((p) => p.id === NO_PROJECT), 0, NO_PROJECT);
+    reorderProjects(next);
   };
   return (
     <nav className="sidebar">
@@ -66,13 +70,13 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Sc
           <div className="tree">
             <div className="tree-projects">
               <SortableContext items={projectIds} strategy={verticalListSortingStrategy}>
-                {state.projects.map((p) => {
+                {projects.map((p) => {
                   const open = opened.has(p.id);
                   const here = shown?.kind === "project" && shown.project.id === p.id;
                   // The task shown is marked in its list while it's open, the project then not; an archived one isn't listed.
                   const listed = here && open && current !== null && !archivedOf(state, p).some((a) => a.chat.id === current);
                   return (
-                    <ProjectRow key={p.id} project={p} selected={here && !listed} removable={removable(state, p.id)} renaming={renaming === p.id} setRenaming={setRenaming} open={open} onToggle={() => toggleProject(p.id)} actions={actions}>
+                    <ProjectRow key={p.id} project={p} selected={here && !listed} renaming={renaming === p.id} setRenaming={setRenaming} open={open} onToggle={() => toggleProject(p.id)} actions={actions}>
                       {open && <ProjectTasks state={state} project={p} thread={here ? thread : null} current={here ? current : null} actions={actions} />}
                     </ProjectRow>
                   );
@@ -128,12 +132,9 @@ function ProjectsHead({ all, onAll, menu }: { all: boolean; onAll: () => void; m
   );
 }
 
-/** Any project can be removed but No project while it has tasks (`main/projects.ts` removeProject). */
-const removable = (state: AppState, projectId: string) => projectId !== NO_PROJECT || !state.threads.some((t) => t.projectId === projectId && !t.archivedAt);
-
 /** A project's row, its arrow right after its name (its tasks under it, `children`, while it's open), and its ⋯. */
-const ProjectRow = memo(function ProjectRow(props: { project: Project; selected: boolean; removable: boolean; renaming: boolean; setRenaming: (id: string | null) => void; open: boolean; onToggle: () => void; actions: SidebarActions; children: ReactNode }) {
-  const { project, selected, removable, renaming, setRenaming, open, onToggle, actions, children } = props;
+const ProjectRow = memo(function ProjectRow(props: { project: Project; selected: boolean; renaming: boolean; setRenaming: (id: string | null) => void; open: boolean; onToggle: () => void; actions: SidebarActions; children: ReactNode }) {
+  const { project, selected, renaming, setRenaming, open, onToggle, actions, children } = props;
   const sortable = useSortable({ id: project.id });
   // New swarm first: a task started there (its board, its box ready to type in).
   const menu: MenuEntry[] = [
@@ -142,10 +143,9 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
     { label: "New review bot", key: "b", run: () => actions.newTaskIn(project.id, "reviewer") },
     "separator",
     { label: "Rename", key: "r", run: () => setRenaming(project.id) },
-    { label: "Project settings", key: "s", run: () => actions.openProjectSettings(project.id) },
-    "separator",
-    { label: "Remove…", run: () => actions.removeProject(project.id), danger: true, disabled: !removable },
+    { label: "Project settings", key: "s", read: () => void readSettings(), run: () => actions.showProjectInSettings(project.id) },
   ];
+  if (project.id !== NO_PROJECT) menu.push("separator", { label: "Remove…", read: () => void readSettings(), run: () => actions.openTeamSettings(project.id) });
   const onRenamed = (name: string | null) => {
     setRenaming(null);
     if (name) renameProject(project.id, name);
@@ -168,8 +168,8 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
             dragProps={{ ...sortable.attributes, ...sortable.listeners }}
             fill={sortable.listeners}
             after={
-              <button type="button" className="row-expand" aria-label="Sessions" aria-expanded={open} onClick={onToggle}>
-                <ChevronRight size={10} />
+              <button type="button" className="icon-button small row-expand" aria-label="Sessions" aria-description={project.name} aria-expanded={open} onClick={onToggle}>
+                <ChevronRight size={12} />
               </button>
             }
             onClick={() => actions.openKanban(project.id)}
@@ -200,7 +200,7 @@ type RowProps = {
   fill?: object | undefined;
   /** At the right end, left of the hover buttons. */
   end?: ReactNode;
-  /** Shown on hover, in a box that keeps its space while hidden, so nothing moves. */
+  /** Shown over the label at the right end on hover. */
   buttons?: ReactNode;
 } & Omit<ComponentProps<"div">, "onClick" | "onDoubleClick">;
 
@@ -227,12 +227,11 @@ function Row({ icon, label, selected = false, onClick, onDoubleClick, dragProps,
   );
 }
 
-/** A row's name typed over, where its label was; `end`, what's at its right end as it was (a session's status). */
-function RenameRow({ children, end, ...trigger }: ComponentProps<"div"> & { end?: ReactNode }) {
+/** A row's name typed over, keeping its icon and label in place. */
+function RenameRow({ children, ...trigger }: ComponentProps<"div">) {
   return (
     <div {...trigger} className="row">
       <span className="row-edit">{children}</span>
-      {end}
     </div>
   );
 }
@@ -242,7 +241,7 @@ const PAGE = 10;
 const NO_STATUSES: Statuses = {};
 
 /**
- * The project's tasks in board order, with their status on the right. The menu replaces it on hover.
+ * The project's tasks in board order, with their status on the left and a menu on the right on hover.
  * PAGE at a time, See more for the next. The task shown (`current`) marked, and in view: the list goes as
  * far as it, and is scrolled to it as it's shown.
  */
@@ -261,9 +260,9 @@ function ProjectTasks({ state, project, thread, current, actions }: { state: App
   useLayoutEffect(() => {
     if (current) list.current?.querySelector(".row.selected")?.scrollIntoView({ block: "nearest" });
   }, [current]);
+  if (rows.length === 0) return null;
   return (
     <div ref={list} className="project-tasks">
-      {rows.length === 0 && <p className="project-tasks-none">No sessions</p>}
       {rows.slice(0, pages * PAGE).map((row) => (
         <TaskItem
           key={row.key}
@@ -279,7 +278,7 @@ function ProjectTasks({ state, project, thread, current, actions }: { state: App
           onRename={() => setRenaming(row.key)}
         />
       ))}
-      {rows.length > pages * PAGE && <Row label="See more" className="see-more" onClick={() => setPages(pages + 1)} />}
+      {rows.length > pages * PAGE && <Row icon={<span className="row-mark" />} label="See more" className="see-more" onClick={() => setPages(pages + 1)} />}
     </div>
   );
 }
@@ -300,11 +299,6 @@ function menuIn(row: TaskRowData, board: () => void, context: MenuContext): Menu
  * A task in its project's list: its dot or its status icon, its title, its ⋯ while it's pointed at (and on a right-click);
  * double-clicked, renamed in place, as its ⋯'s Rename does (a teammate's, with no menu, not: it's theirs).
  */
-/**
- * A session in its project's list, as Claude and ChatGPT have a chat in theirs (the user's call, Dec 17): its title from the
- * row's start, nothing before it; at its right end its status (its dot while In progress, else its status icon) in its ⋯'s
- * box, the ⋯ in its place while the row's pointed at or its menu's open. A teammate's, with no ⋯, keeps its status.
- */
 function TaskItem(props: { row: TaskRowData; selected: boolean; menu: MenuEntry[] | null; renaming: boolean; onRenamed: (title: string | null) => void; onOpen: () => void; onRename: () => void }) {
   const { row, selected, menu, renaming, onRenamed, onOpen, onRename } = props;
   // Where its status goes, as its board row's (RowState).
@@ -315,22 +309,13 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; menu: MenuEntry[
   );
   if (renaming) {
     return (
-      <RenameRow end={<span className="row-end">{mark}</span>}>
+      <RenameRow>
+        {mark}
         <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} />
       </RenameRow>
     );
   }
-  const end = (
-    <span className="row-end">
-      {mark}
-      {menu && (
-        <span className="row-buttons">
-          <MoreMenu entries={menu} />
-        </span>
-      )}
-    </span>
-  );
-  const item = <Row label={row.title} selected={selected} onClick={onOpen} {...(menu && { onDoubleClick: onRename })} end={end} data-title={row.title} data-group="in_progress" />;
+  const item = <Row icon={mark} label={row.title} selected={selected} onClick={onOpen} {...(menu && { onDoubleClick: onRename })} buttons={menu && <MoreMenu entries={menu} />} data-title={row.title} data-group="in_progress" />;
   return menu ? <RightClickMenu entries={menu}>{item}</RightClickMenu> : item;
 }
 

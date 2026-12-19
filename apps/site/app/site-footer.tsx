@@ -49,6 +49,12 @@ export default function SiteFooter() {
                 <li>
                   <Link href="/enterprise#contact">Contact</Link>
                 </li>
+                <li>
+                  <Link href="/privacy">Privacy</Link>
+                </li>
+                <li>
+                  <Link href="/terms">Terms</Link>
+                </li>
               </ul>
             </div>
           </nav>

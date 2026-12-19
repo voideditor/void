@@ -169,7 +169,8 @@ function Glyph({ mark, size }: { mark: Mark; size: number }) {
 }
 
 const COMMITS = [156, 194, 232];
-const dx = (x: number): CSSProperties => ({ "--dx": `${262 - x}px` });
+// Each commit's dot's way: on into the bot, under its tile (262 to 300), not stopping at its edge, so they don't bunch there.
+const dx = (x: number): CSSProperties => ({ "--dx": `${281 - x}px` });
 
 /**
  * Page 1's picture: a session's branch off main, its commits in turn, each taken to its bot and checked, then merged into

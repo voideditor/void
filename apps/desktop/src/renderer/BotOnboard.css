@@ -321,11 +321,11 @@
   animation: onboard-commit 6.5s infinite both;
 }
 
-.onboard-art :is(.c1, .pk1, .ok1 .okin) {
+.onboard-art :is(.c1, .ok1 .okin) {
   animation-delay: 180ms;
 }
 
-.onboard-art :is(.c2, .pk2, .ok2 .okin) {
+.onboard-art :is(.c2, .ok2 .okin) {
   animation-delay: 360ms;
 }
 
@@ -349,27 +349,24 @@
   }
 }
 
-/*
- * Each commit's dot, sent as its commit came (180ms apart), each at the same speed, 106px in 1.4s, so none catches
- * another up: they go a row about 24px apart and in one by one, the last in at 2245ms as the last always was (the
- * user's call, Dec 18: "a slight modification to the original timing so they dont all bunch together ... same length of
- * animation": each had taken the same 1040ms whatever its way, so the far one, over three times faster, bunched them up
- * at the bot).
- */
 .onboard-art .pk {
   fill: var(--text);
-  animation: onboard-packet 6.5s linear infinite both;
+  animation: onboard-packet 6.5s infinite both;
 }
 
-.onboard-art .pk1 {
-  animation-name: onboard-packet-1;
+/*
+ * Each commit's dot leaves 260ms after the one before (its commit came 180ms after), and goes on into the bot, under its
+ * tile, rather than stopping at its edge: so they don't bunch up there as they slow (the user's call, Dec 18: "a slight
+ * modification to the original timing so they dont all bunch together"; each still takes 1040ms, eased, as before).
+ */
+.onboard-art .pk.pk1 {
+  animation-delay: 260ms;
 }
 
-.onboard-art .pk2 {
-  animation-name: onboard-packet-2;
+.onboard-art .pk.pk2 {
+  animation-delay: 520ms;
 }
 
-/* The far commit's, 106px: 21.54%. */
 @keyframes onboard-packet {
   0%,
   13% {
@@ -381,60 +378,12 @@
     opacity: 1;
   }
 
-  34.54% {
+  29% {
     opacity: 0.9;
     transform: translateX(var(--dx));
   }
 
-  36.54%,
-  100% {
-    opacity: 0;
-    transform: translateX(var(--dx));
-  }
-}
-
-/* The middle one's, 68px: 13.82%. */
-@keyframes onboard-packet-1 {
-  0%,
-  13% {
-    opacity: 0;
-    transform: translateX(0);
-  }
-
-  15% {
-    opacity: 1;
-  }
-
-  26.82% {
-    opacity: 0.9;
-    transform: translateX(var(--dx));
-  }
-
-  28.82%,
-  100% {
-    opacity: 0;
-    transform: translateX(var(--dx));
-  }
-}
-
-/* The nearest one's, 30px: 6.1%. */
-@keyframes onboard-packet-2 {
-  0%,
-  13% {
-    opacity: 0;
-    transform: translateX(0);
-  }
-
-  15% {
-    opacity: 1;
-  }
-
-  19.1% {
-    opacity: 0.9;
-    transform: translateX(var(--dx));
-  }
-
-  21.1%,
+  31%,
   100% {
     opacity: 0;
     transform: translateX(var(--dx));

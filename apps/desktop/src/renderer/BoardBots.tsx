@@ -27,7 +27,7 @@ export function BoardBots({ bots, me, placeOf, folded, onFold, renaming, setRena
   setRenaming: (key: string | null) => void;
   actions: { openBot: (bot: RepoReviewer) => void; removeBot: (bot: RepoReviewer) => void; renameBot: (id: string, name: string) => void };
 }) {
-  // A bot's ⋯ (and right-click), as a task's in no worktree, but for Status and Repeats, a task's alone.
+  // A bot's menu is shared by the ⋯ button and right-click.
   const menuOf = (bot: RepoReviewer): MenuEntry[] => [
     { label: "Priority", submenu: botPriorityMenu(bot) },
     "separator",

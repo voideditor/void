@@ -310,12 +310,12 @@ const savedThreads = () => savedChats(DATA);
   const dbRow = taskRow("Refactor the DB");
   const loginRow = taskRow("Add login");
 
-  // ---- The first project's tasks are In progress. A merged task stays Ready until marked Done.
+  // A merge leaves the task's activity at Ready.
   // Each heading has a caret, name and count. The sidebar's rows show no line counts or next steps.
   await loginRow.waitFor({ timeout: 15000 });
   await longRow.waitFor({ timeout: 15000 });
   const docsTask = await longRow.evaluate((el) => ({ group: el.closest(".kanban-group").dataset.group, status: el.dataset.status ?? null }));
-  check(same(docsTask, { group: "in_progress", status: "ready" }), "merged into main, the docs' task stays In progress, Ready (Done is marked, by its Main agent or you: never by a merge)", docsTask);
+  check(same(docsTask, { group: "in_progress", status: "ready" }), "the merged docs task stays Ready in In progress", docsTask);
   const headings = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban .kanban-group > .kanban-heading")].map((h) => ({
       name: h.querySelector(".label")?.textContent,
@@ -504,7 +504,7 @@ const savedThreads = () => savedChats(DATA);
   await page.locator(".kanban .composer-more").click();
   await page.locator(".kanban .composer-props").waitFor({ timeout: 3000 });
   const noProjectBox = { props: (await page.locator(".kanban .composer-props .pill .pill-label").allInnerTexts()).map((t) => t.trim()) };
-  await page.locator('.kanban .pill[aria-label="Makes"]').click();
+  await page.locator('.kanban .composer-settings .pill[aria-label="Makes"]').click();
   noProjectBox.makes = await page.locator(".select-menu .menu-item .label").allInnerTexts();
   await page.keyboard.press("Escape");
   await page.locator(".select-menu").waitFor({ state: "detached" });
@@ -543,7 +543,7 @@ const savedThreads = () => savedChats(DATA);
   for (const title of ["Sketch an idea", "Call the bank"]) {
     await taskRow(title).click({ button: "right" });
     await page.getByRole("menu").waitFor();
-    if (title === "Sketch an idea") check(same(await menuEntries(), ["Priority", "Status", "Rename R", "Archive A", "Delete… D"]), "a chat in No project offers Priority, Status, Rename, Archive and Delete", await menuEntries());
+    if (title === "Sketch an idea") check(same(await menuEntries(), ["Priority", "Rename R", "Archive A", "Delete… D"]), "a chat in No project offers Priority, Rename, Archive and Delete", await menuEntries());
     await page.getByRole("menuitem", { name: "Delete…" }).click();
     await alert.getByRole("button", { name: "Delete" }).click();
     await taskRow(title).waitFor({ state: "detached", timeout: 5000 });
@@ -796,8 +796,8 @@ const savedThreads = () => savedChats(DATA);
   await outline.click({ button: "right" });
   await page.getByRole("menu").waitFor();
   check(
-    JSON.stringify(await menuEntries()) === JSON.stringify(["Priority", "Status", "Rename R", "Archive A", "Delete… D"]),
-    "a chat without a worktree or schedule offers Priority, Status, Rename, Archive and Delete",
+    JSON.stringify(await menuEntries()) === JSON.stringify(["Priority", "Rename R", "Archive A", "Delete… D"]),
+    "a chat without a worktree or schedule offers Priority, Rename, Archive and Delete",
     await menuEntries(),
   );
   await away();
@@ -986,11 +986,11 @@ const savedThreads = () => savedChats(DATA);
   });
   await dbRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();
-  // After a reply, the read action follows Status.
+  // After a reply, the read action follows Priority.
   const dbMenu = await menuItems();
   check(
-    /^Mark as (un)?read U$/.test(dbMenu[2] ?? "") && JSON.stringify(dbMenu.filter((_, i) => i !== 2)) === JSON.stringify(["Priority", "Status", "Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]),
-    "a task's menu shows the read action after Status and before worktree actions",
+    /^Mark as (un)?read U$/.test(dbMenu[1] ?? "") && JSON.stringify(dbMenu.filter((_, i) => i !== 1)) === JSON.stringify(["Priority", "Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]),
+    "a task's menu shows the read action after Priority and before worktree actions",
     dbMenu,
   );
   const worktreeLook = await dbRow.evaluate((el) => ({ background: getComputedStyle(el, "::before").backgroundColor, buttons: getComputedStyle(el.querySelector(".row-buttons")).visibility }));

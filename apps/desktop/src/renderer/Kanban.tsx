@@ -7,7 +7,7 @@ import { House } from "lucide-react";
 import { isSideChat, type AppState, type Project, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { BoardBots } from "./BoardBots";
-import { statusMenu } from "./boardStatus";
+import { startSession } from "./boardStatus";
 import { BoardTasks, byOrder, useBoardOrder, type Drag } from "./boardOrder";
 import { useOpenIn } from "./fileMenu";
 import { setIncognito, useIncognito } from "./incognito";
@@ -222,16 +222,15 @@ function removeOf({ chat, worktreePath }: LocalRow, { projects, actions }: MenuC
 
 export function menuOf(row: Row, context: MenuContext): MenuEntry[] | null {
   if (row.kind === "remote") return null;
-  // The same Status on every task's menu: any to any.
-  const status: MenuEntry = { label: "Status", submenu: statusMenu(row) };
   const { chat } = row;
+  const start: MenuEntry[] = chat.unassigned ? [{ label: "Start session", run: () => startSession(chat.id) }] : [];
   const rename: MenuEntry = { label: "Rename", key: "r", run: () => context.rename(chat.id) };
   const where = context.projects.find((p) => p.id === chat.projectId);
   const worktree = where?.worktrees.find((w) => w.path === row.worktreePath);
   // One with no worktree: Archive (its own chat closed, as the sidebar's does) and Delete…, in Delete's part.
   const own: MenuEntry[] = where && worktree ? worktreeMenu(where, worktree, rename, context) : [rename, "separator", ...awayOf(row, context)];
   const repeats: MenuEntry[] = row.repeats ? [{ label: "Repeats", submenu: repeatMenu(chat.id, row.repeats) }] : [];
-  return [{ label: "Priority", submenu: priorityMenu(chat) }, status, ...repeats, ...readOf(row, context), "separator", ...own];
+  return [{ label: "Priority", submenu: priorityMenu(chat) }, ...start, ...repeats, ...readOf(row, context), "separator", ...own];
 }
 
 /** The board background and ⋯ offer the same actions. A side board shares its project's next task preference. */

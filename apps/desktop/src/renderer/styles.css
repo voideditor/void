@@ -938,9 +938,8 @@ svg {
 }
 
 /*
- * A board state's icon (StateIcon), on a row where its status goes (a task's not in progress: its group's) and in a Status
- * menu, never on a group's heading (the user's call, Dec 17): 14, lucide's (Bots' our own), in --muted. Done's
- * check uses --added. In progress and Recurring have a dot in their ring. In progress rows use .activity-dot instead.
+ * Board and sidebar rows share the same 14px status icons. Done uses --added, other icons use --muted.
+ * In progress rows use .activity-dot.
  */
 .state-icon {
   display: inline-grid;
@@ -1268,7 +1267,7 @@ svg {
   grid-column: 1 / -1;
 }
 
-/* Its buttons (Just me, Makes, dictation, Send), down its last two rows: at its bottom right, with or without options. */
+/* Just me, dictation and Send stay at the bottom right, with or without options. */
 .new-chat .composer-box > .composer-actions {
   grid-row: 3 / 5;
   grid-column: 2;
@@ -1342,7 +1341,7 @@ svg {
   min-width: 0;
 }
 
-/* When space runs out, move the schedule, model and permissions together to the next line. */
+/* Keep the schedule, task type, model and permissions together when the footer wraps. */
 .new-chat .composer-footer {
   flex-wrap: wrap;
 }

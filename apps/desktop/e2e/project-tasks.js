@@ -195,7 +195,7 @@ const launch = async () => {
   );
 
   // The sidebar menu starts with Edit in project board, followed by Mark as unread, Rename, Archive and Delete.
-  // On the board, Mark as unread follows Status for an unscheduled task.
+  // On the board, Mark as unread follows Priority for an unscheduled task.
   const sideRow = (title) => page.locator(".project-tasks .row", { has: page.locator(`.label:text-is("${title}")`) });
   const taskThree = sideRow("Task 3");
   /** The menu of the sidebar's row `title`, from its ⋯: its entries' words, and whether the first has an icon. */
@@ -214,7 +214,7 @@ const launch = async () => {
   await page.locator('.kanban .task-row[data-title="Task 3"] .row-buttons button[aria-label="More"]').click();
   const boardMenu = await page.locator(".menu .menu-item > .label").allTextContents();
   await page.keyboard.press("Escape");
-  check(same(boardMenu, ["Priority", "Status", "Mark as unread", "Rename", "Archive", "Delete…"]), "the task has Mark as unread after Status and no Repeats setting", boardMenu);
+  check(same(boardMenu, ["Priority", "Mark as unread", "Rename", "Archive", "Delete…"]), "the task has Mark as unread after Priority and no Status or Repeats menu", boardMenu);
 
   // ---- Mark as unread: its blue dot, on its board row and in the sidebar; then Mark as read, gone
   const dots = (title) =>
@@ -340,7 +340,7 @@ const launch = async () => {
       () =>
         page.evaluate(() => {
           const kanban = document.querySelector(".kanban");
-          const makes = kanban?.querySelector('.composer button[aria-label="Makes"] .pill-label')?.textContent ?? null;
+          const makes = kanban?.querySelector('.composer-settings button[aria-label="Makes"] .pill-label')?.textContent ?? null;
           const focused = !!document.activeElement?.matches(".kanban .new-chat textarea");
           const folded = !!kanban && !kanban.querySelector(".composer-props");
           return makes === "Review bot" && focused && folded ? { makes, text: document.activeElement.value, board: kanban.querySelector(".board-title")?.textContent ?? null } : null;
@@ -368,7 +368,7 @@ const launch = async () => {
     () =>
       page.evaluate(() => {
         const kanban = document.querySelector(".kanban");
-        const makes = kanban?.querySelector('.composer button[aria-label="Makes"] .pill-label')?.textContent ?? null;
+        const makes = kanban?.querySelector('.composer-settings button[aria-label="Makes"] .pill-label')?.textContent ?? null;
         const focused = !!document.activeElement?.matches(".kanban .new-chat textarea");
         const folded = !!kanban && !kanban.querySelector(".composer-props");
         return makes === "Session" && focused && folded ? { makes, board: kanban.querySelector(".board-title")?.textContent ?? null } : null;

@@ -82,7 +82,7 @@ async function check(app) {
     const footer = composer.querySelector(".composer-footer");
     const controls = [...footer.querySelectorAll("button")].filter((b) => b.checkVisibility({ visibilityProperty: true, opacityProperty: true })).map((b) => b.ariaLabel);
     const { x, y, width, height } = actions.getBoundingClientRect();
-    return { x, y, width, height, textarea: el.getBoundingClientRect().width, send: actions.querySelector(".send").getBoundingClientRect().toJSON(), controls, footer: footer.innerText };
+    return { x, y, width, height, board: !!composer.closest(".new-chat"), textarea: el.getBoundingClientRect().width, send: actions.querySelector(".send").getBoundingClientRect().toJSON(), controls, footer: footer.innerText };
   });
   const checkSend = async () => {
     assert.equal(await send.getAttribute("aria-label"), "Send");
@@ -92,7 +92,7 @@ async function check(app) {
   const listen = async (key) => {
     const idle = await geometry();
     assert.ok(idle.controls.includes("Model"));
-    assert.ok(!idle.controls.includes("Makes"));
+    assert.equal(idle.controls.includes("Makes"), idle.board);
     if (key) await input.press(key);
     else await start.click();
     await stop.waitFor();
@@ -130,10 +130,12 @@ async function check(app) {
     const session = await listen();
     await page.getByPlaceholder("Listening…").waitFor();
     if (box === "task") {
-      const kind = await page.locator('.new-chat .composer-actions [aria-label="Makes"]').boundingBox();
-      const voice = await stop.boundingBox();
-      assert.equal(voice.x - (kind.x + kind.width), 2);
-      assert.equal(voice.y, kind.y);
+      const settings = page.locator(".new-chat .composer-settings");
+      const kind = await settings.locator(':scope > [aria-label="Makes"]').boundingBox();
+      const model = await settings.locator(':scope > [aria-label="Model"]').boundingBox();
+      assert.equal(model.x - (kind.x + kind.width), 2);
+      assert.equal(model.y, kind.y);
+      assert.equal(await page.locator('.new-chat .composer-box [aria-label="Makes"]').count(), 0);
     }
     await shot(`${box}-empty-listening`);
     await say(session, "Unsaved words", "Unsaved words");

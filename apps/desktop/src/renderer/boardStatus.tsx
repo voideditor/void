@@ -1,9 +1,7 @@
-import { moveTo, rowStateName, type TaskRowState, type WorkState } from "../shared/kanban";
+import { moveTo } from "../shared/kanban";
 import { isSideChat, type AppState, type Project, type Thread } from "../shared/types";
 import { api } from "./api";
 import { restoreWorktree, unarchive, updateState } from "./queries";
-import type { MenuEntry } from "./RightClickMenu";
-import { StateIcon } from "./stateIcons";
 import { watchMove } from "./moved";
 import { showError } from "./ui/ErrorPopups";
 
@@ -24,28 +22,19 @@ export function archivedOf(state: AppState, project: Project) {
   return [...trees, ...loose];
 }
 
-/** Update the row immediately. Choosing In progress also starts an unstarted task. */
-function setStatus(chat: Thread, to: WorkState) {
-  const starts = to === "in_progress" && !!chat.unassigned;
-  if (starts) watchMove(chat.id);
-  const moved = (t: Thread): Thread => {
+/** Older saved sessions can still be started from their board row. */
+export function startSession(id: string) {
+  watchMove(id);
+  const started = (t: Thread): Thread => {
     const next = { ...t };
-    moveTo(next, to, Date.now());
-    if (starts) delete next.unassigned;
+    moveTo(next, "in_progress", Date.now());
+    delete next.unassigned;
     return next;
   };
   void updateState(
-    () => api.setStatus(chat.id, to),
-    (s) => ({ ...s, threads: s.threads.map((t) => (t.id === chat.id ? moved(t) : t)), replying: starts ? [...s.replying, chat.id] : s.replying }),
-  ).catch((err: unknown) => showError("Couldn’t change the status", err));
-}
-
-/** A row's Status menu. A scheduled session shows the repeat icon while its status is In progress. */
-const STATES = ["backlog", "todo", "in_progress", "done", "canceled"] as const;
-
-export function statusMenu({ rowState, chat }: { rowState: TaskRowState; chat: Thread }): MenuEntry[] {
-  const now = rowState === "recurring" ? "in_progress" : rowState;
-  return STATES.map((id, i) => ({ label: rowStateName(id), key: String(i), icon: <StateIcon state={id} />, checked: now === id, run: () => now !== id && setStatus(chat, id) }));
+    () => api.setStatus(id, "in_progress"),
+    (s) => ({ ...s, threads: s.threads.map((t) => (t.id === id ? started(t) : t)), replying: [...s.replying, id] }),
+  ).catch((err: unknown) => showError("Couldn’t start the session", err));
 }
 
 /**

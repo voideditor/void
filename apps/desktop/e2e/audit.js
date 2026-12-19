@@ -203,12 +203,10 @@ const byId = (id) => saved().find((t) => t.id === id);
     { headings, sessions, rowIcons, dots },
   );
   await row(MANAGER.title).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Status" }).click();
-  const statusMenu = page.locator(".menu", { has: page.locator(".menu-item", { hasText: "In progress" }) });
-  await statusMenu.waitFor();
-  const moves = await statusMenu.locator(".menu-item").evaluateAll((items) => items.map((item) => [item.querySelector(".label")?.textContent, item.querySelector(".menu-key")?.textContent]));
-  check(same(moves, [["Backlog", "0"], ["Todo", "1"], ["In progress", "2"], ["Done", "3"], ["Canceled", "4"]]), "Status: Backlog, Todo, In progress, Done and Canceled, Linear's keys 0 to 4 by them", moves);
-  for (let i = 0; i < 2 && (await page.locator(".menu").count()) > 0; i++) await page.keyboard.press("Escape");
+  await page.getByRole("menuitem", { name: "Priority" }).waitFor();
+  const rowActions = await page.locator(".menu .menu-item .label").allInnerTexts();
+  check(!rowActions.includes("Status") && !rowActions.includes("Start session"), "A started session has no status picker or start action", rowActions);
+  await page.keyboard.press("Escape");
   // A row with none: its priority's menu from its right-click menu's Priority.
   await page.locator(".kanban .task-row").first().click({ button: "right" });
   await page.getByRole("menuitem", { name: "Priority" }).click();
@@ -313,7 +311,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   const desc = page.locator(".kanban .composer textarea");
   const toggle = page.locator(".kanban .composer-options > .composer-more");
   const props = page.locator(".kanban .composer-props");
-  const makePicker = page.locator('.kanban .composer-box .composer-actions > [aria-label="Makes"]');
+  const makePicker = page.locator('.kanban .composer-settings > [aria-label="Makes"]');
   const optionsState = async () => ({
     label: await toggle.getAttribute("aria-label"),
     expanded: await toggle.getAttribute("aria-expanded"),
@@ -370,12 +368,12 @@ const byId = (id) => saved().find((t) => t.id === id);
   });
   await page.keyboard.press("Escape");
   await page.locator(".select-menu").waitFor({ state: "detached" });
-  const byAction = await makePicker.evaluate((picker) => {
+  const byModel = await makePicker.evaluate((picker) => {
     const makes = picker.getBoundingClientRect();
-    const next = picker.parentElement.querySelector(".dictation, .send").getBoundingClientRect();
+    const next = picker.parentElement.querySelector('[aria-label="Model"]').getBoundingClientRect();
     return { gap: next.left - makes.right, level: makes.top + makes.height / 2 - (next.top + next.height / 2) };
   });
-  check(byAction.gap === 2 && Math.abs(byAction.level) <= 0.5, "46. Session sits 2px left of dictation or Send, centered with it inside the box", byAction);
+  check(byModel.gap === 2 && Math.abs(byModel.level) <= 0.5, "46. Session sits 2px left of the model picker and is centered with it in the footer", byModel);
   // Opened out, the description is the box's whole width, as the title is: its scrollbar at the box's right.
   const wide = await page.evaluate(() => {
     const r = (q) => document.querySelector(q).getBoundingClientRect();
@@ -417,8 +415,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   // Out still, for Just me in its options.
   check(
-    makes === "Session" && same(kinds, [["Session", "↩"], ["Review bot", "⌘↩"], ["Repeats", null]]),
-    "13. The task menu defaults to Session and shows its choices and keyboard shortcuts",
+    makes === "Session" && same(kinds, [["Session", process.platform === "darwin" ? "↩" : "Enter"], ["Review bot", null], ["Repeats", null]]),
+    "13. The task menu defaults to Session and shows Enter only beside the selected mode",
     { makes, kinds },
   );
   check(
@@ -426,10 +424,9 @@ const byId = (id) => saved().find((t) => t.id === id);
     "42. Its menu shows the one picked by a darker background, not a check",
     shades,
   );
-  // Just me in the box only while it's on: the board's ⋯ turns it on (a little hidden); the box shows it right before Makes,
-  // opened out or one line (the user's call, Dec 18: "expanding/collapsing jitters just me ... should be just consistent look
-  // like how session option picker looks"), and only turns it off.
+  // Just me stays beside the send controls when the box opens or folds.
   const chip = () => page.locator(".kanban .composer .just-me");
+  const chipBySend = page.locator(".kanban .composer-actions > .just-me + :is(.dictation, .send)");
   const offFirst = { chip: await chip().count(), choice: await page.locator('.kanban .pill[aria-label="Who sees it"]').count() };
   await page.locator(".board-more").click();
   await page.locator(".menu .menu-item", { hasText: "Just me" }).click();
@@ -437,19 +434,19 @@ const byId = (id) => saved().find((t) => t.id === id);
   const openedOut = {
     chip: await chip().count(),
     tinted: await page.locator(".app.incognito").count(),
-    byMakes: await page.locator('.kanban .composer-actions > .just-me + [aria-label="Makes"]').isVisible(),
+    bySend: await chipBySend.isVisible(),
   };
   await toggle.click();
   await props.waitFor({ state: "detached" });
   await chip().locator(".pill-label").hover();
-  const oneLine = { chip: await page.locator('.kanban .composer-actions > .just-me + [aria-label="Makes"]').count(), tip: await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null) };
+  const oneLine = { bySend: await chipBySend.isVisible(), tip: await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null) };
   await page.mouse.move(700, 300);
   await chip().locator('button[aria-label="Turn off Just me"]').click();
   await until(async () => (await chip().count()) === 0, 3000);
   const removed = { chip: await chip().count(), tinted: await page.locator(".app.incognito").count() };
   check(
-    offFirst.chip === 0 && offFirst.choice === 0 && openedOut.chip === 1 && openedOut.tinted === 1 && openedOut.byMakes && oneLine.chip === 1 && oneLine.tip === null && removed.chip === 0 && removed.tinted === 0,
-    "41. Just me appears only when enabled from the board menu, right before Makes, opened out or one line. Its × turns it off.",
+    offFirst.chip === 0 && offFirst.choice === 0 && openedOut.chip === 1 && openedOut.tinted === 1 && openedOut.bySend && oneLine.bySend && oneLine.tip === null && removed.chip === 0 && removed.tinted === 0,
+    "41. Just me appears by the send controls only when enabled from the board menu. Its × turns it off.",
     { offFirst, openedOut, oneLine, removed },
   );
   // Opening and folding ease the box (its arrows, a line more): typed in opened out, or narrowed by Just me, its description
@@ -529,19 +526,12 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".page-title .crumb").click();
   await row("Footer links tidy").waitFor();
 
-  // ---- No Run on a backlog row (the user's call, Dec 18: "just dont have that"); started by its Status's In progress, a
-  // task of its own (no subtasks, no row under another)
+  // Older unstarted sessions have a direct menu action and no extra row button.
   await row("Show a receipt on the checkout page").hover();
   const runs = await row("Show a receipt on the checkout page").locator('[aria-label="Run"], svg.lucide-play').count();
   check(runs === 0, "14. A backlog row pointed at: no Run (▶)", runs);
   await row("Show a receipt on the checkout page").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Status" }).hover();
-  // Into the submenu as a hand goes (a jump straight there closes it, as Radix reads it).
-  const inProgress = page.locator(".menu .menu-item", { hasText: "In progress" }).last();
-  await inProgress.waitFor();
-  const at = await inProgress.boundingBox();
-  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 12 });
-  await inProgress.click();
+  await page.getByRole("menuitem", { name: "Start session" }).click();
   await page.locator(".menu").first().waitFor({ state: "detached" });
   const started = await until(() => !byId(UNSTARTED.id)?.unassigned && byId(UNSTARTED.id), 15000);
   const own = await until(async () => (await row(UNSTARTED.title).count()) === 1 && row(UNSTARTED.title).evaluate((r) => r.closest(".kanban-group").dataset.group === "in_progress" && r.dataset.status !== "backlog"), 5000);

@@ -7,12 +7,12 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronRight, ChevronsUpDown, Download, LoaderCircle, MessagesSquare, Plus, Settings } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type AnimationEvent, type ComponentProps, type MouseEvent, type ReactNode } from "react";
-import { ownsSession, NO_PROJECT, type AppState, type CloudState, type Project, type Thread } from "../shared/types";
+import { NO_PROJECT, type AppState, type CloudState, type Project, type Thread } from "../shared/types";
 import { api } from "./api";
 import { useOpenIn } from "./fileMenu";
 import { awayOf, boardState, menuOf, openRow, readOf, renameMenu, rowDetails, rowsOf, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
 import { revealOnBoard } from "./moved";
-import { toggleProject, useOpenProjects } from "./openProjects";
+import { ownsRow, toggleProject, useOpenProjects } from "./openProjects";
 import { NameInput } from "./NameInput";
 import { useNewProjectMenu } from "./newProject";
 import { usePopupBounds } from "./popups";
@@ -23,7 +23,6 @@ import { readSettings } from "./SettingsModal";
 import { readRemote } from "./remoteReads";
 import { seenBeside } from "./seen";
 import type { ShellActions } from "./shellActions";
-import { RowPerson } from "./RowPeople";
 import { RowState, type Row as TaskRowData } from "./TaskRow";
 import { Tip } from "./Tip";
 
@@ -275,15 +274,12 @@ const PAGE = 10;
 const NO_STATUSES: Statuses = {};
 const NO_ROWS: TaskRowData[] = [];
 
-/**
- * A project's sessions In progress, as its board has them, read while it's opened out: its sidebar lists only those (the
- * user's call, Dec 19: "sidebar should only show in progress things too"); the rest are on its board, the archived in Settings.
- */
+/** My sessions In progress, in board order. Filter after grouping, so a task's agents stay with their session. */
 function useInProgress(board: AppState, project: Project, thread: Thread | null, open: boolean) {
   const statuses = useQuery({ ...statusQuery(project.id), enabled: open }).data ?? NO_STATUSES;
   // The task shown seen, its dot never blue for the frames till that's saved (as on its board).
   const seen = useMemo(() => (open ? seenBeside(board, thread) : null), [open, board, thread]);
-  const rows = useMemo(() => (seen ? rowsOf(seen, "project", [project], statuses).filter((row) => row.group === "in_progress") : NO_ROWS), [seen, project, statuses]);
+  const rows = useMemo(() => (seen ? rowsOf(seen, "project", [project], statuses).filter((row) => row.group === "in_progress" && ownsRow(row, seen)) : NO_ROWS), [seen, project, statuses]);
   return { rows, statuses };
 }
 
@@ -332,7 +328,7 @@ function ProjectTasks({ board, project, rows, statuses, current, actions }: { bo
             setRenaming(null);
             if (title) renameThread(row.key, title);
           }}
-          onRename={row.kind === "local" && ownsSession(row.chat, board.accountId) ? () => setRenaming(row.key) : undefined}
+          onRename={row.kind === "local" ? () => setRenaming(row.key) : undefined}
         />
       ))}
       {rows.length > pages * PAGE && <Row label="See more" className="see-more" onClick={() => setPages(pages + 1)} />}
@@ -343,7 +339,7 @@ function ProjectTasks({ board, project, rows, statuses, current, actions }: { bo
 /**
  * A task's menu in the sidebar, short: first Edit in project board (its board opened, `board`, its row shown there:
  * revealOnBoard), then Mark as unread, Rename, Archive and Delete…; none of what only its board shows (Priority, Status,
- * Repeats). A teammate's has the same navigation, then its board's read-only actions.
+ * Repeats). A session on another computer has the same navigation, then its board's read-only actions.
  */
 function menuIn(row: TaskRowData, board: () => void, context: MenuContext): MenuEntry[] {
   // Its key its word's first letter: View's v, Edit's e (the user's call, Dec 20: "view in project board v not e").
@@ -354,12 +350,11 @@ function menuIn(row: TaskRowData, board: () => void, context: MenuContext): Menu
 }
 
 /**
- * The title, changes and history, then a teammate's avatar and a fixed slot shared by the status and ⋯.
- * Double-click your session to rename it in place.
+ * The title, changes and history, then a fixed slot shared by the status and ⋯.
+ * Double-click a local session to rename it in place.
  */
 function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuContext; renaming: boolean; onRenamed: (title: string | null) => void; onRename: (() => void) | undefined }) {
   const { row, selected, context, renaming, onRenamed, onRename } = props;
-  const owner = row.kind === "remote" ? !row.task.own && row.person : !onRename && row.chat.creator?.name;
   // Where its status goes, as its board row's (RowState).
   const mark = (
     <span className="row-mark">
@@ -389,14 +384,13 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
         label={row.title}
         tipWhenCut
         selected={selected}
-        onClick={() => openRow(row, context.actions)}
+        onClick={() => openRow(row, context)}
         {...(row.kind === "remote" && { onPointerEnter: () => readRemote(row.task), onFocus: () => readRemote(row.task) })}
         {...(onRename && { onDoubleClick: onRename })}
         end={
           <>
             {lines}
             {history}
-            {owner && <RowPerson person={owner} />}
             {end}
           </>
         }

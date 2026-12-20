@@ -11,8 +11,8 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **Recurring is Repeats.** Wherever the app names sessions asked again on a schedule (Makes, New ›, the board's group,
   its icon's name, what's said when one can't be made) it says Repeats, or repeating in a sentence (the user's call,
   Dec 17: "rename recurring to repeats everywhere"); the code still says recurring (`kind: "recurring"`, `addRecurring`).
-- **A sidebar session reserves its last 24px button for the avatar or ⋯.** It sits 4px from the end. Changes and
-  history stay to its left, and the status icon stays visible at the left edge.
+- **A sidebar session reserves its last 24px button for the status or ⋯.** It sits 4px from the end. Changes and
+  history stay to its left.
 - **A session's title in the sidebar never ends in an ellipsis.** It fills the space between the status and the
   controls and fades over the last 16px.
 - **Every row is a session.** What the board and the sidebar list, and the box makes, is a session in every word the app
@@ -1139,30 +1139,31 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   bottom. Deletion requires confirmation.
   A team repository that hasn't been set up here shows the team's sessions and the Folder disconnected notice.
   **No project** has a repository in the app's folder and holds unfiled sessions. It stays in the composer picker.
-  Hide its sidebar row whenever it has no visible sessions. On startup open the first visible project,
+  Hide its sidebar row when you have no unarchived sessions there. On startup open the first visible project,
   or All projects when none are visible.
   Right after a project's name, its arrow (`ChevronRight` 10, very small, in `--muted`, in a box 16 wide and 24 tall to
   click, with no background of its own; pointed at, its arrow a little brighter, a third of the way to `--text`: the user's
   calls, Dec 17; the chevron about 6 from the name's words, "too much space between projectname and downarrow") points down
-  while the list is open. The list is its sessions In progress alone, as its board orders them (the user's call, Dec 19:
-  "sidebar should only show in progress things too"; till then the rest followed, Done and Canceled last): Repeats, Todo,
-  Backlog, Done and Canceled are on its board, archived ones in Settings. With none, it says No sessions in progress
+  while the list is open. The sidebar lists only your In progress sessions, including those on your other computers,
+  in board order. Teammates’ sessions, Repeats, Todo, Backlog, Done and Canceled stay on the board. Archived sessions
+  are in Settings. With none to list, the sidebar says No sessions in progress
   (`--muted`, where a title starts). Each session starts with its title. Hovering a clipped title reveals its full name.
   After the title, right-align the board’s uncommitted line counts and See history button. Omit either when
-  absent. A teammate's avatar follows. Reserve the rightmost 24px slot for the status (`RowState`) or a
-  spinner while a teammate's session opens. On hover or while the menu is open, ⋯ replaces the status or
+  absent. Reserve the rightmost 24px slot for the status (`RowState`) or a spinner while a session on another
+  computer opens. On hover or while the menu is open, ⋯ replaces the status or
   spinner, keeping the title, counts and history in place. Running dots across all projects pulse in sync,
   including dots that appear later. Respect reduced motion.
   The first menu item is Edit in project
   board (`ArrowUpRight` before it, E): its board, the task's row there scrolled to and flashing, as a moved row does (its
   group opened if it was folded, let through the board's filter); then Mark as unread (as on its board), Rename, Archive
-  (wherever it can be archived) and Delete…; nothing that only its board shows (Priority, Status, Repeats). A teammate’s
-  session offers View in project board (V: its word's first letter, the user's call, Dec 20), Open session (O), Open pull
-  request when available and Copy session title (C);
-  the board offers the same but View in project board. Clicked, its task's page; double-clicked, a local session's name in
-  place to type over, as Rename (Enter keeps it). Ten at a time, See more (in --muted, where a title starts) for ten more. The task shown is marked (--selected) in its project's list while that's open, the project's row then
-  not (it is while it's closed, and while the task shown isn't listed: one not In progress, or archived), and the list goes as far as it and is scrolled to show it, as it's shown from anywhere.
-  Opening a session from a board or sending a message expands its project (`openProjects.ts`). Incoming replies leave
+  (wherever it can be archived) and Delete…; nothing that only its board shows (Priority, Status, Repeats). Your session
+  on another computer offers View in project board (V), Open session (O), Open pull request when available and Copy
+  session title (C). The board offers the same except View in project board. Click to open a session; double-click a
+  local session to rename it in place (Enter keeps it). Show ten at a time, with See more (in `--muted`, where a title
+  starts) for ten more. An open list marks your active session with `--selected` and scrolls to show it. If the list is
+  closed or your session isn't listed (not In progress, or archived), mark the project instead.
+  Opening a teammate’s session leaves nothing selected in the sidebar and doesn't expand the project.
+  Opening your session from a board or sending a message in it expands its project (`openProjects.ts`). Incoming replies leave
   the list as the user left it. Which projects are open is kept across restarts. At the bottom, Settings. Plugins is in Settings.
 - **A pane**: its bar, then its content inset 16, or a list inset 6 so its words line up with the bar's title.
 - **Nothing in a pane**: `EmptyState`, in its middle.
@@ -2056,7 +2057,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Chat mode belongs to the chat record so an incoming first message keeps its exact sender and text.
   Live replies and saved history use the same filter. On reconnect, Void rereads the board and the open chat.
   A missed write confirmation triggers a fresh read of the affected task before retrying.
-- **A teammate’s session** opens from the board or sidebar. The board preloads up to eight recent sessions,
+- **A teammate’s session** opens from the board, not the sidebar. The board preloads up to eight recent sessions,
   two at a time. Pointing at or focusing another row starts its read. Keep transcripts in memory for the
   current account and team, clearing them when access ends. On a cold read, leave the current page in place
   until the transcript is ready. After 400 ms, mark the requested row while it loads. A new choice cancels

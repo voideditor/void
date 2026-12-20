@@ -12,7 +12,7 @@ const isAsk = (value: unknown): value is GitAsk => value === "allow" || value ==
 const isOn = (value: unknown): value is boolean => typeof value === "boolean";
 
 /** What each instruction can be: on or off, or one of a step's two (of its own accord, or asked first). */
-const KINDS: Record<keyof GitPermissions, (value: unknown) => boolean> = { commits: isOn, push: isAsk, prs: isOn, create: isAsk, merge: isAsk };
+const KINDS: Record<keyof GitPermissions, (value: unknown) => boolean> = { commits: isOn, commit: isAsk, push: isAsk, prs: isOn, create: isAsk, merge: isAsk };
 const isKey = (key: string): key is keyof GitPermissions => Object.hasOwn(KINDS, key);
 
 /** A change to a project's instructions as it may be kept; one that can't be, refused. */
@@ -24,6 +24,7 @@ export function gitChange(change: Partial<GitPermissions>): Partial<GitPermissio
 
 export const resolveGitPermissions = (saved: Partial<GitPermissions>): GitPermissions => ({
   commits: isOn(saved.commits) ? saved.commits : DEFAULT_GIT_PERMISSIONS.commits,
+  commit: isAsk(saved.commit) ? saved.commit : DEFAULT_GIT_PERMISSIONS.commit,
   push: isAsk(saved.push) ? saved.push : DEFAULT_GIT_PERMISSIONS.push,
   prs: isOn(saved.prs) ? saved.prs : DEFAULT_GIT_PERMISSIONS.prs,
   create: isAsk(saved.create) ? saved.create : DEFAULT_GIT_PERMISSIONS.create,

@@ -7,7 +7,7 @@ type Line = { words: string[]; ends: number[] };
 /**
  * A card can stand in for command approval only for literal arguments in the task folder. Read quoted text intact
  * (including a multiline PR body) but never expand variables, follow redirects, or run other shell commands on its yes.
- * The optional push can be joined to the PR command with &&.
+ * A commit may include an explicit list of new paths to add before committing.
  */
 export function plainCommands(command: string): Line[] | null {
   const text = command.trim();

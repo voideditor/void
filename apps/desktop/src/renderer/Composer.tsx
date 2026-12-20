@@ -38,8 +38,9 @@ interface ComposerProps {
   /** Takes the focus as it's drawn (unless told not to). */
   autoFocus?: boolean | undefined;
   busy: boolean;
-  /** A message already shown, still being saved. The next draft can be typed, but not sent yet. */
+  /** An earlier save is in flight. A local chat can still take follow-ups in order, even before the reply starts. */
   saving?: boolean;
+  allowWhileSaving?: boolean;
   /** While a reply's going: Stop, in place of Send. */
   onStop?: (() => void) | undefined;
   /** Why what was sent (or dropped in) didn't go, until something's typed. */
@@ -71,6 +72,8 @@ function useAutoSubmit(autoSubmit: boolean | undefined, submit: () => Promise<vo
   }, [autoSubmit]);
 }
 
+const canSend = ({ busy, saving, allowWhileSaving }: ComposerProps) => !busy && (!saving || !!allowWhileSaving);
+
 export function Composer(composer: ComposerProps) {
   const { text, onTextChange, onSubmit, autoSubmit, autoFocus = true, busy, onStop, error, onClearError, files = [] } = composer;
   const { onRemoveFile, onAttach, onError, head, props, beside, children, trailing } = composer;
@@ -82,7 +85,7 @@ export function Composer(composer: ComposerProps) {
   const dropping = useFileTarget(box, composer.draftId, onAttach, onError);
   const filled = text.trim().length > 0 || files.length > 0;
   const readOnly = busy || voice.active;
-  const ready = filled && !busy && !composer.saving;
+  const ready = filled && canSend(composer);
   const submit = async () => {
     if (!ready) return;
     voice.stopForSend();

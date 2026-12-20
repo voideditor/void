@@ -148,7 +148,7 @@ export function UpdateSettings() {
     <Setting label="Void version">
       <span className="setting-value" role="status">{[version, status].filter(Boolean).join(" · ")}</span>
       {update ? (
-        <button type="button" className="button" disabled={install.isPending || install.isSuccess} onClick={() => install.mutate()}>Update</button>
+        <button type="button" className="button" disabled={install.isPending} onClick={() => install.mutate()}>Update</button>
       ) : (
         <button type="button" className="button" disabled={check.isPending} onClick={() => check.mutate()}>Check for updates</button>
       )}

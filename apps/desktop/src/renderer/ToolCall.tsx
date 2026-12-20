@@ -2,7 +2,7 @@ import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart }
 import clsx from "clsx";
 import { Blocks, BookOpen, Camera, ChevronRight, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
 import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, Sparkles, SquareTerminal, Timer, TriangleAlert, Type, Wrench, type LucideIcon } from "lucide-react";
-import { AppWindow, ArrowDownUp, ArrowUp, ArrowUpRight, Braces, GitMerge, GitPullRequestArrow, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
+import { AppWindow, ArrowDownUp, ArrowUp, ArrowUpRight, Braces, GitCommitHorizontal, GitMerge, GitPullRequestArrow, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { createContext, use, useContext, useState, type ReactElement, type ReactNode } from "react";
 import { reportedAs } from "../shared/reports";
@@ -195,6 +195,7 @@ const TOOLS: [string, Describe][] = [
   ["run_reviewers", (i) => step(BotIcon, "Run", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? clip(listed(i.reviewers)) : "the review bots", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? listed(i.reviewers) : "the review bots")],
   // Proposals that ask the user before shipping the task's work; where it was on the board, in older chats (set_task_status,
   // gone since Dec 18: only the user moves a task).
+  ["propose_commit", () => named(GitCommitHorizontal, "Proposed a commit")],
   ["propose_push", () => named(ArrowUp, "Proposed a push")],
   ["propose_create_pr", (i) => named(GitPullRequestArrow, `Proposed a PR: ${str(i.title)}`)],
   ["propose_merge_pr", () => named(GitMerge, "Proposed a merge")],

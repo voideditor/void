@@ -40,7 +40,7 @@ export interface Listed {
 let rows: TeamProject[] = [];
 
 export const teamProjects = (): TeamProject[] => rows;
-/** Keep only the five shared permissions from earlier cloud caches, including when starting offline. */
+/** Keep only supported permissions from earlier cloud caches, including when starting offline. */
 export function keepTeamProjects(kept: TeamProject[]): void {
   rows = kept.map(({ git, ...project }) => ({ ...project, git: { defaults: resolveGitPermissions(git?.defaults ?? {}) } }));
 }

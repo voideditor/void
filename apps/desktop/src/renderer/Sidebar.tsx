@@ -319,10 +319,7 @@ function UpdateButton() {
   const install = () => {
     if (updating) return;
     setUpdating(true);
-    void api.installUpdate().catch((err: unknown) => {
-      setUpdating(false);
-      showError("Couldn’t update", err);
-    });
+    void api.installUpdate().catch((err: unknown) => showError("Couldn’t update", err)).finally(() => setUpdating(false));
   };
   return (
     <Tip label={label}>

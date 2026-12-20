@@ -25,7 +25,13 @@ export function useChatEditing(thread: Thread, readOnly: boolean): Editing | nul
   const send = async (id: string, text: string, attached?: FileUIPart[]) => {
     const changed = await api.editChanged(thread.id, id);
     const rewind = changed
-      ? await choose({ title: "Rewind the files too?", description: "Should we rewind just the chat, or also the files? You can always undo this.", action: "Chat and files", also: "Chat only" })
+      ? await choose({
+          title: "Rewind the files too?",
+          description: "Should we rewind just the chat, or also the files? You can always undo this.",
+          action: "Chat and files",
+          also: "Chat only",
+          cancelOnBackdrop: true,
+        })
       : "also";
     if (rewind === null) return false;
     await updateState(() => api.editMessage(thread.id, id, { text, ...(attached && { files: attached }) }, rewind === "action"));

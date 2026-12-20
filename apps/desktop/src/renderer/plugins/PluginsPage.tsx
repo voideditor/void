@@ -39,7 +39,7 @@ export const useRegistry = (search: string) =>
 
 export const addedAs = (plugins: PluginInfo[] | undefined, name: string, where?: string) => !!plugins?.some((p) => p.name === name || p.where === where);
 
-const RUNS_HERE = "It runs on your computer, with this command:";
+const RUNS_HERE = "The plugin will run on your computer using this command:";
 
 /** What's asked before a plugin's added: the keys its server asked for (any one will do), what one on the web requires, or a package's command, to install. */
 type Asking = { key: string; title: string; about: string; inputs: PluginInput[]; go: (values: Record<string, string>) => void } & ({ kind: "keys" | "connect" } | { kind: "install"; command: string });

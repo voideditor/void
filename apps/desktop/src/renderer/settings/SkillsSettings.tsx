@@ -40,7 +40,7 @@ export function SkillsSettings() {
   const save = useMutation({ mutationFn: ({ id, content }: { id: SkillId; content: string }) => api.saveSkill(id, content), ...done });
   const reset = useMutation({ mutationFn: (id: SkillId) => api.resetSkill(id), ...done });
   const askReset = async (skill: Skill) => {
-    const ok = await confirm({ title: `Reset “${skill.name}”?`, description: "This replaces your edits with the built-in instructions.", action: "Reset skill", danger: true });
+    const ok = await confirm({ title: `Reset “${skill.name}”?`, description: "Your edits will be replaced with the skill's built-in instructions.", action: "Reset skill", danger: true });
     if (ok) reset.mutate(skill.id);
   };
   useErrorPopup(skills.error, "Couldn’t load the skills");

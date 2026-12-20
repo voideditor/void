@@ -1,5 +1,5 @@
 import type { UIMessage } from "ai";
-import { ArrowUp, Check, GitMerge, GitPullRequestArrow, Hourglass, KeyRound, MessageCircleQuestion, UserRound, UsersRound, type LucideIcon } from "lucide-react";
+import { ArrowUp, Check, GitCommitHorizontal, GitMerge, GitPullRequestArrow, Hourglass, KeyRound, MessageCircleQuestion, UserRound, UsersRound, type LucideIcon } from "lucide-react";
 import { Checkbox, RadioGroup } from "radix-ui";
 import { useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type ReactNode, type SetStateAction } from "react";
 import { waitingFor, type Item } from "../shared/specState";
@@ -64,8 +64,8 @@ function tabOf(step: Step, answers: Answers): [LucideIcon, string] {
 }
 
 /** A step proposed, by its icon (its tag's, as the board's pull requests have theirs) and its yes's words. */
-const STEP_ICONS: Record<GitStep, LucideIcon> = { push: ArrowUp, create_pr: GitPullRequestArrow, merge_pr: GitMerge };
-const YES: Record<GitStep, string> = { push: "Push", create_pr: "Create PR", merge_pr: "Merge PR" };
+const STEP_ICONS: Record<GitStep, LucideIcon> = { commit: GitCommitHorizontal, push: ArrowUp, create_pr: GitPullRequestArrow, merge_pr: GitMerge };
+const YES: Record<GitStep, string> = { commit: "Commit", push: "Push", create_pr: "Create PR", merge_pr: "Merge PR" };
 
 /**
  * What an agent asked the user and waits on them for, a step at a time (docs/design.md, Asks): its steps along its top when
@@ -285,16 +285,16 @@ function ApprovalStep({ ask, count, onDone }: { ask: AskOf<"approval">; count: s
 /** Show the scope of a proposed commit as literal text. Pull request actions connect GitHub before approval. */
 function ProposalStep({ ask, count, onDone }: { ask: AskOf<"proposal">; count: string | null; onDone: () => void }) {
   const connect = useConnectGitHub();
-  const commit = ask.step === "push" ? ask.commit : undefined;
+  const { commit } = ask;
   const answer = (value: boolean) => {
     ask.answer(value);
     onDone();
   };
   const action = ask.step === "create_pr" ? `${YES[ask.step]} into ${ask.base ?? "the default branch"}` : YES[ask.step];
-  const yes = () => void (ask.step === "push" ? Promise.resolve(true) : connect(ask.step === "create_pr" ? WHY.createPr : WHY.mergePr, "cli")).then((connected) => connected && answer(true));
+  const yes = () => void (ask.step === "push" || ask.step === "commit" ? Promise.resolve(true) : connect(ask.step === "create_pr" ? WHY.createPr : WHY.mergePr, "cli")).then((connected) => connected && answer(true));
   const buttons = (
     <>
-      <button type="submit" className="button primary proposal-action">{commit ? "Commit and push" : action}</button>
+      <button type="submit" className="button primary proposal-action">{commit && ask.step === "push" ? "Commit and push" : action}</button>
       <button type="button" className="button" onClick={() => answer(false)}>Not now</button>
     </>
   );

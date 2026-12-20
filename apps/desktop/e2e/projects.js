@@ -412,7 +412,7 @@ const threads = () =>
   await projectSettings("Launch");
   const launch = () => readJson("projects.json").find((p) => p.id === saved.id);
   const push = projectPage.locator('button.pill[aria-label="Push"]');
-  const commits = projectPage.locator('button.pill[aria-label="Commits"]');
+  const commits = projectPage.locator('button.pill[aria-label="Commit"]');
   await push.click();
   await page.getByRole("option", { name: "Push without asking", exact: true }).click();
   await settingsAction(page, projectFolder, "Disconnect folder");

@@ -1,0 +1,166 @@
+import type { UIMessage } from "ai";
+import { readdir, rm } from "node:fs/promises";
+import path from "node:path";
+import { savedPart } from "../shared/compacting";
+import { weave } from "../shared/spec";
+import type { Message, Thread } from "../shared/types";
+import { store } from "./data";
+import { oneAtATime, serialized } from "./layout";
+import { replies } from "./replies";
+import { isThreadId, readJson, writeJson, type Store } from "./store";
+
+// Keep the live message separate. Inserting it into thread.messages during the turn would hide subsequent
+// streaming updates and move the boundary between the original conversation and messages sent meanwhile.
+const folder = (target: Store) => path.join(target.dir, "reply-drafts");
+const fileOf = (target: Store, id: string) => path.join(folder(target), id + ".json");
+const report = (error: unknown) => console.error("Couldn't save a reply in progress:", error);
+
+interface Snapshot {
+  conversation: string;
+  from: number;
+  after: string;
+  createdAt: number;
+  resumes: boolean;
+  message: Pick<UIMessage, "id" | "parts"> | null;
+}
+
+function snapshot(thread: Thread): Snapshot {
+  const last = thread.messages.at(-1);
+  return {
+    conversation: thread.conversationId ?? thread.id, from: thread.messages.length, after: last?.id ?? "",
+    createdAt: last?.createdAt ?? 0, resumes: false, message: null,
+  };
+}
+
+// A final save may have made it to disk just before a crash. A retry can even have replaced the
+// original assistant message under the same ID. Only user messages may have arrived during this turn.
+function stillCurrent(thread: Thread, draft: Snapshot): boolean {
+  const last = thread.messages[draft.from - 1];
+  return (thread.conversationId ?? thread.id) === draft.conversation &&
+    last?.id === draft.after && last.createdAt === draft.createdAt && !thread.messages.slice(draft.from).some((m) => m.role === "assistant");
+}
+
+type End = { finished: boolean; ranOut: boolean; usage: number | undefined };
+
+/** Save a reply once, splitting it around the messages it took in. Only the last piece has the outcome. */
+function applyReply(thread: Thread, draft: Snapshot, end?: End): string | null {
+  const { message, from, resumes } = draft;
+  if (!message) return null;
+  const parts = message.parts.filter(savedPart);
+  if (!parts.some((part) => part.type !== "step-start" && part.type !== "steering-message")) return null;
+  const now = Date.now();
+  const woven = weave(thread.messages.slice(from), parts).map((piece, i): Message => {
+    if ("user" in piece) return piece.user;
+    const id = i === 0 ? message.id : `${message.id}-${i}`;
+    const text = piece.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n\n");
+    return { id, role: "assistant", text, parts: piece.parts, createdAt: now };
+  });
+  const newest = [...woven].reverse().find((m) => m.role === "assistant");
+  if (!newest) return null;
+  if (end?.usage) newest.usage = end.usage;
+  if (end?.finished) newest.finished = true;
+  if (end?.ranOut) newest.ranOut = true;
+  thread.messages = [...thread.messages.slice(0, resumes ? from - 1 : from), ...woven];
+  thread.updatedAt = now;
+  return newest.id;
+}
+
+/** Write the first content promptly, then at most twice a second while it changes. Queue only the
+ * latest snapshot, and order removal after every write so a completed turn cannot leave a late draft. */
+export class ReplyDraft {
+  private draft: Snapshot;
+  private file: string;
+  private write = oneAtATime();
+  private timer: NodeJS.Timeout | undefined;
+  private closed = false;
+  private hasContent = false;
+
+  constructor(private target: Store, private thread: Thread) {
+    this.draft = snapshot(thread);
+    this.file = fileOf(target, thread.id);
+    void this.flush().catch(report);
+  }
+
+  update(message: UIMessage, resumes: boolean): void {
+    this.draft.message = message;
+    this.draft.resumes = resumes;
+    if (!this.hasContent) {
+      if (!message.parts.some((p) => savedPart(p) && p.type !== "step-start" && p.type !== "steering-message")) return;
+      this.hasContent = true;
+      void this.flush().catch(report);
+    } else if (!this.timer) {
+      this.timer = setTimeout(() => {
+        this.timer = undefined;
+        void this.flush().catch(report);
+      }, 500);
+    }
+  }
+
+  flush(): Promise<void> {
+    return this.write(async () => {
+      if (this.closed) return;
+      const { message } = this.draft;
+      const saved = message && { id: message.id, parts: message.parts.filter(savedPart) };
+      await writeJson(this.file, { ...this.draft, message: saved });
+    });
+  }
+
+  async finish(end: End): Promise<string | null> {
+    const id = await serialized(async () => {
+      const thread = await this.target.thread(this.thread.id);
+      if (!thread || !stillCurrent(thread, this.draft)) return null;
+      const last = applyReply(thread, this.draft, end);
+      if (last) await this.target.saveThread(thread);
+      return last;
+    });
+    await this.discard();
+    return id;
+  }
+
+  discard(): Promise<void> {
+    this.closed = true;
+    clearTimeout(this.timer);
+    return this.write(() => rm(this.file, { force: true })).catch(report);
+  }
+}
+
+/** Quit can also catch a request before it reaches the model, even before the window has answered it. */
+export async function flushReplies(target: Store = store): Promise<void> {
+  const results = await Promise.allSettled([...replies].map(async ([id, reply]) => {
+    if (reply.state === "going" && reply.draft) return reply.draft.flush();
+    const thread = await target.thread(id);
+    const current = replies.get(id);
+    if (!thread || !current) return;
+    if (current.state === "going" && current.draft) return current.draft.flush();
+    if (thread.messages.at(-1)?.role === "user") await writeJson(fileOf(target, id), snapshot(thread));
+  }));
+  const failed = results.find((r) => r.status === "rejected");
+  if (failed) throw new Error("Couldn’t save all replies in progress.", { cause: failed.reason });
+}
+
+/** Recover before cloud sync, agent reports and queued messages. A turn without words still gets
+ * Resume on its original prompt. Never invent a result for a tool that was running when the app quit. */
+async function recover(target: Store, id: string): Promise<void> {
+  const file = fileOf(target, id);
+  const draft = await readJson<Snapshot>(file);
+  const thread = await target.thread(id);
+  if (draft && thread && stillCurrent(thread, draft)) {
+    applyReply(thread, draft);
+    if (!thread.archivedAt) thread.stopped = { at: Date.now(), by: "quit" };
+    // The CLI may have persisted a different prefix of the turn. Rebuild from the recovered transcript.
+    delete thread.agentSession;
+    await target.saveThread(thread);
+  }
+  await rm(file, { force: true });
+}
+
+export async function recoverReplies(target: Store): Promise<void> {
+  const files = await readdir(folder(target)).catch((error: unknown) => {
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) report(error);
+    return [];
+  });
+  for (const file of files) {
+    const id = path.basename(file, ".json");
+    if (file === id + ".json" && isThreadId(id)) await recover(target, id).catch(report);
+  }
+}

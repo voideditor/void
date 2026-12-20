@@ -59,7 +59,7 @@ export function ProviderSettings({ active, onUnsavedChange, onEscapeChange, sign
   if (!settings) return null;
   // Its trash, asked first: signed out of, its models aren't offered (one found in the environment or running here too).
   const remove = ({ id, name }: { id: string; name: string }) =>
-    void confirm({ title: `Remove ${name}?`, description: "Its models won’t be offered till it’s connected again.", action: "Remove", danger: true }).then((yes) => {
+    void confirm({ title: `Remove ${name}?`, description: "You won't be able to use this provider's models unless you connect it again.", action: "Remove", danger: true }).then((yes) => {
       if (yes) void change(() => api.disconnectProvider(id)).catch(() => {});
     });
   const done = () => {

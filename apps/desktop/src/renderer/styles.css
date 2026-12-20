@@ -1569,8 +1569,7 @@ svg {
 }
 
 .message-edit svg,
-.message-copy svg,
-.steer-remove svg {
+.message-copy svg {
   width: 12px;
   height: 12px;
 }
@@ -1625,20 +1624,15 @@ svg {
   opacity: var(--dimmed);
 }
 
-/* What the user sent while the reply went, not taken in yet (docs/design.md, Steering a reply): at the chat's end, as the
-   messages they'll be, 12 apart as messages are, dimmed and dashed; each its × at its left, where a sent one's pencil is
-   (always shown); dragged by itself. */
+/* Interruptions and teammate requests follow the same spacing as the rest of the transcript. */
 .steers {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.steer {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  cursor: grab;
+.steer .message-row > .message-files {
+  grid-area: message;
 }
 
 /* Lifted while it's dragged, over the others it passes. */
@@ -1652,16 +1646,6 @@ svg {
   box-shadow: var(--shadow-sm);
 }
 
-.steer .message,
-.steer .message-files {
-  opacity: var(--dimmed);
-}
-
-.steer .message {
-  outline: 1px dashed var(--muted);
-  outline-offset: -1px;
-}
-
 /* Pending words use secondary text. Keep initials and actions at full contrast. */
 .pending-request > .message > .message-text {
   color: var(--muted);
@@ -1671,10 +1655,6 @@ svg {
   grid-column: 1 / 3;
   align-items: center;
   justify-content: space-between;
-}
-
-.steer-remove {
-  grid-area: edit;
 }
 
 /* Each teammate request has its own decision, always visible. */

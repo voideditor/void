@@ -22,7 +22,7 @@ function record(box, text) {
         count: sent.length,
         draft: box.value,
         spinner: !!box.closest(".composer").querySelector(".send .spin"),
-        steer: !!sent[0]?.closest(".steer"),
+        queued: !!sent[0]?.closest(".steer-queue") || (sent[0] && getComputedStyle(sent[0].closest(".message")).outlineStyle === "dashed"),
         specMark: !!sent[0]?.closest(".spec-item")?.querySelector(".spec-mark.spin"),
         activity: !!log.querySelector(".reply-pending"),
       };
@@ -65,7 +65,7 @@ function record(box, text) {
     await input.press("Enter");
     const first = await watch.evaluate((w) => w.first);
     check(
-      first.count === 1 && first.visible && first.draft === "" && !first.spinner && first.steer === (kind === "Steer") && first.specMark === (kind === "Spec"),
+      first.count === 1 && first.visible && first.draft === "" && !first.spinner && !first.queued && first.specMark === (kind === "Spec"),
       `${kind}: one visible message and an empty input on the first frame, no spinner on Send`, first,
     );
 

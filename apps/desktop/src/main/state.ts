@@ -4,7 +4,7 @@ import type { FileUIPart } from "ai";
 import { isHiddenChat, NO_PROJECT, type AppState, type Message, type Project, type Thread, type WorkItem, type Worktree } from "../shared/types";
 import { backgroundWork, owing } from "./agent/agents";
 import { currentAccount } from "./account";
-import { interrupt, isGoing, replyingThreads, replyStarts, replyTo, specSent } from "./ai";
+import { interrupt, replyingThreads, replyStarts, replyTo, specSent } from "./ai";
 import { runningSubagents } from "./backgroundChats";
 import { isBackgroundWorktree } from "./backgroundWorktrees";
 import { cloudState, remoteTasks } from "./cloud";
@@ -22,7 +22,7 @@ import { pendingRequests } from "./requests";
 import * as reviewRuns from "./reviewRuns";
 import { gitInstructions } from "./gitPermissions";
 import { branchFor } from "./status";
-import { addSteer, steerOf } from "./steering";
+import { addSteer, appendSteers, steerOf } from "./steering";
 import type { Layout, StoredProject } from "./store";
 import { stopTasksOf, workOf } from "./tasks";
 import { listedIn, teamProjects, type Listed } from "./teamProjects";
@@ -220,13 +220,10 @@ export function stopChat(threadId: string): void {
   stopTasksOf(threadId);
 }
 
-/**
- * What's sent a chat in Chat mode while its reply goes: one of its steers (steering.ts), true; sent as a message, and replied
- * to, if the reply's ended meanwhile. False for what's sent as any message is (Spec mode, or no reply going). The app's words
- * (`app`) stay the app's (Message.app).
- */
+/** Chat sends choose between steering and a new reply inside addSteer's serialized write. A reply can start
+ * between a check here and that write. Spec sends are numbered and persisted directly in the conversation. */
 export async function steered(threadId: string, value: string, files: FileUIPart[], options: Pick<Message, "sender" | "app"> & { id?: string }): Promise<boolean> {
-  if (!isGoing(threadId) || (await store.need(threadId)).mode === "spec") return false;
+  if ((await store.need(threadId)).mode === "spec") return false;
   const steer = steerOf(value, files, options.id);
   if (!(await addSteer(threadId, { ...steer, ...options }))) replyTo(threadId);
   stateChanged();
@@ -238,6 +235,7 @@ export async function say(threadId: string, text: string): Promise<void> {
   if (await steered(threadId, text, [], { app: true }).catch(() => false)) return;
   const sent = await store
     .update(threadId, (thread) => {
+      appendSteers(thread);
       const now = Date.now();
       // The app's words, not the user's (Message.app).
       const message = appMessage(text, [], now, thread);

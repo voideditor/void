@@ -406,8 +406,8 @@ const server = http.createServer((req, res) => {
   await shot("todo");
   await ask(A, "How is the widget coming along?");
   check((await planAtEnd("Plan · 1 of 3 done")) && !(await inline.count()), "a follow-up without a plan keeps the same plan open once at the end");
-  await ask(A, tool("todo_write", plan(["completed", "completed", "completed"])));
-  check(await planAtEnd("Plan · 3 of 3 done"), "a new plan takes its place there, open");
+  await ask(A, tool("todo_write", plan(["completed", "completed", "pending"])));
+  check(await planAtEnd("Plan · 2 of 3 done"), "a new unfinished plan takes its place there, open");
   check(
     (await inline.count()) === 1 && (await inline.locator(".tool-call-title").innerText()) === "Plan · 1 of 3 done" &&
       (await inline.getAttribute("data-state")) === "closed" && (await inline.locator(".todo-step").count()) === 0,
@@ -418,9 +418,16 @@ const server = http.createServer((req, res) => {
   ({ message, reply } = await ask(A, tool("todo_write", { todos: [] })));
   check(partOf(message, "tool-todo_write")?.state === "output-error", "an empty plan is refused", partOf(message, "tool-todo_write"));
   check(
-    (await planAtEnd("Plan · 3 of 3 done")) && (await inline.count()) === 1 && (await reply.locator(".tool-call.failed").count()) === 1,
-    "a failed call shows as an error without displacing the last successful plan",
+    (await planAtEnd("Plan · 2 of 3 done")) && (await inline.count()) === 1 && (await reply.locator(".tool-call.failed").count()) === 1,
+    "a failed call shows as an error without displacing the unfinished plan",
     { current: await currentPlan.count(), inline: await inline.count() },
+  );
+  ({ reply } = await ask(A, tool("todo_write", plan(["completed", "completed", "completed"]))));
+  const finished = reply.locator('.todo[data-state="closed"]', { hasText: "Plan · 3 of 3 done" });
+  check(
+    !(await page.locator(".messages:visible .chat-plan").count()) && (await inline.count()) === 3 && (await finished.isVisible()),
+    "a completed plan folds into its own reply without bringing back an older plan at the bottom",
+    await inline.locator(".tool-call-title").allTextContents(),
   );
 
   // ---- notifications: when a chat waits on the user and they're in another app

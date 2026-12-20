@@ -639,7 +639,7 @@ a group or supply the current activity label.
 
 ### Tool activity
 
-In Chat, earlier plans and agent reports join adjacent tool calls in the same folded group. This includes messages,
+In Chat, replaced plans, completed plans and agent reports join adjacent tool calls in one folded group. This includes messages,
 stop notices and final reports from task and background agents, background command results and review bot verdicts.
 User messages, prose and answers break the group. A single update shows as one tool call. Open each plan or report
 for its steps or full text. A background agent's launch call still opens its chat in the Background tab.
@@ -650,10 +650,13 @@ and position. The same rule applies to `+N`. Keyboard focus underlines the label
 A group of calls scrolls past 360px or half the window height, whichever comes first.
 An individual result, checklist, report or compaction summary scrolls past 240px or 35% of the window height.
 Inside a group the result stops at 160px or 25% so neighboring calls stay in view. Images in reports fit within
-the result and at most 168px of height. The current plan opens at the end of the scrolling chat, after any questions.
-It stays there across messages and replies, even when complete, until the agent successfully writes a new checklist.
-Folding it by hand keeps it folded. Chat's thinking cube appears below the plan. Spec shows the same plan's steps
-without a toggle. The checklist scrolls internally above 168px. Earlier plans stay folded in the replies that created them.
+the result and at most 168px of height.
+
+The latest successful checklist opens at the end of the scrolling chat, after any questions, until every step is done.
+It stays there across messages, replies and failed updates. Folding it by hand keeps it folded. Chat's thinking cube
+appears below the plan. Spec shows the same steps without a toggle. The checklist scrolls internally above 168px.
+Replacing or completing a plan puts it back in its reply without closing an open tool group. Once the plan is complete,
+neither Chat nor Spec shows a plan at the bottom until the agent writes a new one.
 
 While waiting for a response, an active plan step shows a steady orange `ActivityDot` in the spinner's place.
 An unanswered choice shows `MessageCircleQuestion` in `--busy`. A group containing a pending request shows
@@ -972,8 +975,8 @@ Chat shows the small animated cube at the end of the conversation from the momen
 ends. The same cube keeps turning through streaming text, tool calls and compaction. It hides while the agent waits for
 the user. It has the accessible name “Thinking” and no visible label or timer.
 
-Spec shows item status and the latest plan below its items, even between replies. In both views, only the input box
-and its own controls stay fixed. Status, requests, suggestions and messages scroll with the conversation.
+Spec shows item status and, if the latest plan is unfinished, its steps below the items, even between replies. In both
+views, only the input box and its own controls stay fixed. Status, requests, suggestions and messages scroll with the conversation.
 
 ### Running — `Running`, `RunningTab`
 

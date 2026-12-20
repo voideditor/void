@@ -190,6 +190,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");
   await emit({ type: "tool-end", id: "read2", output: "Done.", error: false });
   await toggle.getByText("Ran tools").waitFor();
+  await emit({ type: "text", delta: "Checking fees" });
   await plan(4);
   await log.locator(".chat-plan").getByText("Plan · 4 of 5 done").waitFor();
   assert.ok(await log.locator(".chat-plan + .reply-pending canvas.void-braille").isVisible());
@@ -202,6 +203,19 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await toggle.click();
   assert.deepEqual(await log.locator(".user-message .message-text, .tool-group-title").allTextContents(),
     ["Review checkout", "Ran tools", "Also check refunds", "First burst", "Second burst", "Ran tools"]);
+  // The active plan leads the next group. When it rejoins the two reads, the group must not remount.
+  for (const path of ["fees.ts", "rates.ts"]) {
+    await emit({ type: "tool-start", id: path, server: null, name: "read_file", input: { path } });
+    await emit({ type: "tool-end", id: path, output: "Done.", error: false });
+  }
+  const fees = log.locator(".tool-group").nth(2);
+  const rows = fees.locator(".tool-call-title:visible");
+  await fees.getByText("Ran tools").click();
+  assert.deepEqual(await rows.allTextContents(), ["Read fees.ts", "Read rates.ts"]);
+  await plan(5);
+  await log.locator(".chat-plan").waitFor({ state: "detached" });
+  assert.equal(await fees.locator(".tool-group-head").getAttribute("aria-expanded"), "true");
+  assert.deepEqual(await rows.allTextContents(), ["Plan · 4 of 5 done", "Read fees.ts", "Read rates.ts", "Plan · 5 of 5 done"]);
   await emit({ type: "compaction", state: "started" });
   await log.getByText("Compacting", { exact: true }).waitFor();
   assert.ok(await cube.isVisible(), "the same cube stays visible during compaction");
@@ -222,6 +236,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await send("Next turn");
   await log.getByText("Follow-up complete").waitFor();
   await log.locator(".reply-pending").waitFor({ state: "detached" });
+  assert.equal(await log.locator(".chat-plan").count(), 0, "the completed plan stays in history on the next turn");
   const actual = await control.evaluate(({ prompts, received }) => ({ prompts, received }));
   assert.deepEqual(actual.prompts, ["Review checkout", "Next turn"]);
   assert.deepEqual(actual.received, [report, "Also check refunds", "First burst", "Second burst", ...updates, "Check shipping too", "[agent report] Helper finished", "Next turn"]);

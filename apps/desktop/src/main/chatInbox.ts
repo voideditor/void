@@ -3,13 +3,13 @@ import { app } from "electron";
 import { randomUUID } from "node:crypto";
 import type { TeammateRequest, Thread } from "../shared/types";
 import { currentAccount, ok, profileMessages, teammateMessages } from "./account";
-import type { InboxRow } from "./cloudRows";
+import { agentSource, type InboxRow } from "./cloudRows";
 import { afterProjectCutoff, availableWorktree, hostedHere, sharedTasks, why, type Session } from "./cloudSync";
 import { appWindow, emit, type Handlers } from "./ipc";
 import { store } from "./data";
 import { oneAtATime } from "./layout";
 import { notifyWaiting } from "./notify";
-import { teamRecipient } from "./teamChats";
+import { sharedChat, teamRecipient } from "./teamChats";
 import { deliverTeammateMessage } from "./threads";
 
 // One inbox per device, across teams. Realtime is a wake-up signal. Read the actual requests as
@@ -109,7 +109,7 @@ async function deliver(s: Host, item: Pending, decision: "auto" | "accept"): Pro
     text: row.text,
     inboxId: row.id,
     sender: { id: row.sender_id, name: request.senderName },
-    ...(row.via_chat && { viaChat: true }),
+    ...agentSource(row),
     valid: destination.valid,
   });
   await respond(s, row, "deliver");
@@ -144,7 +144,7 @@ async function readInbox(s: Host): Promise<void> {
     if (!senderName || host !== s) continue;
     const request: TeammateRequest = {
       id: row.id, chatId: chat.id, chatTitle: chat.title, teamId: row.org_id, senderName, text: row.text,
-      ...(row.via_chat && { viaChat: true }),
+      ...agentSource(row),
     };
     const item = { row, request };
     if (await needsReview(s, item)) next.push(item);
@@ -176,32 +176,63 @@ function messageBody(text: string) {
   return body;
 }
 
+/** Recheck visibility after approval. Share no local title or private identifier, even if cloud sync is behind. */
+async function sharedSource(s: Host, teamId: string, source: Thread) {
+  const tasks = await store.threads().then(sharedTasks);
+  for (const task of tasks) {
+    if ((task.root.teamId ?? s.current) !== teamId || !hostedHere(s, task.root)) continue;
+    const chat = [task.root, ...task.agents].find((t) => t.id === source.id);
+    if (!chat || chat.conversationId !== source.conversationId || (chat.teamId && chat.teamId !== teamId)) continue;
+    if (hostedHere(s, chat) && afterProjectCutoff(task, teamId, chat)) {
+      return { source_chat: chat.id, source_conversation: chat.conversationId ?? chat.id };
+    }
+  }
+  return null;
+}
+
+type Sending = { source: Thread; signal: AbortSignal };
+
 /** The recipient’s inbox applies the same rules to a teammate and their AI. */
 export async function sendRemoteChat(
-  id: string, message: string, approve: (recipient: { id: string; title: string; by: string }) => Promise<boolean>, signal?: AbortSignal,
+  id: string, message: string, approve: (recipient: { id: string; title: string; by: string }) => Promise<boolean>,
+  sending: Sending,
 ): Promise<{ id: string; title: string; status: "sent" | "queued" | "requested" | "declined"; by?: string }> {
-  signal?.throwIfAborted();
+  const { signal } = sending;
+  signal.throwIfAborted();
   const s = host;
   if (!s) throw new Error("Connect to your team to message a chat on another computer.");
   const body = messageBody(message);
-  const { id: chat, title, by, route } = await teamRecipient(s, id);
+  const recipient = await teamRecipient(s, id);
+  const { id: chat, title, by, route } = recipient;
   // Read the sender’s current choice for each teammate send. If it isn't available, ask.
   const own = route.expected_owner === s.me.id;
   const permission = own ? "immediate" : await profileMessages(s.client, s.me.id, "outgoing_agent_messages").catch(() => "ask");
-  signal?.throwIfAborted();
+  signal.throwIfAborted();
   if (s !== host) throw new Error("Your account changed.");
   if (permission !== "immediate" && !(await approve({ id: chat, title, by }))) return { id: chat, title, by, status: "declined" };
 
+  await sendApproved(s, recipient, body, sending);
+  return own ? { id: chat, title, status: "queued" } : { id: chat, title, by, status: "requested" };
+}
+
+async function sendApproved(s: Host, { id: chat, teamId, route }: Awaited<ReturnType<typeof teamRecipient>>, body: string, { source, signal }: Sending) {
+  const origin = await sharedSource(s, teamId, source);
   // Supabase's client is shared between sign-ins. Pin the checked session to this request so even a
   // sign-in racing the client's asynchronous fetch cannot send the approved text under another account.
   const { session } = (await s.client.auth.getSession()).data;
-  signal?.throwIfAborted();
+  signal.throwIfAborted();
   if (s !== host || session?.user.id !== s.me.id) throw new Error("Your account changed.");
-  const response = await s.client.rpc("send_chat_message", { chat, body, request_id: randomUUID(), ...route })
+  const args = { chat, body, request_id: randomUUID(), ...route };
+  const send = (from: typeof origin) => s.client.rpc("send_chat_message", { ...args, ...from })
     .setHeader("Authorization", `Bearer ${session.access_token}`);
+  let response = await send(origin);
+  // Only a missing overload is safe to retry on an older server. Keep the same request and pinned route.
+  if (origin && response.error?.code === "PGRST202" && s === host) {
+    signal.throwIfAborted();
+    response = await send(null);
+  }
   if (response.error?.code === "PGRST202") throw new Error("This server doesn’t support sending messages from another chat yet.");
   ok(response);
-  return own ? { id: chat, title, status: "queued" } : { id: chat, title, by, status: "requested" };
 }
 
 export function registerInbox(need: () => Session) {
@@ -210,6 +241,7 @@ export function registerInbox(need: () => Session) {
   // Recover even if a socket silently missed an event. The checks can exercise this without a socket.
   setInterval(refreshInbox, (process.argv.includes("--mock-ai") && Number(process.env.VOID_INBOX_EVERY_MS)) || 30_000);
   return {
+    sharedChat,
     getTeammateMessages: (direction) => teammateMessages(direction),
     setTeammateMessages: async (value, direction = "incoming") => {
       if (!["ask", "immediate"].includes(value)) throw new Error("Unknown chat message setting.");

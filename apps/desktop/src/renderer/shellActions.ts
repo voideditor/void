@@ -29,7 +29,7 @@ declare global {
     /** A link clicked in an agent's visual (Widget): beside the chat, or (`outside`) in the system's browser. */
     "void:open-link": CustomEvent<{ url: string; outside: boolean }>;
     /** A chat a reply links (Markdown's ChatLink). */
-    "void:open-chat": CustomEvent<string>;
+    "void:open-chat": CustomEvent<string | { taskId: string; chatId: string }>;
   }
 }
 
@@ -479,7 +479,7 @@ export function useShellActions(s: Shell) {
         else actions.openUrl(href);
       }),
       listen("void:open-link", ({ detail }) => (detail.outside ? void api.openExternal(detail.url).catch(report) : actions.openUrl(detail.url))),
-      listen("void:open-chat", ({ detail }) => actions.openChat(detail)),
+      listen("void:open-chat", ({ detail }) => typeof detail === "string" ? actions.openChat(detail) : actions.openRemote(detail.taskId, detail.chatId)),
     ];
     void api.settingsReady(true);
     void queryClient.invalidateQueries({ queryKey: stateKey });

@@ -21,7 +21,7 @@ const { historyOf } = require("../dist/main/agent/loop");
 const { plainChatHistory, sharedChatHistory } = require("../dist/main/agent/plainChatHistory");
 const { promptContext } = require("../dist/main/agent/promptContext");
 const { userMessage } = require("../dist/main/messages");
-const { answerRequest, ask, pendingRequests, questionsAtSend } = require("../dist/main/requests");
+const { allowWaiting, answerRequest, ask, pendingRequests, questionsAtSend } = require("../dist/main/requests");
 const { Store } = require("../dist/main/store");
 const { LINKED_FILE, MAX_SNAPSHOT_BYTES } = require("../dist/shared/attachmentTypes");
 const { questionResult } = require("../dist/shared/specState");
@@ -60,6 +60,21 @@ test("a chat message skips only questions already waiting in that chat when it w
   assert.deepEqual(pendingRequests().map((r) => r.id), ["elsewhere", "approval", "env", "answered", "later"]);
   assert.equal(await original, null);
   assert.deepEqual(await answered, { "Color?": "Blue" });
+});
+
+test("sending an agent message requires the Send button, even with Full access or typed approval", async () => {
+  const request = { id: "send", kind: "message", threadId: "chat", chatId: "target", by: "Sam", title: "Review totals", text: "Check tax." };
+  const wait = () => ask(request, new AbortController().signal, () => {});
+  for (const answer of ["always", { "Send message": "Send" }, null, false, true]) {
+    const result = wait();
+    allowWaiting("chat");
+    assert.deepEqual(pendingRequests(), [request]);
+    answerRequest(request.id, answer);
+    assert.equal(await result, answer === true);
+  }
+  const skipped = wait();
+  questionsAtSend("chat")();
+  assert.equal(await skipped, null);
 });
 
 test("only an app confirmation takes a boolean and typed answers stay feedback", async () => {

@@ -80,10 +80,9 @@
   overflow-wrap: anywhere;
 }
 
-/* The confirmation question includes the destination, then the exact message, on its own lines. */
-.chat-message-confirm {
-  white-space: pre-wrap;
-  user-select: text;
+/* Only a send alongside other decisions sits inside a tabbed group. */
+.asks > .chat-request {
+  margin: 12px;
 }
 
 .asks-body > .markdown {

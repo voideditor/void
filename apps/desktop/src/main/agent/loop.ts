@@ -37,7 +37,7 @@ export type Tokens = { input: number; cacheRead: number; cacheWrite: number };
 /** Attribution goes to both SDK and CLI models, on live steers and on replay. Never put it in the saved text. */
 function from({ viaChat, sender }: Message): string {
   if (!viaChat) return `From teammate ${JSON.stringify(sender?.name ?? "Teammate")}.`;
-  const chat = viaChat === true ? "" : ` (${JSON.stringify(viaChat.title)})`;
+  const chat = viaChat === true || !("title" in viaChat) ? "" : ` (${JSON.stringify(viaChat.title)})`;
   const by = sender ? ` on behalf of ${JSON.stringify(sender.name)}` : "";
   return `From another chat’s agent${chat}${by}, not typed by the user. Don’t reply or forward it automatically.`;
 }

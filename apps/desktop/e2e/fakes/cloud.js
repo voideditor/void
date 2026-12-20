@@ -202,7 +202,7 @@ async function fakeCloud(seed, options = {}) {
   const requests = [];
   /** Fail writes by table name or a particular read by "GET table.columns". */
   const refusing = {};
-  /** Tables the server acts as if it hasn't got (a migration not applied yet): asked for, PGRST205. */
+  /** Tables or RPC overloads a migration hasn't added yet. */
   const missing = new Set();
 
   /** A row with its embeds (each a row of its own table, as readable), or null if an !inner one has none. */
@@ -291,22 +291,34 @@ async function fakeCloud(seed, options = {}) {
     };
   }
 
+  function sharedSource(who, org, args) {
+    const source = db.task_chats.find((c) => c.id === args.source_chat);
+    if (!source || conversation(source) !== args.source_conversation) return null;
+    const task = db.tasks.find((t) => t.id === source.task_id);
+    return shared(task) && task.org_id === org && task.creator_id === who ? source.id : null;
+  }
+
   function sendChatMessage(who, { chat, body, request_id, ...args }) {
     if (!request_id || typeof body !== "string" || !body.trim() || Array.from(body).length > 16_000) throw invalid("Enter a message of up to 16,000 characters.");
     // Only the agent overload can send to another device on the same account. It pins the approved route, even on retry.
     const extras = Object.keys(args).length;
+    if (extras === 5 && missing.has("send_chat_message.source_chat")) {
+      throw Object.assign(new Error("No matching function"), { code: "PGRST202", status: 404 });
+    }
     const via_chat = extras > 0;
-    const matches = (r) => extras === 3 && args.expected_owner === r.owner_id
+    const matches = (r) => (extras === 3 || extras === 5) && args.expected_owner === r.owner_id
       && args.expected_device === r.device_id && args.expected_conversation === r.conversation_id;
     const route = chatRoute(chat, who, via_chat, true);
     if (!route || (via_chat && !matches(route))) throw denied("This team chat is unavailable.");
     const previous = db.chat_inbox.find((r) => r.sender_id === who && r.request_id === request_id);
     if (previous) {
-      if (previous.chat_id !== chat || previous.text !== body || !!previous.via_chat !== via_chat || (via_chat && !matches(previous))) throw invalid("Message request already used.");
+      if (previous.chat_id !== chat || previous.text !== body || !!previous.via_chat !== via_chat || (via_chat && !matches(previous))
+        || (previous.source_chat_id && previous.source_chat_id !== args.source_chat)) throw invalid("Message request already used.");
       return previous.id;
     }
     const id = randomUUID();
-    db.chat_inbox.push({ ...route, id, request_id, via_chat, text: body, status: "pending", share_decline: true, created_at: now() });
+    const source_chat_id = extras === 5 ? sharedSource(who, route.org_id, args) : null;
+    db.chat_inbox.push({ ...route, id, request_id, via_chat, source_chat_id, text: body, status: "pending", share_decline: true, created_at: now() });
     return id;
   }
 
@@ -337,6 +349,11 @@ async function fakeCloud(seed, options = {}) {
     const keys = params.get("on_conflict")?.split(",") ?? ["id"];
     return (Array.isArray(body) ? body : [body]).map((input) => {
       const row = { ...(DEFAULTS[table]?.(who) ?? {}), ...input };
+      if (table === "messages") {
+        // As in the database trigger, only the inbox can supply a shared origin.
+        const item = row.inbox_id && db.chat_inbox.find((r) => r.id === row.inbox_id && r.chat_id === row.chat_id);
+        row.source_chat_id = item?.source_chat_id ?? null;
+      }
       if (table === "tasks" || table === "pr_bots") {
         const owner = db.projects.find((p) => p.id === row.project_id && p.org_id === row.org_id);
         if (!owner || (owner.deleted_before && (owner.removed_at || (table === "tasks" && Date.parse(row.created_at) <= Date.parse(owner.deleted_before))))) {

@@ -35,7 +35,7 @@ export type View =
   | ({ kind: "new" } & Box)
   | { kind: "thread"; threadId: string }
   | { kind: "agent"; projectId: string; thread: AgentThread }
-  | { kind: "remote"; taskId: string }
+  | { kind: "remote"; taskId: string; chatId: string | null }
   // A bot's page (docs/design.md, A bot), on one of its tabs.
   | { kind: "bot"; projectId: string; botId: string; tab: BotTab }
   | { kind: "making-project"; key: string }
@@ -347,7 +347,7 @@ function useShellState(state: AppState) {
     threadsNow.current = state.threads;
   });
   const located = useMemo(() => locate(state, view), [state, view]);
-  const remote = useRemoteNavigation(state, located.board, view, setView);
+  const remote = useRemoteNavigation(state, located.board, view, { setView, openFrom });
   // The page Back goes back to, if a link on one opened this one.
   const behind = useMemo(() => behindOf(state, view, trail), [state, view, trail]);
   const { agentThread, shownKey, shownTab, sideKey } = shownOf(view, located, useAgentThreads(located.at?.projectId ?? null));
@@ -456,7 +456,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
   };
   /** ⌘→ with the board's box empty: the page Back left, again. */
   const goForward = () => {
-    if (s.ahead?.kind === "remote") return s.openRemote(s.ahead.taskId);
+    if (s.ahead?.kind === "remote") return s.openRemote(s.ahead.taskId, s.ahead.chatId);
     if (s.ahead) s.setView(s.ahead);
   };
   /** The place's tabs, oldest first: its open chats (and the shown one, closed or not), and the agent's chat shown. */

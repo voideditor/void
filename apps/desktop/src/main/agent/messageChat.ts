@@ -21,14 +21,11 @@ const inputSchema = z.strictObject({
   message: z.string().trim().min(1).max(16_000).describe("The exact message to send, as plain text"),
 });
 
-/** A shared chat's title and owner are looked up by Void, not supplied by the model. A question, not a tool
- * approval: Full access must never choose Send, even if turned on while this is open. */
-function confirm(ctx: ToolContext, toolCallId: string, message: string) {
-  return async ({ by, title }: { by: string; title: string }) => {
-    const question = `Send this message to ${JSON.stringify(by)}’s shared chat ${JSON.stringify(title)}?\n\n${message}`;
-    const answer = await ctx.ask(toolCallId, { kind: "questions", questions: [{ header: "Send message", question, options: [{ label: "Send" }, { label: "Cancel" }] }] });
-    const answers: Record<string, string> = typeof answer === "object" && answer !== null ? answer : {};
-    return !ctx.signal.aborted && answers[question] === "Send";
+/** The app supplies the destination. Full access and typed replies cannot approve a message. */
+function confirm(ctx: ToolContext, toolCallId: string, text: string) {
+  return async ({ id, by, title }: { id: string; by: string; title: string }) => {
+    const answer = await ctx.ask(toolCallId, { kind: "message", chatId: id, by, title, text });
+    return answer === true && !ctx.signal.aborted;
   };
 }
 
@@ -109,8 +106,8 @@ export function messageChatTool(ctx: ToolContext, store: Store) {
       const target = await store.thread(key);
       if (target && target.id !== key) throw new Error("Invalid chat id.");
       if (target) return sendHere(ctx, store, target, message);
-      await senderFor(ctx, store);
-      return sendRemoteChat(key, message, confirm(ctx, toolCallId, message), ctx.signal);
+      const { source } = await senderFor(ctx, store);
+      return sendRemoteChat(key, message, confirm(ctx, toolCallId, message), { source, signal: ctx.signal });
     },
   });
 }

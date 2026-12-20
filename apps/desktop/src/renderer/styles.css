@@ -1713,7 +1713,10 @@ svg.interrupted-icon {
   text-decoration-color: currentColor;
 }
 
+/* In a message between agents, initials sit beside the arrow, not in the margin of a human bubble. */
 .chat-message-head > .message-sender {
+  position: static;
+  flex: none;
   align-self: center;
 }
 
@@ -1742,7 +1745,7 @@ svg.interrupted-icon {
   user-select: text;
 }
 
-.chat-message-actions:not(:empty) {
+.chat-message-actions {
   display: flex;
   align-items: center;
   gap: 8px;

@@ -95,6 +95,7 @@ export interface Api {
   renameTeam: (teamId: string, name: string) => Promise<void>;
   /** A shared task's chats as they are now. */
   remoteTask: (taskId: string, scope?: { teamId: string; userId: string }) => Promise<RemoteChat[]>;
+  sharedChat: (id: string, scope: { teamId: string; userId: string }) => Promise<{ taskId: string; title: string; local: boolean } | null>;
   sendTeammateMessage: (chatId: string, text: string, requestId: string) => Promise<string>;
   revokeTeammateMessage: (id: string) => Promise<void>;
   declinedMessages: (chatId: string, conversation: string) => Promise<OutgoingMessage[]>;

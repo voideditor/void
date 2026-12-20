@@ -1,7 +1,7 @@
 import type { FileUIPart, UIMessage } from "ai";
 import type { WorkState } from "./kanban";
 import type { ReviewRun } from "./reviewRuns";
-import type { CloudState, RemoteTask, TeammateRequest } from "./teams";
+import type { CloudState, MessagePermission, RemoteTask, TeammateRequest, TeammateSource } from "./teams";
 import type { WorkItem } from "./work";
 import type { EnvRequest, KeyScope } from "./keys";
 export { canShareKey, type EnvRequest, type KeyScope, type TeamKeyInfo } from "./keys";
@@ -17,7 +17,7 @@ export type { ReviewRun } from "./reviewRuns";
 /** A chat's background agents and commands, and what one did (shared/work.ts). */
 export type { WorkItem, WorkLog } from "./work";
 /** The account's teams, their members, and the one picked (shared/teams.ts). */
-export type { CloudState, MemoryScope, MemorySettings, OutgoingMessage, ProjectMemory, RemoteChat, RemoteTask, Team, TeamMember, TeammateMessages, TeammateRequest } from "./teams";
+export type { CloudState, MemoryScope, MemorySettings, MessagePermission, OutgoingMessage, ProjectMemory, RemoteChat, RemoteTask, Team, TeamMember, TeammateMessages, TeammateRequest } from "./teams";
 
 export interface Worktree {
   path: string;
@@ -155,8 +155,8 @@ export interface Message {
   inheritedFromFork?: true;
   /** The person who sent this message, captured at send time. Absent when signed out, automated or unknown. */
   sender?: { id: string; name: string };
-  /** Sent by another chat's agent (message_chat). Only local delivery keeps that chat's identity. */
-  viaChat?: true | { id: string; title: string };
+  /** Sent by another chat's agent (message_chat). Only local delivery keeps the source title. */
+  viaChat?: TeammateSource | { id: string; title: string };
   /** A message delivered by this inbox entry. Its text and sender stay together. */
   inboxId?: string;
   /** Its text, without a reply's tool calls or the files sent with it. */
@@ -217,7 +217,7 @@ export interface AppUpdate {
 /** A tool call waiting for the user to approve it, answer questions or provide a secret for project commands. */
 export type UserRequest = { id: string; threadId: string; reviewer?: string } & (
   | { kind: "approval"; tool: string; summary: string; always?: boolean }
-  | QuestionRequest
+  | MessagePermission | QuestionRequest
   | EnvRequest
 );
 

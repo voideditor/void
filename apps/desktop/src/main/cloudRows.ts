@@ -11,9 +11,16 @@ export type InboxRow = Pick<OutgoingMessage, "id" | "text"> & {
   owner_id: string;
   sender_id: string;
   via_chat?: boolean;
+  source_chat_id?: string | null;
   auto_send: boolean;
   created_at: string;
 };
+
+/** Source IDs come only from the server. Legacy and private sends carry just the agent flag. */
+export function agentSource(row: Pick<InboxRow, "via_chat" | "source_chat_id">): Pick<OutgoingMessage, "viaChat"> {
+  if (!row.via_chat) return {};
+  return { viaChat: row.source_chat_id ? { sharedId: row.source_chat_id } : true };
+}
 
 export type MemoryRow = {
   id: string;
@@ -72,7 +79,7 @@ export type Device = { install: string; platform: string; arch: string; os_versi
 type KeyProject = { p_org: string; p_project: string };
 type KeyRevision = KeyProject & { p_name: string; p_version: string };
 type ChatSend = { chat: string; body: string; request_id: string };
-type ChatRoute = { expected_owner: string; expected_conversation: string; expected_device: string };
+type ChatRoute = { expected_owner: string; expected_conversation: string; expected_device: string; source_chat?: string; source_conversation?: string };
 /** The tables and functions the app uses (supabase/migrations), as far as it uses them. */
 export type Database = {
   public: {
@@ -87,7 +94,7 @@ export type Database = {
       projects: Columns<{ id: string; org_id: string; repo: string; name: string; removed_at?: string | null; deleted_before?: string | null; git_project_settings: Partial<GitPermissions> }>;
       tasks: Pointing<TaskRow, "tasks_project", ["project_id", "org_id"], "projects", ["id", "org_id"]>;
       task_chats: Pointing<{ id: string; task_id: string; conversation_id: string | null; kind: "manager" | "agent"; mode: "chat" | "spec" | null; ordinal: number; title: string; branch: string | null }, "task_chats_task_id_fkey", ["task_id"], "tasks", ["id"]>;
-      messages: Pointing<{ id: string; chat_id: string; seq: number; role: string; parts: unknown; done: boolean; created_at: string; sender_id: string | null; inbox_id: string | null; is_app: boolean; via_chat?: boolean }, "messages_chat_id_fkey", ["chat_id"], "task_chats", ["id"]>;
+      messages: Pointing<{ id: string; chat_id: string; seq: number; role: string; parts: unknown; done: boolean; created_at: string; sender_id: string | null; inbox_id: string | null; is_app: boolean; via_chat?: boolean; source_chat_id?: string | null }, "messages_chat_id_fkey", ["chat_id"], "task_chats", ["id"]>;
       pr_bots: Columns<{ id: string; project_id: string; org_id: string; name: string; color: BotColor; system_prompt: string; enabled: boolean; created_at: string }>;
     };
     Views: Nothing;

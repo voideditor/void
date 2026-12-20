@@ -3,7 +3,7 @@ import type { Tool, ToolSet } from "ai";
 import path from "node:path";
 import { SAID_NO } from "../../shared/saidNo";
 import type { Item } from "../../shared/specState";
-import type { EnvRequest, KeyScope, MemoryScope, QuestionRequest, RequestAnswer, Review } from "../../shared/types";
+import type { EnvRequest, KeyScope, MemoryScope, MessagePermission, QuestionRequest, RequestAnswer, Review } from "../../shared/types";
 import type { ProviderModel } from "../providers";
 
 /** What the system prompt says that's the chat's. */
@@ -59,8 +59,8 @@ export interface ToolContext extends PromptContext {
   signal: AbortSignal;
   /** Asks the user before something that changes their machine; false if they decline. */
   approve: (toolCallId: string, tool: string, summary: string) => Promise<boolean>;
-  /** Questions or a secret, waited for. Skipping or stopping the reply returns null. */
-  ask: (toolCallId: string, request: QuestionRequest | EnvRequest) => Promise<RequestAnswer>;
+  /** A message, questions or a secret, waited for. Skipping or stopping the reply returns null. */
+  ask: (toolCallId: string, request: QuestionRequest | MessagePermission | EnvRequest) => Promise<RequestAnswer>;
   env: EnvAccess | null;
   native: NativeTools;
   plugins: ToolSet;

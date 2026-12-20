@@ -36,6 +36,81 @@ end;
 $$;
 set local role authenticated;
 
+-- Source attribution is optional. Only the server can attach a shared chat.
+savepoint message_sources;
+do $$
+declare
+  host uuid := current_setting('test.host')::uuid;
+  peer uuid := current_setting('test.peer')::uuid;
+  team uuid := current_setting('test.team')::uuid;
+  device uuid := current_setting('test.device')::uuid;
+  chat uuid := current_setting('test.chat')::uuid;
+  src uuid := gen_random_uuid();
+  conversation uuid := gen_random_uuid();
+  different_team uuid := gen_random_uuid();
+  different_chat uuid := gen_random_uuid();
+  project uuid := gen_random_uuid();
+  other_project uuid := gen_random_uuid();
+  retry uuid := gen_random_uuid();
+  item uuid;
+  missing uuid;
+  invalid record;
+  prompt jsonb := '[{"type":"text","text":"Hello"}]';
+begin
+  if has_function_privilege('anon', 'public.send_chat_message(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid)', 'execute')
+    or has_column_privilege('authenticated', 'public.chat_inbox', 'source_chat_id', 'insert,update')
+    or has_column_privilege('authenticated', 'public.messages', 'source_chat_id', 'insert,update')
+  then raise exception 'Unexpected source privileges'; end if;
+  reset role;
+  insert into public.orgs(id, name, created_by) values (different_team, 'Other team', peer);
+  insert into public.org_members(org_id, user_id, role) values (different_team, peer, 'owner');
+  insert into public.projects(id, org_id, repo, name, created_by)
+    values (project, team, 'github.com/test/source', 'Source', peer),
+           (other_project, different_team, 'github.com/test/other', 'Other', peer);
+  insert into public.tasks(id, org_id, project_id, creator_id, status)
+    values (src, team, project, peer, 'working'), (different_chat, different_team, other_project, peer, 'working');
+  insert into public.task_chats(id, task_id, kind, conversation_id)
+    values (src, src, 'manager', conversation), (different_chat, different_chat, 'manager', null);
+
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub', peer::text, true);
+  item := public.send_chat_message(chat => chat, body => 'Hello', request_id => retry,
+    expected_owner => host, expected_conversation => chat, expected_device => device,
+    source_chat => src, source_conversation => conversation);
+  if public.send_chat_message(chat, 'Hello', retry, host, chat, device, src, conversation) is distinct from item
+    or not exists (select from public.chat_inbox where id = item and via_chat and source_chat_id = src)
+  then raise exception 'Lost shared source or retry'; end if;
+  begin
+    perform public.send_chat_message(chat, 'Hello', retry, host, chat, device, chat, chat);
+    raise exception 'Allowed retry to switch sources';
+  exception when invalid_parameter_value then null; end;
+
+  for invalid in select * from (values
+    (chat, chat), (src, src), (src, null), (different_chat, different_chat), (different_team, different_team)
+  ) ids(id, conversation_id) loop
+    missing := public.send_chat_message(chat, 'Hello', gen_random_uuid(), host, chat, device, invalid.id, invalid.conversation_id);
+    if not exists (select from public.chat_inbox where id = missing and via_chat and source_chat_id is null)
+    then raise exception 'Unverified source exposed'; end if;
+  end loop;
+
+  perform set_config('request.jwt.claim.sub', host::text, true);
+  perform public.respond_chat_message(item, device, 'accept');
+  insert into public.messages(id, chat_id, seq, role, parts, sender_id, inbox_id)
+    values (item::text, chat, 0, 'user', prompt, peer, item);
+  insert into public.messages(id, chat_id, seq, role, parts) values (item::text, chat, 0, 'user', prompt)
+    on conflict (id) do update set sender_id = excluded.sender_id, inbox_id = excluded.inbox_id;
+  if not exists (select from public.messages where inbox_id = item and sender_id = peer and via_chat and source_chat_id = src)
+  then raise exception 'Source missing from shared transcript'; end if;
+
+  perform set_config('request.jwt.claim.sub', peer::text, true);
+  update public.tasks set deleted_at = now() where id = src;
+  missing := public.send_chat_message(chat, 'Hello', gen_random_uuid(), host, chat, device, src, conversation);
+  if not exists (select from public.chat_inbox where id = missing and source_chat_id is null)
+  then raise exception 'Deleted source exposed'; end if;
+end;
+$$;
+rollback to message_sources;
+
 -- Use the same two-device fixture without spending slots from the human-send tests below.
 savepoint agent_requests;
 do $$

@@ -1,5 +1,5 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { savedLog } from "../shared/specState";
 import type { OutgoingMessage, RemoteChat, RemoteTask, Thread } from "../shared/types";
 import { api, errorMessage, on } from "./api";
@@ -88,10 +88,18 @@ function remoteTabs(chats: RemoteChat[], shownId: string | null) {
   return { manager, agents, shown };
 }
 
+interface PageProps {
+  task: RemoteTask;
+  viewer: string;
+  shownId: string | null;
+  setShownId: (chatId: string | null) => void;
+  crumb: ReactNode;
+  setup: ReactNode;
+}
+
 /** The host owns the transcript. Pending requests are private and declined requests are visible to the team. */
-export function RemoteTaskPage({ task, viewer, crumb, setup }: { task: RemoteTask; viewer: string; crumb: ReactNode; setup: ReactNode }) {
+export function RemoteTaskPage({ task, viewer, shownId, setShownId, crumb, setup }: PageProps) {
   const chats = useRemoteChats(task, viewer);
-  const [shownId, setShownId] = useState<string | null>(null);
   const { manager, agents, shown } = remoteTabs(chats ?? [], shownId);
   const empty = chats?.length === 0;
   const kept = useKeptChats(shown?.id, chats ?? []);
@@ -233,7 +241,7 @@ function OutboxRow({ entry, children }: { entry: OutgoingMessage; children: Reac
       {children}
     </div>
   );
-  if (viaChat) return <div className={row}><IncomingMessage viaChat text={text} sender={senderName} hideCopy={!!children} />{actions}</div>;
+  if (viaChat) return <div className={row}><IncomingMessage viaChat={viaChat} text={text} sender={senderName} hideCopy={!!children} />{actions}</div>;
   return <UserBubble id={id} row={row} hideCopy={!!children} title={null} text={text} sender={senderName} before={actions} />;
 }
 

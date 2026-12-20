@@ -675,23 +675,26 @@ before it and never folds into the next one. The receiving chat shows the same r
 report. In Spec it keeps its item’s status mark.
 
 - The header is one line, `--control-lg` tall, with the icon and words in `--muted`. Use `ArrowUpRight` for
-  “Sent a message to” and `ArrowDownLeft` for “Received a message from”. A local chat’s name is an underlined
-  Link that opens the chat. Truncate long names before the Caret and show the full name on hover. A teammate’s
-  initials and name stay with their message, marked “via agent”. Keep unavailable chats as plain text.
+  “Sent a message to” and `ArrowDownLeft` for “Received a message from”. An underlined chat name opens that
+  exact chat, including the right agent tab on a shared task. Truncate long names before the Caret and show
+  the full name on hover. Show a teammate’s initials and name, as in “Priya Shah’s agent Coordinate receipts”.
+  When the source is private or no longer available, stop at “Priya Shah’s agent”.
 - Click the rest of the line to expand or collapse the message. Only requests awaiting approval start open.
   Show the message along the same thin rule as an opened run of calls, in `--text-lg`, selectable and wrapped
-  exactly as sent. Below it, show See more past ten lines and Copy on the right for the full text. The chat name
+  exactly as sent. Show See more past ten lines. In the transcript, show Copy on the right for the full text. The chat name
   appears only in the header. No Edit or Remove.
 - Show what happened even when folded: Sending, Waiting for you, Queued, Requested or Declined when applicable.
   A failure has the usual tool warning and its reason below the row. Right-click the call for its input and output
   or error. A queued message is dimmed and dashed. A teammate’s request keeps its decision
   buttons, and a declined message its Declined label, outside the transcript.
 
-With **My AI can message teammates** on Ask, Void asks before sending, even with Full access. The Send message question shows
-the owner and destination, then the literal message on its own lines. Send confirms. Cancel or Skip sends nothing.
-Allow skips this question. The recipient’s **Teammates can message my AI** choice still applies. The user’s own chats
-need no approval, including on another computer. A shared transcript shows the received message and who sent
-it via their agent. The source chat’s ID and title stay private.
+With **My AI can message teammates** on Ask, Void shows a single expanded message row before sending, even with
+Full access. “Send a message to” names the owner and destination above the literal text. An orange dot and
+“Message permission” sit opposite Cancel and Send. Only Send confirms. Folding the text leaves both buttons visible.
+Both agent permission cards omit Copy and its extra line below the message.
+Allow skips this step. The recipient’s **Teammates can message my AI** choice still applies. The user’s own chats
+need no approval, including on another computer. Only a source shared with the same team can supply a link.
+Void looks up the name using the viewer’s current access.
 
 ### Caret — `Caret`
 
@@ -2092,7 +2095,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   send again. Revoke sits flush with the right edge of the bubble and is the sender’s only action while
   the request is pending. Copy appears on hover once the request is resolved.
 - **Chat requests** wait near the end of their chat on the session’s computer, above any messages the owner queued.
-  With Ask, each request has muted text, the sender’s initials and its own Copy, Accept and Decline controls.
+  With Ask, each request has muted text, the sender’s initials and its own Accept and Decline controls.
+  A message typed by a teammate has Copy next to these controls.
   A request sent via an agent starts open so the recipient can read it before deciding. Accept and Decline stay
   visible if it’s folded. Once accepted, its row in the transcript starts folded like any other message between sessions.
   An orange dot marks the task on the board and in the sidebar, the chat tab and the request itself. Arrivals

@@ -71,6 +71,12 @@ export interface ProjectMemory {
 export type MessageDirection = "outgoing" | "incoming";
 export type TeammateMessages = "ask" | "immediate";
 
+/** The destination and literal text verified by Void for a single outgoing send. */
+export type MessagePermission = { kind: "message"; chatId: string; title: string; by: string; text: string };
+
+/** Older or private sources are anonymous. A shared ID needs a fresh access check before showing its title. */
+export type TeammateSource = true | { sharedId: string };
+
 /** The owner sees these before they enter the chat or reach any model. */
 export interface TeammateRequest {
   id: string;
@@ -79,15 +85,14 @@ export interface TeammateRequest {
   teamId: string;
   senderName: string;
   text: string;
-  /** Sent by another chat on the sender’s behalf. The source chat stays private. */
-  viaChat?: true;
+  viaChat?: TeammateSource;
 }
 
 export type OutgoingMessage = {
   id: string;
   text: string;
   senderName?: string;
-  viaChat?: true;
+  viaChat?: TeammateSource;
   status: "pending" | "accepted" | "declined" | "delivered";
 };
 

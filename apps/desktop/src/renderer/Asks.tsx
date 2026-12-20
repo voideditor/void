@@ -1,9 +1,10 @@
-import { getToolName, type UIMessage } from "ai";
-import { Check, Hourglass, KeyRound, MessageCircle, MessageCircleQuestion, Minus, UserRound, UsersRound, type LucideIcon } from "lucide-react";
+import type { UIMessage } from "ai";
+import { ArrowUpRight, Check, Hourglass, KeyRound, MessageCircle, MessageCircleQuestion, Minus, UserRound, UsersRound, type LucideIcon } from "lucide-react";
 import { Checkbox, RadioGroup } from "radix-ui";
 import { useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type ReactNode, type Ref, type SetStateAction } from "react";
 import { waitingFor, type Item } from "../shared/specState";
-import { isActionQuestion, isConfirmation, type EnvRequest, type KeyScope, type Question, type QuestionRequest, type RequestAnswer, type UserRequest } from "../shared/types";
+import { isActionQuestion, isConfirmation, type EnvRequest, type KeyScope, type MessagePermission, type Question, type QuestionRequest, type RequestAnswer, type UserRequest } from "../shared/types";
+import { SendMessage } from "./ChatMessage";
 import { useConnectGitHub, WHY } from "./ConnectGitHub";
 import { Markdown } from "./Markdown";
 import { ReplyField, type Reply } from "./Requests";
@@ -13,7 +14,7 @@ import "./Asks.css";
 
 /** What an agent asked the user and waits on them for (docs/design.md, Asks), and what answers it; `about`, what it's about, where nothing around it says. */
 export type Ask = { key: string; about?: string | undefined } & (
-  | (QuestionRequest & { messageChat?: boolean; answer: (answer: RequestAnswer) => void })
+  | ((QuestionRequest | MessagePermission) & { answer: (answer: RequestAnswer) => void })
   | { kind: "approval"; icon: LucideIcon; title: string; input?: string | undefined; always: boolean; answer: (answer: RequestAnswer) => void }
   | (Omit<EnvRequest, "kind"> & { kind: "secret"; answer: (answer: RequestAnswer) => void })
   | { kind: "text"; what: string; message?: string | undefined; send?: Reply | undefined }
@@ -52,6 +53,8 @@ function tabOf(step: Step, answers: Answers): [LucideIcon, string] {
       const icon = answerOf(answers, step.key) ? Check : MessageCircleQuestion;
       return [answers.picked[step.key] === null ? Minus : icon, question?.header || clip(question?.question ?? "")];
     }
+    case "message":
+      return [ArrowUpRight, clip(ask.title)];
     case "approval":
       return [ask.icon, clip(ask.title)];
     case "secret":
@@ -76,6 +79,8 @@ export function Asks({ asks }: { asks: Ask[] }) {
   if (!step) return null;
   const done = () => setAnswered((was) => new Set([...[...was].filter((key) => asks.some((ask) => ask.key === key)), step.ask.key]));
   const count = steps.length > 1 ? `${at + 1} of ${steps.length}` : null;
+  const content = <Shown key={step.key} step={step} count={count} answers={answers} setAnswers={setAnswers} onNext={setShown} onDone={done} />;
+  if (!count && step.ask.kind === "message") return content;
   return (
     <div className="asks" role="group" aria-label="Asks">
       {steps.length > 1 && (
@@ -91,7 +96,7 @@ export function Asks({ asks }: { asks: Ask[] }) {
           })}
         </div>
       )}
-      <Shown key={step.key} step={step} count={count} answers={answers} setAnswers={setAnswers} onNext={setShown} onDone={done} />
+      {content}
     </div>
   );
 }
@@ -111,6 +116,8 @@ function Shown({ step, count, answers, setAnswers, onNext, onDone }: ShownProps)
   switch (ask.kind) {
     case "questions":
       return <QuestionStep ask={ask} index={step.question} count={count} answers={answers} setAnswers={setAnswers} onNext={onNext} onDone={onDone} />;
+    case "message":
+      return <SendMessage request={ask} answer={(send) => { ask.answer(send); onDone(); }} />;
     case "approval":
       return <ApprovalStep ask={ask} count={count} onDone={onDone} />;
     case "secret":
@@ -223,7 +230,7 @@ function QuestionStep({ ask, index, count, answers, setAnswers, onNext, onDone }
     </>
   );
   return (
-    <Shell about={ask.about} title={ask.messageChat ? <span className="chat-message-confirm">{question.question}</span> : question.question} count={count} onSubmit={() => go(false)} buttons={buttons}>
+    <Shell about={ask.about} title={question.question} count={count} onSubmit={() => go(false)} buttons={buttons}>
       <Options question={question} chosen={answers.picked[key] ?? []} pick={pick} typed={typed} type={type} />
     </Shell>
   );
@@ -383,8 +390,9 @@ export function requestAsk(request: UserRequest, part: Part | undefined, onAnswe
   const answer = (value: RequestAnswer) => onAnswer(request.id, value);
   const { id: key } = request;
   switch (request.kind) {
+    case "message":
     case "questions":
-      return { ...request, key, about: request.reviewer, messageChat: !!part && getToolName(part) === "message_chat", answer };
+      return { ...request, key, about: request.reviewer, answer };
     case "env":
       return { ...request, kind: "secret", key, about: request.reviewer, answer };
     case "approval": {

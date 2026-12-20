@@ -39,7 +39,7 @@ function userLine(message: Message, user: string): string {
   // Another chat’s words are literal, even if they begin with [agent report] or [terminal].
   if (message.viaChat) {
     const person = oneLine(message.sender?.name ?? user, 120);
-    const from = message.viaChat === true ? "" : ` in ${JSON.stringify(message.viaChat.title)}`;
+    const from = message.viaChat === true || !("title" in message.viaChat) ? "" : ` in ${JSON.stringify(message.viaChat.title)}`;
     return `${person} via agent${from}: ${message.text}`;
   }
   // An agent's report (a branch's agent's to its Main agent, a subagent's to its chat), a command's output: the app's, as

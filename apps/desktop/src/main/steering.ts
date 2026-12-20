@@ -25,7 +25,7 @@ export interface TeammateMessage {
   text: string;
   inboxId: string;
   sender: NonNullable<Message["sender"]>;
-  viaChat?: true;
+  viaChat?: NonNullable<Message["viaChat"]>;
   valid: (thread: Thread) => boolean;
 }
 

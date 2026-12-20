@@ -137,7 +137,7 @@ function ChatLink({ chat, children }: { chat: string; children: ReactNode }) {
 }
 
 /** A link in a reply or a message between sessions. */
-export function ChatButton({ chat, children, cut = false }: { chat: string; children: ReactNode; cut?: boolean }) {
+export function ChatButton({ chat, children, cut = false }: { chat: WindowEventMap["void:open-chat"]["detail"]; children: ReactNode; cut?: boolean }) {
   const button = (
     <button type="button" className={clsx("chat-link link", cut && "label")} onClick={() => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: chat }))}>
       {children}

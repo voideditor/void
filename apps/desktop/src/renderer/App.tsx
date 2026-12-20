@@ -132,7 +132,7 @@ function Page(props: PageProps & ChatProps) {
     case "all":
       return board && box && <BoardPage shell={shell} actions={actions} scope={board} box={box} />;
     case "remote":
-      return <RemotePage taskId={view.taskId} {...props} />;
+      return <RemotePage view={view} {...props} />;
     // Kept as it was left, as the last few are (KeptBots).
     case "bot":
       return null;
@@ -185,8 +185,8 @@ function Crumb({ shell: { back, allBoard, setView, showBoard } }: { shell: Shell
   );
 }
 
-function RemotePage({ shell, actions, taskId }: PageProps & { taskId: string }) {
-  const remote = shell.state.remoteTasks.find((t) => t.id === taskId);
+function RemotePage({ shell, actions, view }: PageProps & { view: Extract<View, { kind: "remote" }> }) {
+  const remote = shell.state.remoteTasks.find((t) => t.id === view.taskId);
   const viewer = shell.state.cloud.me?.id;
   const project = shell.here?.kind === "project" ? shell.here.project : null;
   if (remote && viewer) return (
@@ -194,6 +194,8 @@ function RemotePage({ shell, actions, taskId }: PageProps & { taskId: string }) 
       key={remote.id}
       task={remote}
       viewer={viewer}
+      shownId={view.chatId}
+      setShownId={(chatId) => shell.setView({ ...view, chatId })}
       crumb={<Crumb shell={shell} />}
       setup={project?.needsSetup && <SetUp key={project.id} project={project} onSetUp={actions.setUpProject} inTask />}
     />

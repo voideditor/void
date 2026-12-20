@@ -221,6 +221,24 @@ test("a Chat fork keeps the conversation and ordinary tool calls without Spec co
   assert.equal(messages[0].text, "[text 1] Which color?");
 });
 
+test("only the Main agent progresses through each shipping step as soon as the requested change is ready", () => {
+  for (const spec of [false, true]) {
+    const prompt = systemPrompt({ ...ctx, spec });
+    assert.match(prompt, /complete, integrated and checked/);
+    assert.match(prompt, /propose_commit before staging.*propose_push.*propose_create_pr.*propose_merge_pr immediately/);
+    assert.match(prompt, /With yes, take it automatically.*With ask first.*approval button/);
+    assert.match(prompt, /after all checks pass/);
+    assert.match(prompt, /When Void reports checks passed, refresh preferences and call propose_merge_pr again/);
+    assert.match(prompt, /Respect explicit user and project restrictions/);
+    assert.match(prompt, /Not now, leave it alone/);
+  }
+  for (const child of [{ branch: true }, { background: { readOnly: false, branch: null } }, { cwd: null }]) {
+    const other = { ...ctx, lead: null, ...child };
+    assert.doesNotMatch(systemPrompt(other), /propose_(commit|push|create_pr|merge_pr)/);
+    for (const step of ["commit", "push", "create_pr", "merge_pr"]) assert.equal(createTools(other, {})["propose_" + step], undefined);
+  }
+});
+
 test("Chat and Spec expose their own prompts and tool schemas to API and CLI models", async () => {
   const { asSchema } = await import("ai");
   const spec = { ...ctx, spec: true };

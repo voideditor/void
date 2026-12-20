@@ -26,7 +26,7 @@ import { going } from "./replies";
 import * as repoReviewers from "./repoReviewers";
 import { allowWaiting, questionsAtSend } from "./requests";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, steered, stopChat } from "./state";
-import { acceptTeammate, reorder, takeBack, type TeammateMessage } from "./steering";
+import { acceptTeammate, appendSteers, reorder, takeBack, type TeammateMessage } from "./steering";
 import { isThreadId, type StoredProject } from "./store";
 import { goOnPastMerge } from "./taskLife";
 
@@ -155,6 +155,7 @@ async function prepare([threadId, value, attached, options]: Parameters<Handlers
 /** The user's message, saved in the chat: it, the spec's items before it, and the chat's mode. */
 async function send({ threadId, text, files, id, sender, skipQuestions }: Awaited<ReturnType<typeof prepare>>) {
   const sent = await store.update(threadId, (thread) => {
+    appendSteers(thread);
     thread.updatedAt = Date.now();
     const said = { message: userMessage({ id, typed: text, files, createdAt: thread.updatedAt, ...(sender && { sender }) }, thread.messages, thread.mode), items: thread.mode === "spec" ? itemIds(thread.messages) : [], mode: thread.mode };
     thread.messages.push(said.message);
@@ -334,8 +335,9 @@ export const threadHandlers = {
   },
   // Sending another message preserves the saved task status.
   sendMessage: async (...args) => {
-    const prepared = await prepare(args);
-    const { withFiles } = await send(prepared);
+    const { withFiles } = await send(await prepare(args));
+    // A reply may have started after the page chose the idle-chat path. Its cursor skips inputs already in the prompt.
+    going(args[0])?.onQueued?.();
     track("message_sent", { mode: "chat", kind: "message", with_files: withFiles });
     return loadState();
   },
@@ -350,11 +352,10 @@ export const threadHandlers = {
       track("message_sent", { mode: "chat", kind: "message", with_files: files.length > 0 });
       return loadState();
     }
-    const { message: sent, items, mode, withFiles } = await send(prepared);
+    const { message: sent, items, withFiles } = await send(prepared);
     // Its reply asked for first: the page has it going as it has the message (chat.ts's waiting reply).
     await specSent(threadId, sent);
-    const spec = mode === "spec";
-    track("message_sent", { mode: spec ? "spec" : "chat", kind: spec ? messageKind(sent.text, items) : "message", with_files: withFiles });
+    track("message_sent", { mode: "spec", kind: messageKind(sent.text, items), with_files: withFiles });
     return loadState();
   },
   unsteer: async (threadId, id) => ({ steer: await takeBack(threadId, id), state: await loadState() }),
@@ -443,14 +444,15 @@ export const threadHandlers = {
     // The checkpoints of the conversation it takes on (checkpoints.ts), its own gone.
     await handOver(manager, agent);
     await store.update(managerId, (t) => {
-      const sameFolder = agent?.worktreePath === t.worktreePath;
       t.conversationId = randomUUID();
       delete t.steers;
+      if (agent?.stopped) t.stopped = agent.stopped;
+      else delete t.stopped;
       const messages = agent?.messages ?? [];
       t.messages = agent?.mode === "spec" && t.mode !== "spec" ? plainChatHistory(messages) : messages;
       t.updatedAt = Date.now();
       if (agent) putSettings(t, agent.autoApprove === undefined ? inheritedSettings(t, agent.model) : inheritedSettings(agent));
-      if (agent?.agentSession && sameFolder && t.mode === agent.mode) t.agentSession = agent.agentSession;
+      if (agent?.agentSession && agent.worktreePath === t.worktreePath && t.mode === agent.mode) t.agentSession = agent.agentSession;
       else delete t.agentSession;
     });
     if (agent) {

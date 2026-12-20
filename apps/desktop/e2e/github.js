@@ -245,8 +245,8 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   await dialog.waitFor({ timeout: 5000 });
   const ask = await asked();
   check(
-    ask.title === "Connect GitHub" && ask.words === "We’ll make a new private Hello World repository on your GitHub." && same(ask.buttons, ["Cancel", "Connect GitHub"]),
-    "New GitHub Repo, named, not connected: Connect GitHub asked for first, saying why (We’ll make a new private Hello World repository on your GitHub.), Cancel and Connect GitHub",
+    ask.title === "Connect GitHub" && ask.words === "We’ll make a new private Hello World repository on your GitHub account." && same(ask.buttons, ["Cancel", "Connect GitHub"]),
+    "New GitHub Repo, named, not connected: Connect GitHub asked for first, saying why (We’ll make a new private Hello World repository on your GitHub account.), Cancel and Connect GitHub",
     ask,
   );
   check((await dialog.locator(".alert-buttons .button.primary svg").count()) === 1, "Connect GitHub, the primary button, with GitHub's mark before its words");
@@ -389,7 +389,7 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   };
   const question = await disconnect();
   check(
-    question.title === "Disconnect GitHub?" && question.words === "Void unlinks your GitHub account, and signs out the GitHub CLI if Void signed it in." && question.danger === "Disconnect",
+    question.title === "Disconnect GitHub?" && question.words === "We'll unlink Void from your GitHub account. You can always reconnect your account later." && question.danger === "Disconnect",
     "Disconnect asks first: Disconnect GitHub?, what it does, and Disconnect (red)",
     question,
   );

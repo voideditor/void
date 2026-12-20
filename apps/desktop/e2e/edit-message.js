@@ -2,7 +2,7 @@
 // pencil under it, shown as it's pointed at; clicked, the message is its edit box in place, as wide as it was (Send and Cancel
 // in its row under it, at its left; Escape cancels). Sent, the chat goes back to before it and it's sent again as edited, its reply asked for. As each reply
 // starts, the worktree's files are kept on its message (a commit on a private ref, the branch and what's staged untouched);
-// if they've changed since the message edited was sent, sending asks first: Cancel (back to the edit box), Chat only, or
+// if they've changed since the message edited was sent, sending asks first: click outside (back to the edit box), Chat only, or
 // Chat and files (put back as they were). Undo edit, under the message sent as edited, brings back the chat as it was, and
 // the files if the edit put them back. A message just sent is edited as any is, its reply going stopped first. A chat
 // deleted takes its checkpoints' refs with it. Driven through the built app, hidden, --mock-ai, in a real git worktree.
@@ -194,24 +194,24 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   const cancelled = { editing: await shown().locator(".message.editing").count(), text: await bubble("Second").locator(".message-text").innerText(), saved: texts().length };
   check(same(cancelled, { editing: 0, text: "Second (quiet)", saved: 6 }), "Escape cancels: the message as it was", cancelled);
 
-  // ---- sent, its files changed since: it asks first; Cancel goes back to the edit box
+  // ---- sent, its files changed since: it asks first. Clicking outside goes back to the edit box.
   await edit("First");
   await page.keyboard.type("First, edited (quiet)");
   await page.keyboard.press("Enter");
   const asked = await until(alert, 5000);
   check(
-    same(asked, { title: "Rewind the files too?", words: "Should we rewind just the chat, or also the files? You can always undo this.", buttons: ["Cancel", "Chat only", "Chat and files"] }),
-    "sent, with the files changed since it was: asked first, Cancel, Chat only, Chat and files",
+    same(asked, { title: "Rewind the files too?", words: "Should we rewind just the chat, or also the files? You can always undo this.", buttons: ["Chat only", "Chat and files"] }),
+    "sent, with the files changed since it was: asked first, Chat only or Chat and files",
     asked,
   );
-  await page.locator(".alert-buttons button", { hasText: "Cancel" }).click();
+  await page.locator(".alert-overlay").click({ position: { x: 40, y: 100 } });
   const back = {
     alert: await until(async () => !(await alert()), 2000),
     text: await shown().locator(".message.editing textarea").inputValue().catch(() => null),
     focused: await until(() => page.evaluate(() => document.activeElement?.matches(".message.editing textarea") ?? false), 2000),
     saved: texts().length,
   };
-  check(same(back, { alert: true, text: "First, edited (quiet)", focused: true, saved: 6 }), "Cancel: back to the edit box, as typed, focused, the chat as it was", back);
+  check(same(back, { alert: true, text: "First, edited (quiet)", focused: true, saved: 6 }), "Click outside: back to the edit box, as typed, focused, the chat as it was", back);
 
   // ---- Chat and files: the chat back to before it, it sent again as edited and replied to; the files as they were then
   const before = texts();

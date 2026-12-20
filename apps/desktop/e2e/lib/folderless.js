@@ -18,6 +18,11 @@ async function folderless(t) {
   save("api", {});
   save("cli-agents", { codex: { found: { path: path.join(bin, "stand-in"), how: "Test" }, models: [{ id: "test", label: "Test" }] } });
   fs.writeFileSync(path.join(bin, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
+  return launch(t, home, data, bin);
+}
+
+// A relaunch uses exactly what the previous process left on disk.
+async function launch(t, home, data, bin) {
   const app = await electron.launch({
     executablePath: require("electron"), args: [path.join(__dirname, "../.."), "--hidden", "--mock-ai"],
     env: { ...process.env, HOME: home, PATH: bin, SHELL: "/bin/sh", VOID_AGENT_BIN: bin, VOID_DATA_DIR: data, VOID_MODELS_PATH: path.join(data, "api.json"), VOID_PROVIDER_ENV: "{}" },
@@ -29,7 +34,7 @@ async function folderless(t) {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.locator(".new-chat").waitFor();
   assert.equal(await page.evaluate(async () => (await window.api.getState()).projects.some((p) => p.path)), false);
-  return { app, page, errors };
+  return { app, page, errors, data, relaunch: () => launch(t, home, data, bin) };
 }
 
 module.exports = { folderless };

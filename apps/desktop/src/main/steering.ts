@@ -1,6 +1,7 @@
 import type { FileUIPart } from "ai";
 import { randomUUID } from "node:crypto";
 import { orderedSteers, userMessage } from "../shared/newChat";
+import { forAgent, userCall } from "../shared/spec";
 import type { Message, Steer, Thread } from "../shared/types";
 import { store } from "./data";
 import { emit } from "./ipc";
@@ -32,17 +33,18 @@ function received(messages: Message[], id: string): boolean {
   return messages.some((m) => m.id === id || m.inboxId === id || (m.edit && received(m.edit.previous, id)));
 }
 
-/** Checked while saving. Chat mode and CLI agents use the queue. A live SDK spec takes the item immediately. */
+/** Checked while saving. A Spec item receives its number immediately, even during a CLI turn. */
 export function acceptTeammate(thread: Thread, { text, inboxId, sender, valid }: TeammateMessage, reply?: Going): Message | "queued" | "duplicate" {
   if (!text.trim() || !sender.id || !inboxId) throw new Error("Invalid teammate message.");
   if (thread.archivedAt || !valid(thread)) throw new Error("This chat is no longer available.");
   if (received(thread.messages, inboxId) || thread.steers?.some((s) => s.id === inboxId || s.inboxId === inboxId)) return "duplicate";
   const source = { id: inboxId, inboxId, sender, createdAt: Date.now() };
   thread.updatedAt = source.createdAt;
-  if (reply && !reply.over && (thread.mode !== "spec" || !reply.steering)) {
+  if (reply && !reply.over && thread.mode !== "spec") {
     thread.steers = [...(thread.steers ?? []), { ...source, text }];
     return "queued";
   }
+  appendSteers(thread);
   const sent = userMessage({ ...source, typed: text, files: [] }, thread.messages, thread.mode);
   thread.messages.push(sent);
   noteTeamSend(thread, sent);
@@ -57,7 +59,7 @@ export async function addSteer(threadId: string, steer: Steer): Promise<boolean>
   const queued = await store.update(threadId, (thread) => {
     const reply = going(threadId);
     if (!reply || reply.over) {
-      send(thread, [...(thread.steers ?? []), steer]);
+      appendSteers(thread, [...(thread.steers ?? []), steer]);
       return false;
     }
     thread.steers = [...(thread.steers ?? []), steer];
@@ -81,13 +83,35 @@ export const reorder = (threadId: string, ids: string[]): Promise<void> =>
     if (thread.steers) keep(thread, orderedSteers(thread.steers, ids));
   });
 
-/** All the chat's steers sent, in order: the messages they're saved as, the page told; none, with none (or no chat). */
-export async function takeSteers(threadId: string): Promise<Message[]> {
-  // Asked as each of a reply's steps ends: written only with some to take.
-  if (!(await store.thread(threadId))?.steers) return [];
-  const sent = await store.update(threadId, (thread) => (thread.steers ? send(thread, thread.steers) : [])).catch(() => []);
+/** Drain pending entries. During a reply include messages saved directly since its previous read. */
+export async function takeSteers(threadId: string, from?: number): Promise<Message[]> {
+  const saved = await store.thread(threadId);
+  if (!saved?.steers) return from === undefined ? [] : saved?.messages.slice(from) ?? [];
+  const sent = await store.update(threadId, (thread) => {
+    const drained = appendSteers(thread);
+    return from === undefined ? drained : thread.messages.slice(from);
+  }).catch(() => []);
   if (sent.length > 0) emit("state:changed");
   return sent;
+}
+
+/** Only the final draft save can interleave assistant parts with these new messages. Until then, a cursor
+ * from the initial prompt sees each incoming Spec item or Chat message once, including during startup. */
+export function inputsAfter(thread: Thread) {
+  let from = thread.messages.length;
+  return async () => {
+    const arrived = await takeSteers(thread.id, from);
+    from += arrived.length;
+    return arrived.filter((m) => m.role === "user" && (!m.app || m.steered || userCall(m.text).name === "text"));
+  };
+}
+
+/** A provider can acknowledge a steer just as its turn ends, leaving no answer after it. Never restart
+ * for the original prompt, even when the provider returned no assistant content. */
+export function unanswered(thread: Thread, from: number): boolean {
+  const arrived = thread.messages.slice(from);
+  const after = arrived.slice(arrived.map((m) => m.role).lastIndexOf("assistant") + 1);
+  return after.some((m) => m.role === "user" && (thread.mode === "spec" ? forAgent(userCall(m.text)) : !m.app || userCall(m.text).name === "report"));
 }
 
 function keep(thread: Thread, steers: Steer[]): void {
@@ -95,8 +119,9 @@ function keep(thread: Thread, steers: Steer[]): void {
   else delete thread.steers;
 }
 
-/** `steers` sent: each the user's message (by its ID), as one sent now is; none left waiting. */
-function send(thread: Thread, steers: Steer[]): Message[] {
+/** Keep older pending messages ahead of a direct send, even when a Spec item arrives during startup. */
+export function appendSteers(thread: Thread, steers = thread.steers): Message[] {
+  if (!steers) return [];
   const now = Date.now();
   const sent = steers.map(({ text, files, ...source }) => {
     const message: Message = { ...userMessage({ ...source, typed: text, files: files ?? [], createdAt: now }, thread.messages, thread.mode), steered: true };

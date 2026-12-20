@@ -416,7 +416,7 @@ async function launch(providerEnv) {
   await ask.getByRole("button", { name: "Cancel" }).click();
   await ask.waitFor({ state: "detached", timeout: 3000 });
   check(
-    question.title === "Remove Box?" && question.words === "Its models won’t be offered till it’s connected again." && question.danger === "Remove" && (await connected()).some(([n]) => n === "Box"),
+    question.title === "Remove Box?" && question.words === "You won't be able to use this provider's models unless you connect it again." && question.danger === "Remove" && (await connected()).some(([n]) => n === "Box"),
     "Remove provider asks first and Cancel keeps it",
     question,
   );

@@ -1027,7 +1027,7 @@ const savedThreads = () => savedChats(DATA);
   const asked = await alertText();
   check(
     asked.title === "Delete “Refactor the DB”?" &&
-      asked.detail === "Deletes branch db-refactor and its chat. Can’t be undone." &&
+      asked.detail === "You're about to delete branch db-refactor and its chat. This can't be undone." &&
       JSON.stringify(asked.buttons) === JSON.stringify(["Cancel", "Delete"]),
     "it asks first, in the app's own dialog, by the task's title, its branch by name, and says it can't be undone",
     asked,
@@ -1065,7 +1065,7 @@ const savedThreads = () => savedChats(DATA);
   await closeAgent.click();
   await alert.waitFor({ timeout: 5000 });
   const chatAsk = await alertText();
-  check(chatAsk.title === "Delete Agent 1?" && chatAsk.detail === "Deletes its chat. Can’t be undone.", "deleting an agent's tab asks first, in the app, by its tab's name", chatAsk);
+  check(chatAsk.title === "Delete Agent 1?" && chatAsk.detail === "Deletes the chat. Can’t be undone.", "deleting an agent's tab asks first, in the app, by its tab's name", chatAsk);
   await page.keyboard.press("Escape");
   await alert.waitFor({ state: "detached" });
   check(fs.existsSync(threadFile("Fix login bug")) && JSON.stringify(await chatTabs()) === JSON.stringify(["Main agent", "Agent 1 *"]), "Escape keeps it", await chatTabs());
@@ -1172,7 +1172,7 @@ const savedThreads = () => savedChats(DATA);
   const archiveAsk = await alertText();
   check(
     archiveAsk.title === "Archive “login-feature”?" &&
-      archiveAsk.detail === "Its uncommitted changes (+1 −0) stay in its folder." &&
+      archiveAsk.detail === "This will archive the chat, but the +1 -0 changes will stay in the folder." &&
       JSON.stringify(archiveAsk.buttons) === JSON.stringify(["Cancel", "Archive"]),
     "archiving a worktree with uncommitted changes asks first",
     archiveAsk,
@@ -1197,7 +1197,7 @@ const savedThreads = () => savedChats(DATA);
   const deleteAsk = await alertText();
   check(
     deleteAsk.title === `Delete “${savedThreads().filter((t) => t.worktreeLabel === "login-feature" && t.role !== "side").sort((a, b) => a.createdAt - b.createdAt)[0]?.title}”?` &&
-      deleteAsk.detail === "Deletes branch login-feature and its 2 chats. Can’t be undone." &&
+      deleteAsk.detail === "You're about to delete branch login-feature and its 2 chats. This can't be undone." &&
       JSON.stringify(deleteAsk.buttons) === JSON.stringify(["Cancel", "Delete"]),
     "an archived worktree's More → Delete asks first",
     deleteAsk,

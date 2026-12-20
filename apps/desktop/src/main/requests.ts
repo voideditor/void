@@ -16,7 +16,7 @@ const ALLOW: Record<string, string> = {
 };
 
 /** A step proposed, in a few words. */
-const PROPOSED: Record<GitStep, string> = { push: "Approve a push", create_pr: "Approve a pull request", merge_pr: "Approve a merge" };
+const PROPOSED: Record<GitStep, string> = { commit: "Approve a commit", push: "Approve a push", create_pr: "Approve a pull request", merge_pr: "Approve a merge" };
 
 /** A request in a few words, as its notification says it. */
 export function requestLabel(request: { kind: "approval"; tool: string } | { kind: "questions"; questions: Question[] } | { kind: "env"; name: string } | Proposal): string {

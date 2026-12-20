@@ -491,7 +491,7 @@ async function fakeCloud(seed, options = {}) {
       db.org_members = db.org_members.filter((m) => m.org_id !== org);
       db.orgs = db.orgs.filter((o) => o.id !== org);
     },
-    // Only owners may change these five shared instructions. Merge into stays on the local project.
+    // Only owners may change shared instructions. Merge into stays on the local project.
     set_project_git_instruction: (who, { p_project_id: id, p_patch: patch, ...other }) => {
       if (Object.keys(other).length) throw Object.assign(new Error("Unknown function arguments."), { code: "PGRST202", status: 404 });
       const project = visible("projects", who).find((p) => p.id === id && !p.removed_at);
@@ -503,7 +503,7 @@ async function fakeCloud(seed, options = {}) {
       const next = { ...project.git_project_settings };
       for (const [key, value] of Object.entries(patch)) {
         const flag = key === "commits" || key === "prs";
-        if (!flag && !["push", "create", "merge"].includes(key)) throw invalid();
+        if (!flag && !["commit", "push", "create", "merge"].includes(key)) throw invalid();
         if (value === null) delete next[key];
         else if (flag ? typeof value === "boolean" : ["allow", "ask"].includes(value)) next[key] = value;
         else throw invalid();

@@ -124,8 +124,7 @@
   --shadow-md: 0 8px 24px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.06);
   --shadow-lg: 0 24px 64px rgb(0 0 0 / 0.22);
 
-  /* Dimmed: what's not (or no longer) in a chat's conversation, still to read: a message waiting to be steered in, what an edit
-     takes away. */
+  /* Dimmed content previews what a message edit would remove. */
   --dimmed: 0.5;
 
   font-family: var(--ui-font);

@@ -10,12 +10,12 @@ import { showError } from "../ui/ErrorPopups";
 import { Setting, type projectAccess } from "./ProjectSettings";
 import "./Settings.css";
 
-type Choices<T> = [{ label: string; value: T }, { label: string; value: T }];
+type Choices<T> = { label: string; value: T }[];
 type Access = ReturnType<typeof projectAccess>;
 
-const COMMITS: Choices<boolean> = [{ label: "Make commits", value: true }, { label: "Don’t commit", value: false }];
 const PRS: Choices<boolean> = [{ label: "Use pull requests", value: true }, { label: "Push only", value: false }];
 const asks = (verb: string): Choices<GitAsk> => [{ label: `${verb} without asking`, value: "allow" }, { label: "Ask first", value: "ask" }];
+const COMMITS: Choices<GitAsk | false> = [...asks("Commit"), { label: "Don’t commit", value: false }];
 const OWNER_ONLY = "Only team owners can change shared GitHub instructions.";
 
 interface RowProps<T extends boolean | GitAsk> {
@@ -86,7 +86,8 @@ export function GitSettings({ project, access }: { project: Project; access: Acc
   const set = (change: Partial<GitPermissions>) => permissionChange(project, change);
   return (
     <>
-      <Row label="Commits" value={now.commits} choices={COMMITS} access={access} onChange={(commits) => set({ commits })} />
+      <Row label="Commit" value={now.commits && now.commit} choices={COMMITS} access={access}
+        onChange={(commit) => set(commit ? { commits: true, commit } : { commits: false })} />
       <Row label="Push" value={now.push} choices={asks("Push")} sub disabled={!now.commits} access={access} onChange={(push) => set({ push })} />
       <Row label="Pull requests" value={now.prs} choices={PRS} disabled={!now.commits} access={access} onChange={(prs) => set({ prs })} />
       <Row label="Create PR" value={now.create} choices={asks("Create")} sub disabled={prsDisabled} access={access} onChange={(create) => set({ create })} />

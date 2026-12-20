@@ -331,7 +331,7 @@ async function inviteSettings(app, page) {
   const invite = page.locator(".alert.invite");
   await invite.getByText("Join requests", { exact: true }).waitFor();
   await invite.getByRole("button", { name: "Manage billing" }).waitFor();
-  await invite.getByText(/the billing owner must approve the request/).waitFor();
+  assert.equal(await invite.locator(".alert-description").innerText(), "Share this link to invite people.");
   await page.mouse.move(0, 0);
   await capture(page, "invite-people");
   await invite.getByRole("button", { name: "Done" }).click();
@@ -390,7 +390,7 @@ async function billingSettings(app, page, { db, billing }) {
   await inviteSettings(app, page);
   await button(side, "Approve").click();
   await dialog.getByText("Add Sam Rivera to Side project?").waitFor();
-  assert.equal(await dialog.locator(".alert-description").innerText(), "This will increase your bill from $20 to $40/mo.");
+  assert.equal(await dialog.locator(".alert-description").innerText(), "This will increase your bill from $20/mo to $40/mo.");
   await capture(page, "approve-seat");
   await button(dialog, "Cancel").click();
   assert.equal(billing.calls.filter((c) => c.action === "approve").length, 0);
@@ -404,7 +404,7 @@ async function billingSettings(app, page, { db, billing }) {
   await back();
   await button(side, "Approve").click();
   await dialog.getByText("Add Pat to Side project?").waitFor();
-  assert.equal(await dialog.locator(".alert-description").innerText(), "This will increase your bill from $40 to $60/mo.");
+  assert.equal(await dialog.locator(".alert-description").innerText(), "This will increase your bill from $40/mo to $60/mo.");
   db.org_members = db.org_members.filter((m) => !(m.org_id === SIDE && m.user_id === LEE));
   await button(dialog, "Approve").click();
   await page.locator(".error-popup").getByText("Team members changed. Try again.").waitFor();
@@ -416,7 +416,7 @@ async function billingSettings(app, page, { db, billing }) {
   await back();
   await side.locator(".share-member").getByText("Sam Rivera").waitFor({ state: "detached" });
   await button(side, "Approve").click();
-  await dialog.getByText("This will increase your bill from $0 to $20/mo.").waitFor();
+  await dialog.getByText("This will increase your bill from $0/mo to $20/mo.").waitFor();
   await capture(page, "approve-second-seat");
   await button(dialog, "Cancel").click();
   await button(side, "Decline").click();

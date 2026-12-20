@@ -307,7 +307,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await page.locator(".file-tab", { hasText: "README.md" }).locator(".file-tab-close").click();
   const ask = page.getByRole("alertdialog");
   await ask.waitFor({ timeout: 5000 });
-  check((await ask.innerText()).includes("Close README.md?") && (await ask.innerText()).includes("Its edits aren’t saved."), "closing a file with unsaved edits asks first", await ask.innerText());
+  check((await ask.innerText()).includes("Close README.md?") && (await ask.innerText()).includes("This will discard the current changes."), "closing a file with unsaved edits asks first", await ask.innerText());
   await ask.getByRole("button", { name: "Discard edits" }).click();
   await until(async () => same(await fileTabs(), ["app.ts *"]));
   check(same(await fileTabs(), ["app.ts *"]) && onDisk("README.md") === "# Demo\n\nHow to run it.\n", "discarding closes it, the file as it was", await fileTabs());

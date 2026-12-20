@@ -16,13 +16,13 @@ const BUILT_IN = [
     id: "create-pr",
     name: "Create PR",
     description: "A Main agent follows this to open its task's pull request.",
-    content: "Push this branch with git, then open a pull request for it with gh into the branch named (--base; none named, the repository's default), with a title and description that sum up its changes.\n",
+    content: "Open the pull request for the already pushed branch with gh using the approved base, head, title and description. Then call propose_merge_pr to check readiness.\n",
   },
   {
     id: "merge-pr",
     name: "Merge PR",
     description: "A Main agent follows this to merge its task's pull request.",
-    content: "Push any commits GitHub doesn't have yet with git, then merge the pull request with gh.\n",
+    content: "Merge only the checked pull request with gh pr merge and --match-head-commit for the exact passing revision. Follow the repository's merge strategy. Never push as part of a merge.\n",
   },
   {
     id: "merge-worktrees",

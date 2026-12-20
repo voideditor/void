@@ -220,7 +220,7 @@ const mutedNow = (page) => page.evaluate(() => {
   };
   const checkRemove = (scope) => checkAccessPrompt(scope.locator(".share-member", { hasText: "Sam Rivera" }), "Remove member", "Remove Sam Rivera?", "Sam Rivera will lose access to Acme. Are you sure you want to continue?");
   const originalLink = await field.inputValue();
-  await checkAccessPrompt(dialog.locator(".setting:has(.copy-field)"), "Reset link", "Reset the invite link?", "The current link stops working.");
+  await checkAccessPrompt(dialog.locator(".setting:has(.copy-field)"), "Reset link", "Reset the invite link?", "The current link will stop working.");
   await checkRemove(dialog);
   check(await dialog.isVisible() && (await field.inputValue()) === originalLink && await dialog.locator(".share-member", { hasText: "Sam Rivera" }).isVisible(), "Cancel returns to Invite people with the link and member unchanged");
 
@@ -458,7 +458,7 @@ const mutedNow = (page) => page.evaluate(() => {
     actions: await menuOf(teamName(SIDE)),
   };
   check(
-    same(after, { asked: ["Delete Acme?", "Deletes everything in it, for everyone. Can’t be undone."], gone: true, listed: [SIDE], shown: "Side project", actions: ["Edit team name"] }),
+    same(after, { asked: ["Delete Acme?", "This will delete everything in the team, and can't be undone. Are you sure?"], gone: true, listed: [SIDE], shown: "Side project", actions: ["Edit team name"] }),
     "asked first; then gone for everyone, the other team shown; the account's only team, though it owns it, has no Delete",
     after,
   );

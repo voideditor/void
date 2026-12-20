@@ -1,14 +1,13 @@
-import type { UIMessage, UIMessageChunk } from "ai";
+import type { UIMessageChunk } from "ai";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { savedPart } from "../shared/compacting";
 import { PROVIDER_WANTED } from "../shared/settingsWords";
-import { forAgent, userCall, weave } from "../shared/spec";
+import { forAgent, userCall } from "../shared/spec";
 import { logOf, open, savedLog, specOf } from "../shared/specState";
 import type { AiSettings, ChatMode, ConnectMethod, Effort, Message, ModelOption, Thread } from "../shared/types";
 import { settingsOf } from "../shared/chatSettings";
 import { BOT_NAMING, modelChoices, NAMING, systemPrompt, type ToolContext } from "./agent";
-import { apiChunks, historyOf, howItEnded, nativeTools, NO_NATIVE, steerIn, type Produced } from "./agent/loop";
+import { apiChunks, historyOf, howItEnded, nativeTools, NO_NATIVE, type Produced } from "./agent/loop";
 import { promptContext } from "./agent/promptContext";
 import { gate } from "./agent/shipping";
 import { teamPrompt } from "./agent/team";
@@ -28,13 +27,14 @@ import { pluginHandlers, pluginTools } from "./plugins";
 import { PluginStore } from "./plugins/store";
 import { clearProjectKeys, keyHandlers, projectKeys } from "./projectKeys";
 import { Providers, type ProviderModel } from "./providers";
-import { failed, going, replies, type Going } from "./replies";
+import { askPage, failed, going, isClosing, replies, type Going } from "./replies";
+import { ReplyDraft } from "./replyDrafts";
 import { mockModel } from "./providers/mock";
 import { answerRequest, ask, requestApproval, requestLabel } from "./requests";
 import { fakeEncryptor, safeStorageEncryptor, Secrets } from "./secrets";
 import { shellEnv } from "./shellEnv";
 import { providerSignIn } from "./providerSignIn";
-import { takeSteers } from "./steering";
+import { inputsAfter, takeSteers, unanswered } from "./steering";
 import { autoApprovedIn, defaultsOf, keepBefore, keepSettingsIn, save, saved } from "./chatSettings";
 import type { Store } from "./store";
 
@@ -55,6 +55,7 @@ export function onReplyEnded(listener: (threadId: string, outcome: ReplyOutcome)
   ended = listener;
 }
 export { isBusy, isGoing, liveReply, replyFailed, replyingThreads, replyStarts } from "./replies";
+
 /** A model ID a chat can keep; whether it's offered is up to its provider, so a reply checks, and falls back to the default. */
 export const isModel = (id: unknown): id is string => typeof id === "string" && id.length > 0 && id.length < 300;
 
@@ -75,6 +76,7 @@ export async function interrupt(threadId: string, keepSteers = false): Promise<v
 
 /** Asks the page to reply in the chat (its AI SDK Chat calls `reply`), again every 3 s while it hasn't (a window busy closing the last). */
 export function replyTo(threadId: string): void {
+  if (isClosing()) return;
   const was = replies.get(threadId);
   // One that's over, settling: it asks for its next itself.
   if (was?.state === "going" && was.over) was.more = true;
@@ -82,14 +84,7 @@ export function replyTo(threadId: string): void {
   // A background agent's: no window shows it, so the app replies itself, as it does a PR review's; one that can't start (no
   // model) has failed, which its parent's told of as any reply's end (agent/agents.ts).
   if (isBackgroundChat(threadId)) return void reply(threadId).catch(() => ended(threadId, "error"));
-  replies.set(threadId, { state: "asked" });
-  const askPage = (tries: number) => {
-    emit("chat:reply", threadId);
-    setTimeout(() => {
-      if (replies.get(threadId)?.state === "asked" && tries > 1) askPage(tries - 1);
-    }, 3000);
-  };
-  askPage(4);
+  askPage(threadId, () => app().store.thread(threadId), () => emit("chat:reply", threadId), () => app().onChange());
 }
 
 /**
@@ -99,9 +94,8 @@ export function replyTo(threadId: string): void {
 export async function specSent(threadId: string, message: Message): Promise<void> {
   const call = (await app().store.need(threadId)).mode === "spec" ? userCall(message.text) : null;
   const reply = going(threadId);
-  if (reply && !reply.over) {
-    if (reply.steering) void steerIn(reply.steering, [message], call !== null);
-  } else if (!call || forAgent(call) || call.name === "message") replyTo(threadId);
+  if (reply && !reply.over) return reply.onQueued?.();
+  if (!call || forAgent(call) || call.name === "message") replyTo(threadId);
   // A revoke taken back: a reply, if what it brings back has work left (asked for before the page has the state it's in, so
   // the page shows it started as it shows the item back).
   else if (call.name === "unrevoke" && (await workLeftOn(threadId, call.id))) replyTo(threadId);
@@ -117,17 +111,14 @@ const afterPendingWrites = () => serialized(() => Promise.resolve());
 
 /**
  * A reply ended: its steers left waiting, and what of them it took but never sent on, are sent then, all at once, and replied
- * to, however it ended (an edit's stop leaves them for the reply the edit asks for); else what a spec was sent as it ended, and
- * is for the agent, gets a reply of its own (unless the reply was stopped or failed). None in an archived chat.
+ * to, however it ended (an edit's stop leaves them for the reply the edit asks for). New inputs without a subsequent
+ * answer get one follow-up unless the user stopped the reply. None in an archived chat.
  */
-async function settle(threadId: string, reply: Going): Promise<void> {
+async function settle(threadId: string, reply: Going, from: number): Promise<void> {
   await afterPendingWrites();
-  const steered = !reply.keepSteers && ((await reply.take()).length > 0 || reply.undelivered);
-  const ends = !steered && (reply.stopped || failed.has(threadId));
+  const steered = !reply.keepSteers && ((await takeSteers(threadId)).length > 0 || reply.undelivered);
   const thread = await app().store.thread(threadId).catch(() => null);
-  const messages = ends || !thread ? [] : thread.messages;
-  const after = messages.slice(messages.map((m) => m.role).lastIndexOf("assistant") + 1);
-  const asked = reply.more === true || after.some((m) => m.role === "user" && (thread?.mode === "spec" ? forAgent(userCall(m.text)) : m.app && userCall(m.text).name === "report"));
+  const asked = reply.more === true || (!reply.stopped && !!thread && unanswered(thread, from));
   // A stop suppresses implicit retries above, but not an explicit request made after the turn ended.
   const again = !!thread && !thread.archivedAt && (steered || asked) && !(await app().store.worktreeArchived(thread.worktreePath).catch(() => true));
   // Only now is it over: what was sent as it replied asked for at once, so its chat never reads as idle between the two (a
@@ -260,11 +251,26 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
   } satisfies Partial<Handlers>;
 }
 
+/** The page can still answer a request sent just before the worktree was archived. */
+async function threadForReply(id: string, cut: string | undefined): Promise<Thread | null> {
+  await afterPendingWrites();
+  const thread = await app().store.need(id);
+  if (thread.archivedAt || (await app().store.worktreeArchived(thread.worktreePath))) return null;
+  // A user's message, a retry going on from a partial reply, or Resume after reaching the step limit.
+  const last = thread.messages.at(-1);
+  if (last?.role !== "user" && last?.id !== cut && !last?.ranOut) throw new Error("There's no message to reply to.");
+  if (thread.stopped) await update(id, (t) => {
+    delete t.stopped;
+  });
+  return thread;
+}
+
 /**
  * Resolves once the reply's streaming; rejects if it can't start (no model, say). Asked by a window's chat, or by the app
  * itself for one no window shows (a PR review's: prReviews.ts), its chunks sent all the same.
  */
 export async function reply(id: string): Promise<void> {
+  if (isClosing()) return;
   if (going(id)) throw new Error("Already replying.");
   notIdle(id);
   const entry: Going = { state: "going", controller: new AbortController(), since: null, steering: null, take: () => takeSteers(id), undelivered: false, message: null, stopped: false, keepSteers: false };
@@ -272,41 +278,36 @@ export async function reply(id: string): Promise<void> {
   const cut = failed.get(id) ?? undefined;
   failed.delete(id);
   try {
-    await afterPendingWrites();
-    const thread = await app().store.thread(id);
-    if (!thread) throw new Error("Chat not found.");
-    // The page can still answer a reply request sent just before the worktree was archived.
-    if (thread.archivedAt || (await app().store.worktreeArchived(thread.worktreePath))) {
+    const thread = await threadForReply(id, cut);
+    if (!thread) {
       replies.delete(id);
       emit("ai:chunk", id, null);
       app().onChange();
       return;
     }
-    // A turn of its own: not stopped any more (agent/agents.ts).
-    if (thread.stopped) await update(id, (t) => {
-      delete t.stopped;
-    });
-    // A reply to the user's message; or (a retry) going on from one cut off partway.
-    const last = thread.messages.at(-1);
-    // Or one that ran out of steps (Resume).
-    if (last?.role !== "user" && last?.id !== cut && !last?.ranOut) throw new Error("There's no message to reply to.");
+    entry.draft = new ReplyDraft(app().store, thread);
+    entry.take = inputsAfter(thread);
     // Its files as they are kept as it's prepared, before its agent can change them (an edit can put them back).
     const [turn] = await Promise.all([prepare(thread, entry), checkpointed(thread)]);
+    if (isClosing()) return;
     entry.since = Date.now();
     app().onChange();
     // It stays replying till settle knows whether another reply follows (asked for there), and only then is it told.
-    void run(turn).finally(() => {
+    void run(turn, entry.draft).finally(() => {
+      if (isClosing()) return;
       entry.over = true;
-      void settle(id, entry).finally(() => {
+      void settle(id, entry, thread.messages.length).finally(() => {
         app().onChange();
         ended(id, outcomeOf(id, entry));
       });
     });
   } catch (err) {
+    if (isClosing()) return;
+    await entry.draft?.discard();
     replies.delete(id);
     failed.set(id, null);
-    // What was sent as it was set up: sent, as messages, all at once.
-    void afterPendingWrites().then(() => takeSteers(id));
+    // A new request received during failed startup still gets its own attempt.
+    void afterPendingWrites().then(() => sendSteers(id));
     // Shown replying while it was asked or set up: not any more.
     app().onChange();
     throw err;
@@ -429,8 +430,27 @@ const outcomeOf = (threadId: string, entry: Going): ReplyOutcome => {
   return failed.has(threadId) ? "error" : "done";
 };
 
-/** Runs a reply: its chunks to the page as they come and into its message, saved once they end; then null to the page. */
-async function run({ thread, option, ctx, entry, produce }: Turn): Promise<void> {
+/** Forward chunks and record how the turn ended. A thrown stream still has a partial reply to save. */
+async function forward(chunks: Produced["chunks"], send: (chunk: UIMessageChunk) => void) {
+  const seen = new Set<string>();
+  let steps = 0;
+  let finishReason: string | undefined;
+  try {
+    for await (const chunk of chunks) {
+      seen.add(chunk.type);
+      if (chunk.type === "start-step") steps++;
+      if (chunk.type === "finish") finishReason = chunk.finishReason;
+      send(chunk);
+    }
+  } catch (err) {
+    seen.add("error");
+    send({ type: "error", errorText: messageOf(err) });
+  }
+  return { seen, steps, finishReason };
+}
+
+/** Stream to the page and a recoverable draft. Only the final save changes the conversation. */
+async function run({ thread, option, ctx, entry, produce }: Turn, draft: ReplyDraft): Promise<void> {
   const send = (chunk: UIMessageChunk | null) => emit("ai:chunk", thread.id, chunk);
   const began = Date.now();
   let steps = 0;
@@ -447,27 +467,29 @@ async function run({ thread, option, ctx, entry, produce }: Turn): Promise<void>
     const { readUIMessageStream } = await import("ai");
     const [toPage, toMessage] = chunks.tee();
     const reading = (async () => {
-      for await (const message of readUIMessageStream({ ...(resumed && { message: resumed }), stream: toMessage })) entry.message = message;
+      for await (const message of readUIMessageStream({ ...(resumed && { message: resumed }), stream: toMessage })) {
+        entry.message = message;
+        draft.update(message, resumed !== undefined);
+      }
     })().catch(() => {});
-    const seen = new Set<string>();
-    let finishReason: string | undefined;
-    for await (const chunk of toPage) {
-      seen.add(chunk.type);
-      if (chunk.type === "start-step") steps++;
-      if (chunk.type === "finish") finishReason = chunk.finishReason;
-      send(chunk);
-    }
+    const { seen, finishReason, steps: taken } = await forward(toPage, send);
+    steps = taken;
     await reading;
+    if (isClosing()) return;
     const erred = seen.has("error");
     const { finished, ranOut } = howItEnded(seen, finishReason, steps);
-    const kept = entry.message ? await saveReply(thread.id, entry.message, { from: thread.messages.length, resumes: resumed !== undefined, finished, ranOut, usage: usage?.() }) : null;
+    const kept = await draft.finish({ finished, ranOut, usage: usage?.() });
     if (!kept || erred) failed.set(thread.id, kept);
     // Its chat's summary begun for the next reply, near its window, before the page hears it's ended (and may send another);
     // and, if it's left idle, its compaction.
-    if (!erred) await carry?.().catch(() => {});
-    if (!erred) compactWhenIdle(idleChats, thread.id, kept, idle);
+    if (!erred) {
+      await carry?.().catch(() => {});
+      compactWhenIdle(idleChats, thread.id, kept, idle);
+    }
     if (!kept && finishReason === "content-filter") send({ type: "error", errorText: "The model declined to answer." });
   } catch (err) {
+    if (isClosing()) return;
+    if (!entry.message) await draft.discard();
     failed.set(thread.id, null);
     send({ type: "error", errorText: messageOf(err) });
   } finally {
@@ -475,30 +497,4 @@ async function run({ thread, option, ctx, entry, produce }: Turn): Promise<void>
     send(null);
     trackReply(option, { outcome: outcomeOf(thread.id, entry), steps, began, used: tokens?.() });
   }
-}
-
-/**
- * Saves the reply after the chat's first `from` messages (in place of the last of them, if it `resumes` it), the messages
- * added while it ran where it took them in, splitting it; the ID of its last piece, which says whether it `finished` and how
- * big the chat was as the model last saw it, and whether it `ranOut` of steps; null with nothing to save.
- */
-async function saveReply(threadId: string, reply: UIMessage, o: { from: number; resumes: boolean; finished: boolean; ranOut: boolean; usage: number | undefined }): Promise<string | null> {
-  const parts = reply.parts.filter(savedPart);
-  if (!parts.some((part) => part.type !== "step-start" && part.type !== "steering-message")) return null;
-  let last: string | null = null;
-  await update(threadId, (thread) => {
-    const now = Date.now();
-    const woven = weave(thread.messages.slice(o.from), parts).map((piece, i): Message => {
-      if ("user" in piece) return piece.user;
-      last = i === 0 ? reply.id : `${reply.id}-${i}`;
-      return { id: last, role: "assistant", text: piece.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n\n"), parts: piece.parts, createdAt: now };
-    });
-    const newest = [...woven].reverse().find((m) => m.role === "assistant");
-    if (newest && o.usage) newest.usage = o.usage;
-    if (newest && o.finished) newest.finished = true;
-    if (newest && o.ranOut) newest.ranOut = true;
-    thread.messages = [...thread.messages.slice(0, o.resumes ? o.from - 1 : o.from), ...woven];
-    thread.updatedAt = now;
-  });
-  return last;
 }

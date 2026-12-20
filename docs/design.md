@@ -206,8 +206,8 @@ then "Copied" (`--text-sm`, 4 apart, 6 in) in `--muted`, its icon's color, for 1
 ### Invite people — `InviteDialog`
 
 Invite people… (the team switcher's) opens a dialog, as an alert is (560 wide, centered, on the dimmed app): "Invite people
-to" the team's name, "Share this link to invite people." On paid teams, owners also see a reminder that the payer must
-approve new members. Free teams have no billing controls here. Show the invite link and member list. Owners can
+to" the team's name, "Share this link to invite people." Owners of paid teams also see the billing section.
+Free teams have no billing controls here. Show the invite link and member list. Owners can
 reset the link or remove a member from the corresponding ⋯ menu after confirming. The team name appears only
 in the title. Done receives focus on open. Enter, Escape or a click outside closes the dialog. New team at the
 bottom left opens Settings › Team at the New team button.
@@ -381,7 +381,9 @@ the project's name is. At the title bar's right, a task's facts, as its row on t
 priority (a pill, its icon and name; with none, "No priority" and its icon, as every priority's: its menu changes it, as its row's does) and who made it (a pill
 only to read: their Avatar and name), each pointed at as any pill is. No status there: it can't be changed. The Main agent
 proposes shipping steps in a card in the conversation (Asks). Submit review is in the PR tab and Merge branches in the row's ⋯.
-If a spec stops with work left or a reply runs out of steps, Resume appears centered at the end of the conversation.
+If a spec stops with work left, a reply runs out of steps, or Void quits during a reply, Resume appears centered at the end of the conversation.
+After an update, quit or crash, the chat keeps the partial reply and completed tool calls. A quiet “Interrupted” line
+(`CirclePause`) precedes Resume. The agent waits for the user to continue.
 It continues from where the agent stopped. A reply that reached the step limit ends with a quiet line (`CirclePause`,
 "Ran out of steps"). The 500-step guard catches loops. Claude Code and Codex have no such limit.
 ⌘← (wherever the keys aren't a field's: nothing focused, a button, a row, a chat's box with nothing in it; ⌘W too, on a
@@ -789,20 +791,21 @@ open (a menu too), what it's over can't be pointed at or clicked: a pane over th
 `pointer-events: none` on the page, which every element inherits (the page restyled whole as it opens and shuts). An alert is
 400 wide, 20 in: its title (`--text-xl`, 600), what it's asking (`--muted`), then its buttons at the right, 32 tall,
 Cancel first. Its title and words can be selected and copied, as a message's can. A delete asks by the name you clicked
-("Delete Agent 1?", a task's "Delete “its title”?"), what goes with it under it, starting with
-what it does, its branch by name ("Deletes branch fix-totals, its 2 chats and its agent’s branch. Can’t be undone.").
+("Delete Agent 1?", a task's "Delete “its title”?"). For a chat alone, the message reads "Deletes the chat. Can’t be undone."
+Deleting a session’s worktree or an agent’s branch lists what goes with it, naming the branch
+("You're about to delete branch fix-totals, its 2 chats and its agent’s branch. This can't be undone.").
 What can't be undone and takes others' work with it (a team's Delete) asks for its name typed first, as GitHub does:
 "Type “Acme” to confirm" over a field, its red button off till it's typed exactly (Enter then goes ahead).
 When viewing a teammate’s session, the Main agent × is disabled. It appears at 40% opacity on hover.
 For the owner, the Main agent’s × asks "Close Main agent?". With agents, "Deletes its chat. The
 agent you pick takes over.", its red Replace (a chevron after it) a menu of them (Agent 1, Agent 2…),
 opening as it's pointed at or clicked: the one picked takes over, its conversation the Main agent's (its settings, A chat's settings, and mode
-too), its own chat and tab gone, its branch kept with any work on it. With none, "Deletes its chat and starts a new one.
-Can’t be undone.", Start new (no menu): the Main agent's chat emptied. The task stays as it was (its own chat's ID,
+too), its own chat and tab gone, its branch kept with any work on it. With none, "Deletes the chat and starts a new one.
+Can't be undone.", Start new (no menu): the Main agent's chat emptied. The task stays as it was (its own chat's ID,
 title, place, status, who sees it).
 One that asks for something has it between (`.alert-body`): a command to read (Code), labeled fields, 16 under its words
-and 12 apart. One with two ways to go ahead (`also`) has the other as a plain button between Cancel and its action: an
-edit's Chat only, before Chat and files (Editing a message).
+and 12 apart. A second action (`also`) appears as a plain button before the primary action. The rewind prompt’s
+footer has two buttons, “Chat only” and “Chat and files”. The × takes initial focus and clicking outside cancels.
 
 ### Connect GitHub — `ConnectGitHub`
 
@@ -813,7 +816,7 @@ Void's servers there to save it), a chat whose agent's push failed for want of i
 "Connect GitHub to see this task’s pull requests", with Connect GitHub, in its place, never an error popup), and
 Settings › Account's Connect. Commits never ask. Connected already, nothing shows: what asked goes on at once. Else an
 alert, "Connect GitHub" its title: where something else was clicked, first why it's asked ("We’ll make a new private
-shop-api repository on your GitHub."; "We need access so the agent can open this task’s pull request."), Cancel and Connect
+shop-api repository on your GitHub account."; "We need access so the agent can open this task’s pull request."), Cancel and Connect
 GitHub (primary, GitHub's mark before it); then each step not done, in its place, its words numbered where both are
 ("1 of 2 · …"): the GitHub CLI's code to enter on GitHub (a Device code, then a Waiting line, "Waiting for you to approve
 it"), Cancel and Copy code and open GitHub, which copies it and opens GitHub's page; then "Authorize Void on GitHub so
@@ -921,8 +924,8 @@ whose line opens its page.
 What an agent asked the user and waits on them for, one step at a time, as other agents' apps ask: a question with options
 (ask_user_options, a step each), a secret (ask_user_env_var), what it waits for in their own words (ask_user_text), a
 tool call to allow (a background agent's too, "A background agent wants to run:"), and a step of shipping its task's work
-that its Main agent proposes for the user's yes (propose_push, propose_create_pr, propose_merge_pr: Shipping), its icon
-the step's (`ArrowUp`, `GitPullRequestArrow`, `GitMerge`). A card (`--border`, `--radius-lg`): with
+that its Main agent proposes for the user's yes (propose_commit, propose_push, propose_create_pr, propose_merge_pr), its icon
+the step's (`GitCommitHorizontal`, `ArrowUp`, `GitPullRequestArrow`, `GitMerge`). A card (`--border`, `--radius-lg`): with
 more than one step, a row of them along its top, 6 in, each a button 24 tall (its icon and a word or two: a question's
 label, the secret's name, what it waits for, the call's line cut short; `--text-sm`, `--muted`), the one shown on
 `--bubble` in `--text`, a question answered but not yet sent with `Check` for its icon; then the step shown, 12 in: what
@@ -934,12 +937,13 @@ of its own: its radio or checkbox, and what's typed in it where an option's word
 unpicking it, clears it. Something else… wraps and grows up to 160px. Shift+Enter adds a line. Enter advances
 or submits the answers. A secret has its hidden field and access choices (below). A free reply uses `ReplyField`,
 with Enter to send. A plugin tool shows its input as given (Code). A proposal shows its title and Markdown description.
-Push names the branch and Merge PR names the pull request and target. Create PR previews the title and description
+Push names the branch. Commit and the optional combined Commit and push show the proposed commit message and file list
+as plain text. Merge PR names the pull request and target. Create PR previews the title and description
 without the attribution footer, with the target branch in its primary button. Each uses the same single card with two buttons. Under it, on the card's own
 `--bg` (no strip of a gray of its own), 12 in as its
 words are: the step's buttons at its left, under its words, its main one first: Next and Skip (Submit on its call's last
 question; either only once it's answered), Save or Share and Skip, Allow, Always allow (a plugin's tool) and Deny, a step proposed's
-words (Push, Create PR, Merge PR: a pull request's connects GitHub first, if it isn't) and Not now; none for a field
+words (Commit, Push, Create PR, Merge PR) and Not now. PR actions connect GitHub first if needed. No buttons for a field
 to reply on; "2 of 5" at its right while there's more than one step. Enter presses the main one except when sharing a key. Answered, a step goes at
 once, and the next one waiting shows. What a chat-mode reply ended waiting
 for (ask_user_text) is about "Waiting for you", its few words its line, with no field: the input box answers it, and its
@@ -1082,8 +1086,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   task's is, once it has one, then shared (every bot's the team's: `Users`, "Shared with team") and who made it (their
   Avatar), where a task's are (it runs on this computer, so nothing says where: Andrew's, the where tag gone); its ⋯ where
   a task's is, at its right end while it's pointed at (over its last cell), its right-click the same, as a task's in no
-  worktree but for Start session and Repeats: Priority, Rename (in its row, as a task's), Delete… (asked first, "Deletes the bot.
-  Can’t be undone."); clicked, its page (A bot). Right-clicked anywhere with no menu of its own (its empty room, a
+  worktree but for Start session and Repeats: Priority, Rename (in its row, as a task's), Delete… (asked first,
+  "This will delete the bot and its instructions. It can't be undone."); clicked, its page (A bot).
+  Right-clicked anywhere with no menu of its own (its empty room, a
   group's heading, outside all session and bot rows and
   its box), its own menu, at the pointer as every right-click menu (2 right of it): New, a submenu of what its box makes,
   in Makes' order, each with its icon. The choices are Session (`Play`), Review bot (the robot) and Repeats (`RotateCw`).
@@ -1172,9 +1177,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   A remote project without access to its team’s GitHub settings shows all six rows disabled.
   Local projects outside a team keep their GitHub instructions locally. **Merge into** is always local and can be
   changed by any member with a repository attached and commits enabled.
-  Commits and Pull requests start on for every project, including projects without GitHub connected.
+  Commit, Push, Create PR and Merge PR each default to Ask first and can be allowed independently.
   Don’t commit disables all subsequent rows and keeps their values visible.
-  Push only disables Create PR and Merge PR. Push, Create PR and Merge PR default to Ask first.
+  Pull requests start enabled. Push only disables Create PR and Merge PR.
   Merge into comes last. With a Git folder and commits enabled it works even when pull requests are off.
 - **Review bots** (`main/repoReviewers.ts`, `main/prReviews.ts`): a project's own reviewers, each with
   a name and what it checks, its instructions, each made in the box (its Makes, Review bot): a new project has none,
@@ -1208,20 +1213,25 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   one (those made before are kept, out of sight), and nothing asks for void-swarm's access. They're a task's only
   reviewers: there are no reviewer agents (one saved to its project from a task's, while tasks had those, is kept as it
   was, out of sight, never run).
-- **Shipping** (`main/agent/shipping.ts`, `main/reviewAsks.ts`, `main/gitPermissions.ts`): its Main agent's, as far as
-  the user lets it (its project's settings' GitHub instructions), nothing taken by the app itself. It's told it ships its task's work: a step it
-  may take of its own accord it takes when it's due (git and the GitHub CLI, as the user); a step the user wants asked
-  first it proposes (propose_push, propose_create_pr, propose_merge_pr) whenever the work's at that step, before it ends its
-  turn. The agent waits for the user to respond to a card in the conversation (Asks). The task shows Needs you
-  meanwhile. With approval, it takes the step itself, as its result says (the Push, Create PR and Merge PR skills, Settings ›
-  Skills); Not now, and it neither takes it nor proposes it again unless asked or the work changes. user_git_preferences
-  says what the user lets it do (each step yes, ask first or no) and where the work stands (its branch, its Merge into,
-  its commits, what's not committed or pushed, its pull request, its agents' branches not merged in). Held to it, not only
-  told: a task's chat's commands that push (`git push`), open a pull request (`gh pr create`) or merge one (`gh pr merge`),
-  a coding agent's own shell's too, are refused with why (Codex's declined) while the user wants them asked first and
-  hasn't said yes, or never wants them (and with Don’t commit, a commit); said yes to, they run that turn without being
-  asked again (Ask permissions). One approval covers one matching command on the task branch and the named target.
-  Approving a PR also covers the push it needs. A separate push follows the user's push setting.
+- **Shipping** (`main/agent/shipping.ts`, `main/agent/mergeWatch.ts`, `main/gitPermissions.ts`). As soon as the
+  requested change is complete, integrated and verified, the Main agent calls `user_git_preferences`. It respects user
+  and project restrictions and skips read-only requests and unrelated changes. It continues through Commit, Push,
+  Create PR and Merge PR in order, skipping completed steps and refreshing preferences after each success.
+  Each tool offers a button in the conversation for Ask first, or returns its command directly when allowed.
+  A disabled step or Not now stops the sequence. The agent leaves declined work alone until asked or the work changes.
+  The approval applies to one matching command in the current turn. The agent runs it with Void's bash tool.
+  - `propose_commit` lists the exact files and message before staging. Other staged changes stay out of the commit.
+    Partially staged or conflicted files require separate review. A change to selected files or the branch tip invalidates approval.
+  - `propose_push` targets the task branch on origin. When explicitly requested, a combined Commit and push card
+    can cover both steps if each requires approval.
+  - `propose_create_pr` requires a pushed task branch with no open PR. It returns the exact head, base, title and body.
+    Neither PR action authorizes a push.
+  - `propose_merge_pr` checks the current open PR after creation or an update. It requires a matching head and
+    base, at least one successful check, no pending or failed checks, and no review or merge blockers. While waiting,
+    Void checks that revision every 30 seconds for up to 24 hours, including across restarts. A new request, stop,
+    archive or change of target cancels the watch. When checks pass, an internal report wakes the Main agent once to
+    recheck permissions and propose or perform the merge. Void rechecks the PR before the command runs and pins the
+    merge to the checked commit with `--match-head-commit`.
   Void adds `Co-Authored-By: Void <noreply@voideditor.com>` to initial commits and ordinary agent commits with literal messages.
   The published PR includes the Made with Void link. The preview omits it. Void's shell and terminal
   tools add missing credit before approval. Scripts and coding agents' own shells rely on the same instructions in
@@ -1328,7 +1338,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   lit a little from its top (5% of `--text` into `--bg`), its words centered over its picture, "1 of 3" over them
   (`--faint`), × at its top right. Its own marks, drawn for it (`botOnboardArt.tsx`: a 24 grid, 1.6 wide, each on a tile
   lit from above, as Cursor's and Devin's are: "not generic icons"). Page 1, the bot's mark, "Bots review changes before
-  they reach main" (nothing under it for now: the user's call, Dec 18, "try leaving out the 'Runs when sessions
+  the code is merged" (nothing under it for now: the user's call, Dec 18, "try leaving out the 'Runs when sessions
   finish...' desc"), and its picture:
   a session's branch off main, its commits in turn, each taken to its bot and checked (`--added`), then
   merged (6.5s, again and again; the user's call, Dec 18: "i liked the line animation as we originally had it more": an
@@ -1537,9 +1547,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   shows what it points at in the middle of the page, lit (Lit). A skill is its name at
   first, a chevron (12, `--faint`) before it that turns down as it opens to its words and its box; no lines between
   skills. Account: Email (Sign out at its right), then GitHub, one row for all of it (the GitHub CLI on this Mac and the
-  GitHub account linked to the Void account, which review bots go by): its `@login` with ⋯ → Disconnect GitHub (asked first, in
-  red: "Void unlinks your GitHub account, and signs out the GitHub CLI if Void signed it in."; it does just that, never
-  signing out one signed in before), or Not connected with Connect (Connect GitHub, straight to its steps). No GitHub
+  GitHub account linked to the Void account, which review bots go by). When connected, the row shows `@login` with
+  ⋯ → Disconnect GitHub. The confirmation reads "We'll unlink Void from your GitHub account.
+  You can always reconnect your account later." Disconnect appears in red. Void signs out the GitHub CLI only if Void
+  signed it in and the same account is still active. When disconnected, the row shows Not connected with Connect
+  (Connect GitHub, straight to its steps). No GitHub
   Access (void-swarm's repositories): that was for review bots in the cloud, out of the app for now. New projects has no
   GitHub of its own. Default project location and Default worktree location use the same 60px panels as Project settings. Each
   shows an 18px folder icon with the name over the path. Click the panel to choose a folder or drop one onto
@@ -1556,8 +1568,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   while the project is active.
   Providers that require an API key include “API” in their names throughout Settings and the model picker
   (OpenAI API, Anthropic API). Each connected provider shows its name, how it's signed in and a ⋯ menu with Remove provider,
-  which asks first ("Remove OpenAI API?", "Its models won’t be offered till it’s connected again.", Remove in red); then, at
-  the left under them, Add a provider (a secondary button, hidden while adding one), which opens the list
+  which asks first ("Remove OpenAI API?", "You won't be able to use this provider's models unless you connect it again.",
+  Remove in red). At the left under them, Add a provider (a secondary button, hidden while adding one) opens the list
   to pick one from (the coding agents first, under no heading, Claude Code's and Codex's names each with Recommended
   after them, a Count; then Popular, then All providers; its search's ×, as Escape, goes back; with none connected, the
   list's always there), then the one
@@ -1594,7 +1606,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Update and the row shows the download status, then the version that's ready to install.
   Void checks at startup, hourly, and when the user chooses Update. If that click downloads a newer version,
   Void checks once more before handing it to the installer. On a normal quit, Void can install a completed
-  download without waiting for the network.
+  download without waiting for the network. If sessions are running, Void asks before interrupting them to install
+  the update. Cancel is the default and leaves them running. Interrupt and Update saves progress before restarting.
 - **Teams**: the word is always team, never org (the database's tables keep the name orgs). A new account starts as the
   owner of its own team, "<first name>’s team" (Mathew’s team). Each account can have 20 teams it created, including that one
   (Settings › Team, New team). The same limit applies to every plan. Joining by invitation uses no slot.
@@ -1675,8 +1688,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   starts, the chat's worktree's files are kept, as Conductor keeps them, in a commit of their own on a private ref of the
   repository's (`refs/void/checkpoints/<chat>/<commit>`, `main/checkpoints.ts`: its tracked and untracked files, not the
   ignored ones; its branch's history untouched). If they've changed since the message edited was sent, sending it asks first (Dialog):
-  "Rewind the files too?", "Should we rewind just the chat, or also the files? You can always undo this.", Cancel, Chat
-  only, Chat and files: Cancel goes back to the edit box; Chat only leaves the files as they are;
+  "Rewind the files too?", "Should we rewind just the chat, or also the files? You can always undo this."
+  Clicking outside, pressing Escape or clicking × returns to the focused edit box with the draft intact. Chat only leaves the files as they are.
   Chat and files puts them back as they were (its branch, commits and what's staged as they are). Under the message sent as
   edited, at its right, 4 under its row (its pencil's and Copy's), Undo edit (`.link`, `--text-sm`), while it's the last message the user typed: it
   brings back the chat as it was before the edit (a reply going stopped first), and the files as they were just before it,
@@ -1735,7 +1748,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   A one-person team costs $0 and cannot start checkout. Two members cost $20, three cost $40 and four cost $60 per month.
   When someone clicks Join team on an active paid team, the payer sees them under Join requests. The payer approves
   each addition, including the second member. Approve asks “Add Sam to Acme?” and shows the change in the monthly
-  total, e.g. “This will increase your bill from $20 to $40/mo.” Decline leaves the roster and bill unchanged.
+  total, e.g. “This will increase your bill from $20/mo to $40/mo.” Decline leaves the roster and bill unchanged.
   Removing a member lowers the bill automatically.
 - **Settings › Team** lists teams in the switcher’s order. Each team’s name has a ⋯ menu. Owners can edit the
   name there or delete the team if they have another one. Other members can leave. Enter or clicking away

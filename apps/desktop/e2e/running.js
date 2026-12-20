@@ -102,8 +102,21 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const commandLine = lines.find((l) => l.work === command);
   check(lines.length === 2 && lines.every((l) => l.spins && l.arrow) && commandLine?.title === "Running command" && commandLine.preview?.startsWith("for i in $(seq 1 20)"), "their lines in the chat: an arrow for their page, turning while they work; the command's, Running command and a short preview of it", lines);
 
+  // ---- the task's agent, counted separately from the Background link, and only in the Main agent's chat
+  await ask(tool("start_agent", { title: "Draft a page", prompt: tool("bash", { command: "sleep 60.4473" }) }));
+  const branch = resultOf("start_agent");
+  const counted = await until(() => strip.getByText("1 agent running", { exact: true }).isVisible(), 5000);
+  const background = strip.locator(".running-line");
+  check(counted && (await background.innerText()) === "1 background agent and 1 command running", "1 agent running, separate from the background agent and command link", await strip.allInnerTexts());
+  await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
+  const agentChat = page.locator(`.thread[data-chat="${branch.id}"]`);
+  await agentChat.locator(".thread-composer textarea").waitFor();
+  const agentLines = await agentChat.locator(".running:visible").allInnerTexts();
+  check(agentLines.length === 0, "the agent's own chat doesn't show its parent's counts", agentLines);
+  await page.locator(".main-header .main-tab", { hasText: "Main agent" }).click();
+
   // ---- the line clicked: the side column's Background tab, Running now, a card each, newest first, with Stop
-  await strip.locator(".running-line").click();
+  await background.click();
   const runningTab = page.locator('.side-tab.selected[data-side-tab="running"]');
   await runningTab.waitFor({ timeout: 5000 });
   const cards = (part) =>
@@ -122,6 +135,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     "the Background tab lists agents and commands in adjacent 36px rows, newest first, with a monospace command preview, duration and Stop. The empty Bots group shows 0.",
     now,
   );
+  await ask(tool("stop_agent", { agent: branch.id }));
   // Its heading: its name, how many, its caret turned down (open).
   const heading = await page.locator('.side-body .running-part[data-part="Background tasks"] > .kanban-heading').evaluate((h) => ({ text: h.textContent, count: h.querySelector(".kanban-count")?.textContent, open: h.getAttribute("aria-expanded") }));
   check(heading.text === "Background tasks2" && heading.count === "2" && heading.open === "true", "its heading: its name, how many, open", heading);
@@ -299,7 +313,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
 
   await app.close();
   // Its own commands' (their numbers no one else's), so a failure here leaves none running; no one else's.
-  for (const mark of ["sleep 60.4471", "sleep 60.4472"]) {
+  for (const mark of ["sleep 60.4471", "sleep 60.4472", "sleep 60.4473"]) {
     try {
       execFileSync("pkill", ["-f", mark]);
     } catch {

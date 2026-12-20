@@ -715,10 +715,14 @@ const status = (id, state) => ["item_status", { id, status: state }];
   // The quick one's agent done, its report held till its siblings' turns end: it owes it still, so the message is still its.
   await until(() => page.evaluate((id) => window.api.getState().then((s) => !s.replying.includes(id) && s.owing.includes(id)), agents.Quick), 30000);
   check(same(await markOf(quick), theirs[0]), "its agent done, its report held while the others work: still turning, its agent's", await markOf(quick));
+  const strip = page.locator(`.thread[data-chat="${CHAT}"] .running:visible`);
+  const showsCount = (text) => until(async () => same(await strip.allInnerTexts(), [text]), 5000);
+  check(await showsCount("2 agents running"), "2 agents running: the finished agent with a report held doesn't count", await strip.allInnerTexts());
   // Its agent stopped by the user: its line in the chat (which wakes nothing), the message as any other: cut short, paused.
   await page.evaluate((id) => window.api.stopReply(id), agents.Stopping);
   await until(async () => (await markOf(stopping))?.label === "Paused", 10000);
   check(same(await markOf(stopping), { label: "Paused", spin: false }), "its agent stopped by the user: as any other message, paused, its turn cut short", await markOf(stopping));
+  check(await showsCount("1 agent running"), "one stopped, only 1 agent running", await strip.allInnerTexts());
   // Marked done while its agent's still at work: done.
   await add(tools(status(slow, "done")));
   await until(async () => (await stateOf(slow)) === "done", 15000);

@@ -149,9 +149,16 @@
   color: inherit;
 }
 
-.chat-link > svg:not(.crumb-sep) {
+.chat-link > svg {
   margin-right: 4px;
   vertical-align: -1px;
+}
+
+/* In one inline link, match the window icon's size and leave 4px on both sides. */
+.preview-link > .crumb-sep {
+  width: 12px;
+  height: 12px;
+  margin-inline: 4px;
 }
 
 /*

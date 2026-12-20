@@ -141,20 +141,10 @@ async function check(page) {
   await page.waitForFunction(() => window.memories.setup);
   assert.deepEqual(await page.evaluate(() => window.memories.setup), ["project", "folder", "/tmp/orbit"]);
   console.log("ok dropping a folder sends its path to team project setup");
+  // What a setting's for, under its label, as every one's is (the user's call, Dec 20; an (i) to point at till then).
   async function checkHelp(row, label, text) {
-    const info = row.locator(".setting-label button.setting-info");
-    assert.equal(await info.getAttribute("aria-label"), "About " + label);
-    await info.hover();
-    const tip = page.getByRole("tooltip").filter({ hasText: text });
-    assert.equal(await tip.textContent(), text);
-    assert.equal(await info.getAttribute("aria-describedby"), await tip.getAttribute("id"));
-    await info.click();
-    assert.ok(await tip.isVisible());
-    await page.mouse.move(20, 90);
-    await tip.waitFor({ state: "hidden" });
-    await info.click();
-    await tip.waitFor();
-    await page.mouse.move(20, 90);
+    assert.equal(await row.locator(".setting-label > .setting-name").textContent(), label);
+    assert.equal(await row.locator(".setting-label > .setting-about").textContent(), text);
   }
   await heading.waitFor();
   const variables = projectSettings.locator('[data-section="env-vars"] [data-setting="Environment variables"]');
@@ -164,7 +154,7 @@ async function check(page) {
   assert.equal(await variables.getAttribute("aria-disabled"), "true");
   console.log("ok removing the last environment variable leaves the disabled row in place");
   const mergeInto = projectSettings.locator(".setting", { hasText: "Merge into" });
-  assert.equal(await mergeInto.locator("button:not(.setting-info)").count(), 0);
+  assert.equal(await mergeInto.locator("button").count(), 0);
   assert.equal(await mergeInto.locator(".saved-merge-target").innerText(), "Repository default");
   await checkHelp(mergeInto, "Merge into", "Add a Git repository to choose a branch.");
   console.log("ok a remote project explains why there is no branch picker before folder setup");

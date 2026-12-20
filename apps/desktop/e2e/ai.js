@@ -164,7 +164,7 @@ const litIn = (page, selector) =>
   check(!!searchLit?.lit && searchLit.inView, "settings: with none connected, Add provider lights the list's search, where one's picked", searchLit);
   const sectionDark = await page.evaluate(() => {
     const color = (q) => getComputedStyle(document.querySelector(q)).color;
-    return { section: color(".settings-page h2.divider"), setting: color(".settings-page .setting-label") };
+    return { section: color(".settings-page h2.settings-heading"), setting: color(".settings-page .setting-name") };
   });
   check(sectionDark.section === sectionDark.setting, "settings: a section's name is as dark as its settings' names (--text)", sectionDark);
   const section = (name) => page.locator(".settings-nav").getByRole("button", { name, exact: true }).click();

@@ -168,7 +168,7 @@ async function launch(providerEnv) {
 
   /** The providers Settings shows connected: name, and how. */
   const connected = () =>
-    page.locator(".settings-page .setting:has(.provider-how)").evaluateAll((els) => els.map((el) => [el.querySelector(".setting-label").textContent, el.querySelector(".provider-how").textContent]));
+    page.locator(".settings-page .setting:has(.provider-how)").evaluateAll((els) => els.map((el) => [el.querySelector(".setting-name").textContent, el.querySelector(".provider-how").textContent]));
   const openSettings = async () => {
     await page.click('.sidebar-bottom button:has-text("Settings")');
     await page.locator(".settings-nav").getByRole("button", { name: "Providers", exact: true }).click();
@@ -254,9 +254,9 @@ async function launch(providerEnv) {
   await form.locator('input[aria-label="Amazon Bedrock Region"]').fill("us-east-1");
   await form.locator(".connect-method", { hasText: "Access keys" }).click();
   check(
-    same(await form.locator(".setting .setting-label").allInnerTexts(), ["Access key ID", "Secret access key", "Session token (optional)", "Region", "Endpoint URL (optional)"]),
+    same(await form.locator(".setting .setting-name").allInnerTexts(), ["Access key ID", "Secret access key", "Session token (optional)", "Region", "Endpoint URL (optional)"]),
     "access keys take a key ID, a secret, a session token if any, and the region",
-    await form.locator(".setting .setting-label").allInnerTexts(),
+    await form.locator(".setting .setting-name").allInnerTexts(),
   );
   await form.locator(".connect-method", { hasText: "AWS profile" }).click();
   await connect("Amazon Bedrock");
@@ -264,7 +264,7 @@ async function launch(providerEnv) {
   // Add a provider, under those connected: a button with its words, at the left, where the rows' names start (Team's New team's way).
   const addAt = await page.evaluate(() => {
     const add = [...document.querySelectorAll(".settings-page button")].find((b) => b.textContent === "Add a provider");
-    const name = document.querySelector(".settings-page .setting:has(.provider-how) .setting-label");
+    const name = document.querySelector(".settings-page .setting:has(.provider-how) .setting-name");
     return add && name ? { button: add.matches(".button:not(.primary)"), left: Math.round(add.getBoundingClientRect().left - name.getBoundingClientRect().left) } : null;
   });
   check(same(addAt, { button: true, left: 0 }), "Add a provider is a secondary button aligned with provider names", addAt);
@@ -340,7 +340,7 @@ async function launch(providerEnv) {
 
   // ---- one whose address takes more than a key: Cloudflare's account ID
   await choose("cloudflare", "Cloudflare Workers AI API");
-  const cloudflare = await page.locator('form[aria-label="Connect Cloudflare Workers AI API"] .setting .setting-label').allInnerTexts();
+  const cloudflare = await page.locator('form[aria-label="Connect Cloudflare Workers AI API"] .setting .setting-name').allInnerTexts();
   check(same(cloudflare, ["API key", "CLOUDFLARE_ACCOUNT_ID"]), "an address with an account ID in it asks for it too", cloudflare);
   await page.fill('input[aria-label="Cloudflare Workers AI API key"]', "cf-e2e-1234");
   await page.fill('input[aria-label="Cloudflare Workers AI CLOUDFLARE_ACCOUNT_ID"]', "acct42");

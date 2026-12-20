@@ -156,7 +156,7 @@ fs.writeFileSync(
   const item = await line(page.locator(".select-menu .menu-item .label", { hasText: BRANCH }));
   const itemHeight = await page.locator(".select-menu .menu-item", { hasText: BRANCH }).evaluate((el) => el.getBoundingClientRect().height);
   const menuWidth = await page.locator(".select-menu").evaluate((el) => el.getBoundingClientRect().width);
-  check(item.cut && item.ellipsis && itemHeight === 28 && menuWidth <= 360, "in the worktree picker, a long name is one line with an ellipsis, in a menu no wider than 360px", { item, itemHeight, menuWidth });
+  check(item.cut && item.ellipsis && itemHeight === 24 && menuWidth <= 360, "in the worktree picker, a long name is one line with an ellipsis, in a menu no wider than 360px", { item, itemHeight, menuWidth });
   await shot("light-picker");
   await page.getByRole("option", { name: BRANCH, exact: true }).click();
   await page.waitForFunction((b) => document.querySelector('.kanban .new-chat button[aria-label="Worktree"]')?.textContent === b, BRANCH);
@@ -172,7 +172,7 @@ fs.writeFileSync(
   await page.locator(".menu .menu-item").first().waitFor();
   const entries = await page.locator(".menu .menu-item").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
   const entryLabel = await line(page.locator(".menu .menu-item .label").first());
-  check(entries.every((h) => h === 28) && entryLabel.ellipsis, "a right-click menu's entries are each one line, ending in an ellipsis if they're long", { entries, entryLabel });
+  check(entries.every((h) => h === 24) && entryLabel.ellipsis, "a right-click menu's entries are each one line, ending in an ellipsis if they're long", { entries, entryLabel });
   await page.keyboard.press("Escape");
 
   // ---- Settings: its sections' names, uncut; Project settings from the row's context menu (S)
@@ -195,8 +195,8 @@ fs.writeFileSync(
   check(folderPath.oneLine && folderPath.cut && folderPath.ellipsis, "the full path has its own line, cut with an ellipsis", folderPath);
   const variable = await line(active.locator('[data-setting="Environment variables"] .setting-list-name'));
   check(variable.oneLine && variable.cut && variable.ellipsis, "a long environment variable's name is one line, cut with an ellipsis", variable);
-  const labels = await active.locator('.setting:has(.setting-label), .setting[data-setting="Environment variables"]').evaluateAll((rows) => rows.map((row) => {
-    const el = row.querySelector(".setting-label") ?? row.closest(".settings-section").querySelector("h2");
+  const labels = await active.locator('.setting:has(.setting-name), .setting[data-setting="Environment variables"]').evaluateAll((rows) => rows.map((row) => {
+    const el = row.querySelector(".setting-name") ?? row.closest(".settings-section").querySelector("h2");
     const icon = row.querySelector(':scope > .setting-scope[role="img"]:last-child');
     const box = icon?.getBoundingClientRect();
     return {
@@ -214,7 +214,7 @@ fs.writeFileSync(
 
   await settingsAction(page, active.locator(".project-folder-setting"), "Disconnect folder");
   await active.getByRole("button", { name: "Add folder…" }).waitFor();
-  const mergeInto = active.locator(".setting", { has: page.locator('.setting-label:text-is("Merge into")') });
+  const mergeInto = active.locator(".setting", { has: page.locator('.setting-name:text-is("Merge into")') });
   const target = await line(mergeInto.locator(".label"));
   const branchPicker = mergeInto.getByRole("button", { name: "Merge into", exact: true });
   check(labels.at(-1).text === "Merge into" && target.oneLine && target.ellipsis && target.text === BRANCH && !(await branchPicker.count()), "after unlinking, the saved merge branch stays on one line with an ellipsis and no picker", target);

@@ -850,7 +850,7 @@ async function teamScreens() {
   await page.locator(".settings-nav").getByRole("button", { name: "New projects", exact: true }).click();
   const newProjects = page.locator('.page.settings [data-section="projects"][data-state="active"]');
   for (const label of ["Default project location", "Default worktree location"]) {
-    await newProjects.locator(`.setting-label:text-is("${label}")`).waitFor();
+    await newProjects.locator(`.setting-name:text-is("${label}")`).waitFor();
   }
   await shot("settings-projects");
   // Providers' list of those to add (Add a provider's; with none connected, it's there already): the coding agents
@@ -946,7 +946,7 @@ async function teamScreens() {
   await connecting.waitFor({ state: "detached" });
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".settings-nav").getByRole("button", { name: "Account", exact: true }).click();
-  const gitHubRow = page.locator('.page.settings [data-section="account"] .setting', { has: page.locator('.setting-label:text-is("GitHub")') });
+  const gitHubRow = page.locator('.page.settings [data-section="account"] .setting', { has: page.locator('.setting-name:text-is("GitHub")') });
   await gitHubRow.locator(".setting-value", { hasText: "Not connected" }).waitFor();
   await shot("settings-github");
   onGitHub({ pick: "octo-personal" });

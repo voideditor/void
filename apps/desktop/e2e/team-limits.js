@@ -356,7 +356,7 @@ async function billingSettings(app, page, { db, billing }) {
   await acme.locator(".setting-plan .setting-value", { hasText: /^Team$/ }).waitFor();
   await acme.locator(".share-member").getByText("Sam Rivera").waitFor();
   await side.locator(".setting-plan .setting-value", { hasText: /^Free$/ }).waitFor();
-  assert.equal(await page.locator(".setting-plan .setting-info").count(), 0);
+  assert.equal(await page.locator(".setting-plan .setting-about").count(), 0);
   assert.equal(await page.locator(".setting-plan").getByText(/\$/).count(), 0);
   await button(acme, "Manage billing").click();
   await opened(`https://billing.stripe.com/${ACME}`);
@@ -380,8 +380,10 @@ async function billingSettings(app, page, { db, billing }) {
   await side.locator(".share-member").getByText("Lee Park").waitFor();
   await side.getByText("Join requests", { exact: true }).waitFor();
   await side.scrollIntoViewIfNeeded();
-  const columns = await side.locator(".setting-value").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().left));
-  assert.equal(new Set(columns).size, 1, "team settings share a value column");
+  // Each row's control (or value) at its right, all on one edge (the user's call, Dec 20: one row anatomy; a column of
+  // values after a 104 label column till then).
+  const columns = await side.locator(".setting:not(.list-setting)").evaluateAll((rows) => rows.map((row) => Math.round(row.lastElementChild.getBoundingClientRect().right)));
+  assert.equal(new Set(columns).size, 1, "team settings' controls end on one edge");
   await page.mouse.move(0, 0);
   await capture(page, "team-settings");
   await inviteSettings(app, page);

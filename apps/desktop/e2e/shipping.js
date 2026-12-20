@@ -165,7 +165,7 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   const rows = () =>
     projectSettings.locator(".setting").evaluateAll(
       (all, names) => all.flatMap((r) => {
-        const label = r.querySelector(".setting-label");
+        const label = r.querySelector(".setting-name");
         const button = r.querySelector("button.pill");
         if (!names.includes(label?.textContent) || !button?.checkVisibility({ opacityProperty: true })) return [];
         return [{

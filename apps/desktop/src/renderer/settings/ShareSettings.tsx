@@ -87,9 +87,10 @@ export function TeamsSettings({ cloud, projects, actions, show }: TeamProjectPro
           <TeamSettings billing={billing} team={team} me={cloud.me?.id} deletable={cloud.teams.length > 1}>
             {links(team.id)}
           </TeamSettings>
-          <Setting label="" className="share-add">
+          {/* Under its members, at their left, as New skill is under its skills. */}
+          <div className="share-add">
             <button type="button" className="button" onClick={(e) => showInvite(e.currentTarget)}>Add a member</button>
-          </Setting>
+          </div>
         </div>
       ))}
       <CreateTeam />
@@ -190,19 +191,24 @@ function TeamSettings({ team, me, deletable, billing, showBilling = true, invite
           <MoreMenu className="icon-button small" entries={[{ label: "Reset link", icon: <RotateCcw size={14} />, disabled: !link, run: reset, danger: true }]} />
         )}
       </Setting>
-      {members.map((member, i) => (
-        <Setting key={member.userId} label={i === 0 ? "Members" : ""} className={member.role === "owner" ? "share-member share-owner" : "share-member"}>
-          <span className="setting-value share-person">
-            <Avatar name={member.name} />
-            <span className="share-name">{member.name}</span>
-            {member.githubLogin && <span className="share-detail">{member.githubLogin}</span>}
-            {member.role === "owner" && <span className="share-detail">Owner</span>}
-          </span>
-          {owner && member.userId !== me && (
-            <MoreMenu className="icon-button small" entries={[{ label: "Remove member", icon: <UserMinus size={14} />, run: () => remove(member.userId, member.name), danger: true }]} />
-          )}
-        </Setting>
-      ))}
+      {/* Its members, a list under its label as every list in Settings is (the user's call, Dec 20: nothing floating). */}
+      <Setting label="Members" className="list-setting share-members">
+        <ul className="setting-list">
+          {members.map((member) => (
+            <li key={member.userId} className={member.role === "owner" ? "share-member share-owner" : "share-member"}>
+              <span className="share-person">
+                <Avatar name={member.name} />
+                <span className="share-name">{member.name}</span>
+                {member.githubLogin && <span className="share-detail">{member.githubLogin}</span>}
+                {member.role === "owner" && <span className="share-detail">Owner</span>}
+              </span>
+              {owner && member.userId !== me && (
+                <MoreMenu className="icon-button small" entries={[{ label: "Remove member", icon: <UserMinus size={14} />, run: () => remove(member.userId, member.name), danger: true }]} />
+              )}
+            </li>
+          ))}
+        </ul>
+      </Setting>
     </>
   );
 }

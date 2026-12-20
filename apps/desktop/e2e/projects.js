@@ -293,7 +293,8 @@ const threads = () =>
   await settings.waitFor();
   const nav = await page.locator(".settings-nav-item").evaluateAll((items) => items.map((el) => `${el.textContent}${el.querySelector("svg") ? " +icon" : ""}`));
   check(
-    same(nav, ["Account", "Team", "New projects", "Providers", "Plugins", "Toggles", "Internal prompts", "Closed chats", "Archived worktrees", "About"]),
+    // Each its icon, then its name (the redesign's, Dec 20).
+    same(nav, ["Account", "Team", "New projects", "Providers", "Plugins", "Toggles", "Internal prompts", "Closed chats", "Archived worktrees", "About"].map((name) => `${name} +icon`)),
     "The app's Settings sidebar lists Team before New projects, with no duplicate project list",
     nav,
   );
@@ -428,10 +429,10 @@ const threads = () =>
   await settingsAction(page, projectFolder, "Disconnect folder");
   await add.waitFor();
   check((await push.textContent()) === "Push without asking" && launch().gitPermissions?.push === "allow", "unlinking keeps the project's GitHub instructions visible and saved");
-  const mergeInto = projectPage.locator(".setting", { has: page.locator('.setting-label:text-is("Merge into")') });
+  const mergeInto = projectPage.locator(".setting", { has: page.locator('.setting-name:text-is("Merge into")') });
   const branch = mergeInto.getByRole("button", { name: "Merge into", exact: true });
   check((await mergeInto.locator(".saved-merge-target").textContent()) === "Repository default" && !(await branch.count()) &&
-    await mergeInto.getByRole("button", { name: "About Merge into" }).isVisible(), "without a checkout the merge target and its help stay visible without a branch picker");
+    !!(await mergeInto.locator(".setting-label > .setting-about").textContent())?.length, "without a checkout the merge target and what it's for (under its name) stay visible without a branch picker");
   await commits.click();
   await page.getByRole("option", { name: "Don’t commit", exact: true }).click();
   await projectPage.locator('button.pill[aria-label="Push"]:disabled').waitFor({ timeout: 3000 });

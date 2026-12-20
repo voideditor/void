@@ -1452,10 +1452,16 @@ svg {
 }
 
 /* The box's pills, under it and in it, all one color. */
-.composer-footer .pill,
 .composer-actions .pill,
 .composer-props .pill {
   color: var(--text);
+}
+
+/* Under the box (its chin row), quieter than it: --muted, 12 (the user's call, Dec 20, of the redesign's: "the colors/font of
+   all the bottom row options are good"), their words and icons as they were. */
+.composer-footer .pill {
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
 
 .composer-footer .pill-chevron,

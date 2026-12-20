@@ -426,7 +426,8 @@ const short = (sha) => sha.slice(0, 7);
       return v && { outcome: v.querySelector(".review-verdict-outcome")?.textContent ?? null, said: v.querySelector(".review-verdict-said")?.textContent ?? null, label: v.querySelector(".review-verdict-label")?.textContent ?? null, after, text: v.textContent };
     })(),
     given: document.querySelector(".side-body .run-view .message")?.textContent ?? "",
-    calls: document.querySelectorAll(".side-body .run-view :is(.tool-call, .tool-group)").length,
+    // Its calls, not its first message's Instructions.md (a call's line, closed: ReviewRunView's InstructionsFile).
+    calls: document.querySelectorAll(".side-body .run-view :is(.tool-call, .tool-group):not(.void-message *)").length,
     composer: document.querySelectorAll(".side-body .run-view .thread-composer").length,
   }));
   const firstName = listed[0]?.name;
@@ -435,8 +436,9 @@ const short = (sha) => sha.slice(0, 7);
     "a review picked: its page in the side column's Background tab (Background › Bot: its bot, its robot), its review chat from its first message, then at its end its Verdict (Failed, what it found, all of it) (the commit and its files, what it read, its finish_review), nothing to type in",
     { ...opened, firstName, given: opened.given.slice(0, 160) },
   );
-  // What it did, a line each (a run's calls opened): it read the commit's changes, then its verdict (finish_review's).
-  const steps = await page.locator(".side-body .run-view .tool-call-title").allInnerTexts();
+  // What it did, a line each (a run's calls opened): it read the commit's changes, then its verdict (finish_review's); not its
+  // first message's Instructions.md.
+  const steps = await page.locator(".side-body .run-view .tool-call-title:not(.void-message *)").allInnerTexts();
   check(same(steps.slice(0, 2), ["Read the commit's changes", "Failed: It says do not ship"]), "what it did, a line each: Read the commit's changes, then its verdict (finish_review's: Failed, what it found)", steps);
   await page.locator(".side-body .sub-bar > .crumb:not(.bot-crumb)").click();
   await page.locator(pastCards).last().click();

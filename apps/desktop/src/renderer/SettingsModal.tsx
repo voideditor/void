@@ -1,4 +1,4 @@
-import { ArchiveRestore, ArrowLeft, Trash2, type LucideIcon } from "lucide-react";
+import { ArchiveRestore, ArrowLeft, Blocks, BookOpen, Brain, FolderArchive, FolderPlus, GitBranch, Info, KeyRound, MessageSquareX, ScrollText, Settings2, SlidersHorizontal, Trash2, UserRound, UsersRound, Variable, type LucideIcon } from "lucide-react";
 import { Dialog, VisuallyHidden } from "radix-ui";
 import { Fragment, Suspense, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -95,6 +95,10 @@ interface Section<Id extends string = SettingsSection> {
   heading?: ReactNode;
   headingClass?: string;
   label: string;
+  /** Its mark before its name in the nav, as a sidebar row's (the redesign's, Dec 20: its nav's icons). */
+  icon: LucideIcon;
+  /** The first of a group of them in the nav: a little room over it. */
+  apart?: boolean;
   content: ReactNode;
 }
 
@@ -163,13 +167,14 @@ export function ProjectSettingsPage({ project, cloud, onClose, ...props }: Proje
     {
       id: "general",
       label: "General",
-      headingClass: "divider project-settings-title",
+      icon: Settings2,
+      headingClass: "settings-heading project-settings-title",
       heading: <Tip label={project.name} cut><span className="label">{project.name}</span></Tip>,
       content: <ProjectGeneralSettings project={project} {...props} />,
     },
-    { id: "env-vars", label: "Environment variables", content: <ProjectKeys project={project} cloud={cloud} /> },
+    { id: "env-vars", label: "Environment variables", icon: Variable, content: <ProjectKeys project={project} cloud={cloud} /> },
     {
-      id: "memories", label: "Memories",
+      id: "memories", label: "Memories", icon: Brain,
       content: (
         <Fragment key={scope ? `${scope.teamId}/${scope.userId}/${project.id}` : "unavailable"}>
           <MemoryControls scope={scope} />
@@ -178,8 +183,8 @@ export function ProjectSettingsPage({ project, cloud, onClose, ...props }: Proje
       ),
     },
     // Its skills, every agent of it gets (docs/design.md, Skills), its team's, kept on its server as its memories are.
-    { id: "skills", label: "Skills", content: <ProjectSkills key={scope ? `${scope.teamId}/${scope.userId}/${project.id}` : "unavailable"} scope={scope} /> },
-    { id: "git", label: "AI GitHub instructions", headingClass: "divider git-settings-label", content: <GitSettings project={project} access={access} /> },
+    { id: "skills", label: "Skills", icon: BookOpen, content: <ProjectSkills key={scope ? `${scope.teamId}/${scope.userId}/${project.id}` : "unavailable"} scope={scope} /> },
+    { id: "git", label: "AI GitHub instructions", icon: GitBranch, headingClass: "settings-heading git-settings-label", content: <GitSettings project={project} access={access} /> },
   ];
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
@@ -242,21 +247,21 @@ function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactN
     onDelete: () => actions.deleteWorktree(project.id, worktree.path),
   }));
   return [
-    { id: "account", label: "Account", content: <AccountSettings me={state.cloud.me?.name ?? null} /> },
-    { id: "share", label: "Team", content: (
+    { id: "account", label: "Account", icon: UserRound, content: <AccountSettings me={state.cloud.me?.name ?? null} /> },
+    { id: "share", label: "Team", icon: UsersRound, content: (
       <>
         <TeammateSettings account={state.cloud.me?.id} />
         <TeamsSettings cloud={state.cloud} projects={state.projects} actions={actions} show={showLit} />
       </>
     ) },
-    { id: "projects", label: "New projects", content: <ProjectsSettings /> },
-    { id: "providers", label: "Providers", content: providers },
-    { id: "plugins", label: "Plugins", content: <Suspense fallback={null}><PluginsPage /></Suspense> },
-    { id: "configurations", label: "Toggles", content: <><ChatSettings /><WorktreeModeSetting /><MemoryControls /><ReviewSettings /><CaffeinateSettings /><AppearanceSettings /><BrowserSettings /><PrivacySettings /></> },
-    { id: "internal-prompts", label: "Internal prompts", content: <InternalPromptsSettings /> },
-    { id: "archived", label: "Closed chats", content: <ArchivedList empty="No closed chats" back={{ label: "Restore", icon: ArchiveRestore }} items={chats} /> },
-    { id: "worktrees", label: "Archived worktrees", content: <ArchivedList empty="No archived worktrees" back={{ label: "Restore", icon: ArchiveRestore }} items={trees} /> },
-    { id: "about", label: "About", content: <UpdateSettings /> },
+    { id: "projects", label: "New projects", icon: FolderPlus, apart: true, content: <ProjectsSettings /> },
+    { id: "providers", label: "Providers", icon: KeyRound, content: providers },
+    { id: "plugins", label: "Plugins", icon: Blocks, content: <Suspense fallback={null}><PluginsPage /></Suspense> },
+    { id: "configurations", label: "Toggles", icon: SlidersHorizontal, content: <><ChatSettings /><WorktreeModeSetting /><MemoryControls /><ReviewSettings /><CaffeinateSettings /><AppearanceSettings /><BrowserSettings /><PrivacySettings /></> },
+    { id: "internal-prompts", label: "Internal prompts", icon: ScrollText, content: <InternalPromptsSettings /> },
+    { id: "archived", label: "Closed chats", icon: MessageSquareX, apart: true, content: <ArchivedList empty="No closed chats" back={{ label: "Restore", icon: ArchiveRestore }} items={chats} /> },
+    { id: "worktrees", label: "Archived worktrees", icon: FolderArchive, content: <ArchivedList empty="No archived worktrees" back={{ label: "Restore", icon: ArchiveRestore }} items={trees} /> },
+    { id: "about", label: "About", icon: Info, apart: true, content: <UpdateSettings /> },
   ];
 }
 
@@ -397,7 +402,8 @@ function SettingsPage<Id extends string>({ sections, shown, part, onShownChange,
         {/* Back atop its sections (the user's call, Dec 19: "shouldnt Back be in the sidebar not the top bar?"). */}
         <SettingsExit unsaved={unsaved} />
         {sections.map((s) => (
-          <button key={s.id} type="button" className="settings-nav-item" data-state={state(s.id)} aria-current={s.id === shown || undefined} onClick={() => choose(s.id)}>
+          <button key={s.id} type="button" className="settings-nav-item" data-apart={s.apart || undefined} data-state={state(s.id)} aria-current={s.id === shown || undefined} onClick={() => choose(s.id)}>
+            <s.icon size={14} />
             <span className="label">{s.label}</span>
           </button>
         ))}
@@ -407,7 +413,7 @@ function SettingsPage<Id extends string>({ sections, shown, part, onShownChange,
         <div className="settings-page" ref={page} onScroll={onScroll} onPointerDown={stopKeeping} onKeyDown={stopKeeping} onWheel={stopKeeping}>
           {sections.map((s) => (
             <section key={s.id} className="settings-section" data-section={s.id} data-state={state(s.id)} aria-label={s.label}>
-              <h2 className={s.headingClass ?? "divider"}>{s.heading ?? s.label}</h2>
+              <h2 className={s.headingClass ?? "settings-heading"}>{s.heading ?? s.label}</h2>
               {s.content}
             </section>
           ))}

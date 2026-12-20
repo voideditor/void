@@ -603,7 +603,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".board-more").click();
   await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
   const projectSettings = await followProjectLink(page, "demo");
-  const repo = await projectSettings.locator(".settings-page .setting-label").allInnerTexts();
+  const repo = await projectSettings.locator(".settings-page .setting-name").allInnerTexts();
   // Each pill's chevron in its middle, as its icon is (Merge into's main ⌄)
   const chevrons = await projectSettings.locator(".settings-page .pill").evaluateAll((pills) =>
     pills.flatMap((p) => {

@@ -259,7 +259,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const projectSettings = await followProjectLink(page, "demo");
   const repo = await projectSettings.evaluate((el) => ({
     title: el.querySelector(".project-settings-title")?.textContent,
-    rows: [...el.querySelectorAll(".setting-label")].map((l) => l.textContent),
+    rows: [...el.querySelectorAll(".setting-name")].map((l) => l.textContent),
     fullPage: el.clientWidth === window.innerWidth && el.clientHeight === window.innerHeight,
     settings: !!document.querySelector(".page.settings"),
     overlay: !!document.querySelector(".overlay"),

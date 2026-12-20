@@ -144,10 +144,10 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   check((await active.getByRole("button", { name: "No project settings", exact: true }).isVisible()) && !(await dialog.count()),
     "Signed out of GitHub, Settings links to No project without asking for sign-in");
   await openSection("New projects", "projects");
-  const row = (label) => active.locator(".setting", { has: page.locator(`.setting-label:text-is("${label}")`) });
+  const row = (label) => active.locator(".setting", { has: page.locator(`.setting-name:text-is("${label}")`) });
   const shown = async () => ({
-    title: await active.locator(".divider").textContent(),
-    labels: await active.locator(".setting-label").allTextContents(),
+    title: await active.locator(".settings-heading").textContent(),
+    labels: await active.locator(".setting-name").allTextContents(),
     name: await row("Default project location").locator(".folder-name").textContent(),
     path: await row("Default project location").locator(".folder-path").textContent(),
     worktrees: await row("Default worktree location").locator(".folder-name").textContent(),
@@ -181,7 +181,7 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
     const layout = await picker.evaluate((el) => {
       const name = el.querySelector(".folder-name").getBoundingClientRect();
       const path = el.querySelector(".folder-path").getBoundingClientRect();
-      return el.offsetHeight === 60 && name.x === path.x && name.bottom <= path.top;
+      return el.offsetHeight === 48 && name.x === path.x && name.bottom <= path.top;
     });
     await dropInto(picker, DATA);
     const reset = row(label).getByRole("button", { name: "Reset" });

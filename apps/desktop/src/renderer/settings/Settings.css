@@ -3,20 +3,26 @@
   padding: 6px 0;
 }
 
+/* A folder: its name over its path, one size wherever it is (New projects' two, a project's), at its row's right as every
+   setting's control is, outlined on --input as a picker is (the user's call, Dec 20: "nonuniform"; as wide as the room
+   after its label till then). */
 .project-folder-setting,
 .project-folder-drop {
   display: grid;
-  flex: 1;
+  flex: none;
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-rows: auto auto;
   column-gap: 10px;
   align-content: center;
   align-items: center;
+  width: 300px;
+  max-width: 100%;
   min-width: 0;
-  height: 60px;
+  height: 48px;
   padding: 0 8px 0 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
+  background: var(--input);
   text-align: left;
 }
 
@@ -51,37 +57,26 @@
   border-color: var(--accent);
 }
 
-.project-settings .setting-label {
-  min-width: max-content;
-}
-
-.setting-choice > .setting-label,
-.setting-label:has(.setting-info) {
-  width: auto;
-}
-
-.setting-label:has(.setting-info) {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  overflow: visible;
-}
-
-.setting-info,
 .setting-scope {
   display: inline-flex;
   flex: none;
   color: var(--faint);
 }
 
-.setting-info:is(:hover, :focus-visible) {
-  color: var(--text);
+/* A row with no label of its own (its section's heading names it: View memories; Environment variables): its control at
+   its left, its scope at its right, in the column every row's scope is in. */
+.setting:not(:has(> .setting-label)) > .setting-scope {
+  margin-left: auto;
 }
 
-/* Align the scope icon with the first variable. */
+/* A list with no label of its own (Environment variables): the list, then its scope at the right, by its first row. */
+.list-setting:not(:has(> .setting-label)) {
+  flex-direction: row;
+  align-items: flex-start;
+}
+
 .list-setting > .setting-scope {
-  margin-top: -6px;
-  height: var(--control-md);
+  height: 36px;
   align-items: center;
 }
 
@@ -119,28 +114,29 @@
   padding: 0 calc(round(up, var(--settings-side), 1px) - var(--scrollbar-size)) 32px round(down, var(--settings-side), 1px);
 }
 
+/* A team's projects (Team projects, On this computer): a list under its label, as every list in Settings; a project's arrow
+   by its name, never at the row's far end (the user's call, Dec 20, of the redesign's: "long rows with a right arrow that
+   looks weird"). */
 .team-project-list {
-  padding: 8px 0;
+  padding: 6px 0;
 }
 
 .team-project-label {
-  margin-bottom: 4px;
-  line-height: var(--leading-md);
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  color: var(--text);
 }
 
 .team-project-row {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-left: calc(-1 * var(--inset-row));
+  margin: 0 calc(-1 * var(--inset-row));
 }
 
 .team-project-row > .project-settings-link {
   flex: 1;
-}
-
-.project-settings-link > svg:last-child {
-  margin-left: auto;
 }
 
 .setting-list:has(> .saved-project-key) {
@@ -180,60 +176,127 @@
   text-overflow: ellipsis;
 }
 
+/*
+ * Settings (docs/design.md, Settings; the user's calls, Dec 20: "everythings floating, nonuniform way of doing text and
+ * descriptions, everything (menus, buttons, rows, text) looks the same"): every setting one row, its label (and, under it,
+ * what it's for) at its left, its control at its right, each control looking like what it is: a picker an outlined
+ * button, a button a button, a value plain --muted words; a list (members, keys, skills, what's closed or archived) rows of
+ * its own under its label, as the board's are. Nothing boxed and no lines between rows (Dec 19), sections apart.
+ */
 .settings-section + .settings-section {
-  margin-top: 24px;
+  margin-top: 40px;
+}
+
+/* A section's name: the words' own size, heavier, no rule after it (Dec 20: the redesign's, none). */
+.settings-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  margin: 0 0 4px;
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: 600;
 }
 
 .setting {
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 36px;
+  gap: 12px;
+  min-height: 40px;
+  padding: 6px 0;
 }
 
+/* Its label, and under it what it's for (Setting's tip), taking the row's room so its control's at the right. */
 .setting-label {
-  flex: none;
-  width: 104px;
-}
-
-/* A picker that's a setting's value: at the row's right, as a button is (its menu lined up with its right). */
-.setting > .pill {
-  margin-left: auto;
-}
-
-/* A setting's value, or how a provider's signed in. */
-.setting-value,
-.provider-how {
-  flex: 1;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
   min-width: 0;
+}
+
+.setting-name {
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.setting-about {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+/* Over what it's for, its name a whole line (20), so the row's a whole number of pixels tall and what's under it on whole
+   pixels; alone, its line the app's (1.45, its lowercase letters in the row's middle). */
+.setting-label:has(> .setting-about) > .setting-name {
+  line-height: var(--leading-md);
+}
+
+/* A picker that's a setting's value: an outlined button at the row's right (its menu lined up with its right), its chevron
+   after its words: never read as words. */
+.setting .pill {
+  flex: none;
+  gap: 6px;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--border);
+  background: var(--input);
+  color: var(--text);
+}
+
+.setting .pill:is(:hover, [data-state="open"]) {
+  background: var(--hover);
+}
+
+.setting .pill-chevron {
   color: var(--muted);
 }
 
-.list-setting {
-  align-items: flex-start;
-  height: auto;
-  padding-top: 8px;
+/* A setting's value (words, not a control) or how a provider's signed in: at its right, plain --muted. */
+.setting-value,
+.provider-how {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
+/* A list (members, keys…): its label over it, its rows under it the whole row's width. */
+.list-setting {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.list-setting > .setting-label {
+  flex: none;
+}
+
+/* Its rows, as the board's: 36 tall, --hover behind the one pointed at, out past its words (ui.css). */
 .setting-list {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 2px;
+  gap: 0;
   min-width: 0;
-  margin: -6px 0 0;
+  margin: 0 calc(-1 * var(--inset-row));
   padding: 0;
   list-style: none;
 }
 
-/* Pointed at, or while a menu in it is open, --hover behind it (ui.css). */
 .setting-list li {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: var(--control-md);
-  padding: 0 2px 0 8px;
-  border-radius: var(--radius-sm);
+  height: 36px;
+  padding: 0 var(--inset-row);
+  border-radius: var(--radius-md);
 }
 
 /* A pixel up, as words beside icons are. */
@@ -252,28 +315,6 @@
   height: 28px;
   padding: 0 8px;
   user-select: text;
-}
-
-.setting:has(.provider-how) > .setting-label,
-.connect .setting-label {
-  width: 150px;
-}
-
-/* Use the longer location label to align both folder pickers without shortening either label. */
-.projects-settings {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  column-gap: 8px;
-}
-
-.projects-settings > .setting {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-}
-
-.projects-settings .setting-label {
-  width: auto;
 }
 
 .folder-controls {
@@ -341,49 +382,10 @@
   margin-top: 4px;
 }
 
-/* A setting picked at the row's right, its label as long as it is (Toggles' views, its on-or-off ones). */
-.setting-choice {
-  justify-content: space-between;
-  gap: 16px;
-}
-
-/*
- * A dependent setting (Push under Commits): its label 16 in, a tree's elbow to it from just under its setting's label (the
- * user's call, Dec 18: "need to like have a - or an better indication that these are tabbed out ... it looks just
- * misaligned"): a line down 5 in, ├ while another follows it, └ at the last, and a tick across to 5 short of its words.
- */
-.setting-sub {
-  position: relative;
+/* A dependent setting (Push under Commits): its label 16 in, nothing drawn to it (the user's call, Dec 19: "this thing |_
+   symbol is bad"; a tree's elbow till then). */
+.setting-sub > .setting-label {
   padding-left: 16px;
-}
-
-.setting-sub::before,
-.setting-sub::after {
-  position: absolute;
-  left: 5px;
-  border: 0 solid color-mix(in srgb, var(--faint) 60%, transparent);
-  content: "";
-}
-
-.setting-sub::before {
-  top: 0;
-  bottom: 0;
-  border-left-width: 1px;
-}
-
-/* The first of them: from just under its setting's words (3 below them). */
-.setting:not(.setting-sub) + .setting-sub::before {
-  top: -8px;
-}
-
-.setting-sub:not(:has(+ .setting-sub))::before {
-  bottom: 50%;
-}
-
-.setting-sub::after {
-  top: 50%;
-  width: 6px;
-  border-top-width: 1px;
 }
 
 /* One of Settings › Internal prompts: its name, opening to what it's for and its words, to read. */
@@ -455,8 +457,10 @@
 
 .share-person {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 
 .share-name {
@@ -474,15 +478,19 @@
 
 /* A team or project's name typed over in place (its Edit's), as every name is (docs/design.md): its text where its words were, no box or
    background. */
+/* A name typed over in place: no box, its text at the right where its words were (NameSetting keeps what was after them as
+   room at its right). */
 .setting > .setting-rename {
+  flex: 1 1 0;
   padding: 0;
   border: 0;
   background: none;
+  text-align: right;
 }
 
-/* Use the same label column as the member rows so the button starts at the avatars. */
+/* Add a member, under the members at their left. */
 .share-add {
-  margin-top: 2px;
+  padding: 0;
 }
 
 /* Settings › Team's New team: a button under the teams, a little apart, at their left (its form in its place). */
@@ -496,9 +504,9 @@
   gap: 8px;
 }
 
-/* Settings › Team's teams, each its rows, apart from the one before it. */
-.team-settings + .team-settings {
-  margin-top: 16px;
+/* Settings › Team's teams, each its rows, apart from what's before it (Teammate messages, another team) as a section is. */
+.team-settings {
+  margin-top: 32px;
 }
 
 /* A skill's when-to-use-it after its name, cut short to the row (Project settings › Skills). */
@@ -520,4 +528,19 @@
   display: flex;
   gap: 8px;
   padding: 8px 0 4px;
+}
+
+/* The first of a group of sections in Settings' nav (SettingsModal's `apart`): a little room over it. */
+.settings-nav-item[data-apart] {
+  margin-top: 12px;
+}
+
+/* Plugins in Settings: its groups' names and its rows' words on the column's left edge, as every setting's label is (their
+   --hover out past them, as a list's), its buttons at its right edge, as every setting's control is. */
+.settings-page .plugins-part {
+  margin-inline: calc(-1 * var(--inset-row));
+}
+
+.settings-page .plugin-end {
+  margin-right: 0;
 }

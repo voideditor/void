@@ -455,7 +455,7 @@ function projectSettings() {
       icons: [...folder.querySelectorAll("svg")].map(box),
       name: box(folder.querySelector(".folder-name")),
       path: box(folder.querySelector(".folder-path")),
-      label: box(folder.closest(".setting").querySelector(".setting-label")),
+      label: box(folder.closest(".setting").querySelector(".setting-name")),
     },
     envVars: [...m.querySelectorAll('[data-setting="Environment variables"] .setting-list li')].map((li) => ({ box: box(li), icons: [...li.querySelectorAll("svg")].map(box), name: text(li.querySelector(".setting-list-name")) })),
   };
@@ -482,7 +482,7 @@ function dialogs() {
       sidebar: box(document.querySelector(".sidebar")),
       nav: [...m.querySelectorAll(".settings-nav-item")].map((i) => ({ box: box(i), icon: box(iconOf(i)), label: text(i.querySelector(".label")) })),
       closed: [...(page?.querySelectorAll(".archived li") ?? [])].map((li) => ({ label: text(li.querySelector(".label")), svgs: [...li.querySelectorAll(".icon-button svg")].map(box) })),
-      back: head && { svg: box(head.querySelector(".icon-button svg")), title: text(head.querySelector(".connect-title")), column: text(page.querySelector(".setting-label"))?.left },
+      back: head && { svg: box(head.querySelector(".icon-button svg")), title: text(head.querySelector(".connect-title")), column: text(page.querySelector(".setting-name"))?.left },
       methods: [...m.querySelectorAll(".connect-method")].map((l) => ({ radio: box(l.querySelector(".radio")), label: text(l.querySelector(":scope > span")) })),
     },
   };

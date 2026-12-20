@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ChevronRight, Folder, FolderMinus, FolderPlus, Info, Pencil, Trash2, UserRound, UsersRound } from "lucide-react";
-import { useState, type DragEvent, type ReactNode } from "react";
+import { ChevronRight, Folder, FolderMinus, FolderPlus, Pencil, Trash2, UserRound, UsersRound } from "lucide-react";
+import { useRef, useState, type DragEvent, type ReactNode } from "react";
 import { NO_PROJECT, type CloudState, type MemoryScope, type Project, type TeamProjectLink } from "../../shared/types";
 import { api, pathOf } from "../api";
 import { NameInput } from "../NameInput";
@@ -31,7 +31,11 @@ export function SettingScope({ scope }: { scope: Scope }) {
   );
 }
 
-/** A setting's label and controls, followed by its scope in Project settings. */
+/**
+ * A setting: its label, and under it what it's for (its `tip`), the same way on every one (the user's call, Dec 20: "nonuniform
+ * way of doing text and descriptions"; an (i) to point at till then); its control at the row's right; its scope after, in
+ * Project settings.
+ */
 export function Setting({ label, tip, className, scope, disabled, children }: {
   label: string;
   tip?: string | undefined;
@@ -43,12 +47,8 @@ export function Setting({ label, tip, className, scope, disabled, children }: {
   return (
     <div className={clsx("setting", className)} aria-disabled={tip ? undefined : disabled} data-disabled={tip && disabled || undefined}>
       <span className="setting-label">
-        {label}
-        {tip && (
-          <Tip label={tip} openOnClick>
-            <button type="button" className="setting-info" aria-label={`About ${label}`}><Info size={14} /></button>
-          </Tip>
-        )}
+        <span className="setting-name">{label}</span>
+        {tip && <span className="setting-about">{tip}</span>}
       </span>
       {children}
       {scope && <SettingScope scope={scope} />}
@@ -130,6 +130,15 @@ export function ProjectLinks({ teamId, projects, actions, current }: { teamId: s
 /** Team management actions share one menu. Project details have a standalone Edit button. */
 export function NameSetting({ name, label, scope, onRename, menu }: { name: string; label: string; scope?: Scope; onRename: (name: string) => void; menu?: MenuEntry[] }) {
   const [editing, setEditing] = useState(false);
+  const value = useRef<HTMLSpanElement>(null);
+  // Typed over in place (its words at the row's right): what was after them kept as room, so its text ends where theirs did.
+  const [room, setRoom] = useState(0);
+  const edit = () => {
+    const words = value.current?.getBoundingClientRect();
+    const row = value.current?.closest(".setting")?.getBoundingClientRect();
+    setRoom(words && row ? row.right - words.right : 0);
+    setEditing(true);
+  };
   const done = (next: string | null) => {
     setEditing(false);
     if (next) onRename(next);
@@ -137,14 +146,14 @@ export function NameSetting({ name, label, scope, onRename, menu }: { name: stri
   return (
     <Setting label="Name" scope={scope}>
       {editing ? (
-        <NameInput className="setting-rename" label={label} value={name} onDone={done} />
+        <NameInput className="setting-rename" label={label} value={name} style={{ paddingRight: room }} onDone={done} />
       ) : (
         <>
-          <span className="setting-value">{name}</span>
+          <span ref={value} className="setting-value">{name}</span>
           {menu ? (
-            <MoreMenu className="icon-button small" entries={[{ label: "Edit team name", icon: <Pencil size={14} />, run: () => setEditing(true) }, ...menu]} />
+            <MoreMenu className="icon-button small" entries={[{ label: "Edit team name", icon: <Pencil size={14} />, run: edit }, ...menu]} />
           ) : (
-            <button type="button" className="button ghost" onClick={() => setEditing(true)}>
+            <button type="button" className="button ghost" onClick={edit}>
               <Pencil size={14} />
               Edit
             </button>

@@ -255,7 +255,7 @@ const pastConnections = async (page) => {
     const { app, page, logs } = await launch(FRESH);
     check((await shown(page)) === "app", "opened again, it goes straight to the app", await shown(page));
     await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
-    const row = page.locator('.page.settings [data-section="account"] .setting', { has: page.locator('.setting-label:text-is("Email")') });
+    const row = page.locator('.page.settings [data-section="account"] .setting', { has: page.locator('.setting-name:text-is("Email")') });
     await row.waitFor();
     check((await row.locator(".setting-value").innerText()) === EMAIL, "Settings › Account: the account's email", await row.innerText());
     await shot(app, "settings-account");

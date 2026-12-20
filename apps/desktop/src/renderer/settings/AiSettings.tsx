@@ -71,7 +71,7 @@ export function ProviderSettings({ active, onUnsavedChange, onEscapeChange, sign
     <>
       {settings.providers.map((p) => (
         <div key={p.id} className="setting">
-          <span className="setting-label">{p.name}</span>
+          <span className="setting-label"><span className="setting-name">{p.name}</span></span>
           <span className="provider-how">{p.how}</span>
           <MoreMenu className="icon-button small" entries={[{ label: "Remove provider", icon: <Trash2 size={14} />, run: () => remove(p), danger: true }]} />
         </div>
@@ -244,8 +244,10 @@ function ConnectForm({ choice, onConnect, onSignIn, onBack, onUnsavedChange, onE
       {option.fields.map((f) => (
         <div key={f.name} className="setting">
           <span className="setting-label">
-            {f.label}
-            {f.optional && <span className="setting-optional"> (optional)</span>}
+            <span className="setting-name">
+              {f.label}
+              {f.optional && <span className="setting-optional"> (optional)</span>}
+            </span>
           </span>
           <FieldInput label={`${fieldPrefix} ${f.label}`} field={f} value={valueOf(f)} onChange={(v) => setTyped((all) => ({ ...all, [f.name]: v }))} />
         </div>

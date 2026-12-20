@@ -138,7 +138,8 @@ menus and buttons with words, 12 for a × or a chevron. A setting's row is 36.
 
 Content in a pane is inset `--inset` (16); a row's words are `--inset-row` (8) in from its edge, so a list's words line
 up with a bar's title. A chat's messages and input box are 32 in from its pane's sides (its messages 720 wide at most; its input
-box, as a board's, `--bar-width`, 1100, at most, and what sits on it, its asks, what's running, a suggestion: the same bar on
+box, as a board's, `--bar-width`, 760, at most (the user's call, Dec 20, of the redesign's: "the width of the bar seems better
+instead of making it the full size"; 1100 till then), and what sits on it, its asks, what's running, a suggestion: the same bar on
 a board and in a chat, the user's call, Dec 19: "the chatbar seems slightly less long in session vs projectboard fix"); a side chat's, in the column beside
 it, `--inset`, as any pane's content. Between buttons with words, 8; icon buttons, 2 to 4; groups of rows, 12; rows in a list, 2.
 
@@ -253,18 +254,19 @@ A choice with a checkbox before its words (bringing other apps' servers over): i
 (`.option-detail`, `--text-sm` in `--muted`, wrapped), 4 by 8 in, the checkbox on the name's middle; `--hover` when
 pointed at, and clicking anywhere on it toggles it.
 
-### On or off — `Picker`, `.setting-choice`
+### On or off — `Switch`, `Picker`, `.setting-switch`, `.setting-choice`
 
-In Settings, something on or off is never a switch: it's a dropdown of the two (`Picker`, a pill), each in words saying what it does
-(Caffeinate or Don’t caffeinate, Share or Don’t share, Ask or Full access), the one it is in the pill; and so is a choice
-of a few (New worktree mode offers Void's version or Git's default). Settings'
-are words alone, no icon in the pill or its list. In a setting's row it's at the row's right, its list lined up
-with its right, and the row's label says what it's about (While agents are running, Analytics), as long as it is
-(`.setting-choice`). A dependent row (Push under Commits, for example) has its label 16 in (`.setting-sub`), and a tree's
-elbow to it from just under its setting's label (a line 5 in, `--faint` at 60%: ├ while another dependent row follows,
-└ at the last, a tick across to 5 short of its words; the user's call, Dec 18: "need to like have a - or an better
-indiactin that these are tabbed out ... it looks just misaligned").
-When its parent setting is off, the row stays in place at 40% opacity and its picker is disabled.
+In Settings, something on or off whose row's name says what's on is a switch (`Switch`, `.switch`; the user's calls, Dec
+20: "the toggle buttons should look like how cursor does them", "make it black and white toggle bg instead of blue"):
+Cursor's, 32 by 18, its knob 14 sliding in 120ms; off, its track `--text` at 20% and its knob white; on, its track
+`--accent` (black, or white in dark) and its knob `--on-accent`. No hover; never dimmed: till it's read it's there but
+unseen. Interrupt review bots and Analytics are switches (on at first). One whose name doesn't say what's on (While agents
+are running: Caffeinate or Don’t caffeinate) is a dropdown of the two (`Picker`, a pill), each in words saying what it does,
+the one it is in the pill; and so is a choice of a few (New worktree mode offers Void's version or Git's default), or of
+three where a project can go by the global one (Automatic memories). Settings' dropdowns are words alone, no icon in the
+pill or its list, outlined on `--input` at the row's right, its list lined up with its right. A dependent row (Push under
+Commits, for example) has its name 16 in (`.setting-sub`), nothing drawn to it (the user's call, Dec 19: "this thing |_
+symbol is bad"). When its parent setting is off, the row stays in place at 40% opacity and its picker is disabled.
 
 ### Schedule — `ScheduleFields`, `SchedulePill`, `.schedule`
 
@@ -679,8 +681,9 @@ the Welcome screen in `--muted` with a line on either side, 12px from the text.
 
 ### Count — `.count`
 
-A number, or a word, after words (a tab's; a menu choice's tag, as Providers' Recommended), right after them: 18 tall,
-`--radius-full`, `--text-xs` in `--muted` on `--bubble`.
+A number, or a word, after words (a tab's; a menu choice's tag, as Providers' Recommended), right after them: plain words,
+`--text-sm` in `--faint`, its figures all one width, never a bubble, which reads as a button (the redesign's, Dec 20; an 18
+tall `--bubble` pill till then).
 
 ### Link — `.link`
 
@@ -700,8 +703,9 @@ says so (Error popup, "Couldn’t open the preview").
 ### Menu — `.menu`
 
 Radix's menus, selects and context menus, and cmdk's lists: on `--input`, outlined, `--radius-md`, `--shadow-md`, 4 in
-(the model menu and its Effort levels: no shadow, their outline only). Its items (`.menu-item`) are list items with
-`--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too), as Keys draws it. Every menu, select and list
+(the model menu and its Effort levels: no shadow, their outline only). Its items (`.menu-item`) are list items, dense, 24
+tall (the user's calls: "menus need to be high info density"; Dec 20, the redesign's: "the size/spacing in the menu ... are
+better"; 28 till then), with `--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too), as Keys draws it. Every menu, select and list
 alike: the item pointed at (or come to by the keys) on `--hover`; the one picked, or on, on `--selected`, darker, never
 a check; and as wide as what's in it, never narrowed to what opened it; longer than 420, or than the room there is
 (Radix's available height), it scrolls inside its border, never past the window's edge nor over most of the window: a list
@@ -1013,7 +1017,8 @@ under it (`--text-sm` in `--muted`; past 8 lines it scrolls); both can be select
 words that say where in Settings a link there (Link, Lit: "Sign in again in Settings › Providers.", the agent's Sign in; "Add
 a provider in Settings…", Add a provider), the popup kept, for Retry once that's done; Retry (a small button, 8 under them)
 where trying again can help; × (a small icon button) at its top right. It slides in from the right (0.15s); dragged, it
-stays put: it's never swiped away, and a drag over its words selects them. It stays till it's closed, retried, or what
+stays put: it's never swiped away, and a drag over its words selects them. Closed, it fades (0.1s) and never takes the
+pointer as it goes: a click or a folder dropped where it was reaches what's under it at once. It stays till it's closed, retried, or what
 failed is gone (its view closed, the error cleared); closed, it's back
 only when it fails again (what's polled stops polling while it fails); the same error again doesn't stack; past three, the oldest go; the newest on top, 8 apart. `showError(title, error)` for something
 just done that failed; `useErrorPopup(error, title, retry)` for one that stands (a load, a send).
@@ -1091,7 +1096,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Everyone and each one who made a task there); none of who sees them. With none, "Send a message to start a session" in its
   middle (Empty); with none left by its filter, "No sessions match" in its first heading's place, its words where that heading's
   name would be (`.empty`). Under it,
-  scrolled, a column at most 1100 wide in the middle (32 in at least, as a chat's: the user's call, Dec 19, "the bar for
+  scrolled, a column at most 760 wide in the middle (`--bar-width`, its box's: the user's call, Dec 20, of the redesign's
+  board, its rows' places "look way better"; 1100 till then; 32 in at least, as a chat's: Dec 19, "the bar for
   projectboard looks different location from agent slightly fix"), its tasks (Task row) from the top, in groups, each
   with a heading as wide as its rows and 36px tall. The heading is transparent at rest and while dragging a task.
   On hover, it shows `--hover` inset 1px from the top and bottom. No room between groups, nor between a heading and its
@@ -1221,7 +1227,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   never moved by opening or folding, and is in Makes' color (the user's call, Dec 18: "expanding/collapsing jitters just
   me ... should be just consistent look like how session option picker looks"). Makes is as wide as its picked choice's words, fitting them (the user's call, Dec 18: "it should fit naturally": kept as
   wide as its widest choice, it left too much room after its mark). Below the box, its arrows and the Worktree and Project
-  pickers sit on the left. The model and permissions stay together on the right and wrap if space runs out. Every box's
+  pickers sit on the left. The model and permissions stay together on the right and wrap if space runs out. Under the box,
+  its pills' words are quieter than the box, `--muted`, `--text-sm` (the user's call, Dec 20, of the redesign's: "the
+  colors/font of all the bottom row options are good"; their words and icons as they were). Every box's
   pills (a board's and a chat's alike) are as wide as their words rounded up to a whole pixel, so the model's picker sits
   to the pixel in the same place on a board and in a chat (the user's call, Dec 19: "when i switch between projectpage and
   chatpage the model name picker shifts afew pixels"; a chat's weren't rounded, putting it 1-2 over).
@@ -1481,8 +1489,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   press meanwhile does nothing (never dimmed: it's waiting, not off); full, it goes on (→ too, ← back); a page once read
   is ready at once when gone back to; its words rise in as it's shown, never with a scrollbar ("a scrollbar appears and
   then disappers ... just dont show scrollbar in that modal ever": it still scrolls, unseen, on a short window). Once its
-  first two pages have been read (Pick a starting bot reached), ever, on this computer, it opens on Pick a starting bot,
-  every page ready ("remember if the user has seen the onboarding before, ever"). Page 3, "Pick a starting bot", no picture: Build
+  first two pages have been read (Pick a starter bot reached), ever, on this computer, it opens on Pick a starter bot,
+  every page ready ("remember if the user has seen the onboarding before, ever"). Page 3, "Pick a starter bot" (the user's words, Dec 20; "Pick a starting bot" till then), no picture: Build
   for me first (its sparkle, "Recommended", "Builds it with you in a session, from what you've written", ↗; picked at
   first: its button says Start session), then "Or start from", centered between two
   `--border` hairlines ("Or start from should be h centered no?"), and the eight bots to start from, two by two, each its
@@ -1673,14 +1681,24 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   down and 24 apart, each part under a section label, 4 apart: In your other apps, the servers set up there, each an option
   (checked), the apps it's in and its command or address as its detail; and Popular, the curated ones' first six, as the
   Plugins page lists them; Continue (primary, large) last, 32 down, at the left.
-- **Setting explanations** use a small `Info` icon (14px, `--faint`) 6px to the right of the setting name.
-  Hover, keyboard focus and click each show the tooltip. Clicking a visible hint keeps it open. The label and selected value have no help tooltip.
-- **Settings** has a column of sections, with Account first and About last.
-  New projects follows Team. Each team’s project links show a folder, “[project name] settings” and a
-  chevron. They start at the same left edge as the Team projects heading. The ⋯ beside a link opens
-  its menu. Beside the navigation, every section, one under the other, 24 apart (32 under the last), in a column at most 640 wide in
-  the middle, each as tall as what's in it: its name in a divider, then its rows, undivided; each setting a row 36 tall:
-  its name (104 wide, 150 in Providers, or as wide as the longest label in New projects), then its control. A section
+- **Setting explanations** are a line under the setting's name, `--text-sm` in `--muted` (`.setting-about`), the same way
+  on every setting, never an icon to point at (the user's call, Dec 20: "nonuniform way of doing text and descriptions"; an
+  `Info` (i) beside its name till then).
+- **Settings** has a column of sections, with Account first and About last; in its nav each is its icon (14, as a
+  sidebar row's) and name, in groups a little apart (12): Account and Team; New projects to Internal prompts; Closed chats
+  and Archived worktrees; About (the redesign's, Dec 20). New projects follows Team. Each team’s project links show a
+  folder, its name and a chevron after it, never at the row's far end (the user's call, Dec 20, of the redesign's "long
+  rows with a right arrow that looks weird"), each row 36 tall, under its list's label at the column's edge. The ⋯ beside a
+  link opens its menu. Beside the navigation, every section, one under the other, 40 apart, in a column at most 640 wide in
+  the middle, each as tall as what's in it: its name (`.settings-heading`: the words' own size, semibold, no rule after
+  it), then its rows, undivided, nothing boxed (Dec 19). Every setting is one row, at least 40 tall, the same way (the
+  user's call, Dec 20: "everythings floating, nonuniform way of doing text and descriptions"): at its left its name, and
+  under it what it's for; at its right its control, a picker outlined on `--input` (never words alone), a switch, a
+  button, or its value in `--muted`; in Project settings its scope after it, every scope in one column at the right (a row
+  with no name of its own, View memories or Environment variables, its control at its left). A list (members, keys,
+  plugins, a team's projects) is under its name, its rows 36 tall, their words on the column's edge, `--hover` out past
+  them; what adds to it (Add a member, Add a provider) under it, at its left. A folder (New projects' two, a project's) is
+  one size wherever it is, 300 by 48, at its row's right. A team's rows are 32 apart from what's before them. A section
   chosen is scrolled to 24 down, just under the page's top fade. Its sections' list follows the page: the one across the
   line a divider's height down (so one scrolled to is) is chosen, or at the page's end, the last. A link into Settings
   shows what it points at in the middle of the page, lit (Lit). Internal prompts (they were Skills, the user's to change,
@@ -1693,14 +1711,16 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   red: "Void unlinks your GitHub account, and signs out the GitHub CLI if Void signed it in."; it does just that, never
   signing out one signed in before), or Not connected with Connect (Connect GitHub, straight to its steps). No GitHub
   Access (void-swarm's repositories): that was for review bots in the cloud, out of the app for now. New projects has no
-  GitHub of its own. Default project location and Default worktree location use the same 60px panels as Project settings. Each
-  shows an 18px folder icon with the name over the path. Click the panel to choose a folder or drop one onto
+  GitHub of its own. Default project location and Default worktree location use the same 300 by 48 panels as Project
+  settings, at their rows' right. Each shows an 18px folder icon with the name over the path. Click the panel to choose a folder or drop one onto
   it. A custom folder has Reset beside it. **Toggles** lists New worktree mode after New Task Mode, a dropdown for
   how each task, branch or review gets its worktree. “Void's version (fast)” uses copy-on-write to include
   ignored files such as node_modules. “Git's default (slow)” leaves them out. On Windows, Void copies file by file,
   so the speed labels switch places. The faster mode starts selected (`defaultWorktreeMode`).
   **Team** starts with Teammate messages, Ask by default or Accept. One choice applies to the signed-in account across all
-  teams and devices. Its tooltip asks “Should we wait for you to approve agent messages from teammates?”
+  teams and devices. Under its name: “Should we wait for you to approve agent messages from teammates?” Each team's
+  Members are one list under its name, Add a member under it. A name (a team's, a project's) is typed over in place:
+  no box, its text at the right where its words were, what was after them (⋯, Edit) kept as room.
   Each team lists its shared projects and this computer’s local projects separately. Opening another team’s
   project switches teams before displaying its settings. Any member can revoke keys left inactive by older versions.
   **Providers** and **Plugins** each manage their own connections on this computer. They apply across
@@ -1732,11 +1752,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (at first) and models grouped by provider. It’s disabled when saving is off. Both defaults apply on this
   device. After the user or Main agent marks the whole shared task Done and the final reply finishes
   successfully, one background call can create or revise up to five memories.
-  Then Interrupt review bots, Cancel (at first) or Don’t cancel. Its tooltip asks “Should we cancel old review bots?”
+  Then Interrupt review bots, a switch, on at first (canceling old review bots), under its name “Should we cancel old
+  review bots?”
   Then While agents are running, Caffeinate (at first) or Don’t caffeinate: caffeinating, the
   computer doesn't sleep on its own while an agent's at work (its reply going and not waiting on the user, or a background
   agent of its), as `caffeinate` keeps a Mac awake; its screen still sleeps (`main/caffeinate.ts`). Then Theme, Search
-  engine, and Analytics, Share (at first) or Don’t share.
+  engine, and Analytics, a switch, on (sharing) at first; off, its privacy mode.
 - **About** follows Archived worktrees at the bottom of Settings. Void version shows the running version. Check for updates
   shows Checking… and then Up to date if there's no newer release. When there's an update, the button changes to
   Update and the row shows the download status, then the version that's ready to install.
@@ -1884,7 +1905,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   a Manage billing button for the owner who can manage it. On Free or Free trial this opens that team’s billing
   page. On Team it opens Stripe. Each team gets its first seat free. Each additional member costs $20 per month.
   A one-person team costs $0 and cannot start checkout. Two members cost $20, three cost $40 and four cost $60 per month.
-  When someone clicks Join team on an active paid team, the payer sees them under Join requests. The payer approves
+  When someone clicks Join team on an active paid team, the payer sees them under Join requests (a list under its name,
+  as Members is: each a row, Decline and Approve at its right). The payer approves
   each addition, including the second member. Approve asks “Add Sam to Acme?” and shows the change in the monthly
   total, e.g. “This will increase your bill from $20 to $40/mo.” Decline leaves the roster and bill unchanged.
   Removing a member lowers the bill automatically.

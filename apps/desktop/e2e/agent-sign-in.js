@@ -179,7 +179,7 @@ ${acp("cursor", [{ type: "terminal", id: "login", name: "Log in", args: ["--logi
 
   /** The providers Settings shows connected: name, and how. */
   const connected = () =>
-    page.locator(".settings-page .setting:has(.provider-how)").evaluateAll((els) => els.map((el) => [el.querySelector(".setting-label").textContent, el.querySelector(".provider-how").textContent]));
+    page.locator(".settings-page .setting:has(.provider-how)").evaluateAll((els) => els.map((el) => [el.querySelector(".setting-name").textContent, el.querySelector(".provider-how").textContent]));
   const popups = () => page.locator('.error-popup[data-state="open"]').evaluateAll((els) => els.map((el) => [el.querySelector(".error-popup-title")?.textContent, el.querySelector(".error-popup-message")?.textContent]));
   const form = (name) => page.locator(`form[aria-label="Connect ${name}"]`);
   const waiting = (name) => form(name).locator(".waiting").textContent({ timeout: 100 }).catch(() => null);

@@ -594,7 +594,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.locator(".board-more").click();
   await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
   const settings = await followProjectLink(page, "demo");
-  check(recurring().length === 2 && !(await settings.locator('.setting-label:text-is("Repeats")').count()), "Project settings omit Repeats even with active schedules");
+  check(recurring().length === 2 && !(await settings.locator('.setting-name:text-is("Repeats")').count()), "Project settings omit Repeats even with active schedules");
   await page.keyboard.press("Escape");
   await closeSettingsAfterProject(page);
 

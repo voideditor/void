@@ -187,7 +187,7 @@ const mutedNow = (page) => page.evaluate(() => {
   await page.waitForFunction(() => document.querySelector(".alert.invite .copy-field input")?.value.includes("/join/invite-"));
   check((await dialog.locator(".alert-title").textContent()) === "Invite people to Acme" &&
     !(await dialog.locator(".share-new, .share-add, .setting-rename").count()) &&
-    !(await dialog.locator(".setting-label", { hasText: /^Name$/ }).count()), "The invite dialog names the team in its title and omits team management rows");
+    !(await dialog.locator(".setting-name", { hasText: /^Name$/ }).count()), "The invite dialog names the team in its title and omits team management rows");
   const picked = () => field.evaluate((el) => ({ start: el.selectionStart, end: el.selectionEnd, length: el.value.length }));
   await field.click();
   const onClick = await picked();
@@ -327,7 +327,7 @@ const mutedNow = (page) => page.evaluate(() => {
     const range = document.createRange();
     range.selectNodeContents(el);
     const r = range.getBoundingClientRect();
-    return { x: r.x, middle: r.y + r.height / 2 };
+    return { right: r.right, middle: r.y + r.height / 2 };
   });
   await settingsAction(page, nameRow, "Edit team name");
   await page.waitForFunction(() => document.activeElement?.matches(".team-settings .setting-rename"), null, { timeout: 3000 }).catch(() => {});
@@ -338,14 +338,15 @@ const mutedNow = (page) => page.evaluate(() => {
       focused: document.activeElement === el,
       value: el.value,
       picked: [el.selectionStart, el.selectionEnd],
-      x: r.x + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft),
+      // Its words at its right (as the name's are, at its row's right): where they end.
+      right: s.textAlign === "right" ? r.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight) : null,
       middle: r.y + r.height / 2,
       box: [s.borderTopWidth, s.backgroundColor],
       edit: el.closest(".setting").querySelectorAll('[aria-label="More"]').length,
     };
   });
   check(
-    typedOver.focused && typedOver.value === "Acme" && same(typedOver.picked, [0, 4]) && near(typedOver.x, wordsAt.x) && near(typedOver.middle, wordsAt.middle) && same(typedOver.box, ["0px", "rgba(0, 0, 0, 0)"]) && typedOver.edit === 0,
+    typedOver.focused && typedOver.value === "Acme" && same(typedOver.picked, [0, 4]) && near(typedOver.right, wordsAt.right) && near(typedOver.middle, wordsAt.middle) && same(typedOver.box, ["0px", "rgba(0, 0, 0, 0)"]) && typedOver.edit === 0,
     "Edit: the name typed over in place, focused, all of it picked out, its text where its words were, no box; Edit gone meanwhile",
     { wordsAt, typedOver },
   );
@@ -366,7 +367,7 @@ const mutedNow = (page) => page.evaluate(() => {
   await settingsAction(page, nameRow, "Edit team name");
   await page.waitForFunction(() => document.activeElement?.matches(".team-settings .setting-rename"), null, { timeout: 3000 }).catch(() => {});
   await page.keyboard.type("Acme");
-  await page.locator('.settings-section[data-section="share"] > .divider').click();
+  await page.locator('.settings-section[data-section="share"] > .settings-heading').click();
   await page.waitForFunction(() => document.querySelector(".team-switcher .label")?.textContent === "Acme", null, { timeout: 5000 }).catch(() => {});
   const away = { name: await nameRow.locator(".setting-value").textContent(), saved: cloud.db.orgs.find((o) => o.id === ACME).name };
   check(same(away, { name: "Acme", saved: "Acme" }), "a click away saves it too", away);

@@ -45,16 +45,24 @@ function Requests({ team }: { team: BillingTeam }) {
     });
     if (yes) review.mutate({ action: "approve", userId: person.userId, seats: team.seats });
   };
-  return team.requests.map((person, i) => (
-    <Setting key={person.userId} label={i === 0 ? "Join requests" : ""}>
-      <span className="setting-value share-person">
-        <Avatar name={person.name} />
-        <span className="share-name">{person.name}</span>
-      </span>
-      <button type="button" className="button ghost" disabled={review.isPending} onClick={() => review.mutate({ action: "decline", userId: person.userId, seats: team.seats })}>Decline</button>
-      <button type="button" className="button" disabled={review.isPending || team.status !== "active"} onClick={() => void approve(person)}>Approve</button>
+  if (!team.requests.length) return null;
+  // A list under its name, as Members is (the user's call, Dec 20: nothing floating).
+  return (
+    <Setting label="Join requests" className="list-setting share-requests">
+      <ul className="setting-list">
+        {team.requests.map((person) => (
+          <li key={person.userId} className="share-request">
+            <span className="share-person">
+              <Avatar name={person.name} />
+              <span className="share-name">{person.name}</span>
+            </span>
+            <button type="button" className="button ghost" disabled={review.isPending} onClick={() => review.mutate({ action: "decline", userId: person.userId, seats: team.seats })}>Decline</button>
+            <button type="button" className="button" disabled={review.isPending || team.status !== "active"} onClick={() => void approve(person)}>Approve</button>
+          </li>
+        ))}
+      </ul>
     </Setting>
-  ));
+  );
 }
 
 /** Owners alone. A browser visit never grants a seat or turns on sync locally. */

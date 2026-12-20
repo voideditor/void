@@ -778,7 +778,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // clicking next ... cannot goto next page until the button loads, the next button bg slowly fills left to right", then,
   // of four versions, "C", "light mode in light mode dark mode in dark mode"): a dialog, its page's words over its picture:
   // 1 of 3, Bots review changes before they reach main; Next filling as it's read (pressed meanwhile, nothing), then on;
-  // 2 of 3, what bots learn from; Back to a page read, its Next full at once; 3 of 3, Pick a starting bot: Build for me
+  // 2 of 3, what bots learn from; Back to a page read, its Next full at once; 3 of 3, Pick a starter bot: Build for me
   // (recommended, picked at first: Start session) or one of the bots to start from (Start with its name). Started from
   // Tests: its instructions after the bot's, the dialog gone, the bot's instructions typed in at their end.
   const onboard = page.locator(".onboard");
@@ -863,7 +863,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       backAgain.ready &&
       same(third, {
         step: "3 of 3",
-        title: "Pick a starting bot",
+        title: "Pick a starter bot",
         build: "Build for me RecommendedBuilds it with you in a session, from what you've written",
         buildPicked: true,
         starters: ["UI quality", "Tests", "Code quality", "Security", "Accessibility", "Performance", "Docs", "No flashes"],
@@ -874,12 +874,12 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       testsLabel === "Start with Tests" &&
       !!startedFrom &&
       !!typedIn,
-    "Onboard me: a dialog, 1 of 3 (Bots review changes before they reach main, its picture, nothing under its title for now), Next filling as it's read (pressed meanwhile, nothing; ready after its 5s); 2 of 3 (what bots learn from: Sessions, Git history, Teammate sessions, Memories); Back to a page read, ready at once; 3 of 3, Pick a starting bot: Build for me (recommended, picked: Start session) or the 8 to start from; Start with Tests adds its instructions after the bot's, the bot's instructions typed in at their end",
+    "Onboard me: a dialog, 1 of 3 (Bots review changes before they reach main, its picture, nothing under its title for now), Next filling as it's read (pressed meanwhile, nothing; ready after its 5s); 2 of 3 (what bots learn from: Sessions, Git history, Teammate sessions, Memories); Back to a page read, ready at once; 3 of 3, Pick a starter bot: Build for me (recommended, picked: Start session) or the 8 to start from; Start with Tests adds its instructions after the bot's, the bot's instructions typed in at their end",
     { first, filling, stillFirst, firstWait, second, backAgain, third, testsLabel, now: reviewers().find((r) => r.name === "Tests")?.instructions },
   );
 
   // Seen before (its first two pages read, on this computer, ever: the user's call, Dec 18): opened again, it's on Pick a
-  // starting bot at once, every page ready (Back to them with no wait).
+  // starter bot at once, every page ready (Back to them with no wait).
   await openOnboarding();
   const reopened = await pageLook();
   const reopenedPick = await onboard.evaluate((d) => !!d.querySelector(".onboard-build[data-picked]"));
@@ -887,8 +887,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const backSeen = await pageLook();
   await page.locator(".onboard-next").click();
   check(
-    reopened.step === "3 of 3" && reopened.title === "Pick a starting bot" && reopened.ready && reopened.back && reopenedPick && backSeen.step === "2 of 3" && backSeen.ready,
-    "seen before, it opens on Pick a starting bot (Build for me picked), every page ready: Back to the one before, its Next full at once",
+    reopened.step === "3 of 3" && reopened.title === "Pick a starter bot" && reopened.ready && reopened.back && reopenedPick && backSeen.step === "2 of 3" && backSeen.ready,
+    "seen before, it opens on Pick a starter bot (Build for me picked), every page ready: Back to the one before, its Next full at once",
     { reopened, reopenedPick, backSeen },
   );
 
@@ -976,7 +976,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click({ button: "right" });
   await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
   const settings = await followProjectLink(page, "demo");
-  check(!(await settings.locator('.setting-label:text-is("Reviewers")').count()), "Project settings omit Reviewers even with saved bots");
+  check(!(await settings.locator('.setting-name:text-is("Reviewers")').count()), "Project settings omit Reviewers even with saved bots");
   await page.keyboard.press("Escape");
   await closeSettingsAfterProject(page);
 
@@ -1066,7 +1066,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.locator(".bot-page .bot-instructions-box").waitFor();
   await sleep(400);
   const notForDocs = await onboard.count();
-  check(autoOpened && autoStep === "3 of 3" && autoClosed && notForDocs === 0, "a bot with under 5 words written (made in the box of 3) opens on its onboarding as its Instructions are come to (seen before: on Pick a starting bot; Escape closes it); one with 5 (Docs) doesn't", { autoOpened, autoStep, autoClosed, notForDocs });
+  check(autoOpened && autoStep === "3 of 3" && autoClosed && notForDocs === 0, "a bot with under 5 words written (made in the box of 3) opens on its onboarding as its Instructions are come to (seen before: on Pick a starter bot; Escape closes it); one with 5 (Docs) doesn't", { autoOpened, autoStep, autoClosed, notForDocs });
 
   check(logs.length === 0, "no errors", logs);
   await app.close();

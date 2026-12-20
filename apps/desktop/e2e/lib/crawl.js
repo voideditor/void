@@ -370,7 +370,9 @@ async function popup(page, screen, c, label, how, result, path = []) {
     }
     const before = await page.evaluate(() => window.__crawl.popups());
     // What the system applies (the theme: the window's colors come a frame or two after it's picked): one stop on the way.
-    const slow = screen.slow?.[c.name] ? { stops: 1, minStop: 0 } : {};
+    // A theme picked: its name a frame, the pointer's :hover under the shut menu the next (the browser's), then the window
+    // recolored (main's, a moment on): two stops on the way, neither the app's to draw sooner.
+    const slow = screen.slow?.[c.name] ? { stops: 2, minStop: 0 } : {};
     result(await watch(page, () => page.mouse.click(now.x, now.y), { hoverLag: true, ...slow }), `${item.name}: ${what}`);
     // What it opened (a dialog asking first): shut as it would be.
     const after = await page.evaluate(() => window.__crawl.popups());

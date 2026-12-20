@@ -171,7 +171,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   const localScope = "Only you";
   const gitRows = projectSettings.locator('[data-section="git"]');
   const option = (label) => gitRows.locator(`button.pill[aria-label="${label}"]`);
-  const setting = (label) => projectSettings.locator(".setting", { has: page.locator(`.setting-label:text-is("${label}")`) });
+  const setting = (label) => projectSettings.locator(".setting", { has: page.locator(`.setting-name:text-is("${label}")`) });
   const shownProject = (id = "p-both") => page.evaluate((pid) => window.api.getState().then((s) => s.projects.find((p) => p.id === pid)), id);
   async function openBoth() {
     await projectRow("both").hover();
@@ -183,7 +183,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
       const icon = row.querySelector(':scope > .setting-scope[role="img"]:last-child');
       const box = icon?.getBoundingClientRect();
       return {
-        label: row.querySelector(".setting-label, button")?.textContent,
+        label: row.querySelector(".setting-name, button")?.textContent,
         scope: icon?.getAttribute("aria-label"),
         gap: box?.width ? row.getBoundingClientRect().right - box.right : null,
       };
@@ -221,7 +221,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   }
   check((await option("Push").textContent()) === "Ask first" && (await option("Pull requests").textContent()) === "Use pull requests" &&
     shared(acmeBoth).prs === undefined, "Team projects start with Ask first and Use pull requests before GitHub is connected");
-  check(!(await gitRows.locator(".setting-info").count()), "Owners with a repository see no read-only help");
+  check(!(await gitRows.locator(".setting-about").count()), "Owners with a repository see no read-only help");
   await shot("team-owner");
   await pick("Push", "Push without asking");
   check(await within(() => shared(acmeBoth).push === "allow"), "An owner edits the team's Push instruction", shared(acmeBoth));
@@ -256,10 +256,10 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
       (await gitRows.locator("button.pill").count()) === 1 && (await option("Merge into").isEnabled()),
     "Members see the owner's settings and can pick only the local merge target", await gitRows.locator(".setting").allTextContents(),
   );
-  const help = gitRows.locator(".setting-label button.setting-info");
-  check(same(await help.evaluateAll((icons) => icons.map((icon) => icon.getAttribute("aria-label"))),
-    ["About Commits", "About Push", "About Pull requests", "About Create PR", "About Merge PR"]), "Each read-only instruction has a help icon beside its label");
-  check(!!(await tipOf(setting("Push").getByRole("button", { name: "About Push" }), "Only team owners")), "The Push help icon explains who can edit it");
+  // What each is for, under its label, as every setting's is (the user's call, Dec 20; an (i) to point at till then).
+  const help = await gitRows.locator(".setting:has(.setting-about)").evaluateAll((rows) => rows.map((r) => r.querySelector(".setting-name")?.textContent));
+  check(same(help, ["Commits", "Push", "Pull requests", "Create PR", "Merge PR"]), "Each read-only instruction says what it's for under its label", help);
+  check(((await setting("Push").locator(".setting-about").textContent()) ?? "").includes("Only team owners"), "Push says who can edit it, under its label");
   await option("Merge into").click();
   await page.getByRole("menuitem", { name: "release", exact: true }).click();
   check(await within(async () => local().mergeInto === "release" && (await option("Merge into").textContent()) === "release") &&

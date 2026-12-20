@@ -354,16 +354,10 @@ async function exercise(cloud) {
     ["Team", "Teammate messages", "Should we wait for you to approve agent messages from teammates?", "teammate-info"],
   ]) {
     await host.locator(".settings-nav").getByRole("button", { name: tabName, exact: true }).click();
-    const info = host.getByRole("button", { name: "About " + label, exact: true });
-    assert.equal(await info.evaluate((el) => el.tabIndex), 0);
-    await info.hover();
-    const tooltip = host.getByRole("tooltip", { name: text, exact: true });
-    await tooltip.waitFor();
-    await info.click();
-    assert.ok(await tooltip.isVisible(), "Clicking the help icon keeps its tooltip visible");
+    // What it's for, under its label, as every setting's is (the user's call, Dec 20; an (i) to point at till then).
+    const row = host.locator(".page.settings .setting", { has: host.locator(`.setting-name:text-is("${label}")`) });
+    assert.equal(await row.locator(".setting-label > .setting-about").textContent(), text);
     await capture(host, shot);
-    await host.getByRole("combobox", { name: label, exact: true }).hover();
-    await tooltip.waitFor({ state: "hidden" });
   }
   await picker.locator(".pill-label", { hasText: "Ask" }).waitFor();
   await picker.click();

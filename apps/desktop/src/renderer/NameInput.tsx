@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, type CSSProperties, type RefObject } from "react";
 
 /**
  * Escape in `field` is its own (it puts back what's typed there): what the field's in (Settings, a dialog) stays open. Radix
@@ -15,7 +15,7 @@ export function useOwnEscape(field: RefObject<HTMLElement | null>) {
 }
 
 /** A name typed in place: Enter or clicking away saves, Escape cancels. `onDone`: null when cancelled, emptied or unchanged. */
-export function NameInput({ value, className, label, placeholder, onDone }: { value: string; className: string; label: string; placeholder?: string; onDone: (next: string | null) => void }) {
+export function NameInput({ value, className, label, placeholder, style, onDone }: { value: string; className: string; label: string; placeholder?: string; style?: CSSProperties; onDone: (next: string | null) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const finished = useRef(false);
   useOwnEscape(input);
@@ -34,6 +34,7 @@ export function NameInput({ value, className, label, placeholder, onDone }: { va
     <input
       ref={input}
       className={className}
+      style={style}
       aria-label={label}
       placeholder={placeholder}
       defaultValue={value}

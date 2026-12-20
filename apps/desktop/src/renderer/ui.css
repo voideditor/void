@@ -91,8 +91,6 @@
 .ci-detail,
 .folder-name,
 .folder-path,
-.setting-label,
-.setting-value,
 .setting-list-name,
 .provider-how,
 .internal-prompt-name,
@@ -1286,16 +1284,14 @@
 
 /* A number (or a word) after a tab's or a row's words. */
 .count {
+  /* Plain --faint words, never a bubble, which reads as a button (the redesign's, Dec 20). */
   display: inline-flex;
   flex: none;
   align-items: center;
-  height: 18px;
-  padding: 0 6px;
-  border-radius: var(--radius-full);
-  background: var(--bubble);
-  color: var(--muted);
-  font-size: var(--text-xs);
-  line-height: var(--leading-xs);
+  color: var(--faint);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Links: words in --accent, underlined in --faint 3px under them; the line in their color when pointed at. A link that acts
@@ -1388,7 +1384,8 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  pointer-events: auto;
+  /* Its popups take the pointer, not the list: nothing between or after them catches a click or a drop. */
+  pointer-events: none;
   -webkit-app-region: no-drag;
 }
 
@@ -1698,7 +1695,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: var(--control-md);
+  /* Dense, 24 tall (the user's calls: "menus need to be high info density"; Dec 20, the redesign's menus: "the size/spacing in
+     the menu ... are better"; 28 till then). A picked one as before: its background, a check where its key was. */
+  height: var(--control-sm);
   white-space: nowrap;
   padding: 0 var(--inset-row);
   border-radius: var(--radius-xs);
@@ -2447,4 +2446,52 @@ body[style*="pointer-events: none"]::before {
 
 .menu-button[data-disabled] {
   opacity: 0.4;
+}
+
+/*
+ * Something on or off whose row's label names what's on (Switch; docs/design.md, On or off): Cursor's switch, 32 by 18, its
+ * knob 14 in from 2, black and white (the user's calls, Dec 20: "the toggle buttons should look like how cursor does them",
+ * "make it black and white toggle bg instead of blue"). Off: its track --text at 20%, its knob white. On: its track
+ * --accent (black, or white in dark), its knob --on-accent. No hover: pointed at, it's as it was.
+ */
+.switch {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  padding: 0;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--text) 20%, transparent);
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+
+.switch[data-state="checked"] {
+  background: var(--accent);
+}
+
+.switch:focus-visible {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* Till its value's read: there, so nothing moves as it comes, but unseen. */
+.switch[data-unknown] {
+  visibility: hidden;
+}
+
+.switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  transition: transform 120ms ease-out, background-color 120ms ease-out;
+}
+
+.switch[data-state="checked"] > .switch-thumb {
+  background: var(--on-accent);
+  transform: translateX(14px);
 }

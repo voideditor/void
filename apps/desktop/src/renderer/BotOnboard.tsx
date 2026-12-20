@@ -40,7 +40,7 @@ const STARTERS: [Mark, BotExample][] = (
   return example ? [[mark, example]] : [];
 });
 const BUILD = "build";
-/** Kept on this computer once its first two pages have been read (Pick a starting bot reached): from then on it opens there. */
+/** Kept on this computer once its first two pages have been read (Pick a starter bot reached): from then on it opens there. */
 const SEEN = "bot-onboarding-seen";
 
 function seenBefore(): boolean {
@@ -149,7 +149,7 @@ async function drawInto(content: HTMLElement | null, overlay: HTMLElement | null
 
 function Onboarding({ bot, shell, back, onClose }: { bot: RepoReviewer; shell: Shell; back: RefObject<HTMLButtonElement | null>; onClose: () => void }) {
   const { content, overlay, dismiss } = useCloseInto(back, onClose);
-  // Seen before (ever, on this computer: the user's call, Dec 18): open on Pick a starting bot, every page ready.
+  // Seen before (ever, on this computer: the user's call, Dec 18): open on Pick a starter bot, every page ready.
   const [seen] = useState(seenBefore);
   const [page, setPage] = useState(seen ? PAGES - 1 : 0);
   const [read, setRead] = useState(seen ? [true, true, true] : [false, false, true]);
@@ -255,7 +255,7 @@ function PageWords({ page, pick, onPick }: { page: number; pick: string; onPick:
     );
   return (
     <>
-      <Dialog.Title className="onboard-title">Pick a starting bot</Dialog.Title>
+      <Dialog.Title className="onboard-title">Pick a starter bot</Dialog.Title>
       <Starters pick={pick} onPick={onPick} />
     </>
   );

@@ -92,7 +92,7 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
   const project = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') });
   const settings = page.locator(".page.settings");
   // Its row in Settings › New projects (Default project location has a folder to choose too).
-  const section = settings.locator(".setting", { has: page.locator('.setting-label:text-is("Default worktree location")') });
+  const section = settings.locator(".setting", { has: page.locator('.setting-name:text-is("Default worktree location")') });
   const folder = section.locator(".folder-setting");
   const choose = section.getByRole("button", { name: "Choose folder…" });
   const reset = section.getByRole("button", { name: "Reset" });

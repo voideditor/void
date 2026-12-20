@@ -87,13 +87,29 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: mac
+          # Independent runners let the three signing and notarization requests overlap.
+          - name: mac-arm64
+            mac_arch: arm64
             runs-on: macos-26
             files: |
-              apps/desktop/release/Void-*.dmg
-              apps/desktop/release/Void-*.zip
-              apps/desktop/release/Void-*.zip.blockmap
-              apps/desktop/release/latest-mac.yml
+              apps/desktop/release/Void-arm64.dmg
+              apps/desktop/release/Void-arm64.zip
+              apps/desktop/release/Void-arm64.zip.blockmap
+              apps/desktop/release/latest-mac-arm64.yml
+          - name: mac-x64
+            mac_arch: x64
+            runs-on: macos-26
+            files: |
+              apps/desktop/release/Void-x64.dmg
+              apps/desktop/release/Void-x64.zip
+              apps/desktop/release/Void-x64.zip.blockmap
+              apps/desktop/release/latest-mac-x64.yml
+          - name: mac-universal
+            mac_arch: universal
+            runs-on: macos-26
+            files: |
+              apps/desktop/release/Void-universal.dmg
+              apps/desktop/release/latest-mac-universal.yml
           - name: windows
             runs-on: windows-latest
             files: |
@@ -115,6 +131,8 @@ jobs:
               apps/desktop/release/latest-linux-arm64.yml
     name: build (${{ matrix.name }})
     runs-on: ${{ matrix.runs-on }}
+    env:
+      VOID_MAC_ARCH: ${{ matrix.mac_arch }}
     # the environment Azure lets sign Windows' app
     environment: release
     permissions:
@@ -129,7 +147,7 @@ jobs:
       # Only the settings group name passes to the build, never credentials or submission history.
       - name: Check Apple notarization
         id: apple
-        if: matrix.name == 'mac'
+        if: runner.os == 'macOS'
         env:
           PRIMARY_ID: ${{ secrets.CERTIFICATE_OSX_ID }}
           PRIMARY_PASSWORD: ${{ secrets.CERTIFICATE_OSX_APP_PASSWORD }}
@@ -196,11 +214,11 @@ jobs:
       - name: Build
         run: pnpm --filter @void/desktop dist
         env:
-          CSC_LINK: ${{ matrix.name == 'mac' && secrets.CERTIFICATE_OSX_P12_DATA || '' }}
-          CSC_KEY_PASSWORD: ${{ matrix.name == 'mac' && secrets.CERTIFICATE_OSX_P12_PASSWORD || '' }}
-          APPLE_ID: ${{ steps.apple.outputs.group == 'NEW' && secrets.CERTIFICATE_OSX_NEW_ID || steps.apple.outputs.group == 'APPLE' && secrets.APPLE_ID || matrix.name == 'mac' && secrets.CERTIFICATE_OSX_ID || '' }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ steps.apple.outputs.group == 'NEW' && secrets.CERTIFICATE_OSX_NEW_APP_PASSWORD || steps.apple.outputs.group == 'APPLE' && secrets.APPLE_APP_PWD || matrix.name == 'mac' && secrets.CERTIFICATE_OSX_APP_PASSWORD || '' }}
-          APPLE_TEAM_ID: ${{ matrix.name == 'mac' && 'ZUZ6WG9BCN' || '' }}
+          CSC_LINK: ${{ runner.os == 'macOS' && secrets.CERTIFICATE_OSX_P12_DATA || '' }}
+          CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.CERTIFICATE_OSX_P12_PASSWORD || '' }}
+          APPLE_ID: ${{ steps.apple.outputs.group == 'NEW' && secrets.CERTIFICATE_OSX_NEW_ID || steps.apple.outputs.group == 'APPLE' && secrets.APPLE_ID || runner.os == 'macOS' && secrets.CERTIFICATE_OSX_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ steps.apple.outputs.group == 'NEW' && secrets.CERTIFICATE_OSX_NEW_APP_PASSWORD || steps.apple.outputs.group == 'APPLE' && secrets.APPLE_APP_PWD || runner.os == 'macOS' && secrets.CERTIFICATE_OSX_APP_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ runner.os == 'macOS' && 'ZUZ6WG9BCN' || '' }}
           ARTIFACT_SIGNING_ENDPOINT: ${{ matrix.name == 'windows' && secrets.ARTIFACT_SIGNING_ENDPOINT || '' }}
           ARTIFACT_SIGNING_ACCOUNT: ${{ matrix.name == 'windows' && secrets.ARTIFACT_SIGNING_ACCOUNT || '' }}
           ARTIFACT_SIGNING_PROFILE: ${{ matrix.name == 'windows' && secrets.ARTIFACT_SIGNING_PROFILE || '' }}
@@ -211,19 +229,21 @@ jobs:
         run: ls -la apps/desktop/release
 
       - name: Verify updater behavior
-        if: matrix.name == 'mac'
+        if: runner.os == 'macOS'
         working-directory: apps/desktop
         run: node e2e/updates.js
 
-      - name: Verify Developer ID and notarization before publishing
-        if: matrix.name == 'mac' && needs.version.outputs.publish == 'true'
+      - name: Verify Developer ID and notarization
+        if: runner.os == 'macOS'
         working-directory: apps/desktop/release
         run: |
-          for app in mac/Void.app mac-arm64/Void.app mac-universal/Void.app; do
-            codesign --verify --deep --strict "$app"
-            codesign --display --verbose=2 "$app" 2>&1 | grep -Fx 'TeamIdentifier=ZUZ6WG9BCN'
-            xcrun stapler validate "$app"
-          done
+          app="mac-$VOID_MAC_ARCH/Void.app"
+          if [[ "$VOID_MAC_ARCH" == x64 ]]; then app=mac/Void.app; fi
+          codesign --verify --deep --strict "$app"
+          codesign --display --verbose=2 "$app" 2>&1 | grep -Fx 'TeamIdentifier=ZUZ6WG9BCN'
+          xcrun stapler validate "$app"
+          # Keep each builder's metadata separate when the artifacts are downloaded together.
+          mv latest-mac.yml "latest-mac-$VOID_MAC_ARCH.yml"
 
       # Every program Windows' app ships, and its installer, signed by Glass Devtools; and Claude Code and Codex, which are
       # signed too, still run.
@@ -246,13 +266,15 @@ jobs:
       # The app as built, run as it's packaged, on this system: its window renders, its terminal's shell starts, a command
       # runs, and a worktree's made (main.ts's smoke test), on data of its own
       - name: Smoke test
+        # The Mac runner is Apple silicon. Smoke-test the native and universal apps as before.
+        if: matrix.mac_arch != 'x64'
         shell: bash
         timeout-minutes: 10
         working-directory: apps/desktop/release
         run: |
           export VOID_DATA_DIR="$RUNNER_TEMP/void-data"
           case "${{ matrix.name }}" in
-            mac) apps=(mac-arm64/Void.app/Contents/MacOS/Void mac-universal/Void.app/Contents/MacOS/Void) ;;
+            mac-*) apps=("mac-$VOID_MAC_ARCH/Void.app/Contents/MacOS/Void") ;;
             windows) apps=(win-unpacked/void-desktop.exe) ;;
             linux-x64) apps=(linux-unpacked/void-desktop) ;;
             linux-arm64) apps=(linux-arm64-unpacked/void-desktop) ;;
@@ -271,13 +293,16 @@ jobs:
         with:
           name: ${{ matrix.name }}
           path: ${{ matrix.files }}
+          # The disk images and ZIPs are compressed already.
+          compression-level: ${{ runner.os == 'macOS' && '0' || '6' }}
           if-no-files-found: error
 
   publish:
     permissions:
       contents: write
     needs: [version, build]
-    if: needs.version.outputs.publish == 'true'
+    # Exercise the same manifest checks on a packaging-only run, with no release or tag writes.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -285,13 +310,48 @@ jobs:
           path: built
           merge-multiple: true
 
-      - name: Publish
+      # Match electron-builder's multi-arch feed: ZIPs first, Intel as the legacy fallback.
+      # The original per-file metadata comes from the runner that signed each package.
+      - name: Assemble and verify the Mac update feed
+        working-directory: built
+        shell: ruby {0}
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          require "yaml"
+          require "digest"
+          require "time"
+          feeds = %w[x64 arm64 universal].map do |arch|
+            path = "latest-mac-#{arch}.yml"
+            feed = YAML.safe_load(File.read(path), permitted_classes: [Time])
+            abort "Wrong version in #{path}" unless "v#{feed.fetch('version')}" == ENV.fetch("TAG")
+            File.rename(path, "../#{path}")
+            feed
+          end
+          files = feeds.flat_map { |feed| feed.fetch("files") }
+          names = %w[Void-x64.zip Void-arm64.zip Void-x64.dmg Void-arm64.dmg Void-universal.dmg]
+          abort "Unexpected Mac packages" unless files.map { |f| f.fetch("url") }.sort == names.sort
+          files.sort_by! { |f| names.index(f["url"]) }
+          files.each do |file|
+            name = file["url"]
+            abort "Size mismatch for #{name}" unless File.size(name) == file.fetch("size")
+            abort "Checksum mismatch for #{name}" unless Digest::SHA512.file(name).base64digest == file.fetch("sha512")
+          end
+          combined = feeds.first.merge("files" => files, "path" => files.first["url"], "sha512" => files.first["sha512"],
+                                       "releaseDate" => Time.now.utc.iso8601(3))
+          File.write("latest-mac.yml", YAML.dump(combined))
+
+      - name: Check release assets
         run: |
           ls -la built
           for file in Void-{arm64,x64,universal}.dmg Void-{arm64,x64}.zip{,.blockmap} Void-Setup.exe{,.blockmap} \
                       Void-{arm64,x86_64}.AppImage Void-{amd64,arm64}.deb latest{,-mac,-linux,-linux-arm64}.yml; do
             test -s "built/$file" || { echo "Missing $file"; exit 1; }
           done
+
+      - name: Publish
+        if: needs.version.outputs.publish == 'true'
+        run: |
           url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
           notes="Download for the Mac ([Apple silicon]($url/Void-arm64.dmg), [Intel]($url/Void-x64.dmg), or [either]($url/Void-universal.dmg)), [Windows]($url/Void-Setup.exe), or Linux (the AppImage or .deb for your chip, below)."
           notes="$notes"$'\n\n'"On Linux, make the AppImage executable (chmod +x) to run it."

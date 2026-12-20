@@ -231,13 +231,15 @@ function RowPriority({ row }: { row: Row }) {
  * A board row's status, a button (the user's call, Dec 19: "remove the status from the dropdown menu, add it so you can click
  * it (on the project board only) to change it"): RowState as it was (In progress: its dot, or nothing once seen), and over it
  * the button, a square of 28 round the icon, its status's own icon (In progress's gray dot) fading in over RowState while the button
- * itself is pointed at or its picker's open (ui.css). A teammate's, theirs to set: RowState alone.
+ * itself is pointed at or its picker's open (ui.css). A teammate's, theirs to set: RowState alone; one in Repeats too, its
+ * icon its schedule's place, not a status to pick (the user's call, Dec 19: "u shouldnt be able to click on the status for
+ * repeats nor bots"; a bot's row, BoardBots, has its mark there, no button either).
  */
 function RowStatus({ row }: { row: Row }) {
   return (
     <>
       <RowState row={row} />
-      {row.kind === "local" && (
+      {row.kind === "local" && row.group !== "recurring" && (
         <MoreMenu entries={statusMenu(row)} label={`Status: ${boardGroupName(row.group)}`} className="row-button task-status" align="start">
           <StateIcon state={row.group} />
         </MoreMenu>

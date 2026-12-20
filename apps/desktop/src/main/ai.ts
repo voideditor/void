@@ -182,7 +182,18 @@ export async function quickAsk(system: string, prompt: string, ms: number, task?
 export async function nameTask(text: string, bot = false): Promise<string | null> {
   const asked = await quickAsk(bot ? BOT_NAMING : NAMING, text.slice(0, 4000), 60_000).catch(() => null);
   const line = asked?.split("\n").map((l) => l.trim()).find(Boolean) ?? "";
-  return line.replace(/^["'`*#\s]+|["'`*.\s]+$/g, "").slice(0, 80) || null;
+  const name = line.replace(/^["'`*#\s]+|["'`*.\s]+$/g, "").slice(0, 80);
+  return (bot ? sentenceCase(name) : name) || null;
+}
+
+/**
+ * A bot's name in sentence case, as asked of the model, should it answer in Title Case (the user's call, Dec 19: "no All
+ * Cap Titles, it should be Sentence caps"): its first word capitalized, a later word lowercased where it's only capitalized
+ * (Coverage), not where it's more (UI, PR, GitHub).
+ */
+export function sentenceCase(name: string): string {
+  const [first = "", ...rest] = name.split(" ");
+  return [first.charAt(0).toUpperCase() + first.slice(1), ...rest.map((word) => (/^[A-Z][a-z]+$/.test(word) ? word.toLowerCase() : word))].join(" ");
 }
 
 /** The checks' environment for finding providers: never the developer's own keys. */

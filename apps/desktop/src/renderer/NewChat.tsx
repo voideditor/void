@@ -253,19 +253,23 @@ function Expander({ open, onToggle }: { open: boolean; onToggle: () => void }) {
 
 /**
  * Opened out, along its bottom: its Status (where it starts on its board, Linear's; In progress at first: running moves it
- * nowhere, the user's call, Dec 18), its Priority and who's making it (you: only to read). Just me stays by Makes.
+ * nowhere, the user's call, Dec 18), its Priority and who's making it (you: only to read). Just me stays by Makes. A review
+ * bot's no Status (it's in its board's Bots, in no status's group); its Priority it keeps, as a bot row's (the user's call,
+ * Dec 19: "review bot shouldnt be able to specify priority / status ... oh wait priority yes, but in progress no").
  */
 function TaskOptions({ fields, onChange, me }: { fields: Fields; onChange: (next: Partial<Fields>) => void; me: string | undefined }) {
-  const { status, priority } = fields;
+  const { status, priority, kind } = fields;
   return (
     <>
-      <Picker
-        label="Status"
-        icon={<StateIcon state={status} />}
-        value={status}
-        options={STATUS_OPTIONS}
-        onChange={(value) => onChange({ status: STATUS_OPTIONS.find((o) => o.value === value)?.value ?? "in_progress" })}
-      />
+      {kind !== "reviewer" && (
+        <Picker
+          label="Status"
+          icon={<StateIcon state={status} />}
+          value={status}
+          options={STATUS_OPTIONS}
+          onChange={(value) => onChange({ status: STATUS_OPTIONS.find((o) => o.value === value)?.value ?? "in_progress" })}
+        />
+      )}
       <Picker
         label="Priority"
         icon={<PriorityIcon priority={priority} />}

@@ -1095,9 +1095,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   shouldnt change appearance unless there is nothing there"), with no background of its own, so it shows
   just where a click lands, the row's own icon or dot under it never taking the pointer (the user's calls, Dec 19: "hovering over a row shouldnt hover the status button, nor should
   the gray square bg hover effect happen", "the hitbox seems off", "the hitbox for clicking the status icon seems totally broken"); a teammate's row has no button, so pointing there
-  changes nothing ("if u cant change it it shouldnt have the hover effect"); opening the Status picker, the same
-  for every task, recurring ones' too, its keys by them: 0 Backlog, 1 Todo, 2 In progress, 3 Done, 4 Canceled, each with its
-  group's icon, the one it's in picked out (a recurring one in Repeats, In progress). Picked, the row moves into that group,
+  changes nothing ("if u cant change it it shouldnt have the hover effect"), nor has a row in Repeats (its icon its
+  schedule's place, not a status to pick) nor a bot's (its mark there: the user's call, Dec 19: "u shouldnt be able to
+  click on the status for repeats nor bots"); opening the Status picker, the same
+  for every task, a recurring one's too once it's out of Repeats, its keys by them: 0 Backlog, 1 Todo, 2 In progress, 3 Done, 4 Canceled, each with its
+  group's icon, the one it's in picked out. Picked, the row moves into that group,
   flashing where it lands (Moved rows): moving between them is the point (the user's call, Dec 19: "either it can work as
   linear issues (where you have categories you can set, move freely) or it doesnt ... its a feature not a bug").
   Any task goes to any of them: one started, moved to Backlog or Todo, is shelved there (`shelved`: its worktree, chats
@@ -1106,7 +1108,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (`doneAt`, `canceledAt`: its worktree and work kept). Written to, run or at work, a task stays where its Status put it
   (the user's call, Dec 18: "running it doesnt automatically bring it to in progress", "running agents shouldnt
   automatically bring them anywhere"). Out of that line: Repeats (under Bots), the tasks asked again on a schedule (in
-  progress: one moved to Done, Canceled, Backlog or Todo stays there, asked again all the same);
+  progress: one put in Done, Canceled, Backlog or Todo, by its agent or a teammate, stays there, asked again all the same);
   Canceled, last, those marked so (Linear's: closed, not done). Done and Canceled are folded at first; a folded group opens
   as something's added to it, so it shows there: a row new on the board or come from another group (its Status picked,
   a teammate's moved), a bot made; not as a board's first shown, nor for a teammate's task first synced in (the user's call,
@@ -1163,7 +1165,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   starting at In progress; its menu is a board row's status button's picker's (Backlog, Todo, In progress, Done, Canceled,
   keys 0 to 4), Done and Canceled too (the user's call, Dec 19: "you SHOULD be able to send as done or canceled or anything
   ... it actually makes sense for organization"). The session made starts there, at work all the same; a repeating one's
-  task too. Priority shows its
+  task too. A review bot has none (it's in its board's Bots, in no status's group): with Review bot picked, the box shows
+  only its Priority and You, and the bot made keeps that Priority, as its row's ⋯ sets it (the user's call, Dec 19: "review
+  bot shouldnt be able to specify priority / status ... oh wait priority yes, but in progress no"). Priority shows its
   icon and name, starting at No priority; its menu uses Linear's keys from 0 for none through 1 for urgent to 4 for low.
   A Name typed overrides automatic naming. When left blank, the first line stands in until the default model supplies a title
   of two to six words. In the board row and task header, the first line and the new title crossfade in the same spot over
@@ -1191,8 +1195,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   ⌘↩ creates a review bot of what's typed, whatever's picked. The menu shows ↩ by the selection and ⌘↩ by Review bot when
   another kind is selected. The respective tooltips read "Adds to In progress",
   "Reviews new PRs" and "Runs on a schedule". A review bot uses its Name, else its first line till the default model names
-  it by what it checks (two to six words, as a session's is: the user's call, Dec 18, "bots are autonamed ... following
-  similar rules to how it works for sessions"; renamed meanwhile, its name's kept; the new name swapped in place on its row
+  it by what it checks (the user's call, Dec 18, "bots are autonamed ... following similar rules to how it works for
+  sessions"): a word or two, in sentence case, as UI check or Code quality (the user's call, Dec 19: "bot names should be 1
+  or 2 words like UI check; no All Cap Titles, it should be Sentence caps"; a Title Case answer is set right, its later
+  words lowercased where they're only capitalized, UI, PR or GitHub kept as they are; a Name typed is kept as typed);
+  renamed meanwhile, its name's kept; the new name swapped in place on its row
   and its page's title, NameIn), and the description as its instructions, and the box's model (its pill), with that
   model's effort and fast mode, as its own. Repeats shows its schedule below the box before the model picker, initially every day at
   the current time. Both run on this computer.

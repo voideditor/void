@@ -487,11 +487,12 @@ export const threadHandlers = {
     });
   },
   // One that runs here, whatever it's asked to run as: the cloud's off for now.
-  addRepoReviewer: async ({ projectId, name, instructions, model, effort, fast }) => {
+  addRepoReviewer: async ({ projectId, name, instructions, model, effort, fast, priority }) => {
     if (!instructions.trim()) throw new Error("A review bot needs a project and what it checks.");
     // The box's model it was made with, and that model's effort and fast mode, its reviews' (none: its session's).
     const settings = model ? { model, ...(effort && { effort }), ...(fast && { fast: true as const }) } : {};
-    const [bot] = await repoReviewers.add({ projectId, name, instructions: instructions.trim(), ...settings });
+    // Its Priority picked in the box (a task's; its row's ⋯ changes it after).
+    const [bot] = await repoReviewers.add({ projectId, name, instructions: instructions.trim(), ...settings, ...(priority && { priority }) });
     // No name given: its first line's till the model names it, as a session's is (the user's call, Dec 18), unless it's
     // renamed meanwhile.
     if (bot && !name.trim()) void nameBotByModel(bot.id, bot.name, bot.instructions);

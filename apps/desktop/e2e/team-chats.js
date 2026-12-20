@@ -242,6 +242,12 @@ const threads = () =>
   await specItem.waitFor();
   check((await shared.locator(".thread-composer").count()) === 0, "the shared Spec returns with its items and no composer");
   await checkSidebar("opening Sam's session and agent doesn't add either to the sidebar");
+  const highlighted = page.locator('.sidebar .row.selected .label, .sidebar-head-label[aria-pressed="true"]');
+  check((await highlighted.count()) === 0, "nothing highlighted in the sidebar while viewing Sam's session", await highlighted.allTextContents());
+  await expand.click();
+  await page.locator(".project-tasks").waitFor({ state: "detached" });
+  check((await highlighted.count()) === 0, "collapsing the project still leaves nothing highlighted", await highlighted.allTextContents());
+  await expand.click();
   const login = page.locator('.project-tasks .row[data-title="Login page"] .row-main');
   await login.click({ button: "right" });
   await page.getByRole("menuitem", { name: "View on board" }).waitFor();
@@ -250,6 +256,7 @@ const threads = () =>
   await login.dblclick();
   await page.locator(".remote-task .message", { hasText: "Make the login page" }).waitFor();
   check((await page.locator(".project-tasks .row-input").count()) === 0, "a session from another computer opens without renaming");
+  check(same(await highlighted.allTextContents(), ["Login page"]), "the user's own remote session is highlighted");
   await checkNoSpecMenu(page, page.getByRole("tab", { name: "Main agent", exact: true }));
 
   // The user's own task here is shared once the app's up (its chat's messages too), as teammates see it.

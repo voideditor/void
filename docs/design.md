@@ -1160,7 +1160,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   same backward. Turned back part way, it eases from where it got to. Opened out, its Name field appears above the description (`--text-lg` 600,
   placeholder "Name"), along its bottom its Status, its Priority and who's making it (You, your Avatar; only to read), in the box's pills' color (faded
   ones were too dim: the user's call, Dec 17), and Send stays
-  at the bottom right; the description uses the full width of the box and is at least a few lines tall. Status (Linear's,
+  at the bottom right; the description uses the full width of the box and is at least a few lines tall. A click in the
+  box around its fields (its edge, the room between them, by its buttons and choices) puts the cursor in the nearest by
+  height, its Name or its description, never losing it (every input box's: Composer's `focusNearest`; the user's call,
+  Dec 19: "in the expanded view often clicking title or around it unfocuses it when it should focus the title or whatever
+  is nearest of title/desc"); one on a control does what that does. Status (Linear's,
   the user's call, Dec 18: "when expanded let the user choose the linear status") shows its group's icon and name,
   starting at In progress; its menu is a board row's status button's picker's (Backlog, Todo, In progress, Done, Canceled,
   keys 0 to 4), Done and Canceled too (the user's call, Dec 19: "you SHOULD be able to send as done or canceled or anything

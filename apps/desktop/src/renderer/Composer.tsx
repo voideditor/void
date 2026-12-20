@@ -1,7 +1,7 @@
 import type { FileUIPart } from "ai";
 import clsx from "clsx";
 import { CircleArrowUp, LoaderCircle, Plus, Square } from "lucide-react";
-import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useStacked } from "./boxStack";
 import { useDictation } from "./Dictation";
 import { platform } from "./api";
@@ -66,6 +66,29 @@ interface ComposerProps {
   trailing: ReactNode;
 }
 
+/** What a click in an input box is left to: a control, a field, or a file's card. */
+const CONTROLS = "button, input, textarea, select, a, [role=button], .file-card";
+
+/**
+ * A click in an input box around its fields (its padding, the room between them, by its buttons): the cursor in the field
+ * nearest it by height, its title or its description, never lost (the user's call, Dec 19: "in the expanded view often
+ * clicking title or around it unfocuses it when it should focus the title or whatever is nearest of title/desc"). One on a
+ * control, as it is.
+ */
+function focusNearest(e: ReactMouseEvent, box: HTMLElement | null) {
+  const on = e.target instanceof Element ? e.target : null;
+  if (!box || e.button !== 0 || on?.closest(CONTROLS)) return;
+  e.preventDefault();
+  let nearest: HTMLElement | null = null;
+  let gap = Infinity;
+  for (const field of box.querySelectorAll<HTMLElement>("input:not([type=file]), textarea")) {
+    const { top, bottom, height } = field.getBoundingClientRect();
+    const off = Math.max(top - e.clientY, e.clientY - bottom, 0);
+    if (height > 0 && off < gap) [nearest, gap] = [field, off];
+  }
+  nearest?.focus();
+}
+
 /** Its form, .stacked while its words need more than a line beside its buttons (useStacked): every box's, the same way. */
 function useStackedForm(text: string) {
   const form = useRef<HTMLFormElement>(null);
@@ -114,12 +137,8 @@ export function Composer(composer: ComposerProps) {
       <div
         ref={box}
         className={clsx("composer-box", dropping && "dropping", props && "opened")}
-        // Clicking around the text still puts the cursor in it.
-        onMouseDown={(e) => {
-          if (e.target !== e.currentTarget) return;
-          e.preventDefault();
-          input.current?.focus();
-        }}
+        // Clicking around its fields puts the cursor in the nearest (focusNearest).
+        onMouseDown={(e) => focusNearest(e, box.current)}
       >
         {head && <div className="composer-head">{head}</div>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />

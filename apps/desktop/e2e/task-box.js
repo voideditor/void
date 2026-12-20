@@ -272,6 +272,35 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     "a review bot picked: no Status, its Priority and You along its bottom; Session again, its Status again",
     { asBot, asSession },
   );
+  // A click in it around its fields: the cursor in the nearest by height, its title or its description, never lost (the
+  // user's call, Dec 19: "in the expanded view often clicking title or around it unfocuses it when it should focus the
+  // title or whatever is nearest of title/desc").
+  const spots = await page.evaluate(() => {
+    const r = (s) => document.querySelector(`.kanban .new-chat ${s}`).getBoundingClientRect();
+    const [kept, name, words, buttons] = [r(".composer-box"), r(".composer-title"), r(".composer-box > textarea"), r(".composer-actions")];
+    return {
+      "over the title": [name.left + 20, name.top - 3],
+      "under the title": [name.left + 20, name.bottom + 3],
+      "the box's edge, by the title": [kept.left + 6, (name.top + name.bottom) / 2],
+      "the box's edge, by the words": [kept.left + 6, words.top + 10],
+      "left of Send, under the words": [buttons.left - 20, (buttons.top + buttons.bottom) / 2],
+    };
+  });
+  const focusedAt = {};
+  for (const [spot, [x, y]] of Object.entries(spots)) {
+    await page.locator(box).focus();
+    await page.mouse.click(x, y);
+    focusedAt[spot] = await page.evaluate(() => {
+      const on = document.activeElement;
+      if (on?.matches(".composer-title")) return "title";
+      return on?.matches(".composer-box > textarea") ? "description" : (on?.tagName.toLowerCase() ?? null);
+    });
+  }
+  check(
+    same(focusedAt, { "over the title": "title", "under the title": "title", "the box's edge, by the title": "title", "the box's edge, by the words": "description", "left of Send, under the words": "description" }),
+    "opened out, a click around its fields puts the cursor in the nearest, its title or its description, never losing it",
+    focusedAt,
+  );
   await title.fill("Release notes");
   // Its Priority as the row's: No priority and its icon till one's picked, as every priority's; 2, High.
   const boxIcons = () => page.locator('.kanban .pill[aria-label="Priority"] .priority-icon').count();

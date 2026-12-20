@@ -32,7 +32,7 @@ type OutputPart = Extract<ModelOutput, { type: "content" }>["value"][number];
  */
 type ChatAgent = AgentModelOf & Pick<AgentTurn, "effort" | "fast" | "learned" | "env">;
 /** `steers`: a chat's turn's steering, which takes in what the user sent as it went (steering.ts); none for a subagent's. */
-type AgentReply = Omit<AgentTurn, "mcp" | "emit" | "model" | "steerable"> & ChatAgent & { spec: boolean; tools: ToolSet; write: (chunk: UIMessageChunk) => void; steers?: Steered };
+type AgentReply = Omit<AgentTurn, "mcp" | "emit" | "model" | "steerable"> & ChatAgent & { spec: boolean; tools: ToolSet; write: (chunk: UIMessageChunk) => void; keepPartial: (session: string) => Promise<void>; steers?: Steered };
 
 /** A tool's description: its own, or (one made from the chat's context) what it gives with none. */
 function describe(tool: AppTool): string {
@@ -145,7 +145,7 @@ function delivery(steers: Steered | undefined, spec: boolean, signal: AbortSigna
 }
 
 /** One of the agent's turns, written as chunks: its conversation's session, to go on with. */
-async function agentReply({ agent, found, tools, write, steers, spec, ...turn }: AgentReply): Promise<{ session: string | null }> {
+async function agentReply({ agent, found, tools, write, keepPartial, steers, spec, ...turn }: AgentReply): Promise<{ session: string | null }> {
   let session = turn.session;
   let text: string | null = null;
   const closeText = () => {
@@ -205,6 +205,9 @@ async function agentReply({ agent, found, tools, write, steers, spec, ...turn }:
   write({ type: "start-step" });
   try {
     await agent.run(found, { ...turn, mcp: served.mcp, emit, steerable });
+  } catch (error) {
+    if (session && session !== turn.session) await keepPartial(session).catch(() => {});
+    throw error;
   } finally {
     await finish();
     closeText();
@@ -250,6 +253,7 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
   const session = thread.agentSession?.agent === via.agent.id ? thread.agentSession.id : null;
   const chunks = new ReadableStream<UIMessageChunk>({
     start: async (controller) => {
+      let partial = false;
       const write = (chunk: UIMessageChunk) => controller.enqueue(chunk);
       write({ type: "start", messageId: randomUUID(), messageMetadata: { from: thread.messages.length } });
       try {
@@ -266,7 +270,12 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
           signal: ctx.signal,
           // A command the user's GitHub instructions refuse (agent/shipping.ts gate) is declined: the agent's own shell can't be told why.
           approve: ({ id, tool, summary }) => ctx.approve(id ?? randomUUID(), tool, summary).catch(() => false),
+          // Keep Cursor's new session only if there's a partial reply for Retry to continue.
+          keepPartial: async (id) => {
+            if (partial && via.agent.id === "cursor-agent") await keep(id);
+          },
           write: (chunk) => {
+            if (chunk.type === "text-delta" || "toolCallId" in chunk) partial = true;
             if (chunk.type === "tool-output-available" && ctx.cwd) worktreeChanged(ctx.cwd);
             write(chunk);
           },

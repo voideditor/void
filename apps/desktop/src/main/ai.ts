@@ -277,6 +277,7 @@ export async function reply(id: string): Promise<void> {
   replies.set(id, entry);
   const cut = failed.get(id) ?? undefined;
   failed.delete(id);
+  let retry: string | null = null;
   try {
     const thread = await threadForReply(id, cut);
     if (!thread) {
@@ -285,6 +286,9 @@ export async function reply(id: string): Promise<void> {
       app().onChange();
       return;
     }
+    // An empty failed continuation must not lose the partial answer that Retry resumes.
+    const last = thread.messages.at(-1);
+    if (last?.role === "assistant" && last.id === cut) retry = last.id;
     entry.draft = new ReplyDraft(app().store, thread);
     entry.take = inputsAfter(thread);
     // Its files as they are kept as it's prepared, before its agent can change them (an edit can put them back).
@@ -293,7 +297,7 @@ export async function reply(id: string): Promise<void> {
     entry.since = Date.now();
     app().onChange();
     // It stays replying till settle knows whether another reply follows (asked for there), and only then is it told.
-    void run(turn, entry.draft).finally(() => {
+    void run(turn, entry.draft, retry).finally(() => {
       if (isClosing()) return;
       entry.over = true;
       void settle(id, entry, thread.messages.length).finally(() => {
@@ -305,7 +309,7 @@ export async function reply(id: string): Promise<void> {
     if (isClosing()) return;
     await entry.draft?.discard();
     replies.delete(id);
-    failed.set(id, null);
+    failed.set(id, retry);
     // A new request received during failed startup still gets its own attempt.
     void afterPendingWrites().then(() => sendSteers(id));
     // Shown replying while it was asked or set up: not any more.
@@ -450,7 +454,7 @@ async function forward(chunks: Produced["chunks"], send: (chunk: UIMessageChunk)
 }
 
 /** Stream to the page and a recoverable draft. Only the final save changes the conversation. */
-async function run({ thread, option, ctx, entry, produce }: Turn, draft: ReplyDraft): Promise<void> {
+async function run({ thread, option, ctx, entry, produce }: Turn, draft: ReplyDraft, retry: string | null): Promise<void> {
   const send = (chunk: UIMessageChunk | null) => emit("ai:chunk", thread.id, chunk);
   const began = Date.now();
   let steps = 0;
@@ -479,7 +483,7 @@ async function run({ thread, option, ctx, entry, produce }: Turn, draft: ReplyDr
     const erred = seen.has("error");
     const { finished, ranOut } = howItEnded(seen, finishReason, steps);
     const kept = await draft.finish({ finished, ranOut, usage: usage?.() });
-    if (!kept || erred) failed.set(thread.id, kept);
+    if (!kept || erred) failed.set(thread.id, kept ?? retry);
     // Its chat's summary begun for the next reply, near its window, before the page hears it's ended (and may send another);
     // and, if it's left idle, its compaction.
     if (!erred) {
@@ -490,7 +494,7 @@ async function run({ thread, option, ctx, entry, produce }: Turn, draft: ReplyDr
   } catch (err) {
     if (isClosing()) return;
     if (!entry.message) await draft.discard();
-    failed.set(thread.id, null);
+    failed.set(thread.id, retry);
     send({ type: "error", errorText: messageOf(err) });
   } finally {
     release();

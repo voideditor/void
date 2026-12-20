@@ -48,7 +48,7 @@ function visibleCall(part: Fields, spec: boolean): SharedText[] {
     case "ask_user_text":
     case "wait_for_user": return display("question", id, typeof message === "string" && message.trim() ? message : awaiting);
     case "ask_user_options":
-    case "ask_user": return Array.isArray(questions) ? display("question", id, questions.map(question).filter(Boolean).join("\n\n")) : [];
+    case "ask_user": return Array.isArray(questions) && fieldsOf(part.output).skipped !== true ? display("question", id, questions.map(question).filter(Boolean).join("\n\n")) : [];
     case "item_status": return spec ? statusDisplay(id, status) : [];
     default: return [];
   }

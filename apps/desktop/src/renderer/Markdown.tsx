@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { AppWindow, Check, ChevronRight, Copy, Play } from "lucide-react";
+import { AppWindow, Check, Copy, Play } from "lucide-react";
 import { cloneElement, createContext, isValidElement, memo, useContext, useEffect, useMemo, useReducer, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
 import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -10,6 +10,7 @@ import { decoded, FileLink, parseFileRef, useFileLinks } from "./fileLinks";
 import { Tip } from "./Tip";
 import { useAppState } from "./queries";
 import { tabNameOf } from "./shell";
+import { CrumbSeparator } from "./ui/CrumbSeparator";
 import { showError } from "./ui/ErrorPopups";
 import "./Markdown.css";
 
@@ -159,7 +160,7 @@ function PreviewLink({ chat, id, children }: { chat: string; id: string; childre
       {agent !== undefined && (
         <>
           {agent}
-          <ChevronRight size={12} className="preview-link-sep" />
+          <CrumbSeparator />
         </>
       )}
       <AppWindow size={12} />

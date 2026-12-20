@@ -139,7 +139,11 @@
 .question-other {
   flex: 1;
   min-width: 0;
-  height: 19px;
+  max-height: 160px;
+  field-sizing: content;
+  resize: none;
+  overflow-wrap: anywhere;
+  scrollbar-gutter: stable;
   padding: 0;
   border: 0;
   background: none;
@@ -174,15 +178,4 @@
   field-sizing: content;
   resize: none;
   user-select: text;
-}
-
-/* In Chat view, over its input box, in its column (6 over it, as Running is). */
-.asks-dock {
-  flex: none;
-  padding: 0 32px 6px;
-}
-
-.asks-dock > .asks {
-  max-width: 720px;
-  margin: 0 auto;
 }

@@ -24,7 +24,7 @@ export function requestLabel(request: { kind: "approval"; tool: string } | { kin
     case "approval":
       return ALLOW[request.tool] ?? "Allow a tool";
     case "proposal":
-      return PROPOSED[request.step];
+      return request.step === "push" && request.commit ? "Approve a commit and push" : PROPOSED[request.step];
     case "env":
       return `Enter ${request.name}`;
     case "questions":
@@ -37,7 +37,8 @@ export function ask(request: UserRequest, signal: AbortSignal, onChange: () => v
   return new Promise((resolve) => {
     if (signal.aborted) return resolve(null);
     const settle = (answer: RequestAnswer) => {
-      if (!pending.delete(request.id)) return;
+      if (pending.get(request.id)?.resolve !== settle) return;
+      pending.delete(request.id);
       resolve(answer);
       onChange();
     };
@@ -87,6 +88,14 @@ function taken(request: UserRequest, answer: RequestAnswer): RequestAnswer {
 export function answerRequest(id: string, answer: RequestAnswer): void {
   const waiting = pending.get(id);
   waiting?.resolve(taken(waiting.request, answer));
+}
+
+/** Capture only the questions waiting when the user sent a chat message. Release them once that message is saved. */
+export function questionsAtSend(threadId: string): () => void {
+  const questions = [...pending.values()].filter(({ request }) => request.threadId === threadId && request.kind === "questions");
+  return () => {
+    for (const question of questions) question.resolve(null);
+  };
 }
 
 /** The user turned asking off in a chat: every tool call waiting there to be allowed is (a review's too, shown in its task). */

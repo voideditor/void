@@ -17,7 +17,7 @@ import { useRemoteNavigation } from "./remoteReads";
 import { aiSettingsKey, chatOriginQuery, copiedStatus, editThread, queryClient, stateKey, statusQuery, useAgentThreads, useAiSettings } from "./queries";
 import { readSettings, whenSettingsRead, type SettingsSection } from "./SettingsModal";
 import { followLinksWith, type SettingsLink } from "./settingsLinks";
-import { closedSide, closeSide, isLoneNewTab, noPanes, openChat, tabsOf, withChats, withFirstTab, withoutBoard, withoutFolder, type Panes, type Side } from "./sideTabs";
+import { closedSide, closeSide, noPanes, openChat, tabsOf, withChats, withFirstTab, withoutBoard, withoutFolder, withPanes, type Panes, type Side } from "./sideTabs";
 import { chatsIn, isPlace, projectTarget, type Target } from "./target";
 import { report } from "./ui/ErrorPopups";
 
@@ -384,14 +384,13 @@ function sideColumn(s: ShellState) {
       // Changed where it's shown, it's no longer changed off screen alone.
       const { offScreen: _, ...onScreen } = first;
       const was = shown ? onScreen : first;
-      const next = { ...was, open: open ?? was.open, panes: change(withChats(was.panes, sideChatsOf(s.threadsNow.current, key))) };
+      const next = withPanes(was, change(withChats(was.panes, sideChatsOf(s.threadsNow.current, key))), open);
       return next.open === was.open && next.panes === was.panes ? all : { ...all, [key]: next };
     });
   const openBeside = (change: (panes: Panes) => Panes, key = s.sideKey) => updatePanes(change, key, true);
   const hideSide = () => updatePanes((p) => p, s.sideKey, false);
   const toggleSide = () => (s.sideShown ? hideSide() : openBeside((p) => withFirstTab(s.cwd === null ? withoutFolder(p) : p)));
   const closeSideTab = (key: string) => {
-    if (isLoneNewTab(s.panes, key)) return hideSide();
     const tab = tabsOf(s.panes).find((t) => t.key === key);
     if (tab?.kind === "browser") void api.browserClose(tab.id);
     // A side chat's closed as a chat is: Settings › Closed chats has it.

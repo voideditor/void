@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import largeText from "../assets/void-braille.json?raw";
 import smallText from "../assets/void-braille-small.json?raw";
 
@@ -38,7 +38,7 @@ const SMALL = cube(smallText, 1.5);
 export function VoidBraille({ small = false }: { small?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const { frames, fps, pitch, left, top, width, height } = small ? SMALL : LARGE;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const canvas = ref.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;

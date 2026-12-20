@@ -326,8 +326,9 @@ const litIn = (page, selector) =>
   }
   console.log("  reply length while streaming:", lengths.join(" → "));
   check(lengths.some((n, i) => i > 0 && n > lengths[i - 1]), "reply grows while streaming");
-  check(!(await activity.isVisible()), "the cube disappears when the text starts streaming");
+  check(await activity.isVisible(), "the cube stays visible as text streams");
   await settled(page);
+  check(!(await activity.isVisible()), "the cube disappears at the end of the reply");
   check(await page.isVisible(".markdown table"), "markdown: table");
   check(await page.isVisible(".markdown pre code"), "markdown: code block");
   check((await page.$$(".markdown li")).length === 2, "markdown: list");

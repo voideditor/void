@@ -37,7 +37,7 @@
   --on-tooltip: #f4f2ee;
   --scrollbar: rgb(0 0 0 / 0.16);
   --scrollbar-hover: rgb(0 0 0 / 0.3);
-  /* Pull requests, in GitHub's colors: open, merged, closed; and the suggestion over the input box. */
+  /* GitHub's colors for open, merged and closed pull requests, and the Resume button. */
   --pr-open: #1a7f37;
   --pr-merged: #8250df;
   --pr-closed: #cf222e;

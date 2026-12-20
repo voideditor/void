@@ -106,7 +106,7 @@ function askTools(ctx: ToolContext) {
           return { asked: true, note: "Their answers will come as a [text <id>] message." };
         }
         const answers = await ctx.ask(toolCallId, { kind: "questions", questions });
-        if (typeof answers !== "object" || answers === null) throw new Error(SAID_NO.skipped);
+        if (typeof answers !== "object" || answers === null) return { skipped: true, note: SAID_NO.skipped };
         return { answers };
       },
     }),

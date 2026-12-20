@@ -6,6 +6,7 @@ const { tmpdir } = require("node:os");
 const path = require("node:path");
 const { test } = require("node:test");
 const { Store } = require("../dist/main/store");
+const { serialized } = require("../dist/main/layout");
 const { replies } = require("../dist/main/replies");
 
 function fake(name, exports) {
@@ -24,7 +25,7 @@ fake("requests", { pendingRequests: () => [] });
 for (const name of ["backgroundWorktrees", "children", "previews"]) fake(name, {});
 fake("tasks", { stopCommandsOf() {} });
 fake("teamSync", { noteTeamSend: (_, message) => metered.push(message) });
-const { deliver } = require("../dist/main/agent/reports");
+const { deliver, report, reportsHeld } = require("../dist/main/agent/reports");
 const { takeSteers } = require("../dist/main/steering");
 
 async function chat(t, extra = {}) {
@@ -91,6 +92,30 @@ test("a direct message cannot report success after its agent is archived", async
   assert.deepEqual((await saved()).messages, []);
   assert.equal(woken.includes(id), false);
 });
+
+for (const worktreePath of ["task", "branch"]) {
+  test("archiving a task keeps late reports without restarting its " + worktreePath + " chat", async (t) => {
+    const { id, saved } = await chat(t, { worktreePath });
+    const store = data.store;
+    const layout = { ...(await store.layout()), branches: { branch: "task" } };
+    replies.set(id, { state: "going" });
+    await report(id, "first", 1, "[agent report] Finished during the reply");
+    replies.delete(id);
+    // The archive is ahead of the held report in the app's write queue.
+    const archive = serialized(() => store.saveLayout({ ...layout, archivedWorktrees: ["task"] }));
+    await Promise.all([archive, reportsHeld(id, "done")]);
+    await report(id, "second", 2, "[agent report] Finished after archive");
+    assert.equal(woken.includes(id), false);
+    assert.deepEqual((await saved()).messages.map((m) => m.text), ["[agent report] Finished during the reply", "[agent report] Finished after archive"]);
+    await assert.rejects(deliver(id, "Continue", "parent"), /no longer available/);
+    assert.equal((await saved()).owed, undefined);
+
+    await store.saveLayout(layout);
+    await report(id, "third", 3, "[agent report] Finished after restore");
+    assert.deepEqual(woken.filter((key) => key === id), [id]);
+    assert.equal((await saved()).messages.at(-1).text, "[agent report] Finished after restore");
+  });
+}
 
 test("a finishing turn cannot consume the report owed for a newer instruction", async (t) => {
   const { agentTurnEnded } = require("../dist/main/agent/agents");

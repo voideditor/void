@@ -77,5 +77,6 @@ export function useDraft(thread: Thread, messages: UIMessage[]) {
   const attach = (added: FileUIPart[]) => setFiles((current) => [...current, ...added]);
   const composer = { text, onTextChange: setText, busy: busy === "command", saving: busy === "save", error, onClearError: () => setError(null), files, onRemoveFile: remove, onAttach: attach, onError: setError };
   const savingSteer = pending?.kind === "steer" ? pending.message.id : null;
-  return { composer, busy: busy !== null, files, setText, setFiles, sending, submit, shown, savingSteer, sendingSpec: pending?.kind === "spec" };
+  const sendingMessage = pending?.kind === "chat" || pending?.kind === "spec";
+  return { composer, busy: busy !== null, files, setText, setFiles, sending, submit, shown, savingSteer, sendingMessage };
 }

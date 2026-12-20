@@ -70,6 +70,7 @@ function record(box, text) {
     );
 
     if (kind === "Spec") check(!first.activity, "Spec shows the item's mark alone while saving", first);
+    if (kind === "Chat") check(first.activity, "Chat shows the cube with the message while saving", first);
     const args = await held.evaluate((gate) => gate.args);
     if (!args) throw new Error(`${kind}: the save never reached ${method}`);
     if (fail || kind === "Spec") {
@@ -82,7 +83,7 @@ function record(box, text) {
       await held.evaluate((gate) => gate.reject(new Error("Could not save this message")));
       await page.locator(".error-popup", { hasText: "Could not save this message" }).waitFor();
       const recovered = await input.inputValue();
-      check(recovered === text + "\n" + draft && (await bubble(text).count()) === 0, "on failure the message goes back above the next draft", recovered);
+      check(recovered === text + "\n" + draft && (await bubble(text).count()) === 0 && !(await page.locator(".reply-pending").count()), "on failure the cube clears and the message goes back above the next draft", recovered);
     } else {
       const result = await page.evaluate(({ method, args }) => window.api[method](...args), { method, args });
       await held.evaluate((gate, result) => gate.resolve(result), result);

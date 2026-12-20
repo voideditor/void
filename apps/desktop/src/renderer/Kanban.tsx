@@ -280,7 +280,7 @@ function BoardMenu({ project, menu, children }: { menu: MenuEntry[]; project: Pr
  * or the box, its own menu (BoardMenu). Its filters and ⋯ at its title bar's right.
  * Never beside a task's chat: the board is its page (docs/design.md, The board).
  */
-export function Kanban({ state, scope, justMeFor, composer, actions }: { state: AppState; scope: Scope; justMeFor: string | null; composer: ReactNode; actions: BoardActions }) {
+export function Kanban({ state, scope, justMeFor, suggestions, composer, actions }: { state: AppState; scope: Scope; justMeFor: string | null; suggestions: ReactNode; composer: ReactNode; actions: BoardActions }) {
   const project = scope.kind === "project" ? scope.project : null;
   const projects = useMemo(() => (scope.kind === "all" ? state.projects : [project].filter((p) => p !== null)), [scope.kind, project, state.projects]);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -340,6 +340,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
             {reviewers.length > 0 && (
               <BoardBots bots={reviewers} me={state.cloud.me?.name ?? null} placeOf={placeOf} {...bots} renaming={renaming} setRenaming={setRenaming} actions={actions} />
             )}
+            {suggestions}
           </div>
         </div>
       </BoardMenu>

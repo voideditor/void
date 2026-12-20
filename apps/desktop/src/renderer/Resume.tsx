@@ -5,7 +5,7 @@ import type { Thread } from "../shared/types";
 import { retryReply } from "./chat";
 
 /**
- * Resume over the input box (docs/design.md, A task), in place of the task's next step: a spec stopped with work left goes on
+ * Resume at the end of the conversation (docs/design.md, A task). A spec stopped with work left goes on
  * ([keep going]); a reply that ran out of steps (Message.ranOut) goes on with itself, in Chat view too. Neither, null.
  */
 export function useResume(thread: Thread, { spec, replying, busy, keepGoing }: { spec: boolean; replying: boolean; busy: boolean; keepGoing: () => void }): ReactNode {
@@ -24,7 +24,7 @@ export function useResume(thread: Thread, { spec, replying, busy, keepGoing }: {
   );
 }
 
-/** At the end of a reply that ran out of steps (Message.ranOut): a quiet line, as a call's, saying so; Resume, over the input box, goes on. */
+/** The last reply ran out of steps (Message.ranOut). Resume follows in the conversation. */
 export const RanOut = () => (
   <div className="tool-call ran-out">
     <div className="tool-call-head">

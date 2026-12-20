@@ -390,19 +390,12 @@
 
 /* A side chat (docs/design.md, A side chat): a chat as any, its messages and input box inset as a pane's content is. */
 .side-body .messages,
-.side-body .thread-composer,
-.side-body .asks-dock {
+.side-body .thread-composer {
   padding-inline: var(--inset);
 }
 
 .side-body .messages {
   padding-inline-end: calc(var(--inset) - var(--scrollbar-size));
-}
-
-/* Its next step lined up with its input box, as wide (a side chat's, `--inset` in). */
-.side-body .thread-suggestion > .composer-suggestion {
-  right: var(--inset);
-  left: var(--inset);
 }
 
 /*
@@ -576,25 +569,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/*
- * What a chat has running (docs/design.md, Running), over its input box as its plan is, in its column: a line saying how many
- * of each, which opens the column's Background tab.
- */
-.running {
-  flex: none;
-  padding: 0 32px 6px;
-}
-
-.running-in {
-  display: flex;
-  max-width: 720px;
-  margin: 0 auto;
-}
-
-.side-body .running {
-  padding-inline: var(--inset);
 }
 
 /*

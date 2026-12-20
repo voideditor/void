@@ -10,6 +10,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { checkCrumbSpacing } = require("./lib/crumbs");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const { savedChats } = require("./lib/saved");
 const WORK = path.join(TMP, "audit");
@@ -715,21 +716,14 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".page-title .crumb").hover();
   const crumb = await page.locator(".page-title .crumb").evaluate((el) => {
     const css = getComputedStyle(el);
-    const end = el.getBoundingClientRect().right - (css.backgroundClip === "padding-box" ? parseFloat(css.borderRightWidth) : 0);
-    // The SVG box includes empty space. Measure to the round cap of the chevron's stroke.
-    const separator = el.nextElementSibling;
-    const path = separator.querySelector("path");
-    const stroke = parseFloat(getComputedStyle(path).strokeWidth) * path.getScreenCTM().a;
-    const { left, right } = path.getBoundingClientRect();
-    const titleStart = separator.nextElementSibling.getBoundingClientRect().left;
-    return { fontSize: css.fontSize, radius: css.borderTopLeftRadius, fill: css.backgroundColor, before: left - stroke / 2 - end, after: titleStart - right - stroke / 2 };
+    return { fontSize: css.fontSize, radius: css.borderTopLeftRadius, fill: css.backgroundColor };
   });
   check(
-    crumb.fontSize === sizes.title.fontSize && crumb.radius !== "0px" && crumb.fill !== "rgba(0, 0, 0, 0)" &&
-      Math.abs(crumb.before - 14) < 0.1 && Math.abs(crumb.after - 14) < 0.1,
-    "20. The visible chevron is 14px from both the project's rounded hover background and the title",
+    crumb.fontSize === sizes.title.fontSize && crumb.radius !== "0px" && crumb.fill !== "rgba(0, 0, 0, 0)",
+    "20. The project name uses the title's font size and a rounded hover background",
     crumb,
   );
+  await checkCrumbSpacing(page.locator(".page-title > .crumb-sep"), "The session title", check);
   const inTask = await page.evaluate(() => {
     const marked = [...document.querySelectorAll(".tree .row.selected")];
     return {

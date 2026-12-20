@@ -366,8 +366,9 @@ A board reserves a 16px slot (`.title-mark`) before its name, with no visible ho
 Back arrow (`ArrowLeft`, 16, `--muted`) occupies that slot, so the project name stays in place. The arrow and name
 share one button that returns to the board. When opened from All projects, the arrow and All projects share the
 first button, followed by the project's own button. Each breadcrumb has a 40px hit area with a 32px hover fill
-inset 4px from the bar’s edges. Leave 14px on each side of the visible chevron, measured to the edge of
-the full button’s hover background or the adjacent title text.
+inset 4px from the bar’s edges. Use `CrumbSeparator` in every breadcrumb, including pane headers, preview
+links and closed chat locations. Leave 14px on each side of the visible chevron, measured to the edge of
+the button’s hover background or the adjacent text or icon.
 The bar's words (its crumbs', its title's, its facts') sit on its
 middle, the room over them the room under them to its line, not a pixel up as words beside icons elsewhere are (the user's
 call, Dec 17: "the whole row has a few pixels of space below it"), the bar a pixel taller than its 40 with that pixel at
@@ -378,11 +379,12 @@ pane's page's crumbs too) are the body's words, `--text-md` at the regular weigh
 Dec 17); then a chevron (`ChevronRight`, 14, `--faint`), then its title, cut short with an ellipsis before
 the project's name is. At the title bar's right, a task's facts, as its row on the board has them (`TaskFacts`): its
 priority (a pill, its icon and name; with none, "No priority" and its icon, as every priority's: its menu changes it, as its row's does) and who made it (a pill
-only to read: their Avatar and name), each pointed at as any pill is. No status there: it can't be changed. What ships its work is its Main agent's (Shipping), a step it proposes a card
-over its input box (Asks): nothing in its header for it (Submit review is its PR tab's, Merge branches its row's ⋯). A spec stopped with work
-left has Resume floating over its input box, centered, as has a reply that ran out of steps, in chat mode too (500 of them: a guard against one looping, not
-a limit to work within; Claude Code's and Codex's turns have none), which goes on with it from where it stopped; at that
-reply's end, a quiet line as a call's says so (`CirclePause`, "Ran out of steps"). ⌘← (wherever the keys aren't a field's: nothing focused, a button, a row, a chat's box with nothing in it; ⌘W too, on a
+only to read: their Avatar and name), each pointed at as any pill is. No status there: it can't be changed. The Main agent
+proposes shipping steps in a card in the conversation (Asks). Submit review is in the PR tab and Merge branches in the row's ⋯.
+If a spec stops with work left or a reply runs out of steps, Resume appears centered at the end of the conversation.
+It continues from where the agent stopped. A reply that reached the step limit ends with a quiet line (`CirclePause`,
+"Ran out of steps"). The 500-step guard catches loops. Claude Code and Codex have no such limit.
+⌘← (wherever the keys aren't a field's: nothing focused, a button, a row, a chat's box with nothing in it; ⌘W too, on a
 tab with no ×) goes back to where the page was
 opened from: one a link on another page opened (a bot's run, its task's page), that page, on the tab it had, and from it
 on back as that page goes (tabs picked meanwhile change nothing; one gone since is passed over); one a board opened, the
@@ -590,6 +592,10 @@ a group or supply the current activity label.
 
 ### Tool activity
 
+In Chat, background agent messages and final reports join adjacent tool calls in the same folded group.
+A single update shows as one tool call. Open it to read the report. The launch call still opens the agent's
+chat in the Background tab.
+
 Tool labels use `--muted`. The icon, label and arrow share the center of the line. Hovering over a clickable line
 adds a `--hover` background extending 6px on each side and 1px above and below. The text and icons keep their color
 and position. The same rule applies to `+N`. Keyboard focus underlines the label.
@@ -626,7 +632,7 @@ instead, `ArrowUpRight`, and opens its page in the side column's Background tab:
 says Running command, Ran command once it's ended, then a short preview of it in `--font-mono`, cut short).
 On the board the caret comes before the heading and the heading keeps its `--hover` fill. A compaction
 whose summary is still being written has none: Compacting, a line as a running tool's is (`LoaderCircle` spinning in its
-icon's place), in place of the thinking cube; it becomes Compacted in its place, opening to the summary (an agent's
+icon's place). It becomes Compacted in its place, opening to the summary (an agent's
 that gives none, Codex's, the line alone). Claude Code's and Codex's own compactions show the same, as they say them. A reply
 at work near its window writes its summary ahead, as it goes on, so it shows nothing until it goes on from it: Compacted, then,
 where that summary ends (what's after it was sent as it was), and Compacting only while one not yet done is awaited. One that
@@ -661,8 +667,8 @@ screen's Forgot password?, Sign up and Log in. A chat a reply links (`.chat-link
 a Main agent links its agents), no icon: one of a task's agents named as its tab is, whatever its words (Agent 1,
 Agent 2…: `tabNameOf`, the names the tabs have, so the two always match, an agent closed too), any other chat by its
 words; clicking opens the chat, as its row does. A preview a reply links (A preview: `[its title](void-desktop://chat/<its
-agent's chat>/preview/<id>)`) is one link too, a crumb: its agent, named as its tab is (else its chat's title), › (`ChevronRight`,
-12, in its words' color, 4 from each) the preview (`AppWindow`, its words), one line under all of it (`.link`'s, where its sits, under the
+agent's chat>/preview/<id>)`) is one link too, a crumb: its agent, named as its tab is (else its chat's title), › (`CrumbSeparator`
+in its words' color) the preview (`AppWindow`, its words), one line under all of it (`.link`'s, where its sits, under the
 icon and the chevron too), "Agent 1 › Settings page"; in that agent's chat itself, the preview alone. Clicked, the preview opens
 at once in the column of the chat the link's in, where the user stays (no switching to the agent), its tab in front, which loads
 its page there (while its server starts again: its address, Reload turning, nothing in it yet); one this computer doesn't have
@@ -866,18 +872,18 @@ dots). Lucide's `LoaderCircle` spins everywhere else.
 
 ### Waiting for a reply — `VoidBraille`
 
-Chat shows the small animated cube at the end of the conversation while waiting for the agent. It has the accessible
-name “Thinking” and no visible label or timer. The cube disappears when text, a tool, a question or compaction shows
-what's happening, or when the reply ends.
+Chat shows the small animated cube at the end of the conversation from the moment a message is sent until the reply
+ends. The same cube keeps turning through streaming text, tool calls and compaction. It hides while the agent waits for
+the user. It has the accessible name “Thinking” and no visible label or timer.
 
-Spec shows item status and the current reply's plan below its items. Both layouts show background agents and
-commands above the input box (Running).
+Spec shows item status and the current reply's plan below its items. In both views, only the input box and its
+own controls stay fixed. Status, requests, suggestions and queued messages scroll with the conversation.
 
 ### Running — `Running`, `RunningTab`
 
-What a chat has running beside its reply, over its input box (in its column, 6 over the box), in Chat view
-and Spec mode alike: one line (a call's, `LoaderCircle` turning, `ArrowUpRight` after it) saying how many of each, "2
-background agents and 1 command running", which opens the side column's Background tab on its list. Nothing running, no line.
+In Chat and Spec, a line after the plan counts background agents and commands, such as "2 background agents and 1 command
+running". It has a spinning `LoaderCircle` and a trailing `ArrowUpRight`. Clicking it opens the Background tab in the
+side column. The line disappears when the last job finishes.
 
 The Background tab (`Layers`; one to a column, from the New tab or that line): what's run beside the column's chat, its own
 and its side chats' background agents and commands, and (the task's own chat's column) its task's reviews, in a column as a
@@ -925,8 +931,9 @@ background agent's call), then its question or line (`--text-lg`, 500), then wha
 are (a radio or a checkbox each, its words, what it means under them), the last Something else…, one more of them, no field
 of its own: its radio or checkbox, and what's typed in it where an option's words are, in theirs (the words before any,
 `--text`); typing in it or clicking into it picks it (one choice: in place of the option picked), and picking another, or
-unpicking it, clears it; the secret's hidden field and its access choices (below); a field to
-reply on (`ReplyField`), Enter sending it; a plugin tool's input, as it's to be given (Code); a proposal's title and Markdown description.
+unpicking it, clears it. Something else… wraps and grows up to 160px. Shift+Enter adds a line. Enter advances
+or submits the answers. A secret has its hidden field and access choices (below). A free reply uses `ReplyField`,
+with Enter to send. A plugin tool shows its input as given (Code). A proposal shows its title and Markdown description.
 Push names the branch and Merge PR names the pull request and target. Create PR previews the title and description
 without the attribution footer, with the target branch in its primary button. Each uses the same single card with two buttons. Under it, on the card's own
 `--bg` (no strip of a gray of its own), 12 in as its
@@ -938,11 +945,15 @@ once, and the next one waiting shows. What a chat-mode reply ended waiting
 for (ask_user_text) is about "Waiting for you", its few words its line, with no field: the input box answers it, and its
 next message ends it. In Chat, choice and text questions appear together at the end of the conversation and scroll
 with it. This includes questions from a spec and from background agents. Approvals, secrets and proposals
-stay above the input box, below Running. In Spec mode, each message's own are under it, and those that name none (a tool call
+scroll in a separate card after questions and before the plan. In Spec mode, each message's own are under it, and those that name none (a tool call
 to allow, a question asked in Chat view, Waiting for you) after the last (A spec's messages). Switching views loses none.
-Settled, each stays in the chat as its call's line. In Spec mode it stays among its message's followups with the answer
-under it. A failed call replaces its tool icon with a yellow `TriangleAlert` (13px, `--warning`, “Tool failed”).
-Its title and expanded error use the usual `--muted` text. Skipped questions, skipped secrets and denied calls
+In Chat, each submitted answer stays in a user bubble with the question above it, outside groups of tools.
+The bubble lets the user copy the answer. A text prompt appears once on the waiting card, then above the user's reply.
+Sending a regular message skips any choice questions waiting in that chat once the message is saved or queued.
+This and Skip both complete the call and leave no question in the conversation. In Spec mode, answers stay under
+their questions among the item's followups. Other calls keep their lines. A failed call replaces its tool icon
+with a yellow `TriangleAlert` (13px, `--warning`, “Tool failed”).
+Its title and expanded error use the usual `--muted` text. Skipped secrets and denied calls
 keep the tool's icon and open to “Skipped” or “Denied” (`shared/saidNo.ts`). The agent gets the full explanation.
 
 The key prompt uses a password field. For eligible credentials, a segmented control below the field offers
@@ -1114,9 +1125,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   The Worktree picker lists its project's worktrees (each `GitBranch`, its branches'
   `CornerDownRight` under it), then a new one's, `Plus`, named by the branch it comes off (its project's own checkout's, the
   default branch as a rule; a plain folder's, its name; with no folder, or its folder gone, No folder): never "New worktree". With a worktree picked that other agents
-  have chats in (Claude Code's, Codex's, Cursor's, OpenCode's), over the box, 8 above it: Continue in Void (a section
-  label), then the three newest of them (each a list item, its agent's logo, in `--muted` till pointed at), one picked
-  attached to the box as Markdown; none, nothing there. Every board has the same box, every choice in it (where one can't be made, sending says why:
+  have chats in (Claude Code's, Codex's, Cursor's, OpenCode's), Continue in Void scrolls with the board below Sessions
+  and Bots. Under its section label, the three newest chats each show their agent's logo in `--muted` until hovered.
+  Picking one attaches it to the box as Markdown. Every board has the same box, every choice in it (where one can't be made, sending says why:
   a review bot or a repeating session needs a project). Enter creates the selected kind and opens its page.
   Cmd and Ctrl do not change the selected kind. A repeating
   session runs immediately, then on its schedule while the app is open (one missed while it was
@@ -1199,8 +1210,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the user lets it (its project's settings' GitHub instructions), nothing taken by the app itself. It's told it ships its task's work: a step it
   may take of its own accord it takes when it's due (git and the GitHub CLI, as the user); a step the user wants asked
   first it proposes (propose_push, propose_create_pr, propose_merge_pr) whenever the work's at that step, before it ends its
-  turn rather than only asking in its reply: a card over the input box (Asks) that its turn waits on (the task Needs you
-  meanwhile); a yes, and it takes the step itself, as its result says (the Push, Create PR and Merge PR skills, Settings ›
+  turn. The agent waits for the user to respond to a card in the conversation (Asks). The task shows Needs you
+  meanwhile. With approval, it takes the step itself, as its result says (the Push, Create PR and Merge PR skills, Settings ›
   Skills); Not now, and it neither takes it nor proposes it again unless asked or the work changes. user_git_preferences
   says what the user lets it do (each step yes, ask first or no) and where the work stands (its branch, its Merge into,
   its commits, what's not committed or pushed, its pull request, its agents' branches not merged in). Held to it, not only
@@ -1241,12 +1252,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   tab's lines and Create PR as its branch will have them (what its task hasn't committed, copied), in the
   task's worktree till its own is made, and what's typed in it waits till then), its tab shown,
   its chat ready to type in. An agent the Main agent starts (start_agent) is a plain chat too, on a branch of its
-  own, its worktree its own, which tells it and its manager so; how they talk, and its report, are Agents'. In Chat view, a
-  report or line of an agent's is a line (`Fold`, `.agent-report`: `Sparkles`, a background command's `SquareTerminal`; the
-  agent named as its tab is, a background agent "Background agent" and its title, then how its turn ended, or that it says
-  something: "Agent 1 finished", "Agent 1 says", "Agent 1 was stopped by the user") that opens to the rest, in the box a
-  compaction's has; nothing in Spec mode. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything
-  else. The Main agent runs the project's review bots and gets their verdicts together (Shipping).
+  own, its worktree its own, which tells it and its manager so. In Chat view, a branch agent's report uses its tab name
+  and status, such as “Agent 1 finished” or “Agent 1 says”. The line (`Fold`, `.agent-report`) opens to the full report.
+  Branch agents use `Sparkles` and background commands use `SquareTerminal`. Background agents use the tool activity
+  grouping above. Reports stay out of Spec view. An agent's tab has no menu and its role stays the same.
+  The Main agent runs the project's review bots and gets their verdicts together (Shipping).
   A reviewer agent's chat from while tasks
   had those is kept as it was, shown nowhere: no tab, not among the app's chats (`isHiddenChat`). Its review bots' runs
   are in its side column's Background tab (Running). No Past chats: a closed chat is reopened from Settings › Closed chats.
@@ -1263,12 +1273,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   among its parent's), a prompt, fork (its chat starts as a copy of its parent's, then the prompt) and a model (any the user
   has). Two levels: the Main agent's agents and background agents, their background agents; a background agent starts
   nothing and asks the user nothing (its approvals are asked in its parent's chat, as a background agent's call). A parent
-  reaches its own children, by id, title or tab's name: message_agent (a busy one takes it in at its next tool call; an idle
+  reaches its own children, by id, title or tab's name: message_agent (a busy one takes it in when it can accept input, an idle
   or stopped one, it starts its turn), stop_agent (its turn only, as its Stop would: what it started goes on), kill_agent (it
   and all under it stopped and archived, its chat, worktree and branch kept), list_agents (its children: kind, how each stands
   and who stopped it, its background agents at work, its recap and final message, link, previews, its own worktree's branch,
   commits and uncommitted files; family, every agent of its family, each how it's related). A child reaches its parent:
-  message_parent ("[agent report] Add the page says", at its next tool call or starting its turn) and its report, the app's,
+  message_parent ("[agent report] Add the page says", during its reply or starting its turn) and its report, the app's,
   as a turn its parent began (its start, message_agent: `owed`) ends: "[agent report] Add the page finished" (failed, is
   waiting on the user), its chat's link or a background agent's id, its previews, its branch, then its recap (wrap_up, which
   it ends each turn with) and its final message, quoted. Reports are held till none of the turns the parent began goes on,
@@ -1374,6 +1384,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   `Plus` 14, looking and pointed at the same), and at its right the button that shows or hides it (Side panel,
   `PanelRight`, ⌥⌘B, as VS Code's secondary side bar; Ctrl+Alt+B off a Mac), kept in the window's top right corner: in the
   column's bar, 6 in from its right, while it's shown, else in the chat's header; pressed (`--selected`) while it's shown.
+  Closing the last tab hides the column. Opening the empty column with its button shows a new tab.
   No board beside a chat (the user's call, Dec 16: a board is its own page; the sidebar lists a project's tasks). Every tab of a task's (Main
   agent, each agent) has its own, as every chat outside a task does (`sideKey`, the tab's chat), all of
   it its own: shown or hidden; its tabs and the one in front; its files open, its terminal and browser tabs; its width
@@ -1556,7 +1567,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   sign in). Why one couldn't be connected is said once, in its popup ("Couldn’t connect Codex"); signed out, a reply's
   popup says to sign in again there, "Settings › Providers" a link to the agent's Sign in (Lit). Claude Code and Codex
   come with the app (its chip's of each, in its resources), nothing to install: the Agent SDK's Claude Code and OpenAI's
-  Codex CLI (npm's `@openai/codex`), each always the one run (`bundledClaude`, `bundledCodex`), whatever else is installed. Every choice in Toggles is a dropdown.
+  Codex CLI (npm's `@openai/codex`), each always the one run (`bundledClaude`, `bundledCodex`), whatever else is installed.
+  New Codex chats keep their resumable history in `$CODEX_HOME/void` (usually `~/.codex/void`), outside the Codex app's
+  chat list. Each turn uses the current Codex login in memory. Sign-in and token refresh stay with the original Codex
+  profile. Older chats resume in their original profile so they keep their full history.
+  Every choice in Toggles is a dropdown.
   **Default model** stays visible and disabled while no provider offers a model. Permissions shows the latest
   choice of Ask or Full access, as in the task box (A chat’s settings). New Task Mode follows Permissions.
   The choices are Chat mode (default) and Spec mode (experimental). This global setting applies when a task is created.
@@ -1694,20 +1709,17 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the box saying so); a dropped folder isn't read. Text dragged is left alone, to drop into a field. A file's read as it's
   dropped and its bytes go with the message, saved in the chat (data URLs): the chat keeps its own copy, whatever becomes of
   the file after (where it came from kept only as words, for its card).
-- **Steering a reply** (`Steers`, `main/steering.ts`): in Chat view, what the user sends while its reply goes (typed, a
-  recurring task's words, a review's round) is a steer, not yet a message: at the chat's very end (in it, never over the
-  input box), each as the message it'll be, 12 apart as messages are, dimmed (`--dimmed`) with a dashed `--muted` outline
-  (1, inside the bubble), and its × under it where a sent message's pencil is (always shown; `X` 12, a small icon
-  button, Remove). × takes it back: it goes atop what's in the input box (a line between; nothing there lost), its files
-  first among the box's. Each is dragged by itself to another place among them, lifted (`--shadow-sm`) as it goes. The
-  reply takes them all in, in their order, as its next tool call ends: Claude Code with that call's result (as Claude Code
-  takes what's typed as it works, `priority: "next"`), an API key's model as its step ends; from then each is the user's
-  message where the reply took it, as any. One that answers with no tool call goes on to them (Claude Code's turn ends
-  first: they're sent as it ends). Agents that can't take a message mid-turn (Codex, ACP agents) leave them till the turn's
-  end. Whenever a reply ends with some still waiting (it finished, the user stopped it, or it failed), they're sent then,
-  all at once, in order, each its own message, and replied to (an edit's stop leaves them for the reply it asks for; an
-  archived chat's are sent, not replied to). There's no queue to send only once the reply's done, and Spec mode's messages
-  are its items, as ever.
+- **Steering a reply** (`Steers`, `main/steering.ts`). In Chat view, messages from people wait at the bottom of the
+  transcript, below Thinking, questions, requests, the plan and background activity. The usual message spacing applies even in a short chat.
+  The messages scroll with the conversation. Each bubble is dimmed (`--dimmed`) with a dashed `--muted` outline
+  (1, inside the bubble), 12 apart. A local message has an always visible Remove button (`X` 12) where a sent message’s
+  pencil goes. It puts the text and files ahead of the current draft. Dragging moves a message among the others with
+  `--shadow-sm`. Agent reports and other app input share the delivery order but stay out of the visible queue.
+  Codex accepts input as soon as its turn starts, including while thinking. Claude Code takes it with its next tool
+  result (`priority: "next"`), API models at the end of a step, and ACP agents on the next turn. Each accepted message
+  appears where it joined the conversation. When a reply finishes, stops or fails, the remaining messages go in order
+  into one follow-up. An edit leaves them for the replacement reply. Archived chats save them without replying.
+  Spec mode keeps its items.
 - **The team switcher**: once there's an account, at the sidebar's top, a row with the team picked's letter (`.mark`) and
   name, and `ChevronsUpDown` (14, `--muted`: as the Projects heading's +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside
   those they own; the one picked by its background) and, after a separator, Invite people…, which opens its dialog
@@ -1756,7 +1768,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   returns the text to the top of the sender’s current draft in that chat. The sender can change it there and
   send again. Revoke sits flush with the right edge of the bubble and is the sender’s only action while
   the request is pending. Copy appears on hover once the request is resolved.
-- **Chat requests** wait at the end of their chat on the session’s computer, after any messages the owner queued.
+- **Chat requests** wait near the end of their chat on the session’s computer, above any messages the owner queued.
   With Ask, each request has muted text, the sender’s initials and its own Copy, Accept and Decline controls.
   An orange dot marks the task on the board and in the sidebar, the chat tab and the request itself. Arrivals
   leave keyboard focus and drafts alone. The Chat requests shortcut near Settings (`MessagesSquare`, count at

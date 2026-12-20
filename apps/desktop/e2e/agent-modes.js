@@ -14,7 +14,9 @@ const { historyOf } = require("../dist/main/agent/loop");
 const { plainChatHistory, sharedChatHistory } = require("../dist/main/agent/plainChatHistory");
 const { promptContext } = require("../dist/main/agent/promptContext");
 const { userMessage } = require("../dist/main/messages");
+const { answerRequest, ask, pendingRequests, questionsAtSend } = require("../dist/main/requests");
 const { Store } = require("../dist/main/store");
+const { questionResult } = require("../dist/shared/specState");
 
 const ctx = {
   cwd: "/tmp/project",
@@ -31,6 +33,36 @@ const ctx = {
   plugins: {},
   chatModels: [],
 };
+
+test("a chat message skips only questions already waiting in that chat when it was sent", async (t) => {
+  const controller = new AbortController();
+  t.after(() => controller.abort());
+  const wait = (id, kind = "questions", threadId = "chat") =>
+    ask({ id, kind, threadId, questions: [{ question: "Color?" }] }, controller.signal, () => {});
+  const original = wait("original");
+  const answered = wait("answered");
+  wait("elsewhere", "questions", "other");
+  for (const kind of ["approval", "env", "proposal"]) wait(kind, kind);
+  const saved = questionsAtSend("chat");
+  answerRequest("answered", { "Color?": "Blue" });
+  wait("answered");
+  wait("later");
+  saved();
+  assert.deepEqual(pendingRequests().map((r) => r.id), ["elsewhere", "approval", "env", "proposal", "answered", "later"]);
+  assert.equal(await original, null);
+  assert.deepEqual(await answered, { "Color?": "Blue" });
+});
+
+test("only successful question answers and known skips replace tool lines", () => {
+  const answers = { "Color?": "Blue\nand green" };
+  const result = { type: "tool-ask_user_options", state: "output-available", output: { answers } };
+  assert.deepEqual(questionResult(result), answers);
+  assert.equal(questionResult({ ...result, output: { skipped: true } }), "skipped");
+  assert.equal(questionResult({ ...result, type: "tool-other" }), null);
+  const legacy = { type: "dynamic-tool", toolName: "ask_user", state: "output-error" };
+  assert.equal(questionResult({ ...legacy, errorText: "The user skipped these questions." }), "skipped");
+  assert.equal(questionResult({ ...legacy, errorText: "Invalid input" }), null);
+});
 
 test("only a Spec thread enables the item protocol", async () => {
   const store = { projects: async () => [] };

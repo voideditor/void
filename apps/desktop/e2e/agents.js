@@ -397,17 +397,19 @@ chatFile("s3.jsonl", JSON.stringify({ kind: 0, v: { version: 3, sessionId: "copi
     suggestionLogos,
   );
   await shot("light-suggestions", undefined);
-  // The Kanban's box, at its bottom, the list over it, 8 above it, its three rows 2 apart; whatever's attached, it stays so.
+  // Suggestions stay with the sessions while the composer grows to fit attachments.
   const placed = () =>
     page.evaluate(() => {
       const kanban = document.querySelector(".kanban").getBoundingClientRect();
       const box = document.querySelector(".kanban .new-chat .composer-box").getBoundingClientRect();
-      const list = document.querySelector(".kanban .new-chat-agents").getBoundingClientRect();
+      const list = document.querySelector(".kanban-scroll .kanban-tasks > .new-chat-agents");
+      const sessions = document.querySelector(".kanban-scroll .kanban-group").getBoundingClientRect();
       const rows = [...document.querySelectorAll(".kanban .new-chat-agent")].map((r) => r.getBoundingClientRect());
       return {
         bottom: Math.round(box.bottom),
         top: Math.round(box.top),
-        listBottom: Math.round(list.bottom),
+        listTop: Math.round(list.getBoundingClientRect().top),
+        sessionsBottom: Math.round(sessions.bottom),
         rows: rows.map((r) => Math.round(r.height)),
         apart: rows.slice(1).map((r, i) => Math.round(r.top - rows[i].bottom)),
         under: Math.round(kanban.bottom - box.bottom),
@@ -415,16 +417,16 @@ chatFile("s3.jsonl", JSON.stringify({ kind: 0, v: { version: 3, sessionId: "copi
     });
   const unattached = await placed();
   check(
-    unattached.top - unattached.listBottom === 8 && JSON.stringify(unattached.rows) === "[28,28,28]" && JSON.stringify(unattached.apart) === "[2,2]" && unattached.under >= 0 && unattached.under <= 60,
-    "the Kanban's box, at its bottom: the list over it, 8 above it, three rows 2 apart",
+    unattached.listTop - unattached.sessionsBottom === 8 && JSON.stringify(unattached.rows) === "[28,28,28]" && JSON.stringify(unattached.apart) === "[2,2]" && unattached.under >= 0 && unattached.under <= 60,
+    "Continue in Void is in the scrolling board, 8 below Sessions, with three rows 2 apart",
     unattached,
   );
   await page.locator(".new-chat-agent", { hasText: "Add the feature flag" }).click();
   await page.locator(".composer .file-card").waitFor({ timeout: 10000 });
   const attached = await placed();
   check(
-    attached.bottom === unattached.bottom && attached.top < unattached.top && attached.top - attached.listBottom === 8,
-    "attached, the box grows up: its bottom stays where it was, the list over it going up with its top",
+    attached.bottom === unattached.bottom && attached.top < unattached.top && attached.listTop === unattached.listTop,
+    "attaching a chat grows the box upward and leaves the list with Sessions",
     { unattached, attached },
   );
   await page.locator(".new-chat-agent", { hasText: "Add the feature flag" }).click();

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { stripVTControlCharacters } from "node:util";
+import type { Thread } from "../../shared/types";
 import { replyingThreads, replyTo, type ReplyOutcome } from "../ai";
 import * as data from "../data";
 import { emit } from "../ipc";
@@ -16,7 +17,7 @@ import type { CommandRan } from "../terminal";
  * them all). One that comes while the chat's replying waits for that reply to end (reportsHeld), and goes then unless the
  * chat's been shown what it says since (check_background); that reply stopped, it waits for the chat's next turn. Nothing
  * wakes a stopped chat but a message from you, or its parent's. Messages from agents (message_agent, message_parent) go in
- * at once: at the chat's next tool call while it replies (deliver). What a command the user ran from a chat's reply printed
+ * as soon as the chat's agent accepts input (deliver). What a command the user ran from a chat's reply printed
  * comes as a report does, but starts no turn (terminalRan).
  */
 
@@ -39,15 +40,27 @@ export function shown(of: string): void {
   seen.set(of, Date.now());
 }
 
+type Sender = { parentId: string } | "child";
+
+/** A worktree can move while a report waits. Keep the report for when it's restored, without starting a turn. */
+async function canWake(thread: Thread, from?: Sender): Promise<boolean> {
+  if (await data.store.worktreeArchived(thread.worktreePath)) {
+    if (from) throw new Error("This chat is no longer available.");
+    return false;
+  }
+  return typeof from === "object" || !thread.stopped;
+}
+
 /**
  * Decide while saving, in order with the reply's writes. A live reply takes the app's message from the same durable queue
  * as a user's steer, even during startup or with a CLI that can't steer mid-turn. Settlement drains anything it missed.
  */
-async function post(chat: string, text: string, wake: boolean, from?: { parentId: string } | "child"): Promise<void> {
+async function post(chat: string, text: string, wake: boolean, from?: Sender): Promise<void> {
   const result = await data.store
-    .update(chat, (thread) => {
+    .update(chat, async (thread) => {
       // A review has a single turn. Late results must not restart it after its worktree has gone.
       if (thread.archivedAt || thread.reviewRun) throw new Error("This chat is no longer available.");
+      const woken = wake && (await canWake(thread, from));
       // Save the instruction and its obligation to report in one write.
       // A previous turn could otherwise finish between the two writes.
       if (typeof from === "object") {
@@ -55,7 +68,6 @@ async function post(chat: string, text: string, wake: boolean, from?: { parentId
         thread.parentId ??= from.parentId;
         delete thread.recap;
       }
-      const woken = wake && (typeof from === "object" || !thread.stopped);
       const reply = going(chat);
       const now = Date.now();
       thread.updatedAt = now;
@@ -72,6 +84,7 @@ async function post(chat: string, text: string, wake: boolean, from?: { parentId
       return null;
     });
   if (!result) return;
+  if (result === "queued") going(chat)?.onQueued?.();
   emit("state:changed");
   if (result === "wake") replyTo(chat);
   if (result === "saved") emit("chat:saved", chat);
@@ -98,7 +111,7 @@ export const line = (chat: string, of: string, at: number, text: string): Promis
 
 /**
  * A message to `chat` from an agent (message_agent's, its parent's; message_parent's, its child's): its next message now,
- * taken in at its next tool call while it replies, else starting its turn; with a parent ID, even after a stop.
+ * taken in while it replies if possible, else starting its turn. A parent can restart a stopped child.
  */
 export const deliver = (chat: string, text: string, parentId?: string): Promise<void> => post(chat, text, true, parentId ? { parentId } : "child");
 

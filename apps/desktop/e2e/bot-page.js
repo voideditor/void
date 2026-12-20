@@ -14,6 +14,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { checkCrumbSpacing } = require("./lib/crumbs");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "bot-page");
@@ -430,6 +431,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     return bar && { words: [...bar.children].map((c) => (c.matches(".crumb-sep") ? "›" : c.textContent)), buttons: bar.querySelectorAll(":scope > button.crumb").length, first: bar.closest(".side-body")?.firstElementChild === bar, arrows: bar.querySelectorAll(".lucide-arrow-up-right").length, bars: document.querySelectorAll(".bot-page .bot-transcript .side-body > .sub-bar").length };
   });
   check(same(crumbs, { words: ["Session: Fix the totals", "›", "Commit: f0e1d2c"], buttons: 2, first: true, arrows: 2, bars: 1 }), "atop the Transcript, its breadcrumbs: Session: its task › Commit: its short id, each a crumb with a link's ArrowUpRight after it (no Go to bars)", crumbs);
+  await checkCrumbSpacing(page.locator(".bot-page .bot-transcript .run-crumbs > .crumb-sep"), "The transcript", check);
 
   // ---- it stays as the tabs change, as a task's column does: Instructions beside it; back on Runs, its card still picked out
   await tab("Instructions").click();
@@ -469,6 +471,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // There, its bot (its robot and name) a crumb too (the user's call, Dec 18): clicked, the bot's page on its Runs (the user's
   // call, Dec 18: "it should link u to Runs not instructions tab"); ⌘←, the task's page again.
   const botCrumb = page.locator('[data-pane="side"] .running-item .sub-bar > button.crumb.bot-crumb');
+  await checkCrumbSpacing(page.locator('[data-pane="side"] .running-item .sub-bar > .crumb-sep'), "The background task", check);
   const botCrumbLook = await botCrumb.evaluate((b) => ({ words: b.textContent, robot: !!b.querySelector(".bot-icon") })).catch(() => null);
   await botCrumb.click();
   const atBot = await until(() => page.evaluate(() => (document.querySelector(".bot-page:not([hidden]) .page-title .bar-title")?.checkVisibility() ? document.querySelector(".bot-page .page-title .bar-title").textContent : null)), 5000);

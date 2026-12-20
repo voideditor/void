@@ -1,8 +1,17 @@
 import type { FileUIPart } from "ai";
 import { sentText } from "./spec";
-import type { Attachment, ChatMode, CreateThreadInput, Message, Thread } from "./types";
+import type { Attachment, ChatMode, CreateThreadInput, Message, Steer, Thread } from "./types";
 
 // A new chat as it's saved, the window's and the main process's alike: the window shows one being made as it will be.
+
+/** Reorder only the messages shown when dragging. Internal reports and new arrivals keep their places. */
+export function orderedSteers(steers: Steer[], ids: string[]): Steer[] {
+  const order = new Map(ids.map((id, i) => [id, i]));
+  const shown = (s: Steer) => !s.app && order.has(s.id);
+  const moved = steers.filter(shown).sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+  let next = 0;
+  return steers.map((s) => shown(s) ? moved[next++] ?? s : s);
+}
 
 /** Only a task's own chat can run the Spec protocol, even if an older agent inherited its parent's mode. */
 export function isSpecTask(thread: Pick<Thread, "mode" | "role" | "parentId" | "taskId" | "sideOf" | "reviewRun" | "reviewFor">): boolean {

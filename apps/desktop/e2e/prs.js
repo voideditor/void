@@ -392,8 +392,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await prTab("Files changed");
 
   // ---- the branch has an open pull request: nothing over its input box for it (it's its Main agent's to merge)
-  /** What floats over the input box shown (Resume alone, where a reply's stopped with work left). */
-  const floating = () => page.locator(".thread:not([hidden]) .composer-suggestion > *").evaluateAll((all) => all.map((el) => el.dataset.kind ?? el.className));
+  const floating = () => page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").evaluateAll((all) => all.map((el) => el.className));
   check((await page.locator(".thread:not([hidden]) .thread-composer textarea").count()) === 1 && (await floating()).length === 0, "its pull request open: nothing over its input box", await floating());
   /**
    * What the task's row on the Kanban shows it needs next, once it's `kind`: from the Kanban; then the task again, its pull
@@ -665,14 +664,11 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     await tab.locator(".side-tab-close").click();
   };
   for (const label of ["PR 5", "PR 7", "CI", "Changes"]) await closeTab(label);
-  await until(async () => JSON.stringify(await sideTabs()) === '["New tab"]');
-  check(JSON.stringify(await sideTabs()) === '["New tab"]' && (await page.locator(".side").count()) === 1, "closing every tab leaves the column open, on a new tab", await sideTabs());
-  check((await page.locator('.side button[aria-label="Close New tab"]').count()) === 1, "which has an ×");
-  await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor({ state: "detached" });
+  check((await sideTabs()).length === 0, "closing every tab hides the column", await sideTabs());
   await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor();
-  check(JSON.stringify(await sideTabs()) === '["New tab"]', "the side panel button hides it, and brings it back on its new tab", await sideTabs());
+  check(JSON.stringify(await sideTabs()) === '["New tab"]', "the side panel button opens it on a new tab", await sideTabs());
 
   // ---- Settings › Skills: each of the app's skills, as built in, to change
   await page.locator(".sidebar .row-main", { hasText: "Settings" }).click();

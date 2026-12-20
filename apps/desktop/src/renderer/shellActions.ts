@@ -18,7 +18,7 @@ import type { NewProjectAsk } from "./newProject";
 import { chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, settingsProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
 import { botPage, boxAt, boxOf, showing, tabNames, type Box, type Shell } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
-import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, type Panes, type SideTab } from "./sideTabs";
+import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
 import { projectTarget, type Target } from "./target";
 import { report, showError } from "./ui/ErrorPopups";
 
@@ -407,7 +407,7 @@ const withoutBrowser = (s: Shell, id: string) =>
     const key = `browser:${id}`;
     const has = (side: (typeof sides)[string]) => tabsOf(side.panes).some((t) => t.key === key);
     if (!Object.values(sides).some(has)) return sides;
-    return Object.fromEntries(Object.entries(sides).map(([k, side]) => [k, has(side) ? { ...side, panes: closeSide(side.panes, key) } : side]));
+    return Object.fromEntries(Object.entries(sides).map(([k, side]) => [k, has(side) ? withPanes(side, closeSide(side.panes, key)) : side]));
   });
 
 export function useShellActions(s: Shell) {

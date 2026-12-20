@@ -4,7 +4,15 @@
 export type GitStep = "push" | "create_pr" | "merge_pr";
 
 /** The title and Markdown description shown in the proposal. The Create PR preview omits the attribution footer. */
-export type Proposal = { kind: "proposal"; step: GitStep; title: string; description: string; base?: string | null };
+export type Proposal = {
+  kind: "proposal";
+  step: GitStep;
+  title: string;
+  description: string;
+  base?: string | null;
+  /** A push that also proposes a commit shows the exact message and paths for approval. */
+  commit?: { message: string; files: string[] };
+};
 
 /** Whether the AI takes a step of its own accord, or asks first (a project's settings: GitHub instructions). */
 export type GitAsk = "allow" | "ask";

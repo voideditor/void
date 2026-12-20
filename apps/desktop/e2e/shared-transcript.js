@@ -46,6 +46,7 @@ const hidden = [
   { type: "data-compaction", data: { summary: "PRIVATE" } }, { type: "future-type", text: "PRIVATE" },
   tool("tell_user", { text: "PRIVATE partial" }, "input-streaming"),
   tool("ask_user_text", { message: "PRIVATE failed" }, "output-error"),
+  { ...tool("ask_user_options", { questions: [{ question: "PRIVATE skipped" }] }), output: { skipped: true } },
 ];
 
 test("live and saved replies share only fresh display fields, with no phantom rows or duplicate stream", async () => {

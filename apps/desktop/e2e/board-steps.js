@@ -322,7 +322,7 @@ const reviewers = () => {
   const totalsOf = async () => (await page.locator(".side .review-totals").innerText({ timeout: 5000 }).catch(() => null))?.replace(/\s+/g, " ");
   await until(async () => !!(await totalsOf()), 10000);
   const changesFirst = { shown: await page.locator(".side .side-tab.selected", { hasText: "Changes" }).count(), totals: await totalsOf() };
-  const floating = await page.locator(".thread .composer-suggestion > *").evaluateAll((all) => all.map((el) => el.dataset.kind ?? el.className));
+  const floating = await page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").evaluateAll((all) => all.map((el) => el.className));
   const header = await page.locator(".main-header").innerText();
   check(same(changesFirst, { shown: 1, totals: "+1 −0" }), "a task with changes opens with them beside it: Changes in front, its lines all told over everything (+1 −0)", changesFirst);
   check(floating.length === 0 && !/Create PR|Push|Merge/.test(header), "nothing over its input box, nor in its header: no step of the app's for its work", { floating, header });

@@ -228,7 +228,7 @@ export function stopChat(threadId: string): void {
 export async function steered(threadId: string, value: string, files: FileUIPart[], options: Pick<Message, "sender" | "app"> & { id?: string }): Promise<boolean> {
   if (!isGoing(threadId) || (await store.need(threadId)).mode === "spec") return false;
   const steer = steerOf(value, files, options.id);
-  if (!(await addSteer(threadId, { ...steer, ...options }, () => isGoing(threadId)))) replyTo(threadId);
+  if (!(await addSteer(threadId, { ...steer, ...options }))) replyTo(threadId);
   stateChanged();
   return true;
 }

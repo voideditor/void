@@ -6,6 +6,7 @@ import type { FileUIPart, UIMessage } from "ai";
 import clsx from "clsx";
 import { X } from "lucide-react";
 import { useMemo, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { orderedSteers } from "../shared/newChat";
 import { savedLog } from "../shared/specState";
 import type { Message, Steer, Thread } from "../shared/types";
 import { api } from "./api";
@@ -28,11 +29,11 @@ function shownIds(messages: UIMessage[]): Set<string> {
   return new Set(messages.flatMap((m) => [m.id, ...m.parts.flatMap((part) => (part.type === "steering-message" ? [part.id] : []))]));
 }
 
-/** The steers the chat here hasn't shown taken in yet. */
+/** Agent reports share the delivery queue. Only a person's messages can be moved or taken back here. */
 export function waiting(steers: Steer[] | undefined, messages: UIMessage[]): Steer[] {
   if (!steers) return [];
   const shown = shownIds(messages);
-  return steers.filter((s) => !shown.has(s.id));
+  return steers.filter((s) => !s.app && !shown.has(s.id));
 }
 
 /**
@@ -66,7 +67,7 @@ export function useSteers(thread: Thread, messages: UIMessage[], box: Box, savin
     box.setText((typed) => (typed ? `${taken.text}\n${typed}` : taken.text));
     box.setFiles((files) => [...(taken.files ?? []), ...files]);
   };
-  const ordered = (ids: string[]) => (t: Thread): Thread => (t.id === thread.id ? { ...t, steers: ids.flatMap((id) => t.steers?.filter((s) => s.id === id) ?? []) } : t);
+  const ordered = (ids: string[]) => (t: Thread): Thread => (t.id === thread.id && t.steers ? { ...t, steers: orderedSteers(t.steers, ids) } : t);
   const move = (ids: string[]) =>
     void updateState(() => api.moveSteers(thread.id, ids), (s) => ({ ...s, threads: s.threads.map(ordered(ids)) })).catch((err: unknown) => showError("Couldn’t move the message", err));
   return <Steers steers={steers} saving={saving} onTakeBack={(steer) => void takeBack(steer).catch((err: unknown) => showError("Couldn’t take the message back", err))} onMove={move} />;
@@ -101,7 +102,7 @@ function Steers({ steers, saving, onTakeBack, onMove }: SteersProps) {
       onDragCancel={dropClick}
     >
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        <div className="steers">
+        <div className="steers steer-queue" role="group" aria-label="Queued messages">
           {steers.map((steer) => (
             <SteerRow key={steer.id} steer={steer} saving={steer.id === saving} onTakeBack={() => onTakeBack(steer)} />
           ))}

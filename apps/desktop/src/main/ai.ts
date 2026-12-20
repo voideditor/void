@@ -99,7 +99,7 @@ export function replyTo(threadId: string): void {
 export async function specSent(threadId: string, message: Message): Promise<void> {
   const call = (await app().store.need(threadId)).mode === "spec" ? userCall(message.text) : null;
   const reply = going(threadId);
-  if (reply) {
+  if (reply && !reply.over) {
     if (reply.steering) void steerIn(reply.steering, [message], call !== null);
   } else if (!call || forAgent(call) || call.name === "message") replyTo(threadId);
   // A revoke taken back: a reply, if what it brings back has work left (asked for before the page has the state it's in, so
@@ -129,7 +129,7 @@ async function settle(threadId: string, reply: Going): Promise<void> {
   const after = messages.slice(messages.map((m) => m.role).lastIndexOf("assistant") + 1);
   const asked = reply.more === true || after.some((m) => m.role === "user" && (thread?.mode === "spec" ? forAgent(userCall(m.text)) : m.app && userCall(m.text).name === "report"));
   // A stop suppresses implicit retries above, but not an explicit request made after the turn ended.
-  const again = !!thread && !thread.archivedAt && (steered || asked);
+  const again = !!thread && !thread.archivedAt && (steered || asked) && !(await app().store.worktreeArchived(thread.worktreePath).catch(() => true));
   // Only now is it over: what was sent as it replied asked for at once, so its chat never reads as idle between the two (a
   // board's row of its task would flash Ready and back).
   if (replies.get(threadId) === reply) replies.delete(threadId);
@@ -275,6 +275,13 @@ export async function reply(id: string): Promise<void> {
     await afterPendingWrites();
     const thread = await app().store.thread(id);
     if (!thread) throw new Error("Chat not found.");
+    // The page can still answer a reply request sent just before the worktree was archived.
+    if (thread.archivedAt || (await app().store.worktreeArchived(thread.worktreePath))) {
+      replies.delete(id);
+      emit("ai:chunk", id, null);
+      app().onChange();
+      return;
+    }
     // A turn of its own: not stopped any more (agent/agents.ts).
     if (thread.stopped) await update(id, (t) => {
       delete t.stopped;

@@ -1,16 +1,16 @@
 import type { FileUIPart } from "ai";
 import { randomUUID } from "node:crypto";
-import { userMessage } from "../shared/newChat";
+import { orderedSteers, userMessage } from "../shared/newChat";
 import type { Message, Steer, Thread } from "../shared/types";
 import { store } from "./data";
 import { emit } from "./ipc";
 import { messageInput } from "./messages";
-import type { Going } from "./replies";
+import { going, type Going } from "./replies";
 import { noteTeamSend } from "./teamSync";
 
 /**
  * Steering a reply (docs/design.md, Steering a reply): what the user sends a chat while its reply goes waits, in order, as its
- * steers (Thread.steers), till the reply takes them all in as its next tool call ends (takeSteers); each then the user's
+ * steers (Thread.steers), till the reply takes them in (takeSteers); each then the user's
  * message, by the steer's ID. What's left as the reply ends is sent then, all at once (ai.ts).
  */
 
@@ -32,7 +32,7 @@ function received(messages: Message[], id: string): boolean {
   return messages.some((m) => m.id === id || m.inboxId === id || (m.edit && received(m.edit.previous, id)));
 }
 
-/** Checked while saving. Chat mode and CLI agents take a queue at their next tool call. A live spec takes the item immediately. */
+/** Checked while saving. Chat mode and CLI agents use the queue. A live SDK spec takes the item immediately. */
 export function acceptTeammate(thread: Thread, { text, inboxId, sender, valid }: TeammateMessage, reply?: Going): Message | "queued" | "duplicate" {
   if (!text.trim() || !sender.id || !inboxId) throw new Error("Invalid teammate message.");
   if (thread.archivedAt || !valid(thread)) throw new Error("This chat is no longer available.");
@@ -50,32 +50,35 @@ export function acceptTeammate(thread: Thread, { text, inboxId, sender, valid }:
 }
 
 /**
- * The steer added while the reply goes (`going`, asked as it's written, so none's added once the reply's ended and sent
- * what was left); with none going, sent as the user's message: false.
+ * Check inside the write. A settling reply may already have drained its queue, so send directly then and request
+ * another reply. Include any older messages it hasn't drained yet.
  */
-export const addSteer = (threadId: string, steer: Steer, going: () => boolean): Promise<boolean> =>
-  store.update(threadId, (thread) => {
-    if (!going()) {
-      send(thread, [steer]);
+export async function addSteer(threadId: string, steer: Steer): Promise<boolean> {
+  const queued = await store.update(threadId, (thread) => {
+    const reply = going(threadId);
+    if (!reply || reply.over) {
+      send(thread, [...(thread.steers ?? []), steer]);
       return false;
     }
     thread.steers = [...(thread.steers ?? []), steer];
     return true;
   });
+  if (queued) going(threadId)?.onQueued?.();
+  return queued;
+}
 
 /** A steer taken back: it, unless it's been taken in (or sent) meanwhile. */
 export const takeBack = (threadId: string, id: string): Promise<Steer | null> =>
   store.update(threadId, (thread) => {
-    const steer = thread.steers?.find((s) => s.id === id && !s.inboxId) ?? null;
+    const steer = thread.steers?.find((s) => s.id === id && !s.inboxId && !s.app) ?? null;
     if (steer) keep(thread, (thread.steers ?? []).filter((s) => s !== steer));
     return steer;
   });
 
-/** The steers in the order of `ids`; one it doesn't name (added since the page had them) after, as they were. */
+/** Only the steers the user dragged change order. */
 export const reorder = (threadId: string, ids: string[]): Promise<void> =>
   store.update(threadId, (thread) => {
-    const place = (steer: Steer) => (ids.includes(steer.id) ? ids.indexOf(steer.id) : ids.length);
-    keep(thread, [...(thread.steers ?? [])].sort((a, b) => place(a) - place(b)));
+    if (thread.steers) keep(thread, orderedSteers(thread.steers, ids));
   });
 
 /** All the chat's steers sent, in order: the messages they're saved as, the page told; none, with none (or no chat). */

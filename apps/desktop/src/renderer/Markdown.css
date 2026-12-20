@@ -149,14 +149,9 @@
   color: inherit;
 }
 
-.chat-link > svg {
+.chat-link > svg:not(.crumb-sep) {
   margin-right: 4px;
   vertical-align: -1px;
-}
-
-/* A preview's link: its agent (as its tab's named) › the preview, one link, the chevron (12) in its words' color, 4 from each. */
-.chat-link > .preview-link-sep {
-  margin-left: 4px;
 }
 
 /*

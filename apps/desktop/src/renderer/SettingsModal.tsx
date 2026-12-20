@@ -19,6 +19,7 @@ import { TeamsSettings } from "./settings/ShareSettings";
 import { SkillsSettings } from "./settings/SkillsSettings";
 import type { SettingsLink } from "./settingsLinks";
 import { Tip } from "./Tip";
+import { CrumbSeparator } from "./ui/CrumbSeparator";
 import { DialogClose } from "./ui/DialogClose";
 import { light } from "./ui/light";
 import { NameIn } from "./ui/NameIn";
@@ -224,11 +225,14 @@ function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactN
   // Where they're from, when they're from more than one project.
   const chatsApart = new Set(archived.map((t) => t.projectId)).size > 1;
   const worktreesApart = new Set(worktrees.map(({ project }) => project.id)).size > 1;
-  const projectName = (projectId: string | null) => (chatsApart ? state.projects.find((p) => p.id === projectId)?.name : null);
+  const location = (projectId: string | null, worktree: string) => {
+    const project = chatsApart ? state.projects.find((p) => p.id === projectId)?.name : null;
+    return project && worktree ? <>{project}<CrumbSeparator />{worktree}</> : project || worktree;
+  };
   const chats = archived.map((t) => ({
     key: t.id,
     label: t.title,
-    where: [projectName(t.projectId), t.worktreeLabel].filter(Boolean).join(" › "),
+    where: location(t.projectId, t.worktreeLabel),
     onBack: () => actions.unarchive(t.id),
     onDelete: () => actions.remove(t.id),
   }));
@@ -261,7 +265,7 @@ function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactN
 interface Archived {
   key: string;
   label: string;
-  where: string | null;
+  where: ReactNode;
   onBack: () => void;
   onDelete: () => void;
 }

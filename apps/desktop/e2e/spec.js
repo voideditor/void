@@ -324,7 +324,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
     "its questions show under it, the agent stopped meanwhile; its mark an orange dot, waiting on the user",
     { state: await stateOf(5), under: await under(5), mark: await markOf(5) },
   );
-  check((await page.locator(".asks-dock:not([hidden])").count()) === 0, "in Spec mode, under its message only: nothing over the input box");
+  check((await page.locator(".thread .asks:visible").count()) === 1, "Spec shows one question card under its message");
   await shot("asked");
   await ask.locator(".question-option", { hasText: "SQLite" }).click();
   await ask.getByRole("button", { name: "Submit" }).click();
@@ -491,9 +491,9 @@ const status = (id, state) => ["item_status", { id, status: state }];
     { stopShown, sendShown, stopTook, replying: await replying(), working: await stateOf(next), another: await stateOf(another), pausedMarks },
   );
 
-  // ---- stopped with items left: Resume over the input box, where Create PR goes (Send stays Send); it sends [keep going], which
+  // ---- stopped with items left: Resume after the spec items (Send stays Send); it sends [keep going], which
   // isn't an item, and a reply goes on, Resume gone while it does, and once it ends as the agent ended it
-  const resume = page.locator('.composer-suggestion .pr-suggestion[data-kind="resume"]');
+  const resume = page.locator('.messages:not([hidden]) .messages-inner > .pr-suggestion[data-kind="resume"]');
   await resume.waitFor({ timeout: 3000 }).catch(() => {});
   const resumeShown = { label: await resume.innerText().catch(() => null), send: await sendButton() };
   const itemsBefore = (await items()).length;
@@ -508,7 +508,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   const afterKeepGoing = await resume.count();
   check(
     resumeShown.label === "Resume" && resumeShown.send === "Send" && userTexts().at(-1) === "[keep going]" && !!resumed && !!going && during === 0 && afterKeepGoing === 0 && (await items()).length === itemsBefore,
-    "stopped with items left, Resume shows over the input box (Send stays Send); it sends [keep going], not an item, and a reply goes on, Resume gone while it does and once it ends as the agent ended it, items left or not",
+    "stopped with items left, Resume follows the spec items (Send stays Send); it sends [keep going], not an item, and a reply goes on, Resume gone while it does and once it ends as the agent ended it, items left or not",
     { resumeShown, sent: userTexts().slice(-2), resumed, going, during, afterKeepGoing, items: (await items()).length, itemsBefore },
   );
 
@@ -616,11 +616,11 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await item(spec8).locator(".asks .question-option").first().waitFor({ timeout: 15000 });
   await until(async () => !(await replying()), 15000);
   await switchTo("Chat");
-  const questions = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child");
+  const questions = page.locator(".messages:not([hidden]) .messages-inner > .asks");
   await questions.locator(".question-option").first().waitFor({ timeout: 5000 });
   const itemWords = userTexts().find((t) => t.startsWith(`[text ${spec8}] `))?.slice(`[text ${spec8}] `.length);
   const inChat = await questions.evaluate((el) => ({ about: el.querySelector(".asks-about")?.textContent, title: el.querySelector(".asks-title")?.textContent }));
-  check(same(inChat, { about: itemWords, title: "Which font?" }) && (await page.locator(".asks-dock:not([hidden])").count()) === 0, "a spec question appears at the end of Chat with its item as context", inChat);
+  check(same(inChat, { about: itemWords, title: "Which font?" }) && (await page.locator(".thread .asks:visible").count()) === 1, "a spec question appears at the end of Chat with its item as context", inChat);
   await questions.locator(".question-option", { hasText: "Inter" }).click();
   await switchTo("Spec");
   await switchTo("Chat");

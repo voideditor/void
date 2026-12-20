@@ -199,7 +199,7 @@
   border-left-color: color-mix(in srgb, currentColor 24%, transparent);
 }
 
-/* Pointed at, a button in its own color (Resume over the input box, the update button too) has a film of its words' color
+/* Pointed at, a button in its own color (Resume, the update button too) has a film of its words' color
    over it, as Create PR's halves do: lighter on a dark fill, darker on a light one, so it shows on any. */
 .button:is(.primary, .danger):hover:not(:disabled, [aria-disabled="true"]),
 .split-button > .button[data-state="open"],
@@ -552,10 +552,11 @@
  * right, 4 apart. Where nothing's in it, it moves the window.
  */
 .bar {
+  --bar-gap: 4px;
   display: flex;
   flex: none;
   align-items: center;
-  gap: 4px;
+  gap: var(--bar-gap);
   height: calc(var(--bar) + 1px);
   padding: 0 6px 0 8px;
   border-bottom: 1px solid var(--border);
@@ -597,14 +598,6 @@
 /* Back, at the very left of a pane's page's own bar (one of Background's, .sub-bar): 2 in from it. A page's title bar has its Back's arrow in its first crumb. */
 .bar-back {
   margin-left: -6px;
-}
-
-/*
- * A pane's page opened from its list (one of its Background tab's): a bar of its own atop it, a pane's, Back at its very left,
- * then the list's name › its title, as a page's Project › title is.
- */
-.bar.sub-bar > .bar-back + .crumb {
-  margin-left: 0;
 }
 
 /*
@@ -651,10 +644,14 @@
   display: flex;
   flex: none;
   align-items: center;
-  margin-left: -2px;
   padding: 3px 6px;
   border-radius: var(--radius-sm);
   cursor: pointer;
+}
+
+/* Only the first button sits closer to the edge of the pane. */
+.bar.sub-bar > .crumb:first-child {
+  margin-left: -2px;
 }
 
 /*
@@ -689,20 +686,20 @@
   top: 0;
 }
 
-/* Leave 14px on both sides of the chevron, including the bar's 4px gap and the SVG's 14/3px inset. */
-.bar.page-title > .crumb-sep {
-  margin: 0 calc(14px - 4px - 14px / 3);
+/* Leave 14px on each side of the visible chevron, including its SVG inset and any gap the bar provides. */
+.crumb-sep {
+  margin-inline: calc(14px - 14px / 3 - var(--bar-gap, 0px));
+  vertical-align: -2px;
+}
+
+.bar > .crumb-sep {
+  color: var(--faint);
 }
 
 /* A second button follows the All projects chevron. */
 .bar.page-title > .crumb-sep + .crumb {
   margin-left: -2px;
   padding-left: 10px;
-}
-
-.crumb-sep {
-  margin: 0 2px 0 -4px;
-  color: var(--faint);
 }
 
 /*

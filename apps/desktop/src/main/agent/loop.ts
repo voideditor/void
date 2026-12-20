@@ -85,7 +85,13 @@ export async function nativeTools(option: ModelOption, mock: boolean): Promise<N
  * A reply's steering: the AI SDK's, where a spec's messages go as they're sent; what takes in the chat's steers (steering.ts) as
  * a step ends; and whether any it took the reply ended before sending on (they're replied to then).
  */
-export type Steered = { steering: Steering | null; take: () => Promise<Message[]>; undelivered: boolean };
+export type Steered = {
+  steering: Steering | null;
+  take: () => Promise<Message[]>;
+  /** An agent able to accept input at any time listens for new entries after their save. */
+  onQueued?: () => void;
+  undelivered: boolean;
+};
 
 /** A reply being made: its chat as it began, its model and its window, its tools' context, and its steering. */
 type ApiTurn = { thread: Thread; option: ModelOption; window: number | null; ctx: ToolContext; store: Store; reply: Steered };

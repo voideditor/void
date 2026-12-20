@@ -821,11 +821,17 @@ svg {
   margin-bottom: 0;
 }
 
-/* Over all of it, Bots (its only group then) at its top and clickable through it. */
+/* Bots stay clickable through the empty state. */
 .kanban-tasks > .empty-state {
   position: absolute;
   inset: -12px 0 -16px;
   pointer-events: none;
+}
+
+/* With suggestions on an otherwise empty board, center the hint in the space below them. */
+.kanban-tasks:has(> .new-chat-agents) > .empty-state {
+  position: static;
+  order: 1;
 }
 
 /* No tasks (or none its filters leave): the line in its first heading's place (right under its filters), as tall, its words where that heading's name is. */
@@ -1030,10 +1036,9 @@ svg {
   border: none;
 }
 
-/* Over the input box, 8 above it: the worktree's chats from other agents, three at most, each to go on with here; their icons and heading in line with its text, as the pills under it have theirs. */
+/* Continue in Void scrolls with Sessions and Bots. Its icons line up with the new session's text. */
 .new-chat-agents {
-  max-width: var(--kanban-width);
-  margin-bottom: 8px;
+  margin-top: 8px;
   padding: 0 8px;
 }
 
@@ -1056,49 +1061,10 @@ svg {
   position: relative;
 }
 
-/* Floating over the input box, centered, as a suggestion: the task's next step. Only the pill takes clicks, not the row it's centered in. */
-.composer-suggestion {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 8px);
-  left: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  pointer-events: none;
-}
-
-.composer-suggestion > * {
-  pointer-events: auto;
-}
-
-/*
- * A chat's (ThreadView): no room taken, just over all that's over its input box (what's running, messages
- * waiting), so its suggestion floats 8 over the top of them, never on them.
- */
-.thread-suggestion {
-  position: relative;
-  /* Over what's under it: its button, sat on the input box as its tab, covers the box's top line. */
-  z-index: 1;
-  flex: none;
-  height: 0;
-  padding: 0 32px;
-}
-
-/* As wide as the input box, so what's in it lines up with the box's edges. */
-.thread-suggestion > .composer-suggestion {
-  right: 32px;
-  left: 32px;
-  flex-direction: column;
-  gap: 0;
-  max-width: 720px;
-  margin: 0 auto;
-}
-
-/* A stopped turn's Resume, floating over the input box. */
+/* A stopped turn's Resume scrolls with the conversation. */
 .pr-suggestion {
   display: flex;
+  align-self: center;
   align-items: center;
   gap: 6px;
   height: 28px;
@@ -1440,12 +1406,6 @@ svg {
   padding: 8px calc(32px - var(--scrollbar-size)) 24px 32px;
 }
 
-/* Room under the last message for Resume, floating over the input box. Looked for where it goes, not through the whole chat,
-   each time its style's worked out. */
-.thread:has(> .thread-suggestion > .composer-suggestion > .pr-suggestion) .messages {
-  padding-bottom: 60px;
-}
-
 /*
  * The chats kept drawn (KeptChats), and the views kept as they were left (kept.tsx: a side tab, a tab's part): no boxes of
  * their own, the shown one where it would be.
@@ -1717,7 +1677,7 @@ svg {
   grid-area: edit;
 }
 
-/* Teammate requests wait after local steers. Each has its own decision, always visible. */
+/* Each teammate request has its own decision, always visible. */
 .chat-request {
   grid-template-rows: auto auto;
   row-gap: 8px;

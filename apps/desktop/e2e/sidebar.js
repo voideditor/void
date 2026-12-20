@@ -649,14 +649,11 @@ const savedThreads = () => savedChats(DATA);
     .waitForFunction(() => document.querySelectorAll(".changes .diff-code-insert").length === 5, null, { timeout: 15000 })
     .then(() => true, () => false);
   check(updated, "and it updates as files change");
-  // A tab's × shows while it's hovered. Changes, the column's last tab, closed: a new tab in its place.
+  // A tab's × shows while it's hovered. Closing Changes, the column's last tab, hides the column.
   await page.locator('.side-tabs [data-side-tab="changes"]').hover();
   await page.click('button[aria-label="Close Changes"]');
-  await page.locator('.side-tabs [data-side-tab="new"]').hover();
-  check((await page.locator('button[aria-label="Close New tab"]').count()) === 1, "the column's last tab, a new one, has an × (it closes the column)");
-  await page.click('button[aria-label="Close New tab"]');
   await page.locator(".side").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-  check((await page.locator(".side").count()) === 0, "which, clicked, closes it");
+  check((await page.locator(".side").count()) === 0, "closing Changes hides the column");
 
   // ---- a task's row on its Kanban is its first chat's; its agents (its other chats) have no rows: they're its page's tabs
   await openKanban("shop");
@@ -943,7 +940,7 @@ const savedThreads = () => savedChats(DATA);
   const drawn = await page.locator(".thread-composer textarea").first().waitFor({ timeout: 10000 }).then(() => true, () => false);
   await page.locator(".side .side-tab.selected", { hasText: "Changes" }).waitFor({ timeout: 10000 }).catch(() => {});
   await page.waitForTimeout(500);
-  const floating = await page.locator(".thread .composer-suggestion > *").count();
+  const floating = await page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").count();
   check(
     openedByAction &&
       drawn &&

@@ -24,7 +24,7 @@ import { deleteTask, noProject } from "./projects";
 import * as recurring from "./recurring";
 import { going } from "./replies";
 import * as repoReviewers from "./repoReviewers";
-import { allowWaiting } from "./requests";
+import { allowWaiting, questionsAtSend } from "./requests";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, steered, stopChat } from "./state";
 import { acceptTeammate, reorder, takeBack, type TeammateMessage } from "./steering";
 import { isThreadId, type StoredProject } from "./store";
@@ -145,14 +145,15 @@ export async function makeRecurring(r: Recurring): Promise<void> {
 async function prepare([threadId, value, attached, options]: Parameters<Handlers["sendMessage"]>) {
   const { text, files } = messageInput(value, attached);
   const id = newId(options?.id, "message");
+  const skipQuestions = questionsAtSend(threadId);
   const [thread, sender] = await Promise.all([store.need(threadId), currentSender()]);
   if (thread.unassigned) await start(threadId);
   if (options?.pastMerge) await goOnPastMerge(threadId);
-  return { threadId, text, files, id, sender };
+  return { threadId, text, files, id, sender, skipQuestions };
 }
 
 /** The user's message, saved in the chat: it, the spec's items before it, and the chat's mode. */
-async function send({ threadId, text, files, id, sender }: Awaited<ReturnType<typeof prepare>>) {
+async function send({ threadId, text, files, id, sender, skipQuestions }: Awaited<ReturnType<typeof prepare>>) {
   const sent = await store.update(threadId, (thread) => {
     thread.updatedAt = Date.now();
     const said = { message: userMessage({ id, typed: text, files, createdAt: thread.updatedAt, ...(sender && { sender }) }, thread.messages, thread.mode), items: thread.mode === "spec" ? itemIds(thread.messages) : [], mode: thread.mode };
@@ -160,6 +161,7 @@ async function send({ threadId, text, files, id, sender }: Awaited<ReturnType<ty
     noteTeamSend(thread, said.message);
     return said;
   });
+  if (sent.mode !== "spec") skipQuestions();
   return { ...sent, withFiles: files.length > 0 };
 }
 
@@ -167,10 +169,8 @@ async function send({ threadId, text, files, id, sender }: Awaited<ReturnType<ty
 export async function deliverTeammateMessage({ threadId, ...incoming }: TeammateMessage & { threadId: string }): Promise<void> {
   const result = await store.update(threadId, (thread) => acceptTeammate(thread, incoming, going(threadId)));
   if (result === "duplicate") return;
-  if (result !== "queued") {
-    if (going(threadId)?.over) replyTo(threadId);
-    else await specSent(threadId, result);
-  }
+  if (result === "queued") going(threadId)?.onQueued?.();
+  else await specSent(threadId, result);
   stateChanged();
 }
 
@@ -345,6 +345,8 @@ export const threadHandlers = {
     const prepared = await prepare(args);
     const { threadId, text, files, id } = prepared;
     if (await steered(threadId, text, files, { id, ...(prepared.sender && { sender: prepared.sender }) })) {
+      // Release any question that was blocking the agent when this message was sent.
+      prepared.skipQuestions();
       track("message_sent", { mode: "chat", kind: "message", with_files: files.length > 0 });
       return loadState();
     }
@@ -356,10 +358,7 @@ export const threadHandlers = {
     return loadState();
   },
   unsteer: async (threadId, id) => ({ steer: await takeBack(threadId, id), state: await loadState() }),
-  moveSteers: async (threadId, ids) => {
-    await reorder(threadId, ids);
-    return loadState();
-  },
+  moveSteers: (threadId, ids) => stated(reorder(threadId, ids)),
   // This computer's chats keep theirs; the shared ones' (and the team's others') go to the cloud too.
   setTaskRanks: async (ranks) => {
     const here = new Set((await store.threads()).map((t) => t.id));

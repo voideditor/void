@@ -165,13 +165,13 @@ export class Store {
   }
 
   /** Changes a saved thread, serialized with every other write of the app's files (replies too), so none is lost: what `change` returns. */
-  update<T>(id: string, change: (thread: Thread) => T): Promise<T> {
+  update<T>(id: string, change: (thread: Thread) => T | Promise<T>): Promise<T> {
     const making = this.making.get(id);
     // One being made, once it's saved: waited for outside the queue, which its making may need.
     if (making) return making.then(() => this.update(id, change));
     return serialized(async () => {
       const thread = await this.need(id);
-      const result = change(thread);
+      const result = await change(thread);
       await this.saveThread(thread);
       return result;
     });
@@ -278,6 +278,14 @@ export class Store {
 
   saveLayout(layout: Layout): Promise<void> {
     return writeJson(this.file("sidebar.json"), layout);
+  }
+
+  /** Archiving a worktree leaves its chats open at their original paths. A task's branches go with it. */
+  async worktreeArchived(folder: string | null): Promise<boolean> {
+    if (!folder) return false;
+    const { archivedWorktrees, branches } = await this.layout();
+    const task = branches[folder];
+    return archivedWorktrees.includes(folder) || (task !== undefined && archivedWorktrees.includes(task));
   }
 
   /** Where new worktrees go: the folder chosen in Settings, else ~/.void/worktrees. */

@@ -5,6 +5,7 @@ import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, S
 import { AppWindow, ArrowDownUp, ArrowUp, ArrowUpRight, Braces, GitMerge, GitPullRequestArrow, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { createContext, use, useContext, useState, type ReactElement, type ReactNode } from "react";
+import { reportedAs } from "../shared/reports";
 import { saidNo } from "../shared/saidNo";
 import type { Approval, RequestAnswer, UserRequest, WorkItem } from "../shared/types";
 import { Markdown } from "./Markdown";
@@ -142,6 +143,10 @@ const TOOLS: [string, Describe][] = [
   // The provider's search: OpenAI's names no query.
   ["web_search", (i) => webSearch(pick(i, "searchTerm search_term") || pattern(i))],
   ["start_background_agent agent Task Agent spawn_agent task task_v2", (i) => named(Sparkles, `Background agent: ${pick(i, "title description task_name")}`)],
+  ["background_agent_report", (i) => {
+    const { name, ended } = reportedAs(str(i.title));
+    return named(Sparkles, `${clip(name, 60 - ended.length - 1)} ${ended}`);
+  }],
   // An earlier version's follow-up to a background agent (message_agent's now).
   ["message_background_agent", (i) => step(Sparkles, "Message", "a background agent", `a background agent: ${str(i.message)}`)],
   ["todo_write TodoWrite todowrite", plan],
@@ -336,7 +341,7 @@ function CallLine({ part, pictures, waiting }: CallRow) {
   );
 }
 
-/** A command, as its line and its row over the input box show it: a short preview of it, on one line. */
+/** A one-line command preview for the conversation and the Background tab. */
 export const commandPreview = (command: string) => command.replace(/\s+/g, " ").trim();
 
 /**

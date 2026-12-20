@@ -180,9 +180,8 @@ export interface Message {
 }
 
 /**
- * What the user sent a chat while its reply went, not taken in yet (docs/design.md, Steering a reply): as typed, with its
- * files. The reply takes them all in, in their order, as its next tool call ends; what's left as it ends is sent then, all at
- * once. Till then each can be taken back (to the input box) or moved.
+ * Input waiting for the current reply (docs/design.md, Steering a reply). Agents take messages in order when they can
+ * accept them. Any left at the end go together into a follow-up. Only human messages appear in the queue.
  */
 export interface Steer {
   id: string;

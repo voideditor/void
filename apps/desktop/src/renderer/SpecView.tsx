@@ -156,9 +156,9 @@ function linesOf(followups: Followup[]): Line[] {
       lines.push(lineOf(f));
       continue;
     }
-    // Answered together, as the questions' card sends them: a line each, in their order.
+    // The card keeps multiline answers together. Older replies may have just one line per question.
     const next = followups[i + 1];
-    const answers = next?.kind === "reply" ? next.text.split("\n") : [];
+    const answers = next?.kind === "reply" ? next.answers ?? next.text.split("\n") : [];
     const each = f.questions.length > 1 && answers.length === f.questions.length;
     if (each) answered = next;
     for (const [n, q] of f.questions.entries()) {

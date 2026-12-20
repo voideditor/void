@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ChevronRight, Layers, Square } from "lucide-react";
+import { Layers, Square } from "lucide-react";
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { AppState, RepoReviewer, ReviewRun, WorkItem } from "../shared/types";
@@ -18,6 +18,7 @@ import { ago } from "./time";
 import { BotIcon, botColor } from "./ui/BotIcon";
 import { NameIn } from "./ui/NameIn";
 import { Caret } from "./ui/Caret";
+import { CrumbSeparator } from "./ui/CrumbSeparator";
 import { EmptyState } from "./ui/EmptyState";
 import { report } from "./ui/ErrorPopups";
 
@@ -261,7 +262,7 @@ function RunningItem({ pick, entry, cwd, onBack, onOpenBot, onOpenFile }: { pick
           <Layers size={14} className="crumb-icon" aria-hidden />
           Background tasks
         </button>
-        <ChevronRight size={14} className="crumb-sep" aria-hidden />
+        <CrumbSeparator />
         {botId && onOpenBot ? (
           <button type="button" className="crumb bot-crumb" onClick={() => onOpenBot(botId)}>
             {entry.bot}

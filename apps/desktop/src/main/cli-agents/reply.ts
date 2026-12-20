@@ -7,6 +7,7 @@ import type { Message, ModelOption, Thread } from "../../shared/types";
 import { createTools, systemPrompt, type ToolContext } from "../agent";
 import { modelParts, type Produced, type Steered } from "../agent/loop";
 import { NO_IMAGE } from "../agent/stream";
+import { oneAtATime } from "../layout";
 import type { AgentModelOf, ProviderModel } from "../providers";
 import { shellEnv } from "../shellEnv";
 import { worktreeChanged } from "../status";
@@ -113,6 +114,36 @@ async function mcpTools(tools: ToolSet, at: { write: (chunk: UIMessageChunk) => 
   return served;
 }
 
+/** Queue saves and concurrent tools may both request delivery. Keep batches in order, including the handoff at turn end. */
+function delivery(steers: Steered | undefined, spec: boolean, signal: AbortSignal, accepted: (message: Message) => void) {
+  const serialize = oneAtATime();
+  let take: ((prompt: AgentPrompt) => Promise<boolean>) | null = null;
+  const steer = () => serialize(async () => {
+    const send = take;
+    if (!send || !steers || signal.aborted || steers.undelivered) return;
+    for (const message of await steers.take()) {
+      if (!(await send(promptOf(modelParts(message, spec))).catch(() => false))) {
+        // Leave the entire unacknowledged suffix together after the reply (weave), for one follow-up.
+        steers.undelivered = true;
+        return;
+      }
+      accepted(message);
+    }
+  });
+  const steerable: NonNullable<AgentTurn["steerable"]> = (given, when) => {
+    take = given;
+    if (!steers || when !== "immediate") return;
+    steers.onQueued = () => void steer().catch((err: unknown) => console.error("Couldn't deliver queued messages", err));
+    steers.onQueued(); // Include messages saved while the agent was starting.
+  };
+  const finish = () => {
+    if (steers) delete steers.onQueued;
+    take = null;
+    return serialize(async () => {});
+  };
+  return { steer, steerable, finish };
+}
+
 /** One of the agent's turns, written as chunks: its conversation's session, to go on with. */
 async function agentReply({ agent, found, tools, write, steers, spec, ...turn }: AgentReply): Promise<{ session: string | null }> {
   let session = turn.session;
@@ -121,24 +152,10 @@ async function agentReply({ agent, found, tools, write, steers, spec, ...turn }:
     if (text) write({ type: "text-end", id: text });
     text = null;
   };
-  /** Gives the agent the user's words mid-turn, where it takes them (`steerable`): whether it did. */
-  let take: ((prompt: AgentPrompt) => Promise<boolean>) | null = null;
-  /**
-   * What the user sent as it went, taken in as a call ends: each the agent's, then where it went in (a steering message); one
-   * the turn ended before it had, replied to as the reply ends (Steered's `undelivered`).
-   */
-  const steer = async () => {
-    // Stopped, what's waiting is sent as the reply ends (ai.ts settle).
-    if (!take || !steers || turn.signal.aborted) return;
-    for (const message of await steers.take()) {
-      if (!(await take(promptOf(modelParts(message, spec))).catch(() => false))) {
-        steers.undelivered = true;
-        continue;
-      }
-      closeText();
-      write({ type: "steering-message", id: message.id, parts: (message.parts ?? [{ type: "text", text: message.text }]).filter((part) => part.type === "text" || part.type === "file") });
-    }
-  };
+  const { steer, steerable, finish } = delivery(steers, spec, turn.signal, (message) => {
+    closeText();
+    write({ type: "steering-message", id: message.id, parts: (message.parts ?? [{ type: "text", text: message.text }]).filter((part) => part.type === "text" || part.type === "file") });
+  });
   /** The calls of the agent's own tools under way: the app's own write their calls themselves (mcpTools). */
   const own = new Set<string>();
   /** The agent's compaction's part: Compacting while it's going, then Compacted, in its place (docs/design.md, Compacted). */
@@ -187,8 +204,9 @@ async function agentReply({ agent, found, tools, write, steers, spec, ...turn }:
   const served = await serve(await mcpTools(tools, { write, closeText, steer }), turn.signal);
   write({ type: "start-step" });
   try {
-    await agent.run(found, { ...turn, mcp: served.mcp, emit, steerable: (given) => void (take = given) });
+    await agent.run(found, { ...turn, mcp: served.mcp, emit, steerable });
   } finally {
+    await finish();
     closeText();
     compacted("dropped");
     for (const id of own) write({ type: "tool-output-error", toolCallId: id, errorText: turn.signal.aborted ? "Stopped." : "It didn't finish.", dynamic: true });

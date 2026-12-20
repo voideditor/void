@@ -1,7 +1,7 @@
 // Shipping a task's work (docs/design.md, Shipping; A project's settings): a git project's AI GitHub instructions, in its
 // Project settings (Commits, Push under it, Pull requests, Create PR and Merge PR under that, then Merge into), dependent settings disabled with their values kept. Its
 // Main agent's told it ships, and reads what it may do (user_git_preferences). A push it's to ask first is refused till
-// it's proposed: propose_push's card over the input box (Push, Not now), Not now its no; Push its yes, and its push then
+// it's proposed: propose_push's card in the chat (Push, Not now), Not now its no; Push its yes, and its push then
 // runs unasked once (Ask permissions). An agent's push is refused (its Main agent ships). propose_create_pr's
 // card shows the pull request as it'll be opened, Create PR its yes (GitHub connected first: the fake gh is). Where its task
 // is on the board is the user's alone: no tool of its agent's moves it, nor the user's next message. Driven through the built
@@ -275,8 +275,8 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   check(/propose_push/.test(callOf(ROOT, "run_in_terminal")?.error ?? "") && /propose_merge_pr/.test(callOf(ROOT, "start_preview")?.error ?? ""), "terminal and preview commands are held to the same instructions", chat(ROOT).messages.at(-1));
   await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [ROOT, false]);
 
-  // ---- propose_push: its card over the input box, the turn waiting on it (Needs you); Not now, its no
-  const card = page.locator(".asks-dock .asks");
+  // ---- propose_push: its card in the chat, the turn waiting on it (Needs you); Not now, its no
+  const card = page.locator(".messages:not([hidden]) .messages-inner > .asks");
   const proposal = () => card.evaluate((c) => {
     const body = c.querySelector(".asks-body");
     const markdown = body?.querySelector(":scope > .markdown");
@@ -299,7 +299,7 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   const asked = (await state()).requests.find((r) => r.threadId === ROOT);
   check(
     matchesProposal(shown, "Push notes", ["The notes are written."], "Push") && asked?.kind === "proposal" && (await replying(ROOT)),
-    "propose_push: a card over the input box, Push notes and the summary alone; Push, then Not now; its turn waits on it",
+    "propose_push: a card in the chat, Push notes and the summary alone; Push, then Not now; its turn waits on it",
     { shown, asked },
   );
   await card.locator(".asks-foot button", { hasText: "Not now" }).click();

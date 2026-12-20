@@ -131,7 +131,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await page.locator(".thread-composer textarea").waitFor();
 
   // ---- a chat with changes starts with them beside it: its column shown, Changes alone in it, its button pressed; their tab
-  // closed, a new tab in its place; its button closes the column, and opens it again on that new tab; + adds another, at the end
+  // closed, the column hides. Its button opens it again on a new tab. + adds another at the end.
   const sideButton = page.locator('.panel-toggles button[aria-label="Side panel"]');
   /** Each half's tabs, its top's then its bottom's ("name *" the one in front). */
   const halves = () => page.locator(".side-tabs").evaluateAll((bars) => bars.map((bar) => [...bar.querySelectorAll(".side-tab")].map((el) => `${el.innerText.trim()}${el.classList.contains("selected") ? " *" : ""}`)));
@@ -140,11 +140,9 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   check(same(first, { halves: [["Changes *"]], pressed: "true" }), "a chat with changes starts with them beside it: its column shown, Changes alone in it", first);
   await page.locator('.side .side-tab[data-side-tab="changes"]').hover();
   await page.locator('.side button[aria-label="Close Changes"]').click();
-  check(same(await sideTabs(), ["New tab"]), "their tab closed: a new tab in its place", await sideTabs());
-  await sideButton.click();
   await page.locator(".side").waitFor({ state: "detached" });
   const closed = { side: await page.locator(".side, .side-tab").count(), pressed: await sideButton.getAttribute("aria-pressed") };
-  check(same(closed, { side: 0, pressed: "false" }), "its button closes the column", closed);
+  check(same(closed, { side: 0, pressed: "false" }), "closing the only tab hides the column and releases its button", closed);
   await sideButton.click();
   await page.locator(".side").waitFor();
   check(same(await sideTabs(), ["New tab"]) && (await shownSideTab()) === "New tab", "its button opens it on a new tab", await sideTabs());

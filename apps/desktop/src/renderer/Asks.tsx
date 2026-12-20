@@ -200,7 +200,7 @@ function QuestionStep({ ask, index, count, answers, setAnswers, onNext, onDone }
  */
 function Options({ question: q, answer: key, answers, setAnswers }: { question: Question; answer: string; answers: Answers; setAnswers: SetAnswers }) {
   const chosen = answers.picked[key] ?? [];
-  const typedRef = useRef<HTMLInputElement>(null);
+  const typedRef = useRef<HTMLTextAreaElement>(null);
   const pick = (labels: string[]) => setAnswers((all) => ({ ...all, picked: { ...all.picked, [key]: labels } }));
   const type = (text: string) => setAnswers((all) => ({ ...all, typed: { ...all.typed, [key]: text } }));
   const toggle = (label: string, on: boolean) => {
@@ -235,13 +235,19 @@ function Options({ question: q, answer: key, answers, setAnswers }: { question: 
     )),
     <div key={OTHER} className="question-option question-option-other">
       {control(OTHER)}
-      <input
+      <textarea
         ref={typedRef}
+        rows={1}
         className="question-other question-option-label"
         aria-label={`Your own answer to: ${q.question}`}
         placeholder="Something else…"
         value={answers.typed[key] ?? ""}
         onPointerDown={own}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+          e.preventDefault();
+          e.currentTarget.form?.requestSubmit();
+        }}
         onChange={(e) => {
           type(e.target.value);
           own();
@@ -276,13 +282,10 @@ function ApprovalStep({ ask, count, onDone }: { ask: AskOf<"approval">; count: s
   );
 }
 
-/**
- * A step the AI proposes (propose_push, propose_create_pr, propose_merge_pr), for your yes: what it'd do, what it said of it
- * (a pull request's title and description without the credit footer); the step's words (Push, Create PR, Merge PR), then Not now. A
- * pull request's yes connects GitHub first, if it isn't.
- */
+/** Show the scope of a proposed commit as literal text. Pull request actions connect GitHub before approval. */
 function ProposalStep({ ask, count, onDone }: { ask: AskOf<"proposal">; count: string | null; onDone: () => void }) {
   const connect = useConnectGitHub();
+  const commit = ask.step === "push" ? ask.commit : undefined;
   const answer = (value: boolean) => {
     ask.answer(value);
     onDone();
@@ -291,13 +294,21 @@ function ProposalStep({ ask, count, onDone }: { ask: AskOf<"proposal">; count: s
   const yes = () => void (ask.step === "push" ? Promise.resolve(true) : connect(ask.step === "create_pr" ? WHY.createPr : WHY.mergePr, "cli")).then((connected) => connected && answer(true));
   const buttons = (
     <>
-      <button type="submit" className="button primary proposal-action">{action}</button>
+      <button type="submit" className="button primary proposal-action">{commit ? "Commit and push" : action}</button>
       <button type="button" className="button" onClick={() => answer(false)}>Not now</button>
     </>
   );
   return (
     <Shell title={ask.title} count={count} onSubmit={yes} buttons={buttons}>
       {ask.description && <Markdown text={ask.description} />}
+      {commit && (
+        <>
+          <span className="field-about">Commit message</span>
+          <pre className="code asks-input">{commit.message}</pre>
+          <span className="field-about">{commit.files.length} {commit.files.length === 1 ? "file" : "files"}</span>
+          <pre className="code asks-input">{commit.files.join("\n")}</pre>
+        </>
+      )}
     </Shell>
   );
 }
@@ -392,9 +403,4 @@ export function waitingAsk(log: UIMessage[], replying: boolean, items: Item[]): 
   const waiting = replying ? null : waitingFor(log);
   if (!waiting || items.some((item) => item.awaiting.some((f) => f.key === waiting.key))) return [];
   return [{ kind: "text", key: waiting.key, about: "Waiting for you", what: waiting.what }];
-}
-
-/** Approvals, secrets and proposals stay above Chat's input box (docs/design.md, Asks). */
-export function AsksDock({ asks, hidden }: { asks: Ask[]; hidden?: boolean | undefined }) {
-  return asks.length > 0 && <div className="asks-dock" hidden={hidden}><Asks asks={asks} /></div>;
 }

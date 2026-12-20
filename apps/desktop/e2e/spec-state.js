@@ -94,6 +94,9 @@ expect("questions answered: open again, the questions and the answer past", [use
 {
   const [one] = specOf([user("[text 1] a"), reply(call("ask_user_options", { id: 1, questions: [{ question: "Which host?", header: "Host", options: [{ label: "Fly" }, { label: "Render" }] }, { question: "Which region?", header: "Region", options: [{ label: "EU" }, { label: "US" }] }] }, { output: { asked: true } })), user("[text 1] Which host? Fly\nWhich region? EU")], false);
   check(one.followups.at(-1)?.text === "Fly\nEU", "an answer shows alone under its questions, not after them again", one.followups);
+  const questions = ["Which host?", "Which region?"].map((question) => ({ question }));
+  const [multi] = specOf([user("[text 1] a"), reply(call("ask_user_options", { id: 1, questions })), user("[text 1] Which host? Fly\nKeep Render as backup\nWhich region? EU\nPrefer Paris")], false);
+  check(same(multi.followups.at(-1)?.answers, ["Fly\nKeep Render as backup", "EU\nPrefer Paris"]), "each multiline answer stays with its question", multi.followups);
 }
 expect("a note replied to: open again, both past", [user("[text 1] a"), reply(tell(1, "FYI")), user("[text 1] Thanks")], ["1:queued(note,reply)"]);
 expect("one reply answers all that waits about it", [user("[text 1] a"), reply(tell(1, "Did it"), ask(1), wait(1)), user("[text 1] A, and looks good")], ["1:queued(note,options,ask,reply)"]);

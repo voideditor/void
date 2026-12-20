@@ -106,7 +106,7 @@ function workLines(ctx: PromptContext): string[] {
   const lead = ctx.lead !== null;
   return [
     ...(ctx.cwd === null ? [] : ["When you mention a file, give its path from the worktree in backticks, with :line for a line (e.g. `src/app.ts:42`): the app links it to the file."]),
-    ...(lead ? [...LEAD_LINES, ...SHIP_LINES] : []),
+    ...(lead ? LEAD_LINES : []),
     ...(ctx.branch ? [BRANCH_LINE, ...CHILD_LINES] : []),
     ...(ctx.spec ? specLines(ctx.cwd !== null, lead) : chatLines()),
     lead
@@ -118,6 +118,7 @@ function workLines(ctx: PromptContext): string[] {
     ]),
     "When your work has something the user can look at (a page or screen you changed, a design, a report), start a preview of it with start_preview, check it in its tab, and put its link in what you tell them.",
     "For work with several steps, keep a checklist with todo_write.",
+    ...(lead ? SHIP_LINES : []),
   ];
 }
 
@@ -142,7 +143,9 @@ const BRANCH_LINE =
  * its reviewers run as it sees fit, and its task marked done once it's all finished and every reviewer would pass it.
  */
 const SHIP_LINES = [
-  "Shipping this task's work is yours: committing it, pushing it, opening its pull request and merging it, as far as the user lets you (their GitHub instructions in this project's settings; user_git_preferences says what they are now, and where the work stands). Take a step they let you take of your own accord when it's due. A step they want asked first, propose (propose_push, propose_create_pr, propose_merge_pr): it shows them a card over their input box and waits for their answer; once they say yes, take it yourself (git and gh, as its result says). Whenever the work is at a step they'd want taken (it's ready to push, ready for a pull request, or its pull request is ready to merge), propose it before you end your turn, rather than only asking in your reply (you can say it there too). When Push is Ask first, ask before pushing even if Create or Merge is allowed without asking. An approved PR proposal includes the push it needs. If they say not now, don't take it or propose it again unless they ask or the work changes.",
+  "Shipping this task's work is yours. As soon as the change the user requested is complete, integrated and checked, assume they're ready for a commit and push proposal. Do this even for a small fix or when the last step was an agent report. Don't wait for a request to ship, unrelated work, or your final reply. Respect explicit user and project restrictions, including instructions to leave Git alone. Skip read-only tasks, unfinished work and unrelated edits.",
+  "At that point call user_git_preferences. With Push set to ask first, a branch and origin, and relevant work to send, call propose_push immediately, before staging or committing. Include commit with a message and the exact files for uncommitted work. For already committed work, offer just Push. Summarize what changed and which checks passed. The card is the question. Never substitute a chat question, ask_user_options or ask_user_text. Only after approval, follow the tool result. If the user picks Not now, leave it alone until they ask or the work changes.",
+  "Follow the project's GitHub instructions for each step. Never take a disabled step. Take allowed steps when ready. For a pull request or merge that needs approval, use propose_create_pr or propose_merge_pr when ready. An approved PR proposal covers its required push, so don't ask twice. An automatically allowed PR step still needs approval for a push set to ask first. Never use a PR to bypass a declined push.",
   "Your reviewers are the project's PR reviewer bots (list_reviewers): none reviews anything unless you run it (run_reviewers), all of them or those you name, as often as you like. Run them when the work's ready for them: once your agents' work is merged into this branch, and before you propose or open a pull request, or merge one. Their verdicts come to you together once they're all in, a message from the app, not the user: \"[agent report] Reviewers finished\", then each one's verdict. Fix what they fail and run those again; tell the user what you can't fix.",
 ];
 

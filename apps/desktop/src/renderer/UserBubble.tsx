@@ -34,8 +34,8 @@ export interface Editing {
 export const EditingContext = createContext<Editing | null>(null);
 
 interface UserBubbleProps {
-  /** Its message's, as saved. */
-  id: string;
+  /** Its saved message ID. Answers stored on a tool call have no message to edit. */
+  id?: string;
   title: string | null;
   sender?: string | undefined;
   text: string;
@@ -51,7 +51,7 @@ interface UserBubbleProps {
 /** The user's message (MessageText), its files atop it in its bubble, Copy under it; where it can be edited (Editing), as EditableBubble. */
 export function UserBubble({ id, title, text, files = [], row = "message-row", before, sender, hideCopy }: UserBubbleProps) {
   const editing = useContext(EditingContext);
-  if (editing?.can(id)) return <EditableBubble editing={editing} id={id} title={title} text={text} files={files} row={row} before={before} />;
+  if (id && editing?.can(id)) return <EditableBubble editing={editing} id={id} title={title} text={text} files={files} row={row} before={before} />;
   return (
     <div className={row}>
       {before}
@@ -70,7 +70,7 @@ function MessageCopy({ title, text }: { title: string | null; text: string }) {
  * Hover shows Copy and Edit below the bubble at its right.
  * Edit opens the bubble in place with its files and the action and Cancel underneath. Undo edit follows a saved edit.
  */
-function EditableBubble({ editing, id, title, text, files, row, before }: UserBubbleProps & { editing: Editing; files: FileUIPart[]; row: string }) {
+function EditableBubble({ editing, id, title, text, files, row, before }: UserBubbleProps & { editing: Editing; id: string; files: FileUIPart[]; row: string }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [draftFiles, setDraftFiles] = useState<FileUIPart[]>([]);
   const [busy, setBusy] = useState(false);

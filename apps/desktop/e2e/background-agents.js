@@ -112,8 +112,15 @@ const firstLine = (m) => m.text.split("\n")[0];
   check(same(kinds(saved(M).messages), ["message", "reply", "report", "report", "reply"]), "both together, once both have ended: one turn for both", kinds(saved(M).messages));
   const quickReport = reports()[0].text;
   check(quickReport.includes(`- Id: ${quick?.id}`) && quickReport.includes("Its final message:\n\n> ") && quickReport.includes("> Say hi"), "its report: its id, then its final message quoted", quickReport);
-  const folds = await page.locator(".messages:not([hidden]) .agent-report .tool-call-title").allTextContents();
-  check(same(folds, ["Background agent Quick one finished", "Background agent Slow one finished"]), "in the chat, a line each", folds);
+  const group = page.locator(".messages:not([hidden]) .tool-group").last();
+  const toggle = group.locator(".tool-group-head");
+  check(await toggle.getAttribute("aria-expanded") === "false", "the reports start folded together");
+  await toggle.click();
+  const folds = await group.locator(".tool-call-title").allTextContents();
+  check(same(folds, ["Background agent Quick one finished", "Background agent Slow one finished"]), "one group with both reports in order", folds);
+  await group.locator(".tool-call-head").first().click();
+  check((await group.locator(".tool-call-report").innerText()).includes("Say hi"), "the first report opens to the quick one's result");
+  await toggle.click();
   const bothCards = await cards(M);
   check(bothCards["Quick one"]?.endedAt && bothCards["Quick one"].exitCode === 0 && bothCards["Quick one"].background === true && bothCards["Slow one"]?.endedAt, "a card each in the Background tab, done", bothCards);
 

@@ -193,7 +193,6 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   };
   return (
     <div className="new-chat">
-      <AgentChats target={target} onContinue={actions.attachAgentChat} />
       <div className="new-chat-box" ref={box.area}>
         <Composer
           draftId={draftKey(target)}
@@ -346,8 +345,8 @@ function JustMe({ onOff }: { onOff: () => void }) {
   );
 }
 
-/** Over the box, with a worktree picked: the three newest chats other agents have there, each to go on with here (attached). */
-function AgentChats({ target, onContinue }: { target: Target; onContinue: (thread: AgentThread) => void }) {
+/** The board ends with up to three recent chats from other agents in the selected worktree. */
+export function AgentChats({ target, onContinue }: { target: Target; onContinue: (thread: AgentThread) => void }) {
   const chats = useAgentThreads(target.worktreePath ? target.projectId : null).filter((t) => t.worktreePath === target.worktreePath).slice(0, 3);
   if (chats.length === 0) return null;
   return (

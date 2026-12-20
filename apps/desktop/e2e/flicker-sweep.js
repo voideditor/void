@@ -297,7 +297,7 @@ const RECORDER = `(() => {
   }
 
   // ---- sending from the Kanban's box, a worktree picked in it (the Kanban staying): the chat shows with its reply started, its
-  // Thinking line staying put
+  // Thinking line staying put until text arrives, then following the reply
   await page.click(".kanban .composer-footer .pill[aria-label=Worktree]");
   await page.locator('[role=option]:has-text("feature")').click();
   await page.fill(".new-chat .composer textarea", "Make the first page");
@@ -318,7 +318,7 @@ const RECORDER = `(() => {
       2500,
     );
     const shown = values(log).filter((v) => v.thread);
-    const positions = new Set(shown.map((v) => v.thinking).filter((y) => y !== null));
+    const positions = new Set(shown.filter((v) => !v.text).map((v) => v.thinking));
     // The page, then the chat, at once, as it's made: one at a time, never none (nothing drawn between them), and never
     // the page again.
     const one = (v) => [v.page, v.thread].filter(Boolean).length === 1;
@@ -326,7 +326,7 @@ const RECORDER = `(() => {
     const order = which.filter((w, i) => w !== which[i - 1]).join(" ");
     check(values(log).every(one) && order === "page chat", "a chat sent from the Kanban's box shows the chat at once, nothing between", values(log).map((v) => ({ page: v.page, thread: v.thread })));
     check(shown.length > 0 && shown[0].stop && shown[0].thinking !== null, "a chat sent from the Kanban's box shows with its reply started", shown.slice(0, 3));
-    check(positions.size === 1 && shown.some((v) => v.text) && shown.every((v) => v.text === (v.thinking === null)), "Thinking stays put until the reply's text takes its place", values(log));
+    check(positions.size === 1 && shown.some((v) => v.text && v.stop) && shown.every((v) => v.stop === (v.thinking !== null)), "Thinking stays put until text arrives and remains visible throughout the reply", values(log));
   }
   await replied();
 
@@ -400,6 +400,7 @@ const RECORDER = `(() => {
   if ((await changesTab.count()) > 0) {
     await changesTab.hover();
     await changesTab.locator(".side-tab-close").click();
+    await page.click('button[aria-label="Side panel"]');
   }
   await page.waitForFunction(() => document.querySelectorAll(".side .side-tab").length === 1 && !!document.querySelector(".side-body .side-new"));
   const sideView = () => {

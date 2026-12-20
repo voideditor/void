@@ -210,6 +210,11 @@ jobs:
         shell: bash
         run: ls -la apps/desktop/release
 
+      - name: Verify updater behavior
+        if: matrix.name == 'mac'
+        working-directory: apps/desktop
+        run: node e2e/updates.js
+
       - name: Verify Developer ID and notarization before publishing
         if: matrix.name == 'mac' && needs.version.outputs.publish == 'true'
         working-directory: apps/desktop/release

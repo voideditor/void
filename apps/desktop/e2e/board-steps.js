@@ -583,7 +583,7 @@ const reviewers = () => {
   const titleInsets = await page.locator(".kanban-group :is(.kanban-heading, .bot-row, .task-row)").evaluateAll((rows) =>
     rows.map((r) => r.querySelector(".label").getBoundingClientRect().left - r.getBoundingClientRect().left),
   );
-  check(titleInsets.every((inset) => inset === 22), "bot, session and heading titles all reserve one icon slot", titleInsets);
+  check(titleInsets.every((inset) => inset === 30), "bot, session and heading titles share a 12px inset, 14px icon and 4px gap", titleInsets);
   check(same(await headings(), ["Sessions", "Bots"]) && /lucide-bot|bot-icon/.test(withOne?.icon ?? "") && !withOne.headingIcon && withOne?.count === "1" && withOne.buttons === 0 && withOne.above === "in_progress", "Bots shows its count and robot icon immediately below the single session list", withOne);
   // Clicked, its page, not its project's settings.
   await page.locator(".bot-row").click();

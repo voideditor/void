@@ -134,8 +134,8 @@ write(
 );
 write(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: ["p-demo", "p-notes"], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches: { [API]: TASK, [UI]: TASK } }));
 let n = 0;
-/** A chat, Ada's (its task's row's avatar): waiting on the user (its last reply says so), closed, or its last reply finished (as its agent ended it). */
-const thread = (projectId, worktreePath, title, { minutesAgo = 30, waiting, archived, finished, visibility } = {}) => {
+/** Ada's chats have avatars. An owned, signed-out session has no creator and can be renamed here. */
+const thread = (projectId, worktreePath, title, { minutesAgo = 30, waiting, archived, finished, visibility, own } = {}) => {
   const id = `aaaaaaaa-0000-4000-8000-${String(++n).padStart(12, "0")}`;
   const at = Date.now() - minutesAgo * 60_000;
   const reply = waiting
@@ -149,7 +149,7 @@ const thread = (projectId, worktreePath, title, { minutesAgo = 30, waiting, arch
     title,
     createdAt: at,
     updatedAt: at + 1000,
-    creator: { id: "u-ada", name: "Ada Lovelace" },
+    creator: own ? undefined : { id: "u-ada", name: "Ada Lovelace" },
     visibility,
     model: "claude-sonnet-5-5",
     messages: [
@@ -162,7 +162,7 @@ const thread = (projectId, worktreePath, title, { minutesAgo = 30, waiting, arch
   return t;
 };
 const T = {
-  plan: thread("p-demo", TASK, "Plan the work", { minutesAgo: 90 }),
+  plan: thread("p-demo", TASK, "Plan the work", { minutesAgo: 90, own: true }),
   tests: thread("p-demo", TASK, "Write the tests", { minutesAgo: 80 }),
   old: thread("p-demo", TASK, "An old idea", { minutesAgo: 70, archived: true }),
   // Nothing in its task waits on the user (which would put it under Needs you, not Working, as its replies do): a message sent
@@ -987,10 +987,10 @@ function checkSettings(theme, page, s) {
     );
     await away();
 
-    // ---- renaming in place: a task's name, on the Kanban, a project's; the text where the name was
+    // ---- renaming in place: the same session on the Kanban and in the sidebar
     for (const [name, target] of [
       ["a task", taskRow(T.plan.title)],
-      ["a project", demoRow],
+      ["a sidebar session", page.locator(`.project-tasks .row[data-title="${T.plan.title}"]`)],
     ]) {
       const before = await target.evaluate((r) => ({ left: window.__align.text(r.querySelector(".label")).left, row: window.__align.box(r) }));
       // Inside the input's borders (24 tall, in the row's middle: 11 over and under it), on the screen's pixels: a row off them

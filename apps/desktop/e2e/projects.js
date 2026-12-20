@@ -207,7 +207,7 @@ const threads = () =>
   );
   const saved = readJson("projects.json").find((p) => p.name === "Research");
 
-  // ---- double-click a project to rename it. Empty space has no double-click action.
+  // ---- double-clicking a project name goes to its board. Renaming belongs in Settings.
   const spot = (where) =>
     page.locator(".tree").evaluate((tree, where) => {
       const box = tree.getBoundingClientRect();
@@ -215,26 +215,16 @@ const threads = () =>
       const y = where === "under" ? (groups.at(-1).bottom + box.bottom) / 2 : (groups[0].bottom + groups[1].top) / 2;
       return { x: box.left + box.width / 2, y };
     }, where);
-  // A project double-clicked: its name typed in place (Escape keeps it as it was).
-  await projectRow("Research").dblclick();
-  const renaming = await nameInput.waitFor({ timeout: 3000 }).then(() => true, () => false);
-  const renameValue = renaming ? await nameInput.inputValue() : null;
-  // It takes the focus a frame later (as when it comes from a menu).
-  await page.waitForFunction(() => document.activeElement?.matches(".tree .row-input"), null, { timeout: 3000 }).catch(() => {});
-  await page.keyboard.press("Escape");
-  await nameInput.waitFor({ state: "detached", timeout: 3000 }).catch(() => {});
-  check(renaming && renameValue === "Research" && (await projectNames()).includes("Research"), "double-clicking a project types its name in place; Escape keeps it", renameValue);
-  // Where two meet, it's one of them: its name typed in place, never New project's menu.
+  await projectRow("demo").locator(".row-main").click();
+  await kanbanOf("demo");
+  await projectRow("Research").locator(".row-main").dblclick();
+  await kanbanOf("Research");
+  check(!(await nameInput.count()) && (await selected("Research")), "double-clicking the project name selects its board without an editor");
+  // The boundary between adjacent rows should not open either kind of editor.
   const between = await spot("between");
   await page.mouse.dblclick(between.x, between.y);
-  await sleep(300);
   const met = { menu: await page.getByRole("menuitem").count(), renaming: await nameInput.count() };
-  if (met.renaming) {
-    await page.waitForFunction(() => document.activeElement?.matches(".tree .row-input"), null, { timeout: 3000 }).catch(() => {});
-    await page.keyboard.press("Escape");
-    await nameInput.waitFor({ state: "detached", timeout: 3000 }).catch(() => {});
-  }
-  check(met.menu === 0 && met.renaming <= 1, "double-clicking where two meet renames one of them, never opening New project's menu", met);
+  check(met.menu === 0 && met.renaming === 0, "double-clicking where two meet opens neither a rename field nor New project's menu", met);
   // (The projects start right under their heading, whose + is New project: there's no space over them.)
   const under = await spot("under");
   await page.mouse.dblclick(under.x, under.y);

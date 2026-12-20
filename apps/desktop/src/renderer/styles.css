@@ -330,7 +330,7 @@ svg {
   height: var(--row-height);
 }
 
-/* Its icon and name; or, in their place, the name typed (a new project's, or a project's new one). */
+/* Its icon and name, or a new project's name or a session title being typed. */
 .row-main,
 .row-edit {
   display: flex;
@@ -390,7 +390,7 @@ svg {
   font-size: var(--text-sm);
 }
 
-/* Keep the smaller text on the same baseline when renaming. */
+/* Keep the smaller text on the same baseline when naming a project. */
 .tree .group > .row .row-input {
   padding-bottom: 2px;
 }
@@ -480,10 +480,21 @@ svg {
   visibility: visible;
 }
 
-/* A project's arrow follows its name. Leave room for ⋯ even on long names, so both buttons remain clickable. */
+/* A project name is its own board button. The rest of the row toggles the session list. */
 .row-main.fit {
   flex: 0 1 auto;
-  padding-right: 0;
+  height: var(--control-sm);
+  margin-left: 3px;
+  padding: 0 calc((var(--row-height) - var(--control-sm)) / 2);
+  cursor: pointer;
+}
+
+.project-row .row-main:is(:hover, [aria-current]) {
+  background: var(--selected);
+}
+
+.sidebar .project-row.selected::before {
+  background: var(--row-tint);
 }
 
 .row-fill {
@@ -492,17 +503,15 @@ svg {
   min-width: calc(var(--control-sm) + var(--inset-row));
 }
 
+/* The chevron shares the row's hover. Its direction shows whether the list is expanded. */
 .row-expand {
-  margin-left: calc((var(--row-height) - var(--control-sm)) / 2);
-}
-
-/* The arrow's direction shows whether the list is expanded. Only highlight the button under the pointer. */
-.row-expand.icon-button[aria-expanded] {
-  background: none;
-}
-
-.row-expand.icon-button:hover {
-  background: var(--selected);
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  color: var(--muted);
+  cursor: inherit;
 }
 
 .row-expand[aria-expanded="true"] > svg {
@@ -533,8 +542,14 @@ svg {
   --row-tint: var(--hover);
 }
 
-.sidebar .row.selected {
+.sidebar .row.selected:not(.project-row) {
   --row-tint: var(--selected);
+}
+
+/* The owner stays visible next to the floating menu, without shifting on hover. */
+.project-tasks .row > .task-person {
+  flex: none;
+  margin-right: calc(var(--control-sm) + var(--inset-row));
 }
 
 .sidebar .row > .row-buttons {
@@ -546,8 +561,8 @@ svg {
   background: linear-gradient(var(--row-tint), var(--row-tint)), var(--sidebar);
 }
 
-/* Only session titles run under the menu. A fade on a project's row would cover its chevron. */
-.project-tasks .row > .row-buttons::before {
+/* A fade would cover a teammate's avatar or the project's chevron. */
+.project-tasks .row > .row-main + .row-buttons::before {
   content: "";
   position: absolute;
   top: 0;
@@ -565,7 +580,6 @@ svg {
 /* The pointer marks actions separate from clicking the row or attachment. */
 .row .row-button,
 .file-card-remove,
-.row-expand,
 .sidebar-head .icon-button {
   cursor: pointer;
 }
@@ -746,10 +760,7 @@ svg {
   max-width: var(--kanban-width);
 }
 
-/*
- * Its title bar, a task's (.page-title): its name where a task's has its project's, as big; double-clicked (so it doesn't
- * move the window), typed in place. Where nothing else is, it moves the window.
- */
+/* A board's title and a session's breadcrumb start at the same place. */
 .bar.board-bar {
   border-bottom-color: transparent;
 }
@@ -757,14 +768,17 @@ svg {
 .bar.board-bar > .board-title {
   min-width: 0;
   flex: 0 1 auto;
+}
+
+.bar.page-title > .session-title {
   -webkit-app-region: no-drag;
 }
 
 /* Its name typed where it shows, as a row's is: no box, picked out to type over. */
-.bar.board-bar > .board-rename {
-  min-width: 120px;
+.bar.page-title > .session-rename {
+  width: auto;
   height: 32px;
-  padding: 0 0 0 4px;
+  padding: 0;
   border: 0;
   background: none;
   color: var(--text);
@@ -876,9 +890,9 @@ svg {
   text-align: left;
 }
 
-/* Board headings align with the rows. Running keeps its wider indentation. */
-.kanban-group > .kanban-heading {
-  padding-left: 4px;
+/* Board headings align with the rows. Running has its own indentation. */
+.kanban-group:not(.running-part) > .kanban-heading {
+  padding-inline: var(--inset-board-row);
   gap: 4px;
 }
 

@@ -271,7 +271,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   });
   check(
     JSON.stringify(rowLook.columns) === JSON.stringify(["task-state", "task-title", "task-history", "task-priority", "task-person", "task-time", "row-buttons task-more"]) &&
-      rowLook.under === 0 && rowLook.inset === 22 &&
+      rowLook.under === 0 && rowLook.inset === 30 &&
       rowLook.icon === "backlog" &&
       rowLook.headingIcons === 0 &&
       rowLook.avatar === "S" &&
@@ -296,9 +296,12 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       x: share.getBoundingClientRect().left,
       clear: share.getBoundingClientRect().right < more.getBoundingClientRect().left,
       aligned: more.querySelector("svg").getBoundingClientRect().right === time.getBoundingClientRect().right,
+      left: r.querySelector(".task-state").getBoundingClientRect().left - r.getBoundingClientRect().left,
+      right: r.getBoundingClientRect().right - more.querySelector("svg").getBoundingClientRect().right,
     };
   });
   check(hover.visible && hover.x === choreShare.x && hover.clear && hover.aligned && hover.inset === rowLook.inset, "on hover ⋯ replaces the time and keeps the title and Just me in place", hover);
+  check(hover.left === 12 && hover.right === hover.left, "the status slot and ⋯ have matching 12px insets on hover", hover);
   await row("Write the docs").hover();
   check(privateHover === (await rowFill("Write the docs")), "private and shared tasks use the same hover background");
 

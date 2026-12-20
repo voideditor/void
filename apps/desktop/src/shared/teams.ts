@@ -98,6 +98,8 @@ export interface RemoteTask {
   title: string;
   status: TaskStatus;
   creatorName: string;
+  /** The current account, working on another computer. */
+  own?: boolean;
   prNumber: number | null;
   prUrl: string | null;
   /** When it was made (its place on the board, not dragged yet), and when it last changed (what its row says). */

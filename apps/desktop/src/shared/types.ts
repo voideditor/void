@@ -465,6 +465,9 @@ export const isHiddenChat = (thread: Pick<Thread, "reviewRun" | "role">): boolea
 /** Kept aside from its task's chats: a side chat (a tab of another's column), or a background agent's (its parent's helper). */
 export const isAside = (thread: Pick<Thread, "role">): boolean => thread.role === "side" || thread.role === "background";
 
+/** Local sessions made before signing in have no creator. Others belong to the account that created them. */
+export const ownsSession = (thread: Thread, userId: string | undefined): boolean => !thread.creator || thread.creator.id === userId;
+
 /** A side chat (docs/design.md, A side chat): a tab of its chat's column, not of its task's. */
 export const isSideChat = (thread: Pick<Thread, "role">): boolean => thread.role === "side";
 
@@ -520,6 +523,8 @@ export type ProjectSetup = "clone" | "folder" | "clone-to";
 export type Visibility = "shared" | "private";
 
 export interface AppState {
+  /** Identity for local sessions, including when no team is connected. */
+  accountId?: string;
   teammateRequests: TeammateRequest[];
   /** In sidebar order, as are each project's worktrees. */
   projects: Project[];

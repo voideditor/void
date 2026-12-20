@@ -43,7 +43,7 @@ import { finished, turnEnded } from "./taskLife";
 import { makeRecurring, threadHandlers } from "./threads";
 import { editHandlers } from "./edits";
 import { sendLeftOver } from "./steering";
-import { keepUpdated, updateHandlers } from "./updates";
+import { keepUpdated, prepareUpdateOnQuit, updateHandlers } from "./updates";
 import { registerWidgetScheme, serveWidgets } from "./widget";
 
 // Before anything's started: what stops whatever the app starts if it's killed outright.
@@ -341,7 +341,7 @@ void app.whenReady().then(async () => {
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
-  void keepUpdated();
+  if (!hidden) void keepUpdated();
 });
 
 // What the app started ends with it (children.ts): its terminals' shells first, waited for (node-pty's last calls must come
@@ -353,7 +353,7 @@ app.on("before-quit", (event) => {
   event.preventDefault();
   if (quitting) return;
   stopAllTasks();
-  quitting = Promise.all([closeTerminals(), flushAnalytics()])
+  quitting = Promise.all([closeTerminals(), flushAnalytics(), prepareUpdateOnQuit()])
     .then(() => {})
     .finally(() => {
       quitNow = true;

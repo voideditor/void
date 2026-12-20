@@ -137,7 +137,8 @@
   mask-position: left;
 }
 
-.main-tab-item:is(:hover, :has(:focus-visible), [data-state="open"]) .main-tab-lines {
+.main-tab-item:is(:hover, :has(:focus-visible), [data-state="open"]) .main-tab-lines,
+.main-tab-lines:has(+ .main-tab-close:disabled) {
   mask-position: right;
 }
 
@@ -181,7 +182,7 @@
   min-width: 0;
 }
 
-/* Shown only while its tab's pointed at (or has the focus), its room kept meanwhile, so nothing moves; pointed at, --selected behind it (ui.css). */
+/* Enabled close buttons appear on hover or focus. The disabled Main agent × stays visible. */
 .side-tab-close,
 .main-tab-close {
   display: grid;
@@ -193,6 +194,10 @@
   border-radius: var(--radius-xs);
   color: var(--muted);
   cursor: pointer;
+}
+
+.main-tab-close:disabled {
+  cursor: default;
 }
 
 /* + after the column's tabs: the task tabs' own (a small icon button, Plus 14), looking and pointed at the same; 1 after

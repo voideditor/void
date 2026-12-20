@@ -371,6 +371,18 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
     bar: getComputedStyle(document.querySelector(".changes .diff-gutter-insert")).boxShadow,
   }));
   check(syntax.keyword === "rgb(207, 34, 46)" && syntax.bar.includes("rgb(26, 127, 55)"), "its lines in syntax colors, as in the editor, with a bar of green by each one added", syntax);
+  const highlighted = await changed.locator(".diff-code").evaluate((cell) => ({
+    text: cell.textContent,
+    definition: cell.querySelector(".tok-definition")?.textContent,
+    comment: cell.querySelector(".tok-comment")?.textContent,
+    plainSpans: cell.querySelectorAll(".tok-operator, .tok-punctuation").length,
+  }));
+  check(
+    highlighted.text === "export const port = 3000; // the port, changed by the agent" && highlighted.definition === "port" &&
+      highlighted.comment === "// the port, changed by the agent" && highlighted.plainSpans === 0,
+    "the diff keeps the exact code and styled names and comments without wrapping unstyled punctuation",
+    highlighted,
+  );
   await shot("changes");
   // ⋯: the file's menu, Edit file first.
   const appRow = page.locator(".changes .changed-file", { has: page.locator(".changed-file-name", { hasText: /^app\.ts$/ }) });

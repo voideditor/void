@@ -3,7 +3,7 @@ import { changedSettings, inheritedSettings, kindOf, newSettings, putSettings, t
 import { moveTo } from "../shared/kanban";
 import { chatTitle, givenOf, isAgentTab, namesOf, userMessage } from "../shared/newChat";
 import { itemIds } from "../shared/spec";
-import { isAside, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
+import { ownsSession, isAside, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
 import { branchOf } from "./agent/agentTools";
 import { cutOff } from "./agent/agents";
 import { plainChatHistory } from "./agent/plainChatHistory";
@@ -385,9 +385,13 @@ export const threadHandlers = {
         ),
       ),
     ),
-  renameThread: (threadId, value) => {
+  renameThread: async (threadId, value) => {
     const title = oneLine(value);
-    return change(threadId, (thread) => void (thread.title = title));
+    const sender = await currentSender();
+    return change(threadId, (thread) => {
+      if (!ownsSession(thread, sender?.id)) throw new Error("Only the owner can rename this session.");
+      thread.title = title;
+    });
   },
   // A chat's own settings: changed for it alone, and they're its kind's latest, which a new one starts with. Full access
   // picked, what it was waiting to be allowed is.
@@ -434,10 +438,11 @@ export const threadHandlers = {
   // branch kept if it has work on it; none picked, a new one starts there, the chat emptied. The task stays as it was: its
   // own chat's ID, title, place, status and who sees it.
   replaceManager: async (managerId, agentId) => {
-    const agent = agentId ? await store.need(agentId) : null;
+    const [manager, sender, agent] = await Promise.all([store.need(managerId), currentSender(), agentId ? store.need(agentId) : null]);
+    if (!ownsSession(manager, sender?.id)) throw new Error("Only the owner can close the Main agent.");
     stopChat(managerId);
     // The checkpoints of the conversation it takes on (checkpoints.ts), its own gone.
-    await handOver(await store.need(managerId), agent);
+    await handOver(manager, agent);
     await store.update(managerId, (t) => {
       const sameFolder = agent?.worktreePath === t.worktreePath;
       t.conversationId = randomUUID();

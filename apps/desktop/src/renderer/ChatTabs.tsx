@@ -32,6 +32,9 @@ export function useSpecTranscripts() {
   return { shown, menu };
 }
 
+/** Omit the × on tabs without a close action. Pass null to keep it visible but disabled. */
+type TabClose = (() => void) | null | undefined;
+
 /** A task's agent, as its tab in the task's header: picked, it shows the agent's chat; its × deletes its branch, asking first. */
 export interface AgentTab {
   /** Its branch's worktree. */
@@ -40,7 +43,7 @@ export interface AgentTab {
   asking?: boolean;
   onPick: () => void;
   /** Only the owner can close an agent on a shared task. */
-  onClose?: (() => void) | undefined;
+  onClose?: TabClose;
   menu?: MenuEntry[] | undefined;
   /** Its branch's lines since it left its base, committed or not (its Changes tab's All): at its end, while there are any. */
   lines?: Lines | undefined;
@@ -79,8 +82,8 @@ export function MainTabs({ mode, view, manager = false, asking = false, menu, li
   asking?: boolean;
   menu?: MenuEntry[] | undefined;
   onChange: () => void;
-  /** Its own tab's × (a task's Main agent's: archive the task, asked first). */
-  onClose?: (() => void) | undefined;
+  /** The owner can replace the Main agent after confirming. */
+  onClose?: TabClose;
   agents?: AgentTab[] | undefined;
   onAddAgent?: (() => void) | undefined;
 }) {
@@ -88,7 +91,7 @@ export function MainTabs({ mode, view, manager = false, asking = false, menu, li
   const scrollbar = useTabScrollbar(list);
   useShownTabInView(list, view);
   const tabs: (AgentTab & { value: string })[] = [
-    { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Main agent", asking, onPick: onChange, menu, lines, read, ...(onClose && { onClose }) },
+    { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Main agent", asking, onPick: onChange, menu, lines, read, onClose },
     ...agents.map((agent) => ({ ...agent, value: agentTabValue(agent.key) })),
   ];
   return (
@@ -117,7 +120,7 @@ interface TabItemProps extends HTMLAttributes<HTMLDivElement> {
   icon?: ReactNode;
   selected: boolean;
   onPick: () => void;
-  onClose?: (() => void) | undefined;
+  onClose?: TabClose;
   /** Its lines (AgentTab's): at its end, where its × is, which takes their place while it's pointed at. */
   lines?: Lines | undefined;
 }
@@ -137,10 +140,12 @@ export function TabItem({ value, label, icon, selected, onPick, onClose, lines, 
         {icon}
         <span className="label">{label}</span>
       </Tabs.Trigger>
-      {(onClose || lines) && (
+      {(onClose !== undefined || lines) && (
         <span className="main-tab-end" role="presentation" onClick={pick}>
           {lines && <LineCounts className="main-tab-lines" lines={lines} />}
-          {onClose && <button type="button" className="main-tab-close" aria-label={`Close ${label}`} onClick={onClose}><X size={12} /></button>}
+          {onClose !== undefined && (
+            <button type="button" className="main-tab-close" aria-label={`Close ${label}`} disabled={onClose === null} onClick={onClose ?? undefined}><X size={12} /></button>
+          )}
         </span>
       )}
     </div>

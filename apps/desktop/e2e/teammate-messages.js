@@ -107,6 +107,20 @@ async function checkCopy(page, item, text) {
   assert.equal(await page.evaluate(() => window.copied), text);
 }
 
+async function checkRemoteMainClose(page, selected) {
+  const tab = page.locator(".remote-task .main-tab-item", { hasText: "Main agent" });
+  const close = tab.locator("button.main-tab-close");
+  await page.mouse.move(0, 0);
+  await close.waitFor();
+  assert.ok(await close.evaluate((button) => button.disabled && button.querySelector("svg")?.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })),
+    "a teammate's Main agent × is disabled and visible without hovering");
+  // Click the actual location to catch clicks falling through to the tab behind the disabled button.
+  const { x, y, width, height } = await close.boundingBox();
+  await page.mouse.click(x + width / 2, y + height / 2);
+  assert.equal(await page.getByRole("dialog").count(), 0);
+  assert.equal(await page.locator('.remote-task .main-tab[data-state="active"]').innerText(), selected);
+}
+
 // Every session gets its own ⋯ and right-click menu, including ones on another computer.
 async function checkRemoteMenus(page) {
   const board = page.locator('.task-row[data-remote][data-title="Review checkout"]:visible');
@@ -140,6 +154,18 @@ async function checkRemoteMenus(page) {
   await page.keyboard.press("Escape");
   await board.click();
   await page.locator(".remote-task").waitFor();
+  const avatar = side.locator(".task-person .avatar");
+  await avatar.waitFor();
+  assert.equal(await avatar.innerText(), "SR");
+  const resting = await avatar.boundingBox();
+  await side.hover();
+  const more = side.getByRole("button", { name: "More", exact: true });
+  await more.waitFor();
+  const icon = await avatar.boundingBox();
+  const button = await more.boundingBox();
+  const label = await side.locator(".row-main .label").boundingBox();
+  assert.deepEqual(icon, resting, "the session owner's avatar stays put when ⋯ appears");
+  assert.ok(label.x + label.width <= icon.x && icon.x + icon.width <= button.x, "the avatar sits between the session title and ⋯");
   await check(side, true);
   await page.keyboard.press("b");
   await page.locator('.kanban .task-row[data-remote][data-title="Review checkout"][data-linked]').waitFor();
@@ -149,7 +175,7 @@ async function checkRemoteMenus(page) {
   await page.keyboard.press("Escape");
   await side.locator(".row-main").click();
   await page.locator(".remote-task").waitFor();
-  await side.dblclick();
+  await side.locator(".row-main").dblclick();
   assert.equal(await page.locator(".project-tasks .row-input").count(), 0);
 }
 
@@ -180,6 +206,7 @@ async function exercise(cloud) {
   await checkRemoteMenus(viewer);
   const box = viewer.locator(".remote-task .thread-composer textarea:visible");
   await box.waitFor();
+  await checkRemoteMainClose(viewer, "Main agent");
   await until(() => realtime.joined(sender, "chat_inbox"), "viewer subscription");
   const send = async (text) => {
     await box.fill(text);
@@ -337,6 +364,7 @@ async function exercise(cloud) {
   console.log("ok   the team sees the attributed decline without the pending or revoked prompts");
   console.log("ok   retry preserves the draft and a notification opens the right request");
   await viewer.locator(".remote-task").getByText("Agent 1", { exact: true }).first().click();
+  await checkRemoteMainClose(viewer, "Agent 1");
   const agentRequest = await send("Check refund totals.");
   const tab = host.locator(".main-tab", { hasText: "Agent 1" }).first();
   await tab.locator(dot).waitFor();

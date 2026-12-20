@@ -18,6 +18,7 @@ const BIN = path.join(WORK, "bin");
 const HOME = path.join(WORK, "home");
 const REPO = path.join(WORK, "demo");
 const TASK = path.join(WORK, "task");
+const PEER = path.join(WORK, "peer");
 
 let failures = 0;
 function check(ok, what, got) {
@@ -63,6 +64,10 @@ git(REPO, "branch", "-qD", "theirs");
 git(REPO, "worktree", "add", "-q", "-b", "feature", TASK, "origin/main");
 commit(TASK, "mine.md", lines(2, "mine"), "Mine");
 fs.writeFileSync(path.join(TASK, "notes.md"), "not committed\n");
+// A second task starts at the same commit as local main. Its files still change between refreshes.
+git(REPO, "worktree", "add", "-q", "-b", "peer", PEER, "main");
+fs.appendFileSync(path.join(PEER, "README.md"), "tracked\n");
+fs.writeFileSync(path.join(PEER, "scratch.md"), "loose\n");
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
 
 (async () => {
@@ -92,6 +97,20 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
   check(!!status && status.added === 1 && status.removed === 0, "its lines on its tab and row: what it hasn't committed alone (+1)", status && { added: status.added, removed: status.removed });
   const commits = await page.evaluate((path) => window.api.branchCommits(path), task);
   check(same(commits.map((c) => c.subject), ["Mine"]), "its commits: its own alone (Mine), not origin's", commits.map((c) => c.subject));
+
+  const peer = fs.realpathSync(PEER);
+  const refresh = () => page.evaluate(async (dir) => (await window.api.getStatus("p-demo"))[dir], peer);
+  const fresh = await refresh();
+  check(fresh?.merge === "none" && fresh.added === 2 && same(fresh.total, { added: 2, removed: 0 }), "a new branch at main counts tracked and untracked edits once", fresh);
+  fs.appendFileSync(path.join(PEER, "scratch.md"), "another line\n");
+  const edited = await refresh();
+  check(edited?.added === 3 && edited.total.added === 3, "a refresh sees new edits even when HEAD hasn't changed", edited);
+  git(PEER, "commit", "-qam", "Peer change");
+  const advanced = await refresh();
+  check(advanced?.merge === "unmerged" && advanced.added === 2 && advanced.total.added === 3, "after a commit, only the total includes the committed change", advanced);
+  git(REPO, "merge", "--ff-only", "-q", "peer");
+  const merged = await refresh();
+  check(merged?.merge === "merged" && merged.added === 2 && merged.total.added === 2, "a merged branch at main keeps its loose files and is distinct from a new branch", merged);
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

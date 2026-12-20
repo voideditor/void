@@ -3,7 +3,7 @@
 // nothing over its input box and its × taking its branch away; no reviewer agents (start_reviewer is no tool of the Main agent's), nothing on an
 // agent's tab makes it one. Saved unstarted tasks can have agents linked to their chat. Deleting the task deletes
 // its agents. Run gives the task its own worktree and each agent a separate branch. The sidebar's Projects: every
-// project's tasks on one board. A board's name typed in place: no box, picked out to type over. No project: a project as
+// project's tasks on one board. A board's title stays a label when double-clicked. No project: a project as
 // any other, its own repository, a task sent there in a worktree, with +.
 // Usage: node e2e/swarm.js (WORKTREE_MODE=git: the same, its worktrees made by git, as Settings' Git default has them)
 const { _electron: electron } = require("playwright-core");
@@ -306,14 +306,10 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
   await until(async () => (await page.locator(".kanban .board-title").innerText()) === "demo");
   check((await page.locator(".sidebar-head-label").getAttribute("aria-pressed")) === "false", "a project's row: its board, Projects no longer picked out");
 
-  // ---- its name typed in place: no box or background, all of it picked out to type over
+  // ---- the board's title is a label. Project settings handle the name.
   await page.locator(".kanban .board-title").dblclick();
-  const input = page.locator(".kanban .board-rename");
-  await input.waitFor();
-  await until(() => input.evaluate((el) => el === document.activeElement));
-  const look = await input.evaluate((el) => ({ border: getComputedStyle(el).borderTopWidth, background: getComputedStyle(el).backgroundColor, picked: el.selectionStart === 0 && el.selectionEnd === el.value.length }));
-  check(look.border === "0px" && look.background === "rgba(0, 0, 0, 0)" && look.picked, "double-clicked, its name: no box, no background, all of it picked out", look);
-  await page.keyboard.press("Escape");
+  check((await page.locator(".kanban .board-title").allTextContents()).join("") === "demo" &&
+    !(await page.locator(".kanban .board-bar input, .tree .row-input").count()), "double-clicking the board title leaves it unchanged without opening an editor");
 
   // ---- No project: a project as any other, its own repository in the app's folder; a task sent from its board gets a
   // worktree there, and + as any task

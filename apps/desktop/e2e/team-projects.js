@@ -402,10 +402,13 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   );
 
   // ---- renamed while disconnected in Side project: its name on Side project's list (and here), not on Acme's
-  await projectRow("both").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Rename" }).click();
-  await page.locator(".tree .row-input").fill("both, on the side");
-  await page.locator(".tree .row-input").press("Enter");
+  await openBoth();
+  await projectSettings.getByRole("button", { name: "Edit", exact: true }).click();
+  const projectName = projectSettings.getByRole("textbox", { name: "Project name" });
+  await projectName.fill("both, on the side");
+  await projectName.press("Enter");
+  await projectName.waitFor({ state: "detached" });
+  await closeSettings();
   await within(() => cloud.db.projects.some((p) => p.org_id === SIDE && p.name === "both, on the side"));
   check(
     same(listOf(SIDE)[0], { repo: "github.com/acme/both", name: "both, on the side", on: true }) && listOf(ACME)[0].name === "both" && (await shows(["both, on the side", "side", "notes", "tool", "lib"])),

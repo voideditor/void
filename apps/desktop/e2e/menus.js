@@ -1,6 +1,6 @@
 // Rows' ⋯ menus match their right-click menus, with every action and its key: a project's in the sidebar, a task's on its
-// Kanban; keys choose entries; renaming in place a project and a task's chat (as its row's named); a project's View in
-// Settings; Continue in Void from a Claude Code tab; icons in the Kanban box's worktree picker; every menu from a button
+// Kanban; keys choose entries; renaming a project in Settings and a task's chat in place (as its row's named); View board;
+// Continue in Void from a Claude Code tab; icons in the Kanban box's worktree picker; every menu from a button
 // lined up with the button's edge on the side of what it's in the button is at; the board's own right-click menu, at the
 // pointer, New › (what its box makes), keeping both the draft and the current options. Replies
 // come from the mock model.
@@ -317,8 +317,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const shopMore = await moreMenu(project("shop"));
   await rows("opened project ⋯");
   check(
-    same(shopMore, ["Rename R", "Project settings S", "Delete project…"]) && same(shopMore, shopRight),
-    "its ⋯ and right-click menus offer only project management actions",
+    same(shopMore, ["View board B", "Project settings S", "Delete project…"]) && same(shopMore, shopRight),
+    "its ⋯ and right-click menus offer View board, Project settings and Delete project",
     { shopMore, shopRight },
   );
   await shot("project-menu");
@@ -329,21 +329,28 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await closeSettingsAfterProject(page);
   check((await page.locator(".page-title .bar-title").innerText()) === "Plan the store", "Back from the same project's settings preserves the open task");
 
-  // ---- R renames in place: a project in the sidebar; a task's chat, as its row's named, on the Kanban
+  // ---- B opens the board from the project menu. A project's name is edited in its settings.
   await rightClickMenu(project("shop"));
-  await rows("after right-click");
-  await page.keyboard.press("r");
-  const input = page.locator(".tree .row-input");
+  await page.keyboard.press("b");
+  await task("Plan the store").waitFor({ timeout: 5000 });
+  check((await page.locator(".kanban .board-title").innerText()) === "shop" && !(await menu.count()), "B shows the project's board and closes the menu");
+  await moreMenu(project("shop"));
+  await page.keyboard.press("s");
+  await followProjectLink(page, "shop");
+  await settings.getByRole("button", { name: "Edit", exact: true }).click();
+  const input = settings.getByRole("textbox", { name: "Project name" });
   await input.waitFor();
   await page.waitForFunction(() => {
     const el = document.activeElement;
-    return el?.matches(".row-input") && el.selectionStart === 0 && el.selectionEnd === el.value.length;
+    return el?.matches(".project-settings .setting-rename") && el.selectionStart === 0 && el.selectionEnd === el.value.length;
   });
-  check((await input.inputValue()) === "shop", "R renames the project in place, its name selected");
+  check((await input.inputValue()) === "shop", "Edit in project settings selects the name");
   await page.keyboard.type("Shop");
   await rows("after typing");
   await page.keyboard.press("Enter");
   await project("Shop").waitFor();
+  await settings.locator(".page-back").click();
+  await closeSettingsAfterProject(page);
   check(readJson(path.join(DATA, "projects.json"))[0].name === "Shop", "Enter saves it");
   if (process.env.DEBUG) {
     await sleep(1000);

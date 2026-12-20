@@ -108,6 +108,7 @@ export function RemoteTaskPage({ task, viewer, crumb }: { task: RemoteTask; view
           mode={tab}
           view={shown && shown !== manager ? agentTabValue(shown.id) : tab}
           onChange={pickMain}
+          onClose={null}
           menu={spec ? transcripts.menu(manager.id, pickMain) : undefined}
           agents={agents.map((chat, i) => ({ key: chat.id, label: `Agent ${i + 1}`, onPick: () => setShownId(chat.id) }))}
         />

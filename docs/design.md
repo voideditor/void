@@ -387,7 +387,7 @@ tab with no ×) goes back to where the page was
 opened from: one a link on another page opened (a bot's run, its task's page), that page, on the tab it had, and from it
 on back as that page goes (tabs picked meanwhile change nothing; one gone since is passed over); one a board opened, the
 board: All projects if it was opened there, else its own. A board shown starts the way back again.
-The project's sidebar row opens its own board. ⌘← and ⌘→ in a field with words in it are the field's (to the line's start or end), and a menu's, a
+The project name in the sidebar opens its board. ⌘← and ⌘→ in a field with words in it are the field's (to the line's start or end), and a menu's, a
 dialog's or a list's are their own (`backKeys.ts`). ⌘← keeps the page it left: ⌘→, wherever ⌘← goes back, goes forward
 to it again, till another page or board is shown (as a browser's forward). The tab bar under it starts with the page's tabs, 2 in from its left (as far
 as from its top and bottom), then +, each 2 apart.
@@ -448,8 +448,8 @@ hover (and while its menu is open), their space kept while hidden. The last one 
 the top and bottom of the row's background: (its height − 24) / 2, so 4 in a sidebar row's (32: Projects' + too),
 2 in a changed file's header (28) and 4 in a plugin's (32). On the board, ⋯ takes the timestamp's place,
 just right of the creator. An icon alone at a row's end (the team
-switcher's chevron) is placed by the same rule, its middle on the ⋯' column. Each shows the pointing hand (a project's
-arrow too), as every button on a row that's clicked itself does: its click is its own, not the row's.
+switcher's chevron) is placed by the same rule, its middle on the ⋯' column. Buttons with an action of their own
+show the pointing hand.
 
 ### Add a comment — `.commentable`
 
@@ -784,7 +784,8 @@ Cancel first. Its title and words can be selected and copied, as a message's can
 what it does, its branch by name ("Deletes branch fix-totals, its 2 chats and its agent’s branch. Can’t be undone.").
 What can't be undone and takes others' work with it (a team's Delete) asks for its name typed first, as GitHub does:
 "Type “Acme” to confirm" over a field, its red button off till it's typed exactly (Enter then goes ahead).
-A task's Main agent's × replaces it, asked the same way: "Close Main agent?". With agents, "Deletes its chat. The
+When viewing a teammate’s session, the Main agent × stays visible at 40% opacity and is disabled, including on hover.
+For the owner, the Main agent’s × asks "Close Main agent?". With agents, "Deletes its chat. The
 agent you pick takes over.", its red Replace (a chevron after it) a menu of them (Agent 1, Agent 2…),
 opening as it's pointed at or clicked: the one picked takes over, its conversation the Main agent's (its settings, A chat's settings, and mode
 too), its own chat and tab gone, its branch kept with any work on it. With none, "Deletes its chat and starts a new one.
@@ -999,17 +1000,18 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   The sidebar lists the current team's projects. GitHub repositories are shared live across the team
   (`main/teamProjects.ts`). Local folders appear only on this computer in the teams they were added to.
   Project names line up with the heading and use regular `--text-sm` in `--text`. Click a name to open the
-  board. Keep the row selected while showing its board or one of its sessions. Double-click to rename in
-  place and drag to reorder. A shared repository's name applies to this team alone.
-  The right-click and ⋯ menus offer Rename, Project settings and Delete project…. The last two open
+  board. Only the name button has a selected background, and only while its board is shown. Clicking
+  the rest of the row toggles the session list. Drag to reorder. Rename a project in Project settings.
+  The right-click and ⋯ menus offer View board (`ArrowUpRight`, B), Project settings and Delete project…. The last two open
   Settings → Team with the current team’s project link highlighted. Deletion requires confirmation from
   the project row’s ⋯ menu in Team settings.
   A team repository that hasn't been set up here shows the team's sessions and the Folder disconnected notice.
   **No project** has a repository in the app's folder and holds unfiled sessions. It stays in the composer picker.
   Hide its sidebar row whenever it has no visible sessions. On startup open the first visible project,
   or All projects when none are visible.
-  A 12px `ChevronRight` beside each project name sits in a 24px square icon button with a hover background.
-  The 5px gap after the label matches the button’s top inset. It points down when expanded. An empty list adds no rows or placeholder. Sessions appear in board order.
+  A 12px `ChevronRight` beside each project name shares the row’s hover background and cursor. Its 24px square
+  hit area starts 5px after the label and 5px from the top of the row. It points down when expanded.
+  An empty list adds no rows or placeholder. Sessions appear in board order.
   Their status uses a 14px slot before the title, left blank when there is no indicator. While a teammate’s session opens,
   its spinner stays visible in that slot even when the ⋯ menu appears on the right on hover or right-click.
   The first action is View on board (`ArrowUpRight`, B). It opens the
@@ -1018,9 +1020,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Their sidebar and board menus offer View on board and, when available, Open pull request (P).
   A disabled “This is someone else's session” line with a `UsersRound` icon comes last.
   Use `--muted` at full opacity for menu notes so people can read them even though they can’t select them.
-  Click a row to open a session. Double-click to rename a local session in place.
-  Ten at a time, See more (in --muted, where a title starts) for ten more. The task shown is marked (--selected) in its project's list while that's open, the project's row then
-  not (it is while it's closed, and while the task shown is an archived one, not listed), and the list goes as far as it and is scrolled to show it, as it's shown from anywhere.
+  Show a teammate’s avatar immediately before the sidebar ⋯, including while the menu is hidden.
+  Click a row to open a session. Double-click your session in the sidebar or its page title to rename it in place.
+  Ten at a time, See more (in --muted, where a title starts) for ten more. An open list marks the active session
+  with --selected and scrolls to show it. A collapsed list leaves the project name unselected while a session is open.
   A task opened from a board opens its project out here if it's closed (as its arrow would), so it's shown there, marked,
   scrolled to (`openProjects.ts`). Which projects are open is kept as they're left. At the bottom, Settings. Plugins is in Settings.
 - **A pane**: its bar, then its content inset 16, or a list inset 6 so its words line up with the bar's title.
@@ -1042,8 +1045,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 
   Each heading is a 36px button with a caret, a medium-weight name and a count in `--faint`.
   It spans the width of the rows and uses `--hover` inset 1px above and below on hover, except during a drag.
-  Rows touch. A 14px status icon aligns under the heading caret, 4px from the left edge.
-  Heading and row titles start 22px from the left edge.
+  Rows touch. Use the same 12px inset (`--inset-board-row`) on both sides of headings and rows.
+  The 14px status slot aligns under the heading caret. Leave 4px before the title, which starts 30px in.
   Sections fold independently. Adding a local session or a bot opens its section. A status change,
   reordering or a teammate's first sync leaves the fold alone.
 
@@ -1561,6 +1564,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **About** follows Archived worktrees at the bottom of Settings. Void version shows the running version. Check for updates
   shows Checking… and then Up to date if there's no newer release. When there's an update, the button changes to
   Update and the row shows the download status, then the version that's ready to install.
+  Void checks at startup, hourly, and when the user chooses Update. If that click downloads a newer version,
+  Void checks once more before handing it to the installer. On a normal quit, Void can install a completed
+  download without waiting for the network.
 - **Teams**: the word is always team, never org (the database's tables keep the name orgs). A new account starts as the
   owner of its own team, "<first name>’s team" (Mathew’s team). Each account can have 20 teams it created, including that one
   (Settings › Team, New team). The same limit applies to every plan. Joining by invitation uses no slot.

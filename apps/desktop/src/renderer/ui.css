@@ -64,7 +64,7 @@
 .row-button:is(:hover, [aria-expanded="true"]),
 .pill-remove:hover,
 .side-tab-close:hover,
-.main-tab-close:hover,
+.main-tab-close:hover:enabled,
 .file-tab-close:hover,
 .pr-comment-delete:hover,
 .main-tab-item.selected,
@@ -142,6 +142,7 @@
 .setting[aria-disabled="true"],
 .setting[data-disabled] > :not(.setting-label),
 .page-back[aria-disabled="true"],
+.main-tab-close:disabled,
 .changed-file-toggle[data-disabled] .changed-file-chevron,
 .changed-file-header .row-button:disabled {
   opacity: 0.4;
@@ -781,7 +782,7 @@
   gap: 8px;
   height: auto;
   min-height: 36px;
-  padding: 0 calc(var(--inset-row) + 4px) 0 4px;
+  padding: 0 var(--inset-board-row);
   border-radius: var(--radius-md);
 }
 
@@ -956,7 +957,7 @@
  */
 :is(.just-me .pill-remove, .file-card-remove, .pr-comment-delete, .error-popup-close, .command-search > .icon-button, .project-folder-setting > .icon-button, .setting-list li > .icon-button),
 .side-tab-close,
-.main-tab-close,
+.main-tab-close:enabled,
 .file-tab-close {
   opacity: 0;
 }
@@ -969,7 +970,7 @@
 .project-folder-setting:is(:hover, :has(:focus-visible)) > .icon-button,
 .setting-list li:is(:hover, :has(:focus-visible)) > .icon-button,
 .side-tab:is(:hover, :has(:focus-visible), [data-state="open"]) .side-tab-close,
-.main-tab-item:is(:hover, :has(:focus-visible), [data-state="open"]) .main-tab-close,
+.main-tab-item:is(:hover, :has(:focus-visible), [data-state="open"]) .main-tab-close:enabled,
 .file-tab:is(:hover, :has(:focus-visible), [data-state="open"]) .file-tab-close {
   opacity: 1;
 }

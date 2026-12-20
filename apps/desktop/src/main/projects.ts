@@ -20,7 +20,7 @@ import { appWindow, type Handlers } from "./ipc";
 import { arrange, inPlaces, serialized } from "./layout";
 import { forgetTask } from "./prReviews";
 import { stopRepeating } from "./recurring";
-import { editLayout, loadState, oneLine, ownWorktrees, projectOf, shownWorktrees, stated, stopChat } from "./state";
+import { editLayout, loadState, oneLine, ownWorktrees, projectOf, shownWorktrees, stated, statusWorktrees, stopChat } from "./state";
 import { branchCommits, defaultBranchOf, intoBranches, isCommit, projectStatus, reviewDiff } from "./status";
 import type { Layout, StoredProject } from "./store";
 import { suggestProjects } from "./suggestions";
@@ -227,7 +227,7 @@ export async function noProject(): Promise<string> {
 /** Git's state of each of a project's worktrees, by path. */
 export async function projectWorktreeStatus(projectId: string) {
   const project = await projectOf(projectId);
-  return project?.path ? projectStatus(project.path, await shownWorktrees(project)) : {};
+  return project?.path ? projectStatus(project, await statusWorktrees(project)) : {};
 }
 
 const projectPath = async (projectId: string | null) => (await projectOf(projectId))?.path;

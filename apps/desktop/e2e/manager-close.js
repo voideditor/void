@@ -61,7 +61,8 @@ const thread = (n, title, worktreePath, said, extra) => ({
   ...extra,
 });
 const [MANAGER, AGENT1, AGENT2] = [thread(1, "Fix totals", TASK, "The manager's word"), thread(2, "Round the totals", A1, "Agent one's word", { role: "agent" }), thread(3, "Check the tax", A2, "Agent two's word", { role: "agent" })];
-for (const t of [MANAGER, AGENT1, AGENT2]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
+const OTHER = thread(4, "Review catalog", REPO, "Keep this conversation", { creator: { id: "another-account", name: "Sam" } });
+for (const t of [MANAGER, AGENT1, AGENT2, OTHER]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
 // Each chat's checkpoints (docs/design.md, Editing a message): a commit each, on a ref under its chat.
 const CHECKPOINT = Object.fromEntries([MANAGER, AGENT1, AGENT2].map((t, i) => [t.id, git(REPO, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", `Void checkpoint ${i}`)]));
 for (const [chat, commit] of Object.entries(CHECKPOINT)) git(REPO, "update-ref", `refs/void/checkpoints/${chat}/${commit}`, commit);
@@ -138,6 +139,14 @@ const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
   );
   check(checkpoints(MANAGER.id).length === 0, "its checkpoints gone with its conversation", checkpoints(MANAGER.id));
 
+  // A chat may be on this Mac but belong to another signed-in account.
+  await page.locator(".tree .project-row .row-main", { hasText: "shop" }).click();
+  await page.locator('.kanban .task-row[data-title="Review catalog"]').click();
+  const otherClose = page.getByRole("button", { name: "Close Main agent" });
+  await otherClose.waitFor({ timeout: 5000 });
+  check(await otherClose.isDisabled(), "a different account's local Main agent has a disabled ×");
+  const refused = await page.evaluate((id) => window.api.replaceManager(id, null).then(() => false, (err) => String(err).includes("Only the owner")), OTHER.id);
+  check(refused && words(OTHER.id).includes("Keep this conversation"), "the app also refuses a direct close before changing the other account's chat");
   check(logs.length === 0, "no errors in the console", logs);
   await app.close();
   console.log(failures ? `\n${failures} failed` : "\nall passed");

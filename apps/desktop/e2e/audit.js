@@ -570,23 +570,25 @@ const byId = (id) => saved().find((t) => t.id === id);
   await projectSettings.locator(".page-back").click();
   await closeSettingsAfterProject(page);
 
-  // ---- Renaming in place
+  // ---- Project names are labels. A session can still be renamed in place.
   await page.locator(".kanban .board-title").dblclick();
-  const name = page.locator(".kanban .board-rename");
-  await name.waitFor();
-  await until(() => name.evaluate((el) => el === document.activeElement));
-  const nameLook = await name.evaluate((el) => ({ border: getComputedStyle(el).borderTopWidth, background: getComputedStyle(el).backgroundColor, picked: el.selectionStart === 0 && el.selectionEnd === el.value.length }));
-  await page.keyboard.press("Escape");
+  check(!(await page.locator(".kanban .board-bar input").count()) && (await page.locator(".kanban .board-title").allTextContents()).join("") === "demo",
+    "double-clicking a board's title leaves it a label");
   await page.locator(".tree .row-main", { hasText: "site" }).dblclick();
-  const rowName = page.locator(".tree .row-input");
+  await page.locator('.kanban .board-title:text-is("site")').waitFor();
+  check(!(await page.locator(".tree .row-input").count()), "double-clicking a project name opens its board without entering rename mode");
+  const demoArrow = page.locator('.tree .row-expand[aria-description="demo"]');
+  if ((await demoArrow.getAttribute("aria-expanded")) !== "true") await demoArrow.click();
+  await page.locator(`.project-tasks .row[data-title="${MANAGER.title}"] .row-main`).dblclick();
+  const rowName = page.locator(".project-tasks .row-input");
   await rowName.waitFor();
   await until(() => rowName.evaluate((el) => el === document.activeElement));
   const rowLook = await rowName.evaluate((el) => ({ border: getComputedStyle(el).borderTopWidth, background: getComputedStyle(el).backgroundColor, picked: el.selectionStart === 0 && el.selectionEnd === el.value.length }));
   await page.keyboard.press("Escape");
   check(
-    [nameLook, rowLook].every((l) => l.border === "0px" && l.background === "rgba(0, 0, 0, 0)" && l.picked),
-    "17. A project double-clicked (its row, its board's name): typed in place, no box or white, all of it picked out",
-    { nameLook, rowLook },
+    rowLook.border === "0px" && rowLook.background === "rgba(0, 0, 0, 0)" && rowLook.picked,
+    "17. Double-clicking a session selects its whole title in place without a box or background",
+    rowLook,
   );
 
   // ---- Every project's tasks
@@ -693,7 +695,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   const title = await page.evaluate(() => [...document.querySelector(".page-title").children].map((el) => (el.matches(".bar-back") ? "back" : el.matches(".crumb") ? `crumb:${el.textContent}` : el.matches(".crumb-sep") ? "›" : el.className)));
   const backs = await page.locator(".main-header .bar-back").count();
   const arrow = await page.locator(".page-title > .crumb .crumb-arrow").count();
-  check(same(title, ["crumb:demo", "›", "bar-title", "task-facts"]) && arrow === 1 && backs === 0, "19. A task's title: ← its project (Back's arrow in its first crumb) › its title, then its facts; no Back in the bar under it", { title, arrow, backs });
+  check(same(title, ["crumb:demo", "›", "bar-title session-title", "task-facts"]) && arrow === 1 && backs === 0, "19. A task's title: ← its project (Back's arrow in its first crumb) › its editable title, then its facts; no Back in the bar under it", { title, arrow, backs });
   // Its facts at its title bar's right, as its row on the board has them: its priority (its menu changes it), who made it; no status.
   const facts = await page.evaluate(() => {
     const bar = document.querySelector(".page-title").getBoundingClientRect();

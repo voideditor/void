@@ -4,21 +4,20 @@ import { DropdownMenu } from "radix-ui";
 import { useMemo, useState, type ReactNode } from "react";
 import { rowStateOf, taskStatus } from "../shared/kanban";
 import { ArrowUpRight, House, UsersRound } from "lucide-react";
-import { isSideChat, type AppState, type Project, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
+import { ownsSession, isSideChat, type AppState, type Project, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { BoardBots } from "./BoardBots";
 import { startSession } from "./boardStatus";
 import { BoardTasks, byOrder, useBoardOrder, type Drag } from "./boardOrder";
 import { useOpenIn } from "./fileMenu";
 import { setIncognito, useIncognito } from "./incognito";
-import { NameInput } from "./NameInput";
 import { askBox, newEntries } from "./NewChat";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu, repeatMenu } from "./priorityMenu";
 import { usePopupBounds } from "./popups";
 import { revealOnBoard, useRevealing } from "./moved";
 import { openProject } from "./openProjects";
-import { editThread, markRead, markUnread, renameProject, renameThread, STATUS_EVERY, statusQuery } from "./queries";
+import { editThread, markRead, markUnread, renameThread, STATUS_EVERY, statusQuery } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { reachLink } from "./settingsLinks";
 import type { ShellActions } from "./shellActions";
@@ -138,8 +137,13 @@ export interface MenuContext {
   rename: (key: string) => void;
 }
 
+export function renameMenu(chat: Thread, context: MenuContext): MenuEntry[] {
+  if (!ownsSession(chat, context.state.accountId)) return [];
+  return [{ label: "Rename", key: "r", run: () => context.rename(chat.id) }];
+}
+
 /** Merge branches while its agents' branches have work it hasn't; Archive only Void's own; Delete not the repository's checkout. */
-function worktreeMenu(where: Project, worktree: Worktree, rename: MenuEntry, { statuses, actions, openIn }: MenuContext): MenuEntry[] {
+function worktreeMenu(where: Project, worktree: Worktree, rename: MenuEntry[], { statuses, actions, openIn }: MenuContext): MenuEntry[] {
   const unmerged = where.worktrees.some((w) => w.task === worktree.path && statuses[w.path]?.merge === "unmerged");
   const away: MenuEntry[] = [
     ...(worktree.own ? [{ label: "Archive", key: "a", run: () => actions.archiveWorktree(where.id, worktree.path) }] : []),
@@ -149,8 +153,7 @@ function worktreeMenu(where: Project, worktree: Worktree, rename: MenuEntry, { s
     ...(unmerged ? [{ label: "Merge branches", key: "m", run: () => actions.mergeBranches(where.id, worktree.path) }] : []),
     openIn(worktree.path),
     { label: "Copy worktree name", key: "w", run: () => void navigator.clipboard.writeText(worktree.label).catch(() => {}) },
-    "separator",
-    rename,
+    ...(rename.length ? ["separator" as const, ...rename] : []),
     ...(away.length > 0 ? ["separator" as const, ...away] : []),
   ];
 }
@@ -236,11 +239,11 @@ export function menuOf(row: Row, context: MenuContext): MenuEntry[] {
   }
   const { chat } = row;
   const start: MenuEntry[] = chat.unassigned ? [{ label: "Start session", run: () => startSession(chat.id) }] : [];
-  const rename: MenuEntry = { label: "Rename", key: "r", run: () => context.rename(chat.id) };
+  const rename = renameMenu(chat, context);
   const where = context.projects.find((p) => p.id === chat.projectId);
   const worktree = where?.worktrees.find((w) => w.path === row.worktreePath);
   // One with no worktree: Archive (its own chat closed, as the sidebar's does) and Delete…, in Delete's part.
-  const own: MenuEntry[] = where && worktree ? worktreeMenu(where, worktree, rename, context) : [rename, "separator", ...awayOf(row, context)];
+  const own: MenuEntry[] = where && worktree ? worktreeMenu(where, worktree, rename, context) : [...rename, "separator", ...awayOf(row, context)];
   const repeats: MenuEntry[] = row.repeats ? [{ label: "Repeats", submenu: repeatMenu(chat.id, row.repeats) }] : [];
   return [{ label: "Priority", submenu: priorityMenu(chat) }, ...start, ...repeats, ...readOf(row, context), "separator", ...own];
 }
@@ -394,29 +397,14 @@ function BoardHead(tools: ToolsProps) {
 
 /**
  * A board's title bar: its icon, a home (`House`, every board's: a project's, All projects', No project's), where a
- * page under it has Back's arrow, so its name stays put between them (.title-mark); its name (a project's renamed in place, double-clicked);
+ * page under it has Back's arrow, so its name stays put between them (.title-mark); its name;
  * at its right, its tools (`children`).
  */
 function BoardTitle({ project, children }: { project: Project | null; children: ReactNode }) {
-  const [renaming, setRenaming] = useState(false);
   return (
     <header className="bar board-bar page-title">
       <House size={16} className="title-mark" aria-hidden />
-      {renaming && project ? (
-        <NameInput
-          className="board-rename"
-          label="Name"
-          value={project.name}
-          onDone={(next) => {
-            setRenaming(false);
-            if (next) renameProject(project.id, next);
-          }}
-        />
-      ) : (
-        <span className="bar-title board-title" onDoubleClick={() => project && setRenaming(true)}>
-          {project ? project.name : "All projects"}
-        </span>
-      )}
+      <span className="bar-title board-title">{project ? project.name : "All projects"}</span>
       {children}
     </header>
   );

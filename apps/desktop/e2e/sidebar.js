@@ -459,19 +459,47 @@ const savedThreads = () => savedChats(DATA);
   const doneAway = await groupSoon("Refactor the DB", "ready", 20000);
   check(doneAway === "ready", "done while it's not shown: its icon Ready's again", doneAway);
 
-  // ---- a project's row is the selected one while anything of it shows: its Kanban, its tasks' pages, whichever of their tabs
+  // ---- only a project's name leads to its board and stays highlighted there.
   await openKanban("shop");
   check(
     same(await selected(), ["shop"]) && (await shopRow.locator('.row-main[aria-current="true"]').count()) === 1,
     "on its Kanban, the project's row is the selected one",
     await selected(),
   );
+  await page.mouse.move(0, 0);
+  const picked = await shopRow.evaluate((row) => ({
+    name: getComputedStyle(row.querySelector(".row-main")).backgroundColor,
+    row: getComputedStyle(row, "::before").backgroundColor,
+  }));
+  check(picked.name !== "rgba(0, 0, 0, 0)" && picked.row === "rgba(0, 0, 0, 0)", "only the board button is highlighted", picked);
+  const expanded = () => blogRow.locator(".row-expand").getAttribute("aria-expanded");
+  const wasOpen = await expanded();
+  await blogRow.locator(".row-fill").click();
+  check((await expanded()) !== wasOpen && (await titleIs("shop")), "the space after a project toggles its sessions without changing boards");
+  await blogRow.locator(".row-fill").click();
+  check((await expanded()) === wasOpen && (await titleIs("shop")), "clicking the space again restores its expansion");
+  await blogRow.click({ button: "right" });
+  await page.getByRole("menu").waitFor();
+  await page.keyboard.press("b");
+  check((await titleIs("blog")) && (await expanded()) === wasOpen, "View board (B) opens a project without toggling it");
   await showTab("Plan the shop", "Agent 1");
   check(
     same(await selected(), ["Plan the shop"]),
     "on its tasks' pages, whichever of their tabs shows: opened from its board, its project opened out here, the task's row the selected one (the project's not)",
     await selected(),
   );
+  const titleField = page.getByRole("textbox", { name: "Session name", exact: true });
+  const header = page.locator(".page-title .session-title");
+  await header.dblclick();
+  await titleField.waitFor({ timeout: 5000 });
+  check((await titleField.inputValue()) === "Plan the shop", "double-clicking a session title in an agent tab edits the session");
+  await titleField.fill("Planning");
+  await titleField.press("Enter");
+  check((await titleIs("Planning")) && same(await selected(), ["Planning"]), "renaming from the title updates the sidebar");
+  await header.dblclick();
+  await titleField.fill("Plan the shop");
+  await titleField.press("Enter");
+  await titleIs("Plan the shop");
   await openTask("Blog chat", "blog");
   check(same(await selected(), ["Blog chat"]), "another project's task: its row in that project's list, then", await selected());
   await page.locator(".sidebar-top .row-main", { has: page.locator('.label:text-is("New")') }).click();
@@ -1043,8 +1071,8 @@ const savedThreads = () => savedChats(DATA);
   await blogRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();
   check(
-    JSON.stringify(await menuItems()) === JSON.stringify(["Rename R", "Project settings S", "Delete project…"]),
-    "a project's menu has Rename, Project settings and Delete project…",
+    JSON.stringify(await menuItems()) === JSON.stringify(["View board B", "Project settings S", "Delete project…"]),
+    "a project's menu has View board, Project settings and Delete project…",
     await menuItems(),
   );
   await page.getByRole("menuitem", { name: "Delete project…" }).click();

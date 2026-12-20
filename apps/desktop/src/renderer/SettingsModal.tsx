@@ -187,11 +187,10 @@ export function ProjectSettingsPage({ project, cloud, onClose, ...props }: Proje
           aria-describedby={undefined}
           style={pageStyle()}
           onCloseAutoFocus={(event) => {
-            // Both sections can be visible at once. Prefer the link in the selected section.
+            // The same project (including No project) can appear under several teams.
             const view = document.querySelector<HTMLElement>(".page.settings .settings-page");
-            const links = view ? [...view.querySelectorAll<HTMLButtonElement>(`[data-project-id="${CSS.escape(project.id)}"]`)].filter((el) => inSight(view, el)) : [];
-            const link = links.find((el) => el.closest('[data-section][data-state="active"]')) ?? links.at(0);
-            if (!link) return;
+            const link = view?.querySelector<HTMLButtonElement>(`.team-projects[data-current] [data-project-id="${CSS.escape(project.id)}"]`);
+            if (!view || !link || !inSight(view, link)) return;
             event.preventDefault();
             link.focus({ preventScroll: true });
           }}

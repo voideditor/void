@@ -246,9 +246,34 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   const branch = await setSide(lee, { mergeInto: "main" });
   check(branch.error?.code === "22023", "Even an owner cannot save a branch as a team instruction");
 
+  // ---- Settings lists even an empty No project once per team alongside its local and shared projects.
+  const SIDE_LIST = ["both", "side", "notes", "tool", "lib"];
+  await page.locator(".sidebar-bottom .row-main", { hasText: /^Settings$/ }).click();
+  const settings = page.locator(".page.settings");
+  await settings.locator(".settings-nav-item", { hasText: /^Team$/ }).click();
+  const teamList = (team) => settings.locator(`.team-settings[data-team="${team}"] .team-projects`);
+  await teamList(ACME).and(page.locator("[data-current]")).waitFor();
+  await teamList(SIDE).getByRole("button", { name: "Open tool settings", exact: true }).waitFor();
+  for (const [team, name, expected] of [[ACME, "Acme", ACME_LIST], [SIDE, "Side project", SIDE_LIST]]) {
+    const list = teamList(team);
+    const group = list.getByRole("group", { name: "Team projects", exact: true });
+    const links = await group.locator(".project-settings-link").allTextContents();
+    check((await group.count()) === 1 && same(links.sort(), [...expected, "No project"].sort()) &&
+      !(await list.getByText("On this computer", { exact: true }).count()),
+      `${name} groups its own local and shared projects with No project under Team projects`, links);
+    const loose = list.locator('.team-project-row:has([data-project-id="no-project"])');
+    check((await loose.count()) === 1 && (await loose.locator("button").count()) === 1,
+      `${name} has one No project link without a delete menu`);
+  }
+  await teamList(SIDE).getByRole("button", { name: "Open No project settings", exact: true }).click();
+  await projectSettings.waitFor();
+  check((await projectSettings.locator(".project-settings-title").textContent()) === "No project" &&
+    (await page.evaluate(() => window.api.getState().then((s) => s.cloud.currentTeam))) === SIDE,
+    "Opening No project for the other team switches to its settings");
+  await closeSettings();
+
   // ---- Side project: its own list, Lee's tool and lib (not on this computer) last, as new projects go
-  await switchTo("Side project");
-  check(await shows(["both", "side", "notes", "tool", "lib"]), "Side project's sidebar: both, side and notes, and Lee's tool and lib", await names());
+  check(await shows(SIDE_LIST), "Side project's sidebar: both, side and notes, and Lee's tool and lib", await names());
   await openBoth();
   const readonly = gitRows.locator(".git-readonly");
   check(

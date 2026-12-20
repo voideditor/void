@@ -1503,7 +1503,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **Setting explanations** use a small `Info` icon (14px, `--faint`) 6px to the right of the setting name.
   Hover, keyboard focus and click each show the tooltip. Clicking a visible hint keeps it open. The label and selected value have no help tooltip.
 - **Settings** has a column of sections, with Account first and About last.
-  New projects follows Team. Each team’s project links show a settings gear, the project name and a
+  New projects follows Team. Each team has one Team projects list in sidebar order, including local folders
+  and a single No project link even when it has no sessions. Each link shows a settings gear, the project name and a
   chevron. They start at the same left edge as the Team projects heading. The ⋯ beside a link opens
   its menu. Beside the navigation, every section, one under the other, 24 apart (32 under the last), in a column at most 640 wide in
   the middle, each as tall as what's in it: its name in a divider, then its rows, undivided; each setting a row 36 tall:

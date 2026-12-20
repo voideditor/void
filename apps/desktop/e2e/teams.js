@@ -309,7 +309,7 @@ const mutedNow = (page) => page.evaluate(() => {
   await tool.waitFor();
   const local = await projectLinks(ACME).allTextContents();
   const shared = await projectLinks(SIDE).allTextContents();
-  check(same(local.sort(), ["No project", "demo"]) && same(shared, ["tool"]), "Projects appear under their own team with No project listed only once", { local, shared });
+  check(same(local.sort(), ["No project", "demo"]) && same(shared.sort(), ["No project", "tool"]), "Each team lists its projects and one No project link", { local, shared });
   check((await tool.locator("svg.lucide-settings").count()) === 1, "A gear identifies the project settings link");
   await tool.click();
   await projectPage.waitFor();

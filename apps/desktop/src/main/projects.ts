@@ -274,8 +274,9 @@ export const projectHandlers = {
     const { me, teams } = cloudState();
     if (!me || !teams.some((t) => t.id === team)) throw new Error("You’re not in that team.");
     const [all, layout] = await Promise.all([store.projects(), store.layout()]);
-    const listed = await listedIn(team, all.filter((p) => p.id !== NO_PROJECT && !p.removedAt));
+    const listed = await listedIn(team, all.filter((p) => !p.removedAt));
     const links = await Promise.all(listed.map(async ({ project, name, remote }) => {
+      if (project.id === NO_PROJECT) return { id: project.id, name, repo: null };
       const { gitScope } = await gitInstructions(project, team);
       return { id: project.id, name, repo: remote ?? await projectRepo(project), ...(gitScope && { gitScope }) };
     }));

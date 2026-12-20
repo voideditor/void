@@ -134,13 +134,8 @@ async function checkRemoteMenus(page) {
       await row.getByRole("button", { name: "More", exact: true }).click();
     }
     await menu.waitFor();
-    const note = "This is someone else's session";
-    assert.deepEqual(await menu.locator(".menu-item > .label").allTextContents(), ["View on board", note]);
-    const info = menu.getByRole("menuitem", { name: note });
-    assert.ok(await info.isDisabled());
-    assert.equal(await info.evaluate((el) => getComputedStyle(el).opacity), "1");
-    assert.equal(await info.locator("svg.lucide-users-round").count(), 1);
-    assert.equal(await info.getAttribute("aria-keyshortcuts"), null);
+    assert.deepEqual(await menu.locator(".menu-item > .label").allTextContents(), ["View on board"]);
+    assert.equal(await menu.getByText("This is someone else's session", { exact: true }).count(), 0);
     assert.equal(await menu.getByRole("menuitem", { name: "View on board" }).getAttribute("aria-keyshortcuts"), "B");
     assert.equal(await menu.locator(".menu-separator").count(), 0);
   };

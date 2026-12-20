@@ -1018,7 +1018,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   project board, reveals the task and flashes its row. Local sessions also offer Mark as read or unread when
   applicable, Rename, Archive where available and Delete…. Sessions on another computer have no read state.
   Their sidebar and board menus offer View on board and, when available, Open pull request (P).
-  A disabled “This is someone else's session” line with a `UsersRound` icon comes last.
+  Only if a teammate’s menu would otherwise be empty, show a disabled “This is someone else's session” with a `UsersRound` icon.
   Use `--muted` at full opacity for menu notes so people can read them even though they can’t select them.
   Show a teammate’s avatar immediately before the sidebar ⋯, including while the menu is hidden.
   Click a row to open a session. Double-click your session in the sidebar or its page title to rename it in place.

@@ -234,8 +234,8 @@ export function menuOf(row: Row, context: MenuContext): MenuEntry[] {
     const { prUrl } = row.task;
     const entries: MenuEntry[] = [viewOnBoard(row, context.actions)];
     if (prUrl) entries.push({ label: "Open pull request", key: "p", run: () => openPr(row, prUrl, context.actions) });
-    entries.push({ note: "This is someone else's session", icon: <UsersRound size={14} aria-hidden /> });
-    return entries;
+    if (entries.length || row.task.own) return entries;
+    return [{ note: "This is someone else's session", icon: <UsersRound size={14} aria-hidden /> }];
   }
   const { chat } = row;
   const start: MenuEntry[] = chat.unassigned ? [{ label: "Start session", run: () => startSession(chat.id) }] : [];

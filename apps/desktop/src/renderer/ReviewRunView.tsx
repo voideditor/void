@@ -1,5 +1,7 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { UIMessage } from "ai";
+import { ChevronRight, FileText } from "lucide-react";
+import { Collapsible } from "radix-ui";
 import { useMemo } from "react";
 import { asTyped } from "../shared/instructions";
 import type { Review, ReviewRun } from "../shared/types";
@@ -46,13 +48,13 @@ export function ReviewRunView({ id, cwd, onOpenFile }: { id: string; cwd: string
  * is, outlined, not filled, its words --muted, "Sent by Void" under its edge; what it asked in plain words, the commit
  * named as the Runs rows name it ("Review Commit: <sha>", the user's call, Dec 19: "this should say Review Commit:
  * 65cba49, ...") and its subject, then what it changed, without the tools the bot was told to use (still sent to it, as
- * they were); then the instructions it was asked against ("should also list instructions here"): its run's own, kept as it
- * began, or, a run from before runs kept them, its bot's now; as typed. All of it selectable (styles.css).
+ * they were); then the instructions it was asked against ("should also list instructions here"), as they were as it began,
+ * kept with its run (InstructionsFile), never its bot's now ("this should say the instructions AT THE TIME OF REVIEW, not at
+ * the current time"): a run from before runs kept them, none. All of it selectable (styles.css).
  */
 function SentByVoid({ run, asked }: { run: ReviewRun; asked: string }) {
   const changed = changedOf(asked);
-  const bot = useAppState()?.repoReviewers.find((r) => r.id === run.reviewerId);
-  const instructions = asTyped(run.instructions ?? bot?.instructions ?? "").trim();
+  const instructions = asTyped(run.instructions ?? "").trim();
   return (
     <div className="void-message">
       <div className="message void-message-said">
@@ -64,10 +66,30 @@ function SentByVoid({ run, asked }: { run: ReviewRun; asked: string }) {
             {changed.name} <span className="void-message-added">+{changed.added}</span> <span className="void-message-removed">−{changed.removed}</span>
           </span>
         )}
-        {instructions && <span className="void-message-instructions">{instructions}</span>}
+        {instructions && <InstructionsFile text={instructions} />}
       </div>
       <span className="void-message-from">Sent by Void</span>
     </div>
+  );
+}
+
+/**
+ * The instructions it was asked against, in its first message, as a file's line, Instructions.md, closed at first, as a
+ * tool call's line is (the user's call, Dec 19: "an expandable/collapsible thing ... starts collapsed and says
+ * Instructions.md"; "instructions should be in the bubble"); opened, as typed.
+ */
+function InstructionsFile({ text }: { text: string }) {
+  return (
+    <Collapsible.Root className="tool-call void-message-instructions">
+      <Collapsible.Trigger className="tool-call-head">
+        <FileText size={13} />
+        <span className="tool-call-title">Instructions.md</span>
+        <ChevronRight size={12} className="tool-call-chevron" />
+      </Collapsible.Trigger>
+      <Collapsible.Content className="tool-call-body">
+        <p className="void-message-instructions-text">{text}</p>
+      </Collapsible.Content>
+    </Collapsible.Root>
   );
 }
 

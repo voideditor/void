@@ -8,21 +8,16 @@ const WATCH = 2000;
 const FLASH = 3200;
 
 /**
- * Where a task's row is in its board's list (not on the screen: scrolling doesn't move it), its group, and that board; null
- * while it isn't drawn, or its board's out of sight (kept, hidden, while another page shows: its rows have no place then).
+ * A task's row as it's drawn on a board in sight, and the group it's in; null while it isn't (its board kept, hidden, while
+ * another page shows).
  */
-function placeOf(key: string): { el: HTMLElement; board: HTMLElement; top: number; group: string | null } | null {
-  const el = document.querySelector<HTMLElement>(`.task-row[data-key="${CSS.escape(key)}"]`);
-  const board = el?.closest<HTMLElement>(".kanban-scroll");
-  if (!el || !board || el.getClientRects().length === 0) return null;
-  const group = el.closest<HTMLElement>("[data-group]")?.dataset.group ?? null;
-  return { el, board, top: el.getBoundingClientRect().top - board.getBoundingClientRect().top + board.scrollTop, group };
+function rowOf(key: string): { el: HTMLElement; group: string | null } | null {
+  const el = document.querySelector<HTMLElement>(`.kanban-scroll .task-row[data-key="${CSS.escape(key)}"]`);
+  if (!el || el.getClientRects().length === 0) return null;
+  return { el, group: el.closest<HTMLElement>("[data-group]")?.dataset.group ?? null };
 }
 
-/** Whether a board's in sight now. */
-const boardShown = () => [...document.querySelectorAll(".kanban-scroll")].some((b) => b.getClientRects().length > 0);
-
-/** When each row last flashed: one seen to move twice at once (two moves' watches, or a frame after) flashes once. */
+/** When each row last flashed: one seen to move twice at once (two changes' watches) flashes once. */
 const flashedAt = new WeakMap<HTMLElement, number>();
 
 /** It there now: the view scrolled to it at once if it's out of it, and a film of --flash over it that fades away. */
@@ -43,23 +38,22 @@ function flash(el: HTMLElement) {
 }
 
 /**
- * A task moved by what was picked in its menu (its status, priority or schedule; docs/design.md, Moved rows): call before
- * the change. Each time its row's seen to move, for a little while after (drawn before and now, on the same board, in sight,
- * somewhere else, or in another group though as far down: Done's only row moved to the top of In progress, Done's heading
- * gone and In progress's in its place; the user's call, Dec 19, "when moving something from done to inprogress why doesnt it
- * show blue fade"), it flashes there (and the view goes to it); one that stays put doesn't, nor one only drawn now: a board
- * come back to (Back from its page), its row there as it was, isn't a move (the user's call, Dec 17: "when i click back
- * button the row acts like it was moved").
+ * A task moved into another group by what was picked for it (its Status; Repeats' Never, its schedule ended: docs/design.md,
+ * Moved rows): call before the change. Once its row's drawn in a group other than the one it was in (the change made at
+ * once, then as it's saved), it flashes there, once, and the view goes to it; however far it went (Done's only row to the
+ * top of In progress: the user's call, Dec 19, "when moving something from done to inprogress why doesnt it show blue
+ * fade"). Nothing else flashes (the user's call, Dec 19: "if i change the priority and drag it it flashes blue ...
+ * simplify/fix this logic dramatically"): not a row dragged (only ever along its own group), nor a priority picked (it never
+ * moves a row: nothing's watched), nor a board come back to, its row only drawn now (Dec 17: "the row acts like it was
+ * moved"), nor one not drawn on a board in sight as it changed.
  */
 export function watchMove(key: string): void {
-  let last = placeOf(key);
+  const from = rowOf(key);
+  if (!from) return;
   const until = performance.now() + WATCH;
   const look = () => {
-    const now = placeOf(key);
-    if (now && last && now.board === last.board && (now.top !== last.top || now.group !== last.group)) flash(now.el);
-    // Kept through a frame it isn't drawn in (a group it's moving to); forgotten once its board's out of sight.
-    if (now) last = now;
-    else if (!boardShown()) last = null;
+    const now = rowOf(key);
+    if (now && now.group !== from.group) return flash(now.el);
     if (performance.now() < until) requestAnimationFrame(look);
   };
   requestAnimationFrame(look);

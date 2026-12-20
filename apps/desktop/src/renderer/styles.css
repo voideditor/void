@@ -1406,8 +1406,13 @@ svg {
   flex-basis: auto;
 }
 
-/* Round up to avoid clipping the last letter as the options fold. */
-.new-chat :is(.composer-footer, .composer-actions) .pill-label {
+/*
+ * Round up to avoid clipping the last letter as the options fold; on every box alike, a board's and a chat's, so its pills
+ * are as wide in both and its pickers sit to the pixel where they did (the user's call, Dec 19: "when i switch between
+ * projectpage and chatpage the model name picker shifts afew pixels"). Still cut short where there's no room: clipped,
+ * a label shrinks past it.
+ */
+:is(.composer-footer, .composer-actions) .pill-label {
   width: calc-size(max-content, round(up, size, 1px));
 }
 
@@ -1645,14 +1650,24 @@ svg {
 }
 
 /*
- * Under them, the instructions it was asked against (the user's call, Dec 19: "should also list instructions here"), as
- * typed, set off as a quote in a chat's words is (Markdown's blockquote: 12 in past a 3 wide --border rule), 8 down.
+ * Under them, 6 down as its files are, the instructions it was asked against as it began (the user's calls, Dec 19: "should
+ * also list instructions here"; "AT THE TIME OF REVIEW"): a tool call's line, Instructions.md, closed at first (no quote's
+ * rule: "the quotation looks like shit"); opened, its body a call's, the words as typed, wrapping as wide as the bubble
+ * already is, so opening it never widens it.
  */
 .void-message-instructions {
-  display: block;
-  margin-top: 8px;
-  padding-left: 12px;
-  border-left: 3px solid var(--border);
+  margin-top: 6px;
+}
+
+.void-message-instructions > .tool-call-body {
+  contain: inline-size;
+}
+
+.void-message-instructions-text {
+  margin: 0;
+  padding: 8px 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .void-message-from {

@@ -417,6 +417,35 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.keyboard.press("Escape");
   check((await page.locator(".kanban .task-row[data-selected]").count()) === 0, "Esc lets them go");
 
+  // ---- a priority picked, then its row dragged at once: it moves, and nothing flashes (the user's call, Dec 19: "if i change
+  // the priority and drag it it flashes blue; this is not intended obviously"): a priority never moves a row, so nothing
+  // watches it for a move, and a drag moves it only along its own group, which never flashes. Then as it was: dragged back,
+  // its priority none again.
+  const flashing = () =>
+    page.evaluate(() => document.getAnimations().filter((a) => a.effect?.pseudoElement === "::before" && a.effect.target?.matches(".task-row")).map((a) => a.effect.target.dataset.title));
+  const pickPriority = async (title, label) => {
+    await row(title).hover();
+    await row(title).locator('.row-buttons button[aria-label="More"]').click();
+    await page.locator(".menu .menu-item", { hasText: "Priority" }).click();
+    await page.locator(".menu .menu-item", { hasText: label }).click();
+  };
+  await pickPriority("Private chore", "High");
+  await drag("Private chore", "Tidy the README");
+  const sawFlash = new Set();
+  for (let i = 0; i < 20; i++) {
+    for (const title of await flashing()) sawFlash.add(title);
+    await sleep(100);
+  }
+  const priorityDrag = { order: await inProgress(), priority: savedTitled("Private chore")?.priority ?? null, flashed: [...sawFlash] };
+  check(
+    JSON.stringify(priorityDrag) === JSON.stringify({ order: ["Private chore", "Tidy the README", T.title], priority: "high", flashed: [] }),
+    "a priority picked, then its row dragged at once: it moves, and nothing flashes",
+    priorityDrag,
+  );
+  await drag("Tidy the README", "Private chore");
+  await pickPriority("Private chore", "No priority");
+  await until(async () => JSON.stringify(await inProgress()) === JSON.stringify(["Tidy the README", "Private chore", T.title]) && !savedTitled("Private chore")?.priority, 5000).catch(() => {});
+
   // ---- Four picked and dragged. The held task shows a count, the others fold away, and Escape restores all five.
   await runAndReturn("Plan the beta");
   // Five in progress (the unstarted one's in the Backlog): one more.

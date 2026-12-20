@@ -183,7 +183,9 @@ const byId = (id) => saved().find((t) => t.id === id);
   const statuses = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban-heading")].map((h) => [h.querySelector(".label")?.textContent, h.closest(".kanban-group")?.dataset.group, h.querySelectorAll(".state-icon").length]),
   );
-  const GROUPS = { Bots: "bots", Repeats: "recurring", Done: "done", "In progress": "in_progress", Todo: "todo", Backlog: "backlog", Canceled: "canceled" };
+  // Done and Canceled at the very bottom (the user's call, Dec 19: "done and canceled should go at the very bottom done
+  // shouldnt go above inprogress").
+  const GROUPS = { Bots: "bots", Repeats: "recurring", "In progress": "in_progress", Todo: "todo", Backlog: "backlog", Done: "done", Canceled: "canceled" };
   // Light or dark: every row's icon but Done's the one shade, --muted; Done the
   // check, --added (green). An In progress row's dot: one asking you
   // --busy (orange), one new to you --unread (blue), one at work the void's static on --faint.
@@ -219,13 +221,13 @@ const byId = (id) => saved().find((t) => t.id === id);
       // Dec 18-19: "dont show the status indicator dot if its anything but inprogress", then "todo/backlog should show the dot
       // overlayed on the status symbol keep that").
       dots.every(([state, color, group, overIcon]) => (group === "in_progress" ? !overIcon : (group === "todo" || group === "backlog") && overIcon) && COLOR[state]?.includes(color)),
-    "45. The board's groups and Bots top to bottom, no icon on a heading (its arrow there): Bots, Repeats, Done, In progress, Todo, Backlog, Canceled (Bots and Repeats over all the sessions' groups: the user's call, Dec 19); each row its group's icon in its color (Done's green), an In progress one its dot alone in its color (asking you orange, new to you blue), a Todo or Backlog one's over its icon, never one in Repeats, Done or Canceled",
+    "45. The board's groups and Bots top to bottom, no icon on a heading (its arrow there): Bots, Repeats, In progress, Todo, Backlog, Done, Canceled (Bots and Repeats over all the sessions' groups, Done and Canceled at the very bottom: the user's calls, Dec 19); each row its group's icon in its color (Done's green), an In progress one its dot alone in its color (asking you orange, new to you blue), a Todo or Backlog one's over its icon, never one in Repeats, Done or Canceled",
     { statuses, rowIcons, dots },
   );
-  // Its status button's icon (the first row's, over Done's): never shown over an icon already there, its row pointed at or
+  // Its status button's icon (a Done row's, over its check): never shown over an icon already there, its row pointed at or
   // the button itself (the user's calls, Dec 19: "only appear when you hover directly over the exact spot", "when i click on
   // the status it shouldnt change appearance unless there is nothing there"): read two frames on, no fade begun.
-  const firstRow = page.locator(".kanban .task-row").first();
+  const firstRow = page.locator('.kanban .kanban-group[data-group="done"] .task-row').first();
   const spotLook = () => firstRow.evaluate((r) => {
     const look = (q) => {
       const el = r.querySelector(q);

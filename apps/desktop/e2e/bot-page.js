@@ -98,6 +98,15 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
     { id: "r-review", role: "assistant", text: `It fails: nothing tests the rounding.\n\n${Array.from({ length: 60 }, (_, i) => `- Read line ${i + 1} of src/totals.ts: it rounds with Math.round, untested.`).join("\n")}`, createdAt: at + 1 },
   ],
 });
+// The receipt's review chat, from before runs kept their instructions (none with its run): its first message lists none,
+// never its bot's now (the user's call, Dec 19: "AT THE TIME OF REVIEW, not at the current time").
+thread(CHATS["run-receipt"], path.join(DATA, "review-worktrees", "demo", `review-${SHA.receipt.slice(0, 7)}`), `Tests · ${SHA.receipt.slice(0, 7)}`, {
+  reviewRun: "run-receipt",
+  messages: [
+    { id: "m-receipt", role: "user", text: `[text 1] Review commit ${SHA.receipt.slice(0, 7)} (“Add the receipt page”) against your instructions.`, createdAt: at },
+    { id: "r-receipt", role: "assistant", text: "It passes: its page has a test.", createdAt: at + 1 },
+  ],
+});
 const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewers.json"), "utf8"));
 
 (async () => {
@@ -452,16 +461,33 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   });
   check(same(atTop, { top: 0, scrolls: true }), "its Transcript opens at its top (its first message), not at its Verdict, though it's long enough to scroll", atTop);
 
-  // ---- its first message lists the instructions it was asked against (the user's call, Dec 19: "should also list
-  // instructions here"): its run's own, kept as it began (not its bot's since), last, under what it asked
-  const firstSays = await page.evaluate(() => {
-    const said = document.querySelector(".bot-page .bot-transcript .run-view .void-message-said");
-    return { ask: said?.querySelector(".void-message-ask")?.textContent ?? null, instructions: said?.querySelector(".void-message-instructions")?.textContent ?? null, last: !!said?.lastElementChild?.matches(".void-message-instructions") };
-  });
+  // ---- its first message has the instructions it was asked against (the user's calls, Dec 19: "should also list
+  // instructions here"; "AT THE TIME OF REVIEW, not at the current time"): its run's own, kept as it began (not its bot's
+  // since), last, under what it asked; in the bubble, Instructions.md, closed at first ("starts collapsed and says
+  // Instructions.md"), as a tool call's line is; opened, as typed
+  const firstSays = () =>
+    page.evaluate(() => {
+      const said = document.querySelector(".bot-page .bot-transcript .run-view .void-message-said");
+      const file = said?.querySelector(":scope > .void-message-instructions");
+      return {
+        ask: said?.querySelector(".void-message-ask")?.textContent ?? null,
+        head: file?.querySelector(".tool-call-head")?.textContent ?? null,
+        state: file?.dataset.state ?? null,
+        instructions: file?.querySelector(".void-message-instructions-text")?.textContent ?? null,
+        last: !!said?.lastElementChild?.matches(".void-message-instructions"),
+      };
+    });
+  const closedFirst = await firstSays();
+  await page.locator(".bot-page .bot-transcript .void-message-instructions > .tool-call-head").click();
+  const fileOpened = await until(async () => {
+    const got = await firstSays();
+    return got.state === "open" && got.instructions ? got : null;
+  }, 3000);
+  const ask = "Review Commit: f0e1d2c, “Round totals to cents”, against your instructions.";
   check(
-    same(firstSays, { ask: "Review Commit: f0e1d2c, “Round totals to cents”, against your instructions.", instructions: ASKED, last: true }),
-    "its first message lists the instructions it was asked against, its run's own (kept as it began, not its bot's since), under what it asked",
-    firstSays,
+    same(closedFirst, { ask, head: "Instructions.md", state: "closed", instructions: null, last: true }) && same(fileOpened, { ask, head: "Instructions.md", state: "open", instructions: ASKED, last: true }),
+    "its first message has Instructions.md, closed at first, last, under what it asked; opened, the instructions it was asked against, its run's own (kept as it began, not its bot's since)",
+    { closedFirst, fileOpened },
   );
   // What it says and its Verdict selectable (the user's call, Dec 19: "should be able to select the sent by void part and the
   // verdict text"): a drag from its first words to Sent by Void takes all of it; one across its Verdict, its words.
@@ -483,6 +509,21 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     "what its first message says, Sent by Void with it, selectable; so are its Verdict's words",
     { voidTaken, verdictTaken },
   );
+  // ---- a run from before runs kept their instructions (the receipt's): no Instructions.md, never its bot's now; then the
+  // totals' run again, as the checks after have it
+  await page.locator('.bot-page .running-row[data-running="run:run-receipt"]').click();
+  const noneKept = await until(
+    () =>
+      page.evaluate(() => {
+        const said = document.querySelector(".bot-page .bot-transcript .run-view .void-message-said");
+        const asked = said?.querySelector(".void-message-ask")?.textContent ?? "";
+        return asked.includes("Add the receipt page") ? { asked, file: !!said.querySelector(".void-message-instructions") } : null;
+      }),
+    5000,
+  );
+  check(!!noneKept && noneKept.file === false, "a run from before runs kept their instructions: no Instructions.md, never its bot's now", noneKept);
+  await page.locator('.bot-page .running-row[data-running="run:run-totals"]').click();
+  await page.locator(".bot-page .bot-transcript .void-message-ask", { hasText: "Round totals to cents" }).waitFor({ timeout: 5000 });
 
   // ---- a column at the page's right, as a task's side column is beside its chat: under the title bar, its tab bar level
   // with the page's (the tabs over the list alone), the split's handle between, down to the page's foot

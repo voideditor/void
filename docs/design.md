@@ -297,17 +297,17 @@ the clocks too); a time that's passed today is tomorrow's.
 
 ### Moved rows — `watchMove`, `--flash`
 
-A task's row moved by what was picked (its status button's picker, its menu's Priority, Repeats' Save) is shown where it went: the view
-goes to it at once if it's out of view (no smooth scroll), and a film of `--flash` over it, a soft blue (`--unread`'s, faint:
-not `--hover`'s gray, which is everywhere else), holds a moment and fades away over 3.2 s, ease-out, slowly enough to follow
-to where it went, as Apple's lists show a moved item. One that stays put
-doesn't flash, but one in another group is moved however far down it is (Done's only row to the top of In progress, Done's
-heading gone and In progress's in its place: the user's call, Dec 19, "when moving something from done to inprogress why
-doesnt it show blue fade"); one row flashes once for one move, however many watches see it (two moves in a row); one moved
-again as its change is saved flashes again where it went. Only a move seen is one: drawn before
-and after on the same board, in sight; a board come back to (Back from the task's page, after changing its Priority
-there), its row only drawn now, doesn't flash (the user's call, Dec 17: "the row acts like it was moved"). A row shown on
-purpose is flashed the same way once it's drawn: a task's on its board (Edit in project board), and a review's run in a
+A task's row moved into another group by what was picked for it (its status button's picker; Repeats' Never, its schedule
+ended) is shown where it went: the view goes to it at once if it's out of view (no smooth scroll), and a film of `--flash`
+over it, a soft blue (`--unread`'s, faint: not `--hover`'s gray, which is everywhere else), holds a moment and fades away
+over 3.2 s, ease-out, slowly enough to follow to where it went, as Apple's lists show a moved item; once, however far down it
+went (Done's only row to the top of In progress, Done's heading gone and In progress's in its place: the user's call, Dec
+19, "when moving something from done to inprogress why doesnt it show blue fade"). Nothing else flashes (the user's call,
+Dec 19: "if i change the priority and drag it it flashes blue; this is not intended obviously ... simplify/fix this logic
+dramatically"; till then a row picked from its menu was watched 2 s for any move, a drag too): not a row dragged (only ever
+along its own group), nor a priority picked (a priority never moves a row: dragging, then when it started, order a group),
+nor a board come back to, its row only drawn now (the user's call, Dec 17: "the row acts like it was moved"), nor one not on
+a board in sight as it changed. A row shown on purpose is flashed the same way once it's drawn: a task's on its board (Edit in project board), and a review's run in a
 task's Background tasks, its Session crumb clicked atop its Transcript on a bot's page (`revealRow`; the user's call,
 Dec 18: "the corresponding bot row is scrolled to and shows the colored indicator fadeout").
 
@@ -1105,10 +1105,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   icon (Todo's ring, Backlog's dashed one, Done's check, Canceled's x, Repeats' cycle); a bot its robot; their titles a
   level past its name (22). First its Bots, then Repeats, over all its sessions' groups (the user's call, Dec 19: "bots and
   repeats should appear above all the session dropdowns"; till then Bots were right under In progress and Repeats under
-  them, Dec 17), what says there are no sessions under those; then its sessions' groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those
-  marked done (its Status; In progress takes one back); In progress, every started task, its
+  them, Dec 17), what says there are no sessions under those; then its sessions' groups, top to bottom: In progress, every
+  started task, its
   icon's dot saying what its agents are doing, its history a button (its newest's icon alone, no tooltip: its pushes and pull requests); Todo, those moved there;
-  Backlog, those not started, and those moved back there. A row's Status is its own button where its status
+  Backlog, those not started, and those moved back there; then, at the very bottom, Done, those marked done (its Status; In
+  progress takes one back), and Canceled (the user's call, Dec 19: "done and canceled should go at the very bottom done
+  shouldnt go above inprogress"; till then Done was over In progress, Linear's order as a task goes up them). A row's Status is its own button where its status
   goes, on the board alone, as Linear's (the user's call, Dec 19: "remove the status from the dropdown menu, add it so you
   can click it (on the project board only) to change it"): at rest as above (In progress's dot, or nothing once seen),
   its row pointed at elsewhere leaving it be; the button a square of 28 round the icon, 6 short of the title (the user's call, Dec 19: "make hoverbox square more
@@ -1219,7 +1221,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   never moved by opening or folding, and is in Makes' color (the user's call, Dec 18: "expanding/collapsing jitters just
   me ... should be just consistent look like how session option picker looks"). Makes is as wide as its picked choice's words, fitting them (the user's call, Dec 18: "it should fit naturally": kept as
   wide as its widest choice, it left too much room after its mark). Below the box, its arrows and the Worktree and Project
-  pickers sit on the left. The model and permissions stay together on the right and wrap if space runs out.
+  pickers sit on the left. The model and permissions stay together on the right and wrap if space runs out. Every box's
+  pills (a board's and a chat's alike) are as wide as their words rounded up to a whole pixel, so the model's picker sits
+  to the pixel in the same place on a board and in a chat (the user's call, Dec 19: "when i switch between projectpage and
+  chatpage the model name picker shifts afew pixels"; a chat's weren't rounded, putting it 1-2 over).
   Session (`Play`) is the default. The other choices are Review bot (`BotIcon`) and Repeats (`RotateCw`), those three
   alone: no Backlog (the user's call, Dec 17; a session goes to Backlog or Todo by its board row's status button).
   ⌘↩ creates a review bot of what's typed, whatever's picked. The menu shows ↩ by the selection and ⌘↩ by Review bot when
@@ -1606,9 +1611,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   message of yours is, outlined, not filled, its words `--muted`: "Review Commit: a5a88ba, “its subject”, against your
   instructions." (the commit named as the Runs rows name it; the user's call, Dec 19: "this should say Review Commit:
   65cba49, ..."), under them its one file's path, or how many files, and its lines added and removed (`--text-sm`, in
-  `--added` and `--removed`); then the instructions it was asked against (the user's call, Dec 19: "should also list
-  instructions here"), as typed, 8 down, set off as a quote in a chat's words is (12 in past a 3 wide `--border` rule):
-  its run's own, kept with it as it began (`ReviewRun.instructions`), or, a run from before runs kept them, its bot's now;
+  `--added` and `--removed`); then, 6 down, the instructions it was asked against (the user's call, Dec 19: "should also
+  list instructions here") as they were as it began, kept with its run (`ReviewRun.instructions`), never its bot's now
+  ("this should say the instructions AT THE TIME OF REVIEW, not at the current time"; a run from before runs kept them,
+  none): in the bubble, a tool call's line, `FileText` and Instructions.md, closed at first ("an expandable/collapsible
+  thing ... starts collapsed and says Instructions.md"; till then set off as a quote, "the quotation looks like shit");
+  opened, a call's body, the words as typed, wrapping as wide as the bubble already is (`InstructionsFile`);
   "Sent by Void" under its right edge, 4 down (`--text-sm`, `--faint`). All of it selectable, as a message's words are
   ("should be able to select the sent by void part and the verdict text"). The tools the bot is told to use
   (commit_diff, finish_review) aren't shown; they're still sent to it.

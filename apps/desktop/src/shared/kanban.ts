@@ -39,10 +39,12 @@ export function taskStatus(
 }
 
 /**
- * A board's groups, Linear's, top to bottom as a task goes up them (renderer/boardStatus.tsx GROUPS, which says more), by
- * their headings' names: the board's, and the agents' tools' (list_chats' `board`), alike.
+ * A board's groups, top to bottom under its Bots (renderer/boardStatus.tsx GROUPS, which says more), by their headings' names:
+ * the board's, and the agents' tools' (list_chats' `board`), alike. Repeats, In progress, Todo, Backlog, then Done and
+ * Canceled at the very bottom (the user's call, Dec 19: "done and canceled should go at the very bottom done shouldnt go
+ * above inprogress").
  */
-export const BOARD_GROUPS = [["done", "Done"], ["in_progress", "In progress"], ["recurring", "Repeats"], ["todo", "Todo"], ["backlog", "Backlog"], ["canceled", "Canceled"]] as const;
+export const BOARD_GROUPS = [["recurring", "Repeats"], ["in_progress", "In progress"], ["todo", "Todo"], ["backlog", "Backlog"], ["done", "Done"], ["canceled", "Canceled"]] as const;
 export type BoardGroup = (typeof BOARD_GROUPS)[number][0];
 
 /**

@@ -7,8 +7,8 @@ import { watchMove } from "./moved";
 import { ScheduleDraft } from "./Schedule";
 import { showError } from "./ui/ErrorPopups";
 
+/** Its priority, set at once, then saved; never watched for a move (moved.ts): a priority doesn't move a row. */
 function setPriority(threadId: string, priority: Priority | null) {
-  watchMove(threadId);
   const set = (t: Thread): Thread => {
     const { priority: _, ...rest } = t;
     return priority ? { ...rest, priority } : rest;

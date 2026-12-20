@@ -20,11 +20,12 @@ export const STATUS: Record<TaskStatus, Status> = { needs_you: "needs_you", work
 /**
  * The board's groups: first Bots (BoardBots: its review bots), then Repeats, those asked again on a schedule (in progress),
  * over all the sessions' (the user's call, Dec 19: "bots and repeats should appear above all the session dropdowns"; Bots
- * under In progress and Repeats under Bots till then, Dec 17); then the sessions', Linear's, top to bottom as a task goes up
- * them, the latest in its life first: Done, those you marked so (its Status; only you move a task, running it or its agents
- * never do: the user's call, Dec 18); In progress; Todo; Backlog; Canceled, those you marked so (Linear's: closed, not
- * done). Done and Canceled folded at first, as Linear folds what's finished; a folded group opens as something's added to
- * it (useOpenAdded). An archived task isn't on it: Settings has those (Archived worktrees, Closed chats), to restore.
+ * under In progress and Repeats under Bots till then, Dec 17); then the sessions': In progress; Todo; Backlog; then at the
+ * very bottom Done, those you marked so (its Status; only you move a task, running it or its agents never do: the user's
+ * call, Dec 18), and Canceled, those you marked so (Linear's: closed, not done) (the user's call, Dec 19: "done and canceled
+ * should go at the very bottom done shouldnt go above inprogress"; Done over In progress till then). Done and Canceled
+ * folded at first, as Linear folds what's finished; a folded group opens as something's added to it (useOpenAdded). An
+ * archived task isn't on it: Settings has those (Archived worktrees, Closed chats), to restore.
  */
 export const GROUPS = BOARD_GROUPS;
 export type GroupId = BoardGroup;

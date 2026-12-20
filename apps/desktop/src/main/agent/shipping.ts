@@ -6,13 +6,14 @@ import { gitPermissions } from "../gitPermissions";
 import { skillText } from "../skills";
 import { baseOf, defaultBranchOf } from "../status";
 import type { Store } from "../store";
+import { COMMIT, commitPush, type CommitPush } from "./commitPush";
 import { createFlags, creditedBody, plainCommands, previewBody } from "./gitCommands";
 import { tool, type TaskLead, type ToolContext } from "./context";
 
 /**
  * A Main agent's say over its task's work (docs/design.md, GitHub instructions): what the user lets it do with it
  * (user_git_preferences: commit, push, open its pull request and merge it, each of its own accord or asked first); a step it
- * proposes (propose_push, propose_create_pr, propose_merge_pr: a card over the input box, waited on), taken by itself once
+ * proposes (propose_push, propose_create_pr, propose_merge_pr: a card in the conversation), taken by itself once
  * the user says yes (where its task is on the board is the user's alone). What it's told of these: agent/index.ts. Its
  * commands are held to the user's word (gate): a step they want asked first runs only once they've said yes to it.
  */
@@ -81,7 +82,7 @@ async function standing({ repo, task, teamId }: TaskLead, store: Store) {
 type Standing = Awaited<ReturnType<typeof standing>>;
 
 /** Only a card the user accepted can authorize a command. One PR action can have one push before it. */
-type Approval = { step: GitStep; at: Standing; card: Proposed["card"]; push: boolean };
+type Approval = { step: GitStep; at: Standing; card: Proposed["card"]; push: boolean; combined: CommitPush | null };
 const yeses = new Map<string, Approval>();
 /** A chat's turn ended: what it was said yes to goes with it. */
 export const turnOver = (threadId: string): void => void yeses.delete(threadId);
@@ -94,12 +95,14 @@ async function propose(ctx: ToolContext & { lead: TaskLead }, toolCallId: string
   const how = await skillText(SKILLS[step]);
   const left = leaves(await gitPermissions(ctx.lead.projectId, ctx.lead.teamId))[step];
   if (no !== null || left === "no") return { approved: false, note: no ?? NEVER[step] };
-  if (left === "yes") return { approved: true, note: YOURS, how };
+  const combined = card.commit ? await commitPush(ctx.lead.task, card.commit) : null;
+  if (left === "yes") return { approved: true, note: YOURS, how, ...(combined && { command: combined.command }) };
   yeses.delete(ctx.threadId);
   const preview = step === "create_pr" ? { ...card, description: previewBody(card.description) } : card;
   const answer = await ctx.ask(toolCallId, { kind: "proposal", step, ...preview });
   if (answer !== true || ctx.signal.aborted) return { approved: false, note: NOT_NOW };
-  yeses.set(ctx.threadId, { step, at, card, push: true });
+  yeses.set(ctx.threadId, { step, at, card, push: true, combined });
+  if (combined) return { approved: true, note: "The user approved this commit and push. Run command exactly once with Void's bash tool in the task folder. Do not stage, commit or push separately.", command: combined.command, how };
   return { approved: true, note: SAID_YES, how };
 }
 
@@ -111,10 +114,11 @@ const NEVER: Record<GitStep, string> = {
 };
 
 /** Why the task's branch can't be pushed, if it can't: it's on none, there's no origin, or nothing's to be pushed. */
-function cantPush(at: Standing): string | null {
+function cantPush(at: Standing, commit: Proposal["commit"]): string | null {
   if (!at.branch) return "The task's worktree isn't on a branch.";
   if (!at.has_origin) return "This repository has no origin to push to.";
-  return at.commits_not_pushed + at.uncommitted_files > 0 ? null : "There's nothing to push: origin has every commit of this branch, and nothing's uncommitted.";
+  if (commit || at.commits_not_pushed > 0) return null;
+  return at.uncommitted_files ? "For uncommitted work, call propose_push with commit.message and commit.files for the completed change." : "There's nothing to push.";
 }
 
 /** Why the task's pull request can't be opened, if it can't: it's on no branch, one's open, or it has no work of its own. */
@@ -132,7 +136,7 @@ export function shippingTools(context: ToolContext, store: Store, lead: TaskLead
   return {
     user_git_preferences: tool({
       description:
-        "What the user lets you do with this task's work, as their GitHub instructions in this project's settings say now: commit it, push it, open its pull request and merge it, each yes (take it yourself, when it's due), ask first (propose it, then take it once they say yes) or no (never). And where the work stands: its branch, the branch its pull request goes into, its commits, files not committed, commits not pushed, its pull request, your agents' branches not merged into it yet.",
+        "Call as soon as the requested change is complete and checked, without waiting for the user to ask about Git. Returns the current branch, origin availability, commits, outstanding changes, pull request, unmerged agent work and permissions. For each step, yes means allowed, ask first means use its proposal tool, and no means never.",
       inputSchema: z.object({}),
       execute: async () => {
         const permissions = await gitPermissions(lead.projectId, lead.teamId);
@@ -141,6 +145,9 @@ export function shippingTools(context: ToolContext, store: Store, lead: TaskLead
         const { origin, ...work } = await here();
         return {
           steps,
+          ...(steps.push === "ask first" && work.branch && work.has_origin && (work.uncommitted_files || work.commits_not_pushed) && {
+            next: "If the requested work is complete and checked, offer propose_push now. Include commit with the exact files and message for uncommitted changes. Respect user restrictions, prior declines and unrelated work.",
+          }),
           ...(!permissions.commits && { note: "Leave the work uncommitted for the user: bring your agents' work in without committing (git merge --squash, no commit)." }),
           ...(permissions.commits && !permissions.prs && { note: "This task's work ships by pushing its branch: no pull requests." }),
           work,
@@ -149,12 +156,13 @@ export function shippingTools(context: ToolContext, store: Store, lead: TaskLead
     }),
     propose_push: tool({
       description:
-        "Propose pushing this task's branch, when it's ready to push and the user's GitHub instructions say to ask first (user_git_preferences). It shows them a card over their input box, Push or Not now, and waits for their answer. Once they say yes, push it yourself with git, then and there: it runs without asking them again. Not now: don't push, or propose it again, unless they ask or the work changes.",
-      inputSchema: z.object({ summary: SUMMARY }),
-      execute: async ({ summary }, { toolCallId }) => {
+        "As soon as the requested change is complete and checked, proactively offer this card when Push is ask first. Do not wait for the user to ask. Include commit for uncommitted work to offer Commit and push in one click. Omit commit for already committed work. Follow the approved result. After Not now, do nothing until asked or the work changes.",
+      inputSchema: z.object({ summary: SUMMARY, commit: COMMIT.optional() }),
+      execute: async ({ summary, commit }, { toolCallId }) => {
         const at = await here();
-        const card = { title: `Push ${at.branch ?? "this branch"}`, description: summary };
-        return { ...(await propose(ctx, toolCallId, at, { step: "push", card, no: cantPush(at) })), branch: at.branch };
+        const title = `${commit ? "Commit and push" : "Push"} ${at.branch ?? "this branch"}`;
+        const card = { title, description: summary, ...(commit && { commit }) };
+        return { ...(await propose(ctx, toolCallId, at, { step: "push", card, no: cantPush(at, commit) })), branch: at.branch };
       },
     }),
     propose_create_pr: tool({
@@ -250,9 +258,13 @@ function approvedStep(lines: string[][], yes: Approval): GitStep | null {
 }
 
 /** A changed branch, remote or PR target needs a new decision. Ask GitHub again even if the board just refreshed. */
-async function stillMatches({ task, repo }: TaskLead, { step, at }: Approval): Promise<boolean> {
+async function stillMatches({ task, repo }: TaskLead, { step, at, combined, card }: Approval): Promise<boolean> {
   const [branch, origin] = await Promise.all([branchOf(task), originOf(task)]);
   if (branch !== at.branch || origin !== at.origin) return false;
+  if (combined && card.commit) {
+    const current = await commitPush(task, card.commit);
+    return current.head === combined.head && current.command === combined.command;
+  }
   if (step === "push") return true;
   if (step === "create_pr") return (await defaultBranchOf(repo)) === at.base;
   const target = at.pull_request;
@@ -278,11 +290,16 @@ function stepsIn(command: string) {
 async function consumeApproval(ctx: ToolContext & { lead: TaskLead }, tool: string, command: string, left: ReturnType<typeof leaves>): Promise<boolean> {
   const yes = yeses.get(ctx.threadId);
   if (!yes || left[yes.step] === "no" || (tool !== "bash" && tool !== "Run command")) return false;
-  const lines = inTask(command, ctx.lead.task);
-  const approved = lines && approvedStep(lines, yes);
+  const approved = matchesApproval(ctx.lead.task, tool, command, yes);
   if (!approved) return false;
   await redeem(ctx, ctx.lead, yes, approved);
   return true;
+}
+
+function matchesApproval(task: string, tool: string, command: string, yes: Approval): GitStep | null {
+  if (yes.combined) return tool === "bash" && command === yes.combined.command ? "push" : null;
+  const lines = inTask(command, task);
+  return lines && approvedStep(lines, yes);
 }
 
 /**

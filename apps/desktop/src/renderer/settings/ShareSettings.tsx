@@ -125,10 +125,12 @@ export function useTeamsRead(cloud: CloudState) {
     return () => window.removeEventListener("focus", back);
   }, [client, ids, owner]);
   useEffect(() => {
-    for (const id of ids.split(" ").filter(Boolean)) {
+    const teams = ids.split(" ").filter(Boolean);
+    for (const id of teams) {
       void client.prefetchQuery(teamMembersQuery(id));
       void client.prefetchQuery(inviteLinkQuery(id));
-      if (id !== cloud.currentTeam) void client.prefetchQuery(teamProjectsQuery(account, id));
+      // Keep the outgoing team’s list in place when another team’s project opens.
+      if (teams.length > 1 || id !== cloud.currentTeam) void client.prefetchQuery(teamProjectsQuery(account, id));
     }
   }, [account, client, cloud.currentTeam, ids]);
 }

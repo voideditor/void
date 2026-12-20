@@ -29,8 +29,8 @@ for (const dir of [path.join(DATA, "threads"), BIN, MAIN]) fs.mkdirSync(dir, { r
 // Fix totals' pull requests on GitHub: an earlier one merged, its newest open (its row's See history); made after its worktree,
 // so they're its.
 fs.writeFileSync(path.join(WORK, "prs.json"), JSON.stringify([
-  { number: 12, title: "Round totals to cents", url: "https://github.com/acme/shop/pull/12", state: "OPEN", isDraft: false, author: { login: "octo" }, headRefName: "fix-totals", createdAt: new Date(Date.now() + 120_000).toISOString(), isCrossRepository: false },
-  { number: 9, title: "Fix totals", url: "https://github.com/acme/shop/pull/9", state: "MERGED", isDraft: false, author: { login: "octo" }, headRefName: "fix-totals", createdAt: new Date(Date.now() + 60_000).toISOString(), isCrossRepository: false },
+  { number: 12, title: "Round totals to cents", url: "https://github.com/acme/shop/pull/12", state: "OPEN", isDraft: false, author: { login: "octo" }, headRefName: "fix-totals", baseRefName: "main", createdAt: new Date(Date.now() + 120_000).toISOString(), isCrossRepository: false },
+  { number: 9, title: "Fix totals", url: "https://github.com/acme/shop/pull/9", state: "MERGED", isDraft: false, author: { login: "octo" }, headRefName: "fix-totals", baseRefName: "main", createdAt: new Date(Date.now() + 60_000).toISOString(), isCrossRepository: false },
 ]));
 fs.writeFileSync(path.join(BIN, "gh"), `#!/bin/sh\nif [ "$1 $2" = "pr list" ]; then cat "${path.join(WORK, "prs.json")}"; else echo '[]'; fi\n`, { mode: 0o755 });
 const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
@@ -54,6 +54,8 @@ git(MAIN, "worktree", "add", "-q", "-b", "checkout-flow", WT);
 git(MAIN, "worktree", "add", "-q", "-b", "fix-totals", WT2);
 write(WT, "src/checkout.ts", "export function checkout(cart: string[]) {\n  if (cart.length === 0) throw new Error('empty');\n  return { ok: true, items: cart.length };\n}\n");
 git(WT, "commit", "-qam", "Checkout returns a receipt");
+// A PR proposal requires a pushed commit. Only the scratch repository gets this remote-tracking ref.
+git(WT, "update-ref", "refs/remotes/origin/checkout-flow", "HEAD");
 write(WT, "src/cart.ts", "export function total(items: { price: number; qty?: number }[]) {\n  return items.reduce((sum, item) => sum + item.price * (item.qty ?? 1), 0);\n}\n");
 write(WT, "src/receipt.ts", "export const receipt = (n: number) => `${n} items`;\n");
 write(WT, ".void/tests.json", JSON.stringify({

@@ -36,6 +36,12 @@ export type Statuses = Record<string, WorktreeStatus>;
 
 const isChats = (chats: Thread[]): chats is [Thread, ...Thread[]] => chats.length > 0;
 
+/** A quit may have cut off a different agent from the one the task normally opens. */
+function interruptedChat(chat: Thread, chats: Thread[], replying: ReadonlySet<string>) {
+  if (chat.doneAt !== undefined || chat.canceledAt) return;
+  return chats.find((t) => t.stopped?.by === "quit" && !replying.has(t.id));
+}
+
 /**
  * A project's tasks. In a repository, a task is a worktree the app made (not a task's branch): its chats and its branches'
  * agents'. Elsewhere, and for a chat without a folder, each chat, with the agents linked to it.
@@ -60,13 +66,15 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses) {
     const chat = chats.find((t) => !t.role) ?? chats[0];
     const activity = { replying, requests: state.requests, subagents: state.subagents, merge: worktreePath === null ? undefined : statuses[worktreePath]?.merge };
     const status = taskStatus(chats, activity);
-    // A request to any agent marks the task here only. Existing AI questions take priority when opening the row.
+    // Open a question first, then a teammate's request, then a chat interrupted by a quit.
     const request = state.teammateRequests.find((r) => chats.some((t) => t.id === r.chatId));
-    const waiting = request && status === "needs_you" ? chats.find((t) => taskStatus([t], activity) === "needs_you") : undefined;
+    const interrupted = interruptedChat(chat, chats, replying);
+    const waiting = (request || interrupted) && status === "needs_you" ? chats.find((t) => taskStatus([t], activity) === "needs_you") : undefined;
     return {
       chat,
       worktreePath,
       attentionId: waiting?.id ?? request?.chatId,
+      interruptedId: interrupted?.id,
       status: request ? "needs_you" as const : status,
       // When it last changed, what its row says; when it was made or started, its place (byOrder).
       at: Math.max(...chats.map((t) => t.updatedAt)),
@@ -84,12 +92,12 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
   const schedules = new Map(state.recurring.map((r) => [r.id, r]));
   // A project's board, its tasks; every project's, all of them.
   const tasks = projects.flatMap((p) => tasksOf(state, p, statuses));
-  const local = tasks.map(({ chat, worktreePath, attentionId, status, at, since, unread }): Row => {
+  const local = tasks.map(({ chat, worktreePath, attentionId, interruptedId, status, at, since, unread }): Row => {
     const repeats = (chat.recurringId && schedules.get(chat.recurringId)) || null;
     // Only a project on GitHub has its tasks sent to its team (cloud.ts); any other's, just its maker's.
     const shared = projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
     const history = worktreePath ? historyOf(projects, statuses, worktreePath) : [];
-    return { kind: "local", chat, worktreePath, attentionId, repeats, at, since, status, rowState: rowStateOf(status, chat, repeats !== null), key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, place: placeOf(chat.projectId), unread, history };
+    return { kind: "local", chat, worktreePath, attentionId, interruptedId, repeats, at, since, status, rowState: rowStateOf(status, chat, repeats !== null), key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, place: placeOf(chat.projectId), unread, history };
   });
   const remote = state.remoteTasks
     .filter((t) => projects.some((p) => p.id === t.projectId))
@@ -171,7 +179,7 @@ export function openRow(row: Row, actions: Pick<BoardActions, "openChat" | "open
   const projectId = projectOf(row);
   if (projectId) openProject(projectId);
   if (row.kind === "remote") actions.openRemote(row.task.id);
-  else actions.openChat(row.attentionId ?? row.chat.id);
+  else actions.openChat(row.attentionId ?? row.interruptedId ?? row.chat.id);
 }
 
 /** One of a task's pull requests: beside its chat (its page opened); a teammate's, on GitHub. */

@@ -1,10 +1,11 @@
 import type { FileUIPart } from "ai";
 import clsx from "clsx";
-import { CircleArrowUp, LoaderCircle, Square } from "lucide-react";
+import { CircleArrowUp, CirclePlay, LoaderCircle, Square } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
 import { AttachMenu } from "./AttachMenu";
 import { useDictation } from "./Dictation";
 import { FileCards, useFileTarget } from "./FileCards";
+import { Tip } from "./Tip";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Keys } from "./ui/Keys";
 
@@ -43,6 +44,8 @@ interface ComposerProps {
   allowWhileSaving?: boolean;
   /** While a reply's going: Stop, in place of Send. */
   onStop?: (() => void) | undefined;
+  /** Only an explicit activation of the empty box's Resume button continues a stopped reply. */
+  onResume?: (() => void) | undefined;
   /** Why what was sent (or dropped in) didn't go, until something's typed. */
   error: string | null;
   onClearError: () => void;
@@ -86,6 +89,7 @@ export function Composer(composer: ComposerProps) {
   const filled = text.trim().length > 0 || files.length > 0;
   const readOnly = busy || voice.active;
   const ready = filled && canSend(composer);
+  const empty = !filled && !voice.active;
   const submit = async () => {
     if (!ready) return;
     voice.stopForSend();
@@ -142,7 +146,7 @@ export function Composer(composer: ComposerProps) {
         <div className="composer-actions">
           {beside}
           {voice.button}
-          <SendButton ready={ready} busy={busy} onStop={filled || voice.active ? undefined : onStop} />
+          <SendButton ready={ready} busy={busy} onStop={empty ? onStop : undefined} onResume={empty ? composer.onResume : undefined} />
         </div>
       </div>
       <div className="composer-footer">
@@ -157,12 +161,21 @@ export function Composer(composer: ComposerProps) {
  * While a reply goes, Stop; Send once something's typed (more can go meanwhile), and as it goes: neither the click that sent
  * it nor a double-click's second stops the reply.
  */
-function SendButton({ ready, busy, onStop }: { ready: boolean; busy: boolean; onStop: (() => void) | undefined }) {
-  if (onStop && !ready && !busy) {
+function SendButton({ ready, busy, onStop, onResume }: Pick<ComposerProps, "busy" | "onStop" | "onResume"> & { ready: boolean }) {
+  if (onStop && !busy) {
     return (
       <button type="button" className="send" aria-label="Stop" onClick={(e) => e.detail <= 1 && onStop()}>
         <Square size={12} fill="currentColor" strokeWidth={0} />
       </button>
+    );
+  }
+  if (onResume && !busy) {
+    return (
+      <Tip label="Resume">
+        <button type="button" className="send" aria-label="Resume" onClick={(e) => e.detail <= 1 && onResume()}>
+          <CirclePlay size={22} />
+        </button>
+      </Tip>
     );
   }
   return (

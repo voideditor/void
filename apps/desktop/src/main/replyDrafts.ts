@@ -16,6 +16,7 @@ const fileOf = (target: Store, id: string) => path.join(folder(target), id + ".j
 const report = (error: unknown) => console.error("Couldn't save a reply in progress:", error);
 
 interface Snapshot {
+  pid: number;
   conversation: string;
   from: number;
   after: string;
@@ -27,7 +28,7 @@ interface Snapshot {
 function snapshot(thread: Thread): Snapshot {
   const last = thread.messages.at(-1);
   return {
-    conversation: thread.conversationId ?? thread.id, from: thread.messages.length, after: last?.id ?? "",
+    pid: process.pid, conversation: thread.conversationId ?? thread.id, from: thread.messages.length, after: last?.id ?? "",
     createdAt: last?.createdAt ?? 0, resumes: false, message: null,
   };
 }
@@ -138,11 +139,23 @@ export async function flushReplies(target: Store = store): Promise<void> {
   if (failed) throw new Error("Couldn’t save all replies in progress.", { cause: failed.reason });
 }
 
+/** On macOS an installed copy and a development build can have the same profile open. */
+function anotherInstance(pid: number): boolean {
+  if (pid === process.pid || !Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Recover before cloud sync, agent reports and queued messages. A turn without words still gets
  * Resume on its original prompt. Never invent a result for a tool that was running when the app quit. */
 async function recover(target: Store, id: string): Promise<void> {
   const file = fileOf(target, id);
   const draft = await readJson<Snapshot>(file);
+  if (draft && anotherInstance(draft.pid)) return;
   const thread = await target.thread(id);
   if (draft && thread && stillCurrent(thread, draft)) {
     applyReply(thread, draft);

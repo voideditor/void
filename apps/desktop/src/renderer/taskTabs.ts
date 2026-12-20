@@ -1,4 +1,4 @@
-import type { AppState, WorktreeStatus } from "../shared/types";
+import type { AppState, Thread, WorktreeStatus } from "../shared/types";
 import { readChangesOf } from "./changesFirst";
 import type { AgentTab } from "./ChatTabs";
 import { tabNameOf, tabNames, type AgentChat, type Shell } from "./shell";
@@ -24,12 +24,18 @@ function ownWorktree(branch: string | undefined, chat: string | null, task: stri
   return chat && chat !== task ? chat : undefined;
 }
 
+export function tabAttention(state: AppState, chat: Thread | undefined): AgentTab["attention"] {
+  if (!chat) return;
+  if (state.teammateRequests.some((request) => request.chatId === chat.id)) return "asking";
+  return chat.stopped?.by === "quit" && !state.replying.includes(chat.id) ? "interrupted" : undefined;
+}
+
 export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<string, WorktreeStatus> | undefined): AgentTab[] {
   const { agentChats, task, pickThread } = shell;
   const toTab = ({ key, branch, chat }: AgentChat, label: string): AgentTab => ({
     key,
     label,
-    asking: shell.state.teammateRequests.some((request) => request.chatId === chat.id),
+    attention: tabAttention(shell.state, chat),
     lines: linesOf(statuses?.[ownWorktree(branch?.path, chat.worktreePath, task?.worktreePath) ?? ""]),
     read: () => readChangesOf(chat.projectId, branch?.path ?? chat.worktreePath),
     onPick: () => pickThread(chat.id),

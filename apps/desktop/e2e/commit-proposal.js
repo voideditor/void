@@ -18,6 +18,10 @@ fake("git", {
     switch (args[0]) {
       case "symbolic-ref": return repo.branch;
       case "remote": return repo.origin;
+      case "check-ref-format":
+        assert.match(args[1], /^refs\/heads\//);
+        if (args[1].includes("..") || args[1].includes(":")) throw new Error("Invalid ref");
+        return "";
       case "rev-parse": return repo.head;
       case "rev-list": return String(args.includes("--remotes") ? repo.unpushed : repo.commits);
       case "status": {
@@ -49,7 +53,7 @@ fake("status", { defaultBranchOf: async () => "main", baseOf: async () => "main"
 fake("shellEnv", { commandShellName: "bash" });
 
 const { gate, shippingTools, turnOver } = require("../dist/main/agent/shipping");
-const { withCredit } = require("../dist/main/agent/gitCommands");
+const { plainCommands, withCredit } = require("../dist/main/agent/gitCommands");
 const { requestLabel } = require("../dist/main/requests");
 const summary = "Checkout totals are fixed and tested.";
 const commit = { message: "Fix checkout totals", files: ["src/cart.ts", "tests/cart totals.ts"] };
@@ -164,7 +168,6 @@ test("names and commit messages are literal shell arguments", async (t) => {
   repo.status = [" M " + file];
   const message = "Don't expand $(example) or $HOME";
   const { command } = await propose({ summary, commit: { message, files: [file] } });
-  const { plainCommands } = require("../dist/main/agent/gitCommands");
   const [save, push] = plainCommands(command);
   assert.deepEqual(save.words.slice(0, 6), ["git", "--literal-pathspecs", "commit", "--only", "-m", message]);
   assert.deepEqual(save.words.slice(-2), ["--", file]);
@@ -186,9 +189,83 @@ test("a committed change keeps the existing Push button and permission", async (
   repo.unpushed = 1;
   const result = await propose({ summary });
   assert.equal(result.approved, true);
-  assert.deepEqual(cards, [{ kind: "proposal", step: "push", title: "Push checkout", description: summary }]);
+  assert.deepEqual(cards, [{ kind: "proposal", step: "push", title: "Push to origin/checkout", description: summary, push: { source: "checkout", destination: "checkout" } }]);
   assert.equal(requestLabel(cards[0]), "Approve a push");
+  await assert.rejects(check("git push origin HEAD:other"), /propose_push/);
   assert.equal(await check("git push -u origin HEAD"), "pass");
+});
+
+test("an already published commit can be pushed once to exactly the approved branch", async (t) => {
+  const { cards, propose, check } = fixture(t);
+  repo.status = [];
+  repo.commits = 1;
+  repo.unpushed = 0;
+  const destination = "andrew-dev";
+  const result = await propose({ summary, destination });
+  assert.equal(result.approved, true);
+  assert.equal(result.branch, "checkout");
+  assert.equal(result.destination, destination);
+  assert.deepEqual(cards[0].push, { source: "checkout", destination });
+  assert.equal(cards[0].title, "Push to origin/andrew-dev");
+  assert.deepEqual(plainCommands(result.command)[0].words, ["git", "push", "origin", "HEAD:refs/heads/andrew-dev"]);
+  for (const args of [
+    "origin HEAD", "origin HEAD:andrew-dev", "origin HEAD:refs/heads/main", "origin main:refs/heads/andrew-dev",
+    "fork HEAD:refs/heads/andrew-dev", "origin HEAD:refs/tags/andrew-dev", "origin :refs/heads/andrew-dev",
+    "-u origin HEAD:refs/heads/andrew-dev", "origin HEAD:refs/heads/andrew-dev && echo extra",
+    "--force origin HEAD:refs/heads/andrew-dev", "origin +HEAD:refs/heads/andrew-dev", "origin HEAD:refs/heads/andrew-dev HEAD:main",
+  ]) await assert.rejects(check("git push " + args), /propose_push/);
+  assert.equal(await check(result.command), "pass");
+  await assert.rejects(check(result.command), /propose_push/);
+});
+
+test("a push to a different branch doesn't prevent publishing the task branch by name", async (t) => {
+  const { propose, check } = fixture(t);
+  repo.status = [];
+  repo.unpushed = 1;
+  const first = await propose({ summary, destination: "release/v2" });
+  assert.equal(await check(first.command), "pass");
+  repo.unpushed = 0;
+  const second = await propose({ summary, destination: repo.branch });
+  assert.equal(second.command, "git push -u origin HEAD");
+  await assert.rejects(check(first.command), /propose_push/);
+  assert.equal(await check(second.command), "pass");
+});
+
+test("the destination is one literal argument even when it contains shell punctuation", async (t) => {
+  const { propose, check } = fixture(t);
+  const destination = "release/customer's-$fix";
+  const { command } = await propose({ summary, destination });
+  assert.deepEqual(plainCommands(command)[0].words, ["git", "push", "origin", "HEAD:refs/heads/" + destination]);
+  assert.equal(await check(command), "pass");
+});
+
+test("an explicit push still checks the source commit", async (t) => {
+  const { propose, check } = fixture(t);
+  repo.status = [];
+  repo.unpushed = 1;
+  const { command } = await propose({ summary, destination: "andrew-dev" });
+  repo.head = "b".repeat(40);
+  await assert.rejects(check(command), /changed/);
+});
+
+test("a push destination must be a single, visible branch name", async (t) => {
+  const { cards, propose } = fixture(t);
+  repo.unpushed = 1;
+  for (const destination of ["", "-f", "HEAD", "refs/tags/v1", "HEAD:main", "a..b", "dev\u202emain", "ma\u200bin"]) {
+    assert.equal((await propose({ summary, destination })).approved, false, destination);
+  }
+  assert.deepEqual(cards, []);
+});
+
+test("Commit and push quotes its exact destination and rechecks it along with the files", async (t) => {
+  const { cards, propose, check } = fixture(t);
+  const destination = "release/customer's-fix";
+  const { command } = await propose({ summary, commit, destination });
+  assert.deepEqual(cards[0].push, { source: "checkout", destination });
+  assert.equal(cards[0].title, "Commit and push to origin/" + destination);
+  assert.deepEqual(plainCommands(command).at(-1).words, ["git", "push", "origin", "HEAD:refs/heads/" + destination]);
+  await assert.rejects(check(command.replace("release/", "other/")), /propose_commit/);
+  assert.equal(await check(command), "pass");
 });
 
 const open = { number: 17, url: "https://example.org/project/pull/17", state: "OPEN", baseRefName: "main", isDraft: false };

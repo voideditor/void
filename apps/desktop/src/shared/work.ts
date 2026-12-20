@@ -23,6 +23,8 @@ export interface WorkItem {
   exitCode: number | null;
   /** Stopped (stop_background, stop_agent, or the user's Stop), not ended by itself. */
   stopped: boolean;
+  /** Void closed during the agent's turn. */
+  interrupted?: boolean;
 }
 
 /** What a run's tab shows of a background agent or command (Api.taskLog): its steps and words so far, or its output. */

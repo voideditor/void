@@ -65,7 +65,7 @@ test("Spec input is numbered at save, even while a CLI is starting, and keeps li
   chat = { id: "chat", mode: "spec", messages: [] };
   append("initial", "Check this");
   const take = inputsAfter(chat);
-  const reply = { state: "going", steering: null };
+  const reply = { state: "going" };
   replies.set(chat.id, reply);
   const second = append("local", "Check this");
   await addSteer(chat.id, { ...steerOf("[agent report] Helper says", [], "helper"), app: true });
@@ -95,6 +95,8 @@ test("a final acknowledgement with no subsequent answer gets a follow-up, never 
   };
   assert.equal(unanswered(complete(), from), true);
   assert.equal(unanswered(complete(), complete().messages.length), false);
+  parts.push({ type: "step-start" });
+  assert.equal(unanswered(complete(), from), true);
   parts.push({ type: "text", text: "Second answer" });
   assert.equal(unanswered(complete(), from), false);
   assert.equal(unanswered({ mode: "spec", messages: [{ role: "user", text: "[done 1]" }] }, 0), false);

@@ -2,7 +2,7 @@ import { useChat } from "@ai-sdk/react";
 import { getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
 import { Archive } from "lucide-react";
 import { Fragment, memo, startTransition, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { callText, userCall } from "../shared/spec";
+import { callText, userCall, weave } from "../shared/spec";
 import { logOf, questionResult, savedLog, senderLabel, specOf, textPrompt, toldText, waitingFor } from "../shared/specState";
 import type { SettingsChange } from "../shared/chatSettings";
 import { isSpecTask } from "../shared/newChat";
@@ -22,7 +22,7 @@ import { GitHubWanted, TRY_AGAIN } from "./GitHubWanted";
 import { FileLinks } from "./fileLinks";
 import { ChatOf, Markdown } from "./Markdown";
 import { useStableCallbacks } from "./queries";
-import { Paused, useResume } from "./Resume";
+import { Interruption, Paused, useResume } from "./Resume";
 import { RightClickMenus } from "./RightClickMenu";
 import { Running, useWorkLinks } from "./Running";
 import { SpecView } from "./SpecView";
@@ -77,6 +77,7 @@ export function ThreadView({ thread: saved, transcript, requests, pendingMessage
   const { thread, messages } = draft.shown;
   const chatScroll = useChatScroll(true, spec);
   const specScroll = useChatScroll(true, !spec);
+  const scroll = () => void (spec ? specScroll : chatScroll).scrollToBottom("instant");
   const active = isReplying(status, going);
   const replying = active || draft.sendingMessage;
   const { reply } = useStableCallbacks({ reply: (said: string) => onSendSpec(said, []) });
@@ -93,7 +94,7 @@ export function ThreadView({ thread: saved, transcript, requests, pendingMessage
       return void chatScroll.scrollToBottom();
     }
     const kind = replying || draft.composer.saving ? "steer" : "chat";
-    void (spec ? specScroll : chatScroll).scrollToBottom("instant");
+    scroll();
     await draft.submit(typed, specTask ? "spec" : kind, async (id, sent) => {
       if (specTask || kind === "steer") return onSendSpec(sent, draft.files, id);
       await onSend(sent, draft.files, id);
@@ -101,9 +102,8 @@ export function ThreadView({ thread: saved, transcript, requests, pendingMessage
     });
   };
   const asks = useChatAsks({ thread, messages, replying, requests, onAnswer, reply });
-  const keepGoing = () => void draft.sending(() => onSendSpec(specTask ? callText({ name: "keep going" }) : "Continue from where you stopped.", [])).catch(() => {});
-  const resume = useResume(thread, { spec: specTask, replying, busy: draft.busy, keepGoing });
-  const activity = <><Running work={work} onOpen={onOpenRunning} />{!restore && resume}</>;
+  const resume = useResume(thread, { spec: specTask, replying, draft, reply, scroll });
+  const activity = <><Running work={work} onOpen={onOpenRunning} /><Interruption thread={thread} replying={replying} /></>;
   // Run from this chat's replies: what it printed comes back to it.
   const run = useMemo(() => onRun && ((command: string) => onRun(command, thread.id)), [onRun, thread.id]);
   const links = useWorkLinks(work, onOpenWork);
@@ -138,6 +138,7 @@ export function ThreadView({ thread: saved, transcript, requests, pendingMessage
                 placeholder={spec ? "Add to spec" : "Reply"}
                 // Its stream here stopped stops it there too (chat.ts); with none here (closing, or going there alone), there.
                 onStop={active ? () => void (status === "ready" || status === "error" ? api.stopReply(thread.id) : stop()) : undefined}
+                onResume={resume}
                 autoFocus={autoFocus}
                 onSubmit={submit}
                 trailing={<ChatPickers thread={thread} onChange={onSettingsChange} onOpenSettings={onOpenSettings} />}
@@ -217,8 +218,8 @@ interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "onRun" | "reque
 
 function ChatLog({ thread, messages, onRun, requests, plan, going, onGitHub, children }: ChatLogProps) {
   const shown = useMemo(() => withSent(messages, thread.messages, going), [messages, thread.messages, going]);
-  // Steering chunks contain the model's copy. Display the original words and authenticated name held by this chat.
-  const incoming = useMemo(() => new Map(savedLog(thread.messages.filter((m) => m.inboxId)).map((m) => [m.id, m])), [thread.messages]);
+  // Use the saved sender and attachments. The model can get a different copy, e.g. a text file expanded inline.
+  const incoming = useMemo(() => new Map(savedLog(thread.messages.filter((m) => m.inboxId || m.steered)).map((m) => [m.id, m])), [thread.messages]);
   return (
     <PendingRequests.Provider value={requests}>
       <MessageList spec={isSpecTask(thread)} messages={shown} incoming={incoming} onRun={onRun} planId={plan?.toolCallId ?? null} going={going} saved={thread.messages}>
@@ -309,18 +310,15 @@ export function MessageList({ messages, incoming, saved, children, planId = null
   return saved ? withActivity(rows, { shown, messages, saved }, <Fragment key="activity">{children}</Fragment>) : rows;
 }
 
-/** A reply as the turns it was: messages the user added while it ran (spec mode's) where it took them in, between its steps. */
+/** Split the live reply exactly as it will be saved, even when a steering chunk beats its saved message here. */
 function steered(m: UIMessage, incoming?: ReadonlyMap<string, UIMessage>): UIMessage[] {
   if (m.role !== "assistant" || !m.parts.some((part) => part.type === "steering-message")) return [m];
-  const out: UIMessage[] = [];
-  for (const part of m.parts) {
-    const last = out.at(-1);
-    if (part.type === "steering-message") out.push(incoming?.get(part.id) ?? { id: part.id, role: "user", parts: part.parts });
-    else if (last?.role === "assistant") last.parts.push(part);
-    // Each piece by the ID it's saved by (ai.ts saveReply): the first the reply's own, so it's drawn as it was before.
-    else out.push({ ...m, id: out.length === 0 ? m.id : `${m.id}-${out.length}`, parts: [part] });
-  }
-  return out;
+  const arrived = m.parts.flatMap<UIMessage>((part) => part.type === "steering-message"
+    ? [incoming?.get(part.id) ?? { id: part.id, role: "user", parts: part.parts }]
+    : []);
+  return weave(arrived, m.parts).map((piece, i) => "user" in piece
+    ? piece.user
+    : { ...m, id: i === 0 ? m.id : `${m.id}-${i}`, parts: piece.parts });
 }
 
 /** A task's title on its first message, or what the agent was waiting for above the user's reply. */

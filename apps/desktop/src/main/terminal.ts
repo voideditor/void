@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { spawn, type IPty } from "node-pty";
 import { adopt, release } from "./children";
 import { emit, type Handlers } from "./ipc";
-import { shellEnv, userShell } from "./shellEnv";
+import { userShell } from "./shellEnv";
 import { shellName, withMarks } from "./shellMarks";
 
 /** A command the user ran from a chat's reply (its ▶, terminalRun), typed `at`. */
@@ -70,19 +70,41 @@ export const guarded =
     }
   };
 
+/**
+ * Wait for the first prompt (shellMarks.ts), even if a startup file prints a banner and then goes quiet.
+ * An editor enabling bracketed paste also signals it's ready, e.g. when a plugin replaced our zle-line-init hook.
+ * Only shells without our hooks use silence as a hint. Keep the old upper bound if the hooks never run.
+ */
+function firstPrompt(s: Session): Promise<void> {
+  return new Promise((resolve) => {
+    const timeout = setTimeout(ready, 8000);
+    const editor = s.screen.parser.registerCsiHandler({ prefix: "?", final: "h" }, (modes) => {
+      if (modes.includes(2004)) ready();
+      return false;
+    });
+    function ready() {
+      clearTimeout(timeout);
+      editor.dispose();
+      resolve();
+    }
+    s.screen.parser.registerOscHandler(133, (mark) => {
+      marked(s, mark);
+      if (mark === "A" || mark === "B") ready();
+      return true;
+    });
+    if (!s.marked) void settled(s, 0, 500, 8000).then(ready);
+  });
+}
+
 async function start(cwd: string): Promise<Session> {
-  // A login shell, as a terminal app starts, marking its commands' starts and ends (shellMarks.ts).
-  const shell = await withMarks(userShell, { ...(await shellEnv()), TERM_PROGRAM: "EfficientWorktrees" });
+  // The interactive login shell reads the user's profiles itself. Asking shellEnv() first would run them twice in series.
+  const shell = await withMarks(userShell, { ...process.env, TERM_PROGRAM: "EfficientWorktrees" });
   const pty = spawn(userShell, shell.args, { name: "xterm-256color", cols: 100, rows: 30, cwd, env: shell.env });
   const screen = new Screen({ cols: 100, rows: 30, scrollback: 5000, allowProposedApi: true });
   const serializer = new SerializeAddon();
   screen.loadAddon(serializer);
   const s: Session = { pty, screen, serializer, lastOutput: Date.now(), seq: 0, ready: Promise.resolve(), marked: shell.marked, played: null, running: null };
-  s.ready = settled(s, 0, 500, 8000);
-  screen.parser.registerOscHandler(133, (mark) => {
-    marked(s, mark);
-    return true;
-  });
+  s.ready = firstPrompt(s);
   // A command that clears the screen (ED 2 or 3, as clear does): what it prints after starts at the screen's top, marked as it's cleared.
   screen.parser.registerCsiHandler({ final: "J" }, ([mode]) => {
     if (s.running && (mode === 2 || mode === 3) && screen.buffer.active.type === "normal") {
@@ -174,9 +196,9 @@ function shownSince(screen: Screen, start: IMarker | undefined): string {
   return shown.join("\n").replace(/^\s*\n|\s+$/g, "");
 }
 
-/** Something other than a shell has the terminal (a command's running), or a command typed from a reply hasn't started yet. */
+/** A shell builtin like read keeps the shell in the foreground. Its command marks still tell us it's busy. */
 const SHELLS = new Set(["zsh", "bash", "sh", "dash", "fish", "ksh", "mksh", "tcsh", "csh", "nu", "elvish", "pwsh", "powershell"]);
-const busy = (s: Session): boolean => waiting(s) !== null || (process.platform !== "win32" && !SHELLS.has(shellName(s.pty.process)));
+const busy = (s: Session): boolean => s.running !== null || waiting(s) !== null || (process.platform !== "win32" && !SHELLS.has(shellName(s.pty.process)));
 
 /** Everything written to the screen so far has been parsed. */
 const flushed = (s: Session) => new Promise<void>((resolve) => s.screen.write("", resolve));
@@ -259,7 +281,7 @@ export const terminalHandlers = {
     await s.ready;
     if (busy(s)) throw new Error("The terminal’s running a command.");
     s.pty.write(`${command}\r`);
-    if (chat && s.marked && !s.running) s.played = { chat, command, at: Date.now() };
+    if (chat && s.marked) s.played = { chat, command, at: Date.now() };
   },
   terminalInput: async (cwd, data) => {
     if (existsSync(cwd)) (await session(cwd)).pty.write(data);

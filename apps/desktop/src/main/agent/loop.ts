@@ -81,12 +81,8 @@ export async function nativeTools(option: ModelOption, mock: boolean): Promise<N
   return NO_NATIVE;
 }
 
-/**
- * A reply's steering: the AI SDK's, where a spec's messages go as they're sent; what takes in the chat's steers (steering.ts) as
- * a step ends; and whether any it took the reply ended before sending on (they're replied to then).
- */
+/** Each provider reads new inputs in order. A batch it couldn't deliver gets a follow-up at turn end. */
 export type Steered = {
-  steering: Steering | null;
   take: () => Promise<Message[]>;
   /** An agent able to accept input at any time listens for new entries after their save. */
   onQueued?: () => void;
@@ -123,7 +119,6 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
   const startSize = () => measuredSize(usageIn(thread), after) ?? estimate(JSON.stringify(messages)) + estimate(system) + estimate(JSON.stringify(Object.keys(tools)));
   const compactions = new Compactor({ model: ctx.model, system, tools, window, signal: ctx.signal, latest: compaction, startSize, chat: thread.id, after, resumed: resumed !== undefined });
   const steering = experimental_createSteering();
-  reply.steering = steering;
   let usage: number | undefined;
   const tokens: Tokens = { input: 0, cacheRead: 0, cacheWrite: 0 };
   const providerOptions = replyOptions(option, thread.id);

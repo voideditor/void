@@ -6,6 +6,12 @@ const { test } = require("node:test");
 const { folderless } = require("./lib/folderless");
 const { TMP, shotPrefix } = require("./lib/scratch");
 
+async function enter(page, text) {
+  const input = page.locator(".composer textarea:visible");
+  await input.fill(text);
+  await input.press("Enter");
+}
+
 test("steering during startup, thinking and turn completion", async (t) => {
   const { app, page, errors } = await folderless(t);
   // Stub the agent and its work, leaving the store, MCP bridge, steering, streaming and follow-up path intact.
@@ -78,6 +84,8 @@ test("steering during startup, thinking and turn completion", async (t) => {
   const first = sent("Also check refunds");
   await first.waitFor();
   assert.equal(await first.count(), 1);
+  assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), ["Review checkout", "Also check refunds"]);
+  assert.equal(await log.getByText("[agent report]", { exact: false }).count(), 0);
   assert.equal(await log.locator(".steer-queue, [aria-label='Queued messages']").count(), 0);
   const look = (el) => {
     const bubble = el.querySelector(".message");
@@ -138,6 +146,9 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await control.evaluate((c) => c.ready.resolve());
   await log.locator(".steer").first().waitFor({ state: "detached" });
   await helper.waitFor();
+  assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), ["Review checkout", "Also check refunds", "First burst", "Second burst"]);
+  assert.ok(await first.evaluate((node) => node.closest(".messages").querySelector(".reply-pending").getBoundingClientRect().bottom <= node.getBoundingClientRect().top),
+    "accepting an interruption without new output keeps it below Thinking");
   // A new canvas would restart the animation at each change of activity.
   const cube = await log.locator(".reply-pending canvas.void-braille").elementHandle();
   const emit = (event) => control.evaluate((c, event) => c.emit(event), event);
@@ -145,7 +156,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await log.getByText("Checking checkout").waitFor();
   assert.ok(await cube.isVisible(), "the same cube stays visible as text streams");
   await emit({ type: "tool-start", id: "read", server: null, name: "read_file", input: { path: "cart.ts" } });
-  await log.locator(".tool-call-head .spin").waitFor();
+  await log.locator(".tool-call .tool-call-head", { hasText: "cart.ts" }).locator(".spin").waitFor();
   assert.ok(await cube.isVisible(), "the same cube stays visible during a tool call");
   await emit({ type: "tool-end", id: "read", output: "Done.", error: false });
   // A burst from two agents between calls belongs to one group, even while the second call is running.
@@ -159,6 +170,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   assert.equal(await log.getByText("Background agent Refunds says").count(), 0);
   await toggle.click();
   await group.locator(".tool-call").nth(updates.length).waitFor({ state: "attached" });
+  assert.equal(await log.locator(".user-message", { hasText: "Background agent" }).count(), 0);
   await emit({ type: "tool-start", id: "read2", server: null, name: "read_file", input: { path: "totals.ts" } });
   await toggle.getByText("Running tools").waitFor();
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");
@@ -259,11 +271,7 @@ test("an interrupted save restores the unsent messages and a last-second accepta
     return seen;
   });
   const input = page.locator(".composer textarea:visible");
-  const send = async (text) => {
-    await input.fill(text);
-    await input.press("Enter");
-  };
-  await send("Check shipping");
+  await enter(page, "Check shipping");
   const log = page.locator(".messages:not([hidden])");
   await log.getByText("First answer", { exact: true }).waitFor();
   const save = await app.evaluateHandle(({ BrowserWindow }) => {
@@ -271,8 +279,8 @@ test("an interrupted save restores the unsent messages and a last-second accepta
     BrowserWindow.getAllWindows()[0].webContents.ipc.handleOnce("sendSpec", () => held.promise);
     return held;
   });
-  await send("Held input");
-  await send("Another correction");
+  await enter(page, "Held input");
+  await enter(page, "Another correction");
   await log.getByText("Another correction", { exact: true }).waitFor();
   await input.fill("Still typing");
   await save.evaluate((held) => held.reject(new Error("Test write failed")));
@@ -281,10 +289,92 @@ test("an interrupted save restores the unsent messages and a last-second accepta
   assert.equal(await log.getByText("Held input", { exact: true }).count(), 0);
   assert.equal(await log.getByText("Another correction", { exact: true }).count(), 0);
   assert.deepEqual(await agent.evaluate((a) => a.received), []);
-  await send("Check the rate");
+  await enter(page, "Check the rate");
   await log.getByText("Late input answered", { exact: true }).waitFor();
   await log.locator(".reply-pending").waitFor({ state: "detached" });
   assert.deepEqual(await agent.jsonValue(), { received: ["Check the rate"], prompts: ["Check shipping", "Check the rate"] });
   assert.equal(await log.getByText("Check the rate", { exact: true }).count(), 1);
+  assert.deepEqual(errors, []);
+});
+
+test("an agent without live steering gets one ordered follow-up, even for repeated input", async (t) => {
+  const { app, page, errors } = await folderless(t);
+  const agent = await app.evaluateHandle(({ app }) => {
+    const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+    const end = Promise.withResolvers();
+    const prompts = [];
+    load("./cli-agents/codex").codex.run = async (_, turn) => {
+      const say = (delta) => turn.emit({ type: "text", delta });
+      if (turn.ephemeral) return say("Checkout");
+      prompts.push(turn.prompt);
+      turn.emit({ type: "session", id: "session" });
+      if (prompts.length > 1) return say("Answered together");
+      say("Checking now");
+      await end.promise;
+    };
+    return { end, prompts };
+  });
+  const log = page.locator(".messages:not([hidden])");
+  await enter(page, "Initial request");
+  await log.getByText("Checking now", { exact: true }).waitFor();
+  const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
+  const corrections = ["Adjust tax", "Adjust tax", "Check totals"];
+  for (const text of corrections) await enter(page, text);
+  await page.waitForFunction((id) => window.api.getState().then((state) =>
+    state.threads.find((t) => t.id === id).steers?.length === 3), id);
+  const bubbles = log.locator(".user-message .message-text");
+  assert.deepEqual(await bubbles.allTextContents(), ["Initial request", ...corrections]);
+  assert.deepEqual(await agent.evaluate((a) => a.prompts), ["Initial request"]);
+  await agent.evaluate((a) => a.end.resolve());
+  await log.getByText("Answered together", { exact: true }).waitFor();
+  await log.locator(".reply-pending").waitFor({ state: "detached" });
+  assert.deepEqual(await agent.evaluate((a) => a.prompts), ["Initial request", corrections.join("\n\n")]);
+  assert.deepEqual(await bubbles.allTextContents(), ["Initial request", ...corrections]);
+  const saved = await page.evaluate(async (id) => (await window.api.getState()).threads.find((t) => t.id === id), id);
+  assert.equal(saved.steers, undefined);
+  assert.deepEqual(errors, []);
+});
+
+test("the API loop picks up an interruption after a text-only response with no tool result", async (t) => {
+  const { app, page, errors } = await folderless(t);
+  const api = await app.evaluateHandle(({ app }) => {
+    const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+    const { Providers } = load("./providers");
+    const { mockModel } = load("./providers/mock");
+    const hold = Promise.withResolvers();
+    const requests = [];
+    Providers.prototype.agentFor = async () => null;
+    Providers.prototype.languageModel = async (option) => {
+      const model = await mockModel(option);
+      const stream = model.doStream.bind(model);
+      model.doStream = async (call) => {
+        if (call.tools?.length) {
+          requests.push(call.prompt.filter((m) => m.role === "user").map((m) =>
+            typeof m.content === "string" ? m.content : m.content.map((p) => p.text).join("")));
+          if (requests.length === 1) await hold.promise;
+        }
+        return stream(call);
+      };
+      return model;
+    };
+    return { hold, requests };
+  });
+  const log = page.locator(".messages:not([hidden])");
+  const first = "First request (quiet)";
+  const next = "/messages";
+  await enter(page, first);
+  await log.locator(".reply-pending").waitFor();
+  const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
+  await enter(page, next);
+  await page.waitForFunction((id) => window.api.getState().then((state) =>
+    state.threads.find((t) => t.id === id).steers?.length === 1), id);
+  assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), [first, next]);
+  await api.evaluate((a) => a.hold.resolve());
+  await log.getByText("user: /messages", { exact: true }).waitFor();
+  await log.locator(".reply-pending").waitFor({ state: "detached" });
+  assert.deepEqual(await api.evaluate((a) => a.requests), [[first], [first, next]]);
+  const saved = await page.evaluate(async (id) => (await window.api.getState()).threads.find((t) => t.id === id), id);
+  assert.equal(saved.steers, undefined);
+  assert.deepEqual(saved.messages.map((m) => m.role), ["user", "assistant", "user", "assistant"]);
   assert.deepEqual(errors, []);
 });

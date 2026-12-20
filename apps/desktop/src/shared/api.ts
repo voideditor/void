@@ -178,8 +178,8 @@ export interface Api {
   providerSignInResize: (cols: number, rows: number) => Promise<void>;
   disconnectProvider: (id: string) => Promise<AiSettings>;
   setModel: (modelId: string) => Promise<AiSettings>;
-  /** Starts a reply to the thread as saved, streamed as "ai:chunk". */
-  reply: (threadId: string) => Promise<void>;
+  /** Starts a reply as saved. A response to chat:reply requires a still outstanding request. */
+  reply: (threadId: string, requested?: boolean) => Promise<void>;
   stopReply: (threadId: string) => Promise<void>;
   /** A chat's background agent's steps or background command's output so far, for its tab (docs/design.md, A run); null once it's gone (the app restarted since). */
   taskLog: (threadId: string, id: string) => Promise<WorkLog | null>;
@@ -297,6 +297,8 @@ export interface Api {
   browserClose: (id: string) => Promise<void>;
   /** Where a browser tab shows its page, in window coordinates; null hides it. One shows at a time. */
   browserBounds: (id: string, rect: { x: number; y: number; width: number; height: number } | null) => Promise<void>;
+  /** A still of the page for the window to draw under a dialog. */
+  browserFrame: (id: string) => Promise<string | null>;
   browserState: (id: string) => Promise<BrowserState>;
   browserNavigate: (id: string, url: string) => Promise<void>;
   browserBack: (id: string) => Promise<void>;

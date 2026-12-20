@@ -81,6 +81,7 @@ new, and GitHub's for pull requests.
 | `--warning` | The yellow triangle on a failed tool call |
 | `--added`, `--removed` | Lines added and removed; reviews passed and failed |
 | `--busy` | Waiting on the user, or a reply going |
+| `--running` | Base under the static on a working agent’s dot. Uses `--faint` in light mode and `--text` in dark mode |
 
 Pull requests (`--pr-*`, `--banner-*`), files' icons (`--seti-*`) and code (`--tok-*`) keep their own colors: GitHub's,
 VS Code's and GitHub's. Review bots (`--bot-red`, `--bot-orange`, `--bot-yellow`, `--bot-green`, `--bot-teal`, `--bot-blue`,
@@ -151,8 +152,7 @@ error popups, `--shadow-lg` for dialogs. Anything raised has a 1px `--border` to
 
 ### Dimmed
 
-`--dimmed` (50%): what's not, or no longer, in a chat's conversation but still there to read: a message waiting to be
-steered in (Steering a reply), what an edit will take away (Editing a message). Disabled is 40% (Button).
+`--dimmed` (50%) marks what an edit will take away (Editing a message). Disabled is 40% (Button).
 
 ## Components
 
@@ -381,10 +381,13 @@ the project's name is. At the title bar's right, a task's facts, as its row on t
 priority (a pill, its icon and name; with none, "No priority" and its icon, as every priority's: its menu changes it, as its row's does) and who made it (a pill
 only to read: their Avatar and name), each pointed at as any pill is. No status there: it can't be changed. The Main agent
 proposes shipping steps in a card in the conversation (Asks). Submit review is in the PR tab and Merge branches in the row's ⋯.
-If a spec stops with work left, a reply runs out of steps, or Void quits during a reply, Resume appears centered at the end of the conversation.
-After an update, quit or crash, the chat keeps the partial reply and completed tool calls. A quiet “Interrupted” line
-(`CirclePause`) precedes Resume. The agent waits for the user to continue.
-It continues from where the agent stopped. A reply that reached the step limit ends with a quiet line (`CirclePause`,
+When you stop a chat, a Spec stops with work left, a reply runs out of steps, or Void quits during a reply,
+the empty input box offers Resume in Send’s place (`CirclePlay`, 22px, tooltip “Resume”). Typing or attaching a file
+brings Send back. Resume takes an explicit click or keyboard activation. An empty Return in the text field does nothing.
+After an update, quit or crash, the chat keeps the partial reply and completed tool calls. An “Interrupted” line
+in the conversation shows a yellow `TriangleAlert` (13px, `--warning`). Use the same warning at 14px for affected Spec
+items, background agents and the affected tab in a task with several agents. An intentional Stop gets no warning.
+A reply that reached the step limit ends with a quiet line (`CirclePause`,
 "Ran out of steps"). The 500-step guard catches loops. Claude Code and Codex have no such limit.
 ⌘← (wherever the keys aren't a field's: nothing focused, a button, a row, a chat's box with nothing in it; ⌘W too, on a
 tab with no ×) goes back to where the page was
@@ -494,13 +497,15 @@ doesn't know) `Blocks`, as a plugin with no logo has.
 A task on its project's board, as Linear has one and Claude's list: a row 36 tall at least (`--text-md`), as wide as its
 group's heading, every row's columns the same, 8 apart, each cell in its own column on the one line. First its dot, under
 its heading's icon (a box as wide as a row button, its center where the heading's icon's is), only while there's something
-to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, gray, the void's static; asking you, `--busy` (it
+to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, static over `--running`; asking you, `--busy` (it
 wins over at work); done since you last looked, `--unread`; none once you've seen it. That's an In progress task's (its dot
 alone, no icon); any other has its status icon there, Backlog's, Todo's and Repeats' with the same dot over it while
 there's something to see (6 across, in the middle of its ring: a task at work in Backlog still says so), Done's and
 Canceled's their icon alone, never a dot (the user's calls, Dec 18: "everything should overlay both (dot and symbol) ...
 except for inprogress", "done and canceled shouldnt show status dot just the icon"; `RowState`, the sidebar's rows' too); a
-teammate's request waiting on it shows its dot alone, on any task, its row not moved. No icon on a group's heading. On
+teammate's request waiting on it shows its dot alone, on any task, its row not moved. Otherwise, for an interrupted
+chat on an open task, a yellow `TriangleAlert` (14px, `--warning`, “Interrupted”) replaces the row's icon and dot
+on the board and in the sidebar until the chat continues. Opening the row leads to that chat. No icon on a group's heading. On
 hover or with the menu open, ⋯ replaces the time, keeping Just me visible. History, priority, creator and time each have a
 24px column, even when empty, their centers 32px apart. The title takes the remaining space and truncates with an
 ellipsis. No Run on a row (the user's call, Dec 18: "remove the overlayed playbutton ... just dont have that"): a task not
@@ -563,7 +568,7 @@ request has only what's new (GitHub takes no more commits on a merged one); its 
 Group headings show a caret without a state icon. `StateIcon` uses the same 14px icons on board and sidebar rows.
 Done uses `CircleCheck` in `--added`. Repeats uses
 `RotateCw` with a dot and Canceled uses `CircleX`. Both icons use `--muted`.
-In progress rows use `ActivityDot` (8px). A working agent shows gray static, still when reduced motion is on.
+In progress rows use `ActivityDot` (8px). A working agent shows pulsing static over `--running`, still when reduced motion is on.
 A question, approval or plan that needs a response shows `--busy`. A completed task the user has yet to see
 shows `--unread`. The slot stays empty once the user has seen it. Teammates' sessions show only working and
 waiting states. Bots use their robot icon.
@@ -880,7 +885,7 @@ ends. The same cube keeps turning through streaming text, tool calls and compact
 the user. It has the accessible name “Thinking” and no visible label or timer.
 
 Spec shows item status and the current reply's plan below its items. In both views, only the input box and its
-own controls stay fixed. Status, requests, suggestions and queued messages scroll with the conversation.
+own controls stay fixed. Status, requests, suggestions and messages scroll with the conversation.
 
 ### Running — `Running`, `RunningTab`
 
@@ -937,7 +942,7 @@ of its own: its radio or checkbox, and what's typed in it where an option's word
 unpicking it, clears it. Something else… wraps and grows up to 160px. Shift+Enter adds a line. Enter advances
 or submits the answers. A secret has its hidden field and access choices (below). A free reply uses `ReplyField`,
 with Enter to send. A plugin tool shows its input as given (Code). A proposal shows its title and Markdown description.
-Push names the branch. Commit and the optional combined Commit and push show the proposed commit message and file list
+Push and Commit and push show the source branch → `origin/destination` above the description. Commit and the optional combined Commit and push show the proposed commit message and file list
 as plain text. Merge PR names the pull request and target. Create PR previews the title and description
 without the attribution footer, with the target branch in its primary button. Each uses the same single card with two buttons. Under it, on the card's own
 `--bg` (no strip of a gray of its own), 12 in as its
@@ -979,8 +984,9 @@ provider, no team) is a setting's row. The jitter sweeps check every one they co
 
 ### Error popup — `ErrorPopups`, `showError`, `useErrorPopup` (`ui/ErrorPopups.tsx`)
 
-What went wrong, wherever it did: a small popup at the window's top right, 16 in from its right and 8 under its two bars
-(clear of their buttons and of the input box's Send), over everything (a dialog too); never a box in the page, nor a dialog. A menu's card (`--input`, a `--border` line, `--radius-md`,
+Errors appear 8 below the two bars and 16 from the window's right edge, above dialogs too. With a browser page beside
+the chat, they sit 16 to the left of that page so the error and the live page both stay clickable.
+A menu's card (`--input`, a `--border` line, `--radius-md`,
 `--shadow-md`), 320 wide: ⚠ (`CircleAlert`, 14, `--danger`), then what failed (`--text-md` 500, "Couldn’t …"), and why
 under it (`--text-sm` in `--muted`; past 8 lines it scrolls); both can be selected and copied, as a dialog's words can; its
 words that say where in Settings a link there (Link, Lit: "Sign in again in Settings › Providers.", the agent's Sign in; "Add
@@ -1220,8 +1226,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   The approval applies to one matching command in the current turn. The agent runs it with Void's bash tool.
   - `propose_commit` lists the exact files and message before staging. Other staged changes stay out of the commit.
     Partially staged or conflicted files require separate review. A change to selected files or the branch tip invalidates approval.
-  - `propose_push` targets the task branch on origin. When explicitly requested, a combined Commit and push card
-    can cover both steps if each requires approval.
+  - `propose_push` takes an optional `destination` branch on origin. It defaults to the task's branch. The card
+    authorizes one push from the reviewed branch tip to the displayed destination. Pushing to a different
+    branch keeps the current upstream and ends the sequence unless the user requested more.
+    When explicitly requested, a combined Commit and push card can cover both steps if each requires approval.
   - `propose_create_pr` requires a pushed task branch with no open PR. It returns the exact head, base, title and body.
     Neither PR action authorizes a push.
   - `propose_merge_pr` checks the current open PR after creation or an update. It requires a matching head and
@@ -1424,6 +1432,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   where it was, and where it'd go among a bar's tabs, only empty room (no faint copy). One half's last tab dragged to the
   other, the column's one again, as it is when a half's last tab is closed. While a tab's dragged, a browser tab's page hides
   (it'd take the pointer from the drag). Keys act on the half with the focus (⌘W closes its tab), else the top's.
+  A browser page stays visible behind a dialog, including the image viewer, or a menu or tooltip that overlaps it.
+  Its last frame fills its box until the overlay closes, then the same live tab takes over.
   Changes has nothing beside its changes, at any width, so they're never squeezed: over them one bar, 36 tall, its line
   under it (`ChangesBar`): at its left two pickers, pills as the task box's are: which changes show (All changes,
   Uncommitted, then under Pull requests the branch's, each its icon, title, number and when, one picked opening as a PR
@@ -1623,7 +1633,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   background and shows the full seat count beside the team’s monthly total, e.g. “3 seats” and “$40/mo”.
   Upgrade to Team opens Stripe Checkout in the owner’s browser. For other members, View team
   opens Settings › Team and highlights the owner. It sends no message or request.
-- **Message authors** appear beside the text in Chat and Spec views, including followups and queued messages.
+- **Message authors** appear beside the text in Chat and Spec views, including follow-ups and interruptions.
   The same initials circle as on the board (`Avatar` in `.message-sender`) shows the full name on hover.
   On the session’s computer, a teammate’s message has no Edit or Remove action. Someone reading the shared
   session on another computer sees all known senders, including the session owner. App messages use V for Void.
@@ -1649,8 +1659,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   startup files read as before: zsh's through a ZDOTDIR of the app's whose .zshenv puts theirs back, bash's through an
   --init-file that reads its startup files as a login shell would; `main/shellMarks.ts`). Once one run from a reply ends,
   its chat has a message of the app's, "[terminal] Ran npm test in the terminal (exit code 1)", then the last 200 lines of
-  what it printed, as the terminal showed them, which the agent reads with the user's next message: it starts no turn (one
-  that ends as the chat replies comes after that reply). None for what the user types in the terminal, nor from a shell that
+  what it printed, as the terminal showed them. The result starts a reply immediately on success or failure. If the agent is
+  already replying, the result waits for that reply to end. A stopped chat stays stopped. No report for what the user types in the terminal, nor from a shell that
   doesn't mark commands (fish, PowerShell, bash before 4.4). In Chat view, a line as an agent's report is (`Fold`,
   `.terminal-ran`: `SquareTerminal`, "Ran npm test in the terminal", its exit code too unless 0) that opens to what it
   printed; nothing in Spec mode.
@@ -1724,16 +1734,17 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the box saying so); a dropped folder isn't read. Text dragged is left alone, to drop into a field. A file's read as it's
   dropped and its bytes go with the message, saved in the chat (data URLs): the chat keeps its own copy, whatever becomes of
   the file after (where it came from kept only as words, for its card).
-- **Steering a reply** (`Steers`, `main/steering.ts`). In Chat view, messages from people wait at the bottom of the
-  transcript, below Thinking, questions, requests, the plan and background activity. The usual message spacing applies even in a short chat.
-  The messages scroll with the conversation. Each bubble is dimmed (`--dimmed`) with a dashed `--muted` outline
-  (1, inside the bubble), 12 apart. A local message has an always visible Remove button (`X` 12) where a sent message’s
-  pencil goes. It puts the text and files ahead of the current draft. Dragging moves a message among the others with
-  `--shadow-sm`. Agent reports and other app input share the delivery order but stay out of the visible queue.
+- **Steering a reply** (`Steers`, `main/steering.ts`). In Chat view, pressing Enter immediately clears the input and
+  shows an ordinary message at the bottom of the transcript, below Thinking, questions, requests, the plan and
+  background activity. Interruptions scroll with the conversation and use the usual spacing, with no queue animation.
+  You can send again while earlier sends are saving. If a save fails, the unsent text and files return ahead of your draft.
+  Until the app starts delivery, hover to Remove a local message (`X` in place of Edit) and restore it to the draft,
+  or drag to reorder messages. Agent reports share the delivery order and appear as agent activity only.
   Codex accepts input as soon as its turn starts, including while thinking. Claude Code takes it with its next tool
   result (`priority: "next"`), API models at the end of a step, and ACP agents on the next turn. Each accepted message
   appears where it joined the conversation. When a reply finishes, stops or fails, the remaining messages go in order
-  into one follow-up. An edit leaves them for the replacement reply. Archived chats save them without replying.
+  into one follow-up. A turn that accepts a message just before finishing without answering it also gets a follow-up.
+  An edit leaves pending messages for the replacement reply. Archived chats save them without replying.
   Spec mode keeps its items.
 - **The team switcher**: once there's an account, at the sidebar's top, a row with the team picked's letter (`.mark`) and
   name, and `ChevronsUpDown` (14, `--muted`: as the Projects heading's +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside

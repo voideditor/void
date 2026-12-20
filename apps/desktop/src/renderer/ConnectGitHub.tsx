@@ -41,10 +41,7 @@ type Step =
  */
 type Connect = (why?: string, only?: "cli") => Promise<boolean>;
 const ConnectContext = createContext<Connect>(async () => false);
-const OpenContext = createContext(false);
 export const useConnectGitHub = () => useContext(ConnectContext);
-/** The dialog's open: the browser, a view drawn over the app, hides meanwhile. */
-export const useConnectingGitHub = () => useContext(OpenContext);
 
 function accountMismatch(cli: string | null, linked: string | undefined): Step | null {
   return cli && linked && cli.toLowerCase() !== linked.toLowerCase() ? { kind: "accounts", cli, linked } : null;
@@ -156,7 +153,7 @@ export function ConnectGitHubProvider({ children }: { children: ReactNode }) {
   const { step, connect, cancel } = connecting;
   return (
     <ConnectContext.Provider value={connect}>
-      <OpenContext.Provider value={step !== null}>{children}</OpenContext.Provider>
+      {children}
       <AlertDialog.Root open={step !== null} onOpenChange={(open) => !open && cancel()}>
         <AlertDialog.Portal>
           <AlertDialog.Overlay className="overlay alert-overlay" />

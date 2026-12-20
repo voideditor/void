@@ -27,7 +27,7 @@ import { pluginHandlers, pluginTools } from "./plugins";
 import { PluginStore } from "./plugins/store";
 import { clearProjectKeys, keyHandlers, projectKeys } from "./projectKeys";
 import { Providers, type ProviderModel } from "./providers";
-import { askPage, failed, going, isClosing, replies, type Going } from "./replies";
+import { askPage, failed, going, isClosing, outcomeOf, replies, saveStop, type Going, type ReplyOutcome } from "./replies";
 import { ReplyDraft } from "./replyDrafts";
 import { mockModel } from "./providers/mock";
 import { answerRequest, ask, requestApproval, requestLabel } from "./requests";
@@ -43,7 +43,7 @@ const mockAi = process.argv.includes("--mock-ai");
 const keysChanged = () => emit("saved-keys:changed");
 
 /** How a reply ended: as the agent ended it (or out of steps), stopped by the user, or failed. */
-export type ReplyOutcome = "done" | "stopped" | "error";
+export type { ReplyOutcome } from "./replies";
 let ended: (threadId: string, outcome: ReplyOutcome) => void = () => {};
 let ai: { store: Store; providers: Providers; envVars: EnvVars; onChange: () => void } | null = null;
 function app() {
@@ -66,12 +66,17 @@ export const isModel = (id: unknown): id is string => typeof id === "string" && 
  */
 export async function interrupt(threadId: string, keepSteers = false): Promise<void> {
   const reply = replies.get(threadId);
-  if (reply?.state === "asked") replies.delete(threadId);
+  if (reply?.state === "asked") {
+    replies.delete(threadId);
+    if (!keepSteers) await saveStop(app().store, threadId);
+    app().onChange();
+    return;
+  }
   if (reply?.state !== "going") return;
   reply.stopped = true;
   reply.keepSteers = keepSteers;
   reply.controller.abort();
-  for (let waited = 0; replies.has(threadId) && waited < 30_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
+  for (let waited = 0; replies.get(threadId) === reply && waited < 30_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
 }
 
 /** Asks the page to reply in the chat (its AI SDK Chat calls `reply`), again every 3 s while it hasn't (a window busy closing the last). */
@@ -115,6 +120,7 @@ const afterPendingWrites = () => serialized(() => Promise.resolve());
  * answer get one follow-up unless the user stopped the reply. None in an archived chat.
  */
 async function settle(threadId: string, reply: Going, from: number): Promise<void> {
+  if (reply.stopped && !reply.keepSteers) await saveStop(app().store, threadId).catch((err: unknown) => console.error("Couldn't save Stop:", err));
   await afterPendingWrites();
   const steered = !reply.keepSteers && ((await takeSteers(threadId)).length > 0 || reply.undelivered);
   const thread = await app().store.thread(threadId).catch(() => null);
@@ -269,11 +275,13 @@ async function threadForReply(id: string, cut: string | undefined): Promise<Thre
  * Resolves once the reply's streaming; rejects if it can't start (no model, say). Asked by a window's chat, or by the app
  * itself for one no window shows (a PR review's: prReviews.ts), its chunks sent all the same.
  */
-export async function reply(id: string): Promise<void> {
+export async function reply(id: string, requested = false): Promise<void> {
   if (isClosing()) return;
   if (going(id)) throw new Error("Already replying.");
+  // A delayed answer to chat:reply can arrive after Stop withdrew the request.
+  if (requested && !replies.has(id)) return emit("ai:chunk", id, null);
   notIdle(id);
-  const entry: Going = { state: "going", controller: new AbortController(), since: null, steering: null, take: () => takeSteers(id), undelivered: false, message: null, stopped: false, keepSteers: false };
+  const entry: Going = { state: "going", controller: new AbortController(), since: null, take: () => takeSteers(id), undelivered: false, message: null, stopped: false, keepSteers: false };
   replies.set(id, entry);
   const cut = failed.get(id) ?? undefined;
   failed.delete(id);
@@ -423,12 +431,6 @@ async function compactChat(id: string): Promise<Message> {
   app().onChange();
   return message;
 }
-
-/** How a reply ended, for analytics. */
-const outcomeOf = (threadId: string, entry: Going): ReplyOutcome => {
-  if (entry.stopped) return "stopped";
-  return failed.has(threadId) ? "error" : "done";
-};
 
 /** Forward chunks and record how the turn ended. A thrown stream still has a partial reply to save. */
 async function forward(chunks: Produced["chunks"], send: (chunk: UIMessageChunk) => void) {

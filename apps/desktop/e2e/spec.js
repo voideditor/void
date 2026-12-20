@@ -161,8 +161,8 @@ const status = (id, state) => ["item_status", { id, status: state }];
     await page.press(".thread-composer textarea", "Enter");
   };
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), CHAT);
-  /** The page's reply over too, once the app's is: its input box's button Send again, not Stop. */
-  const pageIdle = (ms = 15000) => page.locator('.thread-composer .send[aria-label="Send"]').waitFor({ timeout: ms }).catch(() => {});
+  /** Once the reply is over the empty box offers Send or Resume. */
+  const pageIdle = (ms = 15000) => page.locator('.thread-composer .send:is([aria-label="Send"], [aria-label="Resume"])').waitFor({ timeout: ms }).catch(() => {});
 
   // A worktree's task, from the project's Kanban (its row in the sidebar): its row, named for its first chat, opens that chat.
   const projectRow = page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') });
@@ -491,11 +491,11 @@ const status = (id, state) => ["item_status", { id, status: state }];
     { stopShown, sendShown, stopTook, replying: await replying(), working: await stateOf(next), another: await stateOf(another), pausedMarks },
   );
 
-  // ---- stopped with items left: Resume after the spec items (Send stays Send); it sends [keep going], which
+  // ---- stopped with items left: Resume replaces Send. It sends [keep going], which
   // isn't an item, and a reply goes on, Resume gone while it does, and once it ends as the agent ended it
-  const resume = page.locator('.messages:not([hidden]) .messages-inner > .pr-suggestion[data-kind="resume"]');
+  const resume = page.locator('.thread-composer .send[aria-label="Resume"]');
   await resume.waitFor({ timeout: 3000 }).catch(() => {});
-  const resumeShown = { label: await resume.innerText().catch(() => null), send: await sendButton() };
+  const resumeShown = await sendButton();
   const itemsBefore = (await items()).length;
   await resume.click();
   await until(() => userTexts().at(-1) === "[keep going]", 5000);
@@ -507,8 +507,8 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await sleep(500);
   const afterKeepGoing = await resume.count();
   check(
-    resumeShown.label === "Resume" && resumeShown.send === "Send" && userTexts().at(-1) === "[keep going]" && !!resumed && !!going && during === 0 && afterKeepGoing === 0 && (await items()).length === itemsBefore,
-    "stopped with items left, Resume follows the spec items (Send stays Send); it sends [keep going], not an item, and a reply goes on, Resume gone while it does and once it ends as the agent ended it, items left or not",
+    resumeShown === "Resume" && userTexts().at(-1) === "[keep going]" && !!resumed && !!going && during === 0 && afterKeepGoing === 0 && (await items()).length === itemsBefore,
+    "stopped with items left, Resume replaces Send and continues the spec without adding another item",
     { resumeShown, sent: userTexts().slice(-2), resumed, going, during, afterKeepGoing, items: (await items()).length, itemsBefore },
   );
 

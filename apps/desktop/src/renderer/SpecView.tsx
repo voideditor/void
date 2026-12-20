@@ -1,6 +1,6 @@
 import { isToolUIPart, type UIMessage } from "ai";
 import clsx from "clsx";
-import { Check, CirclePause, CircleStop, CornerDownRight, Hourglass, Info, KeyRound, LoaderCircle, MessageCircleQuestion, Shapes, type LucideIcon } from "lucide-react";
+import { Check, CirclePause, CircleStop, CornerDownRight, Hourglass, Info, KeyRound, LoaderCircle, MessageCircleQuestion, Shapes, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import { callText } from "../shared/spec";
 import { logOf, senderLabel, shownState, specOf, type Followup, type Item, type Standing } from "../shared/specState";
@@ -17,7 +17,7 @@ import "./SpecView.css";
 const none: UserRequest[] = [];
 const nobody: ReadonlyMap<string, string> = new Map();
 
-type Shown = ReturnType<typeof shownState>;
+type Shown = ReturnType<typeof shownState> | "interrupted";
 
 /** A message's mark for its state: its icon (none: an orange dot, waiting on the user), what it says, and its class. */
 const MARKS: Record<Shown, [LucideIcon | null, string, string]> = {
@@ -25,6 +25,7 @@ const MARKS: Record<Shown, [LucideIcon | null, string, string]> = {
   done: [Check, "Done", "spec-mark done"],
   in_progress: [LoaderCircle, "In progress", "spec-mark spin"],
   paused: [CirclePause, "Paused", "spec-mark"],
+  interrupted: [TriangleAlert, "Interrupted", "spec-mark interrupted-icon"],
   revoked: [CircleStop, "Revoked", "spec-mark"],
 };
 
@@ -56,7 +57,7 @@ export function SpecView({ thread, messages, replying, requests, waiting = false
   const log = useMemo(() => logOf(thread, live), [thread, live]);
   const items = useMemo(() => specOf(log, replying), [log, replying]);
   const senders = useMemo(() => new Map(log.filter((m) => m.role === "user").map((m) => [m.id, senderLabel(m, readOnly)])), [log, readOnly]);
-  const standing = useMemo(() => ({ replying, working }), [replying, working]);
+  const standing = useMemo(() => ({ replying, working, interrupted: thread.stopped?.by === "quit" }), [replying, working, thread.stopped]);
   const calls = useMemo(() => new Map(log.flatMap((m) => m.parts.filter(isToolUIPart)).map((part) => [part.toolCallId, part])), [log]);
   // What the agent asks for under the item its call names (a secret); the rest (commands to allow, a chat's questions), after them all.
   const [byItem, rest] = useMemo(() => {
@@ -90,7 +91,7 @@ interface SpecItemProps extends Pick<SpecViewProps, "onAnswer" | "onSend"> {
   item: Item;
   senders: ReadonlyMap<string, string | undefined>;
   /** How its chat stands: a reply going, its agents at work (shownState), those named as they show. */
-  standing: Standing & { working: ReadonlyMap<string, string> };
+  standing: Standing & { working: ReadonlyMap<string, string>; interrupted: boolean };
   /** What the agent's reply waits for about it (a secret). */
   requests: UserRequest[];
   calls: ReadonlyMap<string, Part>;
@@ -104,11 +105,13 @@ function SpecItem({ item, senders, standing, requests, calls, readOnly, onAnswer
   const asks = readOnly ? [] : [...specAsks(item, send), ...requests.map((request) => requestAsk(request, calls.get(request.id), onAnswer))];
   // Someone else's: what it asks, among them as their lines (nothing to answer).
   const followups = readOnly ? [...item.followups, ...item.awaiting] : item.followups;
+  const state = shownState(item, standing, requests.length > 0);
+  const shown = state === "paused" && standing.interrupted ? "interrupted" : state;
   return (
     // Its number and state as read from the chat, for checks: its number doesn't show, its state as its mark does (shownState:
     // one with an agent at work, in progress).
     <div className="spec-item" data-item={item.id ?? undefined} data-state={item.state}>
-      <UserBubble id={item.key} sender={senders.get(item.key)} title={null} text={item.text} files={item.files} row="message-row spec-message" before={<Mark shown={shownState(item, standing, requests.length > 0)} agent={item.agent === null ? undefined : standing.working.get(item.agent)} />} />
+      <UserBubble id={item.key} sender={senders.get(item.key)} title={null} text={item.text} files={item.files} row="message-row spec-message" before={<Mark shown={shown} agent={item.agent === null ? undefined : standing.working.get(item.agent)} />} />
       {followups.length > 0 && <Followups followups={followups} senders={senders} />}
       {asks.length > 0 && <Asks asks={asks} />}
     </div>

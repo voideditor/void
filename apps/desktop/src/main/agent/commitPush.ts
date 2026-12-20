@@ -1,6 +1,7 @@
 import { lstat } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
+import type { Proposal } from "../../shared/types";
 import { git } from "../git";
 import { CO_AUTHOR } from "../github";
 import { commandShellName } from "../shellEnv";
@@ -16,6 +17,12 @@ export type CommitPush = { head: string; command: string; versions: string };
 
 /** Quote data for Void's bash tool. Its command has to match byte for byte, including all quoting. */
 export const quote = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
+
+/** Publishing to another branch must leave the task's upstream alone. Name the branch ref even if it doesn't exist yet. */
+export function pushCommand({ source, destination }: NonNullable<Proposal["push"]>): string {
+  if (source === destination) return "git push -u origin HEAD";
+  return `git push origin ${quote(`HEAD:refs/heads/${destination}`)}`;
+}
 
 function selection(status: string, files: string[]): string[] {
   const changed = new Map(status.split("\0").filter(Boolean).map((line) => [line.slice(3), line.slice(0, 2)]));
@@ -42,7 +49,7 @@ async function version(task: string, file: string) {
 }
 
 /** Build a single command for the agent to run after approval. Only new files need adding. --only keeps other staged work out. */
-export async function commitPush(task: string, { message, files }: Commit, push: boolean): Promise<CommitPush> {
+export async function commitPush(task: string, { message, files }: Commit, push: Proposal["push"]): Promise<CommitPush> {
   if (!/^(?:bash|sh|zsh|dash|ksh|bash \(Git for Windows\))$/.test(commandShellName)) throw new Error("This shell needs separate command approval for committing files. Propose Push for committed work.");
   if (/[\p{Bidi_Control}\p{Cc}]/u.test(message.replaceAll("\n", ""))) throw new Error("Use a plain text commit message.");
   const [head, status] = await Promise.all([
@@ -55,6 +62,6 @@ export async function commitPush(task: string, { message, files }: Commit, push:
   if (added.length) parts.push(`git --literal-pathspecs add --intent-to-add -- ${added.map(quote).join(" ")}`);
   const credit = message.split("\n").includes(CO_AUTHOR) ? "" : ` --trailer ${quote(CO_AUTHOR)}`;
   parts.push(`git --literal-pathspecs commit --only -m ${quote(message)}${credit} -- ${files.map(quote).join(" ")}`);
-  if (push) parts.push("git push -u origin HEAD");
+  if (push) parts.push(pushCommand(push));
   return { head: head.trim(), command: parts.join(" && "), versions };
 }

@@ -1,7 +1,7 @@
 import type { FileUIPart } from "ai";
 import { randomUUID } from "node:crypto";
 import { orderedSteers, userMessage } from "../shared/newChat";
-import { forAgent, userCall } from "../shared/spec";
+import { forAgent, fromApp, userCall } from "../shared/spec";
 import type { Message, Steer, Thread } from "../shared/types";
 import { store } from "./data";
 import { emit } from "./ipc";
@@ -111,7 +111,7 @@ export function inputsAfter(thread: Thread) {
 export function unanswered(thread: Thread, from: number): boolean {
   const arrived = thread.messages.slice(from);
   const after = arrived.slice(arrived.map((m) => m.role).lastIndexOf("assistant") + 1);
-  return after.some((m) => m.role === "user" && (thread.mode === "spec" ? forAgent(userCall(m.text)) : !m.app || userCall(m.text).name === "report"));
+  return after.some((m) => m.role === "user" && (thread.mode === "spec" ? forAgent(userCall(m.text)) : !m.app || fromApp(userCall(m.text))));
 }
 
 function keep(thread: Thread, steers: Steer[]): void {

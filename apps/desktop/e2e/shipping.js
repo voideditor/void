@@ -306,8 +306,8 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   const shown = await proposal();
   const asked = (await state()).requests.find((r) => r.threadId === ROOT);
   check(
-    matchesProposal(shown, "Push notes", ["The notes are written."], "Push") && asked?.kind === "proposal" && (await replying(ROOT)),
-    "propose_push: a card in the chat, Push notes and the summary alone; Push, then Not now; its turn waits on it",
+    matchesProposal(shown, "Push notes → origin/notes", ["The notes are written."], "Push") && asked?.kind === "proposal" && (await replying(ROOT)),
+    "propose_push shows both branches and the summary, and waits for Push or Not now",
     { shown, asked },
   );
   await card.locator(".asks-foot button", { hasText: "Not now" }).click();
@@ -335,6 +335,18 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   check(approvals === 0 && onOrigin("notes") === git(TASK, "rev-parse", "HEAD"), "its push then ran without asking to allow it, the branch on origin", { approvals, origin: onOrigin("notes"), bash: callOf(ROOT, "bash") });
 
   check(!onOrigin("other") && /propose_push/.test(callOf(ROOT, "bash")?.error ?? ""), "the card excludes other branches and another push in the same turn", callOf(ROOT, "bash"));
+
+  // The same commit can go to another branch with its own approval, leaving the task's upstream alone.
+  await send([
+    tool("propose_push", { summary: "Publish the notes.", destination: "other" }),
+    tool("bash", { command: "git push origin 'HEAD:refs/heads/other'" }),
+  ].join("\n"));
+  await card.waitFor({ timeout: 15000 });
+  check(matchesProposal(await proposal(), "Push notes → origin/other", ["Publish the notes."], "Push"), "the card names the other destination");
+  await card.getByRole("button", { name: "Push", exact: true }).click();
+  await until(async () => !(await replying(ROOT)) && chat(ROOT).messages.at(-1).role === "assistant", 15000);
+  check(onOrigin("other") === onOrigin("notes") && git(TASK, "rev-parse", "--abbrev-ref", "@{upstream}") === "origin/notes",
+    "the separately approved destination receives the commit and notes still tracks origin/notes", callOf(ROOT, "bash"));
 
   // ---- the next turn, its yes gone: a push asked first is refused again
   await turn(ROOT, tool("bash", { command: "git push origin HEAD" }));

@@ -282,24 +282,26 @@ function ApprovalStep({ ask, count, onDone }: { ask: AskOf<"approval">; count: s
   );
 }
 
-/** Show the scope of a proposed commit as literal text. Pull request actions connect GitHub before approval. */
+/** Show the approved branch names and commit details as literal text, separate from the agent's Markdown. */
 function ProposalStep({ ask, count, onDone }: { ask: AskOf<"proposal">; count: string | null; onDone: () => void }) {
   const connect = useConnectGitHub();
-  const { commit } = ask;
+  const { commit, push } = ask;
   const answer = (value: boolean) => {
     ask.answer(value);
     onDone();
   };
-  const action = ask.step === "create_pr" ? `${YES[ask.step]} into ${ask.base ?? "the default branch"}` : YES[ask.step];
+  const label = commit && ask.step === "push" ? "Commit and push" : YES[ask.step];
+  const action = ask.step === "create_pr" ? `${label} into ${ask.base ?? "the default branch"}` : label;
+  const title = push ? <>{label} <bdi>{push.source}</bdi> → <bdi>origin/{push.destination}</bdi></> : ask.title;
   const yes = () => void (ask.step === "push" || ask.step === "commit" ? Promise.resolve(true) : connect(ask.step === "create_pr" ? WHY.createPr : WHY.mergePr, "cli")).then((connected) => connected && answer(true));
   const buttons = (
     <>
-      <button type="submit" className="button primary proposal-action">{commit && ask.step === "push" ? "Commit and push" : action}</button>
+      <button type="submit" className="button primary proposal-action">{action}</button>
       <button type="button" className="button" onClick={() => answer(false)}>Not now</button>
     </>
   );
   return (
-    <Shell title={ask.title} count={count} onSubmit={yes} buttons={buttons}>
+    <Shell title={title} count={count} onSubmit={yes} buttons={buttons}>
       {ask.description && <Markdown text={ask.description} />}
       {commit && (
         <>

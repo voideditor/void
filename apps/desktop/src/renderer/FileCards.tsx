@@ -91,8 +91,6 @@ const watch = (changed: () => void) => {
   return () => void watching.delete(changed);
 };
 
-export const useImageViewerOpen = () => useSyncExternalStore(watch, () => viewing !== null);
-
 /** Open at the clicked image. A run of tools supplies its images in order, including those past the first few. */
 export function viewFrom(files: FileUIPart[], card: HTMLElement, start = 0) {
   if (files[start]) setViewing({ files, start, from: card.querySelector("img") });

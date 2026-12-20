@@ -3,7 +3,7 @@ import type { SettingsChange } from "./chatSettings";
 import type { DictationUpdate } from "./dictation";
 import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, GitPermissions, GitScope, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { WorkState } from "./kanban";
-import type { BillingTeam, MemorySettings, MessageDirection, TeamLimit } from "./teams";
+import type { BillingTeam, MemorySettings, MessageDirection, MessageReceipt, TeamLimit } from "./teams";
 import type { WorktreeMode } from "./worktreeMode";
 import type { OutgoingMessage, PickedAttachment, ProjectDestination, ProjectSetup, TeamKeyInfo, TeamProjectLink, TeammateMessages } from "./types";
 
@@ -97,6 +97,7 @@ export interface Api {
   remoteTask: (taskId: string, scope?: { teamId: string; userId: string }) => Promise<RemoteChat[]>;
   sharedChat: (id: string, scope: { teamId: string; userId: string }) => Promise<{ taskId: string; title: string; local: boolean } | null>;
   sendTeammateMessage: (chatId: string, text: string, requestId: string) => Promise<string>;
+  messageReceipts: (userId: string, ids: string[]) => Promise<MessageReceipt[]>;
   revokeTeammateMessage: (id: string) => Promise<void>;
   declinedMessages: (chatId: string, conversation: string) => Promise<OutgoingMessage[]>;
   respondTeammateMessage: (id: string, accept: boolean) => Promise<void>;
@@ -405,6 +406,8 @@ export interface Events {
   "plugins:changed": [];
   "saved-keys:changed": [];
   "cloud:task-changed": [taskId: string];
+  /** A decision on an outgoing message. Null refreshes pending rows after reconnect. */
+  "cloud:receipt-changed": [userId: string, inboxId: string | null];
   "cloud:team-limit": [limit: TeamLimit];
   /** A PR reviewer's run started or ended, or a bot changed. */
   "cloud:bots-changed": [];

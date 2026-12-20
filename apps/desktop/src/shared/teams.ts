@@ -96,6 +96,9 @@ export type OutgoingMessage = {
   status: "pending" | "accepted" | "declined" | "delivered";
 };
 
+/** The sender's copy of a decision, keyed by the inbox row returned by send_chat_message. */
+export type MessageReceipt = { id: string; chat_id: string; status: OutgoingMessage["status"] | "revoked" };
+
 /** A task shared with the team picked by someone else (or by this account on another computer). */
 export interface RemoteTask {
   id: string;

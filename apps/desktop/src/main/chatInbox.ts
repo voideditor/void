@@ -47,8 +47,13 @@ export function followInbox(session: Session | null): void {
   host = s;
   channel = s.client.channel(`chat-inbox:${device}`)
     .on("postgres_changes", { event: "*", schema: "public", table: "chat_inbox", filter: `device_id=eq.${device}` }, refreshInbox)
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "chat_inbox", filter: `sender_id=eq.${s.me.id}` }, ({ new: row }) => {
+      if (host === s && row.via_chat && typeof row.id === "string") emit("cloud:receipt-changed", s.me.id, row.id);
+    })
     .subscribe((status) => {
-      if (status === REALTIME_SUBSCRIBE_STATES.SUBSCRIBED && host === s) refreshInbox();
+      if (status !== REALTIME_SUBSCRIBE_STATES.SUBSCRIBED || host !== s) return;
+      refreshInbox();
+      emit("cloud:receipt-changed", s.me.id, null);
     });
   refreshInbox();
 }
@@ -196,7 +201,7 @@ type Sending = { source: Thread; signal: AbortSignal };
 export async function sendRemoteChat(
   id: string, message: string, approve: (recipient: { id: string; title: string; by: string }) => Promise<boolean>,
   sending: Sending,
-): Promise<{ id: string; title: string; status: "sent" | "queued" | "requested" | "declined"; by?: string }> {
+): Promise<{ id: string; title: string; status: "sent" | "queued" | "requested" | "declined"; by?: string; inboxId?: string }> {
   const { signal } = sending;
   signal.throwIfAborted();
   const s = host;
@@ -211,8 +216,8 @@ export async function sendRemoteChat(
   if (s !== host) throw new Error("Your account changed.");
   if (permission !== "immediate" && !(await approve({ id: chat, title, by }))) return { id: chat, title, by, status: "declined" };
 
-  await sendApproved(s, recipient, body, sending);
-  return own ? { id: chat, title, status: "queued" } : { id: chat, title, by, status: "requested" };
+  const inboxId = await sendApproved(s, recipient, body, sending);
+  return own ? { id: chat, title, status: "queued" } : { id: chat, title, by, status: "requested", inboxId };
 }
 
 async function sendApproved(s: Host, { id: chat, teamId, route }: Awaited<ReturnType<typeof teamRecipient>>, body: string, { source, signal }: Sending) {
@@ -232,7 +237,7 @@ async function sendApproved(s: Host, { id: chat, teamId, route }: Awaited<Return
     response = await send(null);
   }
   if (response.error?.code === "PGRST202") throw new Error("This server doesn’t support sending messages from another chat yet.");
-  ok(response);
+  return ok(response);
 }
 
 export function registerInbox(need: () => Session) {
@@ -242,6 +247,14 @@ export function registerInbox(need: () => Session) {
   setInterval(refreshInbox, (process.argv.includes("--mock-ai") && Number(process.env.VOID_INBOX_EVERY_MS)) || 30_000);
   return {
     sharedChat,
+    // A sender can have chats on several teams. Read only their own receipts, never a teammate's shared declines.
+    messageReceipts: async (userId, ids) => {
+      const s = host;
+      if (!s || userId !== s.me.id || !ids.length || ids.length > 100) return [];
+      const rows = ok(await s.client.from("chat_inbox").select("id, chat_id, status")
+        .eq("sender_id", userId).eq("via_chat", true).in("id", ids));
+      return s === host ? rows : [];
+    },
     getTeammateMessages: (direction) => teammateMessages(direction),
     setTeammateMessages: async (value, direction = "incoming") => {
       if (!["ask", "immediate"].includes(value)) throw new Error("Unknown chat message setting.");

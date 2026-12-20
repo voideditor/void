@@ -683,7 +683,10 @@ report. In Spec it keeps its item’s status mark.
   Show the message along the same thin rule as an opened run of calls, in `--text-lg`, selectable and wrapped
   exactly as sent. Show See more past ten lines. In the transcript, show Copy on the right for the full text. The chat name
   appears only in the header. No Edit or Remove.
-- Show what happened even when folded: Sending, Waiting for you, Queued, Requested or Declined when applicable.
+- Keep the status visible even when folded. While the teammate decides, keep the full headline
+  “Requested · Send a message to Sam Rivera’s agent Review totals”. Update the same row to “Sent a message to”,
+  “Declined” or “Revoked” without changing the fold or the chat link.
+  Show “Delivery unconfirmed” when the request can’t be verified.
   A failure has the usual tool warning and its reason below the row. Right-click the call for its input and output
   or error. A queued message is dimmed and dashed. A teammate’s request keeps its decision
   buttons, and a declined message its Declined label, outside the transcript.

@@ -213,6 +213,13 @@ async function checkAgentAvatar(item) {
   assert.ok(arrow.x + arrow.width <= avatar.x && avatar.x + avatar.width <= label.x, "agent avatar between arrow and name");
 }
 
+async function checkReceipt(outgoing, status) {
+  const label = { sent: "Sent a message to", declined: "Declined ·", revoked: "Revoked ·" }[status];
+  await until(async () => await outgoing.getAttribute("data-status") === status, "sender sees " + status);
+  await linkedChat(outgoing, "Review totals");
+  assert.equal(await outgoing.locator(".chat-message-route").textContent(), label + " Sam Rivera’s agent Review totals");
+}
+
 // Send through the actual tool. Priya's chat has Full access; Sam's laptop chat has it off.
 async function caller(cloud, page, who) {
   await row(page, "Demo").click();
@@ -257,14 +264,18 @@ async function caller(cloud, page, who) {
     await thread.locator(send).waitFor();
     const status = call.state === "output-error" ? "failed" : call.output.status;
     const outgoing = outgoingRows.nth(next);
-    await until(async () => await outgoing.getAttribute("data-status") === status, "outgoing message status");
+    // An automatic delivery can finish before the sender sees the original tool result.
+    const automatic = status === "requested" && cloud.db.chat_inbox.at(-1).auto_send;
+    if (automatic) await checkReceipt(outgoing, "sent");
+    else await until(async () => await outgoing.getAttribute("data-status") === status, "outgoing message status");
     assert.equal(await outgoingRows.count(), next + 1, "the result replaces the approval card");
-    if (status === "requested") {
+    if (status === "requested" && !automatic) {
       await linkedChat(outgoing, "Review totals");
-      assert.equal(await outgoing.locator(".chat-message-route").textContent(), "Requested · Sam Rivera’s agent Review totals");
+      assert.equal(await outgoing.locator(".chat-message-route").textContent(), "Requested · Send a message to Sam Rivera’s agent Review totals");
+      if (answer === "Send") await capture(page, "sender-requested", outgoing);
     }
     const label = await outgoing.locator(".chat-message-head").innerText();
-    assert.doesNotMatch(label, /^Sent a message/);
+    if (!automatic) assert.doesNotMatch(label, /^Sent a message/);
     if (status === "failed") assert.equal(await outgoing.locator(".tool-call-error:visible").textContent(), call.errorText);
     if (call.output?.title) assert.ok(label.includes(call.output.title));
     if (call.output?.by) assert.ok(label.includes(call.output.by));
@@ -311,8 +322,9 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
     await ask.locator(".chat-message-body").waitFor({ state: "hidden" });
     await ask.getByRole("button", { name: "Cancel", exact: true }).waitFor();
   });
-  assert.deepEqual(sent.output, { ...destination, by: "Sam Rivera", status: "requested" });
   const request = db.chat_inbox.at(-1);
+  assert.deepEqual(sent.output, { ...destination, by: "Sam Rivera", status: "requested", inboxId: request.id });
+  const outgoingRows = viewer.locator(".thread[data-chat]:visible .messages:visible .chat-message.outgoing");
   assert.equal(request.text, text);
   assert.equal(request.via_chat, true);
   assert.equal(request.source_chat_id, null, "private chat has no shared attribution");
@@ -353,9 +365,12 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   assert.equal(self.auto_send, true);
   await delivered(self, agent, owner);
   assert.equal(request.status, "pending");
+  assert.equal(await outgoingRows.last().getAttribute("data-status"), "requested");
   await accept.click();
   await item.waitFor({ state: "hidden" });
   await delivered(request, agent);
+  await checkReceipt(outgoingRows.last(), "sent");
+  assert.equal(await outgoingRows.last().locator(".chat-message-body:visible").innerText(), text);
   const rows = host.locator(".messages:visible .chat-message.incoming");
   await rows.nth(1).waitFor();
   assert.deepEqual(await rows.locator(".chat-message-route").allTextContents(), [
@@ -386,8 +401,9 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   await until(() => db.task_chats.some((c) => c.id === source), "Priya’s shared chat uploaded");
   await until(() => host.evaluate(async (id) => (await window.api.getState()).remoteTasks.some((t) => t.id === id), source), "Priya’s chat on Sam’s board");
   const question = "Check the credit on partial refunds.";
-  assert.deepEqual((await call(question)).output, { ...destination, by: "Sam Rivera", status: "requested" });
+  const result = await call(question);
   const pending = db.chat_inbox.at(-1);
+  assert.deepEqual(result.output, { ...destination, by: "Sam Rivera", status: "requested", inboxId: pending.id });
   assert.equal(pending.text, question);
   assert.equal(pending.auto_send, false);
   assert.equal(pending.source_chat_id, source);
@@ -398,7 +414,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   await checkPermissionBody(item);
   await capture(host, "linked-incoming", item);
   // Follow the sent row into the recipient's outbox. Its source link returns to the local sending chat.
-  const outgoing = viewer.locator('.messages:visible .chat-message.outgoing[data-status="requested"]').last();
+  const outgoing = outgoingRows.last();
   await (await linkedChat(outgoing, "Review totals")).click();
   const outbox = viewer.locator('.remote-task .messages:visible .outgoing-request[data-status="pending"]');
   await (await linkedChat(outbox, "Coordinate receipts")).click();
@@ -412,12 +428,28 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   await accept.click();
   await item.waitFor({ state: "hidden" });
   await delivered(pending, agent);
+  await checkReceipt(outgoing, "sent");
   const shared = await linkedChat(rows.nth(2), "Coordinate receipts");
   assert.equal(await rows.nth(2).locator(".chat-message-toggle").getAttribute("aria-expanded"), "false");
   assert.equal(await rows.nth(1).locator(".chat-link").count(), 0, "sharing later never retroactively identifies a private source");
   const saved = (await remote(observer)).messages.find((m) => m.inboxId === pending.id);
   assert.deepEqual(saved.viaChat, { sharedId: source });
   console.log("ok   verified shared chat links open the exact agent and preserve both decisions");
+
+  // Identical text and destination. Only the receipt distinguishes the two decisions.
+  const next = await outgoingRows.count();
+  const repeated = await call(question);
+  assert.notEqual(repeated.output.inboxId, pending.id);
+  await item.getByRole("button", { name: "Decline", exact: true }).click();
+  await item.waitFor({ state: "hidden" });
+  await checkReceipt(outgoingRows.nth(next), "declined");
+  await checkReceipt(outgoingRows.nth(next - 1), "sent");
+  assert.equal(await outgoingRows.count(), next + 1);
+  const withdrawn = await call(question);
+  await viewer.evaluate((id) => window.api.revokeTeammateMessage(id), withdrawn.output.inboxId);
+  await checkReceipt(outgoingRows.nth(next + 1), "revoked");
+  assert.equal(await outgoingRows.count(), next + 2);
+  console.log("ok   sender tracks acceptance, decline and revocation independently for identical messages");
 
   // Sam’s Allow also works on a server that accepts agent sends but lacks source links.
   await host.evaluate(() => window.api.setTeammateMessages("immediate", "incoming"));
@@ -452,7 +484,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   await viewer.evaluate(() => window.api.setTeammateMessages("ask", "outgoing"));
   assert.deepEqual(await preferences(viewer), ["ask", "immediate"]);
   assert.equal((await call("Ask again.", "Cancel")).output.status, "declined");
-  assert.equal(db.chat_inbox.length, before + 4);
+  assert.equal(db.chat_inbox.length, before + 6);
   console.log("ok   outgoing Ask and Allow are independent of incoming review and failed reads ask before sending");
 }
 

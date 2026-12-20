@@ -5,6 +5,7 @@ import { use, useId, useState, type ReactNode } from "react";
 import { senderLabel } from "../shared/specState";
 import type { Message, MessagePermission } from "../shared/types";
 import { ChatButton, CopyButton } from "./Markdown";
+import { useMessageReceipt } from "./messageReceipts";
 import { MessageSender, useMessageFold } from "./MessageText";
 import { useAppState } from "./queries";
 import { MenuOn } from "./RightClickMenu";
@@ -61,10 +62,11 @@ export function SendMessage({ request, answer }: { request: MessagePermission; a
   );
 }
 
+const sendHeadline = "Send a message to";
 const LABEL = {
-  confirm: "Send a message to",
+  confirm: sendHeadline, requested: `Requested · ${sendHeadline}`,
   sending: "Sending a message to", waiting: "Waiting for you", sent: "Sent a message to", queued: "Queued a message for",
-  requested: "Requested ·", declined: "Declined ·", failed: "Couldn’t send a message to", unknown: "Delivery unconfirmed ·",
+  declined: "Declined ·", revoked: "Revoked ·", failed: "Couldn’t send a message to", unknown: "Delivery unconfirmed ·",
 };
 
 /** A completed tool call need not mean a sent message. Only the actual result can say that. */
@@ -89,7 +91,16 @@ export function OutgoingMessage({ part }: { part: Part }) {
   const title = typeof output.title === "string" ? output.title : "";
   const by = typeof output.by === "string" ? output.by : "";
   const destination = by ? { title, sharedId: id, sender: by } : { title, id };
-  return <ChatMessage {...destination} text={typeof input.message === "string" ? input.message : ""} call={part} status={status} />;
+  const props = { ...destination, text: typeof input.message === "string" ? input.message : "", call: part };
+  if (status !== "requested") return <ChatMessage {...props} status={status} />;
+  // Older sends lack a receipt. Two messages with identical text can have opposite decisions.
+  if (typeof output.inboxId !== "string" || !id) return <ChatMessage {...props} status="unknown" />;
+  return <RequestedMessage {...props} inboxId={output.inboxId} sharedId={id} />;
+}
+
+function RequestedMessage({ inboxId, ...props }: ChatMessageProps & { inboxId: string; sharedId: string }) {
+  const status = useMessageReceipt(inboxId, props.sharedId);
+  return <ChatMessage {...props} status={status} />;
 }
 
 interface ChatMessageProps extends Omit<IncomingProps, "viaChat"> {

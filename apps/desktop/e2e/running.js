@@ -107,6 +107,22 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const commandLine = lines.find((l) => l.work === command);
   check(lines.length === 2 && lines.every((l) => l.spins && l.arrow) && commandLine?.title === "Running command" && commandLine.preview?.startsWith("for i in $(seq 1 20)"), "their lines in the chat: an arrow for their page, turning while they work; the command's, Running command and a short preview of it", lines);
 
+  // A long checklist scrolls internally. The Background link below it scrolls with the chat.
+  await ask(tool("todo_write", { todos: Array.from({ length: 24 }, (_, i) => ({ content: `Check item ${i + 1}`, status: "pending" })) }));
+  await chatPane.locator(".chat-plan").waitFor();
+  const scrolled = await chatPane.evaluate((pane) => {
+    const line = pane.querySelector(".messages-inner > .running:last-child .running-line");
+    const plan = pane.querySelector(".chat-plan");
+    if (!line || !plan) return null;
+    const { top, bottom } = pane.getBoundingClientRect();
+    pane.scrollTop = 0;
+    const away = line.getBoundingClientRect().top >= bottom;
+    pane.scrollTop = pane.scrollHeight;
+    const link = line.getBoundingClientRect();
+    return { away, afterPlan: link.top >= plan.getBoundingClientRect().bottom, visible: link.height > 0 && link.top >= top && link.bottom <= bottom };
+  });
+  check(scrolled?.away && scrolled.afterPlan && scrolled.visible, "The Background link follows the checklist, scrolls out of view with the chat and returns at the bottom", scrolled);
+
   // ---- the task's agent, counted separately from the Background link, and only in the Main agent's chat
   await ask(tool("start_agent", { title: "Draft a page", prompt: tool("bash", { command: "sleep 60.4473" }) }));
   const branch = resultOf("start_agent");

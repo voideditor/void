@@ -307,8 +307,9 @@ const status = (id, state) => ["item_status", { id, status: state }];
     steps,
   );
   await until(async () => !(await replying()), 15000);
-  await plan.waitFor({ state: "detached", timeout: 5000 });
-  check((await plan.count()) === 0 && (await activity.count()) === 0, "the finished reply leaves no activity or live plan in Spec");
+  await pageIdle();
+  const planSteps = () => plan.locator(".todo-step:visible").allTextContents();
+  check(same(await planSteps(), ["Look", "Change"]) && (await activity.count()) === 0, "Spec keeps the plan visible without a separate activity line when the reply ends");
 
   // ---- questions under an item (Asks), answered there as [text n] …; the agent goes on meanwhile. Answered, the question is a
   // followup of it, and under it the answer alone, theirs
@@ -325,6 +326,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
     { state: await stateOf(5), under: await under(5), mark: await markOf(5) },
   );
   check((await page.locator(".thread .asks:visible").count()) === 1, "Spec shows one question card under its message");
+  check(same(await planSteps(), ["Look", "Change"]), "a later Spec item without a plan leaves the last plan visible");
   await shot("asked");
   await ask.locator(".question-option", { hasText: "SQLite" }).click();
   await ask.getByRole("button", { name: "Submit" }).click();

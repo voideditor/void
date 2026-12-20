@@ -74,6 +74,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await send("Review checkout");
   const log = page.locator(".messages:not([hidden])");
   await log.locator(".chat-plan").waitFor();
+  assert.ok(await log.locator(".chat-plan + .reply-pending canvas.void-braille").isVisible(), "the thinking cube sits directly below the active plan");
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
   await control.evaluate((c, id) => c.running(id), id);
   await log.getByRole("button", { name: "1 background agent running" }).waitFor();
@@ -146,6 +147,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await control.evaluate((c) => c.ready.resolve());
   await log.locator(".steer").first().waitFor({ state: "detached" });
   await helper.waitFor();
+  assert.deepEqual(await log.locator(".chat-plan .todo-step:visible").allTextContents(), ["Check totals"], "the plan stays open after the report and steers are delivered");
   assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), ["Review checkout", "Also check refunds", "First burst", "Second burst"]);
   assert.ok(await first.evaluate((node) => node.closest(".messages").querySelector(".reply-pending").getBoundingClientRect().bottom <= node.getBoundingClientRect().top),
     "accepting an interruption without new output keeps it below Thinking");

@@ -1142,6 +1142,14 @@ svg {
   outline-offset: -1px;
 }
 
+/* The + sits as far inside the left edge as Send does the right. */
+.icon-button.composer-add {
+  height: var(--control-lg);
+  width: var(--control-lg);
+  margin-left: -10px;
+  color: var(--text);
+}
+
 /* One line's lowercase letters' middle level with ↵'s. */
 /* As tall as its text, up to 240px (then it scrolls), however wide it is: as it's typed in, and as it's made wider or narrower. */
 .composer textarea {
@@ -1173,7 +1181,7 @@ svg {
  */
 .new-chat .composer-box {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: end;
   gap: 0;
 }
@@ -1191,9 +1199,20 @@ svg {
   margin-bottom: 8px;
 }
 
-.new-chat .composer-box > textarea {
+.new-chat .composer-box > .composer-add {
   grid-row: 3;
   grid-column: 1;
+  margin-right: 8px;
+}
+
+.new-chat .composer-box.opened > .composer-add,
+.new-chat-box.stacked .composer-box > .composer-add {
+  grid-row: 4;
+}
+
+.new-chat .composer-box > textarea {
+  grid-row: 3;
+  grid-column: 2;
 }
 
 /*
@@ -1228,7 +1247,7 @@ svg {
 
 .new-chat .composer-box > .composer-hint {
   grid-row: 3;
-  grid-column: 1;
+  grid-column: 2;
   align-self: start;
   font-size: var(--text-md);
 }
@@ -1241,7 +1260,7 @@ svg {
 /* Just me, dictation and Send stay at the bottom right, with or without options. */
 .new-chat .composer-box > .composer-actions {
   grid-row: 3 / 5;
-  grid-column: 2;
+  grid-column: 3;
   margin-left: 8px;
 }
 
@@ -1257,7 +1276,7 @@ svg {
 
 .new-chat .composer-box > .composer-props {
   grid-row: 4;
-  grid-column: 1;
+  grid-column: 2;
 }
 
 /* What grows in from nothing as the box is opened out (NewChat animates it then, and only then). */
@@ -1276,7 +1295,7 @@ svg {
   display: flex;
   align-items: center;
   gap: 2px;
-  margin-left: -10px;
+  margin-left: -8px;
 }
 
 /* Its choices a gap under the description. */

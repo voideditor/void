@@ -2,6 +2,7 @@ import type { FileUIPart } from "ai";
 import clsx from "clsx";
 import { CircleArrowUp, LoaderCircle, Square } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
+import { AttachMenu } from "./AttachMenu";
 import { useDictation } from "./Dictation";
 import { FileCards, useFileTarget } from "./FileCards";
 import { useErrorPopup } from "./ui/ErrorPopups";
@@ -60,7 +61,7 @@ interface ComposerProps {
 }
 
 /** The ref keeps StrictMode's second run from sending a task twice. */
-function useAutoSubmit(autoSubmit: boolean, submit: () => Promise<void>) {
+function useAutoSubmit(autoSubmit: boolean | undefined, submit: () => Promise<void>) {
   const autoSubmitted = useRef(false);
   const autoSend = useEffectEvent(() => void submit());
   useEffect(() => {
@@ -71,14 +72,14 @@ function useAutoSubmit(autoSubmit: boolean, submit: () => Promise<void>) {
 }
 
 export function Composer(composer: ComposerProps) {
-  const { text, onTextChange, onSubmit, autoSubmit = false, autoFocus = true, busy, onStop, error, onClearError, files = [] } = composer;
+  const { text, onTextChange, onSubmit, autoSubmit, autoFocus = true, busy, onStop, error, onClearError, files = [] } = composer;
   const { onRemoveFile, onAttach, onError, head, props, beside, children, trailing } = composer;
   useErrorPopup(error, "Couldn’t send");
   const input = useRef<HTMLTextAreaElement>(null);
   const voice = useDictation(input, composer);
   const placeholder = voice.hint ?? composer.placeholder;
   const box = useRef<HTMLDivElement>(null);
-  const dropping = useFileTarget(box, false, onAttach, onError);
+  const dropping = useFileTarget(box, composer.draftId, onAttach, onError);
   const filled = text.trim().length > 0 || files.length > 0;
   const readOnly = busy || voice.active;
   const ready = filled && !busy && !composer.saving;
@@ -108,6 +109,7 @@ export function Composer(composer: ComposerProps) {
       >
         {head && <div className="composer-head">{head}</div>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />
+        {onAttach && <AttachMenu box={box} disabled={readOnly} />}
         <textarea
           ref={input}
           className={hinted(placeholder)}

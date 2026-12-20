@@ -26,7 +26,9 @@ export function useStacked(area: RefObject<HTMLDivElement | null>, text: string)
     const buttons = box?.querySelector<HTMLElement>(":scope > .composer-actions");
     if (!wrap || !box || !field || !buttons) return;
     const pad = getComputedStyle(box);
-    const inside = box.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
+    const add = box.querySelector<HTMLElement>(":scope > .composer-add");
+    const leading = add ? add.offsetWidth + parseFloat(getComputedStyle(add).marginLeft) + parseFloat(getComputedStyle(add).marginRight) : 0;
+    const inside = box.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - leading;
     // Less the buttons, the gap before them, a scrollbar's room (kept, shown or not) and the caret's.
     const room = inside - buttons.offsetWidth - parseFloat(getComputedStyle(buttons).marginLeft) - (field.offsetWidth - field.clientWidth) - 2;
     wrap.classList.toggle("stacked", text.includes("\n") || widthOf(text, field) > room);

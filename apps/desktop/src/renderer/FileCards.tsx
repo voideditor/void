@@ -1,11 +1,12 @@
 import type { FileUIPart } from "ai";
 import clsx from "clsx";
-import { ChevronLeft, ChevronRight, FileText, X } from "lucide-react";
-import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
+import { ChevronLeft, ChevronRight, FileText, Folder, X } from "lucide-react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyEvent, type MouseEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import type { Attachment } from "../shared/types";
+import type { Attachment, PickedAttachment } from "../shared/types";
+import { api, errorMessage, platform } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
-import { attachmentsOf, TURNED_AWAY } from "./attachments";
+import { attachmentsOf, droppedFiles, FOLDER_TYPE, TURNED_AWAY } from "./attachments";
 import { imageMenu } from "./imageMenu";
 import { MenuOn, RightClickMenu } from "./RightClickMenu";
 import { DialogClose } from "./ui/DialogClose";
@@ -36,7 +37,7 @@ export function FileCard({ file, onRemove }: { file: Attachment; onRemove?: (() 
     <img src={file.url} alt="" draggable={false} />
   ) : (
     <>
-      <FileText size={16} />
+      {file.mediaType === FOLDER_TYPE ? <Folder size={16} /> : <FileText size={16} />}
       <span className="file-card-words">
         <span className="file-card-name">{name}</span>
         <span className="file-card-from">
@@ -126,7 +127,7 @@ export function ImageViewer() {
 }
 
 /** Keep the focus on the viewer's controls, including when Close is the only one. */
-function viewerKey(e: KeyboardEvent, close: () => void, move: (by: number) => void) {
+function viewerKey(e: ReactKeyEvent, close: () => void, move: (by: number) => void) {
   // The image menu is in a portal. Its keys belong to the menu until it's dismissed.
   if (e.target instanceof Node && !e.currentTarget.contains(e.target)) return;
   if (e.key === "Escape") close();
@@ -236,7 +237,7 @@ function targetNow(): Target | null {
  * `ref`'s box takes files dropped on the window while it's the one they're for (targetNow): `take` gets those that can be sent,
  * `turnedAway` says if some couldn't. Whether files are being dragged over the window for it now. With no `take`, it takes none.
  */
-export function useFileTarget(ref: RefObject<HTMLElement | null>, edit: boolean, take: ((files: FileUIPart[]) => void) | null, turnedAway: (message: string | null) => void): boolean {
+export function useFileTarget(ref: RefObject<HTMLElement | null>, draftId: string | null, take: ((files: FileUIPart[]) => void) | null, turnedAway: (message: string | null) => void): boolean {
   const [marked, mark] = useState(false);
   // The newest of them, for a drop: its box's files then, whatever they were when it was first drawn.
   const latest = useRef({ take, turnedAway });
@@ -244,12 +245,13 @@ export function useFileTarget(ref: RefObject<HTMLElement | null>, edit: boolean,
     latest.current = { take, turnedAway };
   });
   const taking = take !== null;
-  useEffect(() => {
+  // Give each draft its own target, even when the same box stays mounted across projects.
+  useLayoutEffect(() => {
     const element = ref.current;
     if (!element || !taking) return;
     const target: Target = {
       element,
-      edit,
+      edit: draftId === null,
       take: (files) => latest.current.take?.(files),
       turnedAway: (message) => latest.current.turnedAway(message),
       mark,
@@ -263,8 +265,64 @@ export function useFileTarget(ref: RefObject<HTMLElement | null>, edit: boolean,
       targets.delete(target);
       mark(false);
     };
-  }, [ref, edit, taking]);
+  }, [ref, taking, draftId]);
   return marked;
+}
+
+/** Never put a late read into the next draft. */
+async function addTo(target: Target, files: (File | PickedAttachment)[]) {
+  if (!files.length || !targets.has(target)) return;
+  const { attached, turnedAway } = await attachmentsOf(files);
+  if (!targets.has(target)) return;
+  if (attached.length) target.take(attached);
+  target.turnedAway(turnedAway ? TURNED_AWAY : null);
+}
+
+export async function pickFor(box: HTMLElement | null, kind?: "file" | "folder") {
+  const target = [...targets].find((item) => item.element === box);
+  const field = box?.querySelector("textarea");
+  if (!target || !field || field.readOnly) return;
+  try {
+    await addTo(target, await api.pickAttachments(kind));
+  } catch (err) {
+    if (targets.has(target)) target.turnedAway(errorMessage(err));
+  }
+  if (targets.has(target) && field.checkVisibility()) field.focus();
+}
+
+export function isAttachShortcut(event: KeyboardEvent) {
+  const command = platform === "darwin" ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+  return command && event.code === "KeyU" && !event.altKey && !event.shiftKey && !event.isComposing && !event.defaultPrevented;
+}
+
+/** The active chat can own a shortcut when a button has focus. Editors, terminals and other fields keep their keys. */
+function shortcut(event: KeyboardEvent) {
+  if (!isAttachShortcut(event)) return;
+  const el = document.activeElement;
+  if (!el?.matches("textarea, button, body") || el.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], .xterm')) return;
+  const target = targetNow();
+  if (!target || (el.closest("textarea, .composer, .message.editing") && !target.element.contains(el))) return;
+  event.preventDefault();
+  if (!event.repeat) void pickFor(target.element);
+}
+
+/** Clipboard files are only available during paste. Leave text pastes (including undo and selection) to Chromium. */
+function paste(event: ClipboardEvent) {
+  const data = event.clipboardData;
+  const field = event.target;
+  if (!data || event.defaultPrevented || !(field instanceof HTMLTextAreaElement) || field.readOnly) return;
+  const target = [...targets].find((item) => item.element.contains(field));
+  if (!target) return;
+  const images = Array.from(data.files).filter((file) => file.type.startsWith("image/"));
+  if (!images.length) {
+    for (const item of data.items) {
+      const image = item.type.startsWith("image/") && item.getAsFile();
+      if (image) images.push(image);
+    }
+  }
+  if (!images.length) return;
+  event.preventDefault();
+  void addTo(target, images);
 }
 
 /**
@@ -313,17 +371,18 @@ export function useWindowDrops() {
       const target = targetNow();
       mark(null);
       if (!target || !e.dataTransfer) return;
-      void attachmentsOf(Array.from(e.dataTransfer.files)).then(({ attached, turnedAway }) => {
-        if (attached.length > 0) target.take(attached);
-        target.turnedAway(turnedAway ? TURNED_AWAY : null);
-      });
+      void addTo(target, droppedFiles(e.dataTransfer));
     };
+    window.addEventListener("keydown", shortcut);
+    window.addEventListener("paste", paste);
     window.addEventListener("dragenter", entered);
     window.addEventListener("dragover", over);
     window.addEventListener("dragleave", left);
     window.addEventListener("dragend", ended);
     window.addEventListener("drop", dropped);
     return () => {
+      window.removeEventListener("keydown", shortcut);
+      window.removeEventListener("paste", paste);
       window.removeEventListener("dragenter", entered);
       window.removeEventListener("dragover", over);
       window.removeEventListener("dragleave", left);

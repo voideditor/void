@@ -11,7 +11,7 @@ import { agentIdentity } from "../identity";
 import { asText, parseAs } from "../json";
 import { isProgram, pathDirs } from "../which";
 import { within } from "./rpc";
-import { agentEnv, messageOf, notHere, runSignIn, signInAgain, standIns, type Agent, type AgentModel, type AgentTurn, type Found } from "./types";
+import { agentEnv, messageOf, notHere, runSignIn, signInAgain, standIns, type Agent, type AgentModel, type AgentPrompt, type AgentTurn, type Found } from "./types";
 
 /**
  * Claude Code on the user's Claude plan: their own login, run through Anthropic's Agent SDK. Its own tools are turned off
@@ -240,37 +240,42 @@ export class ClaudeTurn {
 /** After a steer's written: Claude Code's to read before the tool's result it's given with comes (over its MCP server, not its input). */
 const STEER_READ_MS = 50;
 
+function userContent(prompt: AgentPrompt): SDKUserMessage["message"]["content"] {
+  if (typeof prompt === "string") return prompt;
+  return prompt.map((part) => part.type === "text" ? part : { type: "image", source: { type: "base64", media_type: part.mimeType, data: part.data } });
+}
+
 /**
  * A turn's input: its prompt, then the user's steers as they come (`take`), each written as Claude Code takes one mid-turn,
  * into its next model call (`priority: "next"`), with the tool results it's about to send. It stays open until the turn's
  * result (`finished`): Claude Code asks for permissions over it too.
  */
 export function steerChannel(finished: Promise<void>) {
-  const waiting: { text: string; written: (sent: boolean) => void }[] = [];
+  const waiting: { prompt: AgentPrompt; written: (sent: boolean) => void }[] = [];
   let wake = () => {};
   let over = false;
   void finished.then(() => {
     over = true;
     wake();
   });
-  async function* input(prompt: string): AsyncGenerator<SDKUserMessage> {
-    yield { type: "user", message: { role: "user", content: prompt }, parent_tool_use_id: null };
+  async function* input(prompt: AgentPrompt): AsyncGenerator<SDKUserMessage> {
+    yield { type: "user", message: { role: "user", content: userContent(prompt) }, parent_tool_use_id: null };
     while (!over) {
       const steer = waiting.shift();
       if (!steer) {
         await new Promise<void>((resolve) => (wake = resolve));
         continue;
       }
-      yield { type: "user", message: { role: "user", content: steer.text }, parent_tool_use_id: null, priority: "next" };
+      yield { type: "user", message: { role: "user", content: userContent(steer.prompt) }, parent_tool_use_id: null, priority: "next" };
       steer.written(true);
     }
     for (const steer of waiting.splice(0)) steer.written(false);
   }
   /** Whether it's written: not once the turn's over (nor if it ends before it's taken from its input). */
-  const take = async (text: string): Promise<boolean> => {
+  const take = async (prompt: AgentPrompt): Promise<boolean> => {
     if (over) return false;
     const writing = new Promise<boolean>((written) => {
-      waiting.push({ text, written });
+      waiting.push({ prompt, written });
       wake();
     });
     const sent = await Promise.race([writing, finished.then(() => false)]);

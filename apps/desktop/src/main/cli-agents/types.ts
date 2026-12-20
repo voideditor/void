@@ -59,6 +59,11 @@ export interface McpServer {
   token: string;
 }
 
+/** Ordinary prompts stay strings. Image attachments travel inline, interleaved with the user's text. */
+export type PromptPart = { type: "text"; text: string } | { type: "image"; mimeType: "image/png" | "image/jpeg" | "image/gif" | "image/webp"; data: string };
+export type AgentPrompt = string | PromptPart[];
+export const promptParts = (prompt: AgentPrompt): PromptPart[] => typeof prompt === "string" ? [{ type: "text", text: prompt }] : prompt;
+
 export interface AgentTurn {
   cwd: string;
   /** The agent's own ID for the model; "" for its default. */
@@ -70,7 +75,7 @@ export interface AgentTurn {
   learned?: (levels: Levels) => void;
   /** A "session" event's ID to go on with; null starts a conversation. */
   session: string | null;
-  prompt: string;
+  prompt: AgentPrompt;
   system: string;
   /** None for a turn that only answers (a quick question). */
   mcp: McpServer | null;
@@ -86,7 +91,7 @@ export interface AgentTurn {
    * model call begins, `take` resolving once they're on their way (false: the turn ended first). Where it isn't, what the user
    * sends waits for the turn's end.
    */
-  steerable?: (take: (text: string) => Promise<boolean>) => void;
+  steerable?: (take: (prompt: AgentPrompt) => Promise<boolean>) => void;
 }
 
 /**

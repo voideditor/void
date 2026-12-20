@@ -18,12 +18,13 @@ const AS_FILE: Partial<Record<string, { mediaType: string; max: number }>> = {
   ".webp": { mediaType: "image/webp", max: 5 * MB },
   ".pdf": { mediaType: "application/pdf", max: 20 * MB },
 };
+export const modelFileType = (file: string) => AS_FILE[path.extname(file).toLowerCase()];
 
 /** A file that goes to the model as itself, in base64: from the worktree, or the web. */
 export type FileOutput = { path: string; mediaType: string; data: string } | { url: string; mediaType: string; data: string };
 
 async function readAsFile(full: string, file: string): Promise<FileOutput | null> {
-  const kind = AS_FILE[path.extname(full).toLowerCase()];
+  const kind = modelFileType(full);
   if (!kind) return null;
   const { size } = await stat(full);
   if (size > kind.max) throw new Error(`${file} is ${Math.round(size / MB)} MB, too big to read (at most ${kind.max / MB} MB).`);

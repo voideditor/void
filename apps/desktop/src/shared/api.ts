@@ -5,7 +5,7 @@ import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdat
 import type { WorkState } from "./kanban";
 import type { BillingTeam, MemorySettings, TeamLimit } from "./teams";
 import type { WorktreeMode } from "./worktreeMode";
-import type { OutgoingMessage, ProjectDestination, ProjectSetup, TeamKeyInfo, TeamProjectLink, TeammateMessages } from "./types";
+import type { OutgoingMessage, PickedAttachment, ProjectDestination, ProjectSetup, TeamKeyInfo, TeamProjectLink, TeammateMessages } from "./types";
 
 /** The ID of the message the page is already showing, and whether the chat's branch was merged. */
 type SendOptions = { id?: string | undefined; pastMerge?: boolean };
@@ -266,6 +266,8 @@ export interface Api {
   /** A worktree's files, relative to it, but those git ignores. */
   listFiles: (worktreePath: string) => Promise<string[]>;
   saveFile: (file: string, text: string) => Promise<void>;
+  /** The user's selection, empty on cancel. With no kind, files and folders on macOS, files elsewhere. */
+  pickAttachments: (kind?: "file" | "folder") => Promise<PickedAttachment[]>;
   /** Save the image in a chat's data URL to a location chosen in the system dialog. */
   saveImage: (filename: string, url: string) => Promise<void>;
   /** Opens a web page in the system's browser. */

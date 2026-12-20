@@ -48,6 +48,9 @@ export type SkillId = "push" | "create-pr" | "merge-pr" | "merge-worktrees" | "c
  */
 export type Attachment = FileUIPart & { from?: string };
 
+/** What the native attachment picker returns. A directory contributes its location alone. */
+export type PickedAttachment = { kind: "folder"; path: string } | { kind: "file"; path: string; bytes: Uint8Array; mediaType: string };
+
 /** Where a skill sent as a file comes from: where it's changed. */
 export const SKILL_FROM = "Settings › Skills";
 

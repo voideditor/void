@@ -173,7 +173,7 @@ function EditBox({ value, title, busy, files, onFiles, onChange, onCancel, onSen
   const field = useRef<HTMLTextAreaElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const take = files && ((added: FileUIPart[]) => onFiles((current) => [...current, ...added]));
-  const dropping = useFileTarget(box, true, take, (message) => message && showError("Couldn’t attach", message));
+  const dropping = useFileTarget(box, null, take, (message) => message && showError("Couldn’t attach", message));
   useLayoutEffect(() => {
     const el = field.current;
     el?.focus();

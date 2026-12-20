@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { ToolSet, UIMessage, UIMessageChunk } from "ai";
+import type { FileUIPart, ToolSet, UIMessage, UIMessageChunk } from "ai";
 import type { Message, ModelOption, Thread } from "../../shared/types";
 import { createTools, systemPrompt, type ToolContext } from "../agent";
 import { modelParts, type Produced, type Steered } from "../agent/loop";
@@ -12,7 +12,7 @@ import { shellEnv } from "../shellEnv";
 import { worktreeChanged } from "../status";
 import type { Store } from "../store";
 import { serve, type McpContent, type Tool } from "./bridge";
-import { messageOf, type AgentEvent, type AgentTurn, type Levels } from "./types";
+import { messageOf, type AgentEvent, type AgentPrompt, type AgentTurn, type Levels, type PromptPart } from "./types";
 
 /**
  * A reply from an agent's model: one of its turns, its words and tool calls written as the chunks a reply from an API
@@ -122,7 +122,7 @@ async function agentReply({ agent, found, tools, write, steers, spec, ...turn }:
     text = null;
   };
   /** Gives the agent the user's words mid-turn, where it takes them (`steerable`): whether it did. */
-  let take: ((text: string) => Promise<boolean>) | null = null;
+  let take: ((prompt: AgentPrompt) => Promise<boolean>) | null = null;
   /**
    * What the user sent as it went, taken in as a call ends: each the agent's, then where it went in (a steering message); one
    * the turn ended before it had, replied to as the reply ends (Steered's `undelivered`).
@@ -131,7 +131,7 @@ async function agentReply({ agent, found, tools, write, steers, spec, ...turn }:
     // Stopped, what's waiting is sent as the reply ends (ai.ts settle).
     if (!take || !steers || turn.signal.aborted) return;
     for (const message of await steers.take()) {
-      if (!(await take(wordsOf(message, spec)).catch(() => false))) {
+      if (!(await take(promptOf(modelParts(message, spec))).catch(() => false))) {
         steers.undelivered = true;
         continue;
       }
@@ -264,10 +264,33 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
   return { chunks };
 }
 
-/** What a part tells an agent of the chat: its words; a file (all but text, an image) as a line saying it wasn't sent. */
-function partWords(part: UIMessage["parts"][number]): string[] {
-  if (part.type === "file") return [NO_IMAGE];
-  return part.type === "text" ? [part.text] : [];
+/** Only the local copies made by attachments.ts. Never ask an agent to fetch a URL or reopen a local file. */
+function imageOf(file: FileUIPart): PromptPart | null {
+  const { mediaType, url } = file;
+  if (mediaType !== "image/png" && mediaType !== "image/jpeg" && mediaType !== "image/gif" && mediaType !== "image/webp") return null;
+  const prefix = `data:${mediaType};base64,`;
+  if (!url.startsWith(prefix) || url.length === prefix.length) return null;
+  return { type: "image", mimeType: mediaType, data: url.slice(prefix.length) };
+}
+
+/** Keep an image in its place among the messages, joining adjacent text as in a text-only prompt. */
+function promptOf(parts: UIMessage["parts"]): AgentPrompt {
+  const blocks: PromptPart[] = [];
+  for (const part of parts) {
+    if (part.type !== "file" && part.type !== "text") continue;
+    const image = part.type === "file" && imageOf(part);
+    if (image) {
+      blocks.push(image);
+      continue;
+    }
+    const text = part.type === "file" ? NO_IMAGE : part.text;
+    if (!text) continue;
+    const last = blocks.at(-1);
+    if (last?.type === "text") last.text += "\n\n" + text;
+    else blocks.push({ type: "text", text });
+  }
+  if (!blocks.length) return "";
+  return blocks.length === 1 && blocks[0]?.type === "text" ? blocks[0].text : blocks;
 }
 
 /** A part of a reply, as its agent's told of it: its words, or its tool call's name. */
@@ -276,22 +299,26 @@ function replyWords(part: UIMessage["parts"][number]): string[] {
   return "toolCallId" in part ? [`[${part.type.replace(/^tool-/, "")}]`] : [];
 }
 
+/** The transcript quoted when starting afresh stays text-only. Don't send every old screenshot again. */
 const wordsOf = (message: Message, spec: boolean) =>
   modelParts(message, spec)
-    .flatMap(partWords)
+    .flatMap((part) => {
+      if (part.type === "file") return [NO_IMAGE];
+      return part.type === "text" ? [part.text] : [];
+    })
     .filter(Boolean)
     .join("\n\n");
 
 /** An agent's turn's prompt: the user's messages since its last reply; with a new conversation, the chat so far quoted before them. */
-function agentPrompt(thread: Thread, goingOn: boolean): string {
+function agentPrompt(thread: Thread, goingOn: boolean): AgentPrompt {
   const spec = thread.mode === "spec";
   const lastReply = thread.messages.map((m) => m.role).lastIndexOf("assistant");
   // A resumed turn can also start a new CLI session, for example after migrating a numbered Chat.
   const now = thread.messages.at(-1)?.role === "assistant"
-    ? "Go on from where you stopped."
-    : thread.messages.slice(lastReply + 1).flatMap((m) => (m.role === "user" ? [wordsOf(m, spec)] : [])).join("\n\n");
+    ? [{ type: "text" as const, text: "Go on from where you stopped." }]
+    : thread.messages.slice(lastReply + 1).flatMap((m) => (m.role === "user" ? modelParts(m, spec) : []));
   const before = thread.messages.slice(0, lastReply + 1);
-  if (goingOn || before.length === 0) return now;
+  if (goingOn || before.length === 0) return promptOf(now);
   const said = before.map((m) => (m.role === "user" ? `User: ${wordsOf(m, spec)}` : `You: ${(m.parts ?? []).flatMap(replyWords).join("\n") || m.text}`));
-  return `<conversation-so-far>\n${said.join("\n\n")}\n</conversation-so-far>\n\n${now}`;
+  return promptOf([{ type: "text", text: `<conversation-so-far>\n${said.join("\n\n")}\n</conversation-so-far>` }, ...now]);
 }

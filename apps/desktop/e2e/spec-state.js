@@ -327,11 +327,11 @@ check(same(left([user("[text 1] a"), user("[text 2] b"), reply(status(1, "in_pro
       interrupted(saved({ role: "user", text: "[text 1] a" }, finished, { role: "user", text: "[text 2] b" })),
     "cut short: no reply yet, or one stopped, failed or out of steps, or something for the agent with no reply since; not one the agent ended, revokes and items marked done after it or not",
   );
-  // What a command run from a reply printed (main/agent/reports.ts terminalRan): the app's, for the agent's next turn; no item.
+  // A command run from a reply asks for a follow-up without adding an item.
   const ran = "[terminal] Ran npm test in the terminal (exit code 1)\n\n```\nfail\n```";
   check(
-    same(userCall(ran), { name: "terminal", text: ran.slice("[terminal] ".length) }) && sentText(ran, []) === ran && !interrupted(saved({ role: "user", text: "[text 1] a" }, finished, { role: "user", text: ran })) && same(left([user("[text 1] a"), reply(status(1, "done")), user(ran)]), []) && specOf([user("[text 1] a"), user(ran)], false).length === 1,
-    "a command's output: the app's message, kept as it is, no item, and nothing left to do for it",
+    same(userCall(ran), { name: "terminal", text: ran.slice("[terminal] ".length) }) && sentText(ran, []) === ran && interrupted(saved({ role: "user", text: "[text 1] a" }, finished, { role: "user", text: ran })) && same(left([user("[text 1] a"), reply(status(1, "done")), user(ran)]), []) && specOf([user("[text 1] a"), user(ran)], false).length === 1,
+    "the agent owes a reply to a terminal result, without a new spec item",
   );
 }
 

@@ -5,7 +5,7 @@ import type { UIMessage } from "ai";
  * "[unrevoke 3]", "[done 3]" and "[undone 3]" act on it, "[keep going]" goes on once stopped. The app's own: "[agent report] …",
  * an agent's report to the chat that set it working (agent/reports.ts), a branch's agent's to its Main agent as it ends a
  * turn, a subagent's in the background to its chat as it ends; "[terminal] …", what a command the user ran from a reply
- * printed, which starts no turn; no item. Earlier versions' are read as
+ * printed. Both can start a reply without adding an item. Earlier versions' are read as
  * these: "[3] …", "[add to 3] …" and "[response 3] …" as "[text 3] …"; from before every message was numbered, a message with
  * no header (or "[question] …"), and "[response] …", a reply about the newest of those.
  */
@@ -67,9 +67,9 @@ export const itemless = (call: UserCall): call is Extract<UserCall, { name: "kee
 
 /**
  * Not for the agent to reply to: taking an item out of its hands, a plain message (whose reply the page asks for), a revoke
- * taken back (see specSent), or a command's output, which it reads with the next.
+ * taken back (see specSent).
  */
-const NOT_FOR_AGENT = new Set<UserCall["name"]>(["message", "revoke", "unrevoke", "done", "terminal"]);
+const NOT_FOR_AGENT = new Set<UserCall["name"]>(["message", "revoke", "unrevoke", "done"]);
 export const forAgent = (call: UserCall): boolean => !NOT_FOR_AGENT.has(call.name);
 
 /** The spec's items' numbers, in order: each the first text sent by it. */

@@ -1653,8 +1653,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   startup files read as before: zsh's through a ZDOTDIR of the app's whose .zshenv puts theirs back, bash's through an
   --init-file that reads its startup files as a login shell would; `main/shellMarks.ts`). Once one run from a reply ends,
   its chat has a message of the app's, "[terminal] Ran npm test in the terminal (exit code 1)", then the last 200 lines of
-  what it printed, as the terminal showed them, which the agent reads with the user's next message: it starts no turn (one
-  that ends as the chat replies comes after that reply). None for what the user types in the terminal, nor from a shell that
+  what it printed, as the terminal showed them. The result starts a reply immediately on success or failure. If the agent is
+  already replying, the result waits for that reply to end. A stopped chat stays stopped. No report for what the user types in the terminal, nor from a shell that
   doesn't mark commands (fish, PowerShell, bash before 4.4). In Chat view, a line as an agent's report is (`Fold`,
   `.terminal-ran`: `SquareTerminal`, "Ran npm test in the terminal", its exit code too unless 0) that opens to what it
   printed; nothing in Spec mode.

@@ -17,8 +17,7 @@ import type { CommandRan } from "../terminal";
  * them all). One that comes while the chat's replying waits for that reply to end (reportsHeld), and goes then unless the
  * chat's been shown what it says since (check_background); that reply stopped, it waits for the chat's next turn. Nothing
  * wakes a stopped chat but a message from you, or its parent's. Messages from agents (message_agent, message_parent) go in
- * as soon as the chat's agent accepts input (deliver). What a command the user ran from a chat's reply printed
- * comes as a report does, but starts no turn (terminalRan).
+ * as soon as the chat's agent accepts input (deliver). Commands run from a reply's ▶ report back to that chat (terminalRan).
  */
 
 /** How much of the end of what a background command printed its report quotes. */
@@ -174,8 +173,7 @@ export function commandEnded(chat: string, ended: CommandEnded): void {
 /**
  * A command the user ran in the terminal from a chat's reply (its ▶, terminal.ts) ended: what it printed, as context for the
  * chat's agent, "[terminal] Ran npm test in the terminal (exit code 1)", then its output (its last 200 lines, as the terminal
- * showed them). A message of the app's that starts no turn: the agent reads it with the user's next message. One that comes
- * while the chat's replying waits for that reply's end, as a report does.
+ * showed them). Resume the chat on success or failure, after the current reply if one is still going.
  */
 export function terminalRan(ran: CommandRan): void {
   const lines = ran.output ? ran.output.split("\n") : [];
@@ -183,6 +181,5 @@ export function terminalRan(ran: CommandRan): void {
   const printed = [...(lines.length > RAN_LINES ? [`Its last ${RAN_LINES} lines:`, ""] : []), fenced(end.length > RAN_CHARS ? `…${end.slice(-RAN_CHARS)}` : end)];
   const code = ran.exitCode === null ? "" : ` (exit code ${ran.exitCode})`;
   const text = [`[terminal] Ran ${ran.command.replace(/\s+/g, " ").trim()} in the terminal${code}`, "", ...(lines.length > 0 ? printed : ["It printed nothing."])].join("\n");
-  const context = { of: `terminal ${randomUUID()}`, at: Date.now(), text, wake: false };
-  void arrived(ran.chat, context).catch((err: unknown) => console.error("A terminal command's output couldn't be added to its chat:", err));
+  void report(ran.chat, `terminal ${randomUUID()}`, Date.now(), text).catch((err: unknown) => console.error("A terminal command's output couldn't be added to its chat:", err));
 }

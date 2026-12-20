@@ -155,7 +155,7 @@
     --danger: #f97066;
     --on-danger: #2b0b08;
     --busy: #f59a3c;
-    --running: var(--text);
+    --running: #bcb9b3;
     --added: #3fb950;
     --removed: #f85149;
     --tooltip: #3a3835;

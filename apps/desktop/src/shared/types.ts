@@ -4,8 +4,8 @@ import type { CloudState, RemoteTask, TeammateRequest } from "./teams";
 import type { WorkItem } from "./work";
 import type { EnvRequest, KeyScope } from "./keys";
 export { canShareKey, type EnvRequest, type KeyScope, type TeamKeyInfo } from "./keys";
-import type { GitPermissions, GitScope, Proposal } from "./shipping";
-export type { GitAsk, GitPermissions, GitScope, GitStep, Proposal } from "./shipping";
+import type { GitPermissions, GitScope } from "./shipping";
+export type { GitAsk, GitPermissions, GitScope, GitStep } from "./shipping";
 
 /** The calls the page makes, the events it hears, and the bridge between (shared/api.ts). */
 export type { Api, Bridge, Events } from "./api";
@@ -215,14 +215,27 @@ export interface Question {
   multiSelect?: boolean | undefined;
 }
 
+export interface QuestionRequest {
+  kind: "questions";
+  questions: Question[];
+  /** Display one simple decision as two actions and a separate reply. This does not grant permission. */
+  layout?: "actions" | undefined;
+  /** Set by the app when the first option authorizes a command. A typed answer is always feedback. */
+  confirm?: true | "create_pr" | "merge_pr";
+}
+
+/** Only one question with two distinct choices can authorize a command. */
+export function isConfirmation({ confirm, questions }: QuestionRequest): boolean {
+  const [q] = questions;
+  return !!confirm && questions.length === 1 && !!q && !q.multiSelect && q.options.length === 2 && q.options[0]?.label !== q.options[1]?.label;
+}
+
 /** A tool call waiting for the user to approve it, answer questions or provide a secret for project commands. */
 export type UserRequest = { id: string; threadId: string; reviewer?: string } & (
   | { kind: "approval"; tool: string; summary: string; always?: boolean }
-  | { kind: "questions"; questions: Question[] }
+  | QuestionRequest
   | EnvRequest
-  | Proposal
 );
-
 
 /** A tool call waiting for the user to allow it. `id` is the tool call's. */
 export type Approval = Extract<UserRequest, { kind: "approval" }>;

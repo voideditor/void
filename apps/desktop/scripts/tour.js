@@ -687,20 +687,6 @@ async function teamScreens() {
     await page.click('.panel-toggles button[aria-label="Side panel"]');
   }
 
-  // A pull request preview in the chat, awaiting approval.
-  if (!ONLY.length || ONLY.includes("chat-proposal")) {
-    await openTask("Add the checkout flow");
-    await page.locator(".thread-composer textarea").waitFor();
-    const description = "Adds the checkout page: the cart's items, their totals in cents, and **Pay**, which takes cards and Apple Pay.";
-    await page.fill(".thread-composer textarea", `/tool propose_create_pr ${JSON.stringify({ title: "Add the checkout flow", description })}`);
-    await page.press(".thread-composer textarea", "Enter");
-    const proposal = page.locator(".messages:not([hidden]) .messages-inner > .asks:visible");
-    await proposal.locator(".asks-title", { hasText: "Add the checkout flow" }).waitFor();
-    await shot("chat-proposal");
-    await proposal.getByRole("button", { name: "Not now" }).click();
-    await until(async () => !(await replying(CHAT)), 30000);
-  }
-
   // Two questions at the end of the chat, the first shown.
   if (!ONLY.length || ONLY.includes("chat-asks")) {
     await openTask("Add the checkout flow");

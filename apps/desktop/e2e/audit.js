@@ -186,7 +186,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     done: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
     asking: ["rgb(234, 122, 12)", "rgb(245, 154, 60)"],
     new: ["rgb(9, 105, 218)", "rgb(68, 147, 248)"],
-    running: ["rgb(154, 148, 140)", "rgb(239, 237, 233)"],
+    running: ["rgb(154, 148, 140)", "rgb(188, 185, 179)"],
   };
   // Icon and dot colors follow each session's own status.
   const rowIcons = await page.evaluate(() =>

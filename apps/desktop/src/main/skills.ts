@@ -4,19 +4,19 @@ import type { Skill, SkillId } from "../shared/types";
 import { store } from "./data";
 import type { Handlers } from "./ipc";
 
-/** What an agent follows as it ships a task's work (agent/shipping.ts), for a button, and before it starts on a task. */
+/** Instructions for the Main agent, the Merge branches button and the team's overlap check. */
 const BUILT_IN = [
   {
     id: "push",
     name: "Push",
     description: "A Main agent follows this to push its task's work.",
-    content: "For Push or Commit and push, run the returned command exactly once to push this branch to the approved destination on origin. Leave unrelated files and staged changes alone.\n",
+    content: "Push only this task's commits to origin. Confirm the destination with the user if it's unclear. Never force push.\n",
   },
   {
     id: "create-pr",
     name: "Create PR",
     description: "A Main agent follows this to open its task's pull request.",
-    content: "Open the pull request for the already pushed branch with gh using the approved base, head, title and description. Then call propose_merge_pr to check readiness.\n",
+    content: "Open a PR for the pushed branch. Summarize the changes and the checks you ran in its description.\n",
   },
   {
     id: "merge-pr",
@@ -56,6 +56,14 @@ const list = (): Promise<Skill[]> =>
 
 /** A skill's words, as the user has them. */
 export const skillText = async (id: SkillId): Promise<string> => (await list()).find((skill) => skill.id === id)?.content ?? "";
+
+/** Include the user's edits to each enabled step in the Main agent's instructions. */
+export async function shippingSkills(prs: boolean): Promise<string[]> {
+  const skills = await list();
+  return skills
+    .filter(({ id }) => id === "push" || (prs && (id === "create-pr" || id === "merge-pr")))
+    .map(({ name, content }) => `${name}: ${content.trim()}`);
+}
 
 async function reset(id: SkillId): Promise<Skill[]> {
   await rm(fileOf(id), { force: true });

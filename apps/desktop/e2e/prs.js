@@ -685,11 +685,11 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   );
   const createSkill = page.locator('.skill[data-skill="create-pr"]');
   const skillMenu = createSkill.getByRole("button", { name: "More", exact: true });
+  const defaultCreate = "Open a PR for the pushed branch. Summarize the changes and the checks you ran in its description.\n";
   // Each its name at first: opened, its box.
   await createSkill.locator(".skill-trigger").click();
   check(
-    (await createSkill.locator(".skill-editor").inputValue()) === "Push this branch with git, then open a pull request for it with gh into the branch named (--base; none named, the repository's default), with a title and description that sum up its changes.\n" &&
-      (await skillMenu.count()) === 0,
+    (await createSkill.locator(".skill-editor").inputValue()) === defaultCreate && (await skillMenu.count()) === 0,
     "each as built in, with no Reset",
   );
   await shot("light-skills");
@@ -735,7 +735,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await until(async () => !fs.existsSync(skillFile) && (await skillMenu.count()) === 0, 3000);
   await createSkill.locator(".skill-trigger").click();
   check(
-    !fs.existsSync(skillFile) && (await createSkill.locator(".skill-editor").inputValue()).startsWith("Push this branch") && (await skillMenu.count()) === 0,
+    !fs.existsSync(skillFile) && (await createSkill.locator(".skill-editor").inputValue()) === defaultCreate && (await skillMenu.count()) === 0,
     "Reset puts the built-in one back",
   );
   await page.keyboard.press("Escape");

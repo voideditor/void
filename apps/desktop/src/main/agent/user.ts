@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { SAID_NO } from "../../shared/saidNo";
+import { isActionQuestion } from "../../shared/specState";
 import type { EnvRequest } from "../../shared/types";
 import { ENV_NAME } from "../envVars";
 import { envAnswer } from "../requests";
@@ -9,6 +10,7 @@ import { tool, type ToolContext } from "./context";
 export const ASK_TEXT_TOOL = "ask_user_text";
 
 const itemId = z.number().int().positive().describe("The number of the spec item it's about: it shows under that item");
+const ACTIONS = "Use actions for one decision with two short, distinct, single-line labels, primary first. Put context in the question. Omit descriptions and multi-select.";
 
 /** What's said about an item shows under it and nowhere else: an error naming the items there are, unless it's one. */
 async function known(ctx: ToolContext, input: object): Promise<void> {
@@ -79,11 +81,14 @@ function askTools(ctx: ToolContext) {
       execute: async ({ todos }) => ({ done: todos.filter((t) => t.status === "completed").length, of: todos.length }),
     }),
     ask_user_options: tool({
-      description: spec
-        ? "Ask the user 1 to 4 questions, each with 2 to 4 options to pick from, under an item of their spec; they can also type an answer of their own. Use it when a choice is theirs to make and the answer changes what you do. It doesn't wait: their answers come as a [text <id>] message, and you go on with other items meanwhile."
-        : "Ask the user 1 to 4 questions, each with 2 to 4 options to pick from; they can also type an answer of their own. Use it when a choice is theirs to make (an approach, a name, which of several things) and the answer changes what you do. Waits for their answers.",
+      description:
+        'Ask 1 to 4 questions with 2 to 4 options each when the choice changes what you do. The user can type an answer or skip individual questions. For a simple decision, layout "actions" offers two buttons that answer immediately and a text reply, with no Skip or Submit. Answers never authorize commands. ' +
+        (spec
+          ? "Ask under a spec item. Answers come as a [text <id>] message. Go on with other items meanwhile."
+          : "Waits for answers. If the user answers only some questions, skippedQuestions lists the others."),
       inputSchema: z.object({
         ...(spec && { id: itemId }),
+        layout: z.enum(["actions"]).optional().describe(ACTIONS),
         questions: z
           .array(
             z.object({
@@ -95,19 +100,20 @@ function askTools(ctx: ToolContext) {
           )
           .min(1)
           .max(4),
-      }),
+      }).refine((input) => !input.layout || isActionQuestion(input), ACTIONS),
       execute: async (input, { toolCallId }) => {
         await known(ctx, input);
-        const { questions } = input;
+        const { questions, layout } = input;
         if (new Set(questions.map((q) => q.question)).size < questions.length) throw new Error("Each question must be different.");
         // A spec's show under their item; the answers are a message of their own.
         if (spec) {
           ctx.notify(questions.length === 1 ? "Answer a question" : `Answer ${questions.length} questions`);
           return { asked: true, note: "Their answers will come as a [text <id>] message." };
         }
-        const answers = await ctx.ask(toolCallId, { kind: "questions", questions });
+        const answers = await ctx.ask(toolCallId, { kind: "questions", questions, ...(layout && { layout }) });
         if (typeof answers !== "object" || answers === null) return { skipped: true, note: SAID_NO.skipped };
-        return { answers };
+        const skippedQuestions = questions.flatMap(({ question }) => Object.hasOwn(answers, question) ? [] : [question]);
+        return skippedQuestions.length ? { answers, skippedQuestions } : { answers };
       },
     }),
   };

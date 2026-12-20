@@ -7,7 +7,6 @@ import { firstRun, registerAccount, registerSetup } from "./account";
 import { afterRestart, agentTurnEnded, backgroundLog, stopBackground } from "./agent/agents";
 import { watchMerges } from "./agent/mergeWatch";
 import { report, terminalRan } from "./agent/reports";
-import { turnOver } from "./agent/shipping";
 import { liveReply, onReplyEnded, registerAiIpc, replyingThreads } from "./ai";
 import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytics";
 import { appearance, windowBackground } from "./appearance";
@@ -134,7 +133,6 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   onReplyEnded((threadId, outcome) => {
     void finished(threadId).then(stateChanged);
     void prReviewEnded(threadId).catch((err: unknown) => console.error("A PR review failed:", err));
-    turnOver(threadId);
     // A task's chat may have opened or merged a pull request; its task's chats all done, one merged, it goes on past it (taskLife.ts).
     void turnEnded(threadId, replyingThreads()).then(stateChanged, () => {});
     // The agents' reports held for it as it replied, and its own to its parent, if it has one (agent/reports.ts, agent/agents.ts).

@@ -114,7 +114,7 @@ export function Composer(composer: ComposerProps) {
           input.current?.focus();
         }}
       >
-        {head && <div className="composer-head">{head}</div>}
+        {head && <label className="composer-head">{head}</label>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />
         {onAttach && <AttachMenu box={box} disabled={readOnly} />}
         <textarea

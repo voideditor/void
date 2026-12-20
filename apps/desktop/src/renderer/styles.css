@@ -1140,6 +1140,11 @@ svg.interrupted-icon {
 
 .new-chat .composer-box > .composer-head {
   grid-row: 1;
+  /* Extend the label through the box's padding. Keep the input aligned with the description. */
+  margin: -5px -5px 0 -15px;
+  padding: 5px 5px 0 15px;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  cursor: text;
 }
 
 .new-chat .composer-box > .composer-files {
@@ -1234,11 +1239,6 @@ svg.interrupted-icon {
   overflow: hidden;
 }
 
-/* Its title as far under the box's top as the box's words are under it opened out; a gap, then the description. */
-.composer-head > * {
-  margin: 5px 0 8px;
-}
-
 .composer-props {
   display: flex;
   align-items: center;
@@ -1259,8 +1259,10 @@ svg.interrupted-icon {
 .composer-title {
   display: block;
   width: 100%;
+  height: var(--control-lg);
   padding: 0;
   border: 0;
+  outline: 0;
   background: none;
   font-size: var(--text-lg);
   font-weight: var(--weight-bold);

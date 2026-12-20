@@ -16,7 +16,8 @@ const { promptContext } = require("../dist/main/agent/promptContext");
 const { userMessage } = require("../dist/main/messages");
 const { answerRequest, ask, pendingRequests, questionsAtSend } = require("../dist/main/requests");
 const { Store } = require("../dist/main/store");
-const { questionResult } = require("../dist/shared/specState");
+const { isActionQuestion, questionResult } = require("../dist/shared/specState");
+const { isConfirmation } = require("../dist/shared/types");
 
 const ctx = {
   cwd: "/tmp/project",
@@ -42,15 +43,106 @@ test("a chat message skips only questions already waiting in that chat when it w
   const original = wait("original");
   const answered = wait("answered");
   wait("elsewhere", "questions", "other");
-  for (const kind of ["approval", "env", "proposal"]) wait(kind, kind);
+  for (const kind of ["approval", "env"]) wait(kind, kind);
   const saved = questionsAtSend("chat");
   answerRequest("answered", { "Color?": "Blue" });
   wait("answered");
   wait("later");
   saved();
-  assert.deepEqual(pendingRequests().map((r) => r.id), ["elsewhere", "approval", "env", "proposal", "answered", "later"]);
+  assert.deepEqual(pendingRequests().map((r) => r.id), ["elsewhere", "approval", "env", "answered", "later"]);
   assert.equal(await original, null);
   assert.deepEqual(await answered, { "Color?": "Blue" });
+});
+
+test("only an app confirmation takes a boolean and typed answers stay feedback", async () => {
+  const question = { question: "Push now?", header: "Push", options: [{ label: "Push" }, { label: "Not now" }] };
+  const reply = async (confirm, answer, questions = [question]) => {
+    const id = randomUUID();
+    const result = ask({ id, threadId: "chat", kind: "questions", questions, confirm }, new AbortController().signal, () => {});
+    answerRequest(id, answer);
+    return result;
+  };
+  for (const confirm of [true, "create_pr", "merge_pr"]) {
+    for (const answer of [true, false, null]) assert.equal(await reply(confirm, answer), answer);
+    for (const text of ["Push", "Not now", "Wait\nI need to check something."]) {
+      assert.deepEqual(await reply(confirm, { "Push now?": text }), { "Push now?": text });
+    }
+    assert.equal(await reply(confirm, "always"), null);
+    assert.equal(await reply(confirm, { "Push now?": true }), null);
+    assert.equal(await reply(confirm, true, [{ ...question, multiSelect: true }]), null);
+    assert.equal(await reply(confirm, true, [question, question]), null);
+    assert.equal(await reply(confirm, true, [{ ...question, options: [question.options[0], question.options[0]] }]), null);
+  }
+  assert.equal(await reply(undefined, true), null);
+  assert.deepEqual(await reply(undefined, { "Push now?": "Push" }), { "Push now?": "Push" });
+});
+
+test("Chat and Spec expose actions as an optional layout for one simple decision", async () => {
+  const { asSchema } = await import("ai");
+  const question = { question: "Use this plan?", header: "Plan", options: [{ label: "Use plan" }, { label: "Revise" }] };
+  const pair = (label) => ({ ...question, options: [question.options[0], { label }] });
+  const invalid = [
+    [question, { ...question, question: "Start now?" }],
+    [{ ...question, question: " " }],
+    [{ ...question, multiSelect: true }],
+    [{ ...question, options: [...question.options, { label: "Wait" }] }],
+    [{ ...question, options: [question.options[0], { label: "Wait", description: "More context" }] }],
+    [pair(" use PLAN ")], [pair(" ")], [pair("Two\nlines")],
+  ];
+  for (const spec of [false, true]) {
+    const context = { ...ctx, spec, notify() {}, specItems: async () => [{ id: 1 }] };
+    const tool = createTools(context, {}).ask_user_options;
+    const schema = asSchema(tool.inputSchema);
+    const json = await schema.jsonSchema;
+    assert.equal(json.type, "object");
+    assert.deepEqual(json.properties.layout.enum, ["actions"]);
+    assert.ok(!json.required.includes("layout"));
+    assert.match(systemPrompt(context), /ask_user_options with layout "actions"/);
+    const input = { ...(spec && { id: 1 }), layout: "actions", questions: [question] };
+    assert.deepEqual((await schema.validate({ ...input, confirm: true })).value, input);
+    assert.equal((await schema.validate({ ...input, questions: [pair("Revise the proposed timeline first")] })).success, true);
+    for (const questions of invalid) assert.equal((await schema.validate({ ...input, questions })).success, false);
+    assert.ok(!isActionQuestion({ questions: [question] }));
+    assert.ok(tool.inputSchema.safeParse({ ...input, layout: undefined, questions: [{ ...question, multiSelect: true }] }).success);
+    if (spec) assert.equal((await tool.execute(input, { toolCallId: "plan" })).asked, true);
+  }
+});
+
+test("an ordinary action button or typed reply is an answer, never a command approval", async () => {
+  const question = { question: "Use this plan?", header: "Plan", options: [{ label: "Use plan" }, { label: "Revise" }] };
+  const input = { layout: "actions", questions: [question] };
+  for (const answer of ["Use plan", "Revise", "Wait.\nI have more details."]) {
+    const answers = { [question.question]: answer };
+    const respond = (id, request) => {
+      assert.deepEqual(request, { kind: "questions", ...input });
+      assert.ok(isActionQuestion(request));
+      assert.ok(!isConfirmation(request));
+      return answers;
+    };
+    const tool = createTools({ ...ctx, ask: respond }, {}).ask_user_options;
+    assert.deepEqual(await tool.execute({ ...input, confirm: true }, { toolCallId: "plan" }), { answers });
+  }
+});
+
+test("a partial batch reports only omitted questions as skipped and preserves typed answers", async () => {
+  const questions = ["Host?", "Region?", "Size?", "Notes?"].map((question) => ({ question, header: question, options: [{ label: "A" }, { label: "B" }] }));
+  const submit = (value, batch = questions) => {
+    const respond = (id, request) => {
+      const result = ask({ id, threadId: "chat", ...request }, new AbortController().signal, () => {});
+      answerRequest(id, value);
+      return result;
+    };
+    return createTools({ ...ctx, ask: respond }, {}).ask_user_options.execute({ questions: batch }, { toolCallId: randomUUID() });
+  };
+  const answers = { "Region?": "EU\nPrefer Paris", "Notes?": "Skipped." };
+  const mixed = await submit(answers);
+  assert.deepEqual(mixed, { answers, skippedQuestions: ["Host?", "Size?"] });
+  assert.deepEqual(questionResult({ type: "tool-ask_user_options", state: "output-available", output: mixed }), answers);
+  const full = { "Host?": "A", "Size?": "B", ...answers };
+  assert.deepEqual(await submit(full), { answers: full });
+  const skipped = { skipped: true, note: "The user skipped these questions." };
+  assert.deepEqual(await submit(null), skipped);
+  assert.deepEqual(await submit(null, questions.slice(0, 1)), skipped);
 });
 
 test("only successful question answers and known skips replace tool lines", () => {
@@ -221,21 +313,26 @@ test("a Chat fork keeps the conversation and ordinary tool calls without Spec co
   assert.equal(messages[0].text, "[text 1] Which color?");
 });
 
-test("only the Main agent progresses through each shipping step as soon as the requested change is ready", () => {
-  for (const spec of [false, true]) {
-    const prompt = systemPrompt({ ...ctx, spec });
-    assert.match(prompt, /complete, integrated and checked/);
-    assert.match(prompt, /propose_commit before staging.*propose_push.*propose_create_pr.*propose_merge_pr immediately/);
-    assert.match(prompt, /With yes, take it automatically.*With ask first.*approval button/);
-    assert.match(prompt, /after all checks pass/);
-    assert.match(prompt, /When Void reports checks passed, refresh preferences and call propose_merge_pr again/);
-    assert.match(prompt, /Respect explicit user and project restrictions/);
-    assert.match(prompt, /Not now, leave it alone/);
-  }
-  for (const child of [{ branch: true }, { background: { readOnly: false, branch: null } }, { cwd: null }]) {
-    const other = { ...ctx, lead: null, ...child };
-    assert.doesNotMatch(systemPrompt(other), /propose_(commit|push|create_pr|merge_pr)/);
-    for (const step of ["commit", "push", "create_pr", "merge_pr"]) assert.equal(createTools(other, {})["propose_" + step], undefined);
+test("the Main agent follows project settings through ordinary commands without dedicated Git tools", () => {
+  const retired = ["user_git_preferences", "propose_commit", "propose_push", "propose_create_pr", "propose_merge_pr"];
+  const others = [{ branch: true }, { background: { readOnly: false, branch: null } }, { cwd: null }];
+  for (const context of [ctx, { ...ctx, spec: true }, ...others.map((child) => ({ ...ctx, lead: null, ...child }))]) {
+    const prompt = systemPrompt(context);
+    const tools = createTools(context, {});
+    for (const name of retired) {
+      assert.equal(tools[name], undefined);
+      assert.ok(!prompt.includes(name));
+    }
+    if (context.lead) {
+      assert.match(prompt, /Respect explicit user and project restrictions/);
+      assert.match(prompt, /complete, integrated and checked/);
+      assert.match(prompt, /asks the user a question for Ask first/);
+      assert.match(prompt, /Not now, leave it alone/);
+      assert.match(prompt, /after all checks pass/);
+      assert.match(prompt, /When Void reports checks passed, retry the merge for that exact commit/);
+    } else {
+      assert.doesNotMatch(prompt, /asks the user a question for Ask first/);
+    }
   }
 });
 
@@ -271,6 +368,7 @@ test("Chat questions wait for answers without item IDs, Spec questions attach to
   const spec = createTools({ ...ctx, spec: true, specItems: async () => [{ id: 3 }], notify() {} }, {});
   const call = { toolCallId: "ask" };
   assert.deepEqual(chat.ask_user_text.inputSchema.parse({ awaiting: "Review the plan" }), { awaiting: "Review the plan" });
+  assert.deepEqual(chat.ask_user_options.inputSchema.parse({ questions, confirm: true }), { questions });
   assert.deepEqual(await chat.ask_user_text.execute({ awaiting: "Review the plan" }), { shown: true });
   assert.equal(spec.ask_user_text.inputSchema.safeParse({ awaiting: "Review the plan" }).success, false);
   assert.equal(spec.ask_user_options.inputSchema.safeParse({ questions }).success, false);

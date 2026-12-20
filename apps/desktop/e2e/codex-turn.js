@@ -172,7 +172,7 @@ const messages = () => fs.readFileSync(LOG, "utf8").trim().split("\n").map((line
   check(app?.url === "http://127.0.0.1:9/mcp" && app.default_tools_approval_mode === "approve" && app.bearer_token_env_var === "VOID_MCP_TOKEN", "the app's MCP server, its token by its variable, its tools allowed without asking", app);
   check(JSON.stringify(app?.omit_tools_from) === JSON.stringify(["deferred", "code_mode"]), "its tools offered directly: not deferred to a tool search, nor only inside exec", app?.omit_tools_from);
   check(/ask_user_options/.test(developerInstructions) && /never send_message_to_user_async/.test(developerInstructions) && /never through exec/.test(developerInstructions), "its model told to call the app's tools directly, and ask with them, not with send_message_to_user_async", developerInstructions);
-  check(/dedicated proposal tools/.test(developerInstructions), "the shipping card takes precedence over generic questions", developerInstructions);
+  check(/ask_user_text/.test(developerInstructions) && /bash tool for Git commands/.test(developerInstructions) && !/proposal tools/.test(developerInstructions), "Codex uses ordinary questions and leaves command permissions to Void", developerInstructions);
 
   const answered = said.find((entry) => entry.answered)?.answered;
   check(/ask_user_options/.test(answered?.answers?.q1?.answers?.[0] ?? ""), "its own question (item/tool/requestUserInput) answered by telling it to ask with ask_user_options, not with nothing", answered);

@@ -2,7 +2,7 @@ import type { DynamicToolUIPart, FileUIPart, ToolUIPart, UIMessage } from "ai";
 import { SAYS, reportedAs } from "./reports";
 import { saidNo } from "./saidNo";
 import { forAgent, itemless, userCall, weave, type Action } from "./spec";
-import type { Question, Thread } from "./types";
+import type { Question, QuestionRequest, Thread } from "./types";
 
 /**
  * A spec's items and what's become of each, read from its chat (nothing here loads the ESM-only AI SDK, so main can use it).
@@ -21,7 +21,7 @@ export type ItemState = "queued" | "in_progress" | "stopped" | "done" | "revoked
 export type Followup =
   | { kind: "note"; key: string; text: string }
   | { kind: "visual"; key: string; html: string }
-  | { kind: "options"; key: string; questions: Question[] }
+  | { kind: "options"; key: string; questions: Question[]; layout?: "actions" | undefined }
   | { kind: "ask"; key: string; what: string; message?: string }
   | { kind: "secret"; key: string; name: string }
   | { kind: "reply"; key: string; text: string; answers?: string[] };
@@ -65,6 +65,19 @@ export const fieldsOf = (value: unknown): Fields => (typeof value === "object" &
 const isQuestions = (value: unknown): value is Question[] => Array.isArray(value);
 const isNumbers = (value: unknown): value is number[] => Array.isArray(value) && value.every((n) => typeof n === "number");
 
+/** The first option is primary. Use the same test on new calls and questions restored from a saved chat. */
+export function isActionQuestion({ layout, questions }: Pick<QuestionRequest, "layout" | "questions">): boolean {
+  const [q] = questions;
+  if (layout !== "actions" || questions.length !== 1 || typeof q?.question !== "string" || !q.question.trim() || q.multiSelect) return false;
+  if (!Array.isArray(q.options) || q.options.length !== 2) return false;
+  const labels = new Set<string>();
+  for (const option of q.options) {
+    if (typeof option.label !== "string" || !option.label.trim() || /[\r\n\u2028\u2029]/u.test(option.label) || option.description !== undefined) return false;
+    labels.add(option.label.trim().toLowerCase());
+  }
+  return labels.size === 2;
+}
+
 export function toldText(part: ToolPart): string | null {
   if (toolName(part) !== "tell_user" || part.state === "input-streaming") return null;
   const { text } = fieldsOf(part.input);
@@ -73,7 +86,8 @@ export function toldText(part: ToolPart): string | null {
 
 /** Chat questions store the user's answers by question. Earlier versions recorded a skip as a tool error. */
 export function questionResult(part: ToolPart): "skipped" | Fields | null {
-  if (toolName(part) !== "ask_user_options") return null;
+  const commandReply = toolName(part) === "bash" && part.state === "output-available" && fieldsOf(part.output).ran === false;
+  if (!commandReply && toolName(part) !== "ask_user_options") return null;
   if (part.state === "output-error" && saidNo(part.errorText) === "Skipped") return "skipped";
   if (part.state !== "output-available") return null;
   const { skipped, answers } = fieldsOf(part.output);
@@ -226,7 +240,7 @@ const TOOLS: Partial<Record<string, (item: Item, part: ToolPart, input: Fields) 
     if (part.state === "output-error" || !isQuestions(input.questions)) return;
     // Asked in a chat, not a spec, they wait as a request of their own (Asks); answered there, nothing waits under an item.
     if ((typeof input.id !== "number" && part.state === "input-available") || questionResult(part)) return;
-    item.awaiting.push({ kind: "options", key: part.toolCallId, questions: input.questions });
+    item.awaiting.push({ kind: "options", key: part.toolCallId, questions: input.questions, ...(input.layout === "actions" && { layout: input.layout }) });
   },
   ask_user_text: (item, part, { awaiting, message }) => {
     if (part.state === "output-error" || typeof awaiting !== "string") return;

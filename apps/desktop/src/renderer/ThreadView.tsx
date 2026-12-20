@@ -320,11 +320,11 @@ function useDrawnFrom(count: number): number {
 }
 
 export function MessageList({ messages, incoming, saved, children, planId = null, going = false, ...props }: Omit<Partial<ItemProps>, "message"> & { messages: UIMessage[]; incoming?: ReadonlyMap<string, UIMessage>; saved?: Thread["messages"]; children?: ReactNode }) {
-  const shown = useMemo(() => groupReports(messages.flatMap((m) => steered(m, incoming))), [messages, incoming]);
+  const { shown, previous } = useMemo(() => groupReports(messages.flatMap((m) => steered(m, incoming))), [messages, incoming]);
   const from = useDrawnFrom(shown.length);
   // Only messages with a checklist need the current plan ID. Only the last needs to know if the reply is still going.
   const rows = shown.map((m, i) => (
-    <MessageItem key={m.id} message={m} previous={m.role === "user" ? shown[i - 1] : undefined}
+    <MessageItem key={m.id} message={m} previous={previous.get(m)}
       planId={planOf(m) ? planId : null} going={going && i === shown.length - 1} later={i < from} {...props} />
   ));
   return saved ? withActivity(rows, { shown, messages, saved }, <Fragment key="activity">{children}</Fragment>) : rows;

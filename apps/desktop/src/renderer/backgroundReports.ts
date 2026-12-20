@@ -40,10 +40,11 @@ function join(first: UIMessage, source: UIMessage[]): UIMessage {
  * Reports split a reply in the model's history. Join the pieces for display so the usual tool grouping
  * spans the reports, stopping at visible prose, questions and other messages as it does within a reply.
  */
-export function groupReports(messages: UIMessage[]): UIMessage[] {
+export function groupReports(messages: UIMessage[]) {
   const shown: UIMessage[] = [];
+  const previous = new Map<UIMessage, UIMessage | undefined>();
   let run: UIMessage[] = [];
-  for (const message of messages) {
+  for (const [i, message] of messages.entries()) {
     if (isReport(message)) {
       if (!run.length && shown.at(-1)?.role === "assistant") run = shown.splice(-1);
       run.push(message);
@@ -54,9 +55,11 @@ export function groupReports(messages: UIMessage[]): UIMessage[] {
         shown.push(join(run[0], run));
         run = [];
       }
+      // Only the immediately preceding message can ask the question above a user's answer, not the whole run.
+      if (message.role === "user") previous.set(message, messages[i - 1]);
       shown.push(message);
     }
   }
   if (run[0]) shown.push(join(run[0], run));
-  return shown;
+  return { shown, previous };
 }

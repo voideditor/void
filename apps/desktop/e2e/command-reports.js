@@ -118,10 +118,28 @@ const firstLine = (m) => m.text.split("\n")[0];
   check(title === 'Background command "sleep 1; echo first; echo bg-done; exit 3" failed (exit code 3)' && opened.includes("first\nbg-done"), "in the chat, a line that opens to what it printed", { title, opened });
   await fold.locator(".tool-call-head").click();
 
-  // ---- one that finishes, and one a signal ends
-  await send(background("sleep 1; echo fine"));
+  // ---- a report starts a new turn, even when the preceding reply ended with a question
+  const question = tool("ask_user_text", { awaiting: "Choose a color" });
+  await send(`${background("sleep 1; echo fine")}\n${question}`);
   await reported(2, "the finished command's report, answered");
   check(firstLine(reports()[1]) === '[agent report] Background command "sleep 1; echo fine" finished (exit code 0)' && reports()[1].text.includes("fine"), "one that finishes: exit code 0", reports()[1].text);
+  const chat = page.locator(".messages:not([hidden])");
+  const prompt = saved().messages.at(-3).parts?.find((p) => p.type === "tool-ask_user_text");
+  check(prompt?.state === "output-available" && !(await chat.locator(".asks-title").count()), "the question before the report is no longer waiting", prompt);
+  const bubbleFor = async (text) => {
+    const had = saved().messages.length;
+    await send(text);
+    await turnOver(had, text);
+    return chat.locator(".user-message .message-text").last().innerText();
+  };
+  const request = await bubbleFor("Fix the docs.");
+  check(request === "Fix the docs.", "the old prompt isn't above the next message", request);
+  await send(question);
+  await chat.locator(".asks-title", { hasText: "Choose a color" }).waitFor();
+  const answer = await bubbleFor("Blue");
+  check(answer === "Choose a color\nBlue", "a current prompt stays above its answer", answer);
+
+  // ---- one a signal ends
   await send(background("echo before; sleep 1; kill -KILL $$"));
   await reported(3, "the killed command's report, answered");
   report = reports()[2];

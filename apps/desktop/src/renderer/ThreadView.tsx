@@ -29,7 +29,7 @@ import { RightClickMenus } from "./RightClickMenu";
 import { Running, useWorkLinks } from "./Running";
 import { SpecView } from "./SpecView";
 import { useSteers, withActivity, withSent } from "./Steers";
-import { inputOf, isRecord, isTodo, PendingRequests, showsToolCall, TodoList, ToolGroup, WorkLinks, type OnAnswer, type Part, type Reply } from "./ToolCall";
+import { inputOf, isRecord, isTodo, PendingRequests, planDone, showsToolCall, TodoList, ToolGroup, WorkLinks, type OnAnswer, type Part, type Reply } from "./ToolCall";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { VoidBraille } from "./ui/VoidBraille";
 import { EditingContext, UserBubble } from "./UserBubble";
@@ -276,12 +276,12 @@ function planOf(m: UIMessage): Part | null {
   return plan;
 }
 
-/** Only a new checklist replaces the current one, not another message, steer or turn. */
+/** The latest successful checklist stays across turns. Finishing it clears the plan, never revives an older one. */
 export function latestPlan(messages: UIMessage[]): Part | null {
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
     const plan = m && planOf(m);
-    if (plan) return plan;
+    if (plan) return planDone(plan) ? null : plan;
   }
   return null;
 }
@@ -370,11 +370,8 @@ function UserMessage({ message: m, spec, previous }: Pick<ItemProps, "message" |
 /** A tool call that's a line of its group (see partShown). */
 const IN_GROUP = Symbol("in group");
 
-/**
- * Text, messages, answers and visuals stand on their own. Earlier plans and reports join the calls around them;
- * only the latest plan moves to the end of the chat. Nothing for steps and reasoning.
- */
-function partShown(part: UIMessage["parts"][number], i: number, planId: string | null, onRun: ItemProps["onRun"]): ReactNode | typeof IN_GROUP {
+/** Text, messages, answers and visuals stand on their own. Plans and reports join the calls around them. */
+function partShown(part: UIMessage["parts"][number], i: number, onRun: ItemProps["onRun"]): ReactNode | typeof IN_GROUP {
   if (!isToolUIPart(part)) {
     return part.type === "text" && part.text && <Markdown key={`text-${i}`} text={part.text} onRun={onRun} />;
   }
@@ -384,7 +381,7 @@ function partShown(part: UIMessage["parts"][number], i: number, planId: string |
   const told = toldText(part);
   if (told) return <Markdown key={`told-${i}`} text={told} onRun={onRun} />;
   // A text prompt appears on the waiting card, then above the reply in its bubble.
-  if (!showsToolCall(part) || part.toolCallId === planId || textPrompt(part)) return null;
+  if (!showsToolCall(part) || textPrompt(part)) return null;
   const answers = questionResult(part);
   if (answers === "skipped") return null;
   if (answers) return Object.entries(answers).map(([question, answer], n) =>
@@ -402,13 +399,15 @@ const MessageItem = memo(function MessageItem({ message: m, previous, spec = fal
   const shown: ReactNode[] = [];
   let calls: Part[] = [];
   const show = (node?: ReactNode) => {
+    // Key the group before hiding the active plan so it stays open when a leading plan rejoins it.
     const first = calls.at(0);
-    if (first) shown.push(<ToolGroup key={first.toolCallId} calls={calls} opened={openCalls} />);
+    const visible = planId === null ? calls : calls.filter((part) => part.toolCallId !== planId);
+    if (first && visible.length) shown.push(<ToolGroup key={first.toolCallId} calls={visible} opened={openCalls} />);
     calls = [];
     if (node) shown.push(node);
   };
   for (const [i, part] of m.parts.entries()) {
-    const node = part.type === "data-compaction" ? <Compacted key={`compaction-${i}`} data={part.data} going={going} /> : partShown(part, i, planId, onRun);
+    const node = part.type === "data-compaction" ? <Compacted key={`compaction-${i}`} data={part.data} going={going} /> : partShown(part, i, onRun);
     if (node === IN_GROUP && isToolUIPart(part)) calls.push(part);
     else if (node !== IN_GROUP && node) show(node);
   }

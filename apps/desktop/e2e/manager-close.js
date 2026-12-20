@@ -152,6 +152,8 @@ const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
   const otherClose = page.getByRole("button", { name: "Close Main agent" });
   await otherClose.waitFor({ timeout: 5000 });
   check(await otherClose.isDisabled(), "a different account's local Main agent has a disabled ×");
+  const sessions = await page.locator(".project-tasks .row .label").allTextContents();
+  check(same(sessions, [MANAGER.title]), "another account's local session opens from the board but stays out of the sidebar", sessions);
   await checkTabOverlay(page, manager, check);
   const refused = await page.evaluate((id) => window.api.replaceManager(id, null).then(() => false, (err) => String(err).includes("Only the owner")), OTHER.id);
   check(refused && words(OTHER.id).includes("Keep this conversation"), "the app also refuses a direct close before changing the other account's chat");

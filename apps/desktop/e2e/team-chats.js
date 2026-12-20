@@ -218,6 +218,13 @@ const threads = () =>
   await showKanban();
   await page.locator('.kanban .task-row[data-title="Add dark mode"]').waitFor({ timeout: 20000 });
   check(true, "signed in to the stand-in cloud: Sam's shared task is on the board");
+  const expand = page.locator('.tree .row-expand[aria-description="demo"]');
+  if (await expand.getAttribute("aria-expanded") !== "true") await expand.click();
+  const checkSidebar = async (what) => {
+    const names = await page.locator(".project-tasks .row .label").allTextContents();
+    check(same(names.sort(), ["Login page", "Make a dark mode toggle"]), what, names);
+  };
+  await checkSidebar("only the user's own sessions in the sidebar, here and on another computer");
   // The Main agent’s menu on someone else's Spec task works from an agent tab too. Both views are read-only.
   await page.locator('.kanban .task-row[data-title="Add dark mode"]').click();
   const shared = page.locator('.remote-task[data-title="Add dark mode"]');
@@ -234,9 +241,15 @@ const threads = () =>
   await pickSpecView(page, "Back to spec view");
   await specItem.waitFor();
   check((await shared.locator(".thread-composer").count()) === 0, "the shared Spec returns with its items and no composer");
-  await showKanban();
-  await page.locator('.kanban .task-row[data-title="Login page"]').click();
+  await checkSidebar("opening Sam's session and agent doesn't add either to the sidebar");
+  const login = page.locator('.project-tasks .row[data-title="Login page"] .row-main');
+  await login.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "View on board" }).waitFor();
+  await page.keyboard.press("b");
+  await page.locator('.kanban .task-row[data-title="Login page"][data-linked]').waitFor();
+  await login.dblclick();
   await page.locator(".remote-task .message", { hasText: "Make the login page" }).waitFor();
+  check((await page.locator(".project-tasks .row-input").count()) === 0, "a session from another computer opens without renaming");
   await checkNoSpecMenu(page, page.getByRole("tab", { name: "Main agent", exact: true }));
 
   // The user's own task here is shared once the app's up (its chat's messages too), as teammates see it.

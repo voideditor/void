@@ -121,12 +121,11 @@ async function checkRemoteMainClose(page, selected) {
   assert.equal(await page.locator('.remote-task .main-tab[data-state="active"]').innerText(), selected);
 }
 
-// Every session gets its own ⋯ and right-click menu, including ones on another computer.
+// A teammate's session still has its ⋯ and right-click menu on the board.
 async function checkRemoteMenus(page) {
-  const board = page.locator('.task-row[data-remote][data-title="Review checkout"]:visible');
-  const side = page.locator('.project-tasks .row[data-title="Review checkout"]');
+  const row = page.locator('.task-row[data-remote][data-title="Review checkout"]:visible');
   const menu = page.locator('.menu[role="menu"]:visible');
-  const check = async (row, rightClick) => {
+  const check = async (rightClick) => {
     assert.equal(await row.locator('[data-activity="new"]').count(), 0);
     if (rightClick) await row.click({ button: "right" });
     else {
@@ -141,49 +140,17 @@ async function checkRemoteMenus(page) {
   };
   await page.locator(".sidebar-head-label").click();
   await page.getByText("All projects", { exact: true }).first().waitFor();
-  await check(board, true);
+  assert.equal(await row.locator(".task-person .avatar").innerText(), "SR");
+  await check(true);
   await menu.getByRole("menuitem", { name: "View on board" }).click();
   await page.locator(".board-title", { hasText: "Demo" }).waitFor();
   await page.locator('.kanban .task-row[data-remote][data-title="Review checkout"][data-linked]').waitFor();
-  await check(board, false);
-  await page.keyboard.press("Escape");
-  await board.click();
-  await page.locator(".remote-task").waitFor();
-  const avatar = side.locator(".task-person .avatar");
-  const title = side.locator(".row-main .label");
-  // A modal context menu hides the sidebar from the accessibility tree while it stays on screen.
-  const more = side.locator('button[aria-label="More"]');
-  await page.mouse.move(0, 0);
-  await avatar.waitFor();
-  assert.equal(await avatar.innerText(), "SR");
-  const resting = await avatar.boundingBox();
-  const label = await title.boundingBox();
-  assert.ok(label.x + label.width <= resting.x);
-  assert.ok(await more.isHidden());
-  await side.hover();
-  await more.waitFor();
-  const button = await more.boundingBox();
-  assert.ok(await avatar.isHidden());
-  assert.deepEqual(await title.boundingBox(), label, "the title stays in place when ⋯ appears");
-  assert.equal(resting.x + resting.width / 2, button.x + button.width / 2, "⋯ replaces the avatar at the right edge");
-  assert.equal(resting.y + resting.height / 2, button.y + button.height / 2);
-  await page.mouse.move(0, 0);
-  await avatar.waitFor();
-  await check(side, true);
-  await page.mouse.move(0, 0);
-  assert.ok(await avatar.isHidden() && await more.isVisible(), "the menu keeps the avatar hidden after the pointer leaves");
-  await page.keyboard.press("b");
-  await page.locator('.kanban .task-row[data-remote][data-title="Review checkout"][data-linked]').waitFor();
-  assert.equal(await board.evaluate((row) => row.getAnimations().find((a) => a.animationName === "linked")?.effect.getTiming().iterations), 2);
-  await check(side, false);
-  await page.mouse.move(0, 0);
-  assert.ok(await avatar.isHidden() && await more.isVisible());
+  assert.equal(await row.evaluate((el) => el.getAnimations().find((a) => a.animationName === "linked")?.effect.getTiming().iterations), 2);
+  await check(false);
   await capture(page, "remote-menu");
   await page.keyboard.press("Escape");
-  await side.locator(".row-main").click();
-  await page.locator(".remote-task").waitFor();
-  await side.locator(".row-main").dblclick();
-  assert.equal(await page.locator(".project-tasks .row-input").count(), 0);
+  await row.click();
+  await page.locator('.remote-task[data-title="Review checkout"]').waitFor();
 }
 
 async function declined(page, request) {

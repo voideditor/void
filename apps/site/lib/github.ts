@@ -2,6 +2,15 @@
 const PATH = "voideditor/void";
 export const REPO = `https://github.com/${PATH}`;
 
+// A slow API must not hold up prerendering. Both reads have usable offline fallbacks.
+function repository(path: string, revalidate: number) {
+  return fetch(`https://api.github.com/repos/${PATH}${path}`, {
+    headers: { accept: "application/vnd.github+json" },
+    next: { revalidate },
+    signal: AbortSignal.timeout(1500),
+  });
+}
+
 /**
  * The app for each platform and chip, by how its file's name ends in a release, as CI publishes them
  * (.github/workflows/release.yml, by apps/desktop/electron-builder.yml's artifact names): whatever the app's called. A Mac whose
@@ -36,7 +45,7 @@ export const NAMED: Files = {
  */
 export async function latestFiles(): Promise<Files> {
   try {
-    const response = await fetch(`https://api.github.com/repos/${PATH}/releases/latest`, { headers: { accept: "application/vnd.github+json" }, next: { revalidate: 600 } });
+    const response = await repository("/releases/latest", 600);
     if (!response.ok) return NAMED;
     const { assets } = (await response.json()) as { assets?: { name?: unknown }[] };
     const names = (assets ?? []).map((asset) => asset.name).filter((name): name is string => typeof name === "string");
@@ -54,7 +63,7 @@ export async function latestFiles(): Promise<Files> {
 /** Fetch the official repository's star count at most hourly. Leave it off the buttons if GitHub is unavailable. */
 export async function gitHubStars(): Promise<number | null> {
   try {
-    const response = await fetch(`https://api.github.com/repos/${PATH}`, { headers: { accept: "application/vnd.github+json" }, next: { revalidate: 3600 } });
+    const response = await repository("", 3600);
     if (!response.ok) return null;
     const { stargazers_count: count } = (await response.json()) as { stargazers_count?: unknown };
     return typeof count === "number" ? count : null;

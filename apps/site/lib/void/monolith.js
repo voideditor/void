@@ -77,7 +77,9 @@ function reach(eye, target) {
  */
 export function mountMonolith(canvas, { topAt } = {}) {
   // The page's own buffer gets only full-screen passes, the sky and the cube's layer: nothing in it to antialias.
-  const gl = canvas.getContext('webgl2', { antialias: false });
+  // On software renderers a single frame can take hundreds of milliseconds. Keep the cube, drawn once.
+  const fast = canvas.getContext('webgl2', { antialias: false, failIfMajorPerformanceCaveat: true });
+  const gl = fast || canvas.getContext('webgl2', { antialias: false });
   if (!gl) return () => {};
   // The two front walls keep their texture; the rear walls and caps close the cube in solid black. Neither needs its faces'
   // band and asteroid made (a sixth of a second's work, as the page loads), but the front walls in the solid look: through,
@@ -86,7 +88,7 @@ export function mountMonolith(canvas, { topAt } = {}) {
   const rear = createCube(gl, { faces: ['top', 'back', 'rear', 'bottom'], layers: false });
   // through: the V runs on past the faces it crosses far enough to reach the cube's edges, where it's cut (toEdges)
   const inside = LOOK === 'through' ? createInterior(gl, { stars: 1600, outside: 0.8 }) : null;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let reduced = !fast || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // the sky's hash, and its value noise in octaves
   const HASH = `
@@ -277,7 +279,7 @@ export function mountMonolith(canvas, { topAt } = {}) {
     w = canvas.clientWidth;
     h = canvas.clientHeight;
     device = window.devicePixelRatio || 1;
-    dpr = Math.min(2, device);
+    dpr = Math.min(fast ? 2 : 1, device);
     if (w * h * dpr * dpr > 5.2e6) dpr = Math.sqrt(5.2e6 / (w * h)); // a big screen at full density costs too much
     const W = Math.max(1, Math.round(w * dpr));
     const H = Math.max(1, Math.round(h * dpr));
@@ -423,49 +425,42 @@ export function mountMonolith(canvas, { topAt } = {}) {
     sky.draw();
   }
 
-  // reduced motion: one still, the concept's rest, drawn again when the canvas's size changes or the copy's font loads
-  if (reduced) {
-    let stopped = false;
-    const still = () => {
-      if (stopped) return;
-      fit();
-      draw(6);
-    };
-    const ro = new ResizeObserver(still);
-    ro.observe(canvas);
-    document.fonts?.ready.then(still);
-    still();
-    return () => {
-      stopped = true;
-      ro.disconnect();
-      freeLayer();
-      freeGround();
-    };
-  }
-
-  // The canvas's size is read again when it changes (and the copy's place with it, once its font has loaded, and now and
-  // then besides), not every frame.
-  const ro = new ResizeObserver(() => {
-    dirty = true;
-  });
-  ro.observe(canvas);
-  document.fonts?.ready.then(() => {
-    dirty = true;
-  });
-
-  // otherwise the loop, while the hero is on screen
+  // Some software renderers accept failIfMajorPerformanceCaveat but still take hundreds of ms
+  // per frame. After three consecutive slow frames use the reduced-motion still until unmount.
   let raf = 0;
   let visible = true;
   let frames = 0;
+  let previous = 0;
+  let slow = 0;
+  let lastSize;
   const t0 = performance.now();
   const tick = (now) => {
+    raf = 0;
+    if (!visible) return;
     if (dirty || (window.devicePixelRatio || 1) !== device) fit();
     else if (++frames % 60 === 0) readRoof();
+    slow = previous && now - previous > 100 ? slow + 1 : 0;
+    previous = now;
+    if (slow >= 3) reduced = true;
+    if (reduced) {
+      const size = `${canvas.width} ${canvas.height} ${roof}`;
+      if (size !== lastSize) draw(6);
+      lastSize = size;
+      return;
+    }
     draw((now - t0) / 1000);
-    raf = visible ? requestAnimationFrame(tick) : 0;
+    raf = requestAnimationFrame(tick);
   };
+  const resize = () => {
+    dirty = true;
+    if (visible && !raf) raf = requestAnimationFrame(tick);
+  };
+  const ro = new ResizeObserver(resize);
+  ro.observe(canvas);
+  document.fonts?.ready.then(resize);
   const io = new IntersectionObserver(([e]) => {
     visible = e.isIntersecting;
+    previous = 0;
     if (visible && !raf) raf = requestAnimationFrame(tick);
   });
   io.observe(canvas);

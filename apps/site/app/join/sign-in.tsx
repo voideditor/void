@@ -114,6 +114,12 @@ export default function SignIn({ title, detail, desktopHref, initialError }: Pro
             <FaGoogle aria-hidden="true" />
             Continue with Google
           </button>
+          <p className={styles.text}>
+            Void uses your Google email and profile for your account and team.{" "}
+            <a className={styles.link} href="/privacy" target="_blank" rel="noreferrer">Privacy</a>
+            {" · "}
+            <a className={styles.link} href="/terms" target="_blank" rel="noreferrer">Terms</a>
+          </p>
           <div className={styles.or}>{desktopHref ? "or email" : "or"}</div>
           <form className={styles.form} onSubmit={(event) => signIn(event, stage.signUp)}>
             <input className={styles.input} type="email" aria-label="Email" placeholder="Email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />

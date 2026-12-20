@@ -1,5 +1,8 @@
 import { gitHubStars } from "../lib/github";
 import { siteUrl } from "../lib/site-url";
+import "./app-window.css";
+import "./stars.css";
+import "./worktree-race.css";
 import SideStars from "./side-stars";
 import Sky from "./sky";
 import Downloads, { DownloadButton, GitHubButton } from "./downloads";
@@ -70,6 +73,10 @@ export default async function Home() {
             <DownloadButton className="button primary" />
             <GitHubButton label="GitHub" stars={null} />
           </div>
+          <p className="subtext">
+            If you sign in with Google, Void uses your email and profile to identify you and connect
+            you with your team. <a href="/privacy">Privacy</a>
+          </p>
         </section>
       </div>
     </main>

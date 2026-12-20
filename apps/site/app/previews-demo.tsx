@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import {
   LuAppWindow,
   LuArrowLeft,
@@ -361,21 +361,30 @@ function Page({ design, play }: { design: number; play: boolean }) {
 }
 
 /**
- * The simulation, drawn into its canvas, its star and planets in CSS over it (worlds.css), before the page is first shown (a
- * few seconds of it run already, so it's never blank): running once the walkthrough plays; with reduced motion, or before it
- * plays (as the page is first drawn, at its end), one frame of it, still.
+ * Initialize each simulation only when its tab is shown and the canvas approaches the viewport.
+ * This skips the three hidden simulations when the walkthrough resets during hydration.
  */
 function Canvas({ sim, play, stat }: { sim: SimKind; play: boolean; stat: RefObject<HTMLSpanElement | null> }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const bodies = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
+  useEffect(() => {
     const canvas = ref.current;
     const layer = bodies.current;
-    const still = !play || matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!canvas || !layer) return;
-    return runSim(canvas, layer, sim, still, (text) => {
-      if (stat.current) stat.current.textContent = text;
-    });
+    let stop: (() => void) | undefined;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return;
+      observer.disconnect();
+      const still = !play || matchMedia("(prefers-reduced-motion: reduce)").matches;
+      stop = runSim(canvas, layer, sim, still, (text) => {
+        if (stat.current) stat.current.textContent = text;
+      });
+    }, { rootMargin: "200px" });
+    observer.observe(canvas);
+    return () => {
+      observer.disconnect();
+      stop?.();
+    };
   }, [sim, play, stat]);
   return (
     <>

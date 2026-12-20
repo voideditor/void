@@ -652,6 +652,11 @@ button.button {
   font-size: 15px;
 }
 
+.closing .subtext {
+  margin-top: var(--inset);
+  text-align: center;
+}
+
 @media (max-width: 600px) {
   .closing-actions {
     flex-direction: column;

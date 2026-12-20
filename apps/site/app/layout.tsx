@@ -7,13 +7,10 @@ import { SiteAccount } from "./site-account";
 import SiteFooter from "./site-footer";
 import SiteHeader from "./site-header";
 import "./globals.css";
-import "./app-window.css";
-import "./stars.css";
-import "./worktree-race.css";
 
 export const metadata: Metadata = {
   title: "Void",
-  icons: { icon: { url: "/brand/favicon.png", type: "image/png", sizes: "1200x1200" } },
+  icons: { icon: { url: "/brand/void-icon-64.png", type: "image/png", sizes: "64x64" } },
   description: "Void is an experimental AI coding tool.",
 };
 

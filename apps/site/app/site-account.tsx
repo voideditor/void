@@ -3,7 +3,7 @@
 import type { User } from "@supabase/supabase-js";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { isSignInPage, supabase } from "../lib/supabase";
+import { isSignInPage, sessionKey } from "../lib/supabase-config";
 
 export type Account = { user: User | null; error?: string; desktop?: boolean };
 const BrowserAccount = createContext<Account | undefined>(undefined);
@@ -17,7 +17,9 @@ export const accountKey = ({ user, desktop, error }: Account) => JSON.stringify(
 
 export function SiteAccount({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<Account>();
-  const billing = usePathname() === "/billing";
+  const path = usePathname();
+  const billing = path === "/billing";
+  const callback = isSignInPage(path);
 
   useEffect(() => {
     const { hash, search, pathname } = window.location;
@@ -32,10 +34,11 @@ export function SiteAccount({ children }: { children: ReactNode }) {
     let active = true;
     let unsubscribe: (() => void) | undefined;
     async function watch() {
+      const { supabase } = await import("../lib/supabase");
+      if (!active) return;
       const auth = supabase().auth;
       const { error } = await auth.initialize();
       if (!active) return;
-      const callback = isSignInPage(pathname);
       const googleError = callback && (query.get("error_description") || query.get("error"));
       if (callback && (query.has("code") || googleError)) {
         window.history.replaceState(window.history.state, "", pathname);
@@ -47,14 +50,31 @@ export function SiteAccount({ children }: { children: ReactNode }) {
       });
       unsubscribe = data.subscription.unsubscribe;
     }
-    void watch().catch(() => {
-      if (active) setAccount({ user: null, error: "Couldn’t load your account. Try again." });
-    });
+    function start() {
+      window.removeEventListener("storage", onStorage);
+      void watch().catch(() => {
+        if (active) setAccount({ user: null, error: "Couldn’t load your account. Try again." });
+      });
+    }
+    // A visitor without a session can still sign in from another tab.
+    function onStorage(event: StorageEvent) {
+      if (event.key === sessionKey && event.newValue) start();
+    }
+    let needsAuth = true;
+    try {
+      needsAuth = callback || !!localStorage.getItem(sessionKey);
+    } catch { /* Let the SDK handle unavailable storage. */ }
+    if (needsAuth) start();
+    else {
+      setAccount({ user: null });
+      window.addEventListener("storage", onStorage);
+    }
     return () => {
       active = false;
+      window.removeEventListener("storage", onStorage);
       unsubscribe?.();
     };
-  }, [billing]);
+  }, [billing, callback]);
 
   return (
     <BrowserAccount.Provider value={account}>

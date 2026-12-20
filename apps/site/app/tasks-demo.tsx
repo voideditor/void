@@ -178,7 +178,7 @@ export default function TasksDemo() {
       >
         <Sidebar projects={["web"]} board="web" />
         <TitleBar project="web" />
-        <main className="aw-main">
+        <div className="aw-main">
           <div className="aw-groups">
             {frame.tasks.length === 0 ? (
               <p className="aw-empty">Send a task to get started</p>
@@ -212,7 +212,7 @@ export default function TasksDemo() {
             )}
           </div>
           <TaskBox typed={frame.typed} pressed={frame.pointer === "press"} typedRef={typedRef} />
-        </main>
+        </div>
         <Pointer pointerRef={pointerRef} />
       </div>
       <Replay shown={ended} onClick={replay} />

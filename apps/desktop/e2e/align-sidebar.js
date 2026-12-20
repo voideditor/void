@@ -34,11 +34,12 @@ const FRESH = path.join(WORK, "demo-fresh");
 /** How far an icon's middle may be from its words' lowercase letters' middle, and other things that should line up. */
 const NEAR = 0.5;
 /**
- * How far a board row's status (its icon, its dot, its Status button's icon) is out from where its heading's name
- * starts, further from its title (the user's call, Dec 19: "the status hoverable thing is too close to the text it should be
- * further left"): its 14 then ends 13 before its title (22 + 5 − 14).
+ * How far a board row's title is past where its heading's name starts: its status (its icon, its dot, its Status button's
+ * icon) under the name, then 13 to its title (the user's call, Dec 19: "the status hoverable thing is too close to the text
+ * it should be further left"; its priority first, under the heading's arrow: "2 columns before the text, priority then
+ * status"): 14 + 13.
  */
-const STATUS_OUT = 5;
+const TITLE_IN = 27;
 
 let failures = 0;
 function check(ok, what, got) {
@@ -332,8 +333,8 @@ function kanbanRows() {
       row: box(row),
       // Each column's left edge.
       columns: [...row.children].map((el) => box(el).x),
-      // Just me, immediately after the line counts.
-      ghost: box(title?.querySelector(":scope > .task-share-icon svg")),
+      // Just me, in its who column (the user's call, Dec 19: "the justme move to the who or justme").
+      ghost: box(row.querySelector(":scope > .task-person > .task-share-icon svg")),
       background: [getComputedStyle(row).background, fill.background, fill.boxShadow].join(" "),
       label: text(title?.querySelector(":scope > .label")),
       // Its state's dot, in its first column (RowState's: its Status button, laid over it, has none); its pull requests' button.
@@ -348,6 +349,7 @@ function kanbanRows() {
       lines: box(title?.querySelector(":scope > .line-counts")),
       history: box(row.querySelector(":scope > .task-history")),
       priority: box(row.querySelector(":scope > .task-priority")),
+      priorityIcon: box(row.querySelector(":scope > .task-priority .priority-icon")),
       creator: box(row.querySelector(":scope > .task-person")),
       added: text(title?.querySelector(":scope > .line-counts .added")),
       prs: box(row.querySelector(":scope > .task-history .row-pr svg")),
@@ -620,22 +622,23 @@ function checkKanban(theme, { rows, headings }) {
   const privateRow = rows.find((r) => r.name === T.dirty.title);
   const teamRow = rows.find((r) => r.name === T.feature.title);
   check(
-    privateRow?.ghost && privateRow.lines && privateRow.lines.r + 8 === privateRow.ghost.x &&
+    privateRow?.ghost && Math.abs(privateRow.ghost.cx - privateRow.creator.cx) <= 0.5 &&
       teamRow && !teamRow.ghost && privateRow.timeCell.x === teamRow.timeCell.x && privateRow.background === teamRow.background,
-    at("only private tasks show Just me, 8px after the line counts. Both rows keep matching backgrounds and aligned timestamps"),
-    [privateRow, teamRow].map((r) => [r?.name, r?.background, r?.ghost, r?.lines]),
+    at("only private tasks show Just me, in the who column where a face would be. Both rows keep matching backgrounds and aligned timestamps"),
+    [privateRow, teamRow].map((r) => [r?.name, r?.background, r?.ghost, r?.creator]),
   );
   const counts = rows.filter((r) => r.lines);
   check(
-    counts.some((r) => !r.prs) && counts.every((r) => r.lines.x >= r.label.box.r + 8 && (r.ghost ?? r.lines).r === r.title.r && r.title.r + 8 === r.history.x),
-    at("line counts and the optional Just me icon end 8px before the history column, including when it is empty"),
+    counts.some((r) => !r.prs) && counts.every((r) => r.lines.x >= r.label.box.r + 8 && r.lines.r === r.title.r && r.title.r + 8 === r.history.x),
+    at("line counts end 8px before the history column, including when it is empty"),
     counts.map((r) => [r.name, r.label.box.r, r.lines.x, r.lines.r, r.ghost, r.history, r.title.r]),
   );
   check(
-    rows.every((r) => [r.history, r.priority, r.creator, r.timeCell].every((cell, i) => cell.w === 24 && cell.x === r.history.x + 32 * i)
-      && (!r.prs || r.prs.cx === r.history.cx) && (!r.person || r.person.cx === r.creator.cx)),
-    at("history, priority, creator and time columns are centered 32px apart with empty columns reserved"),
-    rows.map((r) => [r.name, r.history.cx, r.priority.cx, r.creator.cx, r.timeCell.cx]),
+    rows.every((r) => [r.history, r.creator, r.timeCell].every((cell, i) => cell.w === 24 && cell.x === r.history.x + 32 * i)
+      && (!r.prs || r.prs.cx === r.history.cx) && (!r.person || r.person.cx === r.creator.cx)
+      && r.priority.w === 14 && Math.abs(r.priority.x - r.row.x - 8) <= 0.5),
+    at("history, who and time columns are centered 32px apart with empty columns reserved; its priority first, 14 wide, 8 in"),
+    rows.map((r) => [r.name, r.priority.x - r.row.x, r.priority.w, r.history.cx, r.creator.cx, r.timeCell.cx]),
   );
   const centered = offCenter(
     rows.flatMap((r) => [
@@ -700,12 +703,14 @@ function checkKanban(theme, { rows, headings }) {
           [`${h.group}'s height off ${named(r)}'s`, h.edges.h, r.row.h],
         ]),
       ),
-      // Its rows a level in (the user's call, Dec 17), their titles past its name (22); their status 5 further out than where
-      // its name starts (STATUS_OUT): their icons (its Status button's too) 5 before its name, a dot (8 across) by its middle
-      // 2 in (7 − 5); their Status buttons a square (28) on their icons, 7 out every way, so each ends 6 before its title.
-      ...offBy(under.filter((r) => r.icon).map((r) => [`${h.group}'s name − 5 over ${named(r)}'s icon`, h.label.left - STATUS_OUT, r.icon.x])),
-      ...offBy(under.filter((r) => r.status).map((r) => [`${h.group}'s name − 5 over ${named(r)}'s Status button's icon`, h.label.left - STATUS_OUT, r.status.x])),
-      ...offBy(under.filter((r) => r.dot).map((r) => [`${h.group}'s name − 5 over ${named(r)}'s dot`, h.label.left + 7 - STATUS_OUT, r.dot.cx])),
+      // Its rows a level in (the user's call, Dec 17), their titles past its name (TITLE_IN, 27); their status under its name:
+      // their icons (its Status button's too) where its name starts, a dot (8 across) by its middle 7 in; their Status
+      // buttons a square (28) on their icons, 7 out every way, so each ends 6 before its title; their priorities first,
+      // under its arrow (the user's call, Dec 19: "2 columns before the text, priority then status").
+      ...offBy(under.filter((r) => r.icon).map((r) => [`${h.group}'s name over ${named(r)}'s icon`, h.label.left, r.icon.x])),
+      ...offBy(under.filter((r) => r.status).map((r) => [`${h.group}'s name over ${named(r)}'s Status button's icon`, h.label.left, r.status.x])),
+      ...offBy(under.filter((r) => r.dot).map((r) => [`${h.group}'s name over ${named(r)}'s dot`, h.label.left + 7, r.dot.cx])),
+      ...offBy(under.filter((r) => r.priorityIcon).map((r) => [`${h.group}'s arrow over ${named(r)}'s priority`, h.caret.cx, r.priorityIcon.cx])),
       ...offBy(
         under.filter((r) => r.statusButton && r.status).flatMap((r) => [
           [`${named(r)}'s Status button's left off its icon's − 7`, r.statusButton.x, r.status.x - 7],
@@ -715,7 +720,7 @@ function checkKanban(theme, { rows, headings }) {
           [`${named(r)}'s Status button's end + 6 off its title`, r.statusButton.r + 6, r.title.x],
         ]),
       ),
-      ...offBy(under.map((r) => [`${named(r)}'s title a level past ${h.group}'s name`, h.label.left + 22, r.label?.left ?? 0])),
+      ...offBy(under.map((r) => [`${named(r)}'s title a level past ${h.group}'s name`, h.label.left + TITLE_IN, r.label?.left ?? 0])),
       ...offPixels([[`${h.group}'s caret`, h.caret]]),
       ...(h.count ? offBy([[`${h.group}'s count off its name's baseline`, h.count.baseline, h.label.baseline]]) : [`${h.group}'s count missing`]),
     ];

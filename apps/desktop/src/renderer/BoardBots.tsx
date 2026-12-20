@@ -77,19 +77,19 @@ function BotRow({ bot, color, place, me, menu, renaming, onRenamed, onOpen }: { 
         onOpen();
       }}
     >
-      <span className="task-state">
-        <BotIcon color={color} />
-      </span>
-      <span className="task-title">
-        {renaming ? <NameInput className="row-input" label="Name" value={bot.name} onDone={onRenamed} /> : <NameIn id={bot.id} className="label" text={bot.name} />}
-        {place && <span className="task-place">{place}</span>}
-      </span>
       <span className="task-priority">
         {bot.priority && (
           <MoreMenu entries={botPriorityMenu(bot)} label={`Priority: ${PRIORITY_LABEL[bot.priority]}`} className="row-button">
             <PriorityIcon priority={bot.priority} />
           </MoreMenu>
         )}
+      </span>
+      <span className="task-state">
+        <BotIcon color={color} />
+      </span>
+      <span className="task-title">
+        {renaming ? <NameInput className="row-input" label="Name" value={bot.name} onDone={onRenamed} /> : <NameIn id={bot.id} className="label" text={bot.name} />}
+        {place && <span className="task-place">{place}</span>}
       </span>
       <RowPerson person={me} />
       <span className="task-time" />

@@ -338,7 +338,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   const group = await row("Tidy the footer").evaluate((r) => r.closest(".kanban-group").dataset.group);
   check(!!tidy?.worktreePath && tidy.visibility === "private" && !tidy.unassigned && group === "in_progress" && after === plain.page, "7. Enter starts a private task in In progress, then turns Just me off", { visibility: tidy?.visibility, group, after });
   check(
-    (await row("Tidy the footer").locator('.task-title > .task-share-icon[aria-label="Just me"] svg.lucide-user').count()) === 1 &&
+    (await row("Tidy the footer").locator('.task-person > .task-share-icon[aria-label="Just me"] svg.lucide-user').count()) === 1 &&
       (await row("Build the checkout page").evaluate((r) => r.getAttribute("aria-description") === "Shared with team" && !r.querySelector(".task-share-icon"))),
     "8. Private tasks show one person. Shared tasks have an accessible description and no icon",
   );

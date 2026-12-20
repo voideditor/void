@@ -15,7 +15,7 @@ import { PullRequestIcon } from "./PullRequestIcon";
 import { readPr, useReadMenu } from "./queries";
 import { OpeningRemote, readRemote } from "./remoteReads";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
-import { RowPerson, RowShare } from "./RowPeople";
+import { RowPerson } from "./RowPeople";
 import { ActivityDot, StateIcon, type Activity } from "./stateIcons";
 import { useNow } from "./clock";
 import { NameIn } from "./ui/NameIn";
@@ -130,6 +130,8 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
         onOpen();
       }}
     >
+      {/* Its priority first, then where its status goes (the user's call, Dec 19: "2 columns before the text, priority then status"). */}
+      <RowPriority row={row} />
       {/* Where its status goes, as a sidebar row's (RowState); here a button that changes it (RowStatus). */}
       <span className="task-state">
         <RowStatus row={row} />
@@ -137,15 +139,13 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
         {lines}
-        <RowShare shared={row.shared} />
         {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
       <span className="task-history">
         <RowHistory row={row} onOpen={onOpenPr} onChanges={onOpenChanges} />
       </span>
-      <RowPriority row={row} />
-      <RowPerson person={row.person} />
+      <RowPerson person={row.person} shared={row.shared} />
       <RowTime at={row.at} />
       <span className="row-buttons task-more">
         <MoreMenu entries={menu} align="end" />

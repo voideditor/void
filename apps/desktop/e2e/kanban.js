@@ -226,15 +226,16 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     return [getComputedStyle(r).background, fill.background, fill.boxShadow].join(" ");
   });
   const sharing = (name) => row(name).evaluate((r) => {
-    const title = r.querySelector(".task-title");
-    const icon = title.querySelector(':scope > .task-share-icon[aria-label="Just me"] svg.lucide-user');
-    const creator = r.querySelector(".task-person").getBoundingClientRect();
+    // Just me in its who column, where a face would be (the user's call, Dec 19: "the justme move to the who or justme").
+    const who = r.querySelector(":scope > .task-person");
+    const icon = who.querySelector(':scope > .task-share-icon[aria-label="Just me"] svg.lucide-user');
+    const creator = who.getBoundingClientRect();
     const time = r.querySelector(".task-time").getBoundingClientRect();
     return {
       description: r.getAttribute("aria-description"),
       unmarked: !r.querySelector(".task-share-icon"),
       justMe: icon?.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && icon.getBoundingClientRect().width === 14,
-      atEnd: !title.querySelector(".line-counts") && icon?.getBoundingClientRect().right === title.getBoundingClientRect().right,
+      inWho: !!icon && Math.abs(icon.getBoundingClientRect().left + 7 - (creator.left + creator.width / 2)) <= 0.5,
       x: icon?.getBoundingClientRect().left,
       timeX: time.left, gap: time.left - creator.right, timeWidth: time.width, timeInset: r.getBoundingClientRect().right - time.right,
     };
@@ -242,9 +243,9 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const choreShare = await sharing("Private chore");
   const docsShare = await sharing("Write the docs");
   check(
-    choreShare.justMe && choreShare.atEnd && choreShare.description === null && docsShare.unmarked && docsShare.description === "Shared with team" &&
+    choreShare.justMe && choreShare.inWho && choreShare.description === null && docsShare.unmarked && docsShare.description === "Shared with team" &&
       choreShare.timeX === docsShare.timeX && [choreShare, docsShare].every((slot) => slot.gap === 8 && slot.timeWidth === 24 && slot.timeInset === 12),
-    "without line counts, Just me ends the title. Shared tasks announce sharing on the row. Both place the time right after the creator",
+    "Just me in the who column, where a face would be. Shared tasks announce sharing on the row. Both place the time right after the who column",
     { choreShare, docsShare },
   );
   const unghosted = await page.locator(".kanban .composer .just-me").waitFor({ state: "detached", timeout: 5000 }).then(() => true, () => false);
@@ -317,9 +318,10 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await row("Write the docs").locator(".task-title > .label").hover();
   const onRow = await statusLook(statusHidden);
   check(
-    JSON.stringify(rowLook.columns) === JSON.stringify(["task-state", "task-title", "task-history", "task-priority", "task-person", "task-time", "row-buttons task-more"]) &&
-      // Its rows a level in (the user's call, Dec 17): the title 22 past the heading's name, 52 into the row.
-      rowLook.under === 22 && rowLook.inset === 52 &&
+    JSON.stringify(rowLook.columns) === JSON.stringify(["task-priority", "task-state", "task-title", "task-history", "task-person", "task-time", "row-buttons task-more"]) &&
+      // Its rows a level in (the user's call, Dec 17): its priority first, then its status under the heading's name (Dec 19:
+      // "2 columns before the text, priority then status"), the title 27 past the name, 57 into the row.
+      rowLook.under === 27 && rowLook.inset === 57 &&
       rowLook.icon === "backlog" &&
       rowLook.status === "Status: Backlog" &&
       JSON.stringify([atRest, onSpot, onRow]) === JSON.stringify([statusHidden, statusShown, statusHidden]) &&

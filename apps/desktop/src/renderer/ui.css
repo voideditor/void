@@ -780,15 +780,17 @@
 }
 
 /*
- * The board's task and bot rows share a grid. History, priority, creator and time
- * each keep a button's width, even when empty. The time ends 12px from the right.
+ * The board's task and bot rows share a grid: its priority, then its status, before its title (the user's call, Dec 19:
+ * "2 columns before the text, priority then status"), the priority under its group's arrow (14), the status under its
+ * group's name; after the title its history, who (a face, or Just me: "the justme move to the who or justme") and time,
+ * each a button's width even when empty. A priority not set, its place blank. The time ends 12px from the right.
  */
 .list-item:is(.task-row, .bot-row) {
   --row-bg: 34px;
   display: grid;
   grid-template-columns:
-    [state] calc(var(--title-in, 52px) - var(--inset-row) - 8px) [title] minmax(0, 1fr)
-    [history] var(--control-sm) [priority] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm);
+    [priority] 14px [state] calc(var(--title-in, 57px) - var(--inset-row) - 30px) [title] minmax(0, 1fr)
+    [history] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm);
   gap: 8px;
   height: auto;
   min-height: 36px;
@@ -887,8 +889,12 @@
   grid-column: history;
 }
 
+/* Its button (24 round its 14) over the status's square (28) where the two meet, 4 between their icons: each a click's on its own side of the gap's middle. */
 .task-priority {
+  z-index: 1;
   grid-column: priority;
+  /* Its button centered on the 14 it's in, its icon under the arrow. */
+  place-content: center;
 }
 
 .task-person {
@@ -925,8 +931,8 @@
   width: calc-size(max-content, round(up, size, 1px));
 }
 
-/* Keep the counts and Just me together at the right, before the project name. */
-.task-title > :nth-child(1 of .line-counts, .task-share-icon, .task-place) {
+/* Its counts at its right, before the project name (Just me's in who's column). */
+.task-title > :nth-child(1 of .line-counts, .task-place) {
   margin-left: auto;
 }
 

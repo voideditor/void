@@ -1141,14 +1141,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   bottom. Deletion requires confirmation.
   A team repository that hasn't been set up here shows the team's sessions and the Folder disconnected notice.
   **No project** has a repository in the app's folder and holds unfiled sessions. It stays in the composer picker.
-  Hide its sidebar row whenever it has no visible sessions. On startup open the first visible project,
+  Hide its sidebar row when you have no unarchived sessions there. On startup open the first visible project,
   or All projects when none are visible.
   Right after a project's name, its arrow (`ChevronRight` 10, very small, in `--muted`, in a box 16 wide and 24 tall to
   click, with no background of its own; pointed at, its arrow a little brighter, a third of the way to `--text`: the user's
   calls, Dec 17; the chevron about 6 from the name's words, "too much space between projectname and downarrow") points down
-  while the list is open. The list is its sessions In progress alone, as its board orders them (the user's call, Dec 19:
-  "sidebar should only show in progress things too"; till then the rest followed, Done and Canceled last): Repeats, Todo,
-  Backlog, Done and Canceled are on its board, archived ones in Settings. With none, it says No sessions in progress
+  while the list is open. The sidebar lists only your In progress sessions, including those on your other computers,
+  in board order. Teammates’ sessions, Repeats, Todo, Backlog, Done and Canceled stay on the board. Archived sessions
+  are in Settings. With none to list, the sidebar says No sessions in progress
   (`--muted`, where a title starts). Each session starts with its title. Hovering a clipped title reveals its full name.
   After the title, right-align the board’s uncommitted line counts and See history button. Omit either when
   absent. The status (`RowState`) or opening spinner stays visible beside the rightmost 24px slot.
@@ -2059,7 +2059,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Chat mode belongs to the chat record so an incoming first message keeps its exact sender and text.
   Live replies and saved history use the same filter. On reconnect, Void rereads the board and the open chat.
   A missed write confirmation triggers a fresh read of the affected task before retrying.
-- **A teammate’s session** opens from the board or sidebar. The board preloads up to eight recent sessions,
+- **A teammate’s session** opens from the board, not the sidebar. The board preloads up to eight recent sessions,
   two at a time. Pointing at or focusing another row starts its read. Keep transcripts in memory for the
   current account and team, clearing them when access ends. On a cold read, leave the current page in place
   until the transcript is ready. After 400 ms, mark the requested row while it loads. A new choice cancels

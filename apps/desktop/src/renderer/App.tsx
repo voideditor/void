@@ -86,6 +86,8 @@ function Shell({ state }: { state: AppState }) {
   const sidebarLayout = useDefaultLayout({ id: "sidebar", onlySaveAfterUserInteractions: true });
   const [chatPane, onChatPane] = useState<HTMLDivElement | null>(null);
   const { view } = shell;
+  // A teammate's session has no selection in the sidebar, not even its project when collapsed.
+  const teammate = view.kind === "remote" ? !state.remoteTasks.find((t) => t.id === view.taskId)?.own : shell.taskRoot && !ownsSession(shell.taskRoot, state.accountId);
   // A board in Just me (All projects', for its box's project): the whole window tinted, so it's plain the next task won't be shared.
   const incognito = useIncognito(shell.justMeFor ?? undefined);
   useIncognitoLeft(shell.justMeFor);
@@ -100,7 +102,7 @@ function Shell({ state }: { state: AppState }) {
     <OpeningRemote.Provider value={shell.openingRemote}>
       <Group orientation="horizontal" className={clsx("app", incognito && "incognito")} defaultLayout={sidebarLayout.defaultLayout} onLayoutChanged={sidebarLayout.onLayoutChanged}>
         <Panel id="sidebar" defaultSize="264px" minSize="200px" maxSize="480px" groupResizeBehavior="preserve-pixel-size">
-          <Sidebar state={state} projects={shell.listedProjects} shown={shell.here} thread={shell.thread ?? null} current={view.kind === "remote" ? view.taskId : (shell.taskRoot?.id ?? null)} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
+          <Sidebar state={state} projects={shell.listedProjects} shown={teammate ? null : shell.here} thread={shell.thread ?? null} current={view.kind === "remote" ? view.taskId : (shell.taskRoot?.id ?? null)} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
         </Panel>
         <Separator className="split-handle" />
         <Panel id="main" minSize="400px">

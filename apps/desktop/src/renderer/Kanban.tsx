@@ -348,7 +348,7 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
           }}
           onOpen={(e) => {
             if (e && order.pick(inGroup, row.key, e)) return;
-            openRow(row, actions);
+            openRow(row, context);
           }}
           {...rowDetails(row, context)}
         />

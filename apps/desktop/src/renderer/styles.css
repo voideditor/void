@@ -574,7 +574,7 @@ svg {
   --row-tint: var(--selected);
 }
 
-/* Changes and history take only the space they need, ahead of the fixed avatar and menu slot. */
+/* Changes and history take only the space they need, ahead of the fixed status and menu slot. */
 .project-tasks .row > .line-counts {
   margin-right: 4px;
 }

@@ -1,13 +1,14 @@
 import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
-import { Blocks, BookOpen, Camera, ChevronRight, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
+import { Blocks, BookOpen, Camera, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
 import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, Sparkles, SquareTerminal, Timer, TriangleAlert, Type, Wrench, type LucideIcon } from "lucide-react";
 import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
-import { createContext, use, useContext, useState, type ReactElement, type ReactNode } from "react";
+import { createContext, use, useContext, useState, type ReactElement } from "react";
 import { reportedAs } from "../shared/reports";
 import { saidNo } from "../shared/saidNo";
 import type { Approval, RequestAnswer, UserRequest, WorkItem } from "../shared/types";
+import { AgentReport, chevron, Fold } from "./AppLines";
 import { Markdown } from "./Markdown";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import { ActivityDot, BotIcon } from "./stateIcons";
@@ -238,8 +239,6 @@ export function showsToolCall(part: Part): boolean {
   return !QUIET_TOOLS.has(getToolName(part));
 }
 
-const chevron = <ChevronRight size={12} className="tool-call-chevron" />;
-
 // An ask can reach the transcript before its request arrives. Other tools wait only while the user is asked to allow them.
 export const PendingRequests = createContext<readonly UserRequest[]>([]);
 const ASK_TOOLS = new Set(["ask_user_options", "ask_user", "ask_user_text", "wait_for_user", "ask_user_env_var", "request_env_var"]);
@@ -310,8 +309,12 @@ type CallRow = { part: Part; pictures: Pictures; waiting: boolean };
 
 function ToolCall(row: CallRow) {
   const links = useContext(WorkLinks);
-  const work = links?.itemOf(row.part.toolCallId);
-  return work && links ? <WorkLine part={row.part} work={work} onOpen={() => links.open(work.id)} /> : <CallLine {...row} />;
+  const { part } = row;
+  const report = part.type === "tool-agent_report" && part.state === "output-available" && isRecord(part.output) &&
+    <AgentReport line={str(inputOf(part).title)} body={str(part.output.report)} />;
+  if (report || isTodo(part)) return <MenuOn entries={() => menuOf(part)}><div className="tool-call">{report || <TodoList part={part} />}</div></MenuOn>;
+  const work = links?.itemOf(part.toolCallId);
+  return work && links ? <WorkLine part={part} work={work} onOpen={() => links.open(work.id)} /> : <CallLine {...row} />;
 }
 
 /** A failed call keeps its usual text and replaces its icon with a warning. */
@@ -376,20 +379,6 @@ export function backgroundCall(request: Approval): { icon: LucideIcon; about: st
   const { icon, verb } = tools.get(request.tool)?.({}) ?? named(Blocks, "");
   if (request.reviewer) return { icon, about: `Review bot · ${request.reviewer}` };
   return { icon, about: request.always ? "A background agent wants to use this:" : `A background agent wants to ${verb?.toLowerCase() ?? request.tool}:` };
-}
-
-/** A line that opens to what's under it: a checklist's steps, what a compacted chat was, what's running (`spin`: its icon turning). */
-export function Fold({ className, icon: Icon, spin = false, title, open = false, body, children }: { className: string; icon: LucideIcon; spin?: boolean; title: string; open?: boolean; body?: string; children: ReactNode }) {
-  return (
-    <Collapsible.Root className={className} defaultOpen={open}>
-      <Collapsible.Trigger className="tool-call-head">
-        <Icon size={13} className={clsx(spin && "spin")} />
-        <span className="tool-call-title">{title}</span>
-        {chevron}
-      </Collapsible.Trigger>
-      <Collapsible.Content className={body}>{children}</Collapsible.Content>
-    </Collapsible.Root>
-  );
 }
 
 /** A checklist an agent keeps: a line saying how far it's got, which opens to its steps. */

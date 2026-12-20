@@ -8,9 +8,9 @@ import type { SettingsChange } from "../shared/chatSettings";
 import { isSpecTask } from "../shared/newChat";
 import type { Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
-import { AgentReport, Compacted, TerminalRan } from "./AppLines";
+import { Compacted, TerminalRan } from "./AppLines";
 import { Asks, requestAsk, specAsks, waitingAsk, type Ask } from "./Asks";
-import { groupBackgroundReports } from "./backgroundReports";
+import { groupReports } from "./backgroundReports";
 import { chatFor, isReplying, retryReply } from "./chat";
 import { useDraft } from "./chatDraft";
 import { useChatScroll } from "./chatScroll";
@@ -320,7 +320,7 @@ function useDrawnFrom(count: number): number {
 }
 
 export function MessageList({ messages, incoming, saved, children, planId = null, going = false, ...props }: Omit<Partial<ItemProps>, "message"> & { messages: UIMessage[]; incoming?: ReadonlyMap<string, UIMessage>; saved?: Thread["messages"]; children?: ReactNode }) {
-  const shown = useMemo(() => groupBackgroundReports(messages.flatMap((m) => steered(m, incoming))), [messages, incoming]);
+  const shown = useMemo(() => groupReports(messages.flatMap((m) => steered(m, incoming))), [messages, incoming]);
   const from = useDrawnFrom(shown.length);
   // Only messages with a checklist need the current plan ID. Only the last needs to know if the reply is still going.
   const rows = shown.map((m, i) => (
@@ -358,7 +358,6 @@ function UserMessage({ message: m, spec, previous }: Pick<ItemProps, "message" |
   if (viaChat) return <IncomingMessage viaChat={viaChat} sender={sender} text={text} />;
   const files = m.parts.filter((part) => part.type === "file");
   const call = isRecord(m.metadata) && m.metadata.inboxId ? null : userCall(said);
-  if (call?.name === "report") return <AgentReport text={call.text} />;
   if (call?.name === "terminal") return <TerminalRan text={call.text} />;
   const title = messageTitle(m, spec ? undefined : previous);
   return (
@@ -372,8 +371,8 @@ function UserMessage({ message: m, spec, previous }: Pick<ItemProps, "message" |
 const IN_GROUP = Symbol("in group");
 
 /**
- * What a reply's part shows as on its own: text, what the agent told the user, a visual, a checklist (where the chat was
- * compacted, MessageItem's); IN_GROUP for another tool call, shown in its group of the calls in a row; nothing for steps and reasoning.
+ * Text, messages, answers and visuals stand on their own. Earlier plans and reports join the calls around them;
+ * only the latest plan moves to the end of the chat. Nothing for steps and reasoning.
  */
 function partShown(part: UIMessage["parts"][number], i: number, planId: string | null, onRun: ItemProps["onRun"]): ReactNode | typeof IN_GROUP {
   if (!isToolUIPart(part)) {
@@ -395,7 +394,7 @@ function partShown(part: UIMessage["parts"][number], i: number, planId: string |
     const { html } = inputOf(part);
     if (typeof html === "string" && !["input-streaming", "output-error"].includes(part.state)) return <Widget key={part.toolCallId} html={html} />;
   }
-  return isTodo(part) ? <TodoList key={part.toolCallId} part={part} /> : IN_GROUP;
+  return IN_GROUP;
 }
 
 const MessageItem = memo(function MessageItem({ message: m, previous, spec = false, onRun, planId, openCalls, going = false, later = false }: ItemProps) {

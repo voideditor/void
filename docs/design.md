@@ -1834,6 +1834,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   row's height), in `--text` with the page's color for its icon, named by its tooltip.
 - **Loading**: as the window opens, if what it first shows takes more than 300ms to read, the window, empty, and in its
   middle the Braille cube (in `--muted`), fading in over 0.3s. Shown 600ms at least, it fades out (0.2s) to what's drawn under it.
+- **If Void can’t load or draw the app**, use the Welcome screen’s layout in the current theme. Show “Something went wrong”
+  with Update Void (primary) and Reload side by side. Say when Void is up to date and offer a download link if the update fails.
 - **The Welcome screen**: getting started, until a Void account's signed in and it's been gone through on this
   computer; always dark. The cube in dots with the V through it (the brand's Halftone, dark, through, in `--faint` to
   `--text`) bleeds off the window's right and fades out toward the words, none of it under them or within 40 of them: a

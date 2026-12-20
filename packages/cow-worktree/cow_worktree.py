@@ -854,10 +854,9 @@ def create_worktree(
     src_head = _git(src, "rev-parse", "--verify", "HEAD^{commit}").strip()
     worktrees = _worktrees(src)
 
-    # A branch name, not a revision expression: `feature^` or `feature@{0}` resolves too, and would be
-    # taken for an existing branch below, checkout making a detached worktree of it instead.
+    # --branch may expand a previous checkout such as @{-1}.
     checked = _git(src, "check-ref-format", "--branch", branch, check=False).strip()
-    if checked != branch:
+    if not branch or checked != branch:
         raise WorktreeError(f"{branch!r} isn't a branch name")
 
     # Resolve what we'll check out *before* doing any work, so failures are cheap.

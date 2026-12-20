@@ -1061,12 +1061,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Right after a project's name, its arrow (`ChevronRight` 10, very small, in `--muted`, in a box 16 wide and 24 tall to
   click, with no background of its own; pointed at, its arrow a little brighter, a third of the way to `--text`: the user's
   calls, Dec 17; the chevron about 6 from the name's words, "too much space between projectname and downarrow") points down
-  while the list is open. An empty list says No sessions (`--muted`, where a title starts). The list is flat: all of
-  In progress first, then the rest by their group as the board orders them, Done and Canceled (folded there) last; no
-  archived ones (Settings has them). Each is a sidebar row, as Claude and ChatGPT list chats (the user's call, Dec 17): its
+  while the list is open. The list is its sessions In progress alone, as its board orders them (the user's call, Dec 19:
+  "sidebar should only show in progress things too"; till then the rest followed, Done and Canceled last): Repeats, Todo,
+  Backlog, Done and Canceled are on its board, archived ones in Settings. With none, it says No sessions in progress
+  (`--muted`, where a title starts). Each is a sidebar row, as Claude and ChatGPT list chats (the user's call, Dec 17): its
   title from the row's start, nothing before it; at its right end, in its ⋯'s box (24, 4 from the row's end), its status,
-  as its board row's (`RowState`): its dot alone while it's In progress, else its group's icon, Todo's and Backlog's with
-  its dot over it, the others alone (`.row-end`, `.row-mark`). The ⋯ takes the status's place
+  as its board row's (`RowState`): its dot, or nothing (`.row-end`, `.row-mark`). The ⋯ takes the status's place
   while the row's pointed at or right-clicked, a teammate's too, never gone, even while a teammate's
   session opens (its spinner under it till the pointer moves off; the user's call, Dec 19: "i dont like how the ... ever
   can disappear from a row"). The first menu item is Edit in project
@@ -1076,7 +1076,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   session offers View in project board (E), Open session (O), Open pull request when available and Copy session title (C);
   the board offers the same but View in project board. Clicked, its task's page; double-clicked, a local session's name in
   place to type over, as Rename (Enter keeps it). Ten at a time, See more (in --muted, where a title starts) for ten more. The task shown is marked (--selected) in its project's list while that's open, the project's row then
-  not (it is while it's closed, and while the task shown is an archived one, not listed), and the list goes as far as it and is scrolled to show it, as it's shown from anywhere.
+  not (it is while it's closed, and while the task shown isn't listed: one not In progress, or archived), and the list goes as far as it and is scrolled to show it, as it's shown from anywhere.
   A task opened from a board opens its project out here if it's closed (as its arrow would), so it's shown there, marked,
   scrolled to (`openProjects.ts`). Which projects are open is kept as they're left. At the bottom, Settings. Plugins is in Settings.
 - **A pane**: its bar, then its content inset 16, or a list inset 6 so its words line up with the bar's title.
@@ -1482,7 +1482,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   first: its button says Start session), then "Or start from", centered between two
   `--border` hairlines ("Or start from should be h centered no?"), and the eight bots to start from, two by two, each its
   mark (UI quality, Tests, Code quality, Security, Accessibility, Performance, Docs, No flashes; picked: Start with its
-  name). Build for me starts a session in the bot's project, opened, its first message "Build the review bot “name” with
+  name). Four to a row as tiles, each its mark over its name, was tried and taken out (the user's call, Dec 19: "the new
+  version is so bad just keep it"). Build for me starts a session in the bot's project, opened, its first message "Build the review bot “name” with
   me." and what's written for it so far: an ordinary session, as the board's box makes one, with no skill of its own (the
   user's call, Dec 18: "dont add this skill ... we will add skills and uversally give it to all sessiions in the
   future"; a Build a review bot skill, added to such a session's system prompt, was tried and taken out). A bot to start from adds its instructions to the bot's, after what's there (nothing

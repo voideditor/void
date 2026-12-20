@@ -1,10 +1,11 @@
-// A project's tasks in the sidebar (docs/design.md, The sidebar): its arrow right after its name opens it out; its tasks
-// under it, flat, In progress first (a dot, or none, at the right), then the rest by group, Done and Canceled last, none archived, each
-// its group's icon; ten at a time, See more for ten more; a task's ⋯ while it's pointed at, its board
+// A project's tasks in the sidebar (docs/design.md, The sidebar): its arrow right after its name opens it out; its sessions
+// In progress under it (a dot, or none, at the right), nothing else (the user's call, Dec 19: "sidebar should only show in
+// progress things too"); ten at a time, See more for ten more; a task's ⋯ while it's pointed at, its board
 // row's menu cut short (Edit in project board first: its board, its row shown there; then Mark as unread, Rename, Archive,
 // Delete…); Mark as unread on the board's menus too, after Priority (no Status there: its board row's own button); clicked,
 // its page, its row marked (the project's not, while it's open); one shown from elsewhere past the ten, the list goes as far
-// as it, scrolled to it; open kept over a restart. The pointing hand over the sidebar's buttons.
+// as it, scrolled to it; one not In progress shown, its project's row marked; open kept over a restart. The pointing hand
+// over the sidebar's buttons.
 // Driven through the built app, hidden, --mock-ai.
 // Usage: node e2e/project-tasks.js
 const { _electron: electron } = require("playwright-core");
@@ -134,22 +135,22 @@ const launch = async () => {
   await page.locator(".project-tasks").waitFor();
   const first = await listed();
   const turned = await arrow().evaluate((b) => getComputedStyle(b.querySelector("svg")).rotate);
-  // In progress, then the board's other groups in its order (the sidebar's lists go in the board's order): Repeats (Weekly
-  // report, the newest of all), then the Backlog (Task 8, not started, its Backlog icon).
-  const active = ["- Started one", "dot:new Started two", "- Started three", ...Array.from({ length: 20 }, (_, i) => i + 1).filter((n) => n !== 8).map((n) => `- Task ${n}`), "recurring Weekly report", "backlog Task 8"];
+  // In progress alone, in its board's order (the user's call, Dec 19: "sidebar should only show in progress things too"): not
+  // Repeats (Weekly report, the newest of all), nor the Backlog (Task 8, not started), nor Done or Canceled.
+  const active = ["- Started one", "dot:new Started two", "- Started three", ...Array.from({ length: 20 }, (_, i) => i + 1).filter((n) => n !== 8).map((n) => `- Task ${n}`)];
   check(
     same(first, active.slice(0, 10)) && (await seeMore()) === 1 && turned === "90deg",
     "Opening the project turns the arrow down and shows ten tasks with one unread dot and See more",
     { first, turned },
   );
 
-  // ---- No project is hidden with only archived sessions (Andrew's). A project with none, opened out, says No sessions.
+  // ---- No project is hidden with only archived sessions (Andrew's). A project with none, opened out, says No sessions in progress.
   check((await page.locator('.tree .row-main > .label:text-is("No project")').count()) === 0, "an archived session alone does not show No project");
   const empty = page.locator(".tree .group", { has: page.locator('.row-main > .label:text-is("empty")') });
   const toggle = empty.getByRole("button", { name: "Sessions", exact: true });
   const closed = await empty.evaluate((group) => group.getBoundingClientRect().height);
   await toggle.press("Enter");
-  const none = await empty.locator('.project-tasks-none:text-is("No sessions")').evaluate((el) => {
+  const none = await empty.locator('.project-tasks-none:text-is("No sessions in progress")').evaluate((el) => {
     const range = document.createRange();
     range.selectNodeContents(el);
     return {
@@ -159,7 +160,7 @@ const launch = async () => {
     };
   });
   check((await toggle.getAttribute("aria-expanded")) === "true" && none.height === 34 && none.group - closed === 34 && none.margin === "0px" && none.left === none.taskLeft,
-    "an empty project, opened from the keyboard: No sessions in exactly one sidebar row, no extra margins, where task titles start", { closed, ...none });
+    "an empty project, opened from the keyboard: No sessions in progress in exactly one sidebar row, no extra margins, where task titles start", { closed, ...none });
   await toggle.click();
 
   // As Claude and ChatGPT list chats (the user's call, Dec 17): each title from its row's start, where its project's name starts,
@@ -197,8 +198,8 @@ const launch = async () => {
   await page.locator(".project-tasks .see-more").click();
   const all = await listed();
   check(
-    same(all, [...active, "done Done 1", "done Done 2", "canceled Canceled 1"]) && (await seeMore()) === 0,
-    "again: the rest, Repeats then the Backlog, then Done (Done 1, made among those in progress, too) and Canceled last (its icon a ring with an x), none archived, and no See more",
+    same(all, active) && (await seeMore()) === 0,
+    "again: the rest In progress, and nothing else (no Repeats, Backlog, Done or Canceled: those are on its board), none archived, and no See more",
     all.slice(18),
   );
 
@@ -249,16 +250,15 @@ const launch = async () => {
   }, 3000);
   check(!!unread && again.labels[1] === "Mark as read" && !!read, "Mark as unread: its blue dot in the sidebar and on its board; its menu then Mark as read, which takes it off", { unread, again: again.labels, read: read ?? (await dots("Started one")) });
 
-  // ---- Edit in project board, from a task's page: its board, its row scrolled to and flashing; a done one's, its folded
-  // group opened
+  // ---- Edit in project board, from a task's page: its board, its row (the last In progress) scrolled to and flashing
   await sideRow("Started three").locator(".row-main").click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Started three");
-  await sideMenu("Done 2");
+  await sideMenu("Task 20");
   await page.locator(".menu .menu-item", { hasText: "Edit in project board" }).click();
   const revealed = await until(
     () =>
       page.evaluate(() => {
-        const row = document.querySelector('.kanban .task-row[data-title="Done 2"]');
+        const row = document.querySelector('.kanban .task-row[data-title="Task 20"]');
         if (!row) return null;
         const scroller = row.closest(".kanban-scroll").getBoundingClientRect();
         const box = row.getBoundingClientRect();
@@ -271,7 +271,7 @@ const launch = async () => {
   );
   check(
     !!revealed && revealed.inView && revealed.flashing && revealed.ms === 3200 && /^rgba?\(9, 105, 218|^rgb\(9 105 218/.test(revealed.color ?? "") && (await page.locator(".kanban").count()) === 1,
-    "Edit in project board: its board, its row (Done, folded, opened) in view and flashing, slowly (3.2 s), a soft blue",
+    "Edit in project board: its board, its row in view and flashing, slowly (3.2 s), a soft blue",
     revealed,
   );
 
@@ -331,7 +331,17 @@ const launch = async () => {
     });
     return got.marked === "Task 20" && got.inView ? got : null;
   }, 3000);
-  check(!!further && further.rows >= 23, "another, further down, opened from its board with its project open: the list goes on as far as it, it marked and scrolled into view", further);
+  check(!!further && further.rows === 22, "another, further down, opened from its board with its project open: the list goes on as far as it (all 22 In progress), it marked and scrolled into view", further);
+  // ---- one not In progress (Task 8, in the Backlog) opened from its board: not in the list, its project's row marked
+  await page.locator(".tree .row-main", { hasText: "demo" }).click();
+  await page.locator(".kanban").waitFor();
+  await page.locator('.kanban .task-row[data-title="Task 8"]').click();
+  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Task 8");
+  const notListed = await until(async () => {
+    const got = { list: await listed(), project: await projectMarked() };
+    return got.project && !got.list.some((l) => l.startsWith("*")) ? got : null;
+  }, 3000);
+  check(!!notListed && !notListed.list.some((l) => l.endsWith(" Task 8")), "one not In progress (Task 8, Backlog) shown: not in the list, its project's row marked", notListed);
 
   // ---- a project's New session (its row's ⋯): its board, its box ready to type in
   await project().locator(":scope > .row").hover();

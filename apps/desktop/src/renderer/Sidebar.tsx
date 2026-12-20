@@ -9,7 +9,6 @@ import { DropdownMenu } from "radix-ui";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { NO_PROJECT, type AppState, type CloudState, type Project, type Thread } from "../shared/types";
 import { api } from "./api";
-import { archivedOf, FOLDED, GROUPS, type GroupId } from "./boardStatus";
 import { useOpenIn } from "./fileMenu";
 import { awayOf, boardState, menuOf, openRow, readOf, rowsOf, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
 import { revealOnBoard } from "./moved";
@@ -35,8 +34,8 @@ const VERTICAL = [restrictToVerticalAxis];
 /**
  * The projects (dragged into order), No project, the projects being made (`pending`) and the one being named (`naming`), and
  * the app's own rows; `shown`, where the page is: a board, or the project of the task it shows (its row picked out then too,
- * but while it's opened out: then the task's own row is). Each project opened out by its arrow lists its tasks under it
- * (ProjectTasks), the task shown (`current`, of the chat shown: `thread`) marked there.
+ * but while it's opened out: then the task's own row is). Each project opened out by its arrow lists its sessions In progress
+ * under it (ProjectTasks), the task shown (`current`, of the chat shown: `thread`) marked there.
  */
 export const Sidebar = memo(function Sidebar(props: { state: AppState; projects: Project[]; shown: Scope | null; thread: Thread | null; current: string | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: boolean; actions: SidebarActions }) {
   const { state, projects, shown, thread, current, pending, pendingShown, naming, actions } = props;
@@ -45,6 +44,8 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; projects:
   const { teammateRequests } = state;
   const newProjectMenu = useNewProjectMenu(actions.askNewProject);
   const [renaming, setRenaming] = useState<string | null>(null);
+  // Its board's (no side chats), every project's list's.
+  const board = useMemo(() => boardState(state), [state]);
   const sensors = useSensors(useSensor(PointerSensor, DRAG));
   const projectIds = useMemo(() => projects.map((p) => p.id), [projects]);
   const onDragEnd = ({ active, over }: DragEndEvent) => {
@@ -72,14 +73,20 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; projects:
             <div className="tree-projects">
               <SortableContext items={projectIds} strategy={verticalListSortingStrategy}>
                 {projects.map((p) => {
-                  const open = opened.has(p.id);
                   const here = shown?.kind === "project" && shown.project.id === p.id;
-                  // The task shown is marked in its list while it's open, the project then not; an archived one isn't listed.
-                  const listed = here && open && current !== null && !archivedOf(state, p).some((a) => a.chat.id === current);
                   return (
-                    <ProjectRow key={p.id} project={p} selected={here && !listed} renaming={renaming === p.id} setRenaming={setRenaming} open={open} onToggle={() => toggleProject(p.id)} actions={actions}>
-                      {open && <ProjectTasks state={state} project={p} thread={here ? thread : null} current={here ? current : null} actions={actions} />}
-                    </ProjectRow>
+                    <ProjectEntry
+                      key={p.id}
+                      board={board}
+                      project={p}
+                      here={here}
+                      thread={here ? thread : null}
+                      current={here ? current : null}
+                      open={opened.has(p.id)}
+                      renaming={renaming === p.id}
+                      setRenaming={setRenaming}
+                      actions={actions}
+                    />
                   );
                 })}
               </SortableContext>
@@ -240,26 +247,43 @@ function RenameRow({ children, end, ...trigger }: ComponentProps<"div"> & { end?
 
 /** How many of a project's tasks show at a time; See more shows as many again. */
 const PAGE = 10;
-/** In progress first; then the board's other groups as it orders them, Done and Canceled (folded there) last; archived tasks not at all. */
-const ORDER: readonly GroupId[] = ["in_progress", ...GROUPS.map(([id]) => id).filter((id) => id !== "in_progress" && !FOLDED.includes(id)), "done", "canceled"];
 const NO_STATUSES: Statuses = {};
+const NO_ROWS: TaskRowData[] = [];
 
 /**
- * A project's tasks, under its row while it's opened out: one flat list, In progress first, then the rest but the archived
- * (ORDER). Each title from its row's start, its status (its dot while In progress, else its group's icon) at its right end,
- * its ⋯ in its place while it's pointed at (menuIn; TaskItem).
+ * A project's sessions In progress, as its board has them, read while it's opened out: its sidebar lists only those (the
+ * user's call, Dec 19: "sidebar should only show in progress things too"); the rest are on its board, the archived in Settings.
+ */
+function useInProgress(board: AppState, project: Project, thread: Thread | null, open: boolean) {
+  const statuses = useQuery({ ...statusQuery(project.id), enabled: open }).data ?? NO_STATUSES;
+  // The task shown seen, its dot never blue for the frames till that's saved (as on its board).
+  const seen = useMemo(() => (open ? seenBeside(board, thread) : null), [open, board, thread]);
+  const rows = useMemo(() => (seen ? rowsOf(seen, "project", [project], statuses).filter((row) => row.group === "in_progress") : NO_ROWS), [seen, project, statuses]);
+  return { rows, statuses };
+}
+
+/**
+ * A project's row and, while it's opened out, its sessions In progress under it. The task shown (`current`) is marked in
+ * that list, the project's row then not; one not listed (not In progress, or archived), the project's row.
+ */
+function ProjectEntry(props: { board: AppState; project: Project; here: boolean; thread: Thread | null; current: string | null; open: boolean; renaming: boolean; setRenaming: (id: string | null) => void; actions: SidebarActions }) {
+  const { board, project, here, thread, current, open, renaming, setRenaming, actions } = props;
+  const { rows, statuses } = useInProgress(board, project, thread, open);
+  const listed = current !== null && rows.some((row) => row.key === current);
+  return (
+    <ProjectRow project={project} selected={here && !listed} renaming={renaming} setRenaming={setRenaming} open={open} onToggle={() => toggleProject(project.id)} actions={actions}>
+      {open && <ProjectTasks board={board} project={project} rows={rows} statuses={statuses} current={current} actions={actions} />}
+    </ProjectRow>
+  );
+}
+
+/**
+ * A project's sessions In progress (useInProgress), under its row while it's opened out. Each title from its row's start, its
+ * dot (or none) at its right end, its ⋯ in its place while it's pointed at (menuIn; TaskItem).
  * PAGE at a time, See more for the next. The task shown (`current`) marked, and in view: the list goes as
  * far as it, and is scrolled to it as it's shown.
  */
-function ProjectTasks({ state, project, thread, current, actions }: { state: AppState; project: Project; thread: Thread | null; current: string | null; actions: SidebarActions }) {
-  const statuses = useQuery(statusQuery(project.id)).data ?? NO_STATUSES;
-  // Its board's (no side chats); the task shown seen, its dot never blue for the frames till that's saved (as on its board).
-  const board = useMemo(() => boardState(state), [state]);
-  const seen = useMemo(() => seenBeside(board, thread), [board, thread]);
-  const rows = useMemo(() => {
-    const all = rowsOf(seen, "project", [project], statuses);
-    return ORDER.flatMap((group) => all.filter((row) => row.group === group));
-  }, [seen, project, statuses]);
+function ProjectTasks({ board, project, rows, statuses, current, actions }: { board: AppState; project: Project; rows: TaskRowData[]; statuses: Statuses; current: string | null; actions: SidebarActions }) {
   const [pages, setPages] = useState(1);
   const at = rows.findIndex((row) => row.key === current);
   if (at >= pages * PAGE) setPages(Math.floor(at / PAGE) + 1);
@@ -271,7 +295,7 @@ function ProjectTasks({ state, project, thread, current, actions }: { state: App
   }, [current]);
   return (
     <div ref={list} className="project-tasks">
-      {rows.length === 0 && <p className="project-tasks-none">No sessions</p>}
+      {rows.length === 0 && <p className="project-tasks-none">No sessions in progress</p>}
       {rows.slice(0, pages * PAGE).map((row) => (
         <TaskItem
           key={row.key}

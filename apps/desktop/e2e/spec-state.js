@@ -92,8 +92,34 @@ expect("a secret asked for, once given: past", [user("[text 1] a"), reply(secret
 // ---- more text about an item: a reply to what waits on the user, which waits no more; or more for it; either way, open again
 expect("questions answered: open again, the questions and the answer past", [user("[text 1] a"), reply(ask(1)), user("[text 1] Which one? A")], ["1:queued(options,reply)"]);
 {
+  const question = ask(1, "Use this plan?");
+  question.input.layout = "actions";
+  const log = JSON.parse(JSON.stringify([user("[text 1] a"), reply(question)]));
+  const [pending] = specOf(log, false);
+  check(pending.awaiting[0]?.layout === "actions", "an action question keeps its layout after reopening the spec", pending);
+  const [answered] = specOf([...log, user("[text 1] Use this plan? A")], false);
+  check(
+    !answered.awaiting.length && answered.followups[0]?.layout === "actions" && same(answered.followups[1]?.answers, ["A"]),
+    "answering an action question preserves its layout and settles it like any other question",
+    answered,
+  );
+  const [ordinary] = specOf([user("[text 1] a"), reply(ask(1))], false);
+  check(ordinary.awaiting[0]?.layout === undefined, "older two-option questions keep the default layout", ordinary);
+}
+{
   const [one] = specOf([user("[text 1] a"), reply(call("ask_user_options", { id: 1, questions: [{ question: "Which host?", header: "Host", options: [{ label: "Fly" }, { label: "Render" }] }, { question: "Which region?", header: "Region", options: [{ label: "EU" }, { label: "US" }] }] }, { output: { asked: true } })), user("[text 1] Which host? Fly\nWhich region? EU")], false);
   check(one.followups.at(-1)?.text === "Fly\nEU", "an answer shows alone under its questions, not after them again", one.followups);
+  const questions = ["Which host?", "Which region?"].map((question) => ({ question }));
+  const [multi] = specOf([user("[text 1] a"), reply(call("ask_user_options", { id: 1, questions })), user("[text 1] Which host? Fly\nKeep Render as backup\nWhich region? EU\nPrefer Paris")], false);
+  check(same(multi.followups.at(-1)?.answers, ["Fly\nKeep Render as backup", "EU\nPrefer Paris"]), "each multiline answer stays with its question", multi.followups);
+  const batch = [...questions, { question: "Which size?" }, { question: "Notes?" }];
+  const response = "[text 1] Which host? [skipped]\nWhich region? EU\nPrefer Paris\nWhich size? [skipped]\nNotes? Skipped.";
+  const [partial] = specOf([user("[text 1] a"), reply(call("ask_user_options", { id: 1, questions: batch })), user(response)], false);
+  check(
+    !partial.awaiting.length && same(partial.followups.at(-1)?.answers, ["[skipped]", "EU\nPrefer Paris", "[skipped]", "Skipped."]),
+    "skipping individual questions keeps multiline and literal answers in their original positions",
+    partial.followups,
+  );
 }
 expect("a note replied to: open again, both past", [user("[text 1] a"), reply(tell(1, "FYI")), user("[text 1] Thanks")], ["1:queued(note,reply)"]);
 expect("one reply answers all that waits about it", [user("[text 1] a"), reply(tell(1, "Did it"), ask(1), wait(1)), user("[text 1] A, and looks good")], ["1:queued(note,options,ask,reply)"]);
@@ -324,11 +350,11 @@ check(same(left([user("[text 1] a"), user("[text 2] b"), reply(status(1, "in_pro
       interrupted(saved({ role: "user", text: "[text 1] a" }, finished, { role: "user", text: "[text 2] b" })),
     "cut short: no reply yet, or one stopped, failed or out of steps, or something for the agent with no reply since; not one the agent ended, revokes and items marked done after it or not",
   );
-  // What a command run from a reply printed (main/agent/reports.ts terminalRan): the app's, for the agent's next turn; no item.
+  // A command run from a reply asks for a follow-up without adding an item.
   const ran = "[terminal] Ran npm test in the terminal (exit code 1)\n\n```\nfail\n```";
   check(
-    same(userCall(ran), { name: "terminal", text: ran.slice("[terminal] ".length) }) && sentText(ran, []) === ran && !interrupted(saved({ role: "user", text: "[text 1] a" }, finished, { role: "user", text: ran })) && same(left([user("[text 1] a"), reply(status(1, "done")), user(ran)]), []) && specOf([user("[text 1] a"), user(ran)], false).length === 1,
-    "a command's output: the app's message, kept as it is, no item, and nothing left to do for it",
+    same(userCall(ran), { name: "terminal", text: ran.slice("[terminal] ".length) }) && sentText(ran, []) === ran && interrupted(saved({ role: "user", text: "[text 1] a" }, finished, { role: "user", text: ran })) && same(left([user("[text 1] a"), reply(status(1, "done")), user(ran)]), []) && specOf([user("[text 1] a"), user(ran)], false).length === 1,
+    "the agent owes a reply to a terminal result, without a new spec item",
   );
 }
 

@@ -1,6 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import { Select } from "radix-ui";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { MENU_INSET, usePopupBounds, type Align } from "./popups";
 import { Tip } from "./Tip";
 import { Keys } from "./ui/Keys";
@@ -14,6 +14,27 @@ interface Option {
   keys?: string | undefined;
   /** What it does, where its name doesn't say: its tooltip, at its right, while it's pointed at (docs/design.md, Menu). */
   tip?: string;
+}
+
+/**
+ * The text box typed in as a picker opened (a board's or a chat's box): its focus back there as it shuts, its cursor where it
+ * was, never the pill's (the user's call, Dec 20: "clicking session/reviewbot/repeats shouldnt unfocos it").
+ */
+function useBackToTyping() {
+  const typing = useRef<HTMLElement | null>(null);
+  return {
+    remember: () => {
+      const was = document.activeElement;
+      typing.current = was instanceof HTMLElement && was.matches("textarea, input:not([type]), input[type='text'], [contenteditable='true']") ? was : null;
+    },
+    restore: (e: Event) => {
+      const field = typing.current;
+      typing.current = null;
+      if (!field?.isConnected) return;
+      e.preventDefault();
+      field.focus({ preventScroll: true });
+    },
+  };
 }
 
 /**
@@ -34,6 +55,7 @@ export function Picker({ label, icon, value, placeholder, options = [], groups =
 }) {
   const bounds = usePopupBounds();
   const [open, setOpen] = useState(false);
+  const back = useBackToTyping();
   const all = [...options, ...groups.flatMap((g) => g.options)];
   const item = ({ value, label, icon, keys, tip }: Option) => (
     <Select.Item key={value} value={value} className="menu-item">
@@ -54,7 +76,7 @@ export function Picker({ label, icon, value, placeholder, options = [], groups =
   return (
     // Picked only from its list: a key typed while the pill has the focus (it's back on it once one's picked) picks nothing
     // (Radix's would, by its first letter); it goes to the chat's input box, as one typed on any button does (typeIntoChat).
-    <Select.Root value={value} disabled={disabled} onValueChange={(next) => open && onChange(next)} open={open} onOpenChange={setOpen}>
+    <Select.Root value={value} disabled={disabled} onValueChange={(next) => open && onChange(next)} open={open} onOpenChange={(next) => (next && back.remember(), setOpen(next))}>
       <Select.Trigger className="pill" aria-label={label}>
         {icon}
         <span className="pill-label"><Select.Value placeholder={placeholder} /></span>
@@ -68,6 +90,7 @@ export function Picker({ label, icon, value, placeholder, options = [], groups =
           align={align}
           sideOffset={6}
           {...bounds}
+          onCloseAutoFocus={back.restore}
           // An option's one key picks it, as in every menu (not Radix's search by its first letters).
           onKeyDown={(e) => {
             // Escape shuts it with an option's tooltip showing too (the tooltip, over it, would take Escape alone).

@@ -1,22 +1,34 @@
-import { dialog, type OpenDialogOptions } from "electron";
+import { dialog, type BrowserWindow, type OpenDialogOptions } from "electron";
 import { readFile, stat } from "node:fs/promises";
-import path from "node:path";
+import { MAX_SNAPSHOT_BYTES } from "../shared/attachmentTypes";
 import type { PickedAttachment } from "../shared/types";
 import { modelFileType } from "./agent/files";
+import { linkFile } from "./attachmentLinks";
+import { store } from "./data";
 import { appWindow } from "./ipc";
+
+/** Private to the app preload, which derives the path from a disk-backed File. */
+export function registerAttachmentLinks(win: BrowserWindow) {
+  win.webContents.ipc.handle("attachment:link", (event, file: unknown) => {
+    if (event.senderFrame !== win.webContents.mainFrame || typeof file !== "string") throw new Error("Invalid file.");
+    return linkFile(store, file);
+  });
+}
 
 /** Only paths returned by the native picker reach the filesystem. Never enumerate a selected folder. */
 async function picked(files: string[]): Promise<PickedAttachment[]> {
   const result: PickedAttachment[] = [];
   for (const file of files) {
-    const info = await stat(file).catch(() => null);
-    if (info?.isDirectory()) {
-      result.push({ kind: "folder", path: file });
-      continue;
+    try {
+      const info = await stat(file);
+      if (info.isDirectory()) result.push({ kind: "folder", path: file });
+      else if (!info.isFile()) result.push({ kind: "unreadable" });
+      else if (info.size > MAX_SNAPSHOT_BYTES) result.push({ kind: "link", path: file, url: await linkFile(store, file) });
+      else result.push({ kind: "file", path: file, bytes: await readFile(file), mediaType: modelFileType(file)?.mediaType ?? "" });
+    } catch {
+      // Keep the other selections. The composer reports unreadable files the same way as for a drop.
+      result.push({ kind: "unreadable" });
     }
-    const bytes = info?.isFile() ? await readFile(file).catch(() => null) : null;
-    if (!bytes) throw new Error(`Couldn’t read ${path.basename(file)}.`);
-    result.push({ kind: "file", path: file, bytes, mediaType: modelFileType(file)?.mediaType ?? "" });
   }
   return result;
 }

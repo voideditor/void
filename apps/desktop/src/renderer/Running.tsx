@@ -1,4 +1,4 @@
-import { ArrowUpRight, LoaderCircle, Sparkles, SquareTerminal, type LucideIcon } from "lucide-react";
+import { LoaderCircle, Sparkles, SquareTerminal, type LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { WorkItem } from "../shared/types";
 import { useStableCallbacks } from "./queries";
@@ -15,7 +15,7 @@ function runningWords(work: WorkItem[]): string {
 }
 
 /**
- * What a chat has running beside its reply (docs/design.md, Running), over its input box, in Chat view and Spec
+ * What a chat has running beside its reply (docs/design.md, Running), in the conversation in Chat view and Spec
  * view alike: a line saying how many of each, which opens the side column's Background tab (its cards, with Stop). A task's agents
  * aren't counted: each is a session of its own, in its tab. Nothing running, nothing.
  */
@@ -24,13 +24,10 @@ export function Running({ work, onOpen }: { work: WorkItem[]; onOpen: () => void
   if (going.length === 0) return null;
   return (
     <div className="running">
-      <div className="running-in">
-        <button type="button" className="tool-call-head tool-call-opens running-line" onClick={onOpen}>
-          <LoaderCircle size={13} className="spin" />
-          <span className="tool-call-title">{runningWords(going)}</span>
-          <ArrowUpRight size={12} className="tool-call-chevron" />
-        </button>
-      </div>
+      <button type="button" className="tool-call-head tool-call-opens running-line" onClick={onOpen}>
+        <LoaderCircle size={13} className="spin" />
+        <span className="tool-call-title">{runningWords(going)}</span>
+      </button>
     </div>
   );
 }

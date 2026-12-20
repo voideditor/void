@@ -23,6 +23,7 @@ export interface Tool {
 interface Served {
   tools: Map<string, Tool>;
   signal: AbortSignal;
+  called: boolean;
 }
 
 const served = new Map<string, Served>();
@@ -52,9 +53,12 @@ function port(): Promise<number> {
 
 export async function serve(tools: Map<string, Tool>, signal: AbortSignal): Promise<{ mcp: McpServer; stop: () => void }> {
   const token = randomBytes(TOKEN_BYTES).toString("base64url");
-  served.set(token, { tools, signal });
+  served.set(token, { tools, signal, called: false });
   return { mcp: { name: "void", url: `http://127.0.0.1:${String(await port())}/mcp`, token }, stop: () => served.delete(token) };
 }
+
+/** A tool call this turn, even if the agent never reported it over ACP. */
+export const calledTool = (mcp: McpServer | null) => mcp !== null && served.get(mcp.token)?.called === true;
 
 async function respond(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const reply = await replyTo(req);
@@ -83,6 +87,7 @@ async function answer(rpc: Rpc, entry: Served): Promise<object> {
     case "tools/list":
       return { result: { tools: [...entry.tools].map(([name, t]) => ({ name, description: t.description, inputSchema: { type: "object", ...t.inputSchema, $schema: undefined } })) } };
     case "tools/call":
+      entry.called = true;
       return { result: await call(rpc.params, entry) };
     default:
       return { error: { code: METHOD_NOT_FOUND, message: `Method not found: ${rpc.method}` } };

@@ -38,7 +38,9 @@ const ofTeam = (state: AppState): AppState => ({ ...state, threads: state.thread
 export function useAppState(): AppState | undefined {
   useDrawnWithChanges(stateKey);
   const making = useMaking();
-  const state = useQuery({ queryKey: stateKey, queryFn: () => api.getState(), structuralSharing: shareState, select: ofTeam }).data;
+  const { data: state, isLoadingError, error } = useQuery({ queryKey: stateKey, queryFn: () => api.getState(), structuralSharing: shareState, select: ofTeam });
+  // Only a failed read with nothing usable to show belongs at the app boundary. Keep the last board on a failed refresh.
+  if (isLoadingError) throw error;
   return useMemo(() => state && withMaking(state, making), [state, making]);
 }
 

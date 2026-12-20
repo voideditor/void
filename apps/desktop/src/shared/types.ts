@@ -1,11 +1,14 @@
 import type { FileUIPart, UIMessage } from "ai";
+import type { WorkState } from "./kanban";
 import type { ReviewRun } from "./reviewRuns";
 import type { CloudState, RemoteTask, TeammateRequest } from "./teams";
 import type { WorkItem } from "./work";
 import type { EnvRequest, KeyScope } from "./keys";
 export { canShareKey, type EnvRequest, type KeyScope, type TeamKeyInfo } from "./keys";
-import type { GitPermissions, GitScope, Proposal } from "./shipping";
-export type { GitAsk, GitPermissions, GitScope, GitStep, Proposal } from "./shipping";
+import type { QuestionRequest } from "./questions";
+export { isActionQuestion, isConfirmation, type Question, type QuestionRequest } from "./questions";
+import type { GitPermissions, GitScope } from "./shipping";
+export type { GitAsk, GitPermissions, GitScope, GitStep } from "./shipping";
 
 /** The calls the page makes, the events it hears, and the bridge between (shared/api.ts). */
 export type { Api, Bridge, Events } from "./api";
@@ -38,32 +41,35 @@ export interface Worktree {
 /** A worktree's merge state and pull requests (shared/pullRequests.ts). */
 export type { DiffSide, MergeState, PendingComment, PullRequestComment, PullRequestDetails, PullRequestState, PullRequestSummary, ReviewComment, WorktreeStatus } from "./pullRequests";
 
-/** One of the app's skills: what it has an agent do for one of its buttons, or before it starts on a task (check-overlap). */
-export type SkillId = "push" | "create-pr" | "merge-pr" | "merge-worktrees" | "check-overlap";
-
 /**
  * A file sent with a message, or to be (the AI SDK's), and where it came from, under its name on its card (docs/design.md,
- * Attachments): a file dropped, its folder (the home folder as ~); a skill, SKILL_FROM; another agent's chat, "Claude Code chat".
+ * Attachments): a file dropped, its folder (the home folder as ~); another agent's chat, "Claude Code chat".
  * None for a file that wasn't on disk (dragged from a page, say), or one sent before this was kept: its card says Local file.
  */
 export type Attachment = FileUIPart & { from?: string };
 
-/** What the native attachment picker returns. A directory contributes its location alone. */
-export type PickedAttachment = { kind: "folder"; path: string } | { kind: "file"; path: string; bytes: Uint8Array; mediaType: string };
+/** Directories and large files contribute a location or a signed link, without sending contents over IPC. */
+export type PickedAttachment = { kind: "unreadable" }
+  | { kind: "folder"; path: string }
+  | { kind: "link"; path: string; url: string }
+  | { kind: "file"; path: string; bytes: Uint8Array; mediaType: string };
 
-/** Where a skill sent as a file comes from: where it's changed. */
-export const SKILL_FROM = "Settings › Skills";
-
-/** A skill as the app uses it: as built in, or as the user changed it in Settings. */
-export interface Skill {
-  id: SkillId;
+/**
+ * A project's skill as written (docs/design.md, Skills): how to do something in it (review its UI, say). Its name (made a
+ * skill's: lowercase letters, digits, hyphens), when to use it, and what it says.
+ */
+export interface SkillDraft {
   name: string;
-  /** When the app uses it. */
   description: string;
-  /** Markdown, sent with the message that asks for it. */
   content: string;
-  /** The user's, not the built-in one. */
-  custom: boolean;
+}
+
+/** One of a team project's skills, as its server keeps them, every member's to read and change: who changed it last, when. */
+export interface ProjectSkill extends SkillDraft {
+  id: string;
+  version: number;
+  updatedBy: string;
+  updatedAt: number;
 }
 
 /** A file a reply mentions. */
@@ -149,7 +155,9 @@ export interface Message {
   inheritedFromFork?: true;
   /** The person who sent this message, captured at send time. Absent when signed out, automated or unknown. */
   sender?: { id: string; name: string };
-  /** A teammate's message, delivered by this inbox entry. Its text and sender stay together. */
+  /** Sent by another chat's agent (message_chat). Only local delivery keeps that chat's identity. */
+  viaChat?: true | { id: string; title: string };
+  /** A message delivered by this inbox entry. Its text and sender stay together. */
   inboxId?: string;
   /** Its text, without a reply's tool calls or the files sent with it. */
   text: string;
@@ -180,14 +188,14 @@ export interface Message {
 }
 
 /**
- * What the user sent a chat while its reply went, not taken in yet (docs/design.md, Steering a reply): as typed, with its
- * files. The reply takes them all in, in their order, as its next tool call ends; what's left as it ends is sent then, all at
- * once. Till then each can be taken back (to the input box) or moved.
+ * Input waiting for the current reply (docs/design.md, Steering a reply). Agents take messages in order when they can
+ * accept them. Any left at the end go together into a follow-up. Only messages from people get an immediate preview.
  */
 export interface Steer {
   id: string;
   /** Capture the sender when queued, even if another account is active when the agent takes it in. */
   sender?: NonNullable<Message["sender"]>;
+  viaChat?: NonNullable<Message["viaChat"]>;
   inboxId?: string;
   text: string;
   files?: FileUIPart[];
@@ -206,24 +214,12 @@ export interface AppUpdate {
   downloaded: boolean;
 }
 
-/** A question a reply asks the user, with options to pick from; they can also type their own answer. */
-export interface Question {
-  question: string;
-  /** A short label for it, e.g. "Auth method". */
-  header: string;
-  options: { label: string; description?: string | undefined }[];
-  /** More than one option can be picked. */
-  multiSelect?: boolean | undefined;
-}
-
 /** A tool call waiting for the user to approve it, answer questions or provide a secret for project commands. */
 export type UserRequest = { id: string; threadId: string; reviewer?: string } & (
   | { kind: "approval"; tool: string; summary: string; always?: boolean }
-  | { kind: "questions"; questions: Question[] }
+  | QuestionRequest
   | EnvRequest
-  | Proposal
 );
-
 
 /** A tool call waiting for the user to allow it. `id` is the tool call's. */
 export type Approval = Extract<UserRequest, { kind: "approval" }>;
@@ -342,13 +338,16 @@ export interface Thread {
   mode?: ChatMode;
   /** Saved by an older version before the task was started. No worktree or reply until the user starts it. */
   unassigned?: true;
-  /** The user chose Todo for an unstarted or shelved task. Otherwise its row shows Backlog. */
+  /** In the Kanban's Todo, not its Backlog: one not started, or one started and moved back (`shelved`), by its Status. */
   todo?: true;
-  /** A started task marked Backlog or Todo keeps its worktree and chats. Replies leave the chosen status unchanged. */
+  /**
+   * Started, and put in the Backlog (or Todo, `todo`) by its Status: its worktree, chats and work kept as they are, at work
+   * all the same; written to, it stays there: only its Status moves it (the user's call, Dec 18).
+   */
   shelved?: true;
-  /** When the user marked the task Done. A new message leaves it Done. */
+  /** When it was marked done (the Kanban's Done): only ever yours to mark (its Status); written to, it stays done. */
   doneAt?: number;
-  /** When the user marked the task Canceled. */
+  /** When it was marked canceled (the Kanban's Canceled, Linear's: closed, not done): only ever yours to mark (its Status). */
   canceledAt?: number;
   /** When its agent last finished a reply: a task's newer than when it was last seen has its row's blue dot. */
   finishedAt?: number;
@@ -358,7 +357,7 @@ export interface Thread {
   startedAt?: number;
   /** How soon it's wanted; unset, no priority. */
   priority?: Priority;
-  /** The schedule that runs this task again every hour, day or week and gives its row the Repeats state. */
+  /** A recurring task (its id): asked its words again every hour, day or week; on the board, in Recurring. */
   recurringId?: string;
   /**
    * Where it is on its board, as it was dragged there: a fractional index (fractional-indexing's), compared as text; unset,
@@ -445,6 +444,8 @@ export interface Recurring extends Schedule {
   title: string;
   text: string;
   priority?: Priority;
+  /** Where its task starts on its board, made (the box's Status); In progress (Repeats) if not given. */
+  status?: WorkState;
   visibility: Visibility;
   /** When it's next asked (ms since the epoch). */
   nextAt: number;
@@ -616,6 +617,8 @@ export interface CreateThreadInput {
   /** Its name; else its message's first line. */
   title?: string;
   priority?: Priority;
+  /** Where it starts on its board (the box's Status, opened out): In progress if not given. */
+  status?: WorkState;
   /** The recurring task making it. */
   recurringId?: string;
 }

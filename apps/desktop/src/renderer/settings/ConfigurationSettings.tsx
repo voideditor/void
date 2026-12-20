@@ -1,11 +1,13 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import type { MessageDirection } from "../../shared/teams";
 import type { SearchEngine, TeammateMessages, Theme } from "../../shared/types";
 import { defaultWorktreeMode, type WorktreeMode } from "../../shared/worktreeMode";
 import { api, platform } from "../api";
 import { Picker } from "../Picker";
 import { useAppUpdate, useDrawnWithChanges } from "../queries";
 import { showError } from "../ui/ErrorPopups";
+import { Switch } from "../ui/Switch";
 import { Setting } from "./ProjectSettings";
 import "./Settings.css";
 
@@ -54,8 +56,8 @@ export const WorktreeModeSetting = () => <PickerSetting label="New worktree mode
 type Choice = { label: string; value: boolean };
 
 /**
- * Something on or off, as a dropdown of the two, each by what it does (docs/design.md, On or off): its row's label what
- * it's about, `tip` saying more. Its row from the first frame, picked once it's read: nothing under it moves as it comes.
+ * Something on or off whose row's label doesn't name what's on (While agents are running), as a dropdown of the two, each by
+ * what it does (docs/design.md, On or off): `tip` saying more. Its row from the first frame, picked once it's read: nothing under it moves as it comes.
  */
 function ChoiceSetting({ label, tip, query, choices, get, set }: { label: string; tip?: string; query: string; choices: [Choice, Choice]; get: () => Promise<boolean>; set: (value: boolean) => Promise<boolean> }) {
   const { value, change } = useSetting(query, get, set);
@@ -67,26 +69,61 @@ function ChoiceSetting({ label, tip, query, choices, get, set }: { label: string
   );
 }
 
-/** Whether the app sends usage data (main/analytics.ts; Don’t share, its privacy mode): Share at first. */
-export const PrivacySettings = () => (
-  <ChoiceSetting label="Analytics" query="privacy-mode" choices={[{ label: "Share", value: false }, { label: "Don’t share", value: true }]} get={api.getPrivacyMode} set={api.setPrivacyMode} />
-);
+/**
+ * Something on or off whose row's label names what's on (Analytics, Interrupt review bots): a switch, black and white
+ * (docs/design.md, On or off; the user's call, Dec 20), `tip` saying more. Its row from the first frame, its switch seen once
+ * it's read: nothing under it moves as it comes. `on`: the value its switch on sets.
+ */
+function SwitchSetting({ label, tip, query, on = true, get, set }: { label: string; tip?: string; query: string; on?: boolean; get: () => Promise<boolean>; set: (value: boolean) => Promise<boolean> }) {
+  const { value, change } = useSetting(query, get, set);
+  return (
+    <Setting label={label} tip={tip} className="setting-switch">
+      <Switch label={label} checked={value === undefined ? undefined : value === on} onChange={(checked) => change(checked ? on : !on)} />
+    </Setting>
+  );
+}
 
-export const teammateSettingsQuery = (account: string | undefined) =>
-  queryOptions({ queryKey: ["teammate-messages", account], queryFn: api.getTeammateMessages, gcTime: account ? Infinity : 0, staleTime: 0 });
+/** Whether the app sends usage data (main/analytics.ts; off, its privacy mode): on at first. */
+export const PrivacySettings = () => <SwitchSetting label="Analytics" query="privacy-mode" on={false} get={api.getPrivacyMode} set={api.setPrivacyMode} />;
 
-/** One choice for this account across all teams. Refresh when Settings opens in case another device changed it. */
+export const teammateSettingsQuery = (account: string | undefined, direction: MessageDirection) =>
+  queryOptions({
+    queryKey: ["teammate-messages", account, direction],
+    queryFn: () => api.getTeammateMessages(direction),
+    gcTime: account ? Infinity : 0,
+    staleTime: 0,
+  });
+
+/** Both choices apply across teams. Refresh on open in case another device changed them. */
 export function TeammateSettings({ account }: { account: string | undefined }) {
-  const label = "Teammate messages";
+  return (
+    <>
+      <MessagePermission
+        account={account}
+        direction="outgoing"
+        label="My AI can message teammates"
+        tip="Ask before your AI sends a message to a teammate’s chat."
+      />
+      <MessagePermission
+        account={account}
+        direction="incoming"
+        label="Teammates can message my AI"
+        tip="Ask before your AI accepts a message from a teammate or their AI."
+      />
+    </>
+  );
+}
+
+function MessagePermission({ account, direction, label, tip }: { account: string | undefined; direction: MessageDirection; label: string; tip: string }) {
   const client = useQueryClient();
-  const query = teammateSettingsQuery(account);
+  const query = teammateSettingsQuery(account, direction);
   const { data, isError } = useQuery(query);
   const [saving, setSaving] = useState<TeammateMessages>();
   const change = async (next: TeammateMessages) => {
     setSaving(next);
     try {
       await client.cancelQueries({ queryKey: query.queryKey });
-      client.setQueryData(query.queryKey, await api.setTeammateMessages(next));
+      client.setQueryData(query.queryKey, await api.setTeammateMessages(next, direction));
     } catch (err) {
       showError("Couldn’t save the change", err);
       await client.invalidateQueries(query);
@@ -95,13 +132,13 @@ export function TeammateSettings({ account }: { account: string | undefined }) {
     }
   };
   return (
-    <Setting label={label} tip="Should we wait for you to approve agent messages from teammates?" className="setting-choice">
+    <Setting label={label} tip={tip} className="setting-choice">
       <Picker
         label={label}
         value={saving ?? data ?? ""}
         disabled={!data || !!saving}
         placeholder={isError ? "Unavailable" : ""}
-        options={[{ value: "ask", label: "Ask" }, { value: "immediate", label: "Accept" }]}
+        options={[{ value: "ask", label: "Ask" }, { value: "immediate", label: "Allow" }]}
         onChange={(next) => void change(next === "immediate" ? "immediate" : "ask")}
         align="end"
       />
@@ -109,16 +146,9 @@ export function TeammateSettings({ account }: { account: string | undefined }) {
   );
 }
 
-/** Whether a PR review is canceled once its commit's branch has a newer one (main/prReviews.ts): Cancel at first. */
+/** Whether a PR review is canceled once its commit's branch has a newer one (main/prReviews.ts): on at first. */
 export const ReviewSettings = () => (
-  <ChoiceSetting
-    label="Interrupt review bots"
-    tip="Should we cancel old review bots?"
-    query="cancel-stale-reviews"
-    choices={[{ label: "Cancel", value: true }, { label: "Don’t cancel", value: false }]}
-    get={api.getCancelStaleReviews}
-    set={api.setCancelStaleReviews}
-  />
+  <SwitchSetting label="Interrupt review bots" tip="Should we cancel old review bots?" query="cancel-stale-reviews" get={api.getCancelStaleReviews} set={api.setCancelStaleReviews} />
 );
 
 /** Whether the computer's kept awake while an agent's at work (main/caffeinate.ts): Caffeinate at first. */
@@ -145,10 +175,9 @@ export function UpdateSettings() {
   const status = found || (check.isPending && "Checking…") || (latest && "Up to date");
   // Its row from the first frame, the version once it's read: nothing under it moves as it comes.
   return (
-    <Setting label="Void version">
-      <span className="setting-value" role="status">{[version, status].filter(Boolean).join(" · ")}</span>
+    <Setting label="Void version" value={<span role="status">{[version, status].filter(Boolean).join(" · ")}</span>}>
       {update ? (
-        <button type="button" className="button" disabled={install.isPending || install.isSuccess} onClick={() => install.mutate()}>Update</button>
+        <button type="button" className="button" disabled={install.isPending} onClick={() => install.mutate()}>Update</button>
       ) : (
         <button type="button" className="button" disabled={check.isPending} onClick={() => check.mutate()}>Check for updates</button>
       )}

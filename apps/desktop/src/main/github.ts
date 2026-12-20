@@ -234,22 +234,52 @@ export function repoPullRequests(repo: string): Promise<PullRequestSummary[]> {
   return prs;
 }
 
-const Check = z.object({ name: z.string().optional(), context: z.string().optional(), status: z.string().optional(), conclusion: z.string().nullish(), state: z.string().optional() });
-const Checked = z.object({ statusCheckRollup: z.array(Check).nullish() });
-const FAILED = new Set(["FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE"]);
+const Check = z.union([
+  z.object({ status: z.string(), conclusion: z.string().nullish() }),
+  z.object({ state: z.enum(["SUCCESS", "PENDING", "EXPECTED", "FAILURE", "ERROR"]) }),
+]);
+const Checked = BranchPR.pick({ number: true, url: true, state: true, isDraft: true, headRefName: true, baseRefName: true }).extend({
+  isCrossRepository: z.boolean(),
+  headRefOid: z.string().min(1),
+  mergeStateStatus: z.string(),
+  reviewDecision: z.enum(["", "APPROVED", "CHANGES_REQUESTED", "REVIEW_REQUIRED"]).nullable(),
+  statusCheckRollup: z.array(Check).nullable(),
+});
 
-/**
- * A pull request's checks as GitHub has them now: how many, whether any's still going, and the names of those that failed.
- * Null if it can't be asked (signed out, offline).
- */
-export async function pullRequestChecks(repo: string, number: number): Promise<{ count: number; going: boolean; failed: string[] } | null> {
-  const viewed = await json(Checked, ["pr", "view", String(number), "--json", "statusCheckRollup"], { cwd: repo, timeout: 15_000 }).catch(() => null);
-  if (!viewed) return null;
-  const checks = viewed.statusCheckRollup ?? [];
-  // A check run says when it's done (status); a commit status only its state.
-  const done = (c: z.infer<typeof Check>) => (c.status !== undefined ? c.status === "COMPLETED" : c.state !== "PENDING" && c.state !== "EXPECTED");
-  const failed = checks.filter((c) => done(c) && FAILED.has((c.conclusion ?? c.state ?? "").toUpperCase())).map((c) => c.name ?? c.context ?? "A check");
-  return { count: checks.length, going: checks.some((c) => !done(c)), failed };
+// A rerun can have a previous conclusion. Only a completed run's conclusion counts.
+function checkResult(check: z.infer<typeof Check>) {
+  if ("status" in check && check.status !== "COMPLETED") {
+    return ["REQUESTED", "QUEUED", "PENDING", "WAITING", "IN_PROGRESS"].includes(check.status) ? "pending" : "unavailable";
+  }
+  const result = "state" in check ? check.state : check.conclusion;
+  if (result === "SUCCESS") return "passed";
+  if (result === "PENDING" || result === "EXPECTED") return "pending";
+  if (result === "SKIPPED" || result === "NEUTRAL") return "skipped";
+  if (["FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE", "STALE"].includes(result ?? "")) return "failed";
+  return "unavailable";
+}
+
+function mergeReadiness({ statusCheckRollup, mergeStateStatus, reviewDecision }: z.infer<typeof Checked>) {
+  const checks = (statusCheckRollup ?? []).map(checkResult);
+  if (checks.includes("failed") || mergeStateStatus === "DIRTY" || reviewDecision === "CHANGES_REQUESTED") return "failed";
+  if (checks.includes("unavailable")) return "unavailable";
+  if (["BLOCKED", "BEHIND", "UNSTABLE"].includes(mergeStateStatus) || reviewDecision === "REVIEW_REQUIRED") return "pending";
+  if (mergeStateStatus !== "CLEAN" && mergeStateStatus !== "HAS_HOOKS") return "unavailable";
+  if (checks.includes("pending") || !checks.includes("passed")) return "pending";
+  return "ready";
+}
+
+/** Read the head and checks together, both when proposing a merge and when using the approval. */
+export async function pullRequestChecks(
+  task: string,
+  target: { number: number; url: string; base: string; branch: string; head: string },
+): Promise<"ready" | "pending" | "failed" | "changed" | "unavailable"> {
+  const fields = Object.keys(Checked.shape).join(",");
+  const pr = await json(Checked, ["pr", "view", String(target.number), "--json", fields], { cwd: task, timeout: 15_000 }).catch(() => null);
+  if (!pr) return "unavailable";
+  if (pr.state !== "OPEN" || pr.isDraft || pr.mergeStateStatus === "DRAFT" || pr.isCrossRepository) return "changed";
+  if (pr.number !== target.number || pr.url !== target.url || pr.baseRefName !== target.base || pr.headRefName !== target.branch || pr.headRefOid !== target.head) return "changed";
+  return mergeReadiness(pr);
 }
 
 /** A branch's pull requests, newest first, not forks'; null if GitHub can't be asked (signed out, offline, no GitHub remote). */

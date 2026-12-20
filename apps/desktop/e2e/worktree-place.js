@@ -92,7 +92,7 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
   const project = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') });
   const settings = page.locator(".page.settings");
   // Its row in Settings › New projects (Default project location has a folder to choose too).
-  const section = settings.locator(".setting", { has: page.locator('.setting-label:text-is("Default worktree location")') });
+  const section = settings.locator(".setting", { has: page.locator('.setting-name:text-is("Default worktree location")') });
   const folder = section.locator(".folder-setting");
   const choose = section.getByRole("button", { name: "Choose folder…" });
   const reset = section.getByRole("button", { name: "Reset" });
@@ -107,7 +107,8 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
     await settings.waitFor({ state: "detached" });
   };
   /** Settings › Worktrees' row: the folder's name and path, and whether it has Reset. */
-  const shown = async () => ({ name: await folder.locator(".folder-name").textContent(), path: await folder.locator(".folder-path").textContent(), reset: await reset.count() });
+  // Its name in its picker, its path under the row's name.
+  const shown = async () => ({ name: await folder.locator(".folder-name").textContent(), path: await section.locator(".setting-about .folder-path").textContent(), reset: await reset.count() });
   /** Sends `text` from the project's Kanban, for a task in a new worktree. */
   const startChat = async (text) => {
     await project.hover();

@@ -2,9 +2,10 @@ import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart }
 import clsx from "clsx";
 import { Blocks, BookOpen, Camera, ChevronRight, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
 import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, Sparkles, SquareTerminal, Timer, TriangleAlert, Type, Wrench, type LucideIcon } from "lucide-react";
-import { AppWindow, ArrowDownUp, ArrowUp, ArrowUpRight, Braces, GitMerge, GitPullRequestArrow, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
+import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { createContext, use, useContext, useState, type ReactElement, type ReactNode } from "react";
+import { reportedAs } from "../shared/reports";
 import { saidNo } from "../shared/saidNo";
 import type { Approval, RequestAnswer, UserRequest, WorkItem } from "../shared/types";
 import { Markdown } from "./Markdown";
@@ -24,7 +25,7 @@ const str = (value: unknown) => (isString(value) ? value : "");
 export const inputOf = (part: Part): Input => (isRecord(part.input) ? part.input : {});
 export const running = (part: Part) => part.state === "input-streaming" || part.state === "input-available";
 // Keep bookkeeping in the log for the spec and board. A tell_user call shows only its message.
-const QUIET_TOOLS = new Set(["item_status", "list_items", "set_task_status", "user_git_preferences", "user_git_permissions", "tell_user"]);
+const QUIET_TOOLS = new Set(["item_status", "list_items", "set_task_status", "tell_user"]);
 export const showsToolCall = (part: Part) => !QUIET_TOOLS.has(getToolName(part));
 
 /** The first of `keys` the input has: the app's and other agents' tools name the same thing differently. */
@@ -128,6 +129,7 @@ const TOOLS: [string, Describe][] = [
   ["bash", (i) => (i.run_in_background ? step(SquareTerminal, "Run", "command", command(i)) : run("Run")(i))],
   ["Bash exec_command shell shell_command run_terminal_cmd run_terminal_command_v2", run("Run")],
   ["read_file Read read read_file_v2", read],
+  ["read_attachment", (i) => i.id ? step(FileText, "Read", "attachment") : step(FileText, "List", "attachments")],
   ["write_file Write write", write],
   ["edit_file Edit MultiEdit edit edit_file_v2 search_replace", edit],
   ["str_replace_based_edit_tool", (i) => (new Map([["view", read], ["create", write]]).get(str(i.command)) ?? edit)(i)],
@@ -142,6 +144,10 @@ const TOOLS: [string, Describe][] = [
   // The provider's search: OpenAI's names no query.
   ["web_search", (i) => webSearch(pick(i, "searchTerm search_term") || pattern(i))],
   ["start_background_agent agent Task Agent spawn_agent task task_v2", (i) => named(Sparkles, `Background agent: ${pick(i, "title description task_name")}`)],
+  ["background_agent_report", (i) => {
+    const { name, ended } = reportedAs(str(i.title));
+    return named(Sparkles, `${clip(name, 60 - ended.length - 1)} ${ended}`);
+  }],
   // An earlier version's follow-up to a background agent (message_agent's now).
   ["message_background_agent", (i) => step(Sparkles, "Message", "a background agent", `a background agent: ${str(i.message)}`)],
   ["todo_write TodoWrite todowrite", plan],
@@ -178,6 +184,7 @@ const TOOLS: [string, Describe][] = [
   ["list_chats", chatsListed],
   ["list_memories", () => step(BookOpen, "List", "project memories")],
   ["read_memory", () => step(BookOpen, "Read", "a project memory")],
+  ["read_skill", (i) => step(BookOpen, "Read", clip(`the ${str(i.name)} skill`, 60), `the project's ${str(i.name)} skill`)],
   ["read_chat", () => step(MessagesSquare, "Read", "a chat")],
   ["search_chats", (i) => step(MessagesSquare, "Search", clip(`${whose(i)}chats`, 60), `for "${str(i.query)}" in ${whose(i)}chats`)],
   // An earlier version's team tools: list_chats, search_chats and read_chat read the team's chats now.
@@ -188,11 +195,6 @@ const TOOLS: [string, Describe][] = [
   ["list_reviewers", () => step(Search, "Check", "on the review bots")],
   ["set_reviewer_instructions", (i) => named(FilePen, `Saved instructions for ${str(i.reviewer)}`)],
   ["run_reviewers", (i) => step(BotIcon, "Run", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? clip(listed(i.reviewers)) : "the review bots", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? listed(i.reviewers) : "the review bots")],
-  // Proposals that ask the user before shipping the task's work; where it was on the board, in older chats (set_task_status,
-  // gone since Dec 18: only the user moves a task).
-  ["propose_push", () => named(ArrowUp, "Proposed a push")],
-  ["propose_create_pr", (i) => named(GitPullRequestArrow, `Proposed a PR: ${str(i.title)}`)],
-  ["propose_merge_pr", () => named(GitMerge, "Proposed a merge")],
   // A reviewer's verdict, with its magnifier (as its runs have it).
   ["finish_review", (i) => (str(i.verdict) === "pass" ? named(SearchCheck, `Passed: ${str(i.summary)}`) : named(SearchX, `Failed: ${str(i.summary)}`))],
   ["start_preview", preview],
@@ -202,7 +204,7 @@ const TOOLS: [string, Describe][] = [
   ["stop_agent", on(X, "Stop", field("agent"), clip)],
   ["kill_agent", on(X, "Close", field("agent"), clip)],
   // A child's to its parent (an earlier version's message_manager too), and the recap its report opens with.
-  ["message_parent message_manager", (i) => step(MessagesSquare, "Message", "parent agent", `its parent: ${str(i.message)}`)],
+  ["message_parent message_manager", (i) => step(MessagesSquare, "Message", "parent agent", `its parent: ${str(i.message ?? i.needed)}`)],
   ["wrap_up", (i) => named(ListChecks, `Recap: ${str(i.recap)}`)],
   ["update_plan", () => step(ListTodo, "Update", "the plan")],
 ];
@@ -279,7 +281,7 @@ function groupStatus(busy: boolean, waiting: boolean): [LucideIcon, string] {
 export const inputText = (part: Part) => JSON.stringify(part.input ?? {}, null, 2);
 
 /** Its right-click menu: its input to copy, and what came back, or its error. */
-function menuOf(part: Part): MenuEntry[] {
+export function menuOf(part: Part): MenuEntry[] {
   const copy = (label: string, text: string): MenuEntry => ({ label, run: () => void navigator.clipboard.writeText(text) });
   const input = copy("Copy input", inputText(part));
   if (part.state === "output-available") return [input, copy("Copy output", outputText(part.output))];
@@ -306,7 +308,7 @@ function ToolCall(row: CallRow) {
 }
 
 /** A failed call keeps its usual text and replaces its icon with a warning. */
-function CallIcon({ icon: Icon, failed, busy, waiting = false }: { icon: LucideIcon; failed: boolean; busy: boolean; waiting?: boolean }) {
+export function CallIcon({ icon: Icon, failed, busy, waiting = false }: { icon: LucideIcon; failed: boolean; busy: boolean; waiting?: boolean }) {
   if (failed) return <TriangleAlert size={13} className="tool-call-warning" role="img" aria-label="Tool failed" />;
   if (busy && !waiting) return <LoaderCircle size={13} className="spin" />;
   return <Icon size={13} className={clsx(waiting && "tool-waiting")} />;
@@ -336,7 +338,7 @@ function CallLine({ part, pictures, waiting }: CallRow) {
   );
 }
 
-/** A command, as its line and its row over the input box show it: a short preview of it, on one line. */
+/** A one-line command preview for the conversation and the Background tab. */
 export const commandPreview = (command: string) => command.replace(/\s+/g, " ").trim();
 
 /**

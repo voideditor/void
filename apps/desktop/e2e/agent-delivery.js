@@ -6,6 +6,7 @@ const { tmpdir } = require("node:os");
 const path = require("node:path");
 const { test } = require("node:test");
 const { Store } = require("../dist/main/store");
+const { serialized } = require("../dist/main/layout");
 const { replies } = require("../dist/main/replies");
 
 function fake(name, exports) {
@@ -21,10 +22,11 @@ fake("ipc", { emit() {} });
 fake("ai", { replyTo: (id) => woken.push(id), isBusy: (id) => replies.has(id), replyFailed: () => false, replyingThreads: () => [...replies.keys()] });
 fake("backgroundChats", { runningSubagents: () => ({}) });
 fake("requests", { pendingRequests: () => [] });
-for (const name of ["backgroundWorktrees", "children", "previews"]) fake(name, {});
+for (const name of ["backgroundWorktrees", "children"]) fake(name, {});
+fake("previews", { previewsOf: async () => [] });
 fake("tasks", { stopCommandsOf() {} });
 fake("teamSync", { noteTeamSend: (_, message) => metered.push(message) });
-const { deliver } = require("../dist/main/agent/reports");
+const { deliver, report, reportsHeld } = require("../dist/main/agent/reports");
 const { takeSteers } = require("../dist/main/steering");
 
 async function chat(t, extra = {}) {
@@ -90,6 +92,71 @@ test("a direct message cannot report success after its agent is archived", async
   await assert.rejects(deliver(id, "Continue", "parent"), /no longer available/);
   assert.deepEqual((await saved()).messages, []);
   assert.equal(woken.includes(id), false);
+});
+
+for (const worktreePath of ["task", "branch"]) {
+  test("archiving a task keeps late reports without restarting its " + worktreePath + " chat", async (t) => {
+    const { id, saved } = await chat(t, { worktreePath });
+    const store = data.store;
+    const layout = { ...(await store.layout()), branches: { branch: "task" } };
+    replies.set(id, { state: "going" });
+    await report(id, "first", 1, "[agent report] Finished during the reply");
+    replies.delete(id);
+    // The archive is ahead of the held report in the app's write queue.
+    const archive = serialized(() => store.saveLayout({ ...layout, archivedWorktrees: ["task"] }));
+    await Promise.all([archive, reportsHeld(id, "done")]);
+    await report(id, "second", 2, "[agent report] Finished after archive");
+    assert.equal(woken.includes(id), false);
+    assert.deepEqual((await saved()).messages.map((m) => m.text), ["[agent report] Finished during the reply", "[agent report] Finished after archive"]);
+    await assert.rejects(deliver(id, "Continue", "parent"), /no longer available/);
+    assert.equal((await saved()).owed, undefined);
+
+    await store.saveLayout(layout);
+    await report(id, "third", 3, "[agent report] Finished after restore");
+    assert.deepEqual(woken.filter((key) => key === id), [id]);
+    assert.equal((await saved()).messages.at(-1).text, "[agent report] Finished after restore");
+  });
+}
+
+for (const wait of [false, true]) {
+  test(`a long background answer arrives intact exactly once (wait=${wait})`, async (t) => {
+    const { agentTurnEnded, waitFor } = require("../dist/main/agent/agents");
+    const parentId = randomUUID();
+    const result = "Start" + "a".repeat(12_000) + "Important finding" + "b".repeat(12_000) + "End";
+    const parts = [{ type: "text", text: "Checking" }, { type: "tool-read_file", toolCallId: "read" }, { type: "text", text: result }];
+    const { id } = await chat(t, {
+      parentId, title: "Reader", owed: true,
+      messages: [{ id: "reply", role: "assistant", text: "Checking\n\n" + result, parts }],
+    });
+    await data.store.saveThread({ id: parentId, mode: "chat", messages: [] });
+    const heard = wait && waitFor(id, new AbortController().signal);
+    await agentTurnEnded(id, "done");
+    const parent = await data.store.need(parentId);
+    assert.equal(parent.messages.length, wait ? 0 : 1);
+    const report = wait ? await heard : parent.messages[0].text;
+    assert.equal(report.split("Its final message:\n\n> ")[1], result);
+  });
+}
+
+test("a blocker steers a busy parent once while another child is still working", async (t) => {
+  const { agentTurnEnded } = require("../dist/main/agent/agents");
+  const parentId = randomUUID();
+  const question = { type: "tool-message_parent", toolCallId: "one", state: "output-available", input: { blocker: "No credentials", needed: "Authorize the test account" } };
+  const { id, saved } = await chat(t, {
+    parentId, title: "Reader", owed: true,
+    messages: [{ id: "reply", role: "assistant", text: "Waiting", parts: [question, { ...question, toolCallId: "two" }, { type: "text", text: "Waiting" }] }],
+  });
+  await data.store.saveThread({ id: parentId, mode: "chat", messages: [] });
+  await data.store.saveThread({ id: randomUUID(), role: "background", mode: "chat", parentId, owed: true, messages: [] });
+  replies.set(parentId, { state: "going" });
+  t.after(() => replies.delete(parentId));
+  await agentTurnEnded(id, "done");
+  await agentTurnEnded(id, "done");
+  const parent = await data.store.need(parentId);
+  assert.equal(parent.steers.length, 1);
+  assert.match(parent.steers[0].text, /Reader says[\s\S]*Blocked: No credentials\n> Need: Authorize the test account/);
+  assert.doesNotMatch(parent.steers[0].text, /finished|Waiting/);
+  assert.equal((await saved()).owed, undefined);
 });
 
 test("a finishing turn cannot consume the report owed for a newer instruction", async (t) => {

@@ -6,9 +6,10 @@ import { DialogClose } from "./ui/DialogClose";
 
 /**
  * `action`: the button that goes ahead, red if `danger`; `cancel`, the one that doesn't (Cancel, unless it says otherwise).
+ * `cancelOnBackdrop`: a click outside replaces the footer Cancel. The header × takes its initial focus.
  * `typed`: what's to be typed first, as GitHub has it for what can't be undone: its action's off till it's typed exactly.
  * `choices`: its action a menu of them, opening as it's pointed at or clicked; one picked is the answer (useChoose).
- * `also`: a second way to go ahead, a plain button between its cancel and its action: useChoose answers "also" for it, and
+ * `also`: a second way to go ahead, a plain button before its action: useChoose answers "also" for it, and
  * "action" for its action.
  */
 export interface Confirmation {
@@ -17,6 +18,7 @@ export interface Confirmation {
   action: string;
   danger?: boolean;
   cancel?: string;
+  cancelOnBackdrop?: boolean;
   typed?: string;
   choices?: { value: string; label: string }[];
   also?: string;
@@ -31,10 +33,6 @@ const ConfirmContext = createContext<Confirm>(async () => false);
 const ChooseContext = createContext<Choose>(async () => null);
 export const useConfirm = () => useContext(ConfirmContext);
 export const useChoose = () => useContext(ChooseContext);
-
-// The browser, a view of its own drawn over the app, hides while it's open, or it would hide the dialog.
-const ConfirmingContext = createContext(false);
-export const useConfirming = () => useContext(ConfirmingContext);
 
 /** Its action as a menu of its choices, at the dialog's right, the menu lined up with it: pointed at or clicked, it opens. */
 function ChoicesAction({ question, onPick }: { question: Confirmation; onPick: (value: string) => void }) {
@@ -80,11 +78,11 @@ function TypedField({ typed, value, onChange, onDone }: { typed: string; value: 
   );
 }
 
-/** Cancel; then its `also`, if it has one; then its action (a menu of its choices, if it has them). */
+/** Optional Cancel and secondary action, followed by the primary action or its menu of choices. */
 function AlertButtons({ question, ready, onAnswer }: { question: Confirmation; ready: boolean; onAnswer: (answer: boolean | string) => void }) {
   return (
     <div className="alert-buttons">
-      <AlertDialog.Cancel className="button">{question.cancel ?? "Cancel"}</AlertDialog.Cancel>
+      {!question.cancelOnBackdrop && <AlertDialog.Cancel className="button">{question.cancel ?? "Cancel"}</AlertDialog.Cancel>}
       {question.also && (
         <AlertDialog.Action className="button" onClick={() => onAnswer("also")}>
           {question.also}
@@ -127,21 +125,19 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     setQuestion(null);
   };
   const ready = !question?.typed || typed === question.typed;
+  const cancel = () => answer(false);
   return (
     <ConfirmContext.Provider value={confirm}>
-      <ChooseContext.Provider value={choose}>
-        <ConfirmingContext.Provider value={question !== null}>{children}</ConfirmingContext.Provider>
-      </ChooseContext.Provider>
-      {/* Escape, Cancel and the header × decline. Only the footer Cancel takes initial focus. */}
-      <AlertDialog.Root open={question !== null} onOpenChange={(open) => !open && answer(false)}>
+      <ChooseContext.Provider value={choose}>{children}</ChooseContext.Provider>
+      <AlertDialog.Root open={question !== null} onOpenChange={(open) => !open && cancel()}>
         <AlertDialog.Portal>
-          <AlertDialog.Overlay className="overlay alert-overlay" />
+          <AlertDialog.Overlay className="overlay alert-overlay" onClick={question?.cancelOnBackdrop ? cancel : undefined} />
           <AlertDialog.Content className="alert">
             <AlertDialog.Title className="alert-title">{question?.title}</AlertDialog.Title>
             <AlertDialog.Description className="alert-description">{question?.description}</AlertDialog.Description>
             {question?.typed && <TypedField typed={question.typed} value={typed} onChange={setTyped} onDone={() => answer(true)} />}
             {question && <AlertButtons question={question} ready={ready} onAnswer={answer} />}
-            <DialogClose onClick={() => answer(false)} />
+            {question?.cancelOnBackdrop ? <AlertDialog.Cancel asChild><DialogClose /></AlertDialog.Cancel> : <DialogClose onClick={cancel} />}
           </AlertDialog.Content>
         </AlertDialog.Portal>
       </AlertDialog.Root>

@@ -4,7 +4,7 @@
 // says the model's effort after its name (picked, else its default) and a filled bolt while Fast is on; and each reply
 // sends them as the model's package takes them (Anthropic's effort and speed, OpenAI's service tier, an OpenAI-compatible
 // API's body, the AI SDK's `reasoning` for Google's). A model with levels but no default known says Default, and sends none
-// till one's picked. It opens on the provider clicked last in its column (till one is, the picked model's), in every
+// till one's picked. It opens on the active model's provider unless All providers was chosen, in every
 // chat's box, and after a restart. All providers first in that column with two or more; with one, none (it'd list the
 // same), the rest of the menu as it is.
 // Usage: node e2e/model-menu.js [shots-prefix]
@@ -56,6 +56,7 @@ fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [HOME, DATA, BIN, OUT]) fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 fs.writeFileSync(path.join(DATA, "setup.json"), JSON.stringify({ email: "t@example.com", at: Date.now() }));
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "no-project", name: "No project" }]));
 const chat = (name, extra = {}) => ({ name, tool_call: true, ...extra });
 const efforts = (...values) => ({ reasoning_options: [{ type: "effort", values }] });
 const fast = (body) => ({ experimental: { modes: { fast: { provider: { body } } } } });
@@ -318,12 +319,12 @@ const threads = () => savedChats(DATA);
   await railButton("OpenAI API").click();
   check((await pillText()).startsWith("GPT-6.1 Sol"), "OpenAI restores its selected model and leaves the menu open", await pillText());
   await shot("filtered");
-  // Shut and opened again on the last provider and its model.
+  // Shut and opened again on the selected model.
   await closeMenu();
   await openMenu();
   check(
-    same(await headings(), ["OpenAI API"]) && (await pressed("OpenAI API")) === "true" && (await pressed("Anthropic API")) === "false",
-    "Reopening the menu shows OpenAI, the last provider clicked",
+    same(await headings(), ["OpenAI API"]) && (await pressed("OpenAI API")) === "true" && same(await menu.locator("[cmdk-item][data-checked][aria-selected=true]").allInnerTexts(), ["GPT-6.1 Sol"]),
+    "Reopening the menu highlights the selected OpenAI model, including for keyboard navigation",
     await headings(),
   );
   await railButton("OpenAI API").click();
@@ -421,6 +422,19 @@ const threads = () => savedChats(DATA);
   await openMenu();
   const chatBox = { headings: await headings(), all: await pressed("All providers"), newChat: await page.locator(".new-chat").count() };
   check(same(chatBox, { headings: ["Anthropic API", "OpenAI API", "Google API", "DeepSeek API"], all: "true", newChat: 0 }), "in the chat's own box too, it opens on the one clicked last: All providers, every one's", chatBox);
+  await closeMenu();
+  // Change the default on the board, then return to the existing chat, which still uses Opus.
+  await page.locator(".sidebar-head-label").click();
+  await page.locator(".new-chat").waitFor();
+  await openMenu();
+  await railButton("OpenAI API").click();
+  await pill.filter({ hasText: "GPT-6.1 Sol" }).waitFor();
+  await closeMenu();
+  await page.locator(".kanban .task-row").click();
+  await page.locator(".thread-composer").waitFor();
+  await openMenu();
+  const current = { provider: await pressed("Anthropic API"), headings: await headings(), checked: await menu.locator("[cmdk-item][data-checked]").allInnerTexts() };
+  check(same(current, { provider: "true", headings: ["Anthropic API"], checked: ["Claude Opus 5.5"] }), "a chat opens on its own model and provider after OpenAI was picked on the board", current);
   check((await effortRow.innerText()).replace(/\s+/g, " ").trim() === "Effort Medium", "Effort: its name and its level, its menu beside it", await effortRow.innerText());
   const opusLevels = await levels();
   check(same(opusLevels, ["Low", "Medium ✓", "High", "Extra", "Max"]), "its small menu: its five levels, low to max, on its default, Medium", opusLevels);
@@ -484,6 +498,13 @@ const threads = () => savedChats(DATA);
   await pickModel("DeepSeek Lite");
   check((await pillText()) === "DeepSeek Lite", "a model that doesn't reason: its name alone", await pillText());
   await openMenu();
+  const visiblePick = await list.evaluate((el) => {
+    const row = el.querySelector("[cmdk-item][data-checked]");
+    const box = el.getBoundingClientRect();
+    const picked = row?.getBoundingClientRect();
+    return picked && picked.top >= box.top && picked.bottom <= box.bottom && row.innerText;
+  });
+  check(visiblePick === "DeepSeek Lite", "All providers opens with the selected model in view even near the end of the list", visiblePick);
   check(
     (await disabled(effortRow)) && (await disabled(fastRow)) && (await effortRow.innerText()).replace(/\s+/g, " ").trim() === "Effort",
     "a model that doesn't reason, with no fast mode: Effort (no level) and Fast, both disabled",
@@ -571,7 +592,7 @@ const threads = () => savedChats(DATA);
   };
   check(
     same(restarted.headings, ["DeepSeek API"]) && same(restarted.on, ["DeepSeek API"]),
-    "After restarting, the menu opens on the last clicked provider",
+    "After restarting, the menu opens on the active model's provider",
     restarted,
   );
   await againMenu.locator('.model-menu-rail button[aria-label="Anthropic API"]').click();

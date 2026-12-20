@@ -20,11 +20,7 @@ export function sidebarProjects(state: AppState): Project[] {
   return active ? state.projects : state.projects.filter((p) => p.id !== NO_PROJECT);
 }
 
-/**
- * Which projects are opened out in the sidebar, their tasks under them (docs/design.md, The sidebar): by their arrows, and
- * by one of my sessions opened from a board (it's shown there then, scrolled to and marked). Kept as they're left, this
- * computer's only.
- */
+/** Which projects are expanded in the sidebar (docs/design.md, The sidebar). Kept as they're left on this computer. */
 const KEY = "sidebar-opened-projects";
 const listeners = new Set<() => void>();
 
@@ -56,9 +52,9 @@ export function toggleProject(id: string): void {
   change(next);
 }
 
-/** Its tasks opened out, unless they are: one of them opened from its board. */
-export function openProject(id: string): void {
-  if (!opened.has(id)) change(new Set([...opened, id]));
+/** Reveal the session when the user opens it from a board or sends a message. */
+export function openProject(id: string | null): void {
+  if (id && !opened.has(id)) change(new Set([...opened, id]));
 }
 
 const subscribe = (changed: () => void) => {

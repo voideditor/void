@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { FolderSetting } from "../../shared/types";
 import { api } from "../api";
 import { showError, useErrorPopup } from "../ui/ErrorPopups";
-import { FolderPicker, Setting } from "./ProjectSettings";
+import { FolderPath, FolderPicker, IconAction, Setting } from "./ProjectSettings";
+import { DiscardIcon } from "../stateIcons";
 import "./Settings.css";
 
 function FolderRow({ label, get, set }: { label: string; get: () => Promise<FolderSetting>; set: (path: string | null) => Promise<FolderSetting> }) {
@@ -17,11 +18,11 @@ function FolderRow({ label, get, set }: { label: string; get: () => Promise<Fold
   useErrorPopup(read.error ?? change.error, "Couldn’t change the folder");
   const folder = read.data;
   return (
-    <Setting label={label} className="project-folder-row" disabled={!folder}>
-      <div className="folder-controls">
-        <FolderPicker path={folder?.path} choose={(path) => void choose(path).catch((err: unknown) => showError("Couldn’t change the folder", err))} disabled={!folder || change.isPending} />
-        {folder?.custom && <button type="button" className="button" disabled={change.isPending} onClick={() => change.mutate(null)}>Reset</button>}
-      </div>
+    // Its path under its name (a line kept from the first frame: nothing moves as it's read); at its right, its picker
+    // rightmost, its folder's name in it (another chosen, or dropped on it), Reset at its left where it's not the first one.
+    <Setting label={label} className="project-folder-row" disabled={!folder} tip={folder ? <FolderPath path={folder.path} /> : "\u00a0"}>
+      {folder?.custom && <IconAction label="Reset" disabled={change.isPending} onClick={() => change.mutate(null)}><DiscardIcon size={14} /></IconAction>}
+      <FolderPicker path={folder?.path} choose={(path) => void choose(path).catch((err: unknown) => showError("Couldn’t change the folder", err))} disabled={!folder || change.isPending} />
     </Setting>
   );
 }

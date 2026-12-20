@@ -10,12 +10,12 @@ import { showError } from "../ui/ErrorPopups";
 import { Setting, type projectAccess } from "./ProjectSettings";
 import "./Settings.css";
 
-type Choices<T> = [{ label: string; value: T }, { label: string; value: T }];
+type Choices<T> = { label: string; value: T }[];
 type Access = ReturnType<typeof projectAccess>;
 
-const COMMITS: Choices<boolean> = [{ label: "Make commits", value: true }, { label: "Don’t commit", value: false }];
 const PRS: Choices<boolean> = [{ label: "Use pull requests", value: true }, { label: "Push only", value: false }];
 const asks = (verb: string): Choices<GitAsk> => [{ label: `${verb} without asking`, value: "allow" }, { label: "Ask first", value: "ask" }];
+const COMMITS: Choices<GitAsk | false> = [...asks("Commit"), { label: "Don’t commit", value: false }];
 const OWNER_ONLY = "Only team owners can change shared GitHub instructions.";
 
 interface RowProps<T extends boolean | GitAsk> {
@@ -36,7 +36,9 @@ function Row<T extends boolean | GitAsk>({ label, value, choices, sub, disabled 
     if (picked && picked.value !== value) onChange(picked.value);
   };
   return (
-    <Setting label={label} tip={access === "member" ? OWNER_ONLY : undefined} className={clsx(sub && "setting-sub")} scope={access === "local" ? "local" : "shared"} disabled={disabled || unavailable}>
+    // A member's, read only: its choice at the row's right where an owner's picker is (the user's call, Dec 20: "the ask first
+    // etc settings should go on the right"); who can change them said once, over them (GitSettings).
+    <Setting label={label} className={clsx(sub && "setting-sub")} scope={access === "local" ? "local" : "shared"} disabled={disabled || unavailable}>
       {access === "member" ? (
         <span className="git-readonly">{choices.find((o) => o.value === value)?.label}</span>
       ) : (
@@ -86,11 +88,16 @@ export function GitSettings({ project, access }: { project: Project; access: Acc
   const set = (change: Partial<GitPermissions>) => permissionChange(project, change);
   return (
     <>
-      <Row label="Commits" value={now.commits} choices={COMMITS} access={access} onChange={(commits) => set({ commits })} />
+      {/* Who can change them, once, over them (the user's call, Dec 20: it "appears way too many times" on each). */}
+      {access === "member" && <p className="setting-note">{OWNER_ONLY}</p>}
+      <Row label="Commit" value={now.commits && now.commit} choices={COMMITS} access={access}
+        onChange={(commit) => set(commit ? { commits: true, commit } : { commits: false })} />
       <Row label="Push" value={now.push} choices={asks("Push")} sub disabled={!now.commits} access={access} onChange={(push) => set({ push })} />
       <Row label="Pull requests" value={now.prs} choices={PRS} disabled={!now.commits} access={access} onChange={(prs) => set({ prs })} />
       <Row label="Create PR" value={now.create} choices={asks("Create")} sub disabled={prsDisabled} access={access} onChange={(create) => set({ create })} />
       <Row label="Merge PR" value={now.merge} choices={asks("Merge")} sub disabled={prsDisabled} access={access} onChange={(merge) => set({ merge })} />
+      {/* Its branch at the row's right: its picker; with no checkout, what it is, where the picker is (the user's rule, Dec 20:
+          what's not editable now but is at other times goes where it's edited). */}
       <Setting label="Merge into" tip={attached ? undefined : "Add a Git repository to choose a branch."} scope="local" disabled={!attached || !now.commits}>
         <MergeInto project={project} attached={attached} />
       </Setting>

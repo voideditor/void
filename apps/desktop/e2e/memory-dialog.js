@@ -15,7 +15,7 @@ function bridge() {
   const models = [{ id: "primary", label: "Primary" }, { id: "small", label: "Small" }].map((m) => ({ ...m, provider: "mock", efforts: [] }));
   let ai = { ...defaults, side: defaults, before: defaults, providers, models, mode: "spec" };
   const cloud = { available: true, currentTeam: team.id, me, teams: [team] };
-  const projects = [{ id: "project", name: "Orbit", repo: "github.com/studio/orbit", remote: true, path: null, git: false, gitScope: { projectId: "project", teamId: team.id, userId: me.id }, gitPermissions: { commits: true, push: "ask", prs: false, create: "ask", merge: "ask" }, defaultBranch: null, branch: null, archived: [], worktrees: [] }];
+  const projects = [{ id: "project", name: "Orbit", repo: "github.com/studio/orbit", remote: true, path: null, git: false, gitScope: { projectId: "project", teamId: team.id, userId: me.id }, gitPermissions: { commits: true, commit: "ask", push: "ask", prs: false, create: "ask", merge: "ask" }, defaultBranch: null, branch: null, archived: [], worktrees: [] }];
   const state = { projects, cloud, threads: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
   const events = {};
   let envVars = ["SHOP_REGION"];
@@ -39,7 +39,11 @@ function bridge() {
         throw Error("Wrong memory scope");
       }
       switch (method) {
+        case "setup": return { needed: false };
         case "getState": return structuredClone(state);
+        case "setGitPermissions":
+          Object.assign(state.projects[0].gitPermissions, args[0]);
+          return structuredClone(state);
         case "getAiSettings": return ai;
         case "disconnectProvider":
           ai = { ...ai, model: null, providers: [], models: [] };
@@ -58,7 +62,7 @@ function bridge() {
         case "getPrivacyMode": return false;
         case "appVersion": return "0.2.32";
         case "ownSystemPrompt": return "The main agent’s instructions.";
-        case "getAgentThreads": case "skills": case "providerChoices": case "teamMembers": case "suggestProjects": return [];
+        case "getAgentThreads": case "providerChoices": case "teamMembers": case "suggestProjects": return [];
         case "envVarNames": return envVars;
         case "removeEnvVar":
           envVars = envVars.filter((name) => name !== args[0]);
@@ -81,7 +85,8 @@ async function check(page) {
   const renderer = process.env.VOID_TEST_RENDERER || path.resolve(__dirname, "../dist/renderer");
   await page.goto(pathToFileURL(path.join(renderer, "index.html")).href);
   const projectSettings = page.locator(".page.project-settings");
-  const close = projectSettings.getByRole("button", { name: "Close", exact: true });
+  // Its Back, its sidebar's first row (no × at all: the user's call, Dec 19).
+  const back = projectSettings.locator(".page-nav > .page-back");
   const view = projectSettings.getByRole("button", { name: "View memories", exact: true });
   const heading = projectSettings.locator(".settings-section").getByRole("heading", { name: "Memories", exact: true });
   const automatic = projectSettings.getByRole("combobox", { name: "Automatic memories" });
@@ -94,14 +99,14 @@ async function check(page) {
   const settings = page.locator(".page.settings");
   const showSettings = () => page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
   const toggles = () => settings.locator(".settings-nav-item", { hasText: /^Toggles$/ }).click();
-  const screenshots = async (name, checkClose = false) => {
+  const screenshots = async (name, checkBack = false) => {
     for (const colorScheme of ["light", "dark"]) {
       await page.emulateMedia({ colorScheme });
-      if (checkClose) await close.hover();
+      if (checkBack) await back.hover();
       await page.mouse.move(20, 700);
-      if (checkClose) {
-        assert.equal(await close.evaluate((el) => el.matches(":hover")), false);
-        assert.ok(await close.evaluate((el) => el.checkVisibility({ opacityProperty: true })), "Close stays visible off hover");
+      if (checkBack) {
+        assert.equal(await back.evaluate((el) => el.matches(":hover")), false);
+        assert.ok(await back.evaluate((el) => el.checkVisibility({ opacityProperty: true })), "Back stays visible off hover");
       }
       await page.screenshot({ path: path.join(TMP, `${name}-${colorScheme}.png`), scale: "css", animations: "disabled" });
     }
@@ -140,20 +145,10 @@ async function check(page) {
   await page.waitForFunction(() => window.memories.setup);
   assert.deepEqual(await page.evaluate(() => window.memories.setup), ["project", "folder", "/tmp/orbit"]);
   console.log("ok dropping a folder sends its path to team project setup");
+  // What a setting's for, under its label, as every one's is (the user's call, Dec 20; an (i) to point at till then).
   async function checkHelp(row, label, text) {
-    const info = row.locator(".setting-label button.setting-info");
-    assert.equal(await info.getAttribute("aria-label"), "About " + label);
-    await info.hover();
-    const tip = page.getByRole("tooltip").filter({ hasText: text });
-    assert.equal(await tip.textContent(), text);
-    assert.equal(await info.getAttribute("aria-describedby"), await tip.getAttribute("id"));
-    await info.click();
-    assert.ok(await tip.isVisible());
-    await page.mouse.move(20, 90);
-    await tip.waitFor({ state: "hidden" });
-    await info.click();
-    await tip.waitFor();
-    await page.mouse.move(20, 90);
+    assert.equal(await row.locator(".setting-label > .setting-name").textContent(), label);
+    assert.equal(await row.locator(".setting-label > .setting-about").textContent(), text);
   }
   await heading.waitFor();
   const variables = projectSettings.locator('[data-section="env-vars"] [data-setting="Environment variables"]');
@@ -163,10 +158,20 @@ async function check(page) {
   assert.equal(await variables.getAttribute("aria-disabled"), "true");
   console.log("ok removing the last environment variable leaves the disabled row in place");
   const mergeInto = projectSettings.locator(".setting", { hasText: "Merge into" });
-  assert.equal(await mergeInto.locator("button:not(.setting-info)").count(), 0);
+  assert.equal(await mergeInto.locator("button").count(), 0);
   assert.equal(await mergeInto.locator(".saved-merge-target").innerText(), "Repository default");
   await checkHelp(mergeInto, "Merge into", "Add a Git repository to choose a branch.");
   console.log("ok a remote project explains why there is no branch picker before folder setup");
+  const commit = projectSettings.getByRole("combobox", { name: "Commit", exact: true });
+  const push = projectSettings.getByRole("combobox", { name: "Push", exact: true });
+  assert.equal(await commit.innerText(), "Ask first");
+  await pick(commit, "Commit without asking");
+  assert.equal(await push.innerText(), "Ask first");
+  await pick(commit, "Don’t commit");
+  assert.ok(await push.isDisabled());
+  await pick(commit, "Ask first");
+  assert.ok(await push.isEnabled());
+  console.log("ok commit approval is independent of Push and Don’t commit disables Push");
   await view.click();
   await page.waitForFunction(() => window.memories.opened.length === 1);
   assert.deepEqual(await page.evaluate(() => window.memories.opened), [{ userId: "me", teamId: "team", projectId: "project" }]);
@@ -186,7 +191,7 @@ async function check(page) {
   console.log("ok project overrides affect only you and disabling automatic memories leaves team memories readable");
   assert.equal(await controls.locator("input,textarea").count(), 0);
   console.log("ok project folder opens for the selected team and account");
-  await close.click();
+  await back.click();
   await closeSettingsAfterProject(page);
   await page.locator(".board-more").click();
   await open();
@@ -230,7 +235,7 @@ async function check(page) {
   await configure({ project: { gitScope: null } });
   await checkUnavailableMemories();
   const instructions = projectSettings.locator('[data-section="git"]');
-  await instructions.locator('.setting[aria-disabled="true"]', { hasText: "Commits" }).waitFor();
+  await instructions.locator('.setting[aria-disabled="true"]', { hasText: "Commit" }).waitFor();
   assert.equal(await instructions.locator('.setting:is([aria-disabled="true"], [data-disabled])').count(), 6);
   assert.equal(await instructions.locator("button:enabled:not(.setting-info)").count(), 0);
   assert.ok(await instructions.getByRole("heading", { name: "AI GitHub instructions" }).isVisible());
@@ -239,7 +244,7 @@ async function check(page) {
   await checkUnavailableMemories();
   await screenshots("project-settings-unavailable");
   await configure({ project: { remote: false, gitScope: null } });
-  await instructions.getByRole("combobox", { name: "Commits" }).and(instructions.locator("button:enabled")).waitFor();
+  await instructions.getByRole("combobox", { name: "Commit" }).and(instructions.locator("button:enabled")).waitFor();
   await checkUnavailableMemories();
   await configure({ project: { remote: false, gitScope: { projectId: "team-entry", teamId: "team", userId: "me" } } });
   await automatic.and(projectSettings.locator("button:enabled")).waitFor();

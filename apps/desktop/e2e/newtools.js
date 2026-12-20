@@ -246,7 +246,7 @@ const server = http.createServer((req, res) => {
   };
 
   // ---- AGENTS.md and CLAUDE.md: the model is told to follow them (the system prompt isn't shown atop the chat: it's in
-  // Settings › Skills)
+  // Settings › Internal prompts)
   await open("feature", "Read the docs");
   await drawn(A);
   check((await page.locator(".messages:not([hidden]) :is(.instructions, .system-prompt-card)").count()) === 0, "atop the chat, no instructions or system prompt");
@@ -488,17 +488,19 @@ const server = http.createServer((req, res) => {
     });
     check(partOf(result.message, "tool-ask_user_options")?.output?.answers?.[question] === "Second" && !(await card.count()) && !(await askingStep.count()),
       "submitting the choice resumes the reply and clears the waiting state");
-    if (grouped) check((await group.innerText()) === "Ran tools", "the finished group shows its normal label");
-    await head.click();
-    check((await currentReply.locator(".tool-call-answers dd").innerText()) === "Second", "the settled call opens to the selected answer");
+    const answer = currentReply.locator(":scope > .message-row .message-text");
+    await answer.waitFor();
+    check((await answer.innerText()) === question + "\nSecond" && !(await head.count()),
+      "the question and answer stay visible outside the surrounding tool calls");
   }
 
   // A command can be pending before it starts. A request only pauses its own call.
   await ask(A, [tool("todo_write", plan(["completed", "in_progress", "pending"])), tool("bash", { command: "echo approval" })].join("\n"), {
     during: async () => {
-      const deny = page.locator('.asks-dock button:text-is("Deny")');
+      const deny = card.getByRole("button", { name: "Deny" });
       await deny.waitFor({ timeout: 15000 });
       await askingStep.waitFor({ timeout: 5000 });
+      check((await transcript.locator(":scope > .asks + .chat-plan:last-child").count()) === 1, "the approval scrolls with the chat just before the plan");
       const line = transcript.locator(":scope > .reply").last().locator(".tool-call-head");
       await line.locator(".tool-waiting").waitFor({ timeout: 5000 });
       check((await line.innerText()) === "Run echo" && !(await line.locator(".spin").count()), "a command awaiting approval isn't shown as running");

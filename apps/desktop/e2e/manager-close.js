@@ -140,7 +140,7 @@ const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
   await ask.getByRole("button", { name: "Start new" }).click();
   const fresh = await until(() => words(MANAGER.id).length === 0);
   check(
-    none.detail === "Deletes its chat and starts a new one. Can’t be undone." && none.replace === 0 && !!fresh && saved(MANAGER.id)?.title === "Fix totals",
+    none.detail === "Deletes the chat and starts a new one. Can't be undone." && none.replace === 0 && !!fresh && saved(MANAGER.id)?.title === "Fix totals",
     "no agents: Start new (no menu) empties the Main agent's chat, the task as it was",
     { ...none, manager: words(MANAGER.id) },
   );

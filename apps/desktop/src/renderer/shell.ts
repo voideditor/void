@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import type { FileUIPart } from "ai";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { flushSync } from "react-dom";
@@ -10,14 +9,14 @@ import { useConnectGitHub } from "./ConnectGitHub";
 import type { Scope } from "./Kanban";
 import { madeWith, whenChangesRead } from "./changesFirst";
 import { agentBeingMade, startMaking } from "./making";
-import { askBox } from "./NewChat";
+import { askBox, type Kind } from "./NewChat";
 import { draftKey } from "./newChatDrafts";
 import { sidebarProjects } from "./openProjects";
 import { useRemoteNavigation } from "./remoteReads";
 import { aiSettingsKey, chatOriginQuery, copiedStatus, editThread, queryClient, stateKey, statusQuery, useAgentThreads, useAiSettings } from "./queries";
 import { readSettings, whenSettingsRead, type SettingsSection } from "./SettingsModal";
 import { followLinksWith, type SettingsLink } from "./settingsLinks";
-import { closedSide, closeSide, isLoneNewTab, noPanes, openChat, tabsOf, withChats, withFirstTab, withoutBoard, withoutFolder, type Panes, type Side } from "./sideTabs";
+import { closedSide, closeSide, noPanes, openChat, tabsOf, withChats, withFirstTab, withoutBoard, withoutFolder, withPanes, type Panes, type Side } from "./sideTabs";
 import { chatsIn, isPlace, projectTarget, type Target } from "./target";
 import { report } from "./ui/ErrorPopups";
 
@@ -195,6 +194,7 @@ function locate(state: AppState, view: View) {
   const thread = view.kind === "thread" ? state.threads.find((t) => t.id === view.threadId) : undefined;
   const taskRoot = thread && taskRootOf(state, thread);
   const board = boardOf(view, project);
+  // Where the page is, for the sidebar: its board, or the project of the task (or chat) it shows.
   const here: Scope | null = board ?? (project ? { kind: "project", project } : null);
   const box = boxOf(state, view);
   return {
@@ -384,14 +384,13 @@ function sideColumn(s: ShellState) {
       // Changed where it's shown, it's no longer changed off screen alone.
       const { offScreen: _, ...onScreen } = first;
       const was = shown ? onScreen : first;
-      const next = { ...was, open: open ?? was.open, panes: change(withChats(was.panes, sideChatsOf(s.threadsNow.current, key))) };
+      const next = withPanes(was, change(withChats(was.panes, sideChatsOf(s.threadsNow.current, key))), open);
       return next.open === was.open && next.panes === was.panes ? all : { ...all, [key]: next };
     });
   const openBeside = (change: (panes: Panes) => Panes, key = s.sideKey) => updatePanes(change, key, true);
   const hideSide = () => updatePanes((p) => p, s.sideKey, false);
   const toggleSide = () => (s.sideShown ? hideSide() : openBeside((p) => withFirstTab(s.cwd === null ? withoutFolder(p) : p)));
   const closeSideTab = (key: string) => {
-    if (isLoneNewTab(s.panes, key)) return hideSide();
     const tab = tabsOf(s.panes).find((t) => t.key === key);
     if (tab?.kind === "browser") void api.browserClose(tab.id);
     // A side chat's closed as a chat is: Settings › Closed chats has it.
@@ -432,14 +431,17 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     whenChangesRead(chat, () => openThread(threadId), !((chat.sideOf ?? threadId) in s.sides));
   };
   const showBoard = (target: Target) => (s.boxPlaces.has(draftKey(target)) ? s.setView(boxAt(target)) : startNew(target));
-  /** + New and ⌘N focus the session composer on the current board or the first available project. */
-  const newTask = () => {
-    const projectId = s.at?.projectId ?? s.listedProjects.at(0)?.id;
-    askBox("run", projectId);
+  /** A project's board (none: All projects), its box making `kind`, focused, folded or out as it was (the user's call, Dec 17). */
+  const newTaskIn = (projectId: string | undefined, kind: Kind = "run") => {
+    askBox(kind, projectId);
+    // Keep the current board's worktree and attachments when focusing its own composer.
+    if (s.board?.kind === "project" && s.board.project.id === projectId) return;
     if (projectId) showBoard(projectTarget(projectId));
     else s.setView({ kind: "all" });
     requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".kanban .new-chat textarea")?.focus());
   };
+  /** + New and ⌘N focus the session composer on the current board or the first available project. */
+  const newTask = () => newTaskIn(s.at?.projectId ?? s.listedProjects.at(0)?.id);
   /**
    * Where a page's Back goes (as ⌘W does, and ⌘← with its box empty): the page a link on it opened this one from, if one
    * did; else All projects if it was opened from there, else its board; the page it leaves kept for ⌘→.
@@ -467,7 +469,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
   };
   return {
     markBox, startNew, openThread, pickThread, showBoard, goBack, goForward,
-    newTask,
+    newTask, newTaskIn,
     /** The chat shown, deleted: the place's tab shown before it, else its neighbor, else its project's board. */
     leaveChat: (threadId: string) => {
       if (threadId !== s.shownKey || !s.at || !s.atPlace) return;
@@ -540,11 +542,10 @@ const settingsAt = (s: ShellState) => (link: SettingsLink) =>
 export function useShell(state: AppState) {
   const s = useShellState(state);
   const side = sideColumn(s);
-  const skills = useQuery({ queryKey: ["skills"], queryFn: api.skills, staleTime: Infinity }).data;
   const toSettings = settingsAt(s);
   // An error popup's words that send the user to Settings (settingsWordsIn) go there as the page's links do.
   useEffect(() => followLinksWith(toSettings, () => void readSettings()));
-  return { ...s, ...side, ...pages(s, side), transcripts: useSpecTranscripts(), settingsAt: toSettings, confirm: useConfirm(), choose: useChoose(), connectGitHub: useConnectGitHub(), aiSettings: useAiSettings(), skills };
+  return { ...s, ...side, ...pages(s, side), transcripts: useSpecTranscripts(), settingsAt: toSettings, confirm: useConfirm(), choose: useChoose(), connectGitHub: useConnectGitHub(), aiSettings: useAiSettings() };
 }
 
 export type Shell = ReturnType<typeof useShell>;

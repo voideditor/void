@@ -332,7 +332,9 @@ const mutedNow = (page) => page.evaluate(() => {
   check((await replyText(reply)).includes("typed-by-user"), "read_terminal sees what the user ran too", await replyText(reply));
 
   // ---- ▶ on a bash block in a reply
-  ({ reply } = await ask("Show me a command"));
+  await ask("Show me a command");
+  // Play can add another reply. Keep Copy and the second Play on the original one.
+  reply = page.locator(".reply").filter({ hasText: "Show me a command" }).first();
   await reply.locator(".code-block").filter({ hasText: "echo mock-run-button" }).hover();
   await reply.locator('button[aria-label="Run in terminal"]').click();
   await until(async () => (await terminalText()).includes("mock-run-button\n") || (await terminalText()).split("mock-run-button").length > 2, "the ▶ command", 10000);
@@ -386,6 +388,7 @@ const mutedNow = (page) => page.evaluate(() => {
   await page.locator(".side-body .terminal-view").waitFor({ timeout: 5000 });
   shows = await showsScreen(2);
   check(shows.same, "closed, then opened by ▶ on the block, it shows both runs and their output, as its shell's screen does", shows);
+  await page.waitForSelector('button[aria-label="Send"]', { timeout: 15000 });
 
   // ---- the browser: each page the agent opens gets a tab of its own beside the chat
   // The column's own tabs, its top half's; Changes aside: it opens by itself once the agent's written something, if the column's

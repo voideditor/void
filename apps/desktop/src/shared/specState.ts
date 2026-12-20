@@ -1,5 +1,6 @@
 import type { DynamicToolUIPart, FileUIPart, ToolUIPart, UIMessage } from "ai";
 import { SAYS, reportedAs } from "./reports";
+import { saidNo } from "./saidNo";
 import { forAgent, itemless, userCall, weave, type Action } from "./spec";
 import type { Question, Thread } from "./types";
 
@@ -20,10 +21,10 @@ export type ItemState = "queued" | "in_progress" | "stopped" | "done" | "revoked
 export type Followup =
   | { kind: "note"; key: string; text: string }
   | { kind: "visual"; key: string; html: string }
-  | { kind: "options"; key: string; questions: Question[] }
+  | { kind: "options"; key: string; questions: Question[]; layout?: "actions" | undefined }
   | { kind: "ask"; key: string; what: string; message?: string }
   | { kind: "secret"; key: string; name: string }
-  | { kind: "reply"; key: string; text: string };
+  | { kind: "reply"; key: string; text: string; answers?: string[] };
 
 export interface Item {
   key: string;
@@ -70,14 +71,31 @@ export function toldText(part: ToolPart): string | null {
   return typeof text === "string" && text.trim() ? text : null;
 }
 
-/** What a chat's last reply ended waiting on the user for (ask_user_text naming no item, as chat mode's does): its call, and its few words. */
+/** Chat questions store the user's answers by question. Earlier versions recorded a skip as a tool error. */
+export function questionResult(part: ToolPart): "skipped" | Fields | null {
+  const commandReply = toolName(part) === "bash" && part.state === "output-available" && fieldsOf(part.output).ran === false;
+  if (!commandReply && toolName(part) !== "ask_user_options") return null;
+  if (part.state === "output-error" && saidNo(part.errorText) === "Skipped") return "skipped";
+  if (part.state !== "output-available") return null;
+  const { skipped, answers } = fieldsOf(part.output);
+  if (skipped === true) return "skipped";
+  return typeof answers === "object" && answers !== null ? fieldsOf(answers) : null;
+}
+
+/** A chat's text prompt is answered by the next message. Spec prompts name the item they belong to instead. */
+export function textPrompt(call: ToolPart): string | null {
+  if (call.state !== "output-available" || toolName(call) !== "ask_user_text") return null;
+  const { awaiting, id } = fieldsOf(call.input);
+  return typeof awaiting === "string" && typeof id !== "number" ? awaiting : null;
+}
+
+/** What a chat's last reply ended waiting on the user for: its call, and its few words. */
 export function waitingFor(log: UIMessage[]): { key: string; what: string } | null {
   const last = log.at(-1);
   if (last?.role !== "assistant") return null;
   const call = last.parts.filter(isTool).filter((part) => toolName(part) === "ask_user_text").at(-1);
-  if (call?.state !== "output-available") return null;
-  const { awaiting, id } = fieldsOf(call.input);
-  return typeof awaiting === "string" && typeof id !== "number" ? { key: call.toolCallId, what: awaiting } : null;
+  const what = call && textPrompt(call);
+  return call && what ? { key: call.toolCallId, what } : null;
 }
 
 /** How a spec's chat stands, for its messages' marks (shownState). */
@@ -112,16 +130,20 @@ export function interrupted(messages: Thread["messages"]): boolean {
 /** The chat as saved, as the AI SDK has a chat: a task's name typed with its first message, and a reply its agent ended (`finished`), in its metadata. */
 export function savedLog(messages: Thread["messages"]): UIMessage[] {
   return messages.map((m) => {
-    const metadata = { ...(m.title && { title: m.title }), ...(m.finished && { finished: true }), ...(m.sender && { sender: m.sender }), ...(m.inboxId && { inboxId: m.inboxId }), ...(m.app && { app: true }) };
+    const metadata = {
+      ...(m.title && { title: m.title }), ...(m.finished && { finished: true }), ...(m.app && { app: true }),
+      ...(m.sender && { sender: m.sender }), ...(m.inboxId && { inboxId: m.inboxId }), ...(m.viaChat && { viaChat: m.viaChat }),
+    };
     return { id: m.id, role: m.role, parts: m.parts ?? [{ type: "text", text: m.text }], ...(Object.keys(metadata).length > 0 && { metadata }) };
   });
 }
 
 /** A teammate is named in either view. On a shared task opened remotely, name the host too. */
 export function senderLabel(message: UIMessage, remote: boolean): string | undefined {
-  const { sender, inboxId, app } = fieldsOf(message.metadata);
-  if (app === true) return remote ? "Void" : undefined;
+  const { sender, inboxId, app, viaChat } = fieldsOf(message.metadata);
   const { name } = fieldsOf(sender);
+  if (viaChat === true) return typeof name === "string" ? name : undefined;
+  if (app === true) return remote ? "Void" : undefined;
   if (typeof name === "string" && (remote || inboxId)) return name;
   return inboxId ? "Teammate" : undefined;
 }
@@ -144,12 +166,25 @@ function settle(item: Item): void {
   item.awaiting = [];
 }
 
+/** The card prefixes each answer with its question. Newlines inside an answer belong to it until the next prefix. */
+function optionAnswers(item: Item, text: string): string[] | undefined {
+  const prefixes = item.awaiting.flatMap((f) => f.kind === "options" ? f.questions.map((q) => `${q.question} `) : []);
+  const answers: string[] = [];
+  for (const line of text.split("\n")) {
+    const prefix = prefixes[answers.length];
+    if (prefix && line.startsWith(prefix)) answers.push(line.slice(prefix.length));
+    else if (answers.length) answers[answers.length - 1] += "\n" + line;
+    else return;
+  }
+  return answers;
+}
+
 /** More from the user about an item: their answer to what waits on them (without its questions), or more for it. */
 function said(item: Item, key: string, text: string): void {
-  const asked = item.awaiting.flatMap((f) => (f.kind === "options" ? f.questions.map((q) => `${q.question} `) : []));
-  const reply = text.split("\n").map((line) => line.slice(asked.find((q) => line.startsWith(q))?.length ?? 0)).join("\n");
+  const answers = optionAnswers(item, text);
+  const reply = answers?.join("\n") ?? text;
   settle(item);
-  if (reply) item.followups.push({ kind: "reply", key, text: reply });
+  if (reply) item.followups.push({ kind: "reply", key, text: reply, ...(answers && { answers }) });
   item.state = "queued";
 }
 
@@ -195,9 +230,8 @@ const TOOLS: Partial<Record<string, (item: Item, part: ToolPart, input: Fields) 
   ask_user_options: (item, part, input) => {
     if (part.state === "output-error" || !isQuestions(input.questions)) return;
     // Asked in a chat, not a spec, they wait as a request of their own (Asks); answered there, nothing waits under an item.
-    const answers = part.state === "output-available" ? fieldsOf(part.output).answers : undefined;
-    if ((typeof input.id !== "number" && part.state === "input-available") || (typeof answers === "object" && answers !== null)) return;
-    item.awaiting.push({ kind: "options", key: part.toolCallId, questions: input.questions });
+    if ((typeof input.id !== "number" && part.state === "input-available") || questionResult(part)) return;
+    item.awaiting.push({ kind: "options", key: part.toolCallId, questions: input.questions, ...(input.layout === "actions" && { layout: input.layout }) });
   },
   ask_user_text: (item, part, { awaiting, message }) => {
     if (part.state === "output-error" || typeof awaiting !== "string") return;

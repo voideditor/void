@@ -1,11 +1,11 @@
-// What a chat has running (docs/design.md, Running), over its input box, and the side column's Background tab: a background
-// command and a background agent; over the input box, one line, "1 background agent and 1 command running", which opens the
+// What a chat has running (docs/design.md, Running), in the conversation and the side column's Background tab: a background
+// command and a background agent in one line, "1 background agent and 1 command running", which opens the
 // Background tab: Running now and Past (folded at first), a card each (its kind's icon named by a tooltip; Stop on those still
 // going), one clicked opening its page in the tab (Back, Background › its name; a command's terminal as it prints, an agent's
 // steps as they come); its line in the chat the same (an arrow where a chevron is, turning while it works); Stop on its card
 // or its page. One its reply waited on isn't listed (it's a call in the chat). The New tab offers Running. A command's line
 // opens to what it printed; check_background's to its output. A reply that runs out of steps has Resume in Chat view too,
-// alone over the input box.
+// in the conversation.
 // Replies come from the mock model (--mock-ai), with its steps capped at 6 (VOID_MAX_STEPS).
 // Usage: node e2e/running.js
 const { _electron: electron } = require("playwright-core");
@@ -76,9 +76,9 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     await page.press(".thread-composer textarea", "Enter");
     await until(async () => saved().messages.length >= before + 2 && saved().messages.at(-1).role === "assistant" && !(await replying()), ms);
   };
-  const strip = page.locator(".thread:not([hidden]) .running");
   // The chat's own replies (a run's tab, in the side column, has its own).
   const chatPane = page.locator(`.thread[data-chat="${CHAT}"] .messages:not([hidden])`);
+  const strip = chatPane.locator(".messages-inner > .running");
   const stripSays = async () => ((await strip.count()) ? strip.locator(".tool-call-title").innerText() : null);
   const lastReply = () => chatPane.locator(".reply").last();
 
@@ -89,14 +89,14 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const printed = await ran.locator(".tool-call-body").innerText().catch(() => "");
   check(printed.includes("printed-it") && printed.includes("Exit code 3"), "a command's line opens to what it printed, and its exit code", printed);
 
-  // ---- a command and a background agent, in the background: one line over the input box, how many of each
+  // ---- a command and a background agent in one line at the end of the conversation
   await ask(tool("bash", { command: "for i in $(seq 1 20); do echo tick-$i; sleep 0.2; done; sleep 60.4471", run_in_background: true }));
   const command = resultOf("bash")?.id;
   await ask(tool("start_background_agent", { title: "Look around", prompt: [view("README.md"), tool("bash", { command: "sleep 60.4472" })].join("\n") }));
   const agent = resultOf("start_background_agent")?.id;
   const said = await until(async () => ((await stripSays()) === "1 background agent and 1 command running" ? stripSays() : null), 8000);
   const recap = await strip.evaluate((s) => ({ spins: !!s.querySelector(".running-line > .spin"), arrow: !!s.querySelector(".running-line > .lucide-arrow-up-right"), rows: s.querySelectorAll(".list-item").length }));
-  check(said === "1 background agent and 1 command running" && recap.spins && recap.arrow && recap.rows === 0, "over the input box: one line, 1 background agent and 1 command running, turning, an arrow after it, no rows", { said, recap });
+  check(said === "1 background agent and 1 command running" && recap.spins && !recap.arrow && recap.rows === 0, "the chat shows one line with both counts, a spinner and no arrow", { said, recap });
   // Its lines in the chat: an arrow where a chevron is, turning while it works.
   const lines = await chatPane.locator(".tool-call[data-work]").evaluateAll((all) => all.map((l) => ({ work: l.dataset.work, title: l.querySelector(".tool-call-title")?.textContent, preview: l.querySelector(".tool-call-preview")?.textContent ?? null, spins: !!l.querySelector(".spin"), arrow: !!l.querySelector(".lucide-arrow-up-right") })));
   const commandLine = lines.find((l) => l.work === command);
@@ -190,7 +190,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     steps,
   );
 
-  // ---- Stop on its card: it ends; over the input box, the command alone; its page says Stopped, nothing in it turning
+  // ---- Stop on its card leaves the command alone in the chat
   await page.locator(".side-body .sub-bar > .crumb").click();
   await page.locator(`.side-body .running-row[data-running="work:${agent}"] button[aria-label="Stop"]`).click();
   const left = await until(async () => ((await stripSays()) === "1 command running" ? stripSays() : null), 6000);
@@ -200,7 +200,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     return text.includes("Stopped") && text;
   }, 6000);
   const stillTurning = await page.locator(".side-body .running-item .run-view .spin").count();
-  check(!!stoppedHead && stillTurning === 0 && left === "1 command running", "Stop on its card: over the input box, the command alone; its page says Stopped, nothing in it turning", { stoppedHead, stillTurning, left });
+  check(!!stoppedHead && stillTurning === 0 && left === "1 command running", "Stop leaves only the command running and its page says Stopped", { stoppedHead, stillTurning, left });
 
   // ---- the crumb, back to the list: in Background, what goes first (the command, its Stop), then what's ended (the agent,
   // Stopped, when, no Stop). Stop on the command's row ends it, and nothing's running
@@ -220,7 +220,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const ended = await cards("Background tasks");
   check(
     !!none && stopped?.every((w) => w.ended && w.stopped) && ended.length === 2 && ended[0].key === `work:${command}` && ended.every((c) => !c.stop),
-    "Stop on its row: the command ends; nothing's running (no line over the input box), both in Background, the latest to end first, no Stop",
+    "stopping the last command clears the activity line and keeps both entries in Background, latest end first, without Stop",
     { stopped, ended },
   );
   // How it was left (Background open) stays as a page is opened and its crumb takes it back.
@@ -282,19 +282,11 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   // ---- a reply that runs out of steps (6 here): Resume in Chat view, which goes on with it to its end
   await ask(Array.from({ length: 9 }, () => view("README.md")).join("\n"), 60000);
   const cut = saved().messages.at(-1);
-  const resume = page.locator('.thread .composer-suggestion .pr-suggestion[data-kind="resume"]');
+  const resume = page.locator(`.thread[data-chat="${CHAT}"] .thread-composer .send[aria-label="Resume"]`);
   const offered = await until(() => resume.count(), 5000);
   const line = await chatPane.locator(".ran-out .tool-call-title").innerText().catch(() => null);
-  check(cut.ranOut === true && !cut.finished && !!offered && line === "Ran out of steps", "a reply out of steps: saved as having run out, a line at its end saying so, and Resume over the input box in Chat view", { ranOut: cut.ranOut, finished: cut.finished, line });
-  // Resume alone floats there (the app takes no step of a task's work by itself: that's its Main agent's), 8 over the box,
-  // nothing running over it now.
-  const floating = await page.evaluate((chat) => {
-    const thread = document.querySelector(`.thread[data-chat="${chat}"]`);
-    const resume = thread?.querySelector('.composer-suggestion .pr-suggestion[data-kind="resume"]')?.getBoundingClientRect();
-    const box = thread?.querySelector(".thread-composer")?.getBoundingClientRect();
-    return { shown: [...(thread?.querySelectorAll(".composer-suggestion > *") ?? [])].map((el) => el.dataset.kind ?? el.className), over: resume && box ? Math.round(box.top - resume.bottom) : null };
-  }, CHAT);
-  check(JSON.stringify(floating) === JSON.stringify({ shown: ["resume"], over: 8 }), "over the input box, Resume alone, 8 over it: nothing else floats there", floating);
+  check(cut.ranOut === true && !cut.finished && !!offered && line === "Ran out of steps", "a reply out of steps offers Resume in the composer", { ranOut: cut.ranOut, finished: cut.finished, line });
+  check(await chatPane.locator(".ran-out .lucide-circle-pause").count() === 1, "the step limit retains its pause icon");
   await resume.click();
   const done = await until(async () => {
     const last = saved().messages.at(-1);

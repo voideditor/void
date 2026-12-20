@@ -303,6 +303,9 @@ const server = http.createServer((req, res) => {
   r = await call("browser_close");
   await until(async () => (await page.locator(".side-tabs .side-tab").count()) === before.length - 1, "the tab to close");
   check(r.title === "Closed tab" && r.out?.tabs?.length === 1 && r.out.tabs[0].title === "Long", "browser_close closes the tab, beside the chat too", { before, after: await page.locator(".side-tabs .side-tab .label").allInnerTexts(), out: r.out });
+  r = await call("browser_close");
+  await page.locator(".side").waitFor({ state: "detached" });
+  check(r.out?.tabs?.length === 0, "browser_close on the last tab hides the column", r.out);
 
   // ---- Settings › Plugins: Chrome DevTools and Playwright, for the user's own Chrome, run on this computer
   doing = "Plugins";

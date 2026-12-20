@@ -3,9 +3,11 @@ import { api } from "./api";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { removeRecurring, updateState } from "./queries";
 import type { MenuEntry } from "./RightClickMenu";
+import { watchMove } from "./moved";
 import { ScheduleDraft } from "./Schedule";
 import { showError } from "./ui/ErrorPopups";
 
+/** Its priority, set at once, then saved; never watched for a move (moved.ts): a priority doesn't move a row. */
 function setPriority(threadId: string, priority: Priority | null) {
   const set = (t: Thread): Thread => {
     const { priority: _, ...rest } = t;
@@ -46,6 +48,7 @@ export const repeatMenu = (threadId: string, repeats: Recurring): MenuEntry[] =>
       <ScheduleDraft
         schedule={repeats}
         onSave={(schedule) => {
+          watchMove(threadId);
           if (!schedule) return removeRecurring(repeats.id);
           void updateState(
             () => api.repeatTask(threadId, schedule),

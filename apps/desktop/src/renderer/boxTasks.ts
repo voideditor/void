@@ -1,11 +1,12 @@
 import { flushSync } from "react-dom";
 import { newSettings } from "../shared/chatSettings";
-import type { AppState, CreateThreadInput, Effort } from "../shared/types";
+import type { AppState, CreateThreadInput, Effort, Priority } from "../shared/types";
 import { api } from "./api";
 import { NEW_TAB } from "./ChatTabs";
 import { startMaking, startReply, taskBeingMade } from "./making";
 import type { NewTask } from "./NewChat";
 import { draftKey, draftOf, setDraft } from "./newChatDrafts";
+import { openProject } from "./openProjects";
 import { chatOriginQuery, queryClient, stateKey, updateState } from "./queries";
 import { botPage, taskRootOf, type Box, type Shell } from "./shell";
 import { closedSide, tabsOf } from "./sideTabs";
@@ -30,23 +31,26 @@ function newTask(s: Shell, input: CreateThreadInput) {
 
 /**
  * A chat started from a box: its page at once, whole, as it'll be saved, its reply asked for at once and given once it's
- * made (its worktree's made meanwhile); the box emptied for the next. If it can't be made, back to the box, what was typed
- * back in it.
+ * made (its worktree's made meanwhile); the box emptied for the next. `stay` (⌘↩): the board stays, the chat's row on it, and
+ * its column stays the board's. If it can't be made, back to the box, what was typed back in it.
  */
-function startChat(s: Shell, target: Target, input: CreateThreadInput) {
+function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = false) {
   const from = s.view;
   const { chat, made } = newTask(s, input);
   const done = startMaking(chat);
-  // Its task keeps the column its board had, if it had tabs (shown if it was), and the boards' is closed and empty again;
-  // with none, the task's is its own first one (hidden, till its changes come: changesFirst.ts).
-  const owner = taskRootOf({ ...s.state, threads: [...s.state.threads, chat] }, chat).id;
-  s.setSides((all) => {
-    const boards = all[NEW_TAB];
-    if (!boards || tabsOf(boards.panes).length === 0) return all;
-    return { ...all, [owner]: { open: boards.open || (all[owner] ?? closedSide).open, panes: boards.panes }, [NEW_TAB]: closedSide };
-  });
   if (from.kind === "new") s.markBox(from.target, false);
-  s.openThread(chat.id);
+  openProject(chat.projectId);
+  if (!stay) {
+    // Its task keeps the column its board had, if it had tabs (shown if it was), and the boards' is closed and empty again;
+    // with none, the task's is its own first one (hidden, till its changes come: changesFirst.ts).
+    const owner = taskRootOf({ ...s.state, threads: [...s.state.threads, chat] }, chat).id;
+    s.setSides((all) => {
+      const boards = all[NEW_TAB];
+      if (!boards || tabsOf(boards.panes).length === 0) return all;
+      return { ...all, [owner]: { open: boards.open || (all[owner] ?? closedSide).open, panes: boards.panes }, [NEW_TAB]: closedSide };
+    });
+    s.openThread(chat.id);
+  }
   // Asked to make it first, so its reply, asked for with its page, waits in the main process till it's saved.
   const making = api.createThread(made);
   startReply(chat);
@@ -68,9 +72,9 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput) {
 }
 
 /** What a box makes: on every project's board, in the project picked in it (or none). */
-export async function makeTask(s: Shell, box: Box, target: Target, sent: { text: string; task: NewTask }): Promise<void> {
-  const { text, task } = sent;
-  const made = { title: task.title, visibility: task.visibility, ...some("priority", task.priority) };
+export async function makeTask(s: Shell, box: Box, target: Target, sent: { text: string; task: NewTask; stay?: boolean }): Promise<void> {
+  const { text, task, stay = false } = sent;
+  const made = { title: task.title, visibility: task.visibility, ...some("priority", task.priority), ...some("status", task.status) };
   // Its settings as the box shows them: the latest a task's chats start with (shared/chatSettings.ts).
   const input = { ...target, text, files: box.files, ...made, ...(s.aiSettings && newSettings(s.aiSettings, "main")) };
   // A PR reviewer or a recurring task: a project's.
@@ -80,17 +84,20 @@ export async function makeTask(s: Shell, box: Box, target: Target, sent: { text:
   };
   switch (task.kind) {
     case "run":
-      startChat(s, target, { ...input, ...some("worktreeName", box.send?.worktreeName) });
+      startChat(s, target, { ...input, ...some("worktreeName", box.send?.worktreeName) }, stay);
       return;
     case "reviewer":
       // Its Name, else none: its first line's till the model names it, as a session's is (main's addRepoReviewer).
-      await makeReviewer(s, inProject(), { name: task.title, instructions: text, model: input.model, effort: input.effort, fast: input.fast });
+      await makeReviewer(s, inProject(), { name: task.title, instructions: text, priority: task.priority, model: input.model, effort: input.effort, fast: input.fast }, stay);
       return;
     // A recurring task: a task as any other, made now (opened, as one run is), and again on its schedule.
     case "recurring": {
       const { state: next, threadId } = await api.addRecurring({ projectId: inProject(), text, ...task.schedule, ...made });
       queryClient.setQueryData(stateKey, next);
-      if (threadId) s.openThread(threadId);
+      if (threadId) {
+        openProject(target.projectId);
+        if (!stay) s.openThread(threadId);
+      }
     }
   }
 }
@@ -99,13 +106,18 @@ export async function makeTask(s: Shell, box: Box, target: Target, sent: { text:
  * A PR reviewer (named by its first line, if it's not named), in its board's Bots, its page opened once it's made (A bot): it
  * reviews every commit in its project's tasks on this computer (none's made in the cloud: that's out of the app for now).
  */
-async function makeReviewer(s: Shell, projectId: string, bot: { name: string; instructions: string; model?: string | undefined; effort?: Effort | undefined; fast?: boolean | undefined }): Promise<void> {
+async function makeReviewer(
+  s: Shell,
+  projectId: string,
+  bot: { name: string; instructions: string; priority?: Priority | undefined; model?: string | undefined; effort?: Effort | undefined; fast?: boolean | undefined },
+  stay = false,
+): Promise<void> {
   const from = s.view;
   const had = new Set(s.state.repoReviewers.map((r) => r.id));
-  const { name, instructions, model, effort, fast } = bot;
+  const { name, instructions, priority, model, effort, fast } = bot;
   // The box's model (its pill), and that model's effort and fast mode, the bot's reviews'.
-  await updateState(() => api.addRepoReviewer({ projectId, name, instructions, runs: "local", ...some("model", model), ...some("effort", effort), ...(fast && { fast }) }));
+  await updateState(() => api.addRepoReviewer({ projectId, name, instructions, runs: "local", ...some("priority", priority), ...some("model", model), ...some("effort", effort), ...(fast && { fast }) }));
   // The project's bot that wasn't there before: its page, if the board it was made on still shows.
   const made = queryClient.getQueryData<AppState>(stateKey)?.repoReviewers.find((r) => r.projectId === projectId && !had.has(r.id));
-  if (made && s.viewNow.current === from) s.setView(botPage(made));
+  if (made && !stay && s.viewNow.current === from) s.setView(botPage(made));
 }

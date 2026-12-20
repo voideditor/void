@@ -87,11 +87,10 @@ export interface AgentTurn {
   signal: AbortSignal;
   env: Record<string, string>;
   /**
-   * Given `take` by its run where the agent takes the user's words mid-turn (Claude Code): they go into its turn as its next
-   * model call begins, `take` resolving once they're on their way (false: the turn ended first). Where it isn't, what the user
-   * sends waits for the turn's end.
+   * Register how to send input mid-turn. Codex accepts it immediately, Claude Code with the next tool result.
+   * A false return leaves that message for a follow-up turn.
    */
-  steerable?: (take: (prompt: AgentPrompt) => Promise<boolean>) => void;
+  steerable?: (take: (prompt: AgentPrompt) => Promise<boolean>, when?: "immediate" | "tool") => void;
 }
 
 /**

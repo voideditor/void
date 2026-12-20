@@ -1,5 +1,5 @@
 /**
- * The bots to start from (BotOnboard's Pick a starting bot): instructions to start from, each its name, what it checks in a line, and its
+ * The bots to start from (BotOnboard's Pick a starter bot): instructions to start from, each its name, what it checks in a line, and its
  * instructions, as a bot's are typed: what to check in each commit, and what fails it.
  */
 export interface BotExample {

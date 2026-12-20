@@ -127,7 +127,7 @@ async function launch() {
   // ---- at Caffeinate at first (nothing saved): a dropdown in Settings › Toggles, right after Interrupt review bots
   check((await page.evaluate(() => window.api.getCaffeinate())) === true && saved() === null, "on at first, nothing saved");
   let caffeinate = await openToggles();
-  const labels = await page.locator('.settings-page [data-section="configurations"] .setting > span:first-child').allInnerTexts();
+  const labels = await page.locator('.settings-page [data-section="configurations"] .setting > .setting-label > .setting-name').allInnerTexts();
   await page.locator(`.page.settings button.pill[aria-label="${LABEL}"]`).click();
   const listed = await page.getByRole("option").allInnerTexts();
   await page.keyboard.press("Escape");

@@ -11,14 +11,14 @@ function widthOf(text: string, field: HTMLElement): number {
 }
 
 /**
- * Whether the board's box's words need more than the one line beside its buttons (docs/design.md, The board's box): a line
- * break in them, or wider than the room left of the buttons. Then its words take the box's whole width and its buttons a
+ * Whether an input box's words need more than the one line beside its buttons (docs/design.md, The board's box; every
+ * box's, a chat's as the board's: Composer's): a line break in them, or wider than the room left of the buttons. Then its words take the box's whole width and its buttons a
  * row of their own under them (the user's call, Dec 18: "if its multiline, there should be a footer row with all those
  * buttons so they dont take up right whitespace"). Measured against the room beside the buttons however the box is laid
  * out now, so it never flips back and forth at the edge; again as the box or its buttons change width (Just me on or off).
- * Its wrapper (`area`) has .stacked then, set before it's painted (a ResizeObserver's callback comes before the paint).
+ * Its form (`area`) has .stacked then, set before it's painted (a ResizeObserver's callback comes before the paint).
  */
-export function useStacked(area: RefObject<HTMLDivElement | null>, text: string): void {
+export function useStacked(area: RefObject<HTMLElement | null>, text: string): void {
   const measure = useEffectEvent(() => {
     const wrap = area.current;
     const box = wrap?.querySelector<HTMLElement>(".composer-box");
@@ -26,11 +26,12 @@ export function useStacked(area: RefObject<HTMLDivElement | null>, text: string)
     const buttons = box?.querySelector<HTMLElement>(":scope > .composer-actions");
     if (!wrap || !box || !field || !buttons) return;
     const pad = getComputedStyle(box);
-    const add = box.querySelector<HTMLElement>(":scope > .composer-add");
-    const leading = add ? add.offsetWidth + parseFloat(getComputedStyle(add).marginLeft) + parseFloat(getComputedStyle(add).marginRight) : 0;
-    const inside = box.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - leading;
+    const inside = box.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
     // Less the buttons, the gap before them, a scrollbar's room (kept, shown or not) and the caret's.
-    const room = inside - buttons.offsetWidth - parseFloat(getComputedStyle(buttons).marginLeft) - (field.offsetWidth - field.clientWidth) - 2;
+    // Its + too, before the words on their line (Composer's AddFiles), with its margins.
+    const add = box.querySelector<HTMLElement>(":scope > .composer-add");
+    const plus = add ? add.offsetWidth + parseFloat(getComputedStyle(add).marginLeft) + parseFloat(getComputedStyle(add).marginRight) : 0;
+    const room = inside - plus - buttons.offsetWidth - parseFloat(getComputedStyle(buttons).marginLeft) - (field.offsetWidth - field.clientWidth) - 2;
     wrap.classList.toggle("stacked", text.includes("\n") || widthOf(text, field) > room);
   });
   useLayoutEffect(() => measure(), [text]);

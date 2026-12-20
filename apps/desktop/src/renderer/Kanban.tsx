@@ -2,29 +2,30 @@ import { useQueries } from "@tanstack/react-query";
 import clsx from "clsx";
 import { DropdownMenu } from "radix-ui";
 import { useMemo, useState, type ReactNode } from "react";
-import { rowStateOf, taskStatus } from "../shared/kanban";
-import { ArrowUpRight, House, UsersRound } from "lucide-react";
-import { ownsSession, isSideChat, type AppState, type Project, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
+import { boardGroupOf, taskStatus } from "../shared/kanban";
+import { House } from "lucide-react";
+import { isSideChat, ownsSession, type AppState, type Project, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { BoardBots } from "./BoardBots";
-import { startSession } from "./boardStatus";
-import { BoardTasks, byOrder, useBoardOrder, type Drag } from "./boardOrder";
+import { FOLDED, GROUPS, ON_TOP, useOpenAdded, type GroupId } from "./boardStatus";
+import { byOrder, Group, useBoardOrder, type Drag } from "./boardOrder";
 import { useOpenIn } from "./fileMenu";
 import { setIncognito, useIncognito } from "./incognito";
+import { NameInput } from "./NameInput";
 import { askBox, newEntries } from "./NewChat";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu, repeatMenu } from "./priorityMenu";
 import { usePopupBounds } from "./popups";
-import { revealOnBoard, useRevealing } from "./moved";
-import { isSidebarRow, openProject } from "./openProjects";
-import { editThread, markRead, markUnread, renameThread, STATUS_EVERY, statusQuery } from "./queries";
+import { useRevealing } from "./moved";
+import { openProject } from "./openProjects";
+import { editThread, markRead, markUnread, renameProject, renameThread, STATUS_EVERY, statusQuery } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { reachLink } from "./settingsLinks";
 import type { ShellActions } from "./shellActions";
 import { openSide } from "./sideTabs";
 import { taskChats } from "./seen";
 import { chatsIn } from "./target";
-import { historyOf, linesOfRow, remoteHistory, TaskRow, type Row } from "./TaskRow";
+import { historyOf, linesOfRow, remoteHistory, RowHistory, TaskRow, type Row } from "./TaskRow";
 import { Tip } from "./Tip";
 import { Avatar, EveryoneAvatar } from "./ui/Avatar";
 import { EmptyState } from "./ui/EmptyState";
@@ -35,6 +36,12 @@ export type Scope = { kind: "project"; project: Project } | { kind: "all" };
 export type Statuses = Record<string, WorktreeStatus>;
 
 const isChats = (chats: Thread[]): chats is [Thread, ...Thread[]] => chats.length > 0;
+
+/** A quit may have cut off a different agent from the one the task normally opens. */
+function interruptedChat(chat: Thread, chats: Thread[], replying: ReadonlySet<string>) {
+  if (chat.doneAt !== undefined || chat.canceledAt) return;
+  return chats.find((t) => t.stopped?.by === "quit" && !replying.has(t.id));
+}
 
 /**
  * A project's tasks. In a repository, a task is a worktree the app made (not a task's branch): its chats and its branches'
@@ -60,13 +67,15 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses) {
     const chat = chats.find((t) => !t.role) ?? chats[0];
     const activity = { replying, requests: state.requests, subagents: state.subagents, merge: worktreePath === null ? undefined : statuses[worktreePath]?.merge };
     const status = taskStatus(chats, activity);
-    // A request to any agent marks the task here only. Existing AI questions take priority when opening the row.
+    // Open a question first, then a teammate's request, then a chat interrupted by a quit.
     const request = state.teammateRequests.find((r) => chats.some((t) => t.id === r.chatId));
-    const waiting = request && status === "needs_you" ? chats.find((t) => taskStatus([t], activity) === "needs_you") : undefined;
+    const interrupted = interruptedChat(chat, chats, replying);
+    const waiting = (request || interrupted) && status === "needs_you" ? chats.find((t) => taskStatus([t], activity) === "needs_you") : undefined;
     return {
       chat,
       worktreePath,
       attentionId: waiting?.id ?? request?.chatId,
+      interruptedId: interrupted?.id,
       status: request ? "needs_you" as const : status,
       // When it last changed, what its row says; when it was made or started, its place (byOrder).
       at: Math.max(...chats.map((t) => t.updatedAt)),
@@ -84,16 +93,16 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
   const schedules = new Map(state.recurring.map((r) => [r.id, r]));
   // A project's board, its tasks; every project's, all of them.
   const tasks = projects.flatMap((p) => tasksOf(state, p, statuses));
-  const local = tasks.map(({ chat, worktreePath, attentionId, status, at, since, unread }): Row => {
+  const local = tasks.map(({ chat, worktreePath, attentionId, interruptedId, status, at, since, unread }): Row => {
     const repeats = (chat.recurringId && schedules.get(chat.recurringId)) || null;
     // Only a project on GitHub has its tasks sent to its team (cloud.ts); any other's, just its maker's.
     const shared = projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
     const history = worktreePath ? historyOf(projects, statuses, worktreePath) : [];
-    return { kind: "local", chat, worktreePath, attentionId, repeats, at, since, status, rowState: rowStateOf(status, chat, repeats !== null), key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, place: placeOf(chat.projectId), unread, history };
+    return { kind: "local", chat, worktreePath, attentionId, interruptedId, repeats, at, since, status, group: boardGroupOf(status, chat, repeats !== null), key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, place: placeOf(chat.projectId), unread, history };
   });
   const remote = state.remoteTasks
     .filter((t) => projects.some((p) => p.id === t.projectId))
-    .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, rowState: rowStateOf(task.status), status: task.status, repeats: null, at: task.updatedAt, since: task.createdAt, person: task.creatorName, shared: true, priority: undefined, rank: task.rank, place: placeOf(task.projectId), history: remoteHistory(task) }));
+    .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, group: boardGroupOf(task.status), status: task.status, repeats: null, at: task.updatedAt, since: task.createdAt, person: task.creatorName, shared: true, priority: undefined, rank: task.rank, place: placeOf(task.projectId), unread: false, history: remoteHistory(task) }));
   // An archived task isn't on the board (Settings has it, to restore).
   return [...local, ...remote].sort(byOrder);
 }
@@ -145,33 +154,29 @@ export function renameMenu(chat: Thread, context: MenuContext): MenuEntry[] {
 /** Merge branches while its agents' branches have work it hasn't; Archive only Void's own; Delete not the repository's checkout. */
 function worktreeMenu(where: Project, worktree: Worktree, rename: MenuEntry[], { statuses, actions, openIn }: MenuContext): MenuEntry[] {
   const unmerged = where.worktrees.some((w) => w.task === worktree.path && statuses[w.path]?.merge === "unmerged");
-  const away: MenuEntry[] = [
-    ...(worktree.own ? [{ label: "Archive", key: "a", run: () => actions.archiveWorktree(where.id, worktree.path) }] : []),
-    ...(worktree.isMain ? [] : [{ label: "Delete…", key: "d", run: () => actions.deleteWorktree(where.id, worktree.path), danger: true }]),
-  ];
   return [
     ...(unmerged ? [{ label: "Merge branches", key: "m", run: () => actions.mergeBranches(where.id, worktree.path) }] : []),
     openIn(worktree.path),
     { label: "Copy worktree name", key: "w", run: () => void navigator.clipboard.writeText(worktree.label).catch(() => {}) },
     ...(rename.length ? ["separator" as const, ...rename] : []),
-    ...(away.length > 0 ? ["separator" as const, ...away] : []),
   ];
 }
 
-const projectOf = (row: Row) => row.kind === "remote" ? row.task.projectId : row.chat.projectId;
-
-/** Reveal the session on its own project's board, even from All projects. */
-export function viewOnBoard(row: Row, actions: BoardActions): MenuEntry {
-  return { label: "View on board", key: "b", icon: <ArrowUpRight size={14} />, run: () => revealOnBoard(row.key, () => actions.openKanban(projectOf(row))) };
+/**
+ * A task's row clicked, on a board or in the sidebar: its page; a teammate's, theirs to read.
+ */
+export function openRow(row: Row, actions: Pick<BoardActions, "openChat" | "openRemote">) {
+  openProject(row.kind === "remote" ? row.task.projectId : row.chat.projectId);
+  if (row.kind === "remote") actions.openRemote(row.task.id);
+  else actions.openChat(row.attentionId ?? row.interruptedId ?? row.chat.id);
 }
 
-/** Clicking a row opens the session itself. */
-export function openRow(row: Row, { state, actions }: Pick<MenuContext, "state" | "actions">) {
-  // Only expand the project if there's a sidebar row to reveal.
-  const projectId = projectOf(row);
-  if (projectId && isSidebarRow(row, state)) openProject(projectId);
-  if (row.kind === "remote") actions.openRemote(row.task.id);
-  else actions.openChat(row.attentionId ?? row.chat.id);
+/** The board and sidebar share counts, history and where a history entry opens. */
+export function rowDetails(row: Row, { projects, statuses, actions }: MenuContext) {
+  return {
+    lines: linesOfRow(row, projects, statuses),
+    history: row.history.length > 0 && <RowHistory row={row} onOpen={(url) => openPr(row, url, actions)} onChanges={() => openChanges(row, actions)} />,
+  };
 }
 
 /** One of a task's pull requests: beside its chat (its page opened); a teammate's, on GitHub. */
@@ -205,6 +210,9 @@ function archiveOf({ chat, worktreePath }: LocalRow, { projects, actions }: Menu
  * its chats as if never shown); while it's unread, Mark as read. None on one with nothing finished yet.
  */
 export function readOf(row: LocalRow, { state }: MenuContext): MenuEntry[] {
+  // None on a Repeats one: its row never shows it (its icon alone, no dot: the user's call, Dec 20: "you shouldnt be able to
+  // mark a repeats as read/unread right in menu since it doesnt show it").
+  if (row.repeats) return [];
   const chats = taskChats(state, row.chat);
   if (!chats.some((t) => t.finishedAt)) return [];
   if (row.unread) return [{ label: "Mark as read", key: "u", run: () => markRead(row.chat.id) }];
@@ -213,39 +221,42 @@ export function readOf(row: LocalRow, { state }: MenuContext): MenuEntry[] {
 
 /**
  * The sidebar's Archive and Delete… for a task: Archive wherever it can be archived (its worktree, the app's own, or its own
- * chat), Delete… as its board row's menu has it (never a repository's checkout).
+ * chat), and always Delete… (in a repository's own checkout, its chats; never the checkout), as its board row's menu has it.
  */
 export function awayOf(row: LocalRow, context: MenuContext): MenuEntry[] {
   const archive = archiveOf(row, context);
-  const remove = removeOf(row, context);
-  return [...(archive ? [{ label: "Archive", key: "a", run: archive }] : []), ...(remove ? [{ label: "Delete…", key: "d", run: remove, danger: true }] : [])];
+  return [...(archive ? [{ label: "Archive", key: "a", run: archive }] : []), { label: "Delete…", key: "d", run: removeOf(row, context), danger: true }];
 }
 
-/** What a task's Delete… does: its worktree deleted (never a repository's checkout: none), or its own chat. */
-function removeOf({ chat, worktreePath }: LocalRow, { projects, actions }: MenuContext): (() => void) | null {
+/**
+ * What a task's Delete… does: its worktree deleted; in a repository's own checkout, its chats (the checkout never: the
+ * user's call, Dec 19, "u should always have the ability to delete a row if it belongs to you"); else its own chat.
+ */
+function removeOf({ chat, worktreePath }: LocalRow, { projects, actions }: MenuContext): () => void {
   const where = projects.find((p) => p.id === chat.projectId);
   const worktree = where?.worktrees.find((w) => w.path === worktreePath);
-  if (!where || !worktree) return () => actions.remove(chat.id);
-  return worktree.isMain ? null : () => actions.deleteWorktree(where.id, worktree.path);
+  if (!where || !worktree || worktree.isMain) return () => actions.remove(chat.id);
+  return () => actions.deleteWorktree(where.id, worktree.path);
 }
 
 export function menuOf(row: Row, context: MenuContext): MenuEntry[] {
   if (row.kind === "remote") {
     const { prUrl } = row.task;
-    const entries: MenuEntry[] = [viewOnBoard(row, context.actions)];
+    const entries: MenuEntry[] = [{ label: "Open session", key: "o", run: () => openRow(row, context.actions) }];
     if (prUrl) entries.push({ label: "Open pull request", key: "p", run: () => openPr(row, prUrl, context.actions) });
-    if (entries.length || row.task.own) return entries;
-    return [{ note: "This is someone else's session", icon: <UsersRound size={14} aria-hidden /> }];
+    entries.push({ label: "Copy session title", key: "c", run: () => void navigator.clipboard.writeText(row.title).catch(report) });
+    return entries;
   }
   const { chat } = row;
-  const start: MenuEntry[] = chat.unassigned ? [{ label: "Start session", run: () => startSession(chat.id) }] : [];
   const rename = renameMenu(chat, context);
   const where = context.projects.find((p) => p.id === chat.projectId);
   const worktree = where?.worktrees.find((w) => w.path === row.worktreePath);
-  // One with no worktree: Archive (its own chat closed, as the sidebar's does) and Delete…, in Delete's part.
-  const own: MenuEntry[] = where && worktree ? worktreeMenu(where, worktree, rename, context) : [...rename, "separator", ...awayOf(row, context)];
+  // Archive where it can be, and Delete… on every one of yours, in Delete's part (the user's call, Dec 19).
+  const own = where && worktree ? worktreeMenu(where, worktree, rename, context) : rename;
   const repeats: MenuEntry[] = row.repeats ? [{ label: "Repeats", submenu: repeatMenu(chat.id, row.repeats) }] : [];
-  return [{ label: "Priority", submenu: priorityMenu(chat) }, ...start, ...repeats, ...readOf(row, context), "separator", ...own];
+  // Priority here (the user's call, Dec 19: "priority should definitely live in the menu"); no Status: it's its row's own
+  // button on the board, as Linear's (the user's call, Dec 19).
+  return [{ label: "Priority", submenu: priorityMenu(chat) }, ...repeats, ...readOf(row, context), "separator", ...own, ...(own.length ? ["separator" as const] : []), ...awayOf(row, context)];
 }
 
 /** The board background and ⋯ offer the same actions. A side board shares its project's next task preference. */
@@ -275,33 +286,48 @@ function BoardMenu({ project, menu, children }: { menu: MenuEntry[]; project: Pr
 
 /**
  * A board, as Linear's: its name; its filters and ⋯ (its settings, and Just me, which keeps the next task sent from it off
- * the team: `justMeFor`, whose it is); its tasks in the order they were dragged into (those not dragged yet first,
+ * the team: `justMeFor`, whose it is); its tasks in groups, in the order they were dragged into (those not dragged yet first,
  * newest first), those shared from elsewhere too (to read); then the box that makes another. Right-clicked anywhere but a row
  * or the box, its own menu (BoardMenu). Its filters and ⋯ at its title bar's right.
  * Never beside a task's chat: the board is its page (docs/design.md, The board).
  */
-export function Kanban({ state, scope, justMeFor, composer, actions }: { state: AppState; scope: Scope; justMeFor: string | null; composer: ReactNode; actions: BoardActions }) {
+export function Kanban({ state, scope, justMeFor, suggestions, composer, actions }: { state: AppState; scope: Scope; justMeFor: string | null; suggestions: ReactNode; composer: ReactNode; actions: BoardActions }) {
   const project = scope.kind === "project" ? scope.project : null;
   const projects = useMemo(() => (scope.kind === "all" ? state.projects : [project].filter((p) => p !== null)), [scope.kind, project, state.projects]);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [folded, setFolded] = useState<ReadonlySet<GroupId | "bots">>(() => new Set(FOLDED));
+  // Each board's filter: who made the tasks shown (none picked, everyone), kept as it's left.
+  const [filters, setFilters] = useState<Readonly<Record<string, string | null>>>({});
   const scopeKey = project?.id ?? scope.kind;
+  const person = filters[scopeKey] ?? null;
   // A project's own board keeps its worktrees' pull requests and merges fresh.
   const statuses = useQueries({ queries: projects.map((p) => ({ ...statusQuery(p.id), refetchInterval: project ? STATUS_EVERY : false, refetchOnWindowFocus: true })), combine: statusesOf });
   const context = { state, projects, statuses, actions, openIn: useOpenIn(), rename: setRenaming };
   const { menu, incognito } = useBoardMenu(project, justMeFor, actions);
   const rows = useMemo(() => rowsOf(state, scope.kind, projects, statuses), [state, scope.kind, projects, statuses]);
   const order = useBoardOrder(rows);
+  const unfold = (id: GroupId) => setFolded((was) => new Set([...was].filter((g) => g !== id)));
   // Where a dragged row's copy goes: the board's own element, so it's laid out as its rows are.
   const [board, root] = useState<HTMLDivElement | null>(null);
-  const { person, onFilter, visible, sessions } = useSessions(scopeKey, rows);
+  useRevealed(rows, { folded, person, unfold, unfilter: () => setFilters((all) => ({ ...all, [scopeKey]: null })) });
   const people = peopleOf(state, rows);
+  const groups = GROUPS.map(([id, label]) => ({ id, label, rows: rows.filter((r) => r.group === id && (!person || r.person === person)) })).filter((g) => g.rows.length > 0);
+  const fold = (id: GroupId | "bots") => () => setFolded((was) => new Set(was.has(id) ? [...was].filter((g) => g !== id) : [...was, id]));
   const placeOf = (projectId: string) => (scope.kind === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
+  // Its projects' review bots, first, while there are any, as a group of tasks is (one's made in the box: Review bot).
   const reviewers = state.repoReviewers.filter((r) => projects.some((p) => p.id === r.projectId));
-  const bots = useSectionFold(scopeKey, reviewers.map((r) => r.id));
-  const tasks = visible.length > 0 && (
-    <BoardTasks
-      rows={visible}
-      {...sessions}
+  useOpenAdded(scopeKey, rows, reviewers, { folded, unfold: (added) => setFolded((was) => new Set([...was].filter((g) => !added.has(g)))) });
+  const bots = reviewers.length > 0 && (
+    <BoardBots key="bots" bots={reviewers} me={state.cloud.me?.name ?? null} placeOf={placeOf} folded={folded.has("bots")} onFold={fold("bots")} renaming={renaming} setRenaming={setRenaming} actions={actions} />
+  );
+  // Each group: Bots, then Repeats, over the sessions' (ON_TOP).
+  const groupView = ({ id, label, rows: inGroup }: (typeof groups)[number]) => (
+    <Group
+      key={id}
+      id={id}
+      label={label}
+      rows={inGroup}
+      folded={folded.has(id)}
       order={order}
       renaming={renaming}
       layer={board}
@@ -318,28 +344,28 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
             renameThread(row.key, title);
           }}
           onOpen={(e) => {
-            if (e && order.pick(visible, row.key, e)) return;
-            openRow(row, context);
+            if (e && order.pick(inGroup, row.key, e)) return;
+            openRow(row, actions);
           }}
-          onOpenPr={(url) => openPr(row, url, actions)}
-          onOpenChanges={() => openChanges(row, actions)}
-          lines={linesOfRow(row, projects, statuses)}
+          {...rowDetails(row, context)}
         />
       )}
+      onFold={fold(id)}
     />
   );
   return (
     <div ref={root} className={clsx("kanban", incognito && "incognito")}>
-      <BoardHead project={project} menu={menu} person={person} people={people} onFilter={onFilter} />
+      <BoardHead project={project} menu={menu} person={person} people={people} onFilter={(next) => setFilters((all) => ({ ...all, [scopeKey]: next }))} />
       <BoardMenu menu={menu} project={project}>
         <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()}>
           <div className="kanban-tasks">
-            {visible.length === 0 && rows.length > 0 && <p className="empty kanban-empty">No sessions match</p>}
+            {bots}
+            {groups.filter((g) => ON_TOP.has(g.id)).map(groupView)}
+            {/* Where the sessions' groups start, under Bots and Repeats: what says there are none. */}
+            {groups.length === 0 && rows.length > 0 && <p className="empty kanban-empty">No sessions match</p>}
             {rows.length === 0 && !project?.needsSetup && <EmptyState>Send a message to start a session</EmptyState>}
-            {tasks}
-            {reviewers.length > 0 && (
-              <BoardBots bots={reviewers} me={state.cloud.me?.name ?? null} placeOf={placeOf} {...bots} renaming={renaming} setRenaming={setRenaming} actions={actions} />
-            )}
+            {groups.filter((g) => !ON_TOP.has(g.id)).map(groupView)}
+            {suggestions}
           </div>
         </div>
       </BoardMenu>
@@ -350,29 +376,12 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
 
 const statusesOf = (all: { data?: Statuses | undefined }[]): Statuses => Object.fromEntries(all.flatMap((q) => Object.entries(q.data ?? {})));
 
-/** Keep each board's creator filter. View on board reveals the task even when filtered out or folded. */
-function useSessions(scope: string, rows: Row[]) {
-  const [filters, setFilters] = useState<Readonly<Record<string, string | null>>>({});
-  const person = filters[scope] ?? null;
-  const onFilter = (next: string | null) => setFilters((all) => ({ ...all, [scope]: next }));
+/** A task to show on the board (Edit in project board, the sidebar's): its group opened if it's folded, its row let through the filter. */
+function useRevealed(rows: Row[], board: { folded: ReadonlySet<GroupId | "bots">; person: string | null; unfold: (id: GroupId) => void; unfilter: () => void }) {
   const revealing = useRevealing();
-  const target = revealing ? rows.find((row) => row.key === revealing) : undefined;
-  if (target && person && target.person !== person) onFilter(null);
-  const visible = person ? rows.filter((row) => row.person === person) : rows;
-  const sessions = useSectionFold(scope, rows.flatMap((row) => row.kind === "local" ? [row.key] : []), !!target);
-  return { person, onFilter, visible, sessions };
-}
-
-/** Reopen a folded section for a new local task or bot, or to reveal a task from the sidebar.
- * Only membership matters. Status changes, reordering and teammate sync leave it folded. */
-function useSectionFold(scope: string, ids: string[], reveal = false) {
-  const [closed, setClosed] = useState<{ scope: string; ids: Set<string> } | null>(null);
-  const snapshot = () => ({ scope, ids: new Set(ids) });
-  if (closed) {
-    if (reveal || (closed.scope === scope && ids.some((id) => !closed.ids.has(id)))) setClosed(null);
-    else if (closed.scope !== scope || ids.length !== closed.ids.size) setClosed(snapshot());
-  }
-  return { folded: closed !== null, onFold: () => setClosed(closed ? null : snapshot()) };
+  const shown = revealing ? rows.find((r) => r.key === revealing) : undefined;
+  if (shown && board.folded.has(shown.group)) board.unfold(shown.group);
+  if (shown && board.person && shown.person !== board.person) board.unfilter();
 }
 
 /** Who made its tasks, you first: the filter's faces. */
@@ -397,14 +406,29 @@ function BoardHead(tools: ToolsProps) {
 
 /**
  * A board's title bar: its icon, a home (`House`, every board's: a project's, All projects', No project's), where a
- * page under it has Back's arrow, so its name stays put between them (.title-mark); its name;
+ * page under it has Back's arrow, so its name stays put between them (.title-mark); its name (a project's renamed in place, double-clicked);
  * at its right, its tools (`children`).
  */
 function BoardTitle({ project, children }: { project: Project | null; children: ReactNode }) {
+  const [renaming, setRenaming] = useState(false);
   return (
     <header className="bar board-bar page-title">
       <House size={16} className="title-mark" aria-hidden />
-      <span className="bar-title board-title">{project ? project.name : "All projects"}</span>
+      {renaming && project ? (
+        <NameInput
+          className="board-rename"
+          label="Name"
+          value={project.name}
+          onDone={(next) => {
+            setRenaming(false);
+            if (next) renameProject(project.id, next);
+          }}
+        />
+      ) : (
+        <span className="bar-title board-title" onDoubleClick={() => project && setRenaming(true)}>
+          {project ? project.name : "All projects"}
+        </span>
+      )}
       {children}
     </header>
   );

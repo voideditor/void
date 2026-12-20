@@ -266,7 +266,7 @@ async function cancelUnbegun(asked: Asked, taken: Set<string>): Promise<void> {
 }
 
 /** A reviewer's run of an asked commit, as it starts (going), or as it's canceled before it began. */
-const runOf = ({ projectId, task, commit }: Asked, reviewer: RepoReviewer, review: Review): ReviewRun => ({ id: randomUUID(), reviewerId: reviewer.id, reviewer: reviewer.name, projectId, task, commit: { sha: commit.sha, subject: commit.subject }, review, at: Date.now(), chat: randomUUID() });
+const runOf = ({ projectId, task, commit }: Asked, reviewer: RepoReviewer, review: Review): ReviewRun => ({ id: randomUUID(), reviewerId: reviewer.id, reviewer: reviewer.name, projectId, task, commit: { sha: commit.sha, subject: commit.subject }, instructions: reviewer.instructions, review, at: Date.now(), chat: randomUUID() });
 
 /** Its run made at once (so it's never started twice), then the rest of it as it can be. */
 async function start(asked: Asked, reviewer: RepoReviewer): Promise<void> {

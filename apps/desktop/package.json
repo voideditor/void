@@ -2,7 +2,7 @@
   "name": "@void/desktop",
   "productName": "Void Desktop",
   "private": true,
-  "version": "0.2.49",
+  "version": "0.2.50",
   "description": "Void: chats with coding agents, each in its own git worktree.",
   "homepage": "https://voideditor.com",
   "desktopName": "void-desktop.desktop",

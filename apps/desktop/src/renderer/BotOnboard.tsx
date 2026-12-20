@@ -1,11 +1,12 @@
 import { Dialog } from "radix-ui";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { asTyped } from "../shared/instructions";
 import type { RepoReviewer } from "../shared/types";
 import { api } from "./api";
 import { BOT_EXAMPLES, type BotExample } from "./botExamples";
 import { ContextArt, MarkIcon, ReviewArt, Tile, type Mark } from "./botOnboardArt";
 import { makeTask } from "./boxTasks";
+import { light } from "./ui/light";
 import { updateState } from "./queries";
 import type { Shell } from "./shell";
 import { projectTarget } from "./target";
@@ -39,7 +40,7 @@ const STARTERS: [Mark, BotExample][] = (
   return example ? [[mark, example]] : [];
 });
 const BUILD = "build";
-/** Kept on this computer once its first two pages have been read (Pick a starting bot reached): from then on it opens there. */
+/** Kept on this computer once its first two pages have been read (Pick a starter bot reached): from then on it opens there. */
 const SEEN = "bot-onboarding-seen";
 
 function seenBefore(): boolean {
@@ -62,21 +63,23 @@ function markSeen() {
 const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
 /**
- * A bot's Instructions' Onboard me (docs/design.md, A bot; the user's calls, Dec 18: "it should just be a Onboard me
- * (recommended)"): one text button right over its words, as its suggestions were (panels.css: there while the instructions
- * are typed in, rising in), opening its onboarding. A bot with next to nothing written (under 5 words) opens on it as its
- * Instructions are come to ("if the user gets to the instructions page and there's very little text like <5 words, just
- * open the onboarding to begin with").
+ * A bot's Instructions' Onboard me (docs/design.md, A bot): one text button, the last of the line of what the bot is at its
+ * tab's very bottom (the user's call, Dec 19, version C: no "(recommended)"; "this row shouldnt go between title and
+ * instructions"), always there, still (panels.css; "the onboard me shouldnt fade
+ * in and out it should just permanently be there"), opening its onboarding. A bot with next to nothing written (under 5
+ * words) opens on it as its Instructions are come to (Dec 18: "if the user gets to the instructions page and there's very
+ * little text like <5 words, just open the onboarding to begin with").
  */
 export function BotOnboard({ bot, shell }: { bot: RepoReviewer; shell: Shell }) {
   const [open, setOpen] = useState(() => wordsIn(asTyped(bot.instructions)) < 5);
+  const button = useRef<HTMLButtonElement>(null);
   return (
     <div className="bot-onboard" data-open={open || undefined}>
-      <button type="button" className="button ghost small" onClick={() => setOpen(true)}>
+      <button ref={button} type="button" className="button ghost small" onClick={() => setOpen(true)}>
         <MarkIcon mark="hat" size={14} />
-        Onboard me <span className="bot-onboard-rec">(recommended)</span>
+        <span className="label">Onboard me</span>
       </button>
-      {open && <Onboarding bot={bot} shell={shell} onClose={() => setOpen(false)} />}
+      {open && <Onboarding bot={bot} shell={shell} back={button} onClose={() => setOpen(false)} />}
     </div>
   );
 }
@@ -91,8 +94,62 @@ export function BotOnboard({ bot, shell }: { bot: RepoReviewer; shell: Shell }) 
  * what's written: an ordinary session, only its first message written for you), or one of the examples, its words added
  * to the bot's (yours to change).
  */
-function Onboarding({ bot, shell, onClose }: { bot: RepoReviewer; shell: Shell; onClose: () => void }) {
-  // Seen before (ever, on this computer: the user's call, Dec 18): open on Pick a starting bot, every page ready.
+/** How long the onboarding takes to draw itself into its Onboard me as it's closed. */
+const INTO_MS = 420;
+
+/** Its closing's animation, by name (e2e/task-box.js catches it at its end). */
+const INTO_ONBOARD_ME = "into-onboard-me";
+
+/**
+ * The onboarding closed (its ×, Escape, a click off it): drawn smaller into its Onboard me, its dimming fading with it, and
+ * that button lit then (Lit), so where it opens again is seen (the user's call, Dec 19: "if u close out of it it should show
+ * the Onboard me thing move back to its location so the user knows they can click it again"; the ring kept for now: "we
+ * need something like a ring flash keep it for now we will probably redesign ring flash later"). At once, lit all the
+ * same, with less motion asked for. Finished (a bot to start from picked), the same, then that's done (`after`: the
+ * user's call, Dec 19: "if u pick an option the same fadeout should appear with the onboarding modal").
+ */
+function useCloseInto(back: RefObject<HTMLButtonElement | null>, onClose: () => void) {
+  const content = useRef<HTMLDivElement>(null);
+  const overlay = useRef<HTMLDivElement>(null);
+  const closing = useRef(false);
+  const dismiss = (after?: () => void) => {
+    if (closing.current) return;
+    closing.current = true;
+    void drawInto(content.current, overlay.current, back.current).then(() => {
+      onClose();
+      if (back.current) light(back.current);
+      after?.();
+    });
+  };
+  return { content, overlay, dismiss };
+}
+
+/** The dialog (`content`) drawn into `button`'s box, fading as it lands; settled once it has (at once with neither, or less motion asked for). */
+async function drawInto(content: HTMLElement | null, overlay: HTMLElement | null, button: HTMLElement | null): Promise<void> {
+  if (!content || !button || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const [from, to] = [content.getBoundingClientRect(), button.getBoundingClientRect()];
+  const [dx, dy] = [to.left + to.width / 2 - (from.left + from.width / 2), to.top + to.height / 2 - (from.top + from.height / 2)];
+  // Its own transform (centered, on whole pixels) kept, the move and the shrink round it.
+  const own = getComputedStyle(content).transform.replace("none", "");
+  content.style.pointerEvents = "none";
+  const timing: KeyframeAnimationOptions = { duration: INTO_MS, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "forwards" };
+  const runs = [
+    content.animate(
+      [
+        { transform: `translate(0px, 0px) ${own} scale(1, 1)`, opacity: 1 },
+        { opacity: 1, offset: 0.5 },
+        { transform: `translate(${dx}px, ${dy}px) ${own} scale(${to.width / from.width}, ${to.height / from.height})`, opacity: 0 },
+      ],
+      { ...timing, id: INTO_ONBOARD_ME },
+    ),
+    ...(overlay ? [overlay.animate([{ opacity: 1 }, { opacity: 0 }], timing)] : []),
+  ];
+  await Promise.all(runs.map((run) => run.finished)).catch(() => {});
+}
+
+function Onboarding({ bot, shell, back, onClose }: { bot: RepoReviewer; shell: Shell; back: RefObject<HTMLButtonElement | null>; onClose: () => void }) {
+  const { content, overlay, dismiss } = useCloseInto(back, onClose);
+  // Seen before (ever, on this computer: the user's call, Dec 18): open on Pick a starter bot, every page ready.
   const [seen] = useState(seenBefore);
   const [page, setPage] = useState(seen ? PAGES - 1 : 0);
   const [read, setRead] = useState(seen ? [true, true, true] : [false, false, true]);
@@ -112,9 +169,10 @@ function Onboarding({ bot, shell, onClose }: { bot: RepoReviewer; shell: Shell; 
     if (page < PAGES - 1) setPage(page + 1);
     else {
       started.current = pick;
-      onClose();
-      if (pick === BUILD) buildForMe(bot, shell);
-      else void startFrom(bot, STARTERS.find(([, s]) => s.name === pick)?.[1]).then(focusInstructions);
+      dismiss(() => {
+        if (pick === BUILD) buildForMe(bot, shell);
+        else void startFrom(bot, STARTERS.find(([, s]) => s.name === pick)?.[1]).then(focusInstructions);
+      });
     }
   };
   const keys = (e: KeyboardEvent) => {
@@ -123,10 +181,11 @@ function Onboarding({ bot, shell, onClose }: { bot: RepoReviewer; shell: Shell; 
   };
   const label = labelOf(page, pick);
   return (
-    <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
+    <Dialog.Root open onOpenChange={(open) => !open && dismiss()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="overlay alert-overlay" />
+        <Dialog.Overlay ref={overlay} className="overlay alert-overlay" />
         <Dialog.Content
+          ref={content}
           className="onboard"
           data-page={page}
           aria-describedby={undefined}
@@ -176,7 +235,7 @@ function PageWords({ page, pick, onPick }: { page: number; pick: string; onPick:
     return (
       <>
         <Tile mark="bot" size="badge" />
-        <Dialog.Title className="onboard-title">Bots review changes before they reach main</Dialog.Title>
+        <Dialog.Title className="onboard-title">Bots review changes before the code is merged</Dialog.Title>
       </>
     );
   if (page === 1)
@@ -196,7 +255,7 @@ function PageWords({ page, pick, onPick }: { page: number; pick: string; onPick:
     );
   return (
     <>
-      <Dialog.Title className="onboard-title">Pick a starting bot</Dialog.Title>
+      <Dialog.Title className="onboard-title">Pick a starter bot</Dialog.Title>
       <Starters pick={pick} onPick={onPick} />
     </>
   );

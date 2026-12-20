@@ -1,5 +1,4 @@
 import { useSyncExternalStore } from "react";
-import { light } from "./ui/light";
 
 /**
  * How long a moved row's watched for its new place (the change made at once, then as it's saved), and how long it flashes:
@@ -9,21 +8,23 @@ const WATCH = 2000;
 const FLASH = 3200;
 
 /**
- * Where a task's row is in its board's list (not on the screen: scrolling doesn't move it), and that board; null while it
- * isn't drawn, or its board's out of sight (kept, hidden, while another page shows: its rows have no place then).
+ * A task's row as it's drawn on a board in sight, and the group it's in; null while it isn't (its board kept, hidden, while
+ * another page shows).
  */
-function placeOf(key: string): { el: HTMLElement; board: HTMLElement; top: number } | null {
-  const el = document.querySelector<HTMLElement>(`.task-row[data-key="${CSS.escape(key)}"]`);
-  const board = el?.closest<HTMLElement>(".kanban-scroll");
-  if (!el || !board || el.getClientRects().length === 0) return null;
-  return { el, board, top: el.getBoundingClientRect().top - board.getBoundingClientRect().top + board.scrollTop };
+function rowOf(key: string): { el: HTMLElement; group: string | null } | null {
+  const el = document.querySelector<HTMLElement>(`.kanban-scroll .task-row[data-key="${CSS.escape(key)}"]`);
+  if (!el || el.getClientRects().length === 0) return null;
+  return { el, group: el.closest<HTMLElement>("[data-group]")?.dataset.group ?? null };
 }
 
-/** Whether a board's in sight now. */
-const boardShown = () => [...document.querySelectorAll(".kanban-scroll")].some((b) => b.getClientRects().length > 0);
+/** When each row last flashed: one seen to move twice at once (two changes' watches) flashes once. */
+const flashedAt = new WeakMap<HTMLElement, number>();
 
 /** It there now: the view scrolled to it at once if it's out of it, and a film of --flash over it that fades away. */
 function flash(el: HTMLElement) {
+  const now = performance.now();
+  if (now - (flashedAt.get(el) ?? -Infinity) < 300) return;
+  flashedAt.set(el, now);
   el.scrollIntoView({ block: "nearest", behavior: "instant" });
   const color = getComputedStyle(el).getPropertyValue("--flash").trim();
   el.animate(
@@ -37,18 +38,22 @@ function flash(el: HTMLElement) {
 }
 
 /**
- * Starting a saved, unranked task can change its position. Call before starting it and flash the row only if it moves
- * on the same visible board. Returning to the board from a task page should never trigger a flash.
+ * A task moved into another group by what was picked for it (its Status; Repeats' Never, its schedule ended: docs/design.md,
+ * Moved rows): call before the change. Once its row's drawn in a group other than the one it was in (the change made at
+ * once, then as it's saved), it flashes there, once, and the view goes to it; however far it went (Done's only row to the
+ * top of In progress: the user's call, Dec 19, "when moving something from done to inprogress why doesnt it show blue
+ * fade"). Nothing else flashes (the user's call, Dec 19: "if i change the priority and drag it it flashes blue ...
+ * simplify/fix this logic dramatically"): not a row dragged (only ever along its own group), nor a priority picked (it never
+ * moves a row: nothing's watched), nor a board come back to, its row only drawn now (Dec 17: "the row acts like it was
+ * moved"), nor one not drawn on a board in sight as it changed.
  */
 export function watchMove(key: string): void {
-  let last = placeOf(key);
+  const from = rowOf(key);
+  if (!from) return;
   const until = performance.now() + WATCH;
   const look = () => {
-    const now = placeOf(key);
-    if (now && last && now.board === last.board && now.top !== last.top) flash(now.el);
-    // Keep the last position across a missed frame while the board remains visible.
-    if (now) last = now;
-    else if (!boardShown()) last = null;
+    const now = rowOf(key);
+    if (now && now.group !== from.group) return flash(now.el);
     if (performance.now() < until) requestAnimationFrame(look);
   };
   requestAnimationFrame(look);
@@ -68,7 +73,7 @@ export function revealRow(selector: string): void {
   requestAnimationFrame(look);
 }
 
-/** The task to reveal after View on board, until its row is shown. */
+/** The task whose row its board's to show as it opens (Edit in project board, the sidebar's), till it's shown. */
 let revealing: string | null = null;
 const listeners = new Set<() => void>();
 const told = () => {
@@ -77,7 +82,7 @@ const told = () => {
 
 /**
  * Its board opened (`open`) to show the task `key`'s row: the board opens its group if it's folded and lets it through its
- * filter (useRevealing). Highlight the visible row with the same two flashes as a link into Settings.
+ * filter (useRevealing); once it's drawn, it's scrolled to and flashes, as a moved row does.
  */
 export function revealOnBoard(key: string, open: () => void): void {
   revealing = key;
@@ -85,14 +90,10 @@ export function revealOnBoard(key: string, open: () => void): void {
   open();
   const until = performance.now() + WATCH;
   const look = () => {
-    if (revealing !== key) return;
-    const row = placeOf(key);
-    if (!row && performance.now() < until) return void requestAnimationFrame(look);
-    if (row) {
-      light(row.el);
-      row.el.scrollIntoView({ block: "nearest", behavior: "instant" });
-    }
-    revealing = null;
+    const el = document.querySelector<HTMLElement>(`.kanban .task-row[data-key="${CSS.escape(key)}"]`);
+    if (el) flash(el);
+    if (!el && performance.now() < until) return void requestAnimationFrame(look);
+    if (revealing === key) revealing = null;
     told();
   };
   requestAnimationFrame(look);

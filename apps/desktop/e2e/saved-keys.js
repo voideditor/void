@@ -58,7 +58,7 @@ save("plugin-secrets", {
     await nav("Providers").click();
     const providers = settings.locator('[data-section="providers"][data-state="active"]');
     const anthropic = providers.locator(".setting:has(.provider-how)").filter({ has: page.getByText("Anthropic API", { exact: true }) });
-    await anthropic.getByRole("button", { name: "More", exact: true }).waitFor();
+    await anthropic.getByRole("button", { name: "Remove provider", exact: true }).waitFor();
     await nav("Plugins").click();
     const plugins = settings.locator('[data-section="plugins"][data-state="active"]');
     await plugins.locator('[data-plugin="weather"] .plugin-open').waitFor();
@@ -97,7 +97,7 @@ save("plugin-secrets", {
     const stripe = variables.locator(".saved-project-key", { hasText: "STRIPE_TEST_KEY" });
     const dialog = await askRemoveKey(page, stripe);
     assert.match(await dialog.innerText(), /Remove STRIPE_TEST_KEY\?/);
-    assert.match(await dialog.innerText(), /from Storefront on this computer/);
+    assert.equal(await dialog.locator(".alert-description").innerText(), "This will delete the variable from Storefront.");
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await dialog.waitFor({ state: "detached" });
     assert.ok(await stripe.isVisible());

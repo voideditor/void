@@ -150,19 +150,25 @@ const here = () => JSON.parse(fs.readFileSync(ownFile, "utf8")).messages;
   check(read > 0 && reads() === read, "what the cloud had read once, as the task's first sent, not on every round", { before: read, after: reads() });
   check(shareErrors().length === 0, "no sharing errors", shareErrors());
 
-  // ---- killed while a reply's coming: started again, it's taken down, and what's said next takes its place
+  // ---- killed while a reply's coming: restore the draft before syncing so its shared row stays in place
   await open(page);
   await type(page, `Give the toggle ${"an icon and ".repeat(60)}a label`);
   // The reply's row, after the message it's to: its place is the chat's length here.
   const coming = () => inCloud(OWN).some((m) => m.startsWith(`${here().length} `) && m.endsWith("(going)"));
   check(await within(coming), "a reply coming is in the cloud as it comes", inCloud(OWN));
+  const draft = path.join(DATA, "reply-drafts", OWN + ".json");
+  const partial = () => fs.existsSync(draft) && JSON.parse(fs.readFileSync(draft, "utf8")).message;
+  check(await within(() => partial()?.parts?.some((part) => part.type === "text" && part.text)), "its words are checkpointed while it streams");
+  const replyId = partial()?.id;
   process.kill(app.process().pid, "SIGKILL");
   await app.close().catch(() => {});
-  check(here().at(-1)?.role === "user", "killed, the app kept none of the reply", shown());
   ({ app, page } = await launch());
   await open(page);
+  const recovered = here().at(-1);
+  check(recovered?.role === "assistant" && recovered.id === replyId && recovered.text && !recovered.finished, "the interrupted reply kept its place and ID", shown());
+  check(await within(sent), "the partial reply has stopped streaming in the shared chat", inCloud(OWN));
   check(await ask(page, "Make it remember the choice"), "started again, a message sent gets its reply");
-  check(await within(sent), "the chat in the cloud as it is here: the reply cut off taken down, the message sent after it in its place", { cloud: inCloud(OWN), here: shown() });
+  check(await within(sent), "the chat in the cloud as it is here, with the next message after the partial reply", { cloud: inCloud(OWN), here: shown() });
   check(shareErrors().length === 0, "no sharing errors", shareErrors());
 
   // ---- a chat the cloud won't take: said once, not on every round; sent once it will

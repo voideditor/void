@@ -1,4 +1,5 @@
 import type { UIMessage } from "ai";
+import { existsSync } from "node:fs";
 import { taskStatus } from "../shared/kanban";
 import { isAside, isHiddenChat, type Team, type Thread, type WorktreeStatus } from "../shared/types";
 import { ok, type Cloud } from "./account";
@@ -12,7 +13,7 @@ import { store } from "./data";
 import { rememberCompletedTask } from "./memoryExtraction";
 import { pendingRequests } from "./requests";
 import { acknowledgeSends, checkTeamSync, prepareAdmitted, syncRefused, type SyncPlan } from "./teamSync";
-import type { StoredProject } from "./store";
+import type { Layout, StoredProject } from "./store";
 import type { TeamProject } from "./teamProjects";
 
 // This computer's shared tasks, sent to their teams as they change (cloud.ts follows the team's): each task, its chats and their
@@ -111,9 +112,25 @@ export function hostedHere(s: Session, thread: Thread): boolean {
   return (!thread.creator || thread.creator.id === s.me.id) && (!thread.deviceId || thread.deviceId === installId());
 }
 
+/** A worktree and its branches can be archived without marking any chat archived. */
+export function availableWorktree(chat: Thread, { archivedWorktrees, branches }: Layout): boolean {
+  const path = chat.worktreePath;
+  if (!path) return true;
+  const task = branches[path];
+  const open = (dir: string) => !archivedWorktrees.includes(dir) && existsSync(dir);
+  return open(path) && (!task || open(task));
+}
+
+/** Don't publish a deleted project's tasks into its replacement or wake them with a chat message. */
+export function afterProjectCutoff({ root, repo }: LocalTask, active: string | null, chat = root): boolean {
+  const cutoff = projectRows.get(`${root.teamId ?? active}\n${repo}`)?.cutoff;
+  return cutoff === undefined || Math.min(root.createdAt, chat.createdAt) > cutoff;
+}
+
 /** This computer's shared tasks, grouped as its Kanban groups them (Kanban.tsx's kanbanTasks), in projects on GitHub. */
 export async function sharedTasks(threads: Thread[]) {
-  const [{ branches }, projects] = await Promise.all([store.layout(), gitHubProjects()]);
+  const [layout, projects] = await Promise.all([store.layout(), gitHubProjects()]);
+  const { branches } = layout;
   return projects.flatMap(({ project, repo }) => {
     // A side chat is no task's, nor any of its chats (docs/design.md, A side chat); nor is a PR review's, or a reviewer agent's from before.
     const open = threads.filter((t) => t.projectId === project.id && !t.archivedAt && !isAside(t) && !isHiddenChat(t));
@@ -125,7 +142,7 @@ export async function sharedTasks(threads: Thread[]) {
     return roots.map((root) => {
       const ofTask = Object.entries(branches).filter(([, task]) => task === root.worktreePath);
       const linked = open.filter((t) => t.taskId === root.id);
-      return { root, project, repo, agents: [...ofTask.flatMap(([branch]) => first(branch) ?? []), ...linked].sort((a, b) => a.createdAt - b.createdAt) };
+      return { root, project, repo, layout, agents: [...ofTask.flatMap(([branch]) => first(branch) ?? []), ...linked].sort((a, b) => a.createdAt - b.createdAt) };
     });
   });
 }
@@ -256,10 +273,7 @@ async function upload(s: Session, deps: Deps): Promise<void> {
   const snapshot = { ...deps, liveReply: (id: string) => replies.get(id) ?? null };
   const active = s.current;
   const threads = await store.threads();
-  const tasks = (await sharedTasks(threads)).filter(({ root, repo }) => {
-    const cutoff = projectRows.get(`${root.teamId ?? active}\n${repo}`)?.cutoff;
-    return cutoff === undefined || root.createdAt > cutoff;
-  });
+  const tasks = (await sharedTasks(threads)).filter((task) => afterProjectCutoff(task, active));
   checkSession();
   const sharing = new Set(tasks.filter(({ root }) => s.teams.some((o) => o.id === (root.teamId ?? active))).map(({ root }) => root.id));
   // What's up is the server's to say (one may have stopped being shared while the app was closed): asked as the account
@@ -392,6 +406,8 @@ async function sendChats(client: Cloud, chats: Thread[], root: Thread, { deps, r
     id: chat.id, task_id: root.id, mode: chat.mode ?? "chat", conversation_id: chat.conversationId ?? null, kind: i === 0 ? ("manager" as const) : ("agent" as const), ordinal: i, title: chat.title, branch: branch(chat),
   }));
   const keptChats = await keptOf(sentChats, root.id, (from, to) => client.from("task_chats").select("id").eq("task_id", root.id).order("id").range(from, to));
+  // Ordinary batches omit via_chat (including before the migration). Mixed batches default it to false, not null.
+  const upsert = (rows: ReturnType<typeof messageRows>) => client.from("messages").upsert(rows, { defaultToNull: false });
   // The batch that reaches the limit can contain messages on both sides of it. Only add
   // the admitted human rows, never their subsequent replies or deletes inferred from a partial list.
   if (plan.seats) {
@@ -401,7 +417,7 @@ async function sendChats(client: Cloud, chats: Thread[], root: Thread, { deps, r
       await sync(keptChats, chatRows.filter((r) => r.id === chat.id), (batch) => client.from("task_chats").upsert(batch));
       const kept = await keptMessages(client, chat.id);
       const fresh = await prepareAdmitted({ client, checkSession }, chat, kept, rows);
-      await sync(kept, fresh, (batch) => client.from("messages").upsert(batch));
+      await sync(kept, fresh, upsert);
     }
     return;
   }
@@ -411,7 +427,7 @@ async function sendChats(client: Cloud, chats: Thread[], root: Thread, { deps, r
   });
   for (const chat of chats) {
     const kept = await keptMessages(client, chat.id);
-    await sync(kept, messageRows(chat, deps, replying), (rows) => client.from("messages").upsert(rows), (ids) => client.from("messages").delete().in("id", ids));
+    await sync(kept, messageRows(chat, deps, replying), upsert, (ids) => client.from("messages").delete().in("id", ids));
   }
 }
 
@@ -434,6 +450,8 @@ export function messageRows(chat: Thread, deps: Deps, replying: ReadonlySet<stri
     return [{
       id: m.id, chat_id: chat.id, seq: seq++, role: m.role, parts, done: true, created_at: iso(m.createdAt),
       sender_id: m.sender?.id ?? null, inbox_id: m.inboxId ?? null, is_app: false,
+      // Never publish a local source chat's id or title.
+      ...(m.role === "user" && m.viaChat && { via_chat: true }),
     }];
   });
   const going = replying.has(chat.id) ? deps.liveReply(chat.id) : null;

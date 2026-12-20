@@ -31,13 +31,14 @@
   --on-danger: #ffffff;
   --warning: var(--bot-yellow);
   --busy: #ea7a0c;
+  --running: var(--faint);
   --added: #1a7f37;
   --removed: #cf222e;
   --tooltip: #262422;
   --on-tooltip: #f4f2ee;
   --scrollbar: rgb(0 0 0 / 0.16);
   --scrollbar-hover: rgb(0 0 0 / 0.3);
-  /* Pull requests, in GitHub's colors: open, merged, closed; and the suggestion over the input box. */
+  /* GitHub's colors for open, merged and closed pull requests. */
   --pr-open: #1a7f37;
   --pr-merged: #8250df;
   --pr-closed: #cf222e;
@@ -117,6 +118,10 @@
   --scrollbar-size: 10px;
   --inset: 16px;
   --inset-row: 8px;
+  /* An input box's widest, a board's and a chat's alike (32 in from their pane's sides till then), and what sits on it; a
+     board's rows the same, so both sit in one column, 760 (the user's call, Dec 20, of the redesign's: "the width of the bar
+     seems better instead of making it the full size", its rows' places "look way better"; 1100 till then). */
+  --bar-width: 760px;
   --inset-board-row: 12px;
 
   /* Elevation: dragged; floating (menus, tooltips); a dialog. */
@@ -124,8 +129,7 @@
   --shadow-md: 0 8px 24px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.06);
   --shadow-lg: 0 24px 64px rgb(0 0 0 / 0.22);
 
-  /* Dimmed: what's not (or no longer) in a chat's conversation, still to read: a message waiting to be steered in, what an edit
-     takes away. */
+  /* Dimmed content previews what a message edit would remove. */
   --dimmed: 0.5;
 
   font-family: var(--ui-font);
@@ -155,6 +159,7 @@
     --danger: #f97066;
     --on-danger: #2b0b08;
     --busy: #f59a3c;
+    --running: #bcb9b3;
     --added: #3fb950;
     --removed: #f85149;
     --tooltip: #3a3835;

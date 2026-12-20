@@ -6,6 +6,7 @@ const { _electron: electron } = require("playwright-core");
 const { TMP } = require("./lib/scratch");
 const { savedChats } = require("./lib/saved");
 const { settle } = require("./lib/frames");
+const { LINKED_FILE, MAX_SNAPSHOT_BYTES } = require("../dist/shared/attachmentTypes");
 
 const work = fs.mkdtempSync(path.join(TMP, "attach-menu-"));
 const data = path.join(work, "data");
@@ -130,8 +131,98 @@ async function check(app) {
   await item.waitFor();
   await shot("chat-menu");
   await page.keyboard.press("Escape");
-  assert.deepEqual(errors, []);
   console.log("ok  Screenshot paste, normal text paste, removal, shortcut and menu in chat.");
+
+  const binary = path.join(home, "payload");
+  const original = Buffer.from([0, 12, 255, 122]);
+  fs.writeFileSync(binary, original);
+  await picker.evaluate((p, name) => p.choices.push([name]), binary);
+  await input.press(key);
+  await cards.nth(1).waitFor();
+  fs.writeFileSync(binary, "Changed after picking");
+  const pasted = [0xff, 0xfe, 0x41];
+  await input.evaluate((el, bytes) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.items.add(new File([new Uint8Array(bytes)], "legacy.txt", { type: "text/plain" }));
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  }, pasted);
+  await cards.nth(2).waitFor();
+  assert.deepEqual(await cards.evaluateAll((all) => all.map((c) => c.dataset.name)), ["notes.txt", "payload", "legacy.txt"]);
+  await shot("binary");
+  await input.press("Enter");
+  await page.locator(".thread .reply").nth(1).waitFor();
+  await page.locator('.thread .send[aria-label="Send"]').waitFor();
+  const reply = await page.locator(".thread .reply").last().innerText();
+  assert.match(reply, /read_attachment.*payload/);
+  assert.match(reply, /read_attachment.*legacy\.txt/);
+  assert.ok(!reply.includes(original.toString("base64")));
+  assert.deepEqual(savedFiles().slice(-2).map((p) => p.url), [original, Buffer.from(pasted)].map((bytes) => "data:application/octet-stream;base64," + bytes.toString("base64")));
+  assert.equal(await page.locator(".error-popup").count(), 0);
+  assert.deepEqual(errors, []);
+  console.log("ok  Picked and pasted binary files keep their bytes. The API model receives references.");
+
+  const picked = path.join(home, "Model α.blend");
+  const dropped = path.join(home, "video.mov");
+  for (const name of [picked, dropped]) {
+    fs.writeFileSync(name, "Do not read");
+    fs.truncateSync(name, MAX_SNAPSHOT_BYTES + 1);
+  }
+  // Fail the test even if the app reads the entire file and then keeps just the path.
+  const read = await app.evaluateHandle((_, name) => {
+    const io = process.getBuiltinModule("node:fs/promises");
+    const original = io.readFile;
+    const check = { calls: 0, restore: () => { io.readFile = original; } };
+    io.readFile = (file, ...args) => {
+      if (file === name) check.calls++;
+      return original(file, ...args);
+    };
+    return check;
+  }, picked);
+  await picker.evaluate((p, name) => p.choices.push([name]), picked);
+  await input.press(key);
+  await cards.first().waitFor();
+  assert.equal(await read.evaluate((c) => { c.restore(); return c.calls; }), 0);
+  await page.evaluate(() => document.body.append(Object.assign(document.createElement("input"), { type: "file", id: "disk", hidden: true })));
+  await page.setInputFiles("#disk", dropped);
+  await page.evaluate(() => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(document.querySelector("#disk").files[0]);
+    dataTransfer.files[0].arrayBuffer = async () => { throw new Error("A linked file was read"); };
+    window.dispatchEvent(new DragEvent("drop", { dataTransfer, cancelable: true }));
+  });
+  await cards.nth(1).waitFor();
+  assert.deepEqual(await cards.locator(".file-card-from").allTextContents(), ["Linked file", "Linked file"]);
+  await shot("links");
+  await input.press("Enter");
+  await page.locator(".thread .reply").nth(2).waitFor();
+  await page.locator('.thread .send[aria-label="Send"]').waitFor();
+  const links = savedFiles().slice(-2);
+  assert.deepEqual(links.map((p) => p.mediaType), [LINKED_FILE, LINKED_FILE]);
+  assert.deepEqual(links.map((p) => Buffer.from(p.url.split(",")[1], "base64").toString()), [picked, dropped]);
+  assert.deepEqual(errors, []);
+  console.log("ok  Large files from the picker and a disk drop are linked without reading their contents.");
+
+  const message = savedChats(data)[0].messages.find((m) => m.parts?.some((p) => p.filename === path.basename(picked)));
+  const index = message.parts.findIndex((p) => p.filename === path.basename(picked));
+  const id = message.id + "/" + index;
+  fs.appendFileSync(picked, "Attached scene");
+  await input.fill("/tool read_attachment " + JSON.stringify({ id, offset: MAX_SNAPSHOT_BYTES + 1, format: "text" }));
+  await input.press("Enter");
+  await page.locator(".thread .reply").filter({ hasText: "Attached scene" }).waitFor();
+  await page.locator('.thread .send[aria-label="Send"]').waitFor();
+  const result = savedChats(data)[0].messages.at(-1).parts.find((p) => p.type === "tool-read_attachment").output;
+  assert.equal(result.text, "Attached scene");
+  assert.equal(result.next, null);
+  assert.equal(result.path, undefined);
+  assert.deepEqual(errors, []);
+  console.log("ok  An API agent can read a live native picker link by ID without a command.");
+
+  await picker.evaluate((p, files) => p.choices.push(files), [path.join(home, "missing"), file]);
+  await input.press(key);
+  await cards.waitFor();
+  assert.equal(await cards.getAttribute("data-name"), "notes.txt");
+  await page.getByText("Couldn’t read one or more files.").waitFor();
+  console.log("ok  A missing file does not stop other picked files from attaching.");
 }
 
 (async () => {

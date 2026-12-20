@@ -171,7 +171,7 @@ async function fakeCloud(seed, options = {}) {
   db.team_trials = (seed.team_trials ?? []).map((row) => ({ ...row }));
   db.projectKeys = (seed.projectKeys ?? []).map(({ owner_id, ...key }) => key);
   for (const row of db.projects) row.git_project_settings ??= {};
-  for (const row of db.profiles) row.teammate_messages ??= "ask";
+  for (const row of db.profiles) row.teammate_messages ??= "immediate";
   const people = new Map(db.profiles.map((p) => [p.id, p]));
   const member = (who, org) => db.org_members.some((m) => m.org_id === org && m.user_id === who);
   const shared = (task) => task && !task.deleted_at && db.projects.some((p) => p.id === task.project_id && !p.removed_at);
@@ -242,7 +242,7 @@ async function fakeCloud(seed, options = {}) {
   }
 
   const DEFAULTS = {
-    profiles: () => ({ teammate_messages: "ask" }),
+    profiles: () => ({ teammate_messages: "immediate" }),
     tasks: (who) => ({ creator_id: who, created_at: now(), updated_at: now(), deleted_at: null, rank: null, device_id: null, branch: null, pr_number: null, pr_url: null, status: "unassigned" }),
     projects: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), removed_at: null, git_project_settings: {} }),
     memories: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), updated_at: now(), version: 1, origin: "manual", source_task_id: null }),

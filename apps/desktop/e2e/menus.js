@@ -1,5 +1,5 @@
 // Rows' ⋯ menus match their right-click menus, with every action and its key: a project's in the sidebar, a task's on its
-// Kanban; keys choose entries; renaming a project in Settings and a task's chat in place (as its row's named); View board;
+// Kanban; keys choose entries; renaming a project in Settings and a task's chat in place (as its row's named);
 // Continue in Void from a Claude Code tab; icons in the Kanban box's worktree picker; every menu from a button
 // lined up with the button's edge on the side of what it's in the button is at; the board's own right-click menu, at the
 // pointer, New › (what its box makes), keeping both the draft and the current options. Replies
@@ -312,13 +312,15 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   check(same(await buttons(project("shop")), ["More"]), "a project's buttons: just ⋯ (no gear: its settings are in ⋯; merging is a task's; clicked, it opens its Kanban)", await buttons(project("shop")));
   const shopRight = await rightClickMenu(project("shop"));
   await rows("right-clicked project");
+  await page.keyboard.press("b");
+  check((await menu.count()) === 1 && (await page.locator(".page-title .bar-title").innerText()) === "Plan the store", "B leaves the project menu and current task open");
   await closeMenu();
   await rows("closed its menu");
   const shopMore = await moreMenu(project("shop"));
   await rows("opened project ⋯");
   check(
-    same(shopMore, ["View board B", "Project settings S", "Delete project…"]) && same(shopMore, shopRight),
-    "its ⋯ and right-click menus offer View board, Project settings and Delete project",
+    same(shopMore, ["Project settings S", "Delete project…"]) && same(shopMore, shopRight),
+    "its ⋯ and right-click menus offer only Project settings and Delete project",
     { shopMore, shopRight },
   );
   await shot("project-menu");
@@ -329,11 +331,10 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await closeSettingsAfterProject(page);
   check((await page.locator(".page-title .bar-title").innerText()) === "Plan the store", "Back from the same project's settings preserves the open task");
 
-  // ---- B opens the board from the project menu. A project's name is edited in its settings.
-  await rightClickMenu(project("shop"));
-  await page.keyboard.press("b");
+  // ---- The row opens the board. A project's name is edited in its settings.
+  await project("shop").locator(".row-main").click();
   await task("Plan the store").waitFor({ timeout: 5000 });
-  check((await page.locator(".kanban .board-title").innerText()) === "shop" && !(await menu.count()), "B shows the project's board and closes the menu");
+  check((await page.locator(".kanban .board-title").innerText()) === "shop", "clicking a project opens its board");
   await moreMenu(project("shop"));
   await page.keyboard.press("s");
   await followProjectLink(page, "shop");

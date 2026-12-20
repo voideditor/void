@@ -127,7 +127,7 @@ function projectActions(s: Shell) {
       if (folder === null) return;
       onStart();
       const here = await setUpProject(projectId, how, folder, { teamId, userId: me?.id ?? null });
-      if (here && here !== projectId) s.startNew(projectTarget(here));
+      if (here && here !== projectId && s.board?.kind === "project") s.startNew(projectTarget(here));
     },
     openPendingProject: (key: string) => s.setView({ kind: "making-project", key }),
     openAll: () => s.setView({ kind: "all" }),

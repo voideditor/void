@@ -3,7 +3,7 @@ import DictationDemo from "./dictation-demo";
 import MemoryDemo from "./memory-demo";
 import MessageIllustration from "./message-illustration";
 import ReviewDemo from "./review-demo";
-import Stars from "./stars";
+// import Stars from "./stars";
 import styles from "./team-features.module.css";
 
 export default function TeamFeatures() {
@@ -15,7 +15,7 @@ export default function TeamFeatures() {
         <div className={`showcase-frame ${styles.review}`}>
           <ReviewDemo />
         </div>
-        <Stars design="steps" />
+        {/* <Stars design="steps" /> */}
       </section>
       <div className="feature" id="team-features">
         <div className={styles.columns}>

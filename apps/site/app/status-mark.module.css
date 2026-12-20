@@ -1,7 +1,7 @@
 /*
  * A status mark (status-mark.tsx): a 16px ring. Running, a quarter of it drawn and turning; passed, drawn all the way round,
  * green, the tick drawing in once it's closed (the arc keeps turning, a whole ring turning looks still, so nothing jumps as
- * it stops); waiting for you, the ring orange with a dot in it.
+ * it stops); waiting for you, an orange dot.
  */
 .mark {
   flex: none;
@@ -32,12 +32,9 @@
   transition: stroke-dasharray 500ms cubic-bezier(0.45, 0, 0.2, 1), stroke 350ms ease, opacity 200ms ease;
 }
 
-.mark:not([data-state="pending"]) .arc {
-  opacity: 1;
-}
-
 .mark[data-state="running"] .arc,
 .mark[data-state="passed"] .arc {
+  opacity: 1;
   animation: turn 900ms linear infinite;
 }
 
@@ -50,9 +47,10 @@
   stroke-dasharray: 100 100;
 }
 
-.mark[data-state="waiting"] .arc {
-  stroke: #f59a3c;
-  stroke-dasharray: 100 100;
+.mark[data-state="waiting"] .track,
+.mark[data-state="waiting"] .arc,
+.mark[data-state="waiting"] .tick {
+  display: none;
 }
 
 .mark[data-still] .arc {

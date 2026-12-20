@@ -425,7 +425,8 @@ and out as soon as the pointer leaves them (scrolled while not pointed at, a mom
 with a generous 64 of what's before it and 32 of what's after (the + after the last) in sight with it: picked, or as the
 bar narrows (the column beside the chat opening as it's clicked), it's scrolled no further than that needs, at once, only
 its bar scrolling. The tabs' bar is as wide as its tabs and their +, no wider (narrowing, as more than fit, to scroll).
-Agent, side panel and file tabs show their × immediately on hover or keyboard focus and while a menu is open.
+Agent, side panel and file tabs show their × only while the pointer is over the tab, including when closing is disabled.
+When the keyboard reaches the close button, a tooltip names the action and the tab. The label stays readable.
 The 18px square button sits 4px from the right edge, over the label, line counts or unsaved file dot.
 The content fades to transparent in the 12px before the ×. Both the mask and button appear and disappear
 in the same frame. The tab keeps its width. File tabs are at least 48px wide so a click in the center selects the file.
@@ -785,7 +786,7 @@ Cancel first. Its title and words can be selected and copied, as a message's can
 what it does, its branch by name ("Deletes branch fix-totals, its 2 chats and its agent’s branch. Can’t be undone.").
 What can't be undone and takes others' work with it (a team's Delete) asks for its name typed first, as GitHub does:
 "Type “Acme” to confirm" over a field, its red button off till it's typed exactly (Enter then goes ahead).
-When viewing a teammate’s session, the Main agent × stays visible at 40% opacity and is disabled, including on hover.
+When viewing a teammate’s session, the Main agent × is disabled. It appears at 40% opacity on hover.
 For the owner, the Main agent’s × asks "Close Main agent?". With agents, "Deletes its chat. The
 agent you pick takes over.", its red Replace (a chevron after it) a menu of them (Agent 1, Agent 2…),
 opening as it's pointed at or clicked: the one picked takes over, its conversation the Main agent's (its settings, A chat's settings, and mode
@@ -1003,7 +1004,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Project names line up with the heading and use regular `--text-sm` in `--text`. Click the row to open the
   board and highlight the full row. Only the arrow toggles the session list.
   Drag to reorder. Rename a project in Project settings.
-  The right-click and ⋯ menus offer View board (`ArrowUpRight`, B), Project settings and Delete project…. The last two open
+  The right-click and ⋯ menus offer Project settings (S) and Delete project… (except for No project). Both open
   Settings → Team with the current team’s project link highlighted. Deletion requires confirmation from
   the project row’s ⋯ menu in Team settings.
   A team repository that hasn't been set up here shows the team's sessions and the Folder disconnected notice.
@@ -1489,8 +1490,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   30 makers' own servers on the web, picked by hand (`main/plugins/curated.ts`), each its logo; searched, those that match,
   then the registry's (none twice; more as it's scrolled to its end; a search not answered yet keeps the last one's list
   till its own comes, never a spinner in its place). Each plugin a large list item: its logo, its name, a detail (an added one's state: its tools'
-  count, "Sign in needed", why it failed, in `--danger`; a listed one's description; another app's, which app and its
-  address or command), and at its right its one action as a small button (Add, whatever it takes to add: on the web or a
+  count, "Sign in needed", why it failed, in `--danger`; a listed one's description; another app’s, its source app icons
+  aligned to the right before Add), and at its right its one action as a small button (Add, whatever it takes to add: on the web or a
   package, or from another app; Sign in, Enter key, Retry), a spinner while it's at it, and an added one's ⋯ (Remove…). An added one, connected, opens (its caret after its
   name) to its tools, compact list items under its name, each with a picker at its right: Ask or Allow. Adding asks first,
   in an alert ("Add Weather"; a package's, "Add Files?"), for what's needed (keys, as labeled fields) and, for a package,
@@ -1498,8 +1499,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **Connecting plugins, in the first run** (`ConnectStep`): in the column the flow gives it, its title ("Your tools") and
   words as the Welcome screen's other steps have theirs (the display face; `--text-2xl` in `--muted`, 16 under); then, 32
   down and 24 apart, each part under a section label, 4 apart: In your other apps, the servers set up there, each an option
-  (checked), the apps it's in and its command or address as its detail; and Popular, the curated ones' first six, as the
-  Plugins page lists them; Continue (primary, large) last, 32 down, at the left.
+  (checked), with the plugin’s logo beside its name on a single 28px row. Show just the source app icons at the right,
+  14px square and 8px apart, with accessible names. Popular shows the first six curated plugins as the Plugins page lists them.
+  In onboarding and Settings, cap In your other apps at five rows plus their four gaps. Limit the fade to 8px so the
+  first and fifth rows stay legible. Only the rows scroll below the heading, keeping
+  Popular in view. In windows at least 760px tall, allow room for all six Popular rows. With more than five imports,
+  put Deselect all (Select all when empty) at the right of the label and the selected count in `--muted` 12px
+  beside Continue. Keep Continue (primary, large) in view, 32 below the list at the left. In windows under 600px tall,
+  keep the title on one line and use 16px before and after the list.
 - **Setting explanations** use a small `Info` icon (14px, `--faint`) 6px to the right of the setting name.
   Hover, keyboard focus and click each show the tooltip. Clicking a visible hint keeps it open. The label and selected value have no help tooltip.
 - **Settings** has a column of sections, with Account first and About last.
@@ -1524,7 +1531,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   how each task, branch or review gets its worktree. “Void's version (fast)” uses copy-on-write to include
   ignored files such as node_modules. “Git's default (slow)” leaves them out. On Windows, Void copies file by file,
   so the speed labels switch places. The faster mode starts selected (`defaultWorktreeMode`).
-  **Team** starts with Teammate messages, Ask by default or Accept. One choice applies to the signed-in account across all
+  **Team** starts with Teammate messages. New accounts start on Accept and can choose Ask. One choice applies to the signed-in account across all
   teams and devices. Its tooltip asks “Should we wait for you to approve agent messages from teammates?”
   Each team lists its shared projects and this computer’s local projects separately. Opening another team’s
   project switches teams before displaying its settings. Any member can revoke keys left inactive by older versions.
@@ -1731,11 +1738,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   current account and team, clearing them when access ends. On a cold read, leave the current page in place
   until the transcript is ready. After 400 ms, mark the requested row while it loads. A new choice cancels
   that navigation. The session opens with the project and title above Main agent and the
-  numbered agent tabs. The Main agent × stays visible and disabled beside its label. There’s no + or side column.
+  numbered agent tabs. The Main agent tab shows a disabled × on hover. There’s no + or side column.
   The spec and chat history are read-only. If the session
   has a computer on record, the input box sends text to the selected chat (up to 16,000 characters, no attachments
   or commands). Only the owner can answer questions or approve tools. Your own sessions on another computer
-  have no input box. Drafts stay with their sender and chat in the current window. A failed send restores the text.
+  have no input box. When a shared task has no input and its project needs setup, show the board’s Folder disconnected
+  notice and location picker at the bottom of the conversation. Keep an available reply box usable without a local checkout.
+  Drafts stay with their sender and chat in the current window. A failed send restores the text.
   The sender sees Pending, Accepted, Declined or Delivered below each outgoing message until it appears in the
   shared history. Delivered includes messages queued while the agent is working. Revoke on a pending request
   returns the text to the top of the sender’s current draft in that chat. The sender can change it there and
@@ -1790,7 +1799,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   side; one that's only buttons, its primary one first. What else a step can do (Send it again, Back) is ghost buttons 12 under it, the first one's words
   in line with the fields; Back, and Cancel while Google's open in the browser, go back to where they came from. An
   error is an error popup. AI connections is the Plugins page's step (Connecting plugins, in the first run) as it draws
-  itself; taller than the window, it scrolls in the column, 40 from the window's top and bottom. From one screen to the
+  itself. Its plugin lists scroll within the column, leaving 40px above the title and below the controls. From one screen to the
   next at once, no fade. Only its top, the title bar's strip, moves the window.
 - **A name being made into something** (a new project, which can take a few seconds): its row keeps the name, a spinner
   (14, `--muted`) at its right, until the row it makes takes its place.

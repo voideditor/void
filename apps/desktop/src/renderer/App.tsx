@@ -151,7 +151,7 @@ function Page(props: PageProps & ChatProps) {
 function BoardBox({ scope, box, shell, actions }: PageProps & ChatProps & { scope: Scope; box: Box }) {
   if (scope.kind === "project" && scope.project.needsSetup) {
     const { project } = scope;
-    return <SetUp key={project.id} project={project} onSetUp={(how, onStart) => actions.setUpProject(project.id, how, onStart)} />;
+    return <SetUp key={project.id} project={project} onSetUp={actions.setUpProject} />;
   }
   return <NewChat key={box.send?.id} shell={shell} box={box} actions={actions} />;
 }
@@ -181,10 +181,19 @@ function Crumb({ shell: { back, allBoard, setView, showBoard } }: { shell: Shell
   );
 }
 
-function RemotePage({ shell, taskId }: PageProps & { taskId: string }) {
+function RemotePage({ shell, actions, taskId }: PageProps & { taskId: string }) {
   const remote = shell.state.remoteTasks.find((t) => t.id === taskId);
   const viewer = shell.state.cloud.me?.id;
-  if (remote && viewer) return <RemoteTaskPage key={remote.id} task={remote} viewer={viewer} crumb={<Crumb shell={shell} />} />;
+  const project = shell.here?.kind === "project" ? shell.here.project : null;
+  if (remote && viewer) return (
+    <RemoteTaskPage
+      key={remote.id}
+      task={remote}
+      viewer={viewer}
+      crumb={<Crumb shell={shell} />}
+      setup={project?.needsSetup && <SetUp key={project.id} project={project} onSetUp={actions.setUpProject} inTask />}
+    />
+  );
   return (
     <div className="remote-task">
       <EmptyState>No longer shared</EmptyState>

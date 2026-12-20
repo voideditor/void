@@ -142,7 +142,7 @@
 .setting[aria-disabled="true"],
 .setting[data-disabled] > :not(.setting-label),
 .page-back[aria-disabled="true"],
-.main-tab-close:disabled,
+.main-tab-item:hover .main-tab-close:disabled,
 .changed-file-toggle[data-disabled] .changed-file-chevron,
 .changed-file-header .row-button:disabled {
   opacity: 0.4;
@@ -968,14 +968,14 @@
   opacity: 1;
 }
 
-/* Show the close control and clear the content under it on the same frame. */
-:is(.side-tab, .main-tab-item, .file-tab):is(:hover, :has(:focus-visible), [data-state="open"]) {
+/* Only hovering the tab reveals its × and masks the content beneath it, both on the same frame. */
+:is(.side-tab, .main-tab-item, .file-tab):hover {
   --tab-close-opacity: 1;
   --tab-mask-position: right;
 }
 
 .side-tab-close,
-.main-tab-close:enabled,
+.main-tab-close,
 .file-tab-close {
   opacity: var(--tab-close-opacity, 0);
 }
@@ -2147,15 +2147,16 @@ body[style*="pointer-events: none"]::before {
   margin-top: 16px;
 }
 
-/* Invite people…: the team's settings (Settings › Team's rows), wider to hold them; its rows as close as a list's. */
+/* Invite people uses the alert layout at the regular dialog layer, below its menus and confirmation alerts. */
 .alert.invite,
 .modal {
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
   width: min(560px, calc(100vw - 48px));
 }
 
 .alert.invite {
-  display: flex;
-  flex-direction: column;
   max-height: calc(100vh - 48px);
 }
 
@@ -2237,9 +2238,6 @@ body[style*="pointer-events: none"]::before {
 }
 
 .modal {
-  z-index: 41;
-  display: flex;
-  flex-direction: column;
   max-height: min(640px, calc(100vh - 96px));
   overflow: hidden;
 }

@@ -8,6 +8,7 @@ const path = require("node:path");
 const { setTimeout: sleep } = require("node:timers/promises");
 const { fakeCloud } = require("./fakes/cloud");
 const { TMP } = require("./lib/scratch");
+const { checkTabOverlay } = require("./lib/tabOverlay");
 
 const [owner, sender, teammate, team, project, device, task, agent] = Array.from({ length: 8 }, () => uuid());
 const repo = "github.com/acme/demo";
@@ -16,7 +17,7 @@ const shots = process.argv[2];
 const apps = new Map();
 const seed = {
   profiles: [
-    { id: owner, display_name: "Sam Rivera", email: "sam@example.org" },
+    { id: owner, display_name: "Sam Rivera", email: "sam@example.org", teammate_messages: "ask" },
     { id: sender, display_name: "Priya Shah", email: "priya@example.org" },
     { id: teammate, display_name: "Leo Chen", email: "leo@example.org" },
   ],
@@ -110,14 +111,11 @@ async function checkCopy(page, item, text) {
 async function checkRemoteMainClose(page, selected) {
   const tab = page.locator(".remote-task .main-tab-item", { hasText: "Main agent" });
   const close = tab.locator("button.main-tab-close");
-  await page.mouse.move(0, 0);
   await close.waitFor();
-  assert.ok(await close.evaluate((button) => button.disabled && button.querySelector("svg")?.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })),
-    "a teammate's Main agent × is disabled and visible without hovering");
+  assert.ok(await close.isDisabled(), "a teammate's Main agent × is disabled");
+  await checkTabOverlay(page, tab, assert.ok);
   // Click the actual location to catch clicks falling through to the tab behind the disabled button.
   const { x, y, width, height } = await close.boundingBox();
-  const label = await tab.locator(".label").boundingBox();
-  assert.ok(label.x + label.width <= x, "the always-visible disabled × leaves the teammate's tab label readable");
   await page.mouse.click(x + width / 2, y + height / 2);
   assert.equal(await page.getByRole("dialog").count(), 0);
   assert.equal(await page.locator('.remote-task .main-tab[data-state="active"]').innerText(), selected);
@@ -209,12 +207,38 @@ async function exercise(cloud) {
   assert.equal(db.messages.find((r) => r.role === "user").sender_id, owner);
   assert.deepEqual(db.messages.find((m) => m.chat_id === task && m.role === "assistant").parts, [{ type: "text", text: "", voidFinished: true }]);
   assert.deepEqual(db.messages.find((m) => m.chat_id === agent && m.role === "assistant").parts, [{ type: "text", text: "Ready" }]);
+  // A task without a destination device and one whose first chat hasn't synced yet.
+  const readOnly = uuid();
+  const empty = uuid();
+  db.tasks.push(
+    { ...db.tasks[0], id: readOnly, title: "Review receipts", device_id: null },
+    { ...db.tasks[0], id: empty, title: "Check refunds" },
+  );
+  db.task_chats.push({ ...db.task_chats.find((c) => c.id === task), id: readOnly, task_id: readOnly, conversation_id: readOnly, mode: "chat" });
+  db.messages.push({ ...db.messages.find((m) => m.chat_id === task && m.role === "user"), id: uuid(), chat_id: readOnly, parts: [{ type: "text", text: "Review the receipt layout." }] });
   const viewer = await launch(cloud, sender);
   const row = (page, name) => page.locator(".sidebar .row-main", { hasText: name }).first();
   await row(viewer, "Demo").click();
+  const setupNotice = viewer.locator(".remote-task .set-up");
+  for (const title of ["Review receipts", "Check refunds"]) {
+    await viewer.locator(`.kanban .task-row[data-remote][data-title="${title}"]`).click();
+    await viewer.getByText(title === "Review receipts" ? "Review the receipt layout." : "Nothing shared yet", { exact: true }).first().waitFor();
+    await setupNotice.getByText("Folder disconnected", { exact: true }).waitFor();
+    assert.equal(await viewer.locator(".remote-task textarea:visible").count(), 0);
+    await setupNotice.getByRole("button", { name: "Default location" }).waitFor();
+    await setupNotice.getByRole("button", { name: "Project folder options" }).click();
+    await viewer.getByRole("menuitem", { name: "Folder already exists" }).waitFor();
+    await viewer.getByRole("menuitem", { name: "Clone in custom folder" }).waitFor();
+    await viewer.keyboard.press("Escape");
+    await viewer.mouse.move(0, 0);
+    await capture(viewer, title === "Review receipts" ? "folder-disconnected" : "folder-empty");
+    await row(viewer, "Demo").click();
+  }
   await checkRemoteMenus(viewer);
   const box = viewer.locator(".remote-task .thread-composer textarea:visible");
   await box.waitFor();
+  assert.equal(await setupNotice.count(), 0, "a disconnected folder doesn't block messaging a teammate");
+  console.log("ok   disconnected tasks offer folder setup when there is no reply box");
   await checkRemoteMainClose(viewer, "Main agent");
   await until(() => realtime.joined(sender, "chat_inbox"), "viewer subscription");
   const send = async (text) => {
@@ -448,6 +472,7 @@ async function exercise(cloud) {
   await delivered(offline, agent);
   assert.equal(read(agent).filter((m) => m.inboxId === next.id).length, 1);
   assert.equal(db.chat_inbox.length, 7);
+  // On restart the owner takes down the two mock tasks it no longer shares.
   assert.deepEqual(db.tasks.map((r) => r.id), [task], "a restored copy must not take over the original device’s route");
   await host.locator('.task-row[data-title="Review checkout"]:visible').first().click();
   await host.locator(".main-tab", { hasText: "Main agent" }).first().click();
@@ -471,6 +496,7 @@ async function exercise(cloud) {
 (async () => {
   const cloud = await fakeCloud(seed, { realtime: true });
   try {
+    assert.equal(cloud.db.profiles.find((p) => p.id === sender).teammate_messages, "immediate", "New teammates start on Accept");
     await exercise(cloud);
   } catch (error) {
     for (const app of apps.values()) console.error((await app.windows()[0]?.locator("body").innerText().catch(() => ""))?.slice(0, 1000));

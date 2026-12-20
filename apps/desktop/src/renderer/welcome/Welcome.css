@@ -121,17 +121,12 @@
   line-height: var(--leading-md);
 }
 
-.connect-step-go {
-  align-self: flex-start;
-  margin-top: 32px;
-}
-
-/* Step 3, AI connections: the Plugins page's step, as it draws itself; taller than the window, it scrolls in the column,
-   40 from the window's top and bottom. Scrolled up under the window's strip, it's still clicked rather than dragged. */
+/* Keep the connections step inside the window so only the list between its title and actions scrolls. */
 .welcome-connections {
+  display: flex;
+  flex-direction: column;
   min-height: 0;
   padding: 40px 0;
-  overflow-y: auto;
   -webkit-app-region: no-drag;
 }
 

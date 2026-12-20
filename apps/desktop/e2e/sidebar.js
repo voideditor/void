@@ -481,10 +481,8 @@ const savedThreads = () => savedChats(DATA);
   await blogRow.locator(".row-fill").click();
   check((await titleIs("blog")) && (await expanded()) === wasOpen && same(await selected(), ["blog"]), "clicking the space after the name opens the board without toggling sessions");
   await openKanban("shop");
-  await blogRow.click({ button: "right" });
-  await page.getByRole("menu").waitFor();
-  await page.keyboard.press("b");
-  check((await titleIs("blog")) && (await expanded()) === wasOpen, "View board (B) opens a project without toggling it");
+  await blogRow.locator(".row-main").click();
+  check((await titleIs("blog")) && (await expanded()) === wasOpen, "clicking a project's name opens its board without toggling sessions");
   await showTab("Plan the shop", "Agent 1");
   check(
     same(await selected(), ["Plan the shop"]),
@@ -1074,8 +1072,8 @@ const savedThreads = () => savedChats(DATA);
   await blogRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();
   check(
-    JSON.stringify(await menuItems()) === JSON.stringify(["View board B", "Project settings S", "Delete project…"]),
-    "a project's menu has View board, Project settings and Delete project…",
+    JSON.stringify(await menuItems()) === JSON.stringify(["Project settings S", "Delete project…"]),
+    "a project's menu has only Project settings and Delete project…",
     await menuItems(),
   );
   await page.getByRole("menuitem", { name: "Delete project…" }).click();

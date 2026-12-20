@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ChevronRight, Folder, FolderOpen, X } from "lucide-react";
+import { ChevronRight, Folder, FolderOpen } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -21,6 +21,7 @@ import { useFileMenu } from "./fileMenu";
 import { Kept, useDrawn, useShown } from "./kept";
 import { RightClickMenu } from "./RightClickMenu";
 import { Tip } from "./Tip";
+import { TabClose } from "./ui/TabClose";
 import type { FilesTab } from "./sideTabs";
 import "./FilesView.css";
 import "./tokens.css";
@@ -262,7 +263,7 @@ function FileTabs({ tab, name, onShow, onClose }: { tab: FilesTab; name: (file: 
                   </Tip>
                   {drafts.has(file) && <span className="file-tab-unsaved" role="img" aria-label="Unsaved" />}
                 </Tabs.Trigger>
-                <button type="button" className="file-tab-close" aria-label={`Close ${label}`} onClick={() => close(file)}><X size={12} /></button>
+                <TabClose kind="file" label={label} onClose={() => close(file)} />
               </div>
             </RightClickMenu>
           );

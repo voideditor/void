@@ -197,6 +197,33 @@ const mutedNow = (page) => page.evaluate(() => {
   const copiedColor = { check: await dialog.locator(".copy-field .icon-button").evaluate((el) => getComputedStyle(el).color), muted: await mutedNow(page) };
   check(copiedColor.check === copiedColor.muted, "its Copied check in --muted, its icon's own color (not green)", copiedColor);
 
+  // Radix can make the dialog ignore clicks while a menu is open. Check the portal layer too, since
+  // a real click could otherwise reach an item hidden behind the dialog.
+  const checkAccessPrompt = async (row, action, title, description) => {
+    await row.getByRole("button", { name: "More", exact: true }).click();
+    const item = page.getByRole("menuitem", { name: action, exact: true });
+    if (await dialog.isVisible()) {
+      const above = await item.evaluate((el) => {
+        const portal = el.closest("[data-radix-popper-content-wrapper]");
+        const invite = document.querySelector(".alert.invite");
+        return Number(getComputedStyle(portal).zIndex) > Number(getComputedStyle(invite).zIndex);
+      });
+      check(above, `${action} appears above Invite people`);
+    }
+    await item.click();
+    const alert = page.getByRole("alertdialog");
+    await alert.waitFor();
+    const prompt = [await alert.locator(".alert-title").textContent(), await alert.locator(".alert-description").textContent()];
+    check(same(prompt, [title, description]), `${action} opens the correct confirmation`, prompt);
+    await alert.getByRole("button", { name: "Cancel" }).click();
+    await alert.waitFor({ state: "detached" });
+  };
+  const checkRemove = (scope) => checkAccessPrompt(scope.locator(".share-member", { hasText: "Sam Rivera" }), "Remove member", "Remove Sam Rivera?", "Sam Rivera will lose access to Acme. Are you sure you want to continue?");
+  const originalLink = await field.inputValue();
+  await checkAccessPrompt(dialog.locator(".setting:has(.copy-field)"), "Reset link", "Reset the invite link?", "The current link stops working.");
+  await checkRemove(dialog);
+  check(await dialog.isVisible() && (await field.inputValue()) === originalLink && await dialog.locator(".share-member", { hasText: "Sam Rivera" }).isVisible(), "Cancel returns to Invite people with the link and member unchanged");
+
   // ---- New team: a link at the buttons' left, on Done's line; it shows Settings › Team, its button in the middle, lit
   at = await page.evaluate(boxes, { dialog: ".alert.invite", link: ".alert.invite .alert-aside", done: ".alert.invite .alert-buttons .button.primary", title: ".alert.invite .alert-title" });
   const linkText = await dialog.locator(".alert-aside").textContent();
@@ -263,16 +290,7 @@ const mutedNow = (page) => page.evaluate(() => {
     "Members can invite others, copy the invitation link and leave the team",
     joined,
   );
-  const checkAccessPrompt = async (row, action, title, description) => {
-    await settingsAction(page, row, action);
-    const alert = page.getByRole("alertdialog");
-    await alert.waitFor();
-    const prompt = [await alert.locator(".alert-title").textContent(), await alert.locator(".alert-description").textContent()];
-    check(same(prompt, [title, description]), `${action} explains whose access will end`, prompt);
-    await alert.getByRole("button", { name: "Cancel" }).click();
-    await alert.waitFor({ state: "detached" });
-  };
-  await checkAccessPrompt(team(ACME).locator(".share-member", { hasText: "Sam Rivera" }), "Remove member", "Remove Sam Rivera?", "Sam Rivera will lose access to Acme. Are you sure you want to continue?");
+  await checkRemove(team(ACME));
   await checkAccessPrompt(teamName(SIDE), "Leave team", "Leave Side project?", "You’ll lose access to Side project. Are you sure you want to continue?");
   // Both headings sit above their contents, flush with the team's left edge.
   at = await team(ACME).evaluate((el) => {

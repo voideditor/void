@@ -6,7 +6,7 @@ import { report } from "./ui/ErrorPopups";
 import { GitHubMark } from "./ui/GitHubMark";
 
 /** A disconnected folder can still be on disk. Only offer Clone when we know the repository. */
-export function SetUp({ project, onSetUp }: { project: Project; onSetUp: (how: ProjectSetup, onStart: () => void) => Promise<void> }) {
+export function SetUp({ project, onSetUp, inTask }: { project: Project; onSetUp: (id: string, how: ProjectSetup, onStart: () => void) => Promise<void>; inTask?: boolean }) {
   const [pending, setPending] = useState<ProjectSetup | null>(null);
   const active = useRef(false);
   const busy = pending !== null;
@@ -14,13 +14,13 @@ export function SetUp({ project, onSetUp }: { project: Project; onSetUp: (how: P
     // Ignore duplicate clicks without changing either button while the native picker is open.
     if (active.current) return;
     active.current = true;
-    void onSetUp(how, () => setPending(how)).catch(report).finally(() => {
+    void onSetUp(project.id, how, () => setPending(how)).catch(report).finally(() => {
       active.current = false;
       setPending(null);
     });
   };
   return (
-    <div className="new-chat set-up">
+    <div className={inTask ? "thread-composer set-up" : "new-chat set-up"}>
       <div className="new-chat-box">
         <div className="notice" role="group" aria-label="Set up">
           {project.repo ? <GitHubMark size={16} /> : <Folder size={16} />}

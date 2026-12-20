@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronRight, ScrollText, X } from "lucide-react";
+import { ArrowUpRight, ChevronRight, ScrollText } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
@@ -20,6 +20,7 @@ import { chatsIn, folderName } from "./target";
 import { BotIcon, botColor } from "./ui/BotIcon";
 import { showError } from "./ui/ErrorPopups";
 import { NameIn } from "./ui/NameIn";
+import { TabClose } from "./ui/TabClose";
 import { revealRow } from "./moved";
 
 const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
@@ -278,9 +279,7 @@ function Transcript({ run, task, onGo, onCommit, onClose, onOpenFile }: { run: R
                   <ScrollText size={13} />
                   <span className="label">Transcript</span>
                 </span>
-                <button type="button" className="side-tab-close" aria-label="Close Transcript" onClick={onClose}>
-                  <X size={12} />
-                </button>
+                <TabClose kind="side" label="Transcript" onClose={onClose} />
               </div>
             </div>
           </div>

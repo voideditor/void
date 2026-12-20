@@ -4,7 +4,7 @@ import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } 
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, ChevronRight, ChevronsUpDown, Download, LoaderCircle, MessagesSquare, Plus, Settings } from "lucide-react";
+import { ChevronRight, ChevronsUpDown, Download, LoaderCircle, MessagesSquare, Plus, Settings } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { ownsSession, NO_PROJECT, type AppState, type CloudState, type Project, type Thread } from "../shared/types";
@@ -135,10 +135,7 @@ function ProjectsHead({ all, onAll, menu }: { all: boolean; onAll: () => void; m
 const ProjectRow = memo(function ProjectRow(props: { project: Project; selected: boolean; open: boolean; onToggle: () => void; actions: SidebarActions; children: ReactNode }) {
   const { project, selected, open, onToggle, actions, children } = props;
   const sortable = useSortable({ id: project.id });
-  const view = () => actions.openKanban(project.id);
   const menu: MenuEntry[] = [
-    { label: "View board", key: "b", icon: <ArrowUpRight size={14} />, run: view },
-    "separator",
     { label: "Project settings", key: "s", read: () => void readSettings(), run: () => actions.showProjectInSettings(project.id) },
   ];
   if (project.id !== NO_PROJECT) menu.push("separator", { label: "Delete project…", read: () => void readSettings(), run: () => actions.showProjectInSettings(project.id) });
@@ -159,7 +156,7 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
               <ChevronRight size={12} />
             </button>
           }
-          onClick={view}
+          onClick={() => actions.openKanban(project.id)}
           buttons={<MoreMenu entries={menu} />}
         />
       </RightClickMenu>

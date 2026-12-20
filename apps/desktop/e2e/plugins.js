@@ -400,15 +400,19 @@ async function browse(url) {
     (await row("io.test/tickets").locator(".logo.logo-mono > svg.logo-light > path[fill=currentColor]").count()) === 1 && (await row("io.test/tickets").locator(".logo.logo-mono > svg.logo-dark").count()) === 1,
     "a curated one's logo bundled (Simple Icons'), drawn in --text where its brand's color is near black (Notion's), with its brand's own for dark (e2e/logos.js)",
   );
-  check((await part("In your other apps").locator(".plugin-row").evaluateAll((rows) => rows.map((r) => [r.dataset.plugin, r.querySelector(".list-detail").textContent]))).length === 2, "servers set up in other apps are offered: only the given home's, whatever CODEX_HOME says");
+  const imports = part("In your other apps");
+  const sources = await imports.locator(".plugin-row").evaluateAll((rows) => rows.map((row) => [
+    row.dataset.plugin, [...row.querySelectorAll(".plugin-source")].map((source) => source.getAttribute("aria-label")),
+  ]));
   check(
-    same(await part("In your other apps").locator(".plugin-row").evaluateAll((rows) => rows.map((r) => [r.dataset.plugin, r.querySelector(".list-detail").textContent])), [
-      ["claude-code:open-notes", `Claude Code · ${base}/open/mcp`],
-      ["claude-code:scratch", "Claude Code, Codex · npx -y @test/scratch-mcp"],
+    same(sources, [
+      ["claude-code:open-notes", ["Claude Code"]],
+      ["claude-code:scratch", ["Claude Code", "Codex"]],
     ]),
-    "each once, with the apps it's in and its address or command; none turned off there",
-    await part("In your other apps").locator(".plugin-row").evaluateAll((rows) => rows.map((r) => [r.dataset.plugin, r.querySelector(".list-detail").textContent])),
+    "each server once with its source apps, excluding disabled servers and other homes", sources,
   );
+  check((await imports.locator(".plugin-source svg:visible").count()) === 3 && !/Claude Code|Codex/.test(await imports.innerText()), "sources use icons alone");
+  check(!/https?:\/\/|npx|scratch-mcp/.test(await imports.textContent()), "the list omits addresses and commands");
   await shot("page");
 
   // ---- searched: every part as it was till the registry's answered, then all at once (In your other apps, which this search

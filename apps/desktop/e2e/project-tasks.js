@@ -323,7 +323,7 @@ const launch = async () => {
   await project().locator(':scope > .row .row-buttons button[aria-label="More"]').click();
   await page.getByRole("menu").waitFor();
   const projectMenu = await page.locator(".menu .menu-item > .label").allTextContents();
-  check(same(projectMenu, ["View board", "Project settings", "Delete project…"]), "a project's ⋯ starts with View board and excludes Rename and creation actions", projectMenu);
+  check(same(projectMenu, ["Project settings", "Delete project…"]), "a project's ⋯ offers only Project settings and Delete project…", projectMenu);
   await page.keyboard.press("Escape");
   await page.locator('.sidebar-top .row-main .label:text-is("New")').click();
   const session = await until(() => page.evaluate(() => (document.activeElement?.matches(".kanban .new-chat textarea") ? document.querySelector(".kanban .board-title")?.textContent : null)), 3000);

@@ -89,8 +89,9 @@ const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
   await checkTabOverlay(page, manager, check);
   await checkTabOverlay(page, page.locator(".main-header .main-tab-item", { hasText: "Agent 1" }), check);
   await manager.getByRole("tab").press("Tab");
-  check(await manager.locator(".main-tab-close").evaluate((el) => el.matches(":focus-visible") && getComputedStyle(el).opacity === "1"),
-    "keyboard focus reveals the Main agent × with the pointer away");
+  await page.getByRole("tooltip", { name: "Close Main agent" }).waitFor();
+  check(await manager.locator(".main-tab-close").evaluate((el) => el.matches(":focus-visible") && getComputedStyle(el).opacity === "0"),
+    "keyboard focus names the close action with a tooltip and keeps the × hidden");
   const close = async () => {
     await manager.hover();
     await manager.locator(".main-tab-close").click();
@@ -151,6 +152,7 @@ const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
   const otherClose = page.getByRole("button", { name: "Close Main agent" });
   await otherClose.waitFor({ timeout: 5000 });
   check(await otherClose.isDisabled(), "a different account's local Main agent has a disabled ×");
+  await checkTabOverlay(page, manager, check);
   const refused = await page.evaluate((id) => window.api.replaceManager(id, null).then(() => false, (err) => String(err).includes("Only the owner")), OTHER.id);
   check(refused && words(OTHER.id).includes("Keep this conversation"), "the app also refuses a direct close before changing the other account's chat");
   check(logs.length === 0, "no errors in the console", logs);

@@ -30,7 +30,8 @@
 .code-editor .cm-scroller,
 .command-list,
 .model-menu-models:not(:has(> .command)),
-.welcome-connections,
+.connect-step-part > .plugins-list,
+.plugin-imports,
 .message-field,
 .reply-field,
 .skill-editor {
@@ -158,6 +159,8 @@ svg {
 .new-chat-agents-list,
 .menu-scroll,
 .invite-team,
+.connect-step-part > .plugins-list,
+.plugin-imports,
 .command-list,
 .settings-page,
 .changes,
@@ -169,6 +172,11 @@ svg {
   animation-timeline: scroll(self), scroll(self);
   animation-range: 0px 1000000px, calc(100% - 24px) 100%;
   scroll-padding-block: 24px;
+}
+
+/* Five complete import rows fit. Keep the fade off their names and checkboxes. */
+.plugins-list.plugin-imports {
+  mask-image: linear-gradient(transparent, #000 min(8px, var(--fade-start)), #000 calc(100% - min(8px, var(--fade-end))), transparent);
 }
 
 /* With files' rows that stay at the top while their lines scroll under them, or a search over it: only at the end. */

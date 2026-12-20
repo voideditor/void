@@ -12,7 +12,8 @@ import { Caret } from "../ui/Caret";
 import { DialogClose } from "../ui/DialogClose";
 import { showError, useErrorPopup } from "../ui/ErrorPopups";
 import { SearchField } from "../ui/SearchField";
-import { LOGOS } from "./logos";
+import { importedIcon, LOGOS } from "./logos";
+import { PluginSources } from "./PluginSources";
 import "./Plugins.css";
 
 const pluginsKey = ["plugins"];
@@ -37,8 +38,6 @@ export const useRegistry = (search: string) =>
   });
 
 export const addedAs = (plugins: PluginInfo[] | undefined, name: string, where?: string) => !!plugins?.some((p) => p.name === name || p.where === where);
-
-export const foundIn = (server: ImportableServer) => `${[server.app, ...server.alsoIn].join(", ")} · ${server.where}`;
 
 const RUNS_HERE = "It runs on your computer, with this command:";
 
@@ -142,7 +141,7 @@ const useIcon = (url: string | null | undefined) =>
  * docs/design.md, Logo: a curated one's, bundled ("logo:" and its slug), its brand's own for dark where it has one; else its
  * image, and its own for dark (`dark`) where its server gives one; or Blocks.
  */
-function Logo({ url, dark }: { url: string | null; dark?: string | undefined }) {
+export function Logo({ url, dark }: { url: string | null; dark?: string | undefined }) {
   const bundled = url?.startsWith("logo:") ? LOGOS[url.slice("logo:".length)] : undefined;
   const light = useIcon(bundled ? null : url);
   const shade = useIcon(bundled ? null : dark);
@@ -157,12 +156,12 @@ const button = (label: string, onClick: () => void, className = "button small") 
 const attempt = (title: string, task: Promise<unknown>) => void task.catch((err: unknown) => showError(title, err));
 
 /** A plugin that isn't added: its logo, name and what it does; at its end, a spinner while it's being added (`busy`). */
-function Row({ id, name, icon, iconDark, detail, busy, end }: { id: string; name: string; icon: string | null; iconDark?: string | undefined; detail: string; busy: boolean; end: ReactNode }) {
+function Row({ id, name, icon, iconDark, detail, busy, end }: { id: string; name: string; icon: string | null; iconDark?: string | undefined; detail: ReactNode; busy: boolean; end: ReactNode }) {
   return (
     <div className="list-item large plugin-row" data-plugin={id}>
       <Logo url={icon} dark={iconDark} />
       <span className="label">{name}</span>
-      <span className="list-detail">{detail}</span>
+      {typeof detail === "string" ? <span className="list-detail">{detail}</span> : detail}
       <span className="plugin-end">{busy ? spinner("Adding") : end}</span>
     </div>
   );
@@ -200,7 +199,7 @@ function AddedRow({ plugin, adding }: { plugin: PluginInfo; adding: Adding }) {
     <div className="plugin-group">
       <div className="list-item large plugin-row" data-plugin={id}>
         <button type="button" className="plugin-open" aria-expanded={tools ? open : undefined} disabled={!tools} onClick={() => setOpen((was) => !was)}>
-          <Logo url={plugin.icon} dark={plugin.iconDark} />
+          <Logo url={plugin.icon ?? importedIcon(title)} dark={plugin.iconDark} />
           <span className="label">{title}</span>
           {tools && <Caret open={open} />}
           <span className={clsx("list-detail", error !== undefined && "plugin-failed")}>{tools ? `${tools.length} ${tools.length === 1 ? "tool" : "tools"}` : (error ?? WAITING[status.state])}</span>
@@ -234,12 +233,12 @@ function AddedRow({ plugin, adding }: { plugin: PluginInfo; adding: Adding }) {
 }
 
 /** None without rows. */
-function List({ title, rows }: { title: string; rows: ReactNode[] }) {
+function List({ title, rows, imports }: { title: string; rows: ReactNode[]; imports?: boolean }) {
   if (rows.length === 0) return null;
   return (
     <section className="plugins-part">
       <h2 className="section-label">{title}</h2>
-      <div className="plugins-list">{rows}</div>
+      <div className={clsx("plugins-list", imports && "plugin-imports")}>{rows}</div>
     </section>
   );
 }
@@ -305,7 +304,7 @@ export function PluginsPage() {
   const adding = useAdding();
   const matches = (...texts: string[]) => texts.some((text) => text.toLowerCase().includes(answered.toLowerCase()));
   const added = (plugins ?? []).filter((plugin) => matches(plugin.title, plugin.name));
-  const offered = (found ?? []).filter((server) => !addedAs(plugins, server.key, server.where) && matches(server.name, server.app));
+  const offered = (found ?? []).filter((server) => !addedAs(plugins, server.key, server.where) && matches(server.name, server.app, ...server.alsoIn));
   return (
     <div className="plugins-page">
       <div className="plugins-scroll">
@@ -316,9 +315,10 @@ export function PluginsPage() {
         <div aria-busy={typed.trim() !== search || registry.isPending || registry.isPlaceholderData}>
           <List title="Added" rows={added.map((plugin) => <AddedRow key={plugin.id} plugin={plugin} adding={adding} />)} />
           <List
+            imports
             title="In your other apps"
             rows={offered.map((server) => (
-              <Row key={server.key} id={server.key} name={server.name} icon={null} detail={foundIn(server)} busy={adding.busy.includes(server.key)} end={button("Add", () => adding.bringOver(server))} />
+              <Row key={server.key} id={server.key} name={server.name} icon={importedIcon(server.name)} detail={<PluginSources server={server} />} busy={adding.busy.includes(server.key)} end={button("Add", () => adding.bringOver(server))} />
             ))}
           />
           <AllPlugins registry={registry} plugins={plugins} adding={adding} />

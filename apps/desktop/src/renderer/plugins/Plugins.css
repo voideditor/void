@@ -5,9 +5,50 @@
 }
 
 .plugins-list {
+  --plugin-gap: 2px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--plugin-gap);
+}
+
+/* Only the rows scroll. The heading and the selection controls stay outside this box. */
+.plugin-imports {
+  --import-height: var(--control-lg);
+  max-height: calc(5 * var(--import-height) + 4 * var(--plugin-gap));
+  overflow-y: auto;
+}
+
+.plugin-imports:has(> :nth-child(6)) {
+  overscroll-behavior-y: contain;
+}
+
+.connect-step-imports .plugin-imports {
+  --import-height: var(--control-md);
+}
+
+.connect-step-imports .connect-step-head {
+  padding-right: var(--scrollbar-size);
+}
+
+.plugin-imports > .option {
+  flex: none;
+  align-items: center;
+  height: var(--import-height);
+}
+
+.plugin-imports .checkbox {
+  margin-top: 0;
+}
+
+.plugin-sources {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.plugin-sources + .plugin-end {
+  margin-left: 4px;
 }
 
 /* None found: the line in a row's place, its words where a row's name is (past its logo). */
@@ -71,20 +112,74 @@
 
 /* The first run's step, as the Welcome screen's other steps are. */
 .connect-step {
+  --list-gap: 32px;
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
 }
 
-/* A part: its section label over its rows, 4 apart; parts 24 apart (the Plugins page's first 24 under its search). */
+/* Keep both headings and Continue in view even with hundreds of imports. */
+.connect-step-list {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-height: 0;
+  margin-top: var(--list-gap);
+}
+
+.connect-step-list:empty {
+  display: none;
+}
+
+.plugins-part {
+  margin-top: 24px;
+}
+
 .plugins-part,
 .connect-step-part {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin-top: 24px;
 }
 
-.connect-step-about + .connect-step-part {
-  margin-top: 32px;
+.connect-step-part {
+  min-height: 0;
+}
+
+.connect-step-part > .plugins-list {
+  overflow-y: auto;
+}
+
+/* Leave room for all six Popular rows in a full-size window. */
+@media (min-height: 760px) {
+  .connect-step-imports + .connect-step-part {
+    flex-shrink: 0;
+  }
+}
+
+.connect-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--control-sm);
+}
+
+.connect-step-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  margin-top: var(--list-gap);
+  color: var(--muted);
+}
+
+@media (max-height: 599px) {
+  .connect-step {
+    --list-gap: 16px;
+  }
+
+  .connect-step-title br {
+    display: none;
+  }
 }

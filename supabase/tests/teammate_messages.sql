@@ -18,6 +18,9 @@ begin
     set_config('test.task', task::text, true), set_config('test.chat', chat::text, true), set_config('test.fork', fork::text, true),
     set_config('test.device', device::text, true), set_config('test.second', second_device::text, true);
   insert into auth.users(id) values (host), (peer), (other_member);
+  if (select teammate_messages from public.profiles where id = host) is distinct from 'immediate' then
+    raise exception 'New profiles should accept teammate messages';
+  end if;
   insert into public.orgs(id, name, created_by) values (team, 'Inbox test', host);
   insert into public.org_members(org_id, user_id, role)
     values (team, host, 'owner'), (team, peer, 'member'), (team, other_member, 'member');
@@ -46,6 +49,9 @@ declare
   verified uuid;
   prompt jsonb := '[{"type":"text","text":"[text 2] Hello"}]';
 begin
+  -- Start the review cases with an explicit Ask preference.
+  perform set_config('request.jwt.claim.sub', host::text, true);
+  update public.profiles set teammate_messages = 'ask' where id = host;
   perform set_config('request.jwt.claim.sub', gen_random_uuid()::text, true);
   begin
     perform public.send_chat_message(chat, 'Outsider', retry);

@@ -8,6 +8,7 @@ async function checkTabOverlay(page, tab, check) {
     const x = close.getBoundingClientRect();
     return {
       name: label.textContent,
+      disabled: close.disabled,
       geometry: [box.x, box.width, label.getBoundingClientRect().x, end],
       inset: box.right - end,
       overContent: x.left < end && end < x.right,
@@ -26,7 +27,7 @@ async function checkTabOverlay(page, tab, check) {
   await page.mouse.move(0, 0);
   const after = await read();
   check(
-    Math.abs(before.inset - 10) <= 1 && before.opacity === "0" && !before.fade && hover.opacity === "1" && hover.overContent && hover.fade &&
+    Math.abs(before.inset - 10) <= 1 && before.opacity === "0" && !before.fade && hover.opacity === (before.disabled ? "0.4" : "1") && hover.overContent && hover.fade &&
       !hover.animating && !after.animating && JSON.stringify(hover.geometry) === JSON.stringify(before.geometry) && JSON.stringify(after) === JSON.stringify(before),
     `${before.name} shows the × over its content instantly without shifting the tab or reserving space`,
     { before, hover, after },

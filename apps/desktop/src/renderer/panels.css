@@ -90,11 +90,6 @@
   cursor: pointer;
 }
 
-/* A teammate's disabled × stays visible, so leave its label fully readable. */
-.main-tab:has(+ .main-tab-end > .main-tab-close:disabled:only-child) {
-  padding-right: 4px;
-}
-
 .main-tab:has(+ .main-tab-end > .main-tab-lines) {
   padding-right: 8px;
 }
@@ -127,7 +122,7 @@
 }
 
 /* Close over the content without widening the tab. The main tab's end already has a 4px margin. */
-.main-tab-end:has(> .main-tab-close:enabled:only-child) {
+.main-tab-end:has(> .main-tab-close:only-child) {
   position: absolute;
   right: 0;
 }
@@ -140,7 +135,7 @@
 
 /* The × starts 22px from the edge. Labels end 10px in, counts 4px in, and the file trigger
    includes its padding and unsaved dot. Clear only the overlap, with a 12px fade before it. */
-.main-tab:has(+ .main-tab-end > .main-tab-close:enabled:only-child) > .label,
+.main-tab:has(+ .main-tab-end > .main-tab-close:only-child) > .label,
 .main-tab-lines:has(+ .main-tab-close),
 .side-tab-main:has(+ .side-tab-close) > .label,
 .file-tab-main {
@@ -148,10 +143,6 @@
   mask-image: linear-gradient(to left, transparent var(--tab-clear, 12px), black var(--tab-fade-end));
   mask-size: calc(100% + var(--tab-fade-end)) 100%;
   mask-position: var(--tab-mask-position, left);
-}
-
-.main-tab-lines:has(+ .main-tab-close:disabled) {
-  --tab-mask-position: right;
 }
 
 /*
@@ -184,7 +175,7 @@
   min-width: 0;
 }
 
-/* Enabled close buttons appear on hover or focus. The disabled Main agent × stays visible. */
+/* All tab close buttons overlay the tab only on hover (ui.css). */
 .side-tab-close,
 .main-tab-close {
   display: grid;

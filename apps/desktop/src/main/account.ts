@@ -269,7 +269,7 @@ function standIn(dir: string, setUpBefore: boolean): Backend {
     analytics: (enabled) => edit((f) => ({ ...f, profile: { ...f.profile, analytics_enabled: enabled } })),
     teammateMessages: async (value) => {
       if (value) await edit((f) => ({ ...f, profile: { ...f.profile, teammate_messages: value } }));
-      return (await fake.read()).profile.teammate_messages ?? "ask";
+      return (await fake.read()).profile.teammate_messages ?? "immediate";
     },
     linkGitHub: async () => (await fake.read()).github ?? null,
     deviceSeen: () => edit((f) => ({ ...f, devices: [...f.devices.filter((d) => d.install !== installId()), device()] })),

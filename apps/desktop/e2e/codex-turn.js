@@ -2,7 +2,7 @@
 // (its code mode's host off; in its thread's settings its own tools off, the user's own MCP servers off, the app's server's
 // tools offered directly, and its model told to ask with them); its words, two messages one after the other a paragraph
 // apart, never run together (a question and "Sent the question through the tool." came as "…BothSent …"), and a message
-// after a call not; its own questions (none's offered), answered, and when said as its words followed, by telling it to
+// after a call; its own questions (none's offered), answered, and when said as its words followed, by telling it to
 // ask with ask_user_options. A turn with no tools (a quick answer) has nothing said of them. New chats and their
 // follow-ups run in Void's own Codex home using the original home's login. Older chats resume in their original
 // home and are marked read there, preserving earlier unread turns. A live turn accepts follow-ups and agent reports
@@ -179,8 +179,8 @@ const messages = () => fs.readFileSync(LOG, "utf8").trim().split("\n").map((line
   const steered = of("turn/steer");
   check(steered?.threadId === "t1" && steered.expectedTurnId === "u1" && /ask_user_options/.test(steered.input?.[0]?.text ?? ""), "its own question said as its words: it's told, as its turn goes on, to ask with ask_user_options", steered);
 
-  const words = [`${ASKED}\n\nSent the question through the tool.`, "Done."];
-  check(JSON.stringify(parts) === JSON.stringify(words), "two messages one after the other a paragraph apart (never run together), a message after a call not", parts);
+  const words = [ASKED, "Sent the question through the tool.", "Done."];
+  check(isDeepStrictEqual(parts, words), "consecutive completed messages and the message after a call each get their own text part", parts);
 
   const update = "thread/readState/update";
   check(!of(update), "private chats need no read receipt in the user's Codex app", of(update));
@@ -223,12 +223,15 @@ const messages = () => fs.readFileSync(LOG, "utf8").trim().split("\n").map((line
   const report = "[agent report] Background agent says hello";
   const image = [{ type: "image", mimeType: "image/png", data: "AQID" }, { type: "text", text: "See this" }];
   const outcomes = [];
-  if (take) for (const prompt of ["Check totals", image, report, "Next turn"]) outcomes.push(await take(prompt));
+  if (take) for (const prompt of ["Check totals", image, report, "Next turn"]) {
+    outcomes.push(await take(prompt, { id: "input-" + outcomes.length, place() { throw new Error("No echoes on this server"); } }));
+  }
   const received = (await running).said.filter((m) => m.method === "turn/steer").map((m) => m.params);
   const text = (value) => ({ type: "text", text: value, text_elements: [] });
   const inputs = [[text("Check totals")], [{ type: "image", url: "data:image/png;base64,AQID" }, text("See this")], [text(report)], [text("Next turn")]];
   check(isDeepStrictEqual(received.map((m) => m.input), inputs) && received.every((m) => m.threadId === "live" && m.expectedTurnId === "u1"), "text, images and agent reports reach the active turn once each, in order", received);
-  check(isDeepStrictEqual(outcomes, [true, true, true, false]), "only the rejected message needs a follow-up turn", outcomes);
+  check(received.every((m, i) => m.clientUserMessageId === "input-" + i), "each steer carries its own message ID", received);
+  check(isDeepStrictEqual(outcomes, [true, true, true, false]), "without userMessage echoes, place at acknowledgement and follow up only for the rejected message", outcomes);
 
   const quick = await turn(null, { ephemeral: true });
   check(quick.said.every((m) => m.home === HOME) && !quick.of(update), "an ephemeral answer uses the original home without read receipts", quick.of(update));

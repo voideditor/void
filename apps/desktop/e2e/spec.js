@@ -397,8 +397,8 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await approval.getByRole("button", { name: "Allow", exact: true }).waitFor({ timeout: 15000 });
   const placedAt = await page.evaluate(() => [...document.querySelector(".messages:not([hidden]) .spec-view").children].map((el) => el.classList[0]).filter((c, i, all) => c !== all[i - 1]));
   check(
-    (await page.locator(".spec-item .asks").count()) === 0 && same(placedAt, ["spec-item", "asks"]) && (await approval.locator(".asks-title").innerText()) === "Run echo approved > spec.txt",
-    "a command waiting for approval shows after the items, all of what it runs, not under an item",
+    (await page.locator(".spec-item .asks").count()) === 0 && same(placedAt, ["spec-item", "asks", "todo-list"]) && (await approval.locator(".asks-title").innerText()) === "Run echo approved > spec.txt",
+    "a command waiting for approval shows after the items and before the retained plan, all of what it runs, not under an item",
     placedAt,
   );
   await shot("approval");

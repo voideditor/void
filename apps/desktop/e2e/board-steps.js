@@ -558,7 +558,8 @@ const reviewers = () => {
         count: group.querySelector(".kanban-count")?.textContent ?? null,
         // Its own, not its rows' (a bot's ⋯): no +.
         buttons: [...group.querySelectorAll("button:not(.kanban-heading)")].filter((b) => !b.closest(".list-item")).length,
-        // Right under In progress (the user's call, Dec 17: "bots immediately below in progress").
+        // First, over all the sessions' groups (the user's call, Dec 19: "bots and repeats should appear above all the
+        // session dropdowns").
         above: group.previousElementSibling?.dataset.group ?? null,
       };
     });
@@ -608,7 +609,7 @@ const reviewers = () => {
     { made, itsPage, bot },
   );
   const withOne = await botsGroup();
-  check(/lucide-bot|bot-icon/.test(withOne?.icon ?? "") && !withOne.headingIcon && withOne?.count === "1" && withOne.buttons === 0 && withOne.above === "in_progress", "Bots, once there's one: its count (its arrow where an icon would be), its row our robot's head, no +, right under In progress", withOne);
+  check(/lucide-bot|bot-icon/.test(withOne?.icon ?? "") && !withOne.headingIcon && withOne?.count === "1" && withOne.buttons === 0 && withOne.above === null, "Bots, once there's one: its count (its arrow where an icon would be), its row our robot's head, no +, first, over the sessions' groups", withOne);
   // Clicked, its page, not its project's settings.
   await page.locator(".bot-row").click();
   const botOpened = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Bot: Check every change has a test", 5000);

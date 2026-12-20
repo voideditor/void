@@ -7,7 +7,7 @@ import { House } from "lucide-react";
 import { isSideChat, type AppState, type Project, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { BoardBots } from "./BoardBots";
-import { FOLDED, GROUPS, OVER_BOTS, useOpenAdded, type GroupId } from "./boardStatus";
+import { FOLDED, GROUPS, ON_TOP, useOpenAdded, type GroupId } from "./boardStatus";
 import { byOrder, Group, useBoardOrder, type Drag } from "./boardOrder";
 import { useOpenIn } from "./fileMenu";
 import { setIncognito, useIncognito } from "./incognito";
@@ -293,13 +293,13 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
   const groups = GROUPS.map(([id, label]) => ({ id, label, rows: rows.filter((r) => r.group === id && (!person || r.person === person)) })).filter((g) => g.rows.length > 0);
   const fold = (id: GroupId | "bots") => () => setFolded((was) => new Set(was.has(id) ? [...was].filter((g) => g !== id) : [...was, id]));
   const placeOf = (projectId: string) => (scope.kind === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
-  // Its projects' review bots, right under In progress, while there are any, as a group of tasks is (one's made in the box: Review bot).
+  // Its projects' review bots, first, while there are any, as a group of tasks is (one's made in the box: Review bot).
   const reviewers = state.repoReviewers.filter((r) => projects.some((p) => p.id === r.projectId));
   useOpenAdded(scopeKey, rows, reviewers, { folded, unfold: (added) => setFolded((was) => new Set([...was].filter((g) => !added.has(g)))) });
   const bots = reviewers.length > 0 && (
     <BoardBots key="bots" bots={reviewers} me={state.cloud.me?.name ?? null} placeOf={placeOf} folded={folded.has("bots")} onFold={fold("bots")} renaming={renaming} setRenaming={setRenaming} actions={actions} />
   );
-  // Each group, Bots right under In progress (OVER_BOTS).
+  // Each group: Bots, then Repeats, over the sessions' (ON_TOP).
   const groupView = ({ id, label, rows: inGroup }: (typeof groups)[number]) => (
     <Group
       key={id}
@@ -340,11 +340,12 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
       <BoardMenu menu={menu} project={project}>
         <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()}>
           <div className="kanban-tasks">
+            {bots}
+            {groups.filter((g) => ON_TOP.has(g.id)).map(groupView)}
+            {/* Where the sessions' groups start, under Bots and Repeats: what says there are none. */}
             {groups.length === 0 && rows.length > 0 && <p className="empty kanban-empty">No sessions match</p>}
             {rows.length === 0 && !project?.needsSetup && <EmptyState>Send a message to start a session</EmptyState>}
-            {groups.filter((g) => OVER_BOTS.has(g.id)).map(groupView)}
-            {bots}
-            {groups.filter((g) => !OVER_BOTS.has(g.id)).map(groupView)}
+            {groups.filter((g) => !ON_TOP.has(g.id)).map(groupView)}
           </div>
         </div>
       </BoardMenu>

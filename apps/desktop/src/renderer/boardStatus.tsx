@@ -18,18 +18,19 @@ export type Status = "working" | "needs_you" | "ready" | "in_pr" | "backlog" | "
 export const STATUS: Record<TaskStatus, Status> = { needs_you: "needs_you", working: "working", ready: "ready", in_pr: "in_pr", unassigned: "backlog", done: "done" };
 
 /**
- * The board's groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those you marked
- * so (its Status; only you move a task, running it or its agents never do: the user's call, Dec 18); In progress; then Bots (BoardBots: its review bots) and Recurring, those asked again on a schedule (in
- * progress), right under it (the user's calls, Dec 17: "bots immediately below in progress", "recurring immediately below
- * bots"); Todo; Backlog; Canceled, those you marked so (Linear's: closed, not done). Done and Canceled folded at first, as
- * Linear folds what's finished; a folded group opens as something's added to it (useOpenAdded). An archived task isn't on
- * it: Settings has those (Archived worktrees, Closed chats), to restore.
+ * The board's groups: first Bots (BoardBots: its review bots), then Repeats, those asked again on a schedule (in progress),
+ * over all the sessions' (the user's call, Dec 19: "bots and repeats should appear above all the session dropdowns"; Bots
+ * under In progress and Repeats under Bots till then, Dec 17); then the sessions', Linear's, top to bottom as a task goes up
+ * them, the latest in its life first: Done, those you marked so (its Status; only you move a task, running it or its agents
+ * never do: the user's call, Dec 18); In progress; Todo; Backlog; Canceled, those you marked so (Linear's: closed, not
+ * done). Done and Canceled folded at first, as Linear folds what's finished; a folded group opens as something's added to
+ * it (useOpenAdded). An archived task isn't on it: Settings has those (Archived worktrees, Closed chats), to restore.
  */
 export const GROUPS = BOARD_GROUPS;
 export type GroupId = BoardGroup;
 export const FOLDED: GroupId[] = ["done", "canceled"];
-/** The groups over Bots: In progress and those over it. */
-export const OVER_BOTS: ReadonlySet<GroupId> = new Set(GROUPS.slice(0, GROUPS.findIndex(([id]) => id === "in_progress") + 1).map(([id]) => id));
+/** The groups over the sessions', under Bots: Repeats. */
+export const ON_TOP: ReadonlySet<GroupId> = new Set(["recurring"]);
 
 type Fold = GroupId | "bots";
 

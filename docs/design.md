@@ -1080,11 +1080,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (what its agents are doing: at work, asking you, done since you last looked; seen, nothing, its place blank: the user's
   call, Dec 17, after a day with a faint dot there); any other its group's State
   icon (Todo's ring, Backlog's dashed one, Done's check, Canceled's x, Repeats' cycle); a bot its robot; their titles a
-  level past its name (22). Its groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those
+  level past its name (22). First its Bots, then Repeats, over all its sessions' groups (the user's call, Dec 19: "bots and
+  repeats should appear above all the session dropdowns"; till then Bots were right under In progress and Repeats under
+  them, Dec 17), what says there are no sessions under those; then its sessions' groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those
   marked done (its Status; In progress takes one back); In progress, every started task, its
-  icon's dot saying what its agents are doing, its history a button (its newest's icon alone, no tooltip: its pushes and pull requests); right under
-  it Bots, then Repeats (the user's calls, Dec 17: "bots immediately below in progress", "recurring immediately below
-  bots"); Todo, those moved there;
+  icon's dot saying what its agents are doing, its history a button (its newest's icon alone, no tooltip: its pushes and pull requests); Todo, those moved there;
   Backlog, those not started, and those moved back there. A row's Status is its own button where its status
   goes, on the board alone, as Linear's (the user's call, Dec 19: "remove the status from the dropdown menu, add it so you
   can click it (on the project board only) to change it"): at rest as above (In progress's dot, or nothing once seen),
@@ -1107,7 +1107,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   progress, starts there (a message sent to it starts it too, where it is: shelved there); Done and Canceled mark it so
   (`doneAt`, `canceledAt`: its worktree and work kept). Written to, run or at work, a task stays where its Status put it
   (the user's call, Dec 18: "running it doesnt automatically bring it to in progress", "running agents shouldnt
-  automatically bring them anywhere"). Out of that line: Repeats (under Bots), the tasks asked again on a schedule (in
+  automatically bring them anywhere"). Out of that line: Repeats (under Bots, at the top), the tasks asked again on a schedule (in
   progress: one put in Done, Canceled, Backlog or Todo, by its agent or a teammate, stays there, asked again all the same);
   Canceled, last, those marked so (Linear's: closed, not done). Done and Canceled are folded at first; a folded group opens
   as something's added to it, so it shows there: a row new on the board or come from another group (its Status picked,
@@ -1170,7 +1170,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   bot shouldnt be able to specify priority / status ... oh wait priority yes, but in progress no"). Priority shows its
   icon and name, starting at No priority; its menu uses Linear's keys from 0 for none through 1 for urgent to 4 for low.
   A Name typed overrides automatic naming. When left blank, the first line stands in until the default model supplies a title
-  of two to six words. In the board row and task header, the first line and the new title crossfade in the same spot over
+  of two to six words, in sentence case (the user's call, Dec 19: "sessions should be sentence case too": asked of the
+  model; a name like Deploy to Vercel keeps its capital, so nothing lowercases its answer after). In the board row and task header, the first line and the new title crossfade in the same spot over
   250ms. Background runs, bot runs and closed chats use the same transition. Reduced motion and switching tasks show the title
   immediately.
   Inside the box, its buttons: Just me (while it's on), the task type (Makes), dictation (where it's available) and Send.

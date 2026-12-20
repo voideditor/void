@@ -1150,7 +1150,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   way, the user's call, Dec 17, after a day of Shift+Enter opening it). Its arrows at the left under the box (`Maximize2`,
   turned in once it's out: `Minimize2`; their tooltip "Expand", then "Collapse") open it out or fold it, eased, the cursor
   staying in the description; never off. + New and New › preserve the current expansion state.
-  The box grows up or folds over 200ms (`ease`). Opened out, its Name field appears above the description (`--text-lg` 600,
+  The box grows up or folds over 200ms (`ease`), each part eased from just where it's drawn to just where it ends up
+  (`newChatEasing`), so nothing jumps in its first frame or its last (the user's call, Dec 19: "the collapse/expand on
+  projectboard is buggy and jumpy feeling now we have the multiline footer"): with its words on one line, its + stays put
+  at the bottom left, taking no room under the words till they've risen, and the words slide the 28 from after it to the
+  box's left edge (its placeholder too, while they're empty), not snapping 30 taller and 28 over at once; folding, the
+  same backward. Turned back part way, it eases from where it got to. Opened out, its Name field appears above the description (`--text-lg` 600,
   placeholder "Name"), along its bottom its Status, its Priority and who's making it (You, your Avatar; only to read), in the box's pills' color (faded
   ones were too dim: the user's call, Dec 17), and Send stays
   at the bottom right; the description uses the full width of the box and is at least a few lines tall. Status (Linear's,
@@ -1170,6 +1175,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   flips back and forth), the words take the box's whole width and the buttons a row of their own under them, at its right
   (the user's call, Dec 18: "session and just me and send button shouldnt push the textbox leftwards ... if its multiline,
   there should be a footer row with all those buttons so they dont take up right whitespace"), as ChatGPT's box does.
+  Every input box does this, a chat's as the board's (`Composer`'s own, one grid for all: the user's call, Dec 19: "the
+  chatbars in projectboard and chats should act the same ... for most all behaviors except the buttons they have in them
+  why does shift+enter not work in chat the same as it does in projectboard"); only their buttons differ.
   Opened out, they're at its bottom right, by the Status, Priority and You pills, where they were folded; words of more
   than a line keep their row as it opens or folds, the pills growing in beside them, so neither the words nor the box
   jump (the user's call, Dec 18: "if i have existing multiline and expand/collapse it looks buggy": they were taken out
@@ -1389,8 +1397,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   less motion asked for.
   Pressed, its onboarding: a dialog of three pages, the one the user picked of four tried (C: "obviously make it light mode
   in light mode dark mode in dark mode"), centered on whole pixels as every dialog is, 640 wide, one height on all three pages (its last's, the tallest, 462),
-  its Next in the same place on each, the room left on the first two under their picture (kept at its 160; the user's
-  call, Dec 19: "the Next button in this flow ought to be in the same vertical place on page 1 and 2 and 3"), on the app's own colors,
+  its Next in the same place on each (the user's call, Dec 19: "the Next button in this flow ought to be in the same
+  vertical place on page 1 and 2 and 3"), the room left on the first two their picture's, drawn bigger to fill it (at
+  least 160 tall), not left empty under it ("instead of having a ton of whitespace ... make ur animation thing bigger
+  instead"), on the app's own colors,
   lit a little from its top (5% of `--text` into `--bg`), its words centered over its picture, "1 of 3" over them
   (`--faint`), × at its top right. Its own marks, drawn for it (`botOnboardArt.tsx`: a 24 grid, 1.6 wide, each on a tile
   lit from above, as Cursor's and Devin's are: "not generic icons"). Page 1, the bot's mark, "Bots review changes before

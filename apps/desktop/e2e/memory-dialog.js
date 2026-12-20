@@ -81,7 +81,8 @@ async function check(page) {
   const renderer = process.env.VOID_TEST_RENDERER || path.resolve(__dirname, "../dist/renderer");
   await page.goto(pathToFileURL(path.join(renderer, "index.html")).href);
   const projectSettings = page.locator(".page.project-settings");
-  const close = projectSettings.getByRole("button", { name: "Close", exact: true });
+  // Its Back, its sidebar's first row (no × at all: the user's call, Dec 19).
+  const back = projectSettings.locator(".page-nav > .page-back");
   const view = projectSettings.getByRole("button", { name: "View memories", exact: true });
   const heading = projectSettings.locator(".settings-section").getByRole("heading", { name: "Memories", exact: true });
   const automatic = projectSettings.getByRole("combobox", { name: "Automatic memories" });
@@ -94,14 +95,14 @@ async function check(page) {
   const settings = page.locator(".page.settings");
   const showSettings = () => page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
   const toggles = () => settings.locator(".settings-nav-item", { hasText: /^Toggles$/ }).click();
-  const screenshots = async (name, checkClose = false) => {
+  const screenshots = async (name, checkBack = false) => {
     for (const colorScheme of ["light", "dark"]) {
       await page.emulateMedia({ colorScheme });
-      if (checkClose) await close.hover();
+      if (checkBack) await back.hover();
       await page.mouse.move(20, 700);
-      if (checkClose) {
-        assert.equal(await close.evaluate((el) => el.matches(":hover")), false);
-        assert.ok(await close.evaluate((el) => el.checkVisibility({ opacityProperty: true })), "Close stays visible off hover");
+      if (checkBack) {
+        assert.equal(await back.evaluate((el) => el.matches(":hover")), false);
+        assert.ok(await back.evaluate((el) => el.checkVisibility({ opacityProperty: true })), "Back stays visible off hover");
       }
       await page.screenshot({ path: path.join(TMP, `${name}-${colorScheme}.png`), scale: "css", animations: "disabled" });
     }
@@ -186,7 +187,7 @@ async function check(page) {
   console.log("ok project overrides affect only you and disabling automatic memories leaves team memories readable");
   assert.equal(await controls.locator("input,textarea").count(), 0);
   console.log("ok project folder opens for the selected team and account");
-  await close.click();
+  await back.click();
   await closeSettingsAfterProject(page);
   await page.locator(".board-more").click();
   await open();

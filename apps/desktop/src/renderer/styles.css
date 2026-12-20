@@ -1171,12 +1171,19 @@ svg {
   opacity: 0.7;
 }
 
-/* One line, growing with the text; ↵ stays at the bottom right, as far in from the right as from the bottom. */
+/*
+ * Every input box, a chat's as the board's task box (a teammate's task's too): one grid, so they act the same, only their
+ * buttons apart (the user's call, Dec 19: "the chatbars in projectboard and chats should act the same ... for most all
+ * behaviors except the buttons they have in them"). Its + (where it takes files), its words and its buttons along one line,
+ * ↵ at the bottom right as far in from the right as from the bottom; its words more than that line holds (Composer's
+ * useStacked: a line break, or wider than the room), as wide as the box, its + and buttons a row of their own under them.
+ * The board's box opened out: its title atop, its description the box's width, its choices along its bottom, nothing
+ * jumping as it opens (only grows, up).
+ */
 .composer-box {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
   padding: 5px 5px 5px 15px;
   background: var(--input);
   border: 1px solid var(--border);
@@ -1198,10 +1205,13 @@ svg {
 }
 
 /* One line's lowercase letters' middle level with ↵'s. */
-/* As tall as its text, up to 240px (then it scrolls), however wide it is: as it's typed in, and as it's made wider or narrower. */
+/*
+ * As tall as its text, up to 240px (then it scrolls), however wide it is: as it's typed in, and as it's made wider or
+ * narrower. At least its one line (32), the least the grid sizes its row by too (else ↵ spills a pixel under it).
+ */
 .composer textarea {
-  flex: 1;
   min-width: 0;
+  min-height: 32px;
   max-height: 240px;
   field-sizing: content;
   padding: 4px 0 7px;
@@ -1217,48 +1227,35 @@ svg {
 }
 
 .new-chat .composer textarea {
-  min-height: 32px;
   font-size: var(--text-md);
 }
 
-/*
- * The board's task box (NewChat): one grid with or without the optional fields, so opening it only grows
- * it, up: its title from nothing atop, its description to a few lines and the box's whole width, its choices from nothing
- * along its bottom, all at once; Send at its bottom right throughout (nothing jumps).
- */
-.new-chat .composer-box {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 0;
-}
-
-.new-chat .composer-box > * {
+.composer-box > * {
   grid-column: 1 / -1;
 }
 
-.new-chat .composer-box > .composer-head {
+.composer-box > .composer-head {
   grid-row: 1;
 }
 
-.new-chat .composer-box > .composer-files {
+.composer-box > .composer-files {
   grid-row: 2;
   margin-bottom: 8px;
 }
 
-.new-chat .composer-box > textarea {
+.composer-box > textarea {
   grid-row: 3;
   grid-column: 2;
 }
 
 /*
  * Opened out, the description as wide as the title, its scrollbar at the box's right (Send's under it, by the choices); and
- * folded with more words than a line beside its buttons hold (boxStack's useStacked: a line break, or wider than the room),
- * as wide as the box, its buttons a row of their own under it (the user's call, Dec 18: "if its multiline, there should be
- * a footer row with all those buttons so they dont take up right whitespace").
+ * with more words than a line beside its buttons hold, as wide as the box, its buttons a row of their own under it (the
+ * user's call, Dec 18: "if its multiline, there should be a footer row with all those buttons so they dont take up right
+ * whitespace").
  */
-.new-chat .composer-box.opened > textarea,
-.new-chat-box.stacked .composer-box > textarea {
+.composer-box.opened > textarea,
+.composer.stacked .composer-box > textarea {
   grid-column: 1 / -1;
 }
 
@@ -1281,20 +1278,23 @@ svg {
   pointer-events: none;
 }
 
-.new-chat .composer-box > .composer-hint {
+.composer-box > .composer-hint {
   grid-row: 3;
   grid-column: 2;
   align-self: start;
+}
+
+.new-chat .composer-box > .composer-hint {
   font-size: var(--text-md);
 }
 
-.new-chat .composer-box.opened > .composer-hint,
-.new-chat-box.stacked .composer-box > .composer-hint {
+.composer-box.opened > .composer-hint,
+.composer.stacked .composer-box > .composer-hint {
   grid-column: 1 / -1;
 }
 
 /* Its buttons (Just me, Makes, dictation, Send), down its last two rows: at its bottom right, with or without options. */
-.new-chat .composer-box > .composer-actions {
+.composer-box > .composer-actions {
   grid-row: 3 / 5;
   grid-column: 3;
   margin-left: 8px;
@@ -1306,33 +1306,33 @@ svg {
  * expand/collapse it looks buggy": they were taken out of their row as it opened, over the words' last line, and the box
  * fell 32px before growing, and rose 32px as it folded).
  */
-.new-chat-box.stacked .composer-box > .composer-actions {
+.composer.stacked .composer-box > .composer-actions {
   grid-row: 4;
 }
 
-.new-chat .composer-box > .composer-props {
+.composer-box > .composer-props {
   grid-row: 4;
   grid-column: 2;
 }
 
 /*
- * Its + (AddFiles), the grid's first column: folded, before the words on their line, as a chat's is; opened out or stacked,
- * at the bottom left, before the choices, as Send is at the bottom right (Claude's, the user's call, Dec 19: "plus button
- * should be on all chat bars ... also projectboard"). 8 before what follows it, the grid having no gaps.
+ * Its + (AddFiles), the grid's first column: on one line, before the words; opened out or stacked, at the bottom left,
+ * before the choices, as Send is at the bottom right (Claude's, the user's call, Dec 19: "plus button should be on all chat
+ * bars ... also projectboard"). 8 before what follows it, the grid having no gaps.
  */
-.new-chat .composer-box > .composer-add {
+.composer-box > .composer-add {
   grid-row: 3;
   grid-column: 1;
   margin-right: 8px;
 }
 
-.new-chat .composer-box.opened > .composer-add,
-.new-chat-box.stacked .composer-box > .composer-add {
+.composer-box.opened > .composer-add,
+.composer.stacked .composer-box > .composer-add {
   grid-row: 4;
 }
 
 /* Opened out, the choices after it: their first's icon 8 after it, as the words are after it folded (its pill's own 8 in). */
-.new-chat .composer-box:has(> .composer-add) > .composer-props {
+.composer-box:has(> .composer-add) > .composer-props {
   margin-left: -8px;
 }
 

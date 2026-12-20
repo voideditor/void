@@ -539,6 +539,9 @@ function launch() {
         sendIn: tenth(b.right - (s.left + s.width / 2)),
         level: tenth(middle - (s.top + s.height / 2)),
         after: tenth(w.left - a.right),
+        wordsIn: tenth(w.left - b.left),
+        under: a.top >= w.bottom - 1,
+        value: typed.value,
         hintAfter: hint ? tenth(hint.getBoundingClientRect().left - a.right) : null,
         onLine: middle >= w.top && middle <= w.bottom,
       };
@@ -557,6 +560,23 @@ function launch() {
   const tip = await page.waitForFunction(() => [...document.querySelectorAll(".tooltip")].some((t) => t.textContent === "Add files or photos"), null, { timeout: 3000 }).then(() => true, () => false);
   check(tip, "chat: the + pointed at, its tooltip says Add files or photos", await page.locator(".tooltip").allTextContents());
   await page.mouse.move(0, 0);
+  // More than a line (Shift+↩), as the board's box (the user's call, Dec 19: "the chatbars in projectboard and chats should
+  // act the same ... why does shift+enter not work in chat the same as it does in projectboard"): its words the box's whole
+  // width (16 in, as the board's), its + and Send a row of their own under them, the + at the bottom left; one line again,
+  // the + before them.
+  const typing = page.locator(".thread .composer textarea");
+  await typing.click();
+  await page.keyboard.type("first");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("second");
+  const chatStacked = await plusIn(".thread");
+  await typing.fill("");
+  const chatOneLine = await plusIn(".thread");
+  check(
+    chatStacked.value === "first\nsecond" && near(chatStacked.wordsIn, 16, 0.5) && chatStacked.under && near(chatStacked.in, 22, 0.5) && near(chatStacked.sendIn, 22, 0.5) && near(chatStacked.level, 0, 0.5) && placedWell(chatOneLine),
+    "chat: more than a line (Shift+↩), its words the box's whole width and its + and Send a row under them, as the board's box; one line again, the + before the words",
+    { chatStacked, chatOneLine },
+  );
   /** Files picked with a box's + (`button`), as the system's file chooser gives them. */
   const pickWith = async (button, ...files) => {
     const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button.click()]);

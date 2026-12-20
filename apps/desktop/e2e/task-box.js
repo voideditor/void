@@ -630,7 +630,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
       const r = (s) => document.querySelector(s).getBoundingClientRect();
       const [words, buttons] = [r(".kanban .composer-box > textarea"), r(".kanban .composer-box > .composer-actions")];
       return {
-        stacked: document.querySelector(".kanban .new-chat-box").classList.contains("stacked"),
+        stacked: document.querySelector(".kanban .composer").classList.contains("stacked"),
         under: buttons.top >= words.bottom - 1,
         wide: Math.abs(words.right - buttons.right) < 1,
       };
@@ -682,6 +682,70 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     "its +, more than a line or opened out: at the bottom left under the words, 22 in as Send is from the right, level with Send; opened out, its choices following it",
     { plusStacked, plusOpened },
   );
+  // Opening out and folding (the user's call, Dec 19: "the collapse/expand on projectboard is buggy and jumpy feeling now
+  // we have the multiline footer"): eased from just as it's drawn to just as it ends up, nothing jumping in its first
+  // frame or its last, its words one line (its + changing rows, the words their indent) or none (its placeholder drawn
+  // over them). Each easing caught (paused) at its start and its end, so it's checked alike however busy the machine is.
+  await page.evaluate(() => {
+    /** How the box is drawn: its height, its words' text (where it starts) and bottom, its placeholder's text, its +'s top. */
+    window.boxDrawn = () => {
+      const kept = document.querySelector(".kanban .composer-box");
+      const r = (el) => el.getBoundingClientRect();
+      const textAt = (el) => el && Math.round(r(el).left + parseFloat(getComputedStyle(el).paddingLeft));
+      const words = kept.querySelector(":scope > textarea");
+      return { height: Math.round(r(kept).height), words: [textAt(words), Math.round(r(words).bottom)], hint: textAt(kept.querySelector(".composer-hint")), plus: Math.round(r(kept.querySelector(".composer-add")).top) };
+    };
+  });
+  /**
+   * Opens it out or folds it, its easing caught at its first frame and its last: how it's drawn then, and just before. The
+   * click's render comes in a microtask after it (React's), still before a frame's drawn.
+   */
+  const easedEnds = () =>
+    page.evaluate(async () => {
+      const before = window.boxDrawn();
+      document.querySelector(".kanban .composer-more").click();
+      let runs = [];
+      for (let turn = 0; turn < 10 && runs.length === 0; turn++) {
+        await Promise.resolve();
+        runs = document.querySelector(".kanban .composer-box").getAnimations({ subtree: true });
+      }
+      for (const run of runs) {
+        run.pause();
+        run.currentTime = 0;
+      }
+      const first = window.boxDrawn();
+      for (const run of runs) run.currentTime = run.effect.getComputedTiming().endTime - 0.01;
+      const last = window.boxDrawn();
+      for (const run of runs) run.finish();
+      return { before, first, last, eased: runs.length };
+    });
+  /** Drawn alike, to a pixel. */
+  const alike = (a, b) => Object.keys(b).every((k) => (Array.isArray(b[k]) ? b[k].every((n, i) => near(a[k][i], n, 1)) : b[k] === null ? a[k] === null : near(a[k], b[k], 1)));
+  const smooth = {};
+  for (const [name, text] of [["one line", "Write the release notes"], ["empty", ""]]) {
+    await page.fill(box, text);
+    const opening = await easedEnds();
+    await page.locator(".kanban .composer-props").waitFor();
+    await easedOut();
+    const opened = await page.evaluate(() => window.boxDrawn());
+    const folding = await easedEnds();
+    await page.locator(".kanban .composer-props").waitFor({ state: "detached" });
+    await easedOut();
+    const folded = await page.evaluate(() => window.boxDrawn());
+    smooth[name] = {
+      opening: opening.eased > 0 && alike(opening.first, opening.before) && alike(opening.last, opened),
+      folding: folding.eased > 0 && alike(folding.first, folding.before) && alike(folding.last, folded),
+      opened,
+      folded,
+      ends: { opening, folding },
+    };
+  }
+  check(
+    Object.values(smooth).every((s) => s.opening && s.folding),
+    "opening out and folding, its words one line or none: its first frame drawn just as it was before, its last just as it ends up (nothing jumps)",
+    smooth,
+  );
+  await page.fill(box, "Write the release notes");
   await page.locator(".board-more").click();
   await page.locator(".menu .menu-item", { hasText: "Just me" }).click();
   const justMe = page.locator('.kanban .composer-actions > .just-me:has(+ [aria-label="Makes"])');

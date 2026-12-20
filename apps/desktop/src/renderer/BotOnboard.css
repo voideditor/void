@@ -15,11 +15,12 @@
   z-index: 51;
   display: grid;
   /*
-   * Its words, its picture (160, as it was), room, its Next: one height for all three pages, its last's (the tallest), so
-   * its Next is in one place on each (the user's call, Dec 19: "the Next button in this flow ought to be in the same
-   * vertical place on page 1 and 2 and 3"); the room left on the first two under the picture.
+   * Its words, its picture, its Next: one height for all three pages, its last's (the tallest), so its Next is in one place
+   * on each (the user's call, Dec 19: "the Next button in this flow ought to be in the same vertical place on page 1 and 2
+   * and 3"); the room left on the first two its picture's, drawn bigger to fill it, not left empty ("instead of having a
+   * ton of whitespace ... make ur animation thing bigger instead").
    */
-  grid-template-rows: auto 160px 1fr auto;
+  grid-template-rows: auto minmax(160px, 1fr) auto;
   width: min(640px, calc(100vw - 48px));
   height: min(462px, calc(100vh - 48px));
   overflow: hidden;

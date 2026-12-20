@@ -5,7 +5,6 @@ import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, 
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage, platform } from "./api";
 import { STATUS_OPTIONS } from "./boardStatus";
-import { useStacked } from "./boxStack";
 import { agentKey } from "./ChatTabs";
 import { Composer } from "./Composer";
 import { setIncognito, useIncognito } from "./incognito";
@@ -113,7 +112,6 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
     onMoved();
   }
   const area = useEasing(open, closing, () => setClosing(false));
-  useStacked(area, text);
   const focus = () => area.current?.querySelector("textarea")?.focus();
   /** Opened out by the user (its arrows, and only they: Andrew's way, the user's call, Dec 17): eased. */
   const openOut = () => {

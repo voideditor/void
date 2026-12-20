@@ -2,6 +2,7 @@ import type { FileUIPart } from "ai";
 import clsx from "clsx";
 import { CircleArrowUp, LoaderCircle, Plus, Square } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
+import { useStacked } from "./boxStack";
 import { useDictation } from "./Dictation";
 import { platform } from "./api";
 import { attachmentsOf, TURNED_AWAY } from "./attachments";
@@ -65,6 +66,13 @@ interface ComposerProps {
   trailing: ReactNode;
 }
 
+/** Its form, .stacked while its words need more than a line beside its buttons (useStacked): every box's, the same way. */
+function useStackedForm(text: string) {
+  const form = useRef<HTMLFormElement>(null);
+  useStacked(form, text);
+  return form;
+}
+
 /** The ref keeps StrictMode's second run from sending a task twice. */
 function useAutoSubmit(autoSubmit: boolean, submit: () => Promise<void>) {
   const autoSubmitted = useRef(false);
@@ -84,9 +92,9 @@ export function Composer(composer: ComposerProps) {
   const voice = useDictation(input, composer);
   const placeholder = voice.hint ?? composer.placeholder;
   const box = useRef<HTMLDivElement>(null);
+  const form = useStackedForm(text);
   const dropping = useFileTarget(box, false, onAttach, onError);
   const filled = text.trim().length > 0 || files.length > 0;
-  const readOnly = busy || voice.active;
   const ready = filled && !busy && !composer.saving;
   const submit = async (send = onSubmit) => {
     if (!ready) return;
@@ -96,6 +104,7 @@ export function Composer(composer: ComposerProps) {
   useAutoSubmit(autoSubmit, submit);
   return (
     <form
+      ref={form}
       className="composer"
       onSubmit={(e) => {
         e.preventDefault();
@@ -122,7 +131,7 @@ export function Composer(composer: ComposerProps) {
           value={text}
           placeholder={placeholder}
           autoFocus={autoFocus}
-          readOnly={readOnly}
+          readOnly={busy || voice.active}
           onBlur={voice.blur}
           onChange={(e) => {
             onTextChange(e.target.value);

@@ -1,20 +1,20 @@
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import { LogOut, RotateCcw, Trash2, UserMinus } from "lucide-react";
+import { Plus, UserMinus } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CloudState, Project, Team, TeamProjectLink } from "../../shared/types";
 import { api } from "../api";
 import { useConfirm, type Confirmation } from "../ConfirmDialog";
 import { useOwnEscape } from "../NameInput";
-import { MoreMenu } from "../RightClickMenu";
 import { showError } from "../ui/ErrorPopups";
 import { Avatar } from "../ui/Avatar";
 import { CopyField } from "../ui/CopyField";
 import { stateKey } from "../queries";
 import { teammateSettingsQuery } from "./ConfigurationSettings";
-import { NameSetting, ProjectLinks, Setting, type ProjectListActions } from "./ProjectSettings";
+import { IconAction, NameSetting, ProjectLinks, Setting, type ProjectListActions } from "./ProjectSettings";
 import { billingKey, billingQuery, TeamBilling, useBilling } from "./TeamBilling";
 import { InactiveKeys } from "./SavedKeys";
 import "./Settings.css";
+import { DiscardIcon } from "../stateIcons";
 
 // Settings is only ever open signed in: no teams means Void's servers weren't reached (offline, or the checks' stand-in).
 const unavailable = <p className="setting empty">Teams aren’t available right now</p>;
@@ -85,13 +85,9 @@ export function TeamsSettings({ cloud, projects, actions, show }: TeamProjectPro
     <>
       {cloud.teams.map((team) => (
         <div key={team.id} className="team-settings" data-team={team.id}>
-          <TeamSettings billing={billing} team={team} me={cloud.me?.id} deletable={cloud.teams.length > 1}>
+          <TeamSettings billing={billing} team={team} me={cloud.me?.id} deletable={cloud.teams.length > 1} onAddMember={showInvite}>
             {links(team.id)}
           </TeamSettings>
-          {/* Under its members, at their left, as New skill is under its skills. */}
-          <div className="share-add">
-            <button type="button" className="button" onClick={(e) => showInvite(e.currentTarget)}>Add a member</button>
-          </div>
         </div>
       ))}
       <CreateTeam />
@@ -138,13 +134,37 @@ export function useTeamsRead(cloud: CloudState) {
   }, [account, client, cloud.currentTeam, ids]);
 }
 
-function TeamSettings({ team, me, deletable, billing, showBilling = true, inviteOnly = false, children }: {
+/**
+ * Its last row (the user's call, Dec 20: "delete team/leave team should go in last row with add a team member but on rhs"):
+ * Add a member under its members, at their left, as every Add is under its list; Delete team (an owner's, but the account's
+ * only team) or Leave team at its right.
+ */
+function TeamEnd({ owner, onAddMember, onDelete, onLeave }: { owner: boolean; onAddMember: (button: HTMLElement) => void; onDelete: (() => void) | null; onLeave: () => void }) {
+  const end = owner ? onDelete : onLeave;
+  return (
+    <div className="share-add">
+      <button type="button" className="button add-row" onClick={(e) => onAddMember(e.currentTarget)}>
+        <Plus size={14} />
+        Add a member
+      </button>
+      {end && (
+        <button type="button" className="button share-end" onClick={end}>
+          {owner ? "Delete team" : "Leave team"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function TeamSettings({ team, me, deletable, billing, showBilling = true, inviteOnly = false, onAddMember, children }: {
   team: Team;
   me: string | undefined;
   deletable?: boolean;
   inviteOnly?: boolean;
   billing: ReturnType<typeof useBilling>;
   showBilling?: boolean;
+  /** Settings › Team's: Add a member, its last row, with Delete team or Leave team (TeamEnd). */
+  onAddMember?: (button: HTMLElement) => void;
   children?: ReactNode;
 }) {
   const client = useQueryClient();
@@ -177,20 +197,20 @@ function TeamSettings({ team, me, deletable, billing, showBilling = true, invite
   return (
     <>
       {!inviteOnly && (owner ? (
-        <TeamName key={team.name} team={team} onDelete={deletable ? deleteTeam : null} />
+        <TeamName key={team.name} team={team} />
       ) : (
+        // Its name where an owner's field is, rightmost (the user's rule, Dec 20: "if it is not currently editable but eg for
+        // someone else on the team it is, it should consistently go in the place where it is editable").
         <Setting label="Name">
-          <span className="setting-value">{team.name}</span>
-          <MoreMenu className="icon-button small" entries={[{ label: "Leave team", icon: <LogOut size={14} />, run: leave, danger: true }]} />
+          <span className="setting-readonly">{team.name}</span>
         </Setting>
       ))}
       {children}
       {owner && showBilling && <TeamBilling teamId={team.id} billing={billing} />}
+      {/* Its link to copy rightmost (what's clicked goes at the row's right), Reset link at its left. */}
       <Setting label="Invite link">
+        {owner && <IconAction label="Reset link" disabled={!link} onClick={reset}><DiscardIcon size={14} /></IconAction>}
         <CopyField value={link} label="Invite link" />
-        {owner && (
-          <MoreMenu className="icon-button small" entries={[{ label: "Reset link", icon: <RotateCcw size={14} />, disabled: !link, run: reset, danger: true }]} />
-        )}
       </Setting>
       {/* Its members, a list under its label as every list in Settings is (the user's call, Dec 20: nothing floating). */}
       <Setting label="Members" className="list-setting share-members">
@@ -203,19 +223,18 @@ function TeamSettings({ team, me, deletable, billing, showBilling = true, invite
                 {member.githubLogin && <span className="share-detail">{member.githubLogin}</span>}
                 {member.role === "owner" && <span className="share-detail">Owner</span>}
               </span>
-              {owner && member.userId !== me && (
-                <MoreMenu className="icon-button small" entries={[{ label: "Remove member", icon: <UserMinus size={14} />, run: () => remove(member.userId, member.name), danger: true }]} />
-              )}
+              {owner && member.userId !== me && <IconAction label="Remove member" onClick={() => remove(member.userId, member.name)}><UserMinus size={14} /></IconAction>}
             </li>
           ))}
         </ul>
       </Setting>
+      {onAddMember && <TeamEnd owner={owner} onAddMember={onAddMember} onDelete={deletable ? deleteTeam : null} onLeave={leave} />}
     </>
   );
 }
 
 /** Team owners can edit the name from Settings. The invite dialog already names the team in its title. */
-function TeamName({ team, onDelete }: { team: Team; onDelete: (() => void) | null }) {
+function TeamName({ team }: { team: Team }) {
   // What it was renamed to, till the team's name is that (this is keyed to it) or renaming it failed.
   const [saved, setSaved] = useState<string | null>(null);
   const name = saved ?? team.name;
@@ -226,8 +245,7 @@ function TeamName({ team, onDelete }: { team: Team; onDelete: (() => void) | nul
       showError("Couldn’t rename the team", err);
     });
   };
-  const menu = onDelete ? [{ label: "Delete team", icon: <Trash2 size={14} />, run: onDelete, danger: true }] : [];
-  return <NameSetting name={name} label="Team name" onRename={rename} menu={menu} />;
+  return <NameSetting name={name} label="Team name" onRename={rename} />;
 }
 
 /**
@@ -267,7 +285,10 @@ function CreateTeam() {
           <button type="submit" className="button primary" disabled={creating}>Create team</button>
         </form>
       ) : (
-        <button type="button" className="button" onClick={() => setNaming(true)}>New team</button>
+        <button type="button" className="button add-row" onClick={() => setNaming(true)}>
+          <Plus size={14} />
+          New team
+        </button>
       )}
     </div>
   );

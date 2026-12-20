@@ -228,29 +228,21 @@ const mutedNow = (page) => page.evaluate(() => {
   const listed = await page.locator(".team-settings").evaluateAll((els) => els.map((el) => el.dataset.team));
   check(same(listed, [ACME, SIDE]), "Settings › Team lists every team the account's in, as the switcher does", listed);
   const teamName = (teamId) => team(teamId).locator(".setting").first();
-  const more = (row) => row.getByRole("button", { name: "More", exact: true });
-  const menuOf = async (row) => {
-    if (!(await more(row).count())) return [];
-    await more(row).click();
-    const menu = page.getByRole("menu");
-    await menu.waitFor();
-    const labels = await menu.locator(".menu-item .label").allTextContents();
-    await page.keyboard.press("Escape");
-    await menu.waitFor({ state: "detached" });
-    return labels;
-  };
+  // Each row's own buttons, by name (no ⋯ of one anywhere: the user's call, Dec 20).
+  const buttonsOf = (row) => row.locator(":scope > button, :scope > .share-end").evaluateAll((items) => items.map((b) => b.getAttribute("aria-label") ?? b.textContent.trim()));
   const controls = async (teamId) => ({
-    name: await teamName(teamId).locator(".setting-value").textContent(),
+    // An owner's name a field typed in where it is; a member's, its words where that field is.
+    name: await teamName(teamId).evaluate((row) => row.querySelector(".setting-field")?.value ?? row.querySelector(".setting-readonly")?.textContent),
     inputs: await team(teamId).locator("input:not([readonly])").count(),
-    actions: await menuOf(teamName(teamId)),
-    linkActions: await menuOf(team(teamId).locator(".setting:has(.copy-field)")),
-    removes: await more(team(teamId).locator(".share-member")).count(),
+    actions: await buttonsOf(teamName(teamId)),
+    linkActions: await buttonsOf(team(teamId).locator(".setting:has(.copy-field)")),
+    removes: await team(teamId).locator(".share-member").getByRole("button", { name: "Remove member", exact: true }).count(),
     addMember: await team(teamId).locator(".share-add .button").allTextContents(),
   });
   const owned = await controls(ACME);
   check(
-    same(owned, { name: "Acme", inputs: 0, actions: ["Edit team name", "Delete team"], linkActions: ["Reset link"], removes: PEOPLE.length, addMember: ["Add a member"] }),
-    "Team owners manage the team, invitation link, and other members from each row’s menu",
+    same(owned, { name: "Acme", inputs: 1, actions: [], linkActions: ["Reset link"], removes: PEOPLE.length, addMember: ["Add a member", "Delete team"] }),
+    "Team owners rename the team where its name is, reset the link beside it, remove others beside them; Add a member and Delete team, its last row",
     owned,
   );
   const joined = {
@@ -259,7 +251,7 @@ const mutedNow = (page) => page.evaluate(() => {
     link: await team(SIDE).locator(".copy-field input").inputValue(),
   };
   check(
-    same(joined, { name: "Side project", inputs: 0, actions: ["Leave team"], linkActions: [], removes: 0, addMember: ["Add a member"], members: ["Lee Park", "Andrew"], link: `https://voideditor.com/join/invite-${SIDE.slice(-4)}` }),
+    same(joined, { name: "Side project", inputs: 0, actions: [], linkActions: [], removes: 0, addMember: ["Add a member", "Leave team"], members: ["Lee Park", "Andrew"], link: `https://voideditor.com/join/invite-${SIDE.slice(-4)}` }),
     "Members can invite others, copy the invitation link and leave the team",
     joined,
   );
@@ -273,13 +265,20 @@ const mutedNow = (page) => page.evaluate(() => {
     await alert.waitFor({ state: "detached" });
   };
   await checkAccessPrompt(team(ACME).locator(".share-member", { hasText: "Sam Rivera" }), "Remove member", "Remove Sam Rivera?", "Sam Rivera will lose access to Acme. Are you sure you want to continue?");
-  await checkAccessPrompt(teamName(SIDE), "Leave team", "Leave Side project?", "You’ll lose access to Side project. Are you sure you want to continue?");
-  // Add a member aligns with the avatars in the members column.
+  await checkAccessPrompt(team(SIDE).locator(".share-add"), "Leave team", "Leave Side project?", "You’ll lose access to Side project. Are you sure you want to continue?");
+  // Add a member, its + where the avatars start, a row of its own under the last member (40 tall, its button in its middle);
+  // Delete team at that row's right, every box of the card ending where it does (the user's rules, Dec 20).
   at = await team(ACME).evaluate((el) => {
-    const [add, last, person] = [el.querySelector(".share-add .button"), [...el.querySelectorAll(".share-member")].at(-1), el.querySelector(".share-person")].map((e) => e.getBoundingClientRect());
-    return { addX: add.x, addTop: add.top, lastBottom: last.bottom, personX: person.x };
+    const box = (e) => e.getBoundingClientRect();
+    const [plus, add, last, person, end] = [el.querySelector(".share-add .button svg"), el.querySelector(".share-add .button"), [...el.querySelectorAll(".share-member")].at(-1), el.querySelector(".share-person"), el.querySelector(".share-add .share-end")].map(box);
+    const rights = [el.querySelector(".setting-field"), el.querySelector(".copy-field"), el.querySelector(".share-end")].map((e) => Math.round(box(e).right));
+    return { plusX: plus.x, personX: person.x, addMiddle: add.top + add.height / 2, lastBottom: last.bottom, endRight: Math.round(end.right), rights };
   });
-  check(near(at.addX, at.personX) && near(at.addTop, at.lastBottom + 20), "Add a member sits under the last member and aligns with the avatars", at);
+  check(
+    near(at.plusX, at.personX) && near(at.addMiddle, at.lastBottom + 20) && new Set(at.rights).size === 1,
+    "Add a member sits under the last member, its + where the avatars start; Delete team at its row's right, the name, the invite link and it ending on one edge",
+    at,
+  );
   const create = await page.locator('.settings-section[data-section="share"] .share-new .button').textContent();
   const lastTeam = await page.evaluate(() => {
     const section = document.querySelector('.settings-section[data-section="share"]');
@@ -303,8 +302,9 @@ const mutedNow = (page) => page.evaluate(() => {
   check(same(local.sort(), ["No project settings", "demo settings"]) && same(shared, ["tool settings"]), "Projects appear under their own team with No project listed only once", { local, shared });
   await tool.click();
   await projectPage.waitFor();
-  check((await projectPage.locator(".project-settings-title").textContent()) === "tool" && !(await projectPage.getByRole("button", { name: /^(Remove|Delete) project$/ }).count()),
-    "A member can open project settings from the team's list and deletion is no longer in the details");
+  // Delete project at the end of its own settings, not in Team's list (the user's call, Dec 20).
+  check((await projectPage.locator(".project-settings-title").textContent()) === "tool" && (await projectPage.locator('[data-section="delete"]').getByRole("button", { name: "Delete…", exact: true }).count()) === 1 && !(await page.locator(".page.settings .team-project-row").getByRole("button", { name: "Delete project" }).count()),
+    "A member can open project settings from the team's list, Delete project at their end, none in Team's list");
   await projectPage.locator(".page-back").click();
   await projectPage.waitFor({ state: "detached" });
   await currentList(SIDE).waitFor();
@@ -320,62 +320,37 @@ const mutedNow = (page) => page.evaluate(() => {
   // out), Edit gone meanwhile. Escape puts it back, Settings still open; Enter saves it, shown at once (no frame of the old
   // name), the switcher's too; a click away saves it too.
   const nameRow = teamName(ACME);
-  const NAME = `.team-settings[data-team="${ACME}"] > .setting:first-child > :is(.setting-value, .setting-rename)`;
-  // In view first, so it's where it'll be as Edit's clicked.
+  const nameField = nameRow.locator(".setting-field");
+  const NAME = `.team-settings[data-team="${ACME}"] > .setting:first-child > .setting-field`;
+  // Its name a field at its row's right, typed in where it is (no Edit: the user's call, Dec 20: "JUST LET ME EDIT IT").
   await nameRow.scrollIntoViewIfNeeded();
-  const wordsAt = await nameRow.locator(".setting-value").evaluate((el) => {
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    const r = range.getBoundingClientRect();
-    return { right: r.right, middle: r.y + r.height / 2 };
-  });
-  await settingsAction(page, nameRow, "Edit team name");
-  await page.waitForFunction(() => document.activeElement?.matches(".team-settings .setting-rename"), null, { timeout: 3000 }).catch(() => {});
-  const typedOver = await nameRow.locator(".setting-rename").evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    const s = getComputedStyle(el);
-    return {
-      focused: document.activeElement === el,
-      value: el.value,
-      picked: [el.selectionStart, el.selectionEnd],
-      // Its words at its right (as the name's are, at its row's right): where they end.
-      right: s.textAlign === "right" ? r.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight) : null,
-      middle: r.y + r.height / 2,
-      box: [s.borderTopWidth, s.backgroundColor],
-      edit: el.closest(".setting").querySelectorAll('[aria-label="More"]').length,
-    };
-  });
-  check(
-    typedOver.focused && typedOver.value === "Acme" && same(typedOver.picked, [0, 4]) && near(typedOver.right, wordsAt.right) && near(typedOver.middle, wordsAt.middle) && same(typedOver.box, ["0px", "rgba(0, 0, 0, 0)"]) && typedOver.edit === 0,
-    "Edit: the name typed over in place, focused, all of it picked out, its text where its words were, no box; Edit gone meanwhile",
-    { wordsAt, typedOver },
-  );
+  await nameField.click();
+  await nameField.press(process.platform === "darwin" ? "Meta+a" : "Control+a");
   await page.keyboard.type("Nope");
   await page.keyboard.press("Escape");
-  await more(nameRow).waitFor({ timeout: 3000 }).catch(() => {});
-  const escaped = { open: await settings.count(), name: await nameRow.locator(".setting-value").textContent(), saved: cloud.db.orgs.find((o) => o.id === ACME).name };
+  const escaped = { open: await settings.count(), name: await nameField.inputValue(), saved: cloud.db.orgs.find((o) => o.id === ACME).name };
   check(same(escaped, { open: 1, name: "Acme", saved: "Acme" }), "Escape: the name as it was, Settings still open", escaped);
-  await settingsAction(page, nameRow, "Edit team name");
-  await page.waitForFunction(() => document.activeElement?.matches(".team-settings .setting-rename"), null, { timeout: 3000 }).catch(() => {});
+  await nameField.click();
+  await nameField.press(process.platform === "darwin" ? "Meta+a" : "Control+a");
   await page.keyboard.type("Acme Labs");
   const saying = page.evaluate(saysOf, [NAME, 800]);
   await page.keyboard.press("Enter");
   const shownName = await saying;
   await page.waitForFunction(() => document.querySelector(".team-switcher .label")?.textContent === "Acme Labs", null, { timeout: 5000 }).catch(() => {});
-  const entered = { frames: [...new Set(shownName)], saved: cloud.db.orgs.find((o) => o.id === ACME).name, switcher: await page.locator(".team-switcher .label").textContent(), edit: await more(nameRow).count() };
-  check(same(entered, { frames: ["Acme Labs"], saved: "Acme Labs", switcher: "Acme Labs", edit: 1 }), "Enter: saved, its new name shown at once (no frame of the old), the team switcher's too", entered);
-  await settingsAction(page, nameRow, "Edit team name");
-  await page.waitForFunction(() => document.activeElement?.matches(".team-settings .setting-rename"), null, { timeout: 3000 }).catch(() => {});
+  const entered = { frames: [...new Set(shownName)], saved: cloud.db.orgs.find((o) => o.id === ACME).name, switcher: await page.locator(".team-switcher .label").textContent() };
+  check(same(entered, { frames: ["Acme Labs"], saved: "Acme Labs", switcher: "Acme Labs" }), "Enter: saved, its new name shown at once (no frame of the old), the team switcher's too", entered);
+  await nameField.click();
+  await nameField.press(process.platform === "darwin" ? "Meta+a" : "Control+a");
   await page.keyboard.type("Acme");
   await page.locator('.settings-section[data-section="share"] > .settings-heading').click();
   await page.waitForFunction(() => document.querySelector(".team-switcher .label")?.textContent === "Acme", null, { timeout: 5000 }).catch(() => {});
-  const away = { name: await nameRow.locator(".setting-value").textContent(), saved: cloud.db.orgs.find((o) => o.id === ACME).name };
+  const away = { name: await nameField.inputValue(), saved: cloud.db.orgs.find((o) => o.id === ACME).name };
   check(same(away, { name: "Acme", saved: "Acme" }), "a click away saves it too", away);
 
   // ---- Add a member: its team's invite link lit (Lit); out of sight, brought to the page's middle first (Side project's, its
   // button scrolled to the page's top); in sight, lit where it is, nothing scrolled (Acme's, its button at the page's foot),
   // the one lit before out at once.
-  const addMember = (teamId) => team(teamId).locator(".share-add .button");
+  const addMember = (teamId) => team(teamId).locator(".share-add .add-row");
   const INVITE = (teamId) => `.team-settings[data-team="${teamId}"] .copy-field > .input`;
   await addMember(SIDE).evaluate((el) => el.scrollIntoView({ block: "start" }));
   const hidden = await page.evaluate(shownLink, INVITE(SIDE));
@@ -409,7 +384,7 @@ const mutedNow = (page) => page.evaluate(() => {
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await settings.waitFor();
   cloud.db.org_members.find((m) => m.org_id === SIDE && m.user_id === ME).role = "owner";
-  await settingsAction(page, teamName(ACME), "Delete team");
+  await settingsAction(page, team(ACME).locator(".share-add"), "Delete team");
   const ask = page.locator(".alert");
   await ask.waitFor();
   const asked = [await ask.locator(".alert-title").textContent(), await ask.locator(".alert-description").textContent()];
@@ -428,10 +403,11 @@ const mutedNow = (page) => page.evaluate(() => {
     gone: !cloud.db.orgs.some((o) => o.id === ACME),
     listed: await page.locator(".team-settings").evaluateAll((els) => els.map((el) => el.dataset.team)),
     shown: await page.locator(".team-switcher .label").textContent(),
-    actions: await menuOf(teamName(SIDE)),
+    lastRow: await team(SIDE).locator(".share-add .button").allTextContents(),
+    renamable: await teamName(SIDE).locator(".setting-field").count(),
   };
   check(
-    same(after, { asked: ["Delete Acme?", "Deletes everything in it, for everyone. Can’t be undone."], gone: true, listed: [SIDE], shown: "Side project", actions: ["Edit team name"] }),
+    same(after, { asked: ["Delete Acme?", "Deletes everything in it, for everyone. Can’t be undone."], gone: true, listed: [SIDE], shown: "Side project", lastRow: ["Add a member"], renamable: 1 }),
     "asked first; then gone for everyone, the other team shown; the account's only team, though it owns it, has no Delete",
     after,
   );
@@ -443,6 +419,8 @@ const mutedNow = (page) => page.evaluate(() => {
   const teamsMade = () => cloud.db.orgs.length;
   const madeBefore = teamsMade();
   const opening = await newTeam.getByRole("button", { name: "New team" }).boundingBox();
+  // Its + on the rows' words' edge (an Add's row, not a box: the user's rule, Dec 20), where the field's box starts.
+  const plusX = await newTeam.getByRole("button", { name: "New team" }).locator("svg").evaluate((el) => el.getBoundingClientRect().x);
   await newTeam.getByRole("button", { name: "New team" }).click();
   await newTeam.locator("form").waitFor({ timeout: 3000 }).catch(() => {});
   const form = await newTeam.evaluate((el) => {
@@ -450,7 +428,7 @@ const mutedNow = (page) => page.evaluate(() => {
     return { field: field && { x: field.box.x, middle: field.box.y + field.box.height / 2, h: field.box.height, focused: field.focused, label: field.label }, create: create && { x: create.box.x, middle: create.box.y + create.box.height / 2, text: create.text, primary: create.primary } };
   });
   check(
-    !!form.field && !!form.create && form.field.focused && form.field.label === "Team name" && form.create.text === "Create team" && form.create.primary && near(form.field.x, opening.x) && near(form.field.middle, form.create.middle) && form.create.x > form.field.x && near(form.field.h, opening.height),
+    !!form.field && !!form.create && form.field.focused && form.field.label === "Team name" && form.create.text === "Create team" && form.create.primary && near(form.field.x, plusX) && near(form.field.middle, form.create.middle) && form.create.x > form.field.x && near(form.field.h, opening.height),
     "New team: a field for its name (focused, where New team was, as tall), Create team (primary) beside it",
     { opening, form },
   );
@@ -487,7 +465,7 @@ const mutedNow = (page) => page.evaluate(() => {
   cloud.db.org_members.push({ org_id: accepted, user_id: LEE, role: "owner" }, { org_id: accepted, user_id: ME, role: "member" });
   await Promise.all([
     team(SIDE).locator(".share-member").getByText(PEOPLE[0].display_name).waitFor({ timeout: 25_000 }),
-    more(teamName(accepted)).waitFor({ timeout: 25_000 }),
+    team(accepted).locator(".share-add .share-end").waitFor({ timeout: 25_000 }),
   ]);
   const refreshed = await team(SIDE).locator(".share-name").allTextContents();
   check(same(refreshed, ["Andrew", PEOPLE[0].display_name]), "the owner sees an updated member list without a change in seat count", refreshed);

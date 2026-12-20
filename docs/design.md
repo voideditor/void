@@ -339,7 +339,7 @@ agents get none). Each has a name (lowercase letters, digits and hyphens, as Cla
 made so: UI review, ui-review), when to use it (a line), and what it says; who changed it last, and when. A change is from
 the version read: a teammate's since, none's saved over it, it's said so, and it's shown as it is now. A copy's kept on
 this computer, synced as it's read (a folder for each, its `SKILL.md` as Claude Code keeps them, and a README; local edits
-overwritten): Project settings › Skills' View skills opens it. Every agent of the project (a task's Main agent and its
+overwritten): Project settings › Skills' Open skills folder opens it. Every agent of the project (a task's Main agent and its
 agents, background agents, review bots), while signed in to its team, gets their list in its system prompt
 (`<project_skills>`, a line each, its name and when to use it, 4000 characters at most; read again at most 30 s apart,
 and waited on 1.5 s at most), and `read_skill`, which reads one by name: what it says, and who changed it last; its line
@@ -351,7 +351,7 @@ What a link sends the user to, shown and lit. A link into Settings (`SettingsLin
 in the sidebar does: read as the link's reached, pointed at or come to by the keyboard) on what it points at, its middle
 in the middle of the page, as near as the page scrolls (not at the page's top, as a section chosen is), and lights it:
 a ring round it (2 of `--accent`, 2 out from its edge; an outline, so nothing moves) flashes twice, 0.8 s each
-(in over 0.12 s, on 0.36 s, out over 0.12 s, then off), and it's out; its background, words and own outline as they were. What's lit is the button the link asks them to press, else its row: every link names one. Linked to again, its
+(in over 0.12 s, on 0.36 s, out over 0.12 s, then off), and it's out; its background, words and own outline as they were. What's lit is the button the link asks them to press, else its row: every link names one. A card's row lit (a team's project, its plan, its owner), the card's whole width, has the ring inside it (the card's edges would clip one outside) with rounded corners (`--radius-md`; the user's call, Dec 20: "rounded not sharp square"). Linked to again, its
 light starts over; another lit, the one before is out at once. The links: the model menu's + › Add provider and the
 input box's Add provider, Providers' Add a provider (with none connected, its list's search); Invite people…'s New team,
 Team's New team; an error popup's words that say where in Settings (Error popup): a coding agent signed out, its
@@ -774,10 +774,13 @@ its own is picked, then all of them are its own.
 
 ### Add files — `AddFiles`, `.composer-add`
 
-A chat's input box (Reply, Add to spec) starts its words' line with a + (`Plus` 16, an `.icon-button`, tooltip "Add files
-or photos"), as Claude's does (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how
-claude does it too"): at the box's bottom left as Send is at its bottom right, its middle 22 in from the box's edge as Send's
-is from the other, on one line's middle as Send's; the words 8 after it. Clicked, the files to pick from open; what's
+A chat's input box (Reply, Add to spec) starts its words' line with a + (`Plus` 16, an `.icon-button`, named Add), as
+Claude's does (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how claude does it
+too"): at the box's bottom left as Send is at its bottom right, its middle 22 in from the box's edge as Send's is from the
+other, on one line's middle as Send's; the words 6 after it, its +'s room to them the same as to the box's edge (Dec 20).
+Clicked, a menu of what it adds (the user's call, Dec 20: "+ should open a menu with optionns, not just have file system
+picker immediatel open"): Add files or photos, the files to pick from; on a Mac, Take a screenshot (the Mac's own, a part
+of the screen picked, `main/screenshot.ts`), attached as a dropped image is. What's
 picked is read as files dropped on the box are (text files, images and PDFs, shown above the words; any others turned away
 with the drop's "Only text files, images and PDFs can be attached."). Every input box that takes files has it (the
 user's call, Dec 19: "plus button should be on all chat bars ... not just the agent but also projectboard"): a chat's, and
@@ -1060,8 +1063,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   The right-click and ⋯ menus offer New session (N), New review bot (B), Rename, Project settings and Delete project….
   The first two focus the composer in the chosen mode and keep its draft and expansion state (the user's calls, Dec 17:
   "create new swarm should also open that box", then "it should not open expanded mode but instead just focus the chat and
-  choose the correct setting"). The last two open Settings → Team with the current team’s project link highlighted.
-  Deletion requires confirmation from the project row’s ⋯ menu in Team settings.
+  choose the correct setting"). Project settings opens Settings → Team with the current team’s project's row lit (all of
+  it, not its name alone: the user's call, Dec 20). Delete project… opens the project's own settings (over Settings → Team)
+  at their end, Delete project lit there: deleting asks first, from its Delete… (the user's call, Dec 20: delete "in that
+  project's settings and at the bottom", not beside its row in Team's list).
   A team repository that hasn't been set up here shows the team's sessions and the Folder disconnected notice.
   **No project** has a repository in the app's folder and holds unfiled sessions. It stays in the composer picker.
   Hide its sidebar row whenever it has no visible sessions. On startup open the first visible project,
@@ -1081,7 +1086,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   board (`ArrowUpRight` before it, E): its board, the task's row there scrolled to and flashing, as a moved row does (its
   group opened if it was folded, let through the board's filter); then Mark as unread (as on its board), Rename, Archive
   (wherever it can be archived) and Delete…; nothing that only its board shows (Priority, Status, Repeats). A teammate’s
-  session offers View in project board (E), Open session (O), Open pull request when available and Copy session title (C);
+  session offers View in project board (V: its word's first letter, the user's call, Dec 20), Open session (O), Open pull
+  request when available and Copy session title (C);
   the board offers the same but View in project board. Clicked, its task's page; double-clicked, a local session's name in
   place to type over, as Rename (Enter keeps it). Ten at a time, See more (in --muted, where a title starts) for ten more. The task shown is marked (--selected) in its project's list while that's open, the project's row then
   not (it is while it's closed, and while the task shown isn't listed: one not In progress, or archived), and the list goes as far as it and is scrolled to show it, as it's shown from anywhere.
@@ -1174,7 +1180,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   group's heading, outside all session and bot rows and
   its box), its own menu, at the pointer as every right-click menu (2 right of it): New, a submenu of what its box makes,
   in Makes' order, each with its icon. The choices are Session (`SessionIcon`, two speech bubbles: the user's pick, Dec 20), Review bot (the robot) and Repeats (`RepeatsIcon`, a media player's repeat).
-  Picking one focuses the description, keeps the draft and leaves the box folded or expanded as it was.
+  Picking one focuses the description, keeps the draft and leaves the box folded or expanded as it was. Picked in the box's
+  Makes (or any pill under it), the description keeps the focus, its cursor where it was, never the pill's (the user's
+  call, Dec 20: "clicking session/reviewbot/repeats shouldnt unfocos it": `Picker` puts it back in the text box typed in as it
+  opened). The pills in the box (Makes; opened out, Status, Priority and the rest) are `--muted`, as quiet as those under
+  it (Dec 20: "too pronounced").
   Project settings and Just me follow New
   on project boards. There is no side column on the board.
   The task box stays at the bottom, as wide as the board's rows and at least 28px from each side
@@ -1183,7 +1193,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   ("↩ to run, ⌘↩ creates a review bot" and "Check each PR for…" till then). Each board keeps its own draft by project and worktree, across
   restarts. Switching boards restores the draft immediately.
   Shift+Enter adds a line, and a line more (typed, or pasted) is only that: the box opens out by its arrows alone (Andrew's
-  way, the user's call, Dec 17, after a day of Shift+Enter opening it). Its arrows at the left under the box (`Maximize2`,
+  way, the user's call, Dec 17, after a day of Shift+Enter opening it). Its arrows at the left under the box, in `--muted` as
+  the rest of that row (Dec 20) (`Maximize2`,
   turned in once it's out: `Minimize2`; their tooltip "Expand", then "Collapse") open it out or fold it, eased, the cursor
   staying in the description; never off. + New and New › preserve the current expansion state.
   The box grows up or folds over 200ms (`ease`), each part eased from just where it's drawn to just where it ends up
@@ -1284,6 +1295,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   It deletes the team's shared project data, including its environment variables. Local folders stay on disk.
   The built-in No project entry has no delete action.
   **Environment variables** lists this project's environment variable names and hides their values. An empty list shows **None**.
+  A project not shared has who they're for (Only you) just after the section's title, as every row's is after its name.
   Each key on a team project indicates Local or Shared. Eligible keys have a scope picker and confirmation naming
   the team. Everyone on that team can use and copy a shared key. Any current member can change or revoke it. Shared variables stay with the team when someone leaves.
   Local keys take priority when names match. Removing a key cannot recall earlier copies or stop running commands.
@@ -1297,17 +1309,20 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   GitHub repository is on the selected team's list. On team projects, **Automatic memories** and **Memory model** each start
   on **Use global** with the current default in parentheses. Each can be overridden independently for this
   account, team and project on this device. Both show **Only you**. When saving is off, Memory model stays
-  visible and disabled. **View memories** opens the team’s synced folder even when saving is off: in it a folder for each
+  visible and disabled. **Memories**, a row as the others (Syncs across the team just after its name), has View memories at
+  its right, which opens the team’s synced folder even when saving is off: in it a folder for each
   teammate, named for them, their agents' memories in this project in it, one file each, named for it (its name, its
   author, how it was made and when, then what it says), and a README saying so (the user's call, Dec 19: "memory folder
   with a subfolder per person with that person's agent's memories which are writeonly by the person and readonly by
   all": the team's database lets each person change only their own and everyone read all; the folder is a copy, synced
   in place, its local edits overwritten).
-  **Skills** (Skills) lists the team's skills for the project by name, each its name then when to use it (`--muted`, cut
-  short), its ⋯ Delete skill… (asked first: no agent of the project gets it then, teammates' too); opened, its Name, When
+  **Skills** (Skills) lists the team's skills for the project by name, rows of its card (the user's call, Dec 20: "skill
+  files should be listed out by name"), each its name then when to use it (`--muted`, cut short), Delete skill… (a trash)
+  at its right (asked first: no agent of the project gets it then, teammates' too); none, No skills; opened, its Name, When
   to use it and What it says, each saved as it's left, all three together, one after another (one saved a moment before
   never undone); a teammate's change meanwhile, none saved over it, an error popup saying so, and the skill shown as it is
-  now. New skill under them makes one (new-skill), opened; View skills opens their synced folder. Read again as the
+  now. New skill, an Add's row under them, makes one (new-skill), opened; Open skills folder, at the section's title's right
+  (as Closed chats' Delete all), opens their synced folder. Read again as the
   section's shown and as the app's come back to, so a teammate's change shows. A project not on the team's list (or
   signed out) has none: a line saying skills are the team's.
   On team projects, owners edit the shared **AI GitHub instructions** and members can read them.
@@ -1675,9 +1690,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   30 makers' own servers on the web, picked by hand (`main/plugins/curated.ts`), each its logo; searched, those that match,
   then the registry's (none twice; more as it's scrolled to its end; a search not answered yet keeps the last one's list
   till its own comes, never a spinner in its place). Each plugin a large list item: its logo, its name, a detail (an added one's state: its tools'
-  count, "Sign in needed", why it failed, in `--danger`; a listed one's description; another app's, which app and its
-  address or command), and at its right its one action as a small button (Add, whatever it takes to add: on the web or a
-  package, or from another app; Sign in, Enter key, Retry), a spinner while it's at it, and an added one's ⋯ (Remove…). An added one, connected, opens (its caret after its
+  count, "Connecting…", "Signing in…", "Sign in needed", why it failed, in `--danger`; a listed one's description; another
+  app's, which app and its address or command), and at its right its one action as a small button, rightmost (+ Add,
+  whatever it takes to add: on the web or a package, or from another app; Sign in, Enter key, Retry, Cancel), a spinner while
+  it's at it, and an added one's Remove… (a trash, asked first) at the button's left. Its list is read again as any
+  plugin connects, fails or wants signing in, whether Plugins is showing or not (main.tsx's `plugins:changed`: read as
+  Settings is reached, while each was still connecting, it showed Connecting forever where they were done before Plugins
+  was opened, Dec 20). An added one, connected, opens (its caret after its
   name) to its tools, compact list items under its name, each with a picker at its right: Ask or Allow. Adding asks first,
   in an alert ("Add Weather"; a package's, "Add Files?"), for what's needed (keys, as labeled fields) and, for a package,
   shows the command it will run (Code), its button Add.
@@ -1693,23 +1712,36 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   sidebar row's) and name, in groups a little apart (12): Account and Team; New projects to Internal prompts; Closed chats
   and Archived worktrees; About (the redesign's, Dec 20). New projects follows Team. Each team’s project links show a
   folder, its name and a chevron after it, never at the row's far end (the user's call, Dec 20, of the redesign's "long
-  rows with a right arrow that looks weird"), each row 36 tall, under its list's label at the column's edge. The ⋯ beside a
-  link opens its menu. Beside the navigation, every section, one under the other, 40 apart, in a column at most 600 wide in
+  rows with a right arrow that looks weird"), each row 40 tall, under its list's label at the column's edge, nothing at
+  its right (a project's Delete project is at the end of its own settings: a card under no title, in no nav, its Delete…
+  at its right). Beside the navigation, every section, one under the other, 40 apart, in a column at most 600 wide in
   the middle, as Grok Build's Settings are (the user's call, Dec 20: "see how grokbot styles their settings? we need to make
   ours extremely similar to how they style it, no styling weirdness"; it reverses Dec 19's plain rows, no boxes or lines):
   its name, a page's title (`.settings-heading`, `--text-xl`, medium, no rule after it), then its settings in a card
   (`.settings-card`; Team's teams, each `.team-settings`, and Plugins' groups, each `.plugins-list`, cards of their own):
   rounded 12, a shade off the page (`--card`: `--text` at 3% over `--bg`), a hairline round it (`--card-line`, `--text` at
-  9%); each of its rows 12 in from its sides with a hairline over it (but the first's), at least 44 tall, its words 10 from
-  its hairlines. Every setting is one row, the same way (Dec 20: "everythings floating, nonuniform way of doing text and
-  descriptions"): at its left its name, and under it what it's for; at its right its control: a dropdown small and
-  outlined (24 tall, its words 12, `--control-line`, never words alone), a switch, a small button (24, words 12), or its
-  value in `--muted`; in Project settings its scope after it, every scope in one column at the right (a row with no name of
-  its own, View memories or Environment variables, its control at its left). A list (members, keys, join requests, a team's
-  projects) is under its name in its row, its rows 36 tall with a hairline over each; what adds to it (Add a member, Add a
-  provider) a row of its own under it, at its left. A group's name over its card (Plugins' Added, In your other apps, All
-  plugins), `--text-sm` in `--muted`. A folder (New projects' two, a project's) is one size wherever it is, 300 by 48, at
-  its row's right. A section
+  6%, faint: the user's call, Dec 20); each of its rows the card's whole width (pointed at, all of it darkened, to the
+  card's sides and its hairlines), its words 12 in, a hairline over it (but the first's), 40 tall, every row alike
+  (a team's projects', a plugin's, a list's, an Add's). Every setting is one row, the same way (Dec 20: "everythings
+  floating, nonuniform way of doing text and descriptions"): at its left its name, who it's for (in Project settings: a
+  person, Only you; two, Syncs across the team) just after it, its value next to it in `--muted` (never at the right:
+  that's for what's clicked), and under them what it's for (at most 360 wide; a folder's path, one line as far as the
+  row's buttons, cut with an ellipsis there). At its right whatever is ever edited or clicked (the user's rule, Dec 20:
+  "if something is EVER editable in settings (button, switch, text, folder picker) it always goes on RHS"): a dropdown,
+  a switch, a field (a name, typed in where it is: no Edit), a folder's picker, a button; one edited only by others (a
+  team's name for its members, an owner's GitHub instructions, Merge into with no checkout) shows its value in that same
+  place, in `--muted`. Its box (dropdown, field, picker, button) is rightmost, every card's boxes ending on one edge; an
+  icon button beside it (trash, Reset, Disconnect folder, Disconnect GitHub, Remove member) at its left, 4 from it (its
+  icon 9), seen, in `--muted`, no background pointed at (the hand alone), never a ⋯ of one; what deletes asks first. Reset
+  (an invite link's, a folder's) is VS Code's Discard All Changes, `DiscardIcon` (the user's call, Dec 20). The boxes are on the page's own color, a step back from the
+  card's, outlined (`--control-line`, `--text` at 14%), 24 tall, words 12; pointed at, `--hover` over them and the hand.
+  A list (members, keys, join requests, a team's projects) is under its name in its row, its rows under it; what adds to
+  it (Add a member, Add a provider, New skill, New team) a row of its own under it, at its left, not a box (the user's
+  rule, Dec 20: "add a XYZ which goes under a list of things, but this should look different from RHS"): a + (in
+  `--muted`) where the rows' words start, then its words; pointed at, a background. A group's name over its card
+  (Plugins' Added, In your other apps, All plugins), `--text-sm` in `--muted`. A folder (New projects' two, a project's):
+  its picker at its row's right, its folder's icon and name in it (cut short at 220), another chosen by it or dropped on
+  it; its path under the row's name; with none, Add folder… in its place. A section
   chosen is scrolled to 24 down, just under the page's top fade. Its sections' list follows the page: the one across the
   line a divider's height down (so one scrolled to is) is chosen, or at the page's end, the last. A link into Settings
   shows what it points at in the middle of the page, lit (Lit). Internal prompts (they were Skills, the user's to change,
@@ -1718,29 +1750,32 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (`internalPrompts.ts`: Push, Create PR, Merge PR, Merge branches), then the System prompt, each to read, none to change;
   each is its name at first, a chevron (12, `--faint`) before it that turns down as it opens to what it's for and its
   words; no lines between them. "Skills" is kept for skills proper (files an agent picks up by what they're for). Account: Email (Sign out at its right), then GitHub, one row for all of it (the GitHub CLI on this Mac and the
-  GitHub account linked to the Void account, which review bots go by): its `@login` with ⋯ → Disconnect GitHub (asked first, in
+  GitHub account linked to the Void account, which review bots go by): its `@login` with Disconnect GitHub at its right (an icon button, asked first, in
   red: "Void unlinks your GitHub account, and signs out the GitHub CLI if Void signed it in."; it does just that, never
   signing out one signed in before), or Not connected with Connect (Connect GitHub, straight to its steps). No GitHub
   Access (void-swarm's repositories): that was for review bots in the cloud, out of the app for now. New projects has no
-  GitHub of its own. Default project location and Default worktree location use the same 300 by 48 panels as Project
-  settings, at their rows' right. Each shows an 18px folder icon with the name over the path. Click the panel to choose a folder or drop one onto
-  it. A custom folder has Reset beside it. **Toggles** lists New worktree mode after New Task Mode, a dropdown for
+  GitHub of its own. Default project location and Default worktree location are folders as a project's is: its picker at
+  its row's right, its path under its name; a custom one, Reset at its picker's left. **Toggles** lists New worktree mode after New Task Mode, a dropdown for
   how each task, branch or review gets its worktree. “Void's version (fast)” uses copy-on-write to include
   ignored files such as node_modules. “Git's default (slow)” leaves them out. On Windows, Void copies file by file,
   so the speed labels switch places. The faster mode starts selected (`defaultWorktreeMode`).
   **Team** starts with Teammate messages, Ask by default or Accept. One choice applies to the signed-in account across all
   teams and devices. Under its name: “Should we wait for you to approve agent messages from teammates?” Each team's
-  Members are one list under its name, Add a member under it. A name (a team's, a project's) is typed over in place:
-  no box, its text at the right where its words were, what was after them (⋯, Edit) kept as room.
+  Members are one list under its name, each other member's Remove member at its right (owners'); its last row Add a member,
+  at its left, and Delete team (an owner's, but the account's only team) or Leave team at its right (the user's call,
+  Dec 20: "delete team/leave team should go in last row with add a team member but on rhs"). Its name, an owner's, a field at
+  its row's right, typed in where it is (saved as it's left or on Enter, Escape putting it back); a member's, its words
+  there in `--muted`. Its invite link a field to copy at its row's right (Copied over its end as it's copied), Reset link
+  at its left (owners').
   Each team lists its shared projects and this computer’s local projects separately. Opening another team’s
   project switches teams before displaying its settings. Any member can revoke keys left inactive by older versions.
   **Providers** and **Plugins** each manage their own connections on this computer. They apply across
   projects and stay private to this setup. Project keys appear only in their project's **Environment variables** section
   while the project is active.
   Providers that require an API key include “API” in their names throughout Settings and the model picker
-  (OpenAI API, Anthropic API). Each connected provider shows its name, how it's signed in and a ⋯ menu with Remove provider,
-  which asks first ("Remove OpenAI API?", "Its models won’t be offered till it’s connected again.", Remove in red); then, at
-  the left under them, Add a provider (a secondary button, hidden while adding one), which opens the list
+  (OpenAI API, Anthropic API). Each connected provider shows its name, how it's signed in and Remove provider (a trash) at its
+  right, which asks first ("Remove OpenAI API?", "Its models won’t be offered till it’s connected again.", Remove in red); then, at
+  the left under them, Add a provider (an Add's row: its + and words, hidden while adding one), which opens the list
   to pick one from (the coding agents first, under no heading, Claude Code's and Codex's names each with Recommended
   after them, a Count; then Popular, then All providers; its search's ×, as Escape, goes back; with none connected, the
   list's always there), then the one

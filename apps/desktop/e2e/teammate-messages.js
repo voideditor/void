@@ -131,7 +131,8 @@ async function checkRemoteMenus(page) {
   await page.locator(".remote-task").waitFor();
   const sidebarEntries = ["View in project board", ...entries];
   await check(side, true, sidebarEntries);
-  await page.keyboard.press("e");
+  // View in project board's key its word's first letter (the user's call, Dec 20: "view in project board v not e").
+  await page.keyboard.press("v");
   await board.waitFor();
   await check(side, false, sidebarEntries);
   await page.keyboard.press("o");

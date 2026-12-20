@@ -150,8 +150,8 @@ const own = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${OWN}.
     );
 
     // ---- Delete skill…: asked first, then gone from the team's server
-    await notes.locator(".skill-head button.icon-button").click();
-    await page.getByRole("menuitem", { name: "Delete skill…" }).click();
+    // Its trash, right there (no ⋯ of one: the user's call, Dec 20).
+    await notes.getByRole("button", { name: "Delete skill…", exact: true }).click();
     const ask = page.getByRole("alertdialog");
     await ask.waitFor();
     check(!!row("release-notes"), "Delete skill… asks first: nothing gone yet");

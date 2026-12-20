@@ -1316,6 +1316,14 @@
   animation: linked 0.8s ease-in-out 2;
 }
 
+/* A card's row lit (a team's project, its plan, its owner), the card's whole width: the ring inside it (the card's edges
+   would clip one outside), its corners rounded, not square (the user's call, Dec 20: "the blink ought to be rounded not sharp
+   square, rounded like the row is"). */
+:is(.team-project-row, .settings-card .setting, .team-settings > .setting, .share-member)[data-linked] {
+  border-radius: var(--radius-md);
+  animation-name: linked-in;
+}
+
 @keyframes linked {
   from,
   75%,
@@ -1327,6 +1335,20 @@
   60% {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+  }
+}
+
+@keyframes linked-in {
+  from,
+  75%,
+  to {
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+  }
+  15%,
+  60% {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
   }
 }
 

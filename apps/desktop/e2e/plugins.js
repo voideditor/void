@@ -494,8 +494,8 @@ async function browse(url) {
   check(asked.code_challenge_method === "S256" && asked.code_challenge?.length >= 43, "with a PKCE challenge (S256)");
   check(CIMD.redirect_uris.includes(asked.redirect_uri) && /^http:\/\/127\.0\.0\.1:\d+\/callback$/.test(asked.redirect_uri), "it comes back to the app's loopback, which the document lists", asked.redirect_uri);
   check(asked.resource === `${base}/notes/mcp` && !!asked.state, "for the server's resource, with a state", asked);
-  await until(async () => (await detail("notes")) === "Signing in", "Notes signing in", 5000).catch(() => {});
-  check((await detail("notes")) === "Signing in" && (await button("notes", "Cancel").count()) === 1, "while it signs in, the plugin says so, with Cancel");
+  await until(async () => (await detail("notes")) === "Signing in…", "Notes signing in", 5000).catch(() => {});
+  check((await detail("notes")) === "Signing in…" && (await button("notes", "Cancel").count()) === 1, "while it signs in, the plugin says so, with Cancel");
   await shot("signing-in");
   const back = await browse(notesUrl.href);
   check(back.status === 200 && /Signed in/.test(back.text), "back from the browser, its page says it's signed in", back);
@@ -645,8 +645,8 @@ async function browse(url) {
   const before = seen.token.length;
   void page.evaluate(() => window.api.reconnectPlugin("notes").catch(() => {}));
   await until(() => seen.token.slice(before).some((t) => t.mode === "cimd" && t.grant_type === "refresh_token"), "Notes' token's refresh asked for");
-  await row("notes").locator('button[aria-label="More"]').click();
-  await page.getByRole("menuitem", { name: "Remove…" }).click();
+  // Its trash, right there (no ⋯ of one: the user's call, Dec 20).
+  await row("notes").getByRole("button", { name: "Remove…", exact: true }).click();
   const confirm = page.getByRole("alertdialog");
   await confirm.waitFor();
   check((await confirm.locator(".alert-title").textContent()) === "Remove “Notes”?", "Remove asks first");

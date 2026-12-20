@@ -107,7 +107,8 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
     await settings.waitFor({ state: "detached" });
   };
   /** Settings › Worktrees' row: the folder's name and path, and whether it has Reset. */
-  const shown = async () => ({ name: await folder.locator(".folder-name").textContent(), path: await folder.locator(".folder-path").textContent(), reset: await reset.count() });
+  // Its name in its picker, its path under the row's name.
+  const shown = async () => ({ name: await folder.locator(".folder-name").textContent(), path: await section.locator(".setting-about .folder-path").textContent(), reset: await reset.count() });
   /** Sends `text` from the project's Kanban, for a task in a new worktree. */
   const startChat = async (text) => {
     await project.hover();

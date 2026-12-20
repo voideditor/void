@@ -1,13 +1,13 @@
 import type { FileUIPart } from "ai";
 import clsx from "clsx";
-import { CircleArrowUp, LoaderCircle, Plus, Square } from "lucide-react";
+import { Camera, CircleArrowUp, LoaderCircle, Paperclip, Plus, Square } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useStacked } from "./boxStack";
 import { useDictation } from "./Dictation";
-import { platform } from "./api";
+import { api, errorMessage, platform } from "./api";
 import { attachmentsOf, TURNED_AWAY } from "./attachments";
 import { FileCards, useFileTarget } from "./FileCards";
-import { Tip } from "./Tip";
+import { MoreMenu, type MenuEntry } from "./RightClickMenu";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Keys } from "./ui/Keys";
 
@@ -195,13 +195,23 @@ export function Composer(composer: ComposerProps) {
 function AddFiles({ onAttach, onError }: { onAttach: ComposerProps["onAttach"]; onError: (message: string | null) => void }) {
   const picker = useRef<HTMLInputElement>(null);
   if (!onAttach) return null;
+  // A part of the screen, picked as the Mac's screenshot picks it (main/screenshot.ts), attached as a dropped image is.
+  const shoot = () =>
+    void api.takeScreenshot().then(
+      (shot) => shot && onAttach([{ type: "file", ...shot }]),
+      (err: unknown) => onError(errorMessage(err)),
+    );
+  // A menu of what it adds, as Claude's + is (the user's call, Dec 20: "+ should open a menu with options, not just have file
+  // system picker immediatel open").
+  const entries: MenuEntry[] = [
+    { label: "Add files or photos", icon: <Paperclip size={14} />, run: () => picker.current?.click() },
+    ...(platform === "darwin" ? [{ label: "Take a screenshot", icon: <Camera size={14} />, run: shoot }] : []),
+  ];
   return (
     <>
-      <Tip label="Add files or photos">
-        <button type="button" className="icon-button composer-add" aria-label="Add files or photos" onClick={() => picker.current?.click()}>
-          <Plus size={16} />
-        </button>
-      </Tip>
+      <MoreMenu className="icon-button composer-add" label="Add" align="start" entries={entries}>
+        <Plus size={16} />
+      </MoreMenu>
       <input
         ref={picker}
         type="file"

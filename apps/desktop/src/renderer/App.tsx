@@ -4,7 +4,7 @@ import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef, type Layout } from "react-resizable-panels";
 import { isSpecTask } from "../shared/newChat";
-import type { AppState, UserRequest, WorkItem } from "../shared/types";
+import { NO_PROJECT, type AppState, type UserRequest, type WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { ImageViewer, useImageViewerOpen, useWindowDrops } from "./FileCards";
@@ -387,6 +387,7 @@ function Dialogs({ shell, actions }: PageProps) {
           onClose={() => shell.setProjectSettingsFor(null)}
           onRename={(name) => renameProject(project.id, name)}
           onSetFolder={(path) => (project.remote ? setUpFolder(project.id, path ?? undefined) : setProjectFolder(project.id, path))}
+          onDelete={project.id === NO_PROJECT ? undefined : () => actions.deleteProject(state.cloud.currentTeam, project)}
         />
       )}
     </>

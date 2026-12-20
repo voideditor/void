@@ -44,6 +44,16 @@ export const RepeatsIcon = createLucideIcon("Repeats", [
   ["path", { d: "M6.5 15.25 3.5 17.5 6.5 19.75Z", fill: "currentColor", key: "bottom-head" }],
 ]);
 
+/**
+ * Reset (an invite link's, a folder's): VS Code's Discard All Changes (its codicon's `discard`), drawn as lucide's are: an L-shaped
+ * head at its top left, its line round a half circle at its right and down to its foot (the user's call, Dec 20: "different
+ * reset arrow symbol like what vscode uses to reset all changes"; lucide's RotateCcw till then).
+ */
+export const DiscardIcon = createLucideIcon("Discard", [
+  ["path", { d: "M4.4 3.7v7.56h7.5", key: "head" }],
+  ["path", { d: "M4.4 11.26 10.41 5.25a5.3 5.3 0 0 1 7.5 7.5L10.46 20.2", key: "line" }],
+]);
+
 export const SessionIcon = createLucideIcon("Session", [
   ["path", { d: "M6 8.5h6a3.5 3.5 0 0 1 3.5 3.5v2a3.5 3.5 0 0 1-3.5 3.5H8.5l-3 2.5v-2.6A3.5 3.5 0 0 1 2.5 14v-2A3.5 3.5 0 0 1 6 8.5Z", key: "front" }],
   ["path", { d: "M9 8.5V7a3.5 3.5 0 0 1 3.5-3.5h5.5A3.5 3.5 0 0 1 21.5 7v2A3.5 3.5 0 0 1 18 12.5h-2.5", key: "back" }],

@@ -1,14 +1,14 @@
-import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Blocks, LoaderCircle } from "lucide-react";
+import { Blocks, LoaderCircle, Plus, Trash2 } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ImportableServer, PluginInfo, PluginInput, PluginStatus, RegistryServer } from "../../shared/types";
-import { api, on } from "../api";
+import { api } from "../api";
 import { useConfirm } from "../ConfirmDialog";
 import { Picker } from "../Picker";
-import { MoreMenu } from "../RightClickMenu";
 import { Caret } from "../ui/Caret";
+import { IconAction } from "../settings/ProjectSettings";
 import { DialogClose } from "../ui/DialogClose";
 import { showError, useErrorPopup } from "../ui/ErrorPopups";
 import { SearchField } from "../ui/SearchField";
@@ -17,9 +17,8 @@ import "./Plugins.css";
 
 const pluginsKey = ["plugins"];
 
+/** Read again as they change (main.tsx's plugins:changed). */
 export function usePlugins() {
-  const client = useQueryClient();
-  useEffect(() => on("plugins:changed", () => void client.invalidateQueries({ queryKey: pluginsKey })), [client]);
   return useQuery({ queryKey: pluginsKey, queryFn: api.plugins }).data;
 }
 
@@ -153,7 +152,13 @@ function Logo({ url, dark }: { url: string | null; dark?: string | undefined }) 
 }
 
 const spinner = (label: string) => <LoaderCircle size={14} className="spin plugin-spinner" aria-label={label} />;
-const button = (label: string, onClick: () => void, className = "button small") => <button type="button" className={className} onClick={onClick}>{label}</button>;
+// An Add's + before its word, in its box (the user's call, Dec 20: "Add buttons should have a + to their left in the box").
+const button = (label: string, onClick: () => void, className = "button small") => (
+  <button type="button" className={className} onClick={onClick}>
+    {label === "Add" && <Plus size={14} />}
+    {label}
+  </button>
+);
 const attempt = (title: string, task: Promise<unknown>) => void task.catch((err: unknown) => showError(title, err));
 
 /** A plugin that isn't added: its logo, name and what it does; at its end, a spinner while it's being added (`busy`). */
@@ -178,7 +183,8 @@ const PERMISSIONS = [
   { value: "ask", label: "Ask" },
   { value: "allow", label: "Allow" },
 ];
-const WAITING: Record<PluginStatus["state"], string> = { connecting: "Connecting", connected: "", "sign-in": "Sign in needed", "signing-in": "Signing in", keys: "Needs a key", failed: "" };
+// Under way, its ellipsis (the user's call, Dec 20: "connecting doesnt have Connecting...").
+const WAITING: Record<PluginStatus["state"], string> = { connecting: "Connecting…", connected: "", "sign-in": "Sign in needed", "signing-in": "Signing in…", keys: "Needs a key", failed: "" };
 
 function AddedRow({ plugin, adding }: { plugin: PluginInfo; adding: Adding }) {
   const confirm = useConfirm();
@@ -186,10 +192,14 @@ function AddedRow({ plugin, adding }: { plugin: PluginInfo; adding: Adding }) {
   const { id, title, status } = plugin;
   const tools = status.state === "connected" ? status.tools : null;
   const error = "error" in status ? status.error : undefined;
-  const actions: Record<PluginStatus["state"], ReactNode> = {
-    connecting: spinner("Connecting"),
+  // While it's under way, a spinner at the trash's left; a button (Sign in, Enter key, Retry, Cancel) rightmost, the trash at
+  // its left (the user's rule, Dec 20: "black boxes in settings always go rightmost of the row, and other buttons on the right
+  // must go to blackbox's left").
+  const busy = adding.busy.includes(id) || status.state === "connecting";
+  const boxes: Record<PluginStatus["state"], ReactNode> = {
+    connecting: null,
     connected: null,
-    "signing-in": <>{spinner("Signing in")}{button("Cancel", () => void api.cancelPluginSignIn(id), "button ghost small")}</>,
+    "signing-in": button("Cancel", () => void api.cancelPluginSignIn(id), "button ghost small"),
     "sign-in": button("Sign in", () => adding.signIn(plugin)),
     keys: button("Enter key", () => adding.keys(plugin)),
     failed: button("Retry", () => attempt(`Couldn’t connect ${title}`, api.reconnectPlugin(id))),
@@ -206,8 +216,9 @@ function AddedRow({ plugin, adding }: { plugin: PluginInfo; adding: Adding }) {
           <span className={clsx("list-detail", error !== undefined && "plugin-failed")}>{tools ? `${tools.length} ${tools.length === 1 ? "tool" : "tools"}` : (error ?? WAITING[status.state])}</span>
         </button>
         <span className="plugin-end">
-          {adding.busy.includes(id) ? spinner("Connecting") : actions[status.state]}
-          <MoreMenu className="icon-button small" entries={[{ label: "Remove…", run: remove, danger: true }]} />
+          {busy ? spinner("Connecting") : status.state === "signing-in" && spinner("Signing in")}
+          <IconAction label="Remove…" onClick={remove}><Trash2 size={14} /></IconAction>
+          {!adding.busy.includes(id) && boxes[status.state]}
         </span>
       </div>
       {open && tools && (

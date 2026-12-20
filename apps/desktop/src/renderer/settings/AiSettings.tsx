@@ -1,18 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Command } from "cmdk";
-import { ChevronLeft, LoaderCircle, Trash2 } from "lucide-react";
+import { ChevronLeft, LoaderCircle, Plus, Trash2 } from "lucide-react";
 import { RadioGroup } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
 import type { ConnectField, ConnectMethod, ProviderChoice, AiSettings as Settings, SignInWay } from "../../shared/types";
 import { api, errorMessage, on } from "../api";
 import { useConfirm } from "../ConfirmDialog";
-import { MoreMenu } from "../RightClickMenu";
 import { useErrorPopup } from "../ui/ErrorPopups";
 import { PERMISSIONS } from "../PermissionPicker";
 import { Picker } from "../Picker";
 import { aiSettingsKey as settingsKey, setAutoApprove, setDefaultModel, setChatMode, useAiSettings } from "../queries";
 import { SearchField } from "../ui/SearchField";
-import { Setting } from "./ProjectSettings";
+import { IconAction, Setting } from "./ProjectSettings";
 import { SignInTerminal } from "./SignInTerminal";
 import "./Settings.css";
 
@@ -71,9 +70,9 @@ export function ProviderSettings({ active, onUnsavedChange, onEscapeChange, sign
     <>
       {settings.providers.map((p) => (
         <div key={p.id} className="setting">
-          <span className="setting-label"><span className="setting-name">{p.name}</span></span>
-          <span className="provider-how">{p.how}</span>
-          <MoreMenu className="icon-button small" entries={[{ label: "Remove provider", icon: <Trash2 size={14} />, run: () => remove(p), danger: true }]} />
+          {/* How it's signed in, by its name (its value); its trash at the row's right, asked first. */}
+          <span className="setting-label"><span className="setting-name">{p.name}</span><span className="setting-value provider-how">{p.how}</span></span>
+          <IconAction label="Remove provider" onClick={() => remove(p)}><Trash2 size={14} /></IconAction>
         </div>
       ))}
       {/* With none yet, straight to the list. */}
@@ -91,7 +90,8 @@ export function ProviderSettings({ active, onUnsavedChange, onEscapeChange, sign
       ) : (
         // Its words, at the left, as the page's other buttons are; while one's being added, the list or its form in its place.
         <div className="connect-buttons">
-          <button type="button" className="button connect-another" onClick={() => setConnecting(true)}>
+          <button type="button" className="button add-row connect-another" onClick={() => setConnecting(true)}>
+            <Plus size={14} />
             Add a provider
           </button>
         </div>

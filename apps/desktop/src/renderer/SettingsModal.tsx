@@ -1,19 +1,18 @@
-import { ArchiveRestore, ArrowLeft, Blocks, BookOpen, Brain, FolderArchive, FolderPlus, GitBranch, Info, KeyRound, MessageSquareX, ScrollText, Settings2, SlidersHorizontal, Trash2, UserRound, UsersRound, Variable, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Blocks, BookOpen, Brain, FolderArchive, FolderPlus, GitBranch, Info, KeyRound, MessageSquareX, ScrollText, Settings2, SlidersHorizontal, Trash2, Undo2, UserRound, UsersRound, Variable, type LucideIcon } from "lucide-react";
 import { Dialog, VisuallyHidden } from "radix-ui";
 import { Fragment, Suspense, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import type { AppState, PluginIcons } from "../shared/types";
-import { light } from "./lit";
+import { light, takeDeleteLight } from "./lit";
 import { api } from "./api";
 import { queryClient } from "./queries";
-import { MoreMenu } from "./RightClickMenu";
 import { AccountSettings } from "./settings/AccountSettings";
 import { ChatSettings, ProviderSettings } from "./settings/AiSettings";
 import { AppearanceSettings, BrowserSettings, CaffeinateSettings, PrivacySettings, ReviewSettings, TeammateSettings, UpdateSettings, WorktreeModeSetting } from "./settings/ConfigurationSettings";
 import { GitSettings } from "./settings/GitSettings";
 import { MemoryControls } from "./settings/MemorySettings";
-import { memoryQuery, MemorySetting, projectAccess, ProjectGeneralSettings, projectMemoryScope, type ProjectListActions, type ProjectSettingsProps } from "./settings/ProjectSettings";
+import { DeleteProject, memoryQuery, MemorySetting, projectAccess, ProjectGeneralSettings, projectMemoryScope, SettingScope, type ProjectListActions, type ProjectSettingsProps } from "./settings/ProjectSettings";
 import { ProjectSkills } from "./settings/ProjectSkills";
 import { ProjectsSettings } from "./settings/ProjectsSettings";
 import { ProjectKeys } from "./settings/SavedKeys";
@@ -66,7 +65,7 @@ export function whenSettingsRead(open: () => void): void {
 
 /** Settings' sections (sectionsOf). */
 export type SettingsSection = "account" | "share" | "projects" | "providers" | "plugins" | "configurations" | "internal-prompts" | "archived" | "worktrees" | "about";
-type ProjectSection = "general" | "env-vars" | "memories" | "skills" | "git";
+type ProjectSection = "general" | "env-vars" | "memories" | "skills" | "git" | "delete";
 
 /**
  * Where a link goes (SettingsLink): its section, and the part it points at there, which is shown in the page's middle and lit
@@ -80,7 +79,8 @@ function placeOf(link: SettingsLink): { section: SettingsSection; part: string }
     case "team-members":
       return { section: "share", part: `.team-settings[data-team="${CSS.escape(link.teamId)}"] .share-owner` };
     case "team-project":
-      return { section: "share", part: `.team-projects[data-current] [data-project-id="${CSS.escape(link.projectId)}"]` };
+      // Its whole row lit, not only its name (the user's call, Dec 20: "it should blink the whole row").
+      return { section: "share", part: `.team-projects[data-current] .team-project-row:has(> [data-project-id="${CSS.escape(link.projectId)}"])` };
     case "new-team":
       return { section: "share", part: ".share-new .button" };
     case "add-provider":
@@ -101,14 +101,20 @@ interface Section<Id extends string = SettingsSection> {
   apart?: boolean;
   /** Its own cards (Team's teams, Plugins' groups): its settings not put in one. */
   bare?: boolean;
+  /** At the right of its title (Closed chats' and Archived worktrees' Delete all). */
+  action?: ReactNode;
+  /** Not in the nav and no title of its own: Project settings' last, Delete project. */
+  unlisted?: boolean;
   content: ReactNode;
 }
 
 interface SettingsActions extends ProjectListActions {
   unarchive: (threadId: string) => void;
   remove: (threadId: string) => void;
+  removeAll: (threadIds: string[]) => void;
   restoreWorktree: (projectId: string, worktreePath: string) => void;
   deleteWorktree: (projectId: string, worktreePath: string) => void;
+  deleteWorktrees: (trees: { projectId: string; path: string }[]) => void;
 }
 
 interface SettingsModalProps {
@@ -161,8 +167,11 @@ export function SettingsModal({ open, onOpenChange, section, onSectionChange, st
 }
 
 /** Keep Settings mounted when following a project link, including its scroll position and unfinished forms. */
-export function ProjectSettingsPage({ project, cloud, onClose, ...props }: ProjectSettingsProps & { cloud: AppState["cloud"]; onClose: () => void }) {
-  const [shown, setShown] = useState<ProjectSection>("general");
+export function ProjectSettingsPage({ project, cloud, onClose, onDelete, ...props }: ProjectSettingsProps & { cloud: AppState["cloud"]; onClose: () => void; onDelete?: (() => void) | undefined }) {
+  // Opened from its menu's Delete project…: at its end, Delete project lit (the user's call, Dec 20: delete "in that project's
+  // settings and at the bottom").
+  const [deleting] = useState(() => !!onDelete && takeDeleteLight(project.id));
+  const [shown, setShown] = useState<ProjectSection>(deleting ? "delete" : "general");
   const access = projectAccess(project, cloud);
   const scope = access === "owner" || access === "member" ? projectMemoryScope(project) : null;
   const sections: Section<ProjectSection>[] = [
@@ -174,7 +183,12 @@ export function ProjectSettingsPage({ project, cloud, onClose, ...props }: Proje
       heading: <Tip label={project.name} cut><span className="label">{project.name}</span></Tip>,
       content: <ProjectGeneralSettings project={project} {...props} />,
     },
-    { id: "env-vars", label: "Environment variables", icon: Variable, content: <ProjectKeys project={project} cloud={cloud} /> },
+    // Who they're for (a project not shared: only you), just after its name, as every row's is after its name (the user's call,
+    // Dec 20: "HAVE CONSISTENCY"); a shared project's each say theirs.
+    {
+      id: "env-vars", label: "Environment variables", icon: Variable, content: <ProjectKeys project={project} cloud={cloud} />,
+      ...(!project.gitScope && { heading: <>Environment variables<SettingScope scope="local" /></> }),
+    },
     {
       id: "memories", label: "Memories", icon: Brain,
       content: (
@@ -185,8 +199,10 @@ export function ProjectSettingsPage({ project, cloud, onClose, ...props }: Proje
       ),
     },
     // Its skills, every agent of it gets (docs/design.md, Skills), its team's, kept on its server as its memories are.
-    { id: "skills", label: "Skills", icon: BookOpen, content: <ProjectSkills key={scope ? `${scope.teamId}/${scope.userId}/${project.id}` : "unavailable"} scope={scope} /> },
+    { id: "skills", label: "Skills", icon: BookOpen, bare: true, content: <ProjectSkills key={scope ? `${scope.teamId}/${scope.userId}/${project.id}` : "unavailable"} scope={scope} /> },
     { id: "git", label: "AI GitHub instructions", icon: GitBranch, headingClass: "settings-heading git-settings-label", content: <GitSettings project={project} access={access} /> },
+    // Last, its own card, under no title, in no nav: Delete project.
+    ...(onDelete ? [{ id: "delete" as const, label: "Delete project", icon: Trash2, unlisted: true, content: <DeleteProject onDelete={onDelete} /> }] : []),
   ];
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
@@ -206,7 +222,7 @@ export function ProjectSettingsPage({ project, cloud, onClose, ...props }: Proje
           }}
         >
           <VisuallyHidden.Root asChild><Dialog.Title>Project settings for {project.name}</Dialog.Title></VisuallyHidden.Root>
-          <SettingsPage sections={sections} shown={shown} part={null} onShownChange={setShown} unsaved={false} />
+          <SettingsPage sections={sections} shown={shown} part={deleting && shown === "delete" ? ".setting" : null} onShownChange={setShown} unsaved={false} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -261,8 +277,8 @@ function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactN
     { id: "plugins", label: "Plugins", icon: Blocks, bare: true, content: <Suspense fallback={null}><PluginsPage /></Suspense> },
     { id: "configurations", label: "Toggles", icon: SlidersHorizontal, content: <><ChatSettings /><WorktreeModeSetting /><MemoryControls /><ReviewSettings /><CaffeinateSettings /><AppearanceSettings /><BrowserSettings /><PrivacySettings /></> },
     { id: "internal-prompts", label: "Internal prompts", icon: ScrollText, content: <InternalPromptsSettings /> },
-    { id: "archived", label: "Closed chats", icon: MessageSquareX, apart: true, content: <ArchivedList empty="No closed chats" back={{ label: "Restore", icon: ArchiveRestore }} items={chats} /> },
-    { id: "worktrees", label: "Archived worktrees", icon: FolderArchive, content: <ArchivedList empty="No archived worktrees" back={{ label: "Restore", icon: ArchiveRestore }} items={trees} /> },
+    { id: "archived", label: "Closed chats", icon: MessageSquareX, apart: true, content: <ArchivedList empty="No closed chats" back={{ label: "Restore", icon: Undo2 }} items={chats} />, action: chats.length > 0 && <button type="button" className="button" onClick={() => actions.removeAll(archived.map((t) => t.id))}>Delete all</button> },
+    { id: "worktrees", label: "Archived worktrees", icon: FolderArchive, content: <ArchivedList empty="No archived worktrees" back={{ label: "Restore", icon: Undo2 }} items={trees} />, action: trees.length > 0 && <button type="button" className="button" onClick={() => actions.deleteWorktrees(worktrees.map(({ project, worktree }) => ({ projectId: project.id, path: worktree.path })))}>Delete all</button> },
     { id: "about", label: "About", icon: Info, apart: true, content: <UpdateSettings /> },
   ];
 }
@@ -283,13 +299,29 @@ function ArchivedList({ items, empty, back }: { items: Archived[]; empty: string
         <li key={key}>
           <NameIn id={key} className="label" text={label} />
           {where !== null && <span className="where">{where}</span>}
+          {/* Restore, an arrow back (the user's call, Dec 20: "restore icon ought to be an arrow"), and its trash beside it,
+              asked first (never a menu of one). */}
           <Tip label={back.label}>
-            <button type="button" className="icon-button small" aria-label={`${back.label} ${label}`} onClick={onBack}><back.icon size={14} /></button>
+            <button type="button" className="icon-button small setting-action" aria-label={`${back.label} ${label}`} onClick={onBack}><back.icon size={14} /></button>
           </Tip>
-          <MoreMenu className="icon-button small" entries={[{ label: "Delete", icon: <Trash2 size={14} />, run: onDelete, danger: true }]} />
+          <Tip label="Delete">
+            <button type="button" className="icon-button small setting-action" aria-label={`Delete ${label}`} onClick={onDelete}><Trash2 size={14} /></button>
+          </Tip>
         </li>
       ))}
     </ul>
+  );
+}
+
+/** A section: its title (and what's at its right: Delete all), then its settings in a card, as Grok Build's are (the user's
+ * call, Dec 20); Team's and Plugins' cards their own. */
+function SectionView<Id extends string>({ section: s, state }: { section: Section<Id>; state: string | undefined }) {
+  return (
+    <section className="settings-section" data-section={s.id} data-state={state} aria-label={s.label}>
+      {!s.unlisted && <h2 className={s.headingClass ?? "settings-heading"}>{s.heading ?? s.label}</h2>}
+      {s.action && <div className="settings-heading-action">{s.action}</div>}
+      {s.bare ? s.content : <div className="settings-card">{s.content}</div>}
+    </section>
   );
 }
 
@@ -385,7 +417,7 @@ function SettingsPage<Id extends string>({ sections, shown, part, onShownChange,
       if (Math.abs(topOf(view, pinned) - to.top) < 1) return;
     }
     scrolledTo.current = null;
-    const current = sectionAcross(view, sections);
+    const current = sectionAcross(view, listed);
     if (!current || current === inView.current) return;
     inView.current = current;
     onShownChange(current);
@@ -396,6 +428,7 @@ function SettingsPage<Id extends string>({ sections, shown, part, onShownChange,
     onShownChange(id);
   };
   const state = (id: Id) => (id === shown ? "active" : "inactive");
+  const listed = sections.filter((s) => !s.unlisted);
 
   return (
     <>
@@ -403,7 +436,7 @@ function SettingsPage<Id extends string>({ sections, shown, part, onShownChange,
         <div className="titlebar" />
         {/* Back atop its sections (the user's call, Dec 19: "shouldnt Back be in the sidebar not the top bar?"). */}
         <SettingsExit unsaved={unsaved} />
-        {sections.map((s) => (
+        {listed.map((s) => (
           <button key={s.id} type="button" className="settings-nav-item" data-apart={s.apart || undefined} data-state={state(s.id)} aria-current={s.id === shown || undefined} onClick={() => choose(s.id)}>
             <s.icon size={14} />
             <span className="label">{s.label}</span>
@@ -413,13 +446,7 @@ function SettingsPage<Id extends string>({ sections, shown, part, onShownChange,
       <div className="page-main">
         <div className="titlebar" />
         <div className="settings-page" ref={page} onScroll={onScroll} onPointerDown={stopKeeping} onKeyDown={stopKeeping} onWheel={stopKeeping}>
-          {sections.map((s) => (
-            <section key={s.id} className="settings-section" data-section={s.id} data-state={state(s.id)} aria-label={s.label}>
-              <h2 className={s.headingClass ?? "settings-heading"}>{s.heading ?? s.label}</h2>
-              {/* Its settings in a card, as Grok Build's are (the user's call, Dec 20); Team's and Plugins' their own. */}
-              {s.bare ? s.content : <div className="settings-card">{s.content}</div>}
-            </section>
-          ))}
+          {sections.map((s) => <SectionView key={s.id} section={s} state={state(s.id)} />)}
         </div>
       </div>
     </>

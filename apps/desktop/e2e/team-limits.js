@@ -265,7 +265,8 @@ async function limits(app, page, db, data) {
   await create.locator("input").fill("Design");
   await create.getByRole("button", { name: "Create team" }).click();
   await create.getByRole("button", { name: "New team" }).waitFor();
-  await page.locator(".team-settings .setting-value", { hasText: /^Design$/ }).waitFor();
+  // Its name a field at its row's right, typed in where it is (its maker its owner).
+  await page.waitForFunction(() => [...document.querySelectorAll(".team-settings .setting-field")].some((el) => el.value === "Design"));
   assert.equal(db.orgs.length, 3);
   assert.equal(await page.locator(".alert").count(), 0);
   db.team_subscriptions.push({ org_id: ACME, payer_id: ME });

@@ -35,6 +35,7 @@ import { reviewRunHandlers } from "./reviewRuns";
 import { reviewHandlers } from "./reviews";
 import { stopLeftovers } from "./runaway";
 import { saveImage } from "./saveImage";
+import { takeScreenshot } from "./screenshot";
 import { handleShortcuts } from "./shortcuts";
 import { liveProject, stateChanged } from "./state";
 import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
@@ -172,6 +173,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...prReviewHandlers,
     ...(await caffeinateHandlers()),
     saveImage,
+    takeScreenshot,
     // A chat's background agents and commands, for their tabs (docs/design.md, A run): what they've done, and the user's Stop.
     taskLog: async (threadId, id) => workLog(threadId, id) ?? (await backgroundLog(store, threadId, id)),
     stopTask: async (threadId, id) => {

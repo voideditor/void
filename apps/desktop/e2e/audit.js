@@ -616,7 +616,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   const viewMemories = projectSettings.getByRole("button", { name: "View memories", exact: true });
   const skills = await projectSettings.locator('[data-setting="Skills"]').count();
   check(
-    same(repo, ["Name", "Folder", "Automatic memories", "Memory model", "Commits", "Push", "Pull requests", "Create PR", "Merge PR", "Merge into"]) &&
+    same(repo, ["Name", "Folder", "Automatic memories", "Memory model", "Memories", "Commits", "Push", "Pull requests", "Create PR", "Merge PR", "Merge into"]) &&
       (await projectSettings.locator('[data-section="env-vars"] h2').textContent()) === "Environment variables" &&
       (await viewMemories.isVisible()) && (await viewMemories.isDisabled()) && !skills && (await page.locator(".page.settings").count()) === 1 &&
       chevrons.length > 0 && chevrons.every((off) => off < 0.6),

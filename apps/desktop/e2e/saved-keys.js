@@ -58,7 +58,7 @@ save("plugin-secrets", {
     await nav("Providers").click();
     const providers = settings.locator('[data-section="providers"][data-state="active"]');
     const anthropic = providers.locator(".setting:has(.provider-how)").filter({ has: page.getByText("Anthropic API", { exact: true }) });
-    await anthropic.getByRole("button", { name: "More", exact: true }).waitFor();
+    await anthropic.getByRole("button", { name: "Remove provider", exact: true }).waitFor();
     await nav("Plugins").click();
     const plugins = settings.locator('[data-section="plugins"][data-state="active"]');
     await plugins.locator('[data-plugin="weather"] .plugin-open').waitFor();

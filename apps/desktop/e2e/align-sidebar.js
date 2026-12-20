@@ -450,12 +450,14 @@ function projectSettings() {
   const folder = m.querySelector(".project-folder-setting");
   return {
     header: settingsHeader(page),
+    // Its picker at the row's right (its folder's icon and name), its path under the row's name.
     folder: folder && {
       box: box(folder),
       icons: [...folder.querySelectorAll("svg")].map(box),
       name: box(folder.querySelector(".folder-name")),
-      path: box(folder.querySelector(".folder-path")),
+      path: box(folder.closest(".setting").querySelector(".folder-path")),
       label: box(folder.closest(".setting").querySelector(".setting-name")),
+      row: box(folder.closest(".setting")),
     },
     envVars: [...m.querySelectorAll('[data-setting="Environment variables"] .setting-list li')].map((li) => ({ box: box(li), icons: [...li.querySelectorAll("svg")].map(box), name: text(li.querySelector(".setting-list-name")) })),
   };
@@ -790,7 +792,8 @@ function checkTips(theme, name, list) {
 /**
  * The new chat's box, its + first (Claude's bar's): the other agents' chats over it and its Expander under it line up with the
  * +, not its words, a column of icons down the box's left (their logos' and its icon's middles on the +'s icon's, within 1);
- * the list's heading where its logos start; the words 8 after the +, as a chat's.
+ * the list's heading where its logos start; the words 6 after the +, as a chat's (its +'s room to them the same as to the box's
+ * edge: the user's call, Dec 20).
  */
 function checkNewChat(theme, nc) {
   const off = !nc
@@ -803,7 +806,7 @@ function checkNewChat(theme, nc) {
           ...offBy([
             ["heading's left − logos'", nc.head.left, nc.items[0].icon.x],
             ["logos' left − the arrows' icon's left", nc.items[0].icon.x, nc.options.x],
-            ["the input box's text − the +'s end + 8", nc.textLeft, nc.plus.r + 8],
+            ["the input box's text − the +'s end + 6", nc.textLeft, nc.plus.r + 6],
           ]),
           ...offBy(
             [
@@ -813,7 +816,7 @@ function checkNewChat(theme, nc) {
             1,
           ),
         ];
-  check(off.length === 0, `${theme}: the new chat's other agents' chats and its arrows line up with its box's + (a column of icons down its left), logos on their words; its words 8 after the +`, off);
+  check(off.length === 0, `${theme}: the new chat's other agents' chats and its arrows line up with its box's + (a column of icons down its left), logos on their words; its words 6 after the +`, off);
 }
 
 /**
@@ -841,16 +844,17 @@ function checkProjectSettings(theme, s) {
   checkSettingsHeader(`${theme}: Project settings`, s.header);
   const off = [];
   if (s.folder) {
-    const { box, icons, name, path, label } = s.folder;
+    const { box, icons, name, path, label, row } = s.folder;
     off.push(...offBy([
       ...icons.map((icon, i) => ["folder icon " + i, icon.cy, box.cy]),
-      ["folder label", label.cy, box.cy],
-      ["folder name and path left edges", name.x, path.x],
+      ["folder name", name.cy, box.cy],
+      ["folder picker", box.cy, row.cy],
+      ["folder label and path left edges", label.x, path.x],
     ]));
-    if (path.y < name.b) off.push("folder path must be below its name");
+    if (path.y < label.b) off.push("folder path must be below its label");
   }
   for (const v of s.envVars) off.push(...offCenter(v.icons.map((icon, i) => [`"${v.name.text}" icon ${i}`, icon, v.name])), ...offPixels([[`"${v.name.text}"`, v.box, "xyh"]]));
-  check(s.folder?.icons.length === 2 && s.envVars.length > 0 && off.length === 0, `${theme}: Project settings has a stacked folder name and path, centered folder icons and aligned variable rows`, off);
+  check(s.folder?.icons.length === 1 && s.envVars.length > 0 && off.length === 0, `${theme}: Project settings: its folder's name in its picker at the row's right (its icon centered), its path under the row's name; aligned variable rows`, off);
 }
 
 function checkSettings(theme, page, s) {

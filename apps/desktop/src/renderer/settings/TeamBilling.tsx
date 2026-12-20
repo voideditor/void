@@ -75,21 +75,15 @@ export function TeamBilling({ teamId, billing }: { teamId: string; billing: Retu
     onSettled: () => client.invalidateQueries({ queryKey: billingKey }),
   });
   if (!team || billing.isError) return (
-    <Setting label="Plan" className="setting-plan">
-      {!billing.isPending && (
-        <>
-          <span className="setting-value">Billing unavailable</span>
-          <button type="button" className="button" onClick={() => void billing.refetch()} disabled={billing.isFetching}>Retry</button>
-        </>
-      )}
+    <Setting label="Plan" className="setting-plan" value={billing.isPending ? undefined : "Billing unavailable"}>
+      {!billing.isPending && <button type="button" className="button" onClick={() => void billing.refetch()} disabled={billing.isFetching}>Retry</button>}
     </Setting>
   );
   const free = team.status === "free" || team.status === "checkout";
   const freePlan = team.trialEndsAt ? "Free trial" : "Free";
   return (
     <>
-      <Setting label="Plan" className="setting-plan">
-        <span className="setting-value">{free ? freePlan : "Team"}</span>
+      <Setting label="Plan" className="setting-plan" value={free ? freePlan : "Team"}>
         {team.status !== "manual" && (
           <button type="button" className="button" disabled={open.isPending} onClick={() => open.mutate(free ? "handoff" : "portal")}>
             Manage billing

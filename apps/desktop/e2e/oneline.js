@@ -195,24 +195,29 @@ fs.writeFileSync(
   check(folderPath.oneLine && folderPath.cut && folderPath.ellipsis, "the full path has its own line, cut with an ellipsis", folderPath);
   const variable = await line(active.locator('[data-setting="Environment variables"] .setting-list-name'));
   check(variable.oneLine && variable.cut && variable.ellipsis, "a long environment variable's name is one line, cut with an ellipsis", variable);
-  const labels = await active.locator('.setting:has(.setting-name), .setting[data-setting="Environment variables"]').evaluateAll((rows) => rows.map((row) => {
+  // Who each is for, an icon just after its name (a section's title, Environment variables', with no row name of its own), the
+  // same gap on every one (the user's call, Dec 20: "HAVE CONSISTENCY").
+  // Every setting's row (not Delete project, at the end: something done, no one it's for).
+  const labels = await active.locator('.settings-section:not([data-section="delete"]) :is(.setting:has(.setting-name), .setting[data-setting="Environment variables"])').evaluateAll((rows) => rows.map((row) => {
     const el = row.querySelector(".setting-name") ?? row.closest(".settings-section").querySelector("h2");
-    const icon = row.querySelector(':scope > .setting-scope[role="img"]:last-child');
-    const box = icon?.getBoundingClientRect();
+    const icon = el.querySelector('.setting-scope[role="img"]');
+    const words = document.createRange();
+    words.selectNodeContents(el.firstChild);
     return {
       text: el.textContent, cut: el.scrollWidth > el.clientWidth, scope: icon?.getAttribute("aria-label"),
-      gap: box?.width ? row.getBoundingClientRect().right - box.right : null,
+      gap: icon ? Math.round(icon.getBoundingClientRect().left - words.getBoundingClientRect().right) : null,
     };
   }));
   check(labels.length >= 3 && labels.every((l) => !l.cut) && labels.some((l) => l.text === "Environment variables"), "the row labels and Environment variables heading fit", labels);
-  check(labels.every((l) => l.scope === "Only you"), "An unshared project's name, folder, environment variables and GitHub instructions are all local", labels);
-  check(labels.every((l) => l.gap !== null && Math.abs(l.gap) <= 1), "Long paths and variable names keep scope icons at the right edge", labels);
+  // Its memories always the team's (Memories' folder, synced across it); every other row this computer's alone.
+  check(labels.every((l) => l.scope === (l.text === "Memories" ? "Syncs across the team" : "Only you")), "An unshared project's name, folder, environment variables and GitHub instructions are all local", labels);
+  check(labels.every((l) => l.gap !== null && l.gap === labels[0].gap) && labels[0].gap > 0 && labels[0].gap <= 8, "Long paths and variable names keep each scope icon just after its name, the same gap on each", labels);
   await shot("light-settings");
   await page.evaluate(() => window.api.setTheme("dark"));
   await shot("dark-settings");
   await page.evaluate(() => window.api.setTheme("light"));
 
-  await settingsAction(page, active.locator(".project-folder-setting"), "Disconnect folder");
+  await settingsAction(page, active.locator(".project-folder-row"), "Disconnect folder");
   await active.getByRole("button", { name: "Add folder…" }).waitFor();
   const mergeInto = active.locator(".setting", { has: page.locator('.setting-name:text-is("Merge into")') });
   const target = await line(mergeInto.locator(".label"));

@@ -3,11 +3,10 @@ import { Unlink } from "lucide-react";
 import { api } from "../api";
 import { useConfirm } from "../ConfirmDialog";
 import { useConnectGitHub, useGitHub } from "../ConnectGitHub";
-import { MoreMenu } from "../RightClickMenu";
 import { showError } from "../ui/ErrorPopups";
 import { showGettingStarted } from "../gettingStarted";
 import { accountQuery, linkedQuery, queryClient } from "../queries";
-import { Setting } from "./ProjectSettings";
+import { IconAction, Setting } from "./ProjectSettings";
 import "./Settings.css";
 
 const DISCONNECT = {
@@ -43,18 +42,17 @@ export function AccountSettings({ me }: { me: string | null }) {
     });
   const login = linked ?? cli?.login;
   const shown = login ? `@${login}` : "Connected";
+  const github = connected ? shown : "Not connected";
   return (
     <>
-      <Setting label="Email">
-        {/* Its row from the first frame, the email once it's read: nothing under it moves as it comes. */}
-        <span className="setting-value">{setup ? (setup.email ?? "Signed in") : ""}</span>
+      {/* Its row from the first frame, the email (its value, by its name) once it's read: nothing under it moves as it comes. */}
+      <Setting label="Email" value={setup ? (setup.email ?? "Signed in") : ""}>
         <button type="button" className="button" disabled={!setup} onClick={signOut}>Sign out</button>
       </Setting>
-      <Setting label="GitHub">
-        {/* Its row from the first frame, what it is once both are read: it never says one thing, then another. */}
-        <span className="setting-value">{known && (connected ? shown : "Not connected")}</span>
+      {/* Its row from the first frame, what it is once both are read: it never says one thing, then another. */}
+      <Setting label="GitHub" value={known ? github : ""}>
         {known && (connected ? (
-          <MoreMenu className="icon-button small" entries={[{ label: "Disconnect GitHub", icon: <Unlink size={14} />, run: disconnect, danger: true }]} />
+          <IconAction label="Disconnect GitHub" onClick={disconnect}><Unlink size={14} /></IconAction>
         ) : <button type="button" className="button" onClick={() => void connect()}>Connect</button>)}
       </Setting>
     </>

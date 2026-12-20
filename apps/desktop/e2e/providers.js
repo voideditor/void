@@ -261,13 +261,14 @@ async function launch(providerEnv) {
   await form.locator(".connect-method", { hasText: "AWS profile" }).click();
   await connect("Amazon Bedrock");
   check(same(await connected(), [["Amazon Bedrock", "AWS profile work · us-east-1"]]), "connected, it shows how", await connected());
-  // Add a provider, under those connected: a button with its words, at the left, where the rows' names start (Team's New team's way).
+  // Add a provider, under those connected, as every Add is under its list: its + where the rows' names start, then its words
+  // (the user's rule, Dec 20: not a box, as what's at a row's right is).
   const addAt = await page.evaluate(() => {
     const add = [...document.querySelectorAll(".settings-page button")].find((b) => b.textContent === "Add a provider");
     const name = document.querySelector(".settings-page .setting:has(.provider-how) .setting-name");
-    return add && name ? { button: add.matches(".button:not(.primary)"), left: Math.round(add.getBoundingClientRect().left - name.getBoundingClientRect().left) } : null;
+    return add && name ? { addRow: add.matches(".button.add-row"), left: Math.round(add.querySelector("svg.lucide-plus").getBoundingClientRect().left - name.getBoundingClientRect().left) } : null;
   });
-  check(same(addAt, { button: true, left: 0 }), "Add a provider is a secondary button aligned with provider names", addAt);
+  check(same(addAt, { addRow: true, left: 0 }), "Add a provider: its + where the provider names start, not a box", addAt);
   check(
     same(readJson("providers.json")?.["amazon-bedrock"], { method: "aws-profile", settings: { profile: "work", region: "us-east-1" } }) && !readJson("api-keys.json"),
     "saved as the profile and region, with no secret",

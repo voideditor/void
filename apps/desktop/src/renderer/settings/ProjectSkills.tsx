@@ -1,14 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Trash2 } from "lucide-react";
+import { ChevronRight, Plus, Trash2 } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { skillName } from "../../shared/skillName";
 import type { MemoryScope, ProjectSkill, SkillDraft } from "../../shared/types";
 import { api } from "../api";
 import { useConfirm } from "../ConfirmDialog";
-import { MoreMenu } from "../RightClickMenu";
 import { useErrorPopup } from "../ui/ErrorPopups";
 import "./Settings.css";
+import { IconAction } from "./ProjectSettings";
 
 /** ↩ in a one-line field: done with it, saved as it's left. */
 const enterLeaves = (e: KeyboardEvent<HTMLInputElement>) => e.key === "Enter" && e.currentTarget.blur();
@@ -33,7 +33,7 @@ function SkillBox({ skill, opened, resets, onSave, onDelete }: { skill: ProjectS
           <span className="skill-name">{skill.name}</span>
           {skill.description && <span className="skill-description">{skill.description}</span>}
         </Collapsible.Trigger>
-        <MoreMenu className="icon-button small" entries={[{ label: "Delete skill…", icon: <Trash2 size={14} />, run: onDelete, danger: true }]} />
+        <IconAction label="Delete skill…" onClick={onDelete}><Trash2 size={14} /></IconAction>
       </div>
       <Collapsible.Content className="skill-body">
         {/* The name keyed by what's kept too, so one made a skill's (UI review, ui-review) shows as it's kept. */}
@@ -98,18 +98,29 @@ function SkillList({ scope }: { scope: MemoryScope }) {
     const ok = await confirm({ title: `Delete “${skill.name}”?`, description: "No agent of the project gets it then, your teammates’ too.", action: "Delete skill", danger: true });
     if (ok) remove.mutate(skill.id);
   };
+  const list = skills.data ?? [];
   return (
     <>
-      {skills.data?.map((skill) => (
-        <SkillBox key={skill.id} skill={skill} opened={opened === skill.id} resets={resets} onSave={(draft) => save(skill.id, draft)} onDelete={() => void askDelete(skill)} />
-      ))}
-      <div className="skill-actions">
-        <button type="button" className="button" onClick={add}>
-          New skill
+      {/* Its folder opened at its title's right, as Closed chats' Delete all is (the user's call, Dec 20: "reposition those new
+          skill open skills buttons to appropriate place now we have this whole listing of skills"). */}
+      <div className="settings-heading-action">
+        <button type="button" className="button" onClick={() => view.mutate()}>
+          Open skills folder
         </button>
-        <button type="button" className="button ghost" onClick={() => view.mutate()}>
-          View skills
-        </button>
+      </div>
+      {/* Each by its name, a row of the card (Dec 20: "skill files should be listed out by name"), opening to change it; New
+          skill under them, as every Add under its list is. */}
+      <div className="settings-card">
+        {list.map((skill) => (
+          <SkillBox key={skill.id} skill={skill} opened={opened === skill.id} resets={resets} onSave={(draft) => save(skill.id, draft)} onDelete={() => void askDelete(skill)} />
+        ))}
+        {list.length === 0 && <p className="empty">{skills.data ? "No skills" : "\u00a0"}</p>}
+        <div className="skill-actions">
+          <button type="button" className="button add-row" onClick={add}>
+            <Plus size={14} />
+            New skill
+          </button>
+        </div>
       </div>
     </>
   );
@@ -122,6 +133,12 @@ function SkillList({ scope }: { scope: MemoryScope }) {
  * memories"), every member's to read and change. A project not on the team's list has none.
  */
 export function ProjectSkills({ scope }: { scope: MemoryScope | null }) {
-  if (!scope) return <p className="empty">Skills are your team’s, kept for projects on its list with a GitHub repository.</p>;
+  if (!scope) {
+    return (
+      <div className="settings-card">
+        <p className="empty">Skills are your team’s, kept for projects on its list with a GitHub repository.</p>
+      </div>
+    );
+  }
   return <SkillList scope={scope} />;
 }

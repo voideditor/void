@@ -177,19 +177,23 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   await error.locator(".error-popup-close").click();
   for (const label of ["Default project location", "Default worktree location"]) {
     const picker = row(label).locator(".folder-setting");
-    const original = await picker.locator(".folder-path").textContent();
-    const layout = await picker.evaluate((el) => {
-      const name = el.querySelector(".folder-name").getBoundingClientRect();
-      const path = el.querySelector(".folder-path").getBoundingClientRect();
-      return el.offsetHeight === 48 && name.x === path.x && name.bottom <= path.top;
+    const pathOf = () => row(label).locator(".folder-path").textContent();
+    const original = await pathOf();
+    // Its folder's name in its picker, rightmost in its row (the user's rules, Dec 20: what's edited at the row's right, boxes
+    // rightmost); its path under the row's name.
+    const layout = await row(label).evaluate((el) => {
+      const box = (q) => el.querySelector(q).getBoundingClientRect();
+      const [picker, name, path] = [box(".folder-setting"), box(".setting-name"), box(".folder-path")];
+      const rightmost = [...el.children].every((child) => child.getBoundingClientRect().right <= picker.right);
+      return picker.height === 24 && rightmost && name.x === path.x && name.bottom <= path.top && !!el.querySelector(".folder-setting .folder-name");
     });
     await dropInto(picker, DATA);
     const reset = row(label).getByRole("button", { name: "Reset" });
     await reset.waitFor({ timeout: 5000 });
-    check(layout && (await picker.locator(".folder-path").textContent()) === DATA, label + " stacks name and path, and accepts a new folder by drop");
+    check(layout && (await pathOf()) === DATA, label + ": its folder's name in its picker at the row's right, its path under the row's name; it accepts a new folder by drop");
     await reset.click();
     await reset.waitFor({ state: "detached", timeout: 5000 });
-    check((await picker.locator(".folder-path").textContent()) === original, label + " resets after a drop");
+    check((await pathOf()) === original, label + " resets after a drop");
   }
   await cdp.detach();
   await app.evaluate(({ dialog }, dir) => {
@@ -364,7 +368,7 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   await openSection("Account", "account");
   await until(async () => (await rowOf()).value === "@octo", 5000);
   const connected = await rowOf();
-  check(connected.value === "@octo" && same(connected.buttons, ["More"]), "The connected GitHub account has a More menu", connected);
+  check(connected.value === "@octo" && same(connected.buttons, ["Disconnect GitHub"]), "The connected GitHub account has Disconnect GitHub, right there (no ⋯ of one)", connected);
   await shot("settings-connected");
   const disconnect = async () => {
     await settingsAction(page, gitHubRow, "Disconnect GitHub");

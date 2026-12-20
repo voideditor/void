@@ -26,7 +26,7 @@ import type { ShellActions } from "./shellActions";
 import { RowState, type Row as TaskRowData } from "./TaskRow";
 import { Tip } from "./Tip";
 
-type SidebarActions = Pick<ShellActions, "openKanban" | "openSettings" | "openShare" | "openChatRequests" | "newTask" | "newTaskIn" | "askNewProject" | "nameProject" | "openPendingProject" | "openAll"> & BoardActions;
+type SidebarActions = Pick<ShellActions, "openKanban" | "openSettings" | "openShare" | "openChatRequests" | "newTask" | "newTaskIn" | "askNewProject" | "nameProject" | "openPendingProject" | "openAll" | "showProjectDelete"> & BoardActions;
 
 // The same object each time (DRAG's too): dnd-kit's sensors are made from them, and new ones would draw every row again.
 const VERTICAL = [restrictToVerticalAxis];
@@ -153,7 +153,7 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
     { label: "Rename", key: "r", run: () => setRenaming(project.id) },
     { label: "Project settings", key: "s", read: () => void readSettings(), run: () => actions.showProjectInSettings(project.id) },
   ];
-  if (project.id !== NO_PROJECT) menu.push("separator", { label: "Delete project…", read: () => void readSettings(), run: () => actions.showProjectInSettings(project.id) });
+  if (project.id !== NO_PROJECT) menu.push("separator", { label: "Delete project…", read: () => void readSettings(), run: () => actions.showProjectDelete(project.id) });
   const onRenamed = (name: string | null) => {
     setRenaming(null);
     if (name) renameProject(project.id, name);
@@ -322,7 +322,8 @@ function ProjectTasks({ board, project, rows, statuses, current, actions }: { bo
  * Repeats). A teammate's has the same navigation, then its board's read-only actions.
  */
 function menuIn(row: TaskRowData, board: () => void, context: MenuContext): MenuEntry[] {
-  const reveal: MenuEntry = { label: row.kind === "remote" ? "View in project board" : "Edit in project board", key: "e", icon: <ArrowUpRight size={14} />, run: () => revealOnBoard(row.key, board) };
+  // Its key its word's first letter: View's v, Edit's e (the user's call, Dec 20: "view in project board v not e").
+  const reveal: MenuEntry = { label: row.kind === "remote" ? "View in project board" : "Edit in project board", key: row.kind === "remote" ? "v" : "e", icon: <ArrowUpRight size={14} />, run: () => revealOnBoard(row.key, board) };
   if (row.kind === "remote") return [reveal, "separator", ...menuOf(row, context)];
   const rename: MenuEntry = { label: "Rename", key: "r", run: () => context.rename(row.chat.id) };
   return [reveal, "separator", ...readOf(row, context), rename, "separator", ...awayOf(row, context)];

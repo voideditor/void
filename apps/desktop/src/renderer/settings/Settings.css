@@ -1,60 +1,30 @@
-.setting.project-folder-row {
-  height: auto;
-  padding: 6px 0;
-}
-
-/* A folder: its name over its path, one size wherever it is (New projects' two, a project's), at its row's right as every
-   setting's control is, outlined on --input as a picker is (the user's call, Dec 20: "nonuniform"; as wide as the room
-   after its label till then). */
-.project-folder-setting,
-.project-folder-drop {
-  display: grid;
-  flex: none;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-rows: auto auto;
-  column-gap: 10px;
-  align-content: center;
-  align-items: center;
-  width: 300px;
-  max-width: 100%;
-  min-width: 0;
-  height: 48px;
-  padding: 0 8px 0 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--input);
-  text-align: left;
-}
-
-:is(.project-folder-setting, .project-folder-drop) > svg {
-  grid-row: 1 / 3;
-  color: var(--muted);
-}
-
-.project-folder-row :is(.folder-name, .folder-path) {
-  grid-column: 2;
-}
-
-.project-folder-setting > .icon-button {
-  grid-area: 1 / 3 / 3;
-}
-
-.project-folder-drop {
-  border-style: dashed;
-}
-
-/* A drag stays on the panel while it crosses the icon or either line. Keep the cut path’s tooltip otherwise. */
+/* A folder (New projects' two, a project's): its name the setting's value, its path under them, a button at the row's right
+   to choose another (a folder's icon; Add folder… with none), a folder dropped on it taken as picked. */
 .project-folder-drop > *,
 .folder-setting.dropping > * {
   pointer-events: none;
 }
 
-:is(.project-folder-drop, .folder-setting):is(:hover, .dropping) {
-  background: var(--hover);
+:is(.project-folder-drop, .folder-setting).dropping {
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
-:is(.project-folder-drop, .folder-setting).dropping {
-  border-color: var(--accent);
+/* A folder's picker: its icon and name, cut short where it runs out of room. */
+.folder-setting {
+  max-width: 220px;
+  min-width: 0;
+}
+
+.folder-setting > .folder-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-setting > svg,
+.project-folder-drop > svg {
+  flex: none;
+  color: var(--muted);
 }
 
 .setting-scope {
@@ -80,18 +50,26 @@
   align-items: center;
 }
 
-.git-readonly {
-  margin-left: auto;
-  color: var(--muted);
-}
-
+/* Merge into with no checkout: its branch where its picker is, rightmost, in --muted as what's read only is. */
 .saved-merge-target {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
-  margin-left: auto;
   color: var(--muted);
+}
+
+/* A member's GitHub instruction, read only: its choice at the row's right, in --muted. */
+.git-readonly {
+  flex: none;
+  color: var(--muted);
+}
+
+/* A line over a card's rows saying something of all of them (who can change them): small, in --muted. */
+.settings-card > .setting-note {
+  margin-block: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
 
 .folder-name {
@@ -99,10 +77,7 @@
 }
 
 .folder-path {
-  flex: 1 1 0;
   min-width: 0;
-  color: var(--faint);
-  font-size: var(--text-sm);
 }
 
 .settings-page {
@@ -117,28 +92,46 @@
 /* A team's projects (Team projects, On this computer): a list under its label, as every list in Settings; a project's arrow
    by its name, never at the row's far end (the user's call, Dec 20, of the redesign's: "long rows with a right arrow that
    looks weird"). */
+/* Its name a row, then its projects', each 40 tall: nothing under the last, so one pointed at is darkened to the card's edge
+   (the user's call, Dec 20: "this hilight on hover doesnt go all the way down the whole row"). */
 .team-project-list {
-  padding: 6px 0;
+  padding: 0;
 }
 
 .team-project-label {
   display: flex;
   align-items: center;
-  min-height: 28px;
+  min-height: 40px;
   color: var(--text);
 }
 
+/* A project's row: the card's whole width (its words 12 in), all of it darkened pointed at, its trash's room too (the user's
+   call, Dec 20: "hover over rows only darkens part of it not the whole row"); a hairline over it. */
 .team-project-row {
   display: flex;
   align-items: center;
   gap: 4px;
-  box-shadow: 0 -1px 0 var(--card-line);
+  margin-inline: calc(-1 * var(--card-in));
+  padding-inline: var(--card-in);
+  background-image: linear-gradient(var(--card-line), var(--card-line));
+  background-repeat: no-repeat;
+  background-position: var(--card-in) 0;
+  background-size: calc(100% - 2 * var(--card-in)) 1px;
 }
 
-/* Its link a row of the card's: its words on the card's text edge, 36 tall, nothing behind it pointed at. */
+.team-project-row:hover {
+  background: var(--hover);
+}
+
+.settings-page .team-project-row > .list-item.project-settings-link:hover {
+  background: none;
+}
+
+/* Its link a row of the card's: its words on the card's text edge, 40 tall as every row is, nothing behind it pointed at (its
+   row is). */
 .team-project-row > .project-settings-link {
   flex: 1;
-  height: 36px;
+  height: 40px;
   padding-inline: 0;
   border-radius: 0;
 }
@@ -149,8 +142,14 @@
 
 .setting-list:has(> .saved-project-key) {
   display: grid;
-  grid-template-columns: calc(14px + var(--inset-row)) minmax(0, 1fr) fit-content(45%) var(--control-sm);
+  grid-template-columns: calc(14px + var(--inset-row)) minmax(0, 1fr) var(--control-sm);
   column-gap: 8px;
+}
+
+/* With who each is for (a shared project's): its picker rightmost, the box, its trash at its left (the user's rule, Dec 20:
+   "black boxes in settings always go rightmost of the row, and other buttons on the right must go to blackbox's left"). */
+.setting-list:has(> .saved-project-key > :is(.pill, .list-detail)) {
+  grid-template-columns: calc(14px + var(--inset-row)) minmax(0, 1fr) var(--control-sm) fit-content(45%);
 }
 
 .setting-list > .setting-list {
@@ -165,7 +164,11 @@
 }
 
 .saved-project-key > .icon-button {
-  grid-column: -2;
+  grid-column: 3;
+}
+
+.saved-project-key > :is(.pill, .list-detail) {
+  grid-column: 4;
 }
 
 .saved-project-key > .list-detail {
@@ -208,30 +211,45 @@
   line-height: var(--leading-xl);
 }
 
-/* A row: 44 tall at least, its words 10 from its hairlines. */
+/* A row: 40 tall at least (every row alike: the user's call, Dec 20, "the spacing between lines ought to be uniform"), its
+   words 8 from its hairlines; nothing in it taller than 24. */
 .setting {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 44px;
-  padding: 10px 0;
+  min-height: 40px;
+  padding: 8px 0;
 }
 
-/* Its label, and under it what it's for (Setting's tip), taking the row's room so its control's at the right. */
+/* Its name, its value next to it (never at the row's right: that's for its buttons), and under them what it's for (Setting's
+   tip), taking the row's room so its control's at the right. */
 .setting-label {
-  display: flex;
+  display: grid;
   flex: 1 1 auto;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 2px;
   min-width: 0;
 }
 
 .setting-name {
+  grid-column: 1;
   overflow: hidden;
   color: var(--text);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Its scope, after its name (Project settings): never at the row's right. */
+.setting-name > .setting-scope {
+  margin-left: 6px;
+  vertical-align: -2px;
+}
+
+/* After a section's title (Environment variables'), 6 after its words as after a row's name. */
+.settings-heading > .setting-scope {
+  margin-left: -2px;
 }
 
 .setting-about {
@@ -268,23 +286,77 @@
   color: var(--muted);
 }
 
-/* A setting's value (words, not a control) or how a provider's signed in: at its right, plain --muted. */
-.setting-value,
-.provider-how {
-  flex: 0 1 auto;
+/* A setting's value (its email, how a provider's signed in, a field to type its name in), next to its name in --muted. */
+.setting-value {
+  grid-column: 2;
+  justify-self: start;
+  max-width: 100%;
   min-width: 0;
   overflow: hidden;
   color: var(--muted);
-  text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* A list (members, keys…): its label over it, its rows under it the whole row's width. */
+/* What it's for, under its name: never wider than 360, so it stops well short of the row's control (the user's call, Dec 20:
+   "see how far this description stretches? bad"), as Grok Build's do. */
+.setting-about {
+  grid-column: 1 / -1;
+  max-width: 360px;
+}
+
+/* A folder's path under its name: one line, as far as what's at the row's right, cut short with an ellipsis there (never
+   under its buttons). */
+.setting-about:has(> .folder-path) {
+  max-width: none;
+}
+
+.setting-about > .folder-path {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A field as its value: a name typed in where it is (no Edit), an invite link to copy; 24 tall, as wide as what's in it. */
+.setting-value:has(> :is(input, .copy-field)) {
+  overflow: visible;
+}
+
+.setting-field {
+  field-sizing: content;
+  min-width: 120px;
+  max-width: 100%;
+  height: var(--control-sm);
+  padding: 0 7px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  user-select: text;
+}
+
+.setting-field:focus {
+  border-color: var(--accent);
+}
+
+/* At the row's right: an invite link to copy, a name to type in. */
+.setting > .copy-field {
+  flex: 0 1 280px;
+  min-width: 0;
+}
+
+.setting > .setting-field {
+  flex: none;
+}
+
+/* A list (members, keys…): its label over it, its rows under it the whole row's width, its last row's end the row's (every
+   row 40 apart, the user's call, Dec 20: "the spacing between lines ought to be uniform"). */
 .list-setting {
   flex-direction: column;
   align-items: stretch;
   gap: 2px;
+  padding-bottom: 0;
 }
 
 .list-setting > .setting-label {
@@ -307,9 +379,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 36px;
+  height: 40px;
   padding: 0;
-  box-shadow: 0 -1px 0 var(--card-line);
 }
 
 /* A pixel up, as words beside icons are. */
@@ -325,7 +396,7 @@
 .setting input {
   flex: 1;
   min-width: 0;
-  height: 28px;
+  height: var(--control-sm);
   padding: 0 8px;
   user-select: text;
 }
@@ -489,21 +560,17 @@
   font-size: var(--text-sm);
 }
 
-/* A team or project's name typed over in place (its Edit's), as every name is (docs/design.md): its text where its words were, no box or
-   background. */
-/* A name typed over in place: no box, its text at the right where its words were (NameSetting keeps what was after them as
-   room at its right). */
-.setting > .setting-rename {
-  flex: 1 1 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  text-align: right;
+/* Add a member, a row of its own under the members, at their left. */
+/* A team's last row, 40 tall as every row is: Add a member at its left, Delete team or Leave team at its right. */
+.share-add {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 8px;
 }
 
-/* Add a member, a row of its own under the members, at their left. */
-.share-add {
-  padding: 10px 0;
+.share-add > .share-end {
+  margin-left: auto;
 }
 
 /* Settings › Team's New team: a button under the teams, a little apart, at their left (its form in its place). */
@@ -536,11 +603,9 @@
   flex: none;
 }
 
-/* New skill, and its folder opened, under them. */
+/* New skill: a row of its own under them, 40 tall as every row is, its button in its middle. */
 .skill-actions {
-  display: flex;
-  gap: 8px;
-  padding: 8px 0 4px;
+  padding-block: 8px;
 }
 
 /* The first of a group of sections in Settings' nav (SettingsModal's `apart`): a little room over it. */
@@ -562,8 +627,9 @@
  */
 :root {
   --card: color-mix(in srgb, var(--text) 3%, var(--bg));
-  --card-line: color-mix(in srgb, var(--text) 9%, transparent);
-  --control-line: color-mix(in srgb, var(--text) 15%, transparent);
+  /* Faint, as Grok Build's are (the user's call, Dec 20: "divider lines ought to be more faded and subtle"). */
+  --card-line: color-mix(in srgb, var(--text) 6%, transparent);
+  --control-line: color-mix(in srgb, var(--text) 14%, transparent);
   --card-in: 12px;
 }
 
@@ -584,70 +650,66 @@
   margin-top: 12px;
 }
 
-/* Its rows: what's in it, each in from its sides, a hairline over each after the first (a line saying there's nothing,
-   alone in its card, none: never drawn as one of what there's none of). */
-:is(.settings-card, .team-settings) > * {
-  margin-inline: var(--card-in);
+/*
+ * Its rows: each the card's whole width, so what's behind one pointed at reaches its sides (the user's call, Dec 20: "the
+ * hover doesnt cover the whole row"), its words 12 in; a hairline over each after the first, 12 in from either side (a line
+ * saying there's nothing, alone in its card, none). A list's rows (members, keys) alike, in its own row.
+ */
+:is(.settings-card, .team-settings, .settings-page .plugins-list, .projects-settings, .archived) > *,
+.settings-page .setting-list > li {
+  padding-inline: var(--card-in);
 }
 
-:is(.settings-card, .team-settings) > * + * {
-  box-shadow: 0 -1px 0 var(--card-line);
+:is(.settings-card, .team-settings, .settings-page .plugins-list, .projects-settings, .archived) > * + *,
+.settings-page .setting-list > li {
+  background-image: linear-gradient(var(--card-line), var(--card-line));
+  background-repeat: no-repeat;
+  background-position: var(--card-in) 0;
+  background-size: calc(100% - 2 * var(--card-in)) 1px;
 }
 
-/* What holds rows of its own (New projects' two folders, a list of closed chats or archived worktrees): those rows the card's. */
-:is(.settings-card, .team-settings) > :is(.projects-settings, .archived) {
-  margin-inline: 0;
-  box-shadow: none;
+/* What holds rows of its own (New projects' two folders, closed chats, archived worktrees, an added plugin and its tools). */
+:is(.settings-card, .team-settings, .settings-page .plugins-list) > :is(.projects-settings, .archived, .plugin-group) {
+  padding-inline: 0;
 }
 
-:is(.projects-settings, .archived) > * {
-  margin-inline: var(--card-in);
+/* A list's rows reach the card's sides too, out past its row's words (but where its scope's at its right: Environment variables'). */
+.settings-page .setting-list {
+  margin-inline: calc(-1 * var(--card-in));
 }
 
-:is(.projects-settings, .archived) > * + * {
-  box-shadow: 0 -1px 0 var(--card-line);
+.settings-page .list-setting:has(> .setting-scope) > .setting-list {
+  margin-right: 0;
 }
 
-/* A list of closed chats or archived worktrees: rows as the card's, nothing behind one pointed at. */
+/* Lists' rows, 40 tall as every row is: closed chats, archived worktrees, plugins. */
 .settings-card .archived {
   margin: 0;
 }
 
 .settings-card .archived li {
-  height: 44px;
-  padding: 0;
+  height: 40px;
   border-radius: 0;
-}
-
-.settings-card .archived li:hover {
-  background: none;
-}
-
-/* A plugin (and its tools, opened): a row of its card, 44 tall, as wide as the card's room, nothing behind it pointed at. */
-.settings-page .plugins-list > * {
-  margin-inline: var(--card-in);
-}
-
-.settings-page .plugins-list > * + * {
-  box-shadow: 0 -1px 0 var(--card-line);
 }
 
 .settings-page .plugins-list .list-item {
   width: auto;
-  height: auto;
-  min-height: 44px;
-  padding-inline: 0;
+  height: 40px;
+  min-height: 0;
   border-radius: 0;
 }
 
-.settings-page .plugins-list .list-item:hover {
-  background: none;
+.settings-page .plugins-list > .plugin-group > .list-item {
+  padding-inline: var(--card-in);
 }
 
-/* Words alone in a card (what Skills are, with none): a row of its own, 12 over and under them. */
+/* Words alone in a card (what Skills are, with none): a row of its own, 40 tall. */
 .settings-card > p {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
   margin-block: 0;
-  padding: 12px 0;
+  padding-block: 8px;
 }
 
 /* A group's name (Plugins' Added, In your other apps, All plugins) over its card, small and muted, as Grok Build's are. */
@@ -663,38 +725,131 @@
   line-height: var(--leading-sm);
 }
 
-/* A provider being added (its list, its form): a row of its card, 12 above and under it. */
+/* A provider being added (its list, its form): a row of its card. */
 .settings-card > .connect {
   margin-top: 0;
-  padding: 12px 0;
+  padding-block: 12px;
 }
 
 .settings-card > .connect-buttons {
-  padding: 10px 0;
+  padding-block: 8px;
 }
 
-/* Internal prompts and skills: each a row of its card. */
+/* Internal prompts and skills: each a row of its card, 40 tall. */
 .settings-card :is(.internal-prompt-head, .skill-head) {
-  min-height: 44px;
+  min-height: 40px;
 }
 
-/* Buttons small, as its dropdowns are (24, words 12), outlined alike (a primary one, filled, as small). */
+/*
+ * Its controls on a card, as things stacked on one are (the user's call, Dec 20: "our button colors should follow color
+ * stacking rules, often its opposite of what u d think"): on the page's own color, a step back from the card's (lighter than
+ * it in light, darker in dark), outlined; small (24, words 12); pointed at, the hand (Dec 20: "also needs cursor").
+ */
 .settings-page .button {
   height: var(--control-sm);
   padding: 0 8px;
   font-size: var(--text-sm);
 }
 
-.settings-page .button:not(.primary) {
+.settings-page :is(.button:not(.primary), .setting .pill, .copy-field > .input, .setting input) {
   border-color: var(--control-line);
+  background-color: var(--bg);
 }
 
-/* A field in place of a button (New team's name; a name typed over), as tall as it: the row stays its height. */
-.settings-page :is(.share-new-form .input, .setting > .setting-rename) {
+.settings-page :is(.button:not(.primary), .setting .pill):is(:hover, [data-state="open"]):not(:disabled) {
+  background: linear-gradient(var(--hover), var(--hover)), var(--bg);
+}
+
+.settings-page :is(.button, .pill, .icon-button, .switch, .list-item, .project-settings-link, .plugin-open, .internal-prompt-trigger, .skill-trigger, .link, select) {
+  cursor: pointer;
+}
+
+.settings-page .copy-field > .icon-button {
+  top: 2px;
+  right: 2px;
+  width: 20px;
+  height: 20px;
+}
+
+/* Copied: as wide as its check and word, over the field's end, in it (the user's call, Dec 20: "copy icon moves out/in of the
+   box": a 20 wide button spilled them past the field's edge), on the field's own color. */
+.settings-page .copy-field > .icon-button.done {
+  width: auto;
+  background: var(--bg);
+}
+
+/* What deletes, resets or takes away, right there beside what it's for (never in a menu of one): seen, not only on hover. */
+.settings-page .setting-action {
+  opacity: 1;
+  color: var(--muted);
+}
+
+/* No background pointed at (the user's call, Dec 20, of Reset link: "should no bg hover effect"), every one alike: the hand. */
+.settings-page .icon-button.setting-action:is(:hover, :active, [data-state="delayed-open"], [data-state="instant-open"]) {
+  background: none;
+}
+
+/* Beside a box, at its left: 4 from it, its icon 9 (the user's call, Dec 20: "reset link should have less space to the link"). */
+.settings-page .setting > .setting-action:not(:last-child) {
+  margin-right: -8px;
+}
+
+/*
+ * Add a member, Add a provider, New skill, New team: under their lists, at their left, not a box as what's at a row's right is
+ * (the user's rule, Dec 20: "add a XYZ which goes under a list of things, but this should look different from RHS"): its +
+ * on the rows' words' edge (out past its padding and its border, 9), then its words; pointed at, a background behind them.
+ */
+.settings-page .button.add-row {
+  gap: 6px;
+  margin-left: -9px;
+  border-color: transparent;
+  background: none;
+}
+
+.settings-page .button.add-row > svg {
+  color: var(--muted);
+}
+
+/* What's edited at other times (a team's name, by its owners), where it's edited, rightmost: its words, in --muted. */
+.setting-readonly {
+  flex: none;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A field in place of a button (New team's name), as tall as it. */
+.settings-page .share-new-form .input {
   height: var(--control-sm);
 }
 
 /* A list's name over it, a whole line (20), so its row's a whole number of pixels tall and what's under it on whole pixels. */
 .list-setting > .setting-label > .setting-name {
   line-height: var(--leading-md);
+}
+
+/* A section's title's right: Closed chats' and Archived worktrees' Delete all. */
+.settings-section {
+  position: relative;
+}
+
+.settings-heading-action {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  display: flex;
+  align-items: center;
+  height: 24px;
+}
+
+/* No empty bar over Settings' page (the user's call, Dec 20: "there is a header of nothing in it that takes up space before the
+   dropshadow starts remove it"): its page from the window's top, its first title 20 down. */
+:is(.page.settings, .page.project-settings) .page-main > .titlebar {
+  display: none;
+}
+
+.settings-page {
+  padding-top: 20px;
 }

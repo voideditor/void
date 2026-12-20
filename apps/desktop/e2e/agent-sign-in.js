@@ -199,7 +199,8 @@ ${acp("cursor", [{ type: "terminal", id: "login", name: "Log in", args: ["--logi
   // ---- Claude Code: Sign in, alone (no words over it, no +); its own sign-in opens the browser; approved, it's connected
   await choose("Claude Code");
   const claude = form("Claude Code");
-  const left = await claude.evaluate((form) => Math.round(form.querySelector(".connect-buttons button").getBoundingClientRect().left - form.getBoundingClientRect().left));
+  // From the form's words' edge (a card's row, 12 in from its side).
+  const left = await claude.evaluate((form) => Math.round(form.querySelector(".connect-buttons button").getBoundingClientRect().left - form.getBoundingClientRect().left - parseFloat(getComputedStyle(form).paddingLeft)));
   const look = { words: (await claude.locator("p").allInnerTexts()).filter((t) => t.trim()), buttons: await claude.locator(".connect-buttons button").allInnerTexts(), plus: await claude.locator("svg.lucide-plus").count(), left };
   check(same(look, { words: [], buttons: ["Sign in"], plus: 0, left: 0 }), "an agent's form: Sign in alone, at its left, no words over it, no +", look);
   await shot("claude-form");

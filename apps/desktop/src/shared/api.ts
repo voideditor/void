@@ -276,6 +276,8 @@ export interface Api {
   saveFile: (file: string, text: string) => Promise<void>;
   /** Save the image in a chat's data URL to a location chosen in the system dialog. */
   saveImage: (filename: string, url: string) => Promise<void>;
+  /** A part of the screen picked as the Mac's screenshot picks it, as a PNG to attach (main/screenshot.ts); null if called off. */
+  takeScreenshot: () => Promise<{ filename: string; mediaType: string; url: string } | null>;
   /** Opens a web page in the system's browser. */
   openExternal: (url: string) => Promise<void>;
   /** A newer release found (updates.ts); null with none, or run from source. */

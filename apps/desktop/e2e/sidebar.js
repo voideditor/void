@@ -1102,9 +1102,10 @@ const savedThreads = () => savedChats(DATA);
     await menuItems(),
   );
   await page.getByRole("menuitem", { name: "Delete project…" }).click();
-  const teamProject = page.locator('.team-projects[data-current] [data-project-id="p-blog"]');
-  await teamProject.and(page.locator("[data-linked]")).waitFor({ timeout: 5000 });
-  check(!(await alert.count()) && (await blogRow.count()) === 1, "Delete project… opens Team settings and highlights the project without prompting yet");
+  // Its own settings, at their end, Delete project lit there (the user's call, Dec 20: delete "in that project's settings and at
+  // the bottom").
+  await page.locator('.page.project-settings [data-section="delete"] .setting[data-linked]').waitFor({ timeout: 5000 });
+  check(!(await alert.count()) && (await blogRow.count()) === 1, "Delete project… opens the project's settings at Delete project, lit, without prompting yet");
   await askDeleteProject(page, "blog");
   const deleteProjectAsk = await alertText();
   check(
@@ -1121,7 +1122,8 @@ const savedThreads = () => savedChats(DATA);
   await alert.getByRole("button", { name: "Delete project" }).click();
   await blogRow.waitFor({ state: "detached" });
   await page.locator(".page.project-settings").waitFor({ state: "detached" });
-  await teamProject.waitFor({ state: "detached" });
+  // Gone from Team's list too.
+  await page.locator('.team-projects[data-current] [data-project-id="p-blog"]').waitFor({ state: "detached" });
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });
   const savedBlog = JSON.parse(fs.readFileSync(path.join(DATA, "projects.json"), "utf8")).find((p) => p.id === "p-blog");

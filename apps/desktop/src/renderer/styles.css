@@ -1328,12 +1328,13 @@ svg {
 /*
  * Its + (AddFiles), the grid's first column: on one line, before the words; opened out or stacked, at the bottom left,
  * before the choices, as Send is at the bottom right (Claude's, the user's call, Dec 19: "plus button should be on all chat
- * bars ... also projectboard"). 8 before what follows it, the grid having no gaps.
+ * bars ... also projectboard"). 6 before what follows it, the grid having no gaps: its +'s room to the words the same as to
+ * the box's edge (the user's call, Dec 20: "+ button in chat have more space to its right than left").
  */
 .composer-box > .composer-add {
   grid-row: 3;
   grid-column: 1;
-  margin-right: 8px;
+  margin-right: 6px;
 }
 
 .composer-box.opened > .composer-add,
@@ -1423,16 +1424,17 @@ svg {
 }
 
 /* Both labels fit without moving the worktree picker when the options change. */
-/* Its arrows (Expander), lined up with the description over them. */
+/* Its arrows (Expander), lined up with the description over them; in --muted as the rest of the row under the box is (the
+   user's call, Dec 20: "expand/collapse button ought to be same color as all the other text on the bottom row"). */
 .icon-button.composer-more {
   margin-left: 1px;
-  color: var(--text);
+  color: var(--muted);
 }
 
 /* Opened out or not, pointed at as any icon button is: open isn't a pressed look here. */
 .icon-button.composer-more[aria-expanded="true"] {
   background: none;
-  color: var(--text);
+  color: var(--muted);
 }
 
 .icon-button.composer-more:hover {
@@ -1457,10 +1459,12 @@ svg {
   min-width: max-content;
 }
 
-/* The box's pills, under it and in it, all one color. */
+/* The box's pills in it (Session, Review bot or Repeats; opened out, its Status, Priority and the rest), as quiet as those
+   under it: --muted (the user's call, Dec 20: "session/various buttons in chatbox when expanded aren't quite right color, too
+   pronounced"). */
 .composer-actions .pill,
 .composer-props .pill {
-  color: var(--text);
+  color: var(--muted);
 }
 
 /* Under the box (its chin row), quieter than it: --muted, 12 (the user's call, Dec 20, of the redesign's: "the colors/font of

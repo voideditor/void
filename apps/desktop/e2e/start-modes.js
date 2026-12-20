@@ -168,9 +168,11 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
   const modes = await page.getByRole("option").evaluateAll((els) => els.map((el) => [el.innerText.trim(), el.dataset.state === "checked"]));
   const lined = await page.evaluate((label) => {
     const pill = document.querySelector(`.page.settings .pill[aria-label="${label}"]`).getBoundingClientRect();
-    const row = document.querySelector(`.page.settings .pill[aria-label="${label}"]`).closest(".setting").getBoundingClientRect();
+    // The row's right: inside its padding (a card's row spans the card, its words and controls 12 in).
+    const rowEl = document.querySelector(`.page.settings .pill[aria-label="${label}"]`).closest(".setting");
+    const rowRight = rowEl.getBoundingClientRect().right - parseFloat(getComputedStyle(rowEl).paddingRight);
     const list = document.querySelector(".select-menu").getBoundingClientRect();
-    return { pillAtRight: Math.round(row.right - pill.right), listAtRight: Math.round(pill.right - list.right) };
+    return { pillAtRight: Math.round(rowRight - pill.right), listAtRight: Math.round(pill.right - list.right) };
   }, label);
   await page.keyboard.press("Escape");
   await page.locator(".select-menu").waitFor({ state: "detached" });

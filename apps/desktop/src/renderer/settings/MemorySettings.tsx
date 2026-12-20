@@ -84,7 +84,8 @@ export function MemoryControls({ scope = "global" }: { scope?: Target }) {
       <Setting label={automatic} scope={local} className="setting-choice" tip={tip} disabled={!ready}>
         <Picker label={automatic} value={ready ? save : ""} placeholder={placeholder} options={options} disabled={!ready} onChange={(v) => choose("enabled", v)} align="end" />
       </Setting>
-      <Setting label={model} scope={local} className="setting-choice setting-sub" disabled={modelDisabled}>
+      {/* Level with the row over it, not indented (the user's call, Dec 20: "dont tab out model memory, no point"). */}
+      <Setting label={model} scope={local} className="setting-choice" disabled={modelDisabled}>
         <Picker label={model} value={ready ? selected : ""} placeholder={placeholder} {...models} disabled={modelDisabled} onChange={(v) => choose("model", v)} align="end" />
       </Setting>
     </>

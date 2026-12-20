@@ -255,8 +255,8 @@ const threads = () =>
   check((await projectPage.locator(".project-settings-title").textContent()) === "demo" && (await settings.count()) === 1, "The ⋯ menu highlights demo in Settings and its link opens demo’s details", await projectPage.locator(".project-settings-title").textContent());
   check(
     (await projectPage.locator(".project-folder-setting .folder-name").textContent()) === "demo-repo" &&
-      (await projectPage.locator(".project-folder-setting .folder-path").textContent()) === MAIN,
-    "its folder, by name and path",
+      (await projectPage.locator(".project-folder-row .setting-about .folder-path").textContent()) === MAIN,
+    "its folder, by name (in its picker, at the row's right) and path (under the row's name)",
   );
   await projectPage.locator(".page-back").click();
   await projectPage.waitFor({ state: "detached" });
@@ -273,20 +273,23 @@ const threads = () =>
   check(same(buttons.labels, ["More"]) && buttons.atRight <= 4, "its buttons: just ⋯ (its settings in it), at its right (the row, clicked, opens its Kanban)", buttons);
   await projectSettings("Research");
   check((await projectPage.locator(".project-settings-title").textContent()) === "Research", "Project settings shows the project name", await projectPage.locator(".project-settings-title").textContent());
-  const edit = projectPage.getByRole("button", { name: "Edit", exact: true });
+  // Its name a field typed in where it is (no Edit: the user's call, Dec 20: "JUST LET ME EDIT IT"); with no folder, Add folder…
+  // at the Folder row's right, rightmost, as every box is.
   const name = projectPage.getByRole("textbox", { name: "Project name" });
-  const research = projectPage.locator(".setting-value", { hasText: "Research" });
   const add = projectPage.getByRole("button", { name: "Add folder…" });
   const projectFolder = projectPage.locator(".project-folder-setting");
-  check((await research.isVisible()) && (await edit.isVisible()) && !(await name.count()), "the project name is read-only until Edit");
-  check((await add.boundingBox()).height > (await edit.boundingBox()).height, "Add folder is a larger drop target");
+  // Its row: Disconnect folder at its picker's left.
+  const projectFolderRow = projectPage.locator(".project-folder-row");
+  check((await name.inputValue()) === "Research" && !(await projectPage.getByRole("button", { name: "Edit", exact: true }).count()), "the project name, a field typed in where it is, no Edit");
+  const addAt = await add.evaluate((el) => {
+    const row = el.closest(".setting");
+    return Math.round(row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight) - el.getBoundingClientRect().right);
+  });
+  check(addAt === 0, "Add folder…, a drop target, rightmost in its row", addAt);
   await shot("project-settings");
-  await edit.click();
-  check((await name.inputValue()) === "Research", "Edit starts with the current project name");
   await name.fill("Discard this");
   await name.press("Escape");
-  await edit.waitFor({ timeout: 3000 });
-  check((await research.isVisible()) && !(await name.count()), "Escape cancels renaming and leaves Project settings open");
+  check((await name.inputValue()) === "Research" && (await projectPage.isVisible()), "Escape puts the name back and leaves Project settings open");
   await closeProjectPage();
   // The app's Settings page links to every project, including No project and those without a folder.
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
@@ -402,7 +405,6 @@ const threads = () =>
   await pickFolder(OTHER);
   await add.click();
   await projectFolder.waitFor();
-  await edit.click();
   await name.fill("  Launch  ");
   await name.press("Enter");
   await projectRow("Launch").waitFor();
@@ -426,7 +428,7 @@ const threads = () =>
   const commits = projectPage.locator('button.pill[aria-label="Commits"]');
   await push.click();
   await page.getByRole("option", { name: "Push without asking", exact: true }).click();
-  await settingsAction(page, projectFolder, "Disconnect folder");
+  await settingsAction(page, projectFolderRow, "Disconnect folder");
   await add.waitFor();
   check((await push.textContent()) === "Push without asking" && launch().gitPermissions?.push === "allow", "unlinking keeps the project's GitHub instructions visible and saved");
   const mergeInto = projectPage.locator(".setting", { has: page.locator('.setting-name:text-is("Merge into")') });
@@ -473,7 +475,7 @@ const threads = () =>
   await cdp.detach();
   check(launch().path === OTHER && (await commits.textContent()) === "Don’t commit" && (await branch.isVisible()) && (await branch.isDisabled()),
     "dropping a folder keeps commits off and Merge into visible but disabled");
-  await settingsAction(page, projectFolder, "Disconnect folder");
+  await settingsAction(page, projectFolderRow, "Disconnect folder");
   await add.waitFor();
   await closeProjectPage();
   check(!("path" in launch()), "× took its folder away");
@@ -495,7 +497,7 @@ const threads = () =>
 
   // ---- deleting a project without a folder asks first too
   await projectSettings("Launch");
-  await settingsAction(page, projectFolder, "Disconnect folder");
+  await settingsAction(page, projectFolderRow, "Disconnect folder");
   await add.waitFor();
   await projectPage.locator(".page-back").click();
   await projectPage.waitFor({ state: "detached" });

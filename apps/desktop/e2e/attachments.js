@@ -514,7 +514,7 @@ function launch() {
 
   // ---- a chat's + (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how claude
   // does it too"): before its words, Add files or photos (its name and its tooltip), its middle as far in from the box's left
-  // edge as Send's is from its right (22), level with Send's, the words 8 after it. Files picked with it go as dropped ones
+  // edge as Send's is from its right (22), level with Send's, the words 6 after it. Files picked with it go as dropped ones
   // do: one that can't be sent turned away, the drop's words saying why, no card; a text file, its card, sent with the message.
   /**
    * The + in the box under `root`: its name and icon, before the words; its middle from the box's left, Send's from its right,
@@ -546,19 +546,24 @@ function launch() {
         onLine: middle >= w.top && middle <= w.bottom,
       };
     }, root);
-  /** Placed as the design has it: 22 in from the box's left as Send's is from its right, level with Send, the words (and hint) 8 after it. */
-  const placedWell = (p) => p.label === "Add files or photos" && p.icon && p.before && near(p.in, 22, 0.5) && near(p.sendIn, 22, 0.5) && near(p.level, 0, 0.5) && near(p.after, 8, 0.5) && (p.hintAfter === null || near(p.hintAfter, 8, 0.5));
+  /** Placed as the design has it: 22 in from the box's left as Send's is from its right, level with Send, the words (and hint) 6 after it (its +'s room to them the same as to the box's edge: the user's call, Dec 20). */
+  const placedWell = (p) => p.label === "Add" && p.icon && p.before && near(p.in, 22, 0.5) && near(p.sendIn, 22, 0.5) && near(p.level, 0, 0.5) && near(p.after, 6, 0.5) && (p.hintAfter === null || near(p.hintAfter, 6, 0.5));
   const plus = page.locator(".thread .composer .composer-add");
   await plus.waitFor({ timeout: 5000 });
   const placed = await plusIn(".thread");
   check(
     placed.placeholder === "Reply" && placedWell(placed),
-    "chat: its box (Reply) has a + before its words, Add files or photos: its middle 22 in from the box's left as Send's is from its right, level with Send's, the words 8 after it",
+    "chat: its box (Reply) has a + before its words, Add: its middle 22 in from the box's left as Send's is from its right, level with Send's, the words 6 after it",
     placed,
   );
-  await plus.hover();
-  const tip = await page.waitForFunction(() => [...document.querySelectorAll(".tooltip")].some((t) => t.textContent === "Add files or photos"), null, { timeout: 3000 }).then(() => true, () => false);
-  check(tip, "chat: the + pointed at, its tooltip says Add files or photos", await page.locator(".tooltip").allTextContents());
+  // Clicked, a menu of what it adds (the user's call, Dec 20: "+ should open a menu with optionns, not just have file system
+  // picker immediatel open"): files or photos; on a Mac, a screenshot too.
+  await plus.click();
+  await page.getByRole("menu").waitFor();
+  const offered = await page.getByRole("menuitem").allInnerTexts();
+  await page.keyboard.press("Escape");
+  await page.getByRole("menu").waitFor({ state: "detached" });
+  check(same(offered.map((t) => t.trim()), ["Add files or photos", ...(process.platform === "darwin" ? ["Take a screenshot"] : [])]), "chat: the + clicked, a menu of what it adds: files or photos, and on a Mac a screenshot", offered);
   await page.mouse.move(0, 0);
   // More than a line (Shift+↩), as the board's box (the user's call, Dec 19: "the chatbars in projectboard and chats should
   // act the same ... why does shift+enter not work in chat the same as it does in projectboard"): its words the box's whole
@@ -579,7 +584,10 @@ function launch() {
   );
   /** Files picked with a box's + (`button`), as the system's file chooser gives them. */
   const pickWith = async (button, ...files) => {
-    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button.click()]);
+    await button.click();
+    const item = page.getByRole("menuitem", { name: "Add files or photos", exact: true });
+    await item.waitFor();
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), item.click()]);
     await chooser.setFiles(files);
   };
   const pick = (...files) => pickWith(plus, ...files);
@@ -617,7 +625,7 @@ function launch() {
 
   // ---- the board's task box has one too (the user's call, Dec 19: "plus button should be on all chat bars ... also
   // projectboard"): folded, before its words on their line, placed as a chat's is (its middle 22 in, Send's 22 in from the
-  // right, level with it, the hint and words 8 after it); a text file picked with it, its card in the task box.
+  // right, level with it, the hint and words 6 after it); a text file picked with it, its card in the task box.
   await page.locator(".page-title .crumb").first().click();
   const boardPlus = page.locator(".kanban .new-chat .composer .composer-add");
   await boardPlus.waitFor({ timeout: 5000 });
@@ -625,7 +633,7 @@ function launch() {
   const folded = await page.evaluate(() => !document.querySelector(".kanban .new-chat .composer-box.opened") && !document.querySelector(".kanban .new-chat-box.stacked"));
   check(
     folded && placedWell(boardPlaced) && boardPlaced.onLine,
-    "board: its task box has a + too: folded, before its words on their line, its middle 22 in from the box's left as Send's is from its right, level with Send's, the hint and words 8 after it",
+    "board: its task box has a + too: folded, before its words on their line, its middle 22 in from the box's left as Send's is from its right, level with Send's, the hint and words 6 after it",
     { folded, boardPlaced },
   );
   await pickWith(boardPlus, LIST);

@@ -228,14 +228,14 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     buttons: await gitHubRow.locator("button").evaluateAll((items) => items.map((b) => b.getAttribute("aria-label") ?? b.textContent)),
   });
   await gitHubRow.locator(".setting-value", { hasText: "@void-tester" }).waitFor({ timeout: 5000 });
-  check(same(await gitHubShown(), { value: "@void-tester", buttons: ["More"] }), "The linked GitHub account has a More menu", await gitHubShown());
+  check(same(await gitHubShown(), { value: "@void-tester", buttons: ["Disconnect GitHub"] }), "The linked GitHub account has Disconnect GitHub, right there (no ⋯ of one)", await gitHubShown());
   await settingsAction(page, gitHubRow, "Disconnect GitHub");
   await page.getByRole("alertdialog").getByRole("button", { name: "Disconnect" }).click();
   await gitHubRow.locator(".setting-value", { hasText: "Not connected" }).waitFor({ timeout: 5000 });
   check(same(await gitHubShown(), { value: "Not connected", buttons: ["Connect"] }), "Disconnect, asked first: Not connected, with Connect", await gitHubShown());
   await gitHubRow.getByRole("button", { name: "Connect" }).click();
   await gitHubRow.locator(".setting-value", { hasText: "@void-tester" }).waitFor({ timeout: 5000 });
-  check(same(await gitHubShown(), { value: "@void-tester", buttons: ["More"] }) && (await page.getByRole("alertdialog").count()) === 0, "Reconnecting restores the login and More menu", await gitHubShown());
+  check(same(await gitHubShown(), { value: "@void-tester", buttons: ["Disconnect GitHub"] }) && (await page.getByRole("alertdialog").count()) === 0, "Reconnecting restores the login and Disconnect GitHub", await gitHubShown());
   // No GitHub Access (void-swarm's repositories): it was for PR reviewers in the cloud, out of the app for now.
   const accountRows = await page.locator('.page.settings [data-section="account"] .setting .setting-name').allInnerTexts();
   check(same(accountRows, ["Email", "GitHub"]), "Account: Email and GitHub alone (no GitHub Access: the cloud's reviewers are out of the app)", accountRows);
@@ -264,10 +264,12 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   const pickers = await page.evaluate(() => {
     const section = document.querySelector('.settings-page [data-section="configurations"]');
     const right = (el) => Math.round(el.getBoundingClientRect().right);
+    // A row's right: inside its padding (a card's row spans the card, its words and controls 12 in).
+    const rowRight = (row) => Math.round(row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight));
     return [...section.querySelectorAll(".setting > .pill")].map((pill) => {
       const [box, arrow] = [pill.getBoundingClientRect(), pill.querySelector(".pill-chevron svg").getBoundingClientRect()];
       const words = pill.querySelector(".pill-label");
-      return [pill.parentElement.querySelector(".setting-name").textContent, words.textContent, right(pill) === right(pill.parentElement), Math.abs(arrow.top + arrow.height / 2 - (box.top + box.height / 2)) < 0.6, getComputedStyle(words).top];
+      return [pill.parentElement.querySelector(".setting-name").textContent, words.textContent, right(pill) === rowRight(pill.parentElement), Math.abs(arrow.top + arrow.height / 2 - (box.top + box.height / 2)) < 0.6, getComputedStyle(words).top];
     });
   });
   const firstTeamRow = page.locator('.page.settings [data-section="share"] .setting').first();
@@ -276,7 +278,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   // white); every other choice a dropdown in words.
   const switches = await page.locator('.page.settings [data-section="configurations"] .setting').evaluateAll((rows) => rows
     .filter((row) => row.querySelector(":scope > .switch"))
-    .map((row) => [row.querySelector(".setting-name").textContent, row.querySelector(".switch").getAttribute("data-state"), row.querySelector(".switch").getBoundingClientRect().right === row.getBoundingClientRect().right]));
+    .map((row) => [row.querySelector(".setting-name").textContent, row.querySelector(".switch").getAttribute("data-state"), row.querySelector(".switch").getBoundingClientRect().right === row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight)]));
   const setTo = Object.fromEntries(pickers.map(([label, value]) => [label, value]));
   check(
     same(switches, [["Interrupt review bots", "checked", true], ["Analytics", "checked", true]]) &&

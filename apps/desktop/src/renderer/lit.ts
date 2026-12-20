@@ -1,3 +1,12 @@
+/** A project whose settings open at their end, Delete project lit (its menu's Delete project…): its id, till they've opened. */
+let deleteLit: string | null = null;
+export const lightDeleteOf = (projectId: string) => void (deleteLit = projectId);
+export function takeDeleteLight(projectId: string): boolean {
+  const lit = deleteLit === projectId;
+  deleteLit = null;
+  return lit;
+}
+
 /** What's lit, put out by this: one thing at a time. */
 let putOut: (() => void) | null = null;
 

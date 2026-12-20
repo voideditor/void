@@ -285,12 +285,13 @@ async function teamScreens() {
   await sleep(500);
   await shot("settings-team");
   const acme = page.locator(`.team-settings[data-team="${ACME}"]`);
-  await settingsAction(page, acme.locator(".setting").first(), "Edit team name");
-  await page.waitForFunction(() => document.activeElement?.matches(".setting-rename"));
+  // Its name typed in where it is (no Edit: the user's call, Dec 20).
+  await acme.locator(".setting").first().locator(".setting-field").click();
+  await page.waitForFunction(() => document.activeElement?.matches(".setting-field"));
   await page.mouse.move(0, 0);
   await shot("settings-team-rename");
   await page.keyboard.press("Escape");
-  await acme.locator(".share-add .button").click();
+  await acme.locator(".share-add .add-row").click();
   await page.locator("[data-linked]").waitFor();
   await page.mouse.move(0, 0);
   // Hold the ring for both color schemes. The animation finishes after two flashes.
@@ -751,7 +752,7 @@ async function teamScreens() {
   const openProjectSettings = async () => {
     await page.locator(".board-more").click();
     await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
-    await page.locator('.page.settings [data-section="share"] .team-projects[data-current] .project-settings-link[data-linked][aria-label$=" settings"]').click();
+    await page.locator('.page.settings [data-section="share"] .team-projects[data-current] .team-project-row[data-linked] .project-settings-link[aria-label$=" settings"]').click();
   };
   const returnToBoard = async () => {
     await projectSettings.waitFor({ state: "detached" });

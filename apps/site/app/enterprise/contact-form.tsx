@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { LuCircleCheck } from "react-icons/lu";
 import styles from "./enterprise.module.css";
 
-const FAILED = "Something went wrong: try again.";
+const FAILED = "Sorry, there was a problem.";
 
 /**
  * The enterprise page's contact form: their name, work email and role, and why they're interested if they say. It's kept in

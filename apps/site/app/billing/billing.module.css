@@ -1,12 +1,62 @@
+.loading {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.prompt h1 {
+  margin-top: 0;
+}
+
+.prompt .open {
+  width: fit-content;
+  margin: 32px auto 0;
+}
+
+.link {
+  display: inline-block;
+  margin-top: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--lead);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
 .name {
-  margin: 8px 0 0;
-  font-size: 18px;
-  font-weight: 500;
-  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
-.plan {
+.teams {
+  max-width: min(100%, 20em);
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.actions {
   display: grid;
-  gap: 10px;
+  gap: 12px;
+  margin-top: auto;
+}
+
+.actions p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.actions button:disabled {
+  opacity: 0.6;
+  cursor: progress;
 }

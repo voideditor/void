@@ -53,7 +53,7 @@ export function SiteAccount({ children }: { children: ReactNode }) {
     function start() {
       window.removeEventListener("storage", onStorage);
       void watch().catch(() => {
-        if (active) setAccount({ user: null, error: "Couldn’t load your account. Try again." });
+        if (active) setAccount({ user: null, error: "Couldn’t load your account." });
       });
     }
     // A visitor without a session can still sign in from another tab.

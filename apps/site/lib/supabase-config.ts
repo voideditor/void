@@ -6,5 +6,5 @@ export const sessionKey = `sb-${new URL(SUPABASE_URL).hostname.split(".")[0]}-au
 
 // Only these pages can start a Google sign-in and receive its callback.
 export function isSignInPage(path: string) {
-  return path === "/login" || path === "/billing" || path.startsWith("/join/");
+  return path === "/login" || path.startsWith("/join/");
 }

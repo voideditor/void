@@ -39,7 +39,7 @@ function sessionParams(row: Ledger): Stripe.Checkout.SessionCreateParams {
   };
 }
 
-const retry = () => new BillingError(409, "Billing changed while you were here. Refresh and try again.");
+const retry = () => new BillingError(409, "Billing changed while you were here. Refresh the page.");
 
 // Checkout freezes its quantity for idempotent retries. Never reuse an old quote
 // after a change in membership or a migration to a different seat price.

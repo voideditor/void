@@ -99,7 +99,7 @@
 
 .error {
   margin: 0;
-  color: #f85149;
+  color: var(--muted);
   font-size: 14px;
   line-height: 1.45;
 }

@@ -15,23 +15,24 @@ export function said(error: unknown): string {
     user_already_exists: "There’s already an account with that email. Log in instead.",
     otp_expired: "That code is wrong or has expired.",
     over_email_send_rate_limit: "Email limit reached. Wait at least a minute before trying again. If the hourly limit is full, try later.",
-    over_request_rate_limit: "Too many sign-in requests. Wait a few minutes and try again.",
+    over_request_rate_limit: "Too many sign-in requests. Wait a few minutes before signing in.",
     email_address_invalid: "That isn’t an email address.",
   };
-  return (code && known[code]) || message || "Something went wrong. Try again.";
+  if (code && known[code]) return known[code];
+  if (!message || /failed to fetch|load failed|networkerror/i.test(message)) return "Sorry, there was a problem.";
+  return message;
 }
 
 type Props = {
   title: ReactNode;
   detail?: string;
-  desktopHref?: string;
   initialError?: string | null;
 };
 
 /** SiteAccount updates the header and the current page together when sign-in succeeds. */
-export default function SignIn({ title, detail, desktopHref, initialError }: Props) {
+export default function SignIn({ title, detail, initialError }: Props) {
   const [stage, setStage] = useState<Stage>({ name: "sign in", signUp: false });
-  const [error, setError] = useState(initialError ?? null);
+  const [error, setError] = useState(() => initialError ? said({ message: initialError }) : null);
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -104,12 +105,6 @@ export default function SignIn({ title, detail, desktopHref, initialError }: Pro
         <>
           <h1 className={styles.title}>{title}</h1>
           {detail && <p className={styles.text}>{detail}</p>}
-          {desktopHref && (
-            <>
-              <a className="button primary" href={desktopHref}>Open Void</a>
-              <div className={styles.or}>or</div>
-            </>
-          )}
           <button className={`button primary ${styles.action}`} onClick={google} disabled={busy}>
             <FaGoogle aria-hidden="true" />
             Continue with Google
@@ -120,7 +115,7 @@ export default function SignIn({ title, detail, desktopHref, initialError }: Pro
             {" · "}
             <a className={styles.link} href="/terms" target="_blank" rel="noreferrer">Terms</a>
           </p>
-          <div className={styles.or}>{desktopHref ? "or email" : "or"}</div>
+          <div className={styles.or}>or</div>
           <form className={styles.form} onSubmit={(event) => signIn(event, stage.signUp)}>
             <input className={styles.input} type="email" aria-label="Email" placeholder="Email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
             <input

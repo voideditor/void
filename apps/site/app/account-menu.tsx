@@ -41,7 +41,7 @@ export default function AccountMenu({ user }: { user: User }) {
           </div>
           <a href="/billing">Manage billing</a>
           <button type="button" onClick={signOut} disabled={busy}>Sign out</button>
-          {failed && <p role="alert">Couldn’t sign out. Try again.</p>}
+          {failed && <p role="alert">Couldn’t sign out.</p>}
         </div>
       )}
     </div>

@@ -879,12 +879,11 @@ svg {
 }
 
 /* Its rows in a level from their headings (the user's call, Dec 17: "tab all the rows on projectboard out so they dont all
-   align with the dropdown"): their priorities under their headings' arrows (14, 8 in), their status icons where their
-   headings' names start (past the arrow's room and its gap, 8), their titles past those (another 14, and 13: a status 5
-   further from the title than the usual 8, the user's call, Dec 19: "the status hoverable thing is too close to the text"). */
+   align with the dropdown"): their icons where their headings' names start (past the arrow's room, 14, and its gap, 8,
+   8 in), their titles past those (another 14 and 8). */
 .kanban-tasks,
 .drag-stack {
-  --title-in: calc(var(--inset-row) + 14px + 8px + 14px + 13px);
+  --title-in: calc(var(--inset-row) + 14px + 8px + 14px + 8px);
 }
 
 /* No tasks (or none its filters leave): the line in its first heading's place (right under its filters), as tall, its words where that heading's name is. */

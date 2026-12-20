@@ -522,11 +522,10 @@ something to see (6 across, in the middle of its ring: a task at work in Backlog
 "todo/backlog should show the dot overlayed on the status symbol keep that"), Repeats', Done's and Canceled's alone, never a
 dot (the user's calls, Dec 18: "done and canceled shouldnt show status dot just the icon"; Dec 19: "dont show the status
 indicator dot if its anything but inprogress"; `RowState`, the sidebar's rows' too). No icon on a group's heading. On
-hover or with the menu open, ⋯ replaces the time, keeping Just me visible. Before its title, two columns (the user's call,
-Dec 19: "2 columns before the text, priority then status", the board's columns mockup, Linear's and a design book's
-order): its priority, under its group's arrow (14, 8 in; its button's 24 centered on it, over the status's square where
-the two meet; blank with none set), then its status, under its group's name, 13 from the title. After it, history, who
-(a face, or Just me) and time each have a 24px column, even when empty, their centers 32px apart. The title takes the
+hover or with the menu open, ⋯ replaces the time, keeping Just me visible. History, priority, who (a face, or Just me)
+and time each have a 24px column, even when empty, their centers 32px apart. Priority stays there, after the history
+(the user's call, Dec 19: it went first, under its group's arrow before the status, "2 columns before the text, priority
+then status", then back: "move priority back to where it was before"). The title takes the
 remaining space and truncates with an ellipsis. No Run on a row (the user's call, Dec 18: "remove the overlayed playbutton ... just dont have that"): a task not
 started (one an older version saved so) starts as a message is sent to it (staying where it is) or as its Status moves it
 to In progress. The line counts align to the right of the title, the history straight after them. On All projects, the project
@@ -1099,13 +1098,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   rows: headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). The rows touch. Each heading is a button that folds or opens the group, nothing of it out in the
   column's margin: 8 in, its caret (Caret: right while it's folded, down while open) in an icon's room (14), no icon (the
   user's calls, Dec 17: the arrow in the icon's place), its name (500) and its count (`--faint`); its rows a level in (the
-  user's call, Dec 17: "tab all the rows on projectboard out"), their icons where its name starts, 13 before the title (the user's call, Dec 19: "the status hoverable
-  thing is too close to the text it should be further left"; the title 5 further in for it since its priority came first,
-  under the arrow), where a row's status goes. An In progress session shows its dot
+  user's call, Dec 17: "tab all the rows on projectboard out"), their icons where its name starts, but 5 to the left, 13 before the title (the user's call, Dec 19: "the status hoverable
+  thing is too close to the text it should be further left"), where a row's status goes. An In progress session shows its dot
   (what its agents are doing: at work, asking you, done since you last looked; seen, nothing, its place blank: the user's
   call, Dec 17, after a day with a faint dot there); any other its group's State
   icon (Todo's ring, Backlog's dashed one, Done's check, Canceled's x, Repeats' cycle); a bot its robot; their titles a
-  level past its name (27: its status under the name, 13 from it). First its Bots, then Repeats, over all its sessions' groups (the user's call, Dec 19: "bots and
+  level past its name (22). First its Bots, then Repeats, over all its sessions' groups (the user's call, Dec 19: "bots and
   repeats should appear above all the session dropdowns"; till then Bots were right under In progress and Repeats under
   them, Dec 17), what says there are no sessions under those; then its sessions' groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those
   marked done (its Status; In progress takes one back); In progress, every started task, its

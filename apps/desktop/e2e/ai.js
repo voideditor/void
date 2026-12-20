@@ -769,9 +769,7 @@ const litIn = (page, selector) =>
     const title = [...row.querySelector(".task-title").children];
     return {
       group: row.closest(".kanban-group").dataset.group,
-      // Its first two columns: its priority's (blank: none set), then its state's (the user's call, Dec 19: "2 columns before
-      // the text, priority then status").
-      first: [...row.children].slice(0, 2).map((c) => c.className).join(" "),
+      first: row.firstElementChild.className,
       dot: row.querySelector(".task-state .activity-dot")?.dataset.activity ?? null,
       // Before its name: nothing (its state's in its own column).
       before: title.slice(0, title.findIndex((el) => el.matches(".label"))).length,
@@ -779,8 +777,8 @@ const litIn = (page, selector) =>
     };
   });
   check(
-    working && JSON.stringify(marks) === JSON.stringify({ group: "in_progress", first: "task-priority task-state", dot: "running", before: 0, spinners: 0 }),
-    `status: its task's In progress on the Kanban while the agent's reply streams, its state a dot in its own column after its priority's (running: the void's static), nothing before its title, nothing turning (${JSON.stringify(marks)})`,
+    working && JSON.stringify(marks) === JSON.stringify({ group: "in_progress", first: "task-state", dot: "running", before: 0, spinners: 0 }),
+    `status: its task's In progress on the Kanban while the agent's reply streams, its state a dot in its row's first column (running: the void's static), nothing before its title, nothing turning (${JSON.stringify(marks)})`,
   );
   check((await projectRow.locator(".row-main > :not(.label)").count()) === 0, "status: the project's row in the sidebar has none: its name alone");
   const finished = await statusIs("ready", 20000);

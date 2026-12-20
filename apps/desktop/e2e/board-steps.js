@@ -189,7 +189,7 @@ const reviewers = () => {
     probe.remove();
     return {
       // True, or how far its middle is from there.
-      centered: Math.abs(name.left + 7 - (dot.left + dot.width / 2)) <= 0.5 || +(dot.left + dot.width / 2 - (name.left + 7)).toFixed(2),
+      centered: Math.abs(name.left + 7 - 5 - (dot.left + dot.width / 2)) <= 0.5 || +(dot.left + dot.width / 2 - (name.left + 7 - 5)).toFixed(2),
       alone: r.querySelectorAll(".task-state > :not(.row-buttons, .task-status)").length === 1 && !r.querySelector(".task-state > :not(.row-buttons, .task-status) svg"),
       size: Math.round(dot.width),
       titleIn: Math.round(title.left - name.left),
@@ -197,8 +197,8 @@ const reviewers = () => {
     };
   });
   check(
-    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, alone: true, size: 8, titleIn: 27, blue: true }),
-    "an unseen task has a blue dot 8 across under the heading's name (its middle 7 in: its status under the name, its priority first). A seen task has no activity dot. Neither has a state icon by its title",
+    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, alone: true, size: 8, titleIn: 22, blue: true }),
+    "an unseen task has a blue dot 8 across under the heading's name (its middle 2 in: 7, less the 5 its status is out). A seen task has no activity dot. Neither has a state icon by its title",
     { states, under },
   );
 
@@ -606,7 +606,7 @@ const reviewers = () => {
     };
   });
   check(
-    made?.runs?.kind === "local" && itsPage === "Bot: Check every change has a test" && same(bot, { name: "Check every change has a test", shared: "Shared with team", columns: ["task-priority", "task-state", "task-title", "task-person", "task-time", "row-buttons task-more"], where: null, timeGap: 8, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    made?.runs?.kind === "local" && itsPage === "Bot: Check every change has a test" && same(bot, { name: "Check every change has a test", shared: "Shared with team", columns: ["task-state", "task-title", "task-priority", "task-person", "task-time", "row-buttons task-more"], where: null, timeGap: 8, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
     "sent: a local review bot of the project's, its page opened (its first line its name); back on its board, in Bots, its name alone (no Bot: on a board row), in a task's columns (no where tag: it runs here; shared, and who made it; its ⋯ at its right end), GitHub not asked for",
     { made, itsPage, bot },
   );

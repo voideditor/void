@@ -130,8 +130,6 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
         onOpen();
       }}
     >
-      {/* Its priority first, then where its status goes (the user's call, Dec 19: "2 columns before the text, priority then status"). */}
-      <RowPriority row={row} />
       {/* Where its status goes, as a sidebar row's (RowState); here a button that changes it (RowStatus). */}
       <span className="task-state">
         <RowStatus row={row} />
@@ -145,6 +143,8 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
       <span className="task-history">
         <RowHistory row={row} onOpen={onOpenPr} onChanges={onOpenChanges} />
       </span>
+      {/* Its priority after its history, where it was (the user's call, Dec 19: "move priority back to where it was before"). */}
+      <RowPriority row={row} />
       <RowPerson person={row.person} shared={row.shared} />
       <RowTime at={row.at} />
       <span className="row-buttons task-more">

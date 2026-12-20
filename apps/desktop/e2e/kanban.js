@@ -318,10 +318,9 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await row("Write the docs").locator(".task-title > .label").hover();
   const onRow = await statusLook(statusHidden);
   check(
-    JSON.stringify(rowLook.columns) === JSON.stringify(["task-priority", "task-state", "task-title", "task-history", "task-person", "task-time", "row-buttons task-more"]) &&
-      // Its rows a level in (the user's call, Dec 17): its priority first, then its status under the heading's name (Dec 19:
-      // "2 columns before the text, priority then status"), the title 27 past the name, 57 into the row.
-      rowLook.under === 27 && rowLook.inset === 57 &&
+    JSON.stringify(rowLook.columns) === JSON.stringify(["task-state", "task-title", "task-history", "task-priority", "task-person", "task-time", "row-buttons task-more"]) &&
+      // Its rows a level in (the user's call, Dec 17): the title 22 past the heading's name, 52 into the row.
+      rowLook.under === 22 && rowLook.inset === 52 &&
       rowLook.icon === "backlog" &&
       rowLook.status === "Status: Backlog" &&
       JSON.stringify([atRest, onSpot, onRow]) === JSON.stringify([statusHidden, statusShown, statusHidden]) &&

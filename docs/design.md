@@ -504,7 +504,9 @@ another Pi's), its name's first letter (`--text-xs` 500) on a square of `--bubbl
 
 ### Bot icon — `BotIcon`, `.bot-icon`
 
-A review bot, wherever its name is: lucide's `Bot` (14; 13 on a tab, as its icons are) before it, in `--muted`,
+A review bot, wherever its name is: our robot (`BotIcon`; its head in its box's middle, so it sits level with the words
+beside it, the antenna light above: the user's call, Dec 20, "review bot picker and icon dont seem v aligned properly";
+1.5 lower till then) (14; 13 on a tab, as its icons are) before it, in `--muted`,
 as every icon beside words is (never its own color: nothing tells it from the icons around it), as far before its words as
 an icon in that place is: its row on the board (where a task's status is), its
 page's title (after the crumb's chevron, 6 before its name), a run's row (after its verdict), its card and page in the

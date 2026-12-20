@@ -15,14 +15,16 @@ export type Activity = "running" | "asking" | "new";
 
 /**
  * Bots' robot, our own, drawn as Claude's icons are: one soft rounded head (radius 5 of its 17 across), a short antenna with
- * a dot on it, two upright eyes; round caps and joins, lucide's weight (2 on 24). Made a lucide icon, so it's drawn as
- * theirs are wherever a robot is (an agent's chat linked, a subagent's step).
+ * a dot on it, two upright eyes; round caps and joins, lucide's weight (2 on 24). Its head in its box's middle (12.5, as
+ * words' lowercase letters are beside it; the antenna light above): drawn 1.5 lower till the user's call, Dec 20, "review
+ * bot picker and icon dont seem v aligned properly". Made a lucide icon, so it's drawn as theirs are wherever a robot is (an
+ * agent's chat linked, a subagent's step).
  */
 export const BotIcon = createLucideIcon("Bot", [
-  ["rect", { x: "3.5", y: "8", width: "17", height: "12", rx: "5", key: "head" }],
-  ["path", { d: "M12 8V5.25", key: "antenna" }],
-  ["circle", { cx: "12", cy: "3.75", r: "1.5", fill: "currentColor", stroke: "none", key: "tip" }],
-  ["path", { d: "M9.25 13.25v1.5M14.75 13.25v1.5", key: "eyes" }],
+  ["rect", { x: "3.5", y: "6.5", width: "17", height: "12", rx: "5", key: "head" }],
+  ["path", { d: "M12 6.5V3.75", key: "antenna" }],
+  ["circle", { cx: "12", cy: "2.25", r: "1.5", fill: "currentColor", stroke: "none", key: "tip" }],
+  ["path", { d: "M9.25 11.75v1.5M14.75 11.75v1.5", key: "eyes" }],
 ]);
 
 const ACTIVITY: Record<Activity, string> = { running: "Running", asking: "Needs feedback", new: "New" };

@@ -18,7 +18,7 @@ async function fixture() {
   const store = new Store(dir);
   const id = randomUUID();
   const file = path.join(dir, "reply-drafts", id + ".json");
-  const thread = { id, mode: "chat", messages: [user("Start")], agentSession: { agent: "codex", id: "previous" } };
+  const thread = { id, projectId: "no-project", mode: "chat", messages: [user("Start")], agentSession: { agent: "codex", id: "previous" } };
   await store.saveThread(thread);
   const restart = async () => {
     const opened = new Store(dir);

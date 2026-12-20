@@ -27,7 +27,7 @@ function agent(app, hold) {
       if (!hold) return say(continuation);
       control.say = say;
       say(partial);
-      await new Promise(() => {});
+      await new Promise((resolve) => turn.signal.addEventListener("abort", resolve, { once: true }));
     };
     return control;
   }, { hold, partial, continuation });
@@ -43,7 +43,30 @@ async function waitForDraft(file) {
   assert.fail("No partial reply saved during streaming");
 }
 
-for (const crash of [false, true]) test(`resume an interrupted reply after ${crash ? "a process kill" : "a normal quit"}`, async (t) => {
+// The actual quit path and dialog options, with no native dialog or installer in the hidden test app.
+async function cancelUpdate(app) {
+  return app.evaluate(async ({ app, dialog }) => {
+    const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+    const updates = load("./updates");
+    const ready = new updates.AppUpdates({}, null, () => {});
+    ready.found = { version: "42.0.0", downloaded: true };
+    const asked = Promise.withResolvers();
+    let choice = 0;
+    dialog.showMessageBox = async (_, options) => {
+      asked.resolve(options);
+      return { response: choice };
+    };
+    updates.confirmUpdateOnQuit = () => ready.confirmUpdate();
+    app.quit();
+    const options = await asked.promise;
+    await new Promise((resolve) => setImmediate(resolve));
+    choice = 1;
+    return { options, closing: load("./replies").isClosing() };
+  });
+}
+
+for (const scenario of ["a normal quit", "an update", "a process kill"]) test(`resume an interrupted reply after ${scenario}`, async (t) => {
+  const crash = scenario === "a process kill";
   const first = await folderless(t);
   const live = await agent(first.app, true);
   const input = first.page.locator(".new-chat textarea");
@@ -61,6 +84,12 @@ for (const crash of [false, true]) test(`resume an interrupted reply after ${cra
     child.kill("SIGKILL");
     await exited;
   } else {
+    if (scenario === "an update") {
+      const { options, closing } = await cancelUpdate(first.app);
+      assert.deepEqual(options.buttons, ["Cancel", "Interrupt and Update"]);
+      assert.equal(closing, false);
+      assert.ok(await first.page.evaluate(async (id) => (await window.api.getState()).replying.includes(id), id));
+    }
     // Quit as soon as more text is visible, before waiting for any further scheduled write.
     await live.evaluate((c, delta) => c.say(delta), latest);
     await first.page.getByText(partial + latest, { exact: true }).waitFor();
@@ -87,7 +116,7 @@ for (const crash of [false, true]) test(`resume an interrupted reply after ${cra
   assert.equal(await resume.count(), 1);
   assert.deepEqual(await next.evaluate((c) => c.prompts), []);
   const prefix = shotPrefix();
-  if (prefix && !crash) for (const mode of ["light", "dark"]) {
+  if (prefix && scenario === "an update") for (const mode of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme: mode });
     await app.evaluate(({ nativeTheme }, mode) => (nativeTheme.themeSource = mode), mode);
     await page.screenshot({ path: path.join(TMP, "shots", prefix + "-" + mode + ".png") });

@@ -537,18 +537,10 @@ svg {
 .sidebar .row:where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"], :focus-visible)) {
   --row-tint: var(--hover);
   --row-more: visible;
-  --row-owner: hidden;
 }
 
 .sidebar .row.selected {
   --row-tint: var(--selected);
-}
-
-/* Both controls share the rightmost slot. Keep it in the layout when the avatar is hidden. */
-.project-tasks .row > .task-person {
-  flex: 0 0 var(--control-sm);
-  margin-right: calc((var(--row-bg) - var(--control-sm)) / 2);
-  visibility: var(--row-owner, visible);
 }
 
 .sidebar .row > .row-buttons {
@@ -561,8 +553,7 @@ svg {
   background: linear-gradient(var(--row-tint), var(--row-tint)), var(--sidebar);
 }
 
-/* Only rows without a dedicated avatar slot need the title fade. */
-.project-tasks .row > .row-main + .row-buttons::before {
+.project-tasks .row > .row-buttons::before {
   content: "";
   position: absolute;
   top: 0;

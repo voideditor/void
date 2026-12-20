@@ -7,12 +7,12 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, ChevronsUpDown, Download, LoaderCircle, MessagesSquare, Plus, Settings } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
-import { ownsSession, NO_PROJECT, type AppState, type CloudState, type Project, type Thread } from "../shared/types";
+import { NO_PROJECT, type AppState, type CloudState, type Project, type Thread } from "../shared/types";
 import { api } from "./api";
 import { archivedOf } from "./boardStatus";
 import { useOpenIn } from "./fileMenu";
 import { awayOf, boardState, menuOf, openRow, readOf, renameMenu, rowsOf, viewOnBoard, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
-import { toggleProject, useOpenProjects } from "./openProjects";
+import { isSidebarRow, toggleProject, useOpenProjects } from "./openProjects";
 import { NameInput } from "./NameInput";
 import { useNewProjectMenu } from "./newProject";
 import { usePopupBounds } from "./popups";
@@ -21,7 +21,6 @@ import { DRAG } from "./sortableTabs";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { readSettings } from "./SettingsModal";
 import { readRemote } from "./remoteReads";
-import { RowPerson } from "./RowPeople";
 import { seenBeside } from "./seen";
 import { showError } from "./ui/ErrorPopups";
 import type { ShellActions } from "./shellActions";
@@ -39,7 +38,7 @@ const VERTICAL = [restrictToVerticalAxis];
  */
 export const Sidebar = memo(function Sidebar(props: { state: AppState; projects: Project[]; shown: Scope | null; thread: Thread | null; current: string | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: boolean; actions: SidebarActions }) {
   const { state, projects, shown, thread, current, pending, pendingShown, naming, actions } = props;
-  // Opened out: by its arrow, or as one of its tasks is opened from a board (openProjects.ts).
+  // Opened out: by its arrow, or as one of my tasks is opened from a board (openProjects.ts).
   const opened = useOpenProjects();
   const { teammateRequests } = state;
   const newProjectMenu = useNewProjectMenu(actions.askNewProject);
@@ -76,7 +75,7 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; projects:
                   const listed = here && open && current !== null && !archivedOf(state, p).some((a) => a.chat.id === current);
                   return (
                     <ProjectRow key={p.id} project={p} selected={here && !listed} open={open} onToggle={() => toggleProject(p.id)} actions={actions}>
-                      {open && <ProjectTasks state={state} project={p} thread={thread?.projectId === p.id ? thread : null} current={current} actions={actions} />}
+                      {open && <ProjectTasks state={state} project={p} thread={thread?.projectId === p.id ? thread : null} current={here ? current : null} actions={actions} />}
                     </ProjectRow>
                   );
                 })}
@@ -232,7 +231,7 @@ function ProjectTasks({ state, project, thread, current, actions }: { state: App
   // Its board's (no side chats); the task shown seen, its dot never blue for the frames till that's saved (as on its board).
   const board = useMemo(() => boardState(state), [state]);
   const seen = useMemo(() => seenBeside(board, thread), [board, thread]);
-  const rows = useMemo(() => rowsOf(seen, "project", [project], statuses), [seen, project, statuses]);
+  const rows = useMemo(() => rowsOf(seen, "project", [project], statuses).filter((row) => isSidebarRow(row, seen)), [seen, project, statuses]);
   const [pages, setPages] = useState(1);
   const at = rows.findIndex((row) => row.key === current);
   if (at >= pages * PAGE) setPages(Math.floor(at / PAGE) + 1);
@@ -256,8 +255,8 @@ function ProjectTasks({ state, project, thread, current, actions }: { state: App
             setRenaming(null);
             if (title) renameThread(row.key, title);
           }}
-          onOpen={() => openRow(row, actions)}
-          onRename={row.kind === "local" && ownsSession(row.chat, state.accountId) ? () => setRenaming(row.key) : undefined}
+          onOpen={() => openRow(row, context)}
+          onRename={row.kind === "local" ? () => setRenaming(row.key) : undefined}
         />
       ))}
       {rows.length > pages * PAGE && <Row icon={<span className="row-mark" />} label="See more" className="see-more" onClick={() => setPages(pages + 1)} />}
@@ -277,7 +276,6 @@ function menuIn(row: TaskRowData, context: MenuContext): MenuEntry[] {
  */
 function TaskItem(props: { row: TaskRowData; selected: boolean; menu: MenuEntry[]; renaming: boolean; onRenamed: (title: string | null) => void; onOpen: () => void; onRename: (() => void) | undefined }) {
   const { row, selected, menu, renaming, onRenamed, onOpen, onRename } = props;
-  const owner = row.kind === "remote" ? !row.task.own && row.person : !onRename && row.chat.creator?.name;
   // Where its status goes, as its board row's (RowState).
   const mark = (
     <span className="row-mark">
@@ -301,7 +299,6 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; menu: MenuEntry[
         onClick={onOpen}
         {...(row.kind === "remote" && { onPointerEnter: () => readRemote(row.task), onFocus: () => readRemote(row.task) })}
         {...(onRename && { onDoubleClick: onRename })}
-        end={owner && <RowPerson person={owner} />}
         buttons={<MoreMenu entries={menu} />}
         data-title={row.title}
         data-group="in_progress"

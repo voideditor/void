@@ -29,11 +29,11 @@ const NEW_WORKTREE = "__new_worktree__";
 
 /** What the box makes: a Session, a Review bot or Repeats (a session on a schedule), those three alone (the user's calls, Dec 17: no Backlog; every row a session; "rename recurring to repeats everywhere"). */
 export type Kind = "run" | "reviewer" | "recurring";
-// Each its tooltip in Makes' menu: what it makes.
-const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
-  run: { label: "Session", icon: <SessionIcon size={14} />, tip: "Adds to In progress" },
-  reviewer: { label: "Review bot", icon: <BotIcon size={14} />, tip: "Reviews new PRs" },
-  recurring: { label: "Repeats", icon: <RotateCw size={14} />, tip: "Runs on a schedule" },
+// No tooltip on any in Makes' menu (the user's call, Dec 20: "get rid of tooltips for the session/reviewbot/recurring picker menu").
+const KIND: Record<Kind, { label: string; icon: ReactNode }> = {
+  run: { label: "Session", icon: <SessionIcon size={14} /> },
+  reviewer: { label: "Review bot", icon: <BotIcon size={14} /> },
+  recurring: { label: "Repeats", icon: <RotateCw size={14} /> },
 };
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
 
@@ -216,7 +216,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
           head={box.shown && <input className="composer-title" aria-label="Name" value={box.fields.title} placeholder="Name" onChange={(e) => box.change({ title: e.target.value })} />}
           props={box.shown && <TaskOptions fields={box.fields} onChange={box.change} me={state.cloud.me?.name} />}
           beside={justMe.pill}
-          kindPicker={<KindPicker kind={making} status={box.fields.status} onChange={(kind) => box.change({ kind })} />}
+          kindPicker={<KindPicker kind={making} onChange={(kind) => box.change({ kind })} />}
           trailing={
             <div className="composer-settings">
               {making === "recurring" && <SchedulePill schedule={schedule} onChange={setSchedule} />}
@@ -287,20 +287,19 @@ function TaskOptions({ fields, onChange, me }: { fields: Fields; onChange: (next
   );
 }
 
-/** What the box makes, each its tooltip; a Session's says where it adds to, its Status (opened out; In progress at first). */
-function KindPicker({ kind, status, onChange }: { kind: Kind; status: WorkState; onChange: (kind: Kind) => void }) {
+/** What the box makes, its keys at their right (↩ the picked one's, ⌘↩ a Review bot's), no tooltips. */
+function KindPicker({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => void }) {
   const keysOf = (value: string) => {
     if (value === kind) return "↩";
     return value === "reviewer" ? "⌘↩" : undefined;
   };
-  const tipOf = (value: string, tip: string) => (value === "run" ? `Adds to ${STATUS_OPTIONS.find((o) => o.value === status)?.label ?? "In progress"}` : tip);
   return (
     <Picker
       label="Makes"
       align="end"
       icon={KIND[kind].icon}
       value={kind}
-      options={Object.entries(KIND).map(([value, option]) => ({ value, ...option, tip: tipOf(value, option.tip), keys: keysOf(value) }))}
+      options={Object.entries(KIND).map(([value, option]) => ({ value, ...option, keys: keysOf(value) }))}
       onChange={(value) => isKind(value) && onChange(value)}
     />
   );

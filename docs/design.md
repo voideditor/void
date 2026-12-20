@@ -1239,8 +1239,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Session (`SessionIcon`, two speech bubbles; `Play` till Dec 20) is the default. The other choices are Review bot (`BotIcon`) and Repeats (`RotateCw`), those three
   alone: no Backlog (the user's call, Dec 17; a session goes to Backlog or Todo by its board row's status button).
   ⌘↩ creates a review bot of what's typed, whatever's picked. The menu shows ↩ by the selection and ⌘↩ by Review bot when
-  another kind is selected. The respective tooltips read "Adds to In progress",
-  "Reviews new PRs" and "Runs on a schedule". A review bot uses its Name, else its first line till the default model names
+  another kind is selected. No tooltips on its choices (the user's call, Dec 20: "get rid of tooltips for the
+  session/reviewbot/recurring picker menu"; "Adds to In progress", "Reviews new PRs" and "Runs on a schedule" till then).
+  A review bot uses its Name, else its first line till the default model names
   it by what it checks (the user's call, Dec 18, "bots are autonamed ... following similar rules to how it works for
   sessions"): a word or two, in sentence case, as UI check or Code quality (the user's call, Dec 19: "bot names should be 1
   or 2 words like UI check; no All Cap Titles, it should be Sentence caps"; a Title Case answer is set right, its later

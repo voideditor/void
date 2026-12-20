@@ -326,8 +326,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.locator(".select-menu").waitFor();
   await page.keyboard.press("2");
   await page.locator(".select-menu").waitFor({ state: "detached" });
-  // Each pointed at: what it makes, in its tooltip at its right; Escape, with one showing, shuts the menu at once.
-  const TIPS = { Session: "Adds to In progress", "Review bot": "Reviews new PRs", Repeats: "Runs on a schedule" };
+  // Each pointed at: picked out, no tooltip (the user's call, Dec 20: "get rid of tooltips for the session/reviewbot/recurring
+  // picker menu"); Escape shuts the menu at once.
   const kinds = await (async () => {
     await makes.click();
     const got = await page.locator(".select-menu .menu-item .label").allInnerTexts();
@@ -335,16 +335,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     for (const label of got) {
       const item = page.locator(".select-menu .menu-item", { hasText: label });
       await item.hover();
-      let seen = [];
-      await until(async () => {
-        seen = await page.locator(".tooltip").allInnerTexts();
-        return seen.length === 1 && seen[0] === TIPS[label];
-      }, 3000);
-      const [box, tip, list] = await Promise.all([item.boundingBox(), page.locator(".tooltip").first().boundingBox().catch(() => null), page.locator(".select-menu").boundingBox()]);
-      // Beside the menu (at its right where there's room, else its left), 6 from its edge; level with the item.
-      const gap = tip && list && (tip.x >= list.x + list.width ? tip.x - (list.x + list.width) : list.x - (tip.x + tip.width));
-      const off = tip && box && Math.abs(tip.y + tip.height / 2 - (box.y + box.height / 2));
-      tips[label] = { text: seen.join(" | "), gap: gap === null ? null : Math.round(gap), off: off === null ? null : Math.round(off), highlighted: await item.evaluate((el) => el.hasAttribute("data-highlighted")) };
+      await sleep(900);
+      tips[label] = { tooltips: await page.locator(".tooltip").count(), highlighted: await item.evaluate((el) => el.hasAttribute("data-highlighted")) };
     }
     await page.keyboard.press("Escape");
     const shut = await until(async () => (await page.locator(".select-menu, .tooltip").count()) === 0, 2000);
@@ -352,8 +344,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   })();
   check(same(kinds.got, ["Session", "Review bot", "Repeats"]), "The picker offers Session, Review bot and Repeats", kinds.got);
   check(
-    Object.entries(TIPS).every(([label, text]) => kinds.tips[label]?.text === text && kinds.tips[label].gap === 6 && kinds.tips[label].off <= 1 && kinds.tips[label].highlighted) && kinds.shut,
-    "Each choice shows its tooltip beside the menu, 6px from the edge and level with the item. Escape closes the menu.",
+    Object.values(kinds.tips).every((t) => t.tooltips === 0 && t.highlighted) && kinds.shut,
+    "Each choice, pointed at, is picked out and shows no tooltip. Escape closes the menu.",
     kinds,
   );
   await page.press(box, "Enter");

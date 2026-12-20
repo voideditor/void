@@ -164,7 +164,7 @@ function backgroundLines(b: { readOnly: boolean; branch: string | null }): strin
     "Commands you leave running in the background stop as your turn ends.",
     "Work independently. Keep plans, progress, intermediate findings and coordination in your own chat. Never send status updates to your parent.",
     "Only use message_parent if you are genuinely blocked and cannot make further progress on your own. First try reasonable alternatives and finish any independent work. State what prevents you from continuing and exactly what you need. End your turn immediately after asking. Your parent can resume you with message_agent.",
-    "When done, give one concise final answer with the result, essential evidence and any important limitations. Aim for a few sentences. Your parent receives it automatically. Do not send a separate completion message.",
+    "When done, give one concise final answer with the result, essential evidence and any important limitations. Include all the detail the task requires. Your parent receives it automatically. Do not send a separate completion message.",
   ];
 }
 

@@ -80,7 +80,7 @@ function backgroundResult(chat: Thread, state: AgentState): string {
     if ("toolCallId" in part) answer.length = 0;
     if (part.type === "text") answer.push(part.text);
   }
-  return clip(last.parts?.length ? answer.join("\n\n").trim() : last.text, 2000);
+  return last.parts?.length ? answer.join("\n\n").trim() : last.text;
 }
 
 /**
@@ -201,7 +201,7 @@ const whose = (chat: Thread, d: { link: string | null }) => (d.link ? `- Chat: $
 
 /** A child's report: how its turn ended, whose it is, its branch and previews, its recap, then its final message. */
 function reportOf(chat: Thread, d: Described): string {
-  const last = chat.role === "background" ? d.finalMessage : [...chat.messages].reverse().find((m) => m.role === "assistant")?.text ?? "";
+  const last = chat.role === "background" ? d.finalMessage : clip([...chat.messages].reverse().find((m) => m.role === "assistant")?.text ?? "", 20_000);
   return [
     `[agent report] ${nameOf(chat)} ${ENDS[d.state] ?? ENDED.done}`,
     "",
@@ -209,7 +209,7 @@ function reportOf(chat: Thread, d: Described): string {
     ...(d.previews.length > 0 ? [`- Previews: ${d.previews.map((p) => p.link).join(", ")}`] : []),
     ...(d.branch !== undefined ? [`- Branch: ${d.branch} (${counted(d.commitsAhead, "commit")} your branch doesn't have, ${counted(d.uncommitted, "uncommitted file")})`] : []),
     ...(d.recap ? ["", "Its recap:", "", quoted(d.recap)] : []),
-    ...(last.trim() ? ["", "Its final message:", "", quoted(clip(last, 20_000))] : []),
+    ...(last.trim() ? ["", "Its final message:", "", quoted(last)] : []),
     ...(d.ranOutOfSteps ? ["", "[It ran out of steps before it finished.]"] : []),
   ].join("\n");
 }

@@ -112,8 +112,9 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const branch = resultOf("start_agent");
   const counted = await until(() => strip.getByText("1 agent running", { exact: true }).isVisible(), 5000);
   const background = strip.locator(".running-line");
-  const agentSpinner = strip.locator('[role="status"] > .lucide-loader-circle.spin');
-  check(counted && (await agentSpinner.isVisible()) && (await background.innerText()) === "1 background agent and 1 command running", "1 agent running with its own spinner, separate from the Background link", await strip.allInnerTexts());
+  const agentIcon = strip.locator('[role="status"] > .lucide-layers');
+  check(counted && (await agentIcon.isVisible()) && !(await strip.locator(".spin").count()) && (await background.innerText()) === "1 background agent and 1 command running",
+    "1 agent running with a static Layers icon, separate from the Background link", await strip.allInnerTexts());
   await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
   const agentChat = page.locator(`.thread[data-chat="${branch.id}"]`);
   await agentChat.locator(".thread-composer textarea").waitFor();

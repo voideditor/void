@@ -1,4 +1,4 @@
-import { Layers, LoaderCircle, Sparkles, SquareTerminal, type LucideIcon } from "lucide-react";
+import { Layers, Sparkles, SquareTerminal, type LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { WorkItem } from "../shared/types";
 import { useStableCallbacks } from "./queries";
@@ -22,7 +22,7 @@ export function Running({ agents = 0, work, onOpen }: { agents: number | undefin
     <div className="running">
       {agents > 0 && (
         <div className="tool-call-head" role="status">
-          <LoaderCircle size={13} className="spin" />
+          <Layers size={13} />
           <span className="tool-call-title">{counted(agents, "agent")} running</span>
         </div>
       )}

@@ -971,8 +971,8 @@ Chat shows the small animated cube at the end of the conversation from the momen
 ends. The same cube keeps turning through streaming text, tool calls and compaction. It hides while the agent waits for
 the user. It has the accessible name “Thinking” and no visible label or timer.
 
-Spec shows item status and the current reply's plan below its items. In both views, only the input box and its
-own controls stay fixed. Status, requests, suggestions and messages scroll with the conversation.
+Spec shows item status and the latest plan below its items, even between replies. In both views, only the input box
+and its own controls stay fixed. Status, requests, suggestions and messages scroll with the conversation.
 
 ### Running — `Running`, `RunningTab`
 

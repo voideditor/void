@@ -234,6 +234,9 @@ type RowProps = {
 // Anywhere on the row is a click on it but its buttons, and its ⋯ menu's entries, whose clicks React passes up to it.
 const onRow = (e: MouseEvent<HTMLElement>, skip: string) => e.target instanceof Element && e.currentTarget.contains(e.target) && !e.target.closest(skip);
 
+// Only the title triggers its tip, but leave room for everything after it, including the ⋯ button.
+const rowTipOffset = (button: HTMLElement) => 6 + (button.parentElement ?? button).getBoundingClientRect().right - button.getBoundingClientRect().right;
+
 function Row({ icon, label, tipWhenCut, selected = false, onClick, onDoubleClick, dragProps, after, fill, end, buttons, className, ...trigger }: RowProps) {
   const main = (
     <button type="button" className={clsx("row-main", after !== undefined && "fit")} aria-current={selected || undefined} {...dragProps} onClick={(e) => { if (!onDoubleClick || e.detail < 2) onClick?.(); }}>
@@ -248,7 +251,7 @@ function Row({ icon, label, tipWhenCut, selected = false, onClick, onDoubleClick
       onClick={(e) => onRow(e, "button") && onClick?.()}
       onDoubleClick={(e) => onRow(e, "button:not(.row-main)") && onDoubleClick?.()}
     >
-      {tipWhenCut ? <Tip label={label} cut>{main}</Tip> : main}
+      {tipWhenCut ? <Tip label={label} side="right" offset={rowTipOffset} cut>{main}</Tip> : main}
       {after}
       {after !== undefined && <span className="row-fill" {...fill} />}
       {end}

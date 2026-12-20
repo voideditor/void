@@ -329,6 +329,19 @@ const mutedNow = (page) => page.evaluate(() => {
   const shared = await projectLinks(SIDE).allTextContents();
   check(same(local.sort(), ["No project", "demo"]) && same(shared.sort(), ["No project", "tool"]), "Each team lists its projects and one No project link", { local, shared });
   check((await tool.locator("svg.lucide-settings").count()) === 1, "A gear identifies the project settings link");
+  const toolRow = tool.locator("..");
+  const noProject = projectLinks(SIDE).filter({ hasText: /^No project$/ });
+  const [row, link, dots, arrow, plainArrow] = await Promise.all(
+    [toolRow, tool, more(toolRow), tool.locator("svg").last(), noProject.locator("svg").last()].map((el) => el.boundingBox()),
+  );
+  const gap = arrow.x - (dots.x + dots.width);
+  const actions = await menuOf(toolRow);
+  check(
+    near(link.x, row.x) && near(link.width, row.width) && near(arrow.x, plainArrow.x) && gap >= 0 && gap < dots.width &&
+      near(dots.y + dots.height / 2, arrow.y + arrow.height / 2) && actions.includes("Delete project") && !(await projectPage.isVisible()),
+    "More sits inside the full-width link just before the aligned chevron and opens its menu without navigating",
+    { row, link, dots, arrow, plainArrow, actions },
+  );
   await tool.click();
   await projectPage.waitFor();
   check((await projectPage.locator(".project-settings-title").textContent()) === "tool" && !(await projectPage.getByRole("button", { name: /^(Remove|Delete) project$/ }).count()),

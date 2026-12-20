@@ -1550,8 +1550,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **Settings** has a column of sections, with Account first and About last.
   New projects follows Team. Each team has one Team projects list in sidebar order, including local folders
   and a single No project link even when it has no sessions. Each link shows a settings gear, the project name and a
-  chevron. They start at the same left edge as the Team projects heading. The ⋯ beside a link opens
-  its menu. Beside the navigation, every section, one under the other, 24 apart (32 under the last), in a column at most 640 wide in
+  chevron. They start at the same left edge as the Team projects heading. The ⋯ sits inside the row, just before the
+  chevron, and opens the menu without following the link. No project has no ⋯, but its chevron lines up with the others.
+  Beside the navigation, every section, one under the other, 24 apart (32 under the last), in a column at most 640 wide in
   the middle, each as tall as what's in it: its name in a divider, then its rows, undivided; each setting a row 36 tall:
   its name (104 wide, 150 in Providers, or as wide as the longest label in New projects), then its control. A section
   chosen is scrolled to 24 down, just under the page's top fade. Its sections' list follows the page: the one across the

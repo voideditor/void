@@ -357,7 +357,7 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
       else s.openBeside((p) => openSide(p, "terminal"));
     },
     "toggle-side": s.toggleSide,
-    "new-task": s.newTask,
+    "new-task": () => s.newTask(),
     "new-agent": s.addAgent,
     // The column beside the chat, when it has the focus (a browser tab's page has it outside this page).
     "close-pane": (inBrowser) => {

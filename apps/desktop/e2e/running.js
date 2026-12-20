@@ -96,7 +96,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const agent = resultOf("start_background_agent")?.id;
   const said = await until(async () => ((await stripSays()) === "1 background agent and 1 command running" ? stripSays() : null), 8000);
   const recap = await strip.evaluate((s) => ({ spins: !!s.querySelector(".running-line > .spin"), arrow: !!s.querySelector(".running-line > .lucide-arrow-up-right"), rows: s.querySelectorAll(".list-item").length }));
-  check(said === "1 background agent and 1 command running" && recap.spins && recap.arrow && recap.rows === 0, "the chat shows one line with both counts, a spinner and an arrow", { said, recap });
+  check(said === "1 background agent and 1 command running" && recap.spins && !recap.arrow && recap.rows === 0, "the chat shows one line with both counts, a spinner and no arrow", { said, recap });
   // Its lines in the chat: an arrow where a chevron is, turning while it works.
   const lines = await chatPane.locator(".tool-call[data-work]").evaluateAll((all) => all.map((l) => ({ work: l.dataset.work, title: l.querySelector(".tool-call-title")?.textContent, preview: l.querySelector(".tool-call-preview")?.textContent ?? null, spins: !!l.querySelector(".spin"), arrow: !!l.querySelector(".lucide-arrow-up-right") })));
   const commandLine = lines.find((l) => l.work === command);

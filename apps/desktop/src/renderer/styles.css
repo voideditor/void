@@ -485,7 +485,7 @@ svg {
   visibility: visible;
 }
 
-/* The arrow follows the project name. Leave room for ⋯ even on long names. */
+/* The arrow follows the project name. Leave room for ⋯ and + even on long names. */
 .row-main.fit {
   flex: 0 1 auto;
   padding-right: 0;
@@ -494,7 +494,7 @@ svg {
 .row-fill {
   flex: 1;
   align-self: stretch;
-  min-width: calc(var(--control-sm) + var(--inset-row));
+  min-width: calc(2 * var(--control-sm) + var(--inset-row));
 }
 
 .row-expand {

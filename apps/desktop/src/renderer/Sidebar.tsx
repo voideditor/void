@@ -157,7 +157,16 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
             </button>
           }
           onClick={() => actions.openKanban(project.id)}
-          buttons={<MoreMenu entries={menu} />}
+          buttons={
+            <>
+              <MoreMenu entries={menu} />
+              <Tip label="New session">
+                <button type="button" className="row-button" aria-label="New session" aria-description={project.name} onClick={() => actions.newTask(project.id)}>
+                  <Plus size={14} />
+                </button>
+              </Tip>
+            </>
+          }
         />
       </RightClickMenu>
       {children}

@@ -483,6 +483,7 @@ const savedThreads = () => savedChats(DATA);
   await openKanban("shop");
   await blogRow.locator(".row-main").click();
   check((await titleIs("blog")) && (await expanded()) === wasOpen, "clicking a project's name opens its board without toggling sessions");
+  await page.locator(".kanban .new-chat textarea").fill("Draft a new post");
   await showTab("Plan the shop", "Agent 1");
   check(
     same(await selected(), ["Plan the shop"]),
@@ -501,6 +502,16 @@ const savedThreads = () => savedChats(DATA);
   await titleField.fill("Plan the shop");
   await titleField.press("Enter");
   await titleIs("Plan the shop");
+  const boxReady = () => page
+    .waitForFunction(() => document.activeElement?.matches(".kanban .new-chat textarea"), null, { timeout: 5000 })
+    .then(() => true, () => false);
+  for (const from of ["another project's session", "its own board"]) {
+    await blogRow.hover();
+    await blogRow.getByRole("button", { name: "New session" }).click();
+    check((await boxReady()) && (await titleIs("blog")) && (await page.inputValue(".kanban .new-chat textarea")) === "Draft a new post" && (await expanded()) === wasOpen,
+      `from ${from}, blog's + focuses its draft without toggling its sessions`);
+  }
+  await page.locator(".kanban .new-chat textarea").fill("");
   await openTask("Blog chat", "blog");
   check(same(await selected(), ["Blog chat"]), "another project's task: its row in that project's list, then", await selected());
   await page.locator(".sidebar-top .row-main", { has: page.locator('.label:text-is("New")') }).click();
@@ -594,7 +605,7 @@ const savedThreads = () => savedChats(DATA);
   const projectRights = [];
   for (const name of ["shop", "blog", "notes"]) projectRights.push(Math.round((await box(projectRow(name).locator(".row-buttons > button").last())).right));
   const rowRight = Math.round((await box(shopRow)).right);
-  check(new Set(projectRights).size === 1 && rowRight - projectRights[0] <= 4, "project menus line up at the right edge of the sidebar rows", { projectRights, rowRight });
+  check(new Set(projectRights).size === 1 && rowRight - projectRights[0] <= 4, "project + buttons line up at the right edge of the sidebar rows", { projectRights, rowRight });
   check((await page.locator('[aria-label$="purple dot"], .dot').count()) === 0, "no purple dots or their buttons anywhere");
   await away();
   check((await visibility(longRow.locator(".row-buttons"))) === "hidden", "hover buttons are hidden until hover");
@@ -686,9 +697,7 @@ const savedThreads = () => savedChats(DATA);
   check(wrapped, "and wrap around at the ends");
   check(same(await selected(), ["Plan the shop"]), "its row in its project's list the selected one, whichever of its chats shows", await selected());
   await shortcut("N", "meta");
-  const boxFocused = await page
-    .waitForFunction(() => document.activeElement?.matches(".kanban .new-chat textarea"), null, { timeout: 5000 })
-    .then(() => true, () => false);
+  const boxFocused = await boxReady();
   const boardTitle = await page.locator(".kanban .board-title").textContent().catch(() => null);
   check(
     boxFocused && boardTitle === "shop" && same(await selected(), ["shop"]),
@@ -976,7 +985,7 @@ const savedThreads = () => savedChats(DATA);
   // ---- merging is a task's, from its own row: a project's row has no merge button
   await shopRow.hover();
   const order = await shopRow.locator(".row-buttons > button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
-  check(JSON.stringify(order) === JSON.stringify(["More"]), "a project's row: just ⋯, no gear (its settings are in ⋯) and no merge button", order);
+  check(same(order, ["More", "New session"]), "a project's row: ⋯ then +, no gear or merge button", order);
 
   // ---- no row looks hovered unless it is (or its menu is open)
   const highlighted = () =>

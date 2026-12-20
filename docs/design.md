@@ -11,7 +11,7 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **Recurring is Repeats.** Wherever the app names sessions asked again on a schedule (Makes, New ›, the board's group,
   its icon's name, what's said when one can't be made) it says Repeats, or repeating in a sentence (the user's call,
   Dec 17: "rename recurring to repeats everywhere"); the code still says recurring (`kind: "recurring"`, `addRecurring`).
-- **A sidebar row's menu floats.** The ⋯ button sits over the row's words, 4px from the end, with a 16px fade.
+- **A sidebar session's menu floats.** The ⋯ button sits over the row's words, 4px from the end, with a 16px fade.
   The status icon stays visible at the left.
 - **A session's title in the sidebar never ends in an ellipsis.** It's as wide as its row, as many of its words as fit,
   the last fading out over its last 16 (the user's call, Dec 17: "the session rows in the side never gets ellipses it just
@@ -882,7 +882,7 @@ own controls stay fixed. Status, requests, suggestions and queued messages scrol
 ### Running — `Running`, `RunningTab`
 
 In Chat and Spec, a line after the plan counts background agents and commands, such as "2 background agents and 1 command
-running". It has a spinning `LoaderCircle` and a trailing `ArrowUpRight`. Clicking it opens the Background tab in the
+running". It has a spinning `LoaderCircle` before the count and no trailing icon. Clicking it opens the Background tab in the
 side column. The line disappears when the last job finishes.
 
 The Background tab (`Layers`; one to a column, from the New tab or that line): what's run beside the column's chat, its own
@@ -1015,6 +1015,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (`main/teamProjects.ts`). Local folders appear only on this computer in the teams they were added to.
   Project names line up with the heading and use regular `--text-sm` in `--text`. Click the row to open the
   board and highlight the full row. Only the arrow toggles the session list.
+  On hover, ⋯ then + at the row’s right. The + (New session) opens this project’s board and focuses the
+  Session description, keeping its draft. On the open board it keeps the chosen worktree and attachments too.
   Drag to reorder. Rename a project in Project settings.
   The right-click and ⋯ menus offer Project settings (S) and Delete project… (except for No project). Both open
   Settings → Team with the current team’s project link highlighted. Deletion requires confirmation from
@@ -1798,7 +1800,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   is there at once, as a project's, and its Kanban, quiet until it's made; a folder picked, the same, its folder's name its
   name till it's added (never waiting on it to show its page). Asked for from a task box's project picker, what the box had
   (its words, its files) goes to the new project's box.
-- **An update, ready**: a small round button over the sidebar's bottom rows (New project, Settings), at their right (centered on the rows' ⋯, in a
+- **An update, ready**: a small round button over the sidebar's bottom rows (New project, Settings), at their right (centered on the project rows' +, in a
   row's height), in `--text` with the page's color for its icon, named by its tooltip.
 - **Loading**: as the window opens, if what it first shows takes more than 300ms to read, the window, empty, and in its
   middle the Braille cube (in `--muted`), fading in over 0.3s. Shown 600ms at least, it fades out (0.2s) to what's drawn under it.

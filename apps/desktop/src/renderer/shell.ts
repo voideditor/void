@@ -431,10 +431,12 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     whenChangesRead(chat, () => openThread(threadId), !((chat.sideOf ?? threadId) in s.sides));
   };
   const showBoard = (target: Target) => (s.boxPlaces.has(draftKey(target)) ? s.setView(boxAt(target)) : startNew(target));
-  /** + New and ⌘N focus the session composer on the current board or the first available project. */
-  const newTask = () => {
-    const projectId = s.at?.projectId ?? s.listedProjects.at(0)?.id;
+  /** A project's + picks its board; + New and ⌘N use the current project or the first available one. */
+  const newTask = (requested?: string) => {
+    const projectId = requested ?? s.at?.projectId ?? s.listedProjects.at(0)?.id;
     askBox("run", projectId);
+    // On its own board, + focuses the mounted box without resetting its worktree or attachments.
+    if (s.board?.kind === "project" && s.board.project.id === requested) return;
     if (projectId) showBoard(projectTarget(projectId));
     else s.setView({ kind: "all" });
     requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".kanban .new-chat textarea")?.focus());
@@ -465,8 +467,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     return [...chats.map((chat) => ({ key: chat.id, chat, at: chat.createdAt })), ...agent].sort((a, b) => a.at - b.at);
   };
   return {
-    markBox, startNew, openThread, pickThread, showBoard, goBack, goForward,
-    newTask,
+    markBox, startNew, openThread, pickThread, showBoard, newTask, goBack, goForward,
     /** The chat shown, deleted: the place's tab shown before it, else its neighbor, else its project's board. */
     leaveChat: (threadId: string) => {
       if (threadId !== s.shownKey || !s.at || !s.atPlace) return;

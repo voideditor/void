@@ -216,9 +216,10 @@ content. A later completion can revise a matching topic from the same task or ad
 Unsharing or archiving the task removes its memories from the team project.
 
 On a team project’s board or sidebar row, open **⋯ → Project settings → Memories → View memories**.
-This opens the folder containing `Project memories.txt` in your file manager. The file lists each memory,
-its author and its last update. Void refreshes it from Supabase and overwrites local edits. The same
-repository in another team has a separate collection.
+This opens the project's memories folder in your file manager: a folder for each teammate, their agents'
+memories in it, one file each (its name, author, origin and last update, then the memory), and a README.
+Each person changes only their own; everyone on the team reads all. Void refreshes the folder from Supabase
+and overwrites local edits. The same repository in another team has a separate collection.
 
 Project agents get a short index of recent names and authors. Their memory tools are read-only.
 They can use `list_memories` and `read_memory` to read more. Only the background extractor writes memories.
@@ -236,6 +237,23 @@ refreshes them on changes and reconnects. Local files live under the app's data 
 
 After building the desktop app, run
 `node apps/desktop/e2e/run.js memory-cloud memory-tools memory-extraction memory-dialog`.
+
+#### Skills
+
+A team project's skills say how to do something in it (review its UI, write its release notes), and every
+agent of the project gets them: their list in its system prompt, and `read_skill` to read one. Unlike memories,
+every member reads, adds, changes and deletes them, in **Project settings → Skills**. A change is saved from the
+version read, so a teammate's newer change is never overwritten. Local copies live under the app's data folder in
+`skills/<account>/<org>/<project>/<name>/SKILL.md` (as Claude Code keeps skills; **View skills** opens it), and
+Void overwrites local edits.
+
+Apply [the skills migration](supabase/migrations/20261220010000_project_skills.sql) before releasing the
+desktop update: it adds the `skills` table, its policies and Realtime. Until it's applied, Project settings says
+the team's server doesn't keep skills yet and agents get none. Apply that one file (the project's SQL editor, or
+`psql` against the database): if earlier migrations were run in the SQL editor, `supabase db push` doesn't know
+they were and would run them again. The [database checks](supabase/tests/project_skills.sql) then run in a
+transaction that rolls back every test row. The desktop checks are
+`node apps/desktop/e2e/run.js skills skills-cloud`.
 The [database checks](supabase/tests/project_memories.sql) use two existing account IDs inside a transaction
 that rolls back all test rows.
 

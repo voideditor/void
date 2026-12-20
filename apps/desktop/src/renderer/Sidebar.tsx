@@ -272,22 +272,11 @@ const NO_STATUSES: Statuses = {};
 const NO_ROWS: TaskRowData[] = [];
 
 /** My sessions In progress, in board order. Filter after grouping, so a task's agents stay with their session. */
-function sidebarRows(board: AppState, project: Project, statuses: Statuses) {
-  return rowsOf(board, "project", [project], statuses).filter((row) => row.group === "in_progress" && ownsRow(row, board));
-}
-
-/** No project stays in the composer. List it only with a visible row. Git status affects its details, not its group. */
-export function sidebarProjects(state: AppState): Project[] {
-  const project = state.projects.find((p) => p.id === NO_PROJECT);
-  if (!project || sidebarRows(boardState(state), project, NO_STATUSES).length) return state.projects;
-  return state.projects.filter((p) => p.id !== NO_PROJECT);
-}
-
 function useInProgress(board: AppState, project: Project, thread: Thread | null, open: boolean) {
   const statuses = useQuery({ ...statusQuery(project.id), enabled: open }).data ?? NO_STATUSES;
   // The task shown seen, its dot never blue for the frames till that's saved (as on its board).
   const seen = useMemo(() => (open ? seenBeside(board, thread) : null), [open, board, thread]);
-  const rows = useMemo(() => (seen ? sidebarRows(seen, project, statuses) : NO_ROWS), [seen, project, statuses]);
+  const rows = useMemo(() => (seen ? rowsOf(seen, "project", [project], statuses).filter((row) => row.group === "in_progress" && ownsRow(row, seen)) : NO_ROWS), [seen, project, statuses]);
   return { rows, statuses };
 }
 

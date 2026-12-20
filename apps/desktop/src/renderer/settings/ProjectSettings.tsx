@@ -101,10 +101,10 @@ export function ProjectLinks({ teamId, projects, actions, current }: { teamId: s
     await Promise.all([client.prefetchQuery(envVarsQuery(project.id)), scope && client.prefetchQuery(memoryQuery(scope))]);
   };
   return projects.map((project) => (
-    <div key={project.id} className="team-project-row">
+    <div key={project.id} className="list-item team-project-row">
       <button
         type="button"
-        className="list-item project-settings-link"
+        className="row-main project-settings-link"
         data-project-id={project.id}
         aria-label={`Open ${project.name} settings`}
         aria-busy={choice.loading === project.id || undefined}
@@ -118,10 +118,7 @@ export function ProjectLinks({ teamId, projects, actions, current }: { teamId: s
         <ChevronRight size={14} />
       </button>
       {project.id !== NO_PROJECT && (
-        <MoreMenu
-          className="icon-button small"
-          entries={[{ label: "Delete project", icon: <Trash2 size={14} />, danger: true, run: () => actions.deleteProject(teamId, project) }]}
-        />
+        <MoreMenu entries={[{ label: "Delete project", icon: <Trash2 size={14} />, danger: true, run: () => actions.deleteProject(teamId, project) }]} />
       )}
     </div>
   ));

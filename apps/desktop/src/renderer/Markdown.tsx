@@ -133,11 +133,17 @@ function useTabName(chat: string): string | null {
 /** A link to a chat (docs/design.md, Link): an agent's named as its tab is (Agent 1…), any other's by its words; clicked, it opens. */
 function ChatLink({ chat, children }: { chat: string; children: ReactNode }) {
   const tab = useTabName(chat);
-  return (
-    <button type="button" className="chat-link link" onClick={() => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: chat }))}>
-      {tab ?? children}
+  return <ChatButton chat={chat}>{tab ?? children}</ChatButton>;
+}
+
+/** A link in a reply or a message between sessions. */
+export function ChatButton({ chat, children, cut = false }: { chat: string; children: ReactNode; cut?: boolean }) {
+  const button = (
+    <button type="button" className={clsx("chat-link link", cut && "label")} onClick={() => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: chat }))}>
+      {children}
     </button>
   );
+  return cut ? <Tip label={children} cut>{button}</Tip> : button;
 }
 
 /** The chat a reply's in (ThreadView): a preview's link there that's its own shows only the preview. */

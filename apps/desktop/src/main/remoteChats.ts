@@ -15,7 +15,7 @@ function visibleHistory(chat: Pick<RemoteChat, "kind"> & { mode: RemoteChat["mod
     ? { mode: chat.kind === "manager" ? chat.mode : "chat" as const, messages: raw }
     : sharedChatHistory(chat.kind, raw);
   const visible = messages.flatMap((m) => {
-    if (m.app || (m.role === "user" && !m.sender && fromApp(userCall(m.text)))) return [];
+    if (m.app || (m.role === "user" && !m.sender && !m.viaChat && fromApp(userCall(m.text)))) return [];
     const parts = trimmed(m.parts, m.role, mode);
     if (!parts.length) return [];
     const text = parts.map((p) => p.text).join("");
@@ -42,6 +42,7 @@ export async function chatsOf(session: Session | null, taskId: string, names: Ma
       id: r.id, role: r.role === "user" || r.role === "app" ? "user" : "assistant", text, parts, createdAt: Date.parse(r.created_at),
       ...(r.sender_id && { sender: { id: r.sender_id, name: names.get(r.sender_id) ?? "Teammate" } }),
       ...(r.inbox_id && { inboxId: r.inbox_id }), ...((r.is_app || r.role === "app") && { app: true }),
+      ...(r.role === "user" && r.via_chat && { viaChat: true }),
     };
   };
   return chats.map(({ conversation_id, ...chat }) => ({
@@ -57,14 +58,15 @@ export async function requestHistory(session: Session | null, scope: { taskId: s
   const history: (OutgoingMessage & { chat_id: string; conversation_id: string })[] = [];
   if (!session) return history;
   for (let start = 0; ; start += 1000) {
-    const query = session.client.from("chat_inbox").select("id, chat_id, conversation_id, text, status, sender_id");
+    // Read via_chat where available without requiring the new column for ordinary chat requests.
+    const query = session.client.from("chat_inbox").select("*");
     const scoped = "taskId" in scope
       ? query.eq("task_id", scope.taskId).neq("status", "revoked").or(`sender_id.eq.${session.me.id},status.eq.declined`)
       : query.eq("chat_id", scope.chatId).eq("conversation_id", scope.conversation).eq("status", "declined");
     const rows = ok(await scoped.order("created_at").order("id").range(start, start + 999));
-    for (const { status, sender_id, ...row } of rows) {
+    for (const { id, chat_id, conversation_id, text, status, sender_id, via_chat } of rows) {
       if (status === "revoked" || (status !== "declined" && sender_id !== session.me.id)) continue;
-      history.push({ ...row, status, senderName: names.get(sender_id) ?? "Teammate" });
+      history.push({ id, chat_id, conversation_id, text, status, senderName: names.get(sender_id) ?? "Teammate", ...(via_chat && { viaChat: true }) });
     }
     if (rows.length < 1000) break;
   }
@@ -72,7 +74,7 @@ export async function requestHistory(session: Session | null, scope: { taskId: s
 }
 
 async function transcript(client: Cloud, ids: string[]) {
-  const page = async (from: number) => ok(await client.from("messages").select("id, chat_id, seq, role, parts, created_at, sender_id, inbox_id, is_app")
+  const page = async (from: number) => ok(await client.from("messages").select("*")
     .in("chat_id", ids).order("seq").order("chat_id").range(from, from + 999));
   const rows = await page(0);
   while (rows.length && rows.length % 1000 === 0) {

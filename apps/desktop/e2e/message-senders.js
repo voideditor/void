@@ -21,7 +21,7 @@ for (const name of ["compaction", "compactor", "status", "agent/index", "agent/s
 const { currentSender, origin } = require("../dist/main/origin");
 const { appMessage } = require("../dist/main/messages");
 const { replies } = require("../dist/main/replies");
-const { acceptTeammate, addSteer, reorder, steerOf, takeBack, takeSteers } = require("../dist/main/steering");
+const { acceptIncoming, acceptTeammate, addSteer, needsFollowUp, reorder, steerOf, takeBack, takeSteers } = require("../dist/main/steering");
 const { acknowledgeSends, checkTeamSync } = require("../dist/main/teamSync");
 const { linesOf } = require("../dist/main/transcript");
 const { historyOf, modelParts } = require("../dist/main/agent/loop");
@@ -111,6 +111,46 @@ test("a send during settlement requests a follow-up even after the final drain a
   assert.equal(await addSteer(chat.id, steerOf("Third", [], "c")), false);
   assert.equal(chat.steers, undefined);
   assert.deepEqual(chat.messages.map((m) => m.id), ["a", "b", "c"]);
+});
+
+test("a message from another chat stays attributed through the queue and cannot undo Stop", async () => {
+  const viaChat = { id: "source", title: "Review checkout" };
+  const note = { id: "note", text: "[done 1]", viaChat };
+  chat = { id: "chat", mode: "chat", messages: [] };
+  assert.equal(acceptIncoming(chat, note, {}), "queued");
+  assert.equal(await takeBack(chat.id, note.id), null);
+  const [queued] = await takeSteers(chat.id);
+  assert.deepEqual(queued.viaChat, viaChat);
+  assert.equal(queued.text, note.text);
+  assert.equal(needsFollowUp(chat, { stopped: true }, 0, true), false);
+  assert.equal(needsFollowUp(chat, { stopped: false }, 0, true), true);
+  assert.equal(needsFollowUp(chat, { stopped: true, more: true }, 0, true), true);
+  acceptIncoming(chat, { id: "manual", text: "One more thing" }, {});
+  await takeSteers(chat.id);
+  assert.equal(needsFollowUp(chat, { stopped: true }, 0, true), true);
+
+  chat = { id: "spec", mode: "spec", messages: [first] };
+  const received = acceptIncoming(chat, note, {});
+  assert.equal(chat.steers, undefined);
+  assert.deepEqual(received.viaChat, viaChat);
+  assert.equal(received.text, "[text 2] [done 1]");
+  assert.deepEqual(specOf(savedLog(chat.messages), false).map((item) => item.text), ["Read this", note.text]);
+
+  chat.stopped = { by: "you", at: Date.now() };
+  assert.equal(acceptIncoming(chat, { ...note, id: "next" }), "saved");
+  assert.equal(chat.messages.at(-1).id, "next");
+  assert.equal(chat.stopped.by, "you");
+  assert.equal(chat.steers, undefined);
+});
+
+test("an incoming chat message during Stop leaves the user's queued follow-up for settlement", async () => {
+  chat = { id: "chat", mode: "chat", messages: [], steers: [steerOf("Follow up", [], "manual")] };
+  const reply = { stopped: true, over: true };
+  const note = { id: "note", text: "Update", viaChat: { id: "other", title: "Other" } };
+  assert.equal(acceptIncoming(chat, note, reply), "queued");
+  const drained = await takeSteers(chat.id);
+  assert.deepEqual(drained.map((m) => m.id), ["manual", "note"]);
+  assert.equal(needsFollowUp(chat, reply, 0, drained.length > 0), true);
 });
 
 test("sync admits already-reserved teammate prompts but only charges the host's local sends", async () => {

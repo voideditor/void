@@ -110,7 +110,9 @@ export function useTeamsRead(cloud: CloudState) {
   const client = useQueryClient();
   const account = cloud.me?.id;
   useEffect(() => {
-    if (account) void client.prefetchQuery(teammateSettingsQuery(account));
+    if (!account) return;
+    void client.prefetchQuery(teammateSettingsQuery(account, "outgoing"));
+    void client.prefetchQuery(teammateSettingsQuery(account, "incoming"));
   }, [account, client]);
   const ids = cloud.available ? cloud.teams.map((t) => t.id).join(" ") : "";
   const owner = cloud.teams.some((t) => t.role === "owner") ? cloud.me?.id : undefined;

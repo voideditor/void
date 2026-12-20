@@ -69,6 +69,12 @@
   overflow-wrap: anywhere;
 }
 
+/* The confirmation question includes the destination, then the exact message, on its own lines. */
+.chat-message-confirm {
+  white-space: pre-wrap;
+  user-select: text;
+}
+
 .asks-body > .markdown {
   font-size: var(--text-md);
   line-height: var(--leading-md);

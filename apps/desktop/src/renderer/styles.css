@@ -16,6 +16,7 @@
 .todo .todo-list,
 .tool-group-body,
 .tool-call-body,
+.chat-message .tool-call-error,
 .compacted-summary,
 .agent-report-body,
 .terminal-ran-body,
@@ -1516,17 +1517,24 @@ svg.interrupted-icon {
  * does (ToolCall.css), its words where they were. A reply not drawn yet (MessageList's, far up a chat just shown) is its empty
  * box, as tall as one not laid out, till it is.
  */
-.messages-inner > :is(.reply, .message-row, .user-message) {
+.messages-inner > :is(.message-row, .user-message) {
   contain-intrinsic-block-size: auto 60px;
 }
 
 .messages-inner > .reply {
   contain-intrinsic-block-size: auto 20px;
+}
+
+.messages-inner > .chat-message {
+  contain-intrinsic-block-size: auto var(--control-lg);
+}
+
+.messages-inner > :is(.reply, .chat-message) {
   margin: -1px -6px;
   padding: 1px 6px;
 }
 
-.messages-inner > :is(.reply, .message-row, .user-message):nth-last-child(n + 51) {
+.messages-inner > :is(.reply, .message-row, .user-message, .chat-message):nth-last-child(n + 51) {
   content-visibility: auto;
 }
 
@@ -1660,17 +1668,110 @@ svg.interrupted-icon {
   user-select: none;
 }
 
+/* A message between sessions has the same line in both chats, aligned with calls (ToolCall.css) but a full row of its own. */
+.chat-message-head {
+  width: 100%;
+  height: var(--control-lg);
+}
+
+.chat-message-route {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  gap: 4px;
+}
+
+.chat-message-route > .label:has(+ .chat-link) {
+  flex-shrink: 0;
+  max-width: calc(100% - var(--control-lg));
+}
+
+.chat-message-route > .label:not(.chat-link) bdi {
+  color: var(--text);
+}
+
+.chat-message-toggle {
+  cursor: pointer;
+}
+
+.chat-message-toggle::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  content: "";
+}
+
+/* Keep the name above the disclosure's hit area, including when the name is truncated. */
+.chat-message-route > .chat-link {
+  z-index: 2;
+}
+
+.chat-message-route > .chat-link:focus-visible {
+  text-decoration-color: currentColor;
+}
+
+.chat-message-head > .message-sender {
+  align-self: center;
+}
+
+.chat-message-mark {
+  display: flex;
+  flex: none;
+}
+
+.chat-message-mark > .spec-mark {
+  position: static;
+}
+
+/* As in a run of calls, a rule under the icon and the words lined up with their heading. */
+.chat-message-details {
+  margin: 4px 0 4px 6px;
+  padding-left: 13px;
+  border-left: 1px solid var(--border);
+}
+
+.chat-message-body {
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: auto;
+  user-select: text;
+}
+
+.chat-message-actions:not(:empty) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.chat-message-actions > .message-more {
+  margin-block: 0;
+}
+
+.chat-message-actions > .message-copy {
+  margin-left: auto;
+  opacity: 1;
+}
+
+.chat-message .tool-call-error {
+  padding: 4px 0 4px 20px;
+  font-size: var(--text-sm);
+  user-select: text;
+}
+
 /* Its words, folded past ten lines (MessageText) as Claude's are: fading out into the bubble over their last two lines. */
 .message-text {
-  max-height: calc(1.5em * 10);
+  max-height: 10lh;
   overflow: hidden;
 }
 
-.message.long:not(.open) .message-text {
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 3em), transparent);
+:is(.message, .chat-message-details).long:not(.open) .message-text {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 2lh), transparent);
 }
 
-.message.open .message-text {
+:is(.message, .chat-message-details).open .message-text {
   max-height: none;
 }
 
@@ -1708,6 +1809,18 @@ svg.interrupted-icon {
 
 .user-message.editing > .message-row > .message {
   min-width: min(var(--bubble-width), 100%);
+}
+
+/* Requests about an agent's message keep their decision buttons below the line, even when it's folded. */
+.message-row:has(> .chat-message) {
+  width: auto;
+  max-width: none;
+  margin-left: 0;
+}
+
+.message-row > .chat-message {
+  grid-area: message;
+  min-width: 0;
 }
 
 /* An editable message can have Undo edit below its row. */
@@ -1818,12 +1931,21 @@ svg.interrupted-icon {
   cursor: grabbing;
 }
 
-.steer.moving .message {
+.steer.moving :is(.message, .chat-message) {
   box-shadow: var(--shadow-sm);
 }
 
+.steer > .chat-message {
+  padding: 2px var(--inset-row);
+  border-radius: var(--radius-sm);
+  opacity: var(--dimmed);
+  outline: 1px dashed var(--muted);
+  outline-offset: -1px;
+}
+
 /* Pending words use secondary text. Keep initials and actions at full contrast. */
-.pending-request > .message > .message-text {
+.pending-request > .message > .message-text,
+.pending-request > .chat-message .chat-message-body {
   color: var(--muted);
 }
 

@@ -38,7 +38,8 @@ async function receive(mode, rows, kind = "manager") {
 }
 
 const hidden = [
-  tool("read_chat", { query: "PRIVATE other task" }), tool("run_terminal", { command: "PRIVATE" }),
+  tool("read_chat", { query: "PRIVATE other task" }), tool("message_chat", { id: "PRIVATE target", message: "PRIVATE sent text" }),
+  tool("run_terminal", { command: "PRIVATE" }),
   tool("show_widget", { html: "<script>PRIVATE</script>" }), tool("ask_user_env_var", { name: "PRIVATE" }),
   { type: "reasoning", text: "PRIVATE thinking" }, { type: "source-url", url: "PRIVATE" },
   { type: "dynamic-tool", toolName: "read_memory", input: { name: "PRIVATE" }, output: "PRIVATE" },
@@ -84,6 +85,16 @@ test("a teammate can speak first in either mode, without an extra mode field on 
     assert.deepEqual(result.messages[0].sender, first.sender);
     assert.equal(result.messages[0].inboxId, "entry");
   }
+});
+
+test("a shared transcript distinguishes an agent send without exposing its local source chat", async () => {
+  const sender = { id: "sam", name: "Sam" };
+  const viaChat = { id: "PRIVATE source", title: "PRIVATE title" };
+  const rows = rowsOf("chat", [{ ...user("local"), sender, viaChat }, { ...user("manual"), sender }]);
+  const chat = await receive("chat", rows);
+  assert.equal(rows[0].via_chat, true);
+  assert.deepEqual(chat.messages.map((m) => [m.sender, m.viaChat]), [[sender, true], [sender, undefined]]);
+  assert.doesNotMatch(JSON.stringify([rows, chat]), /PRIVATE/);
 });
 
 test("Spec notes, status and questions round-trip as text and keep their item numbers", async () => {

@@ -51,9 +51,10 @@ export function savedFiles(given: Attachment[] = []): Attachment[] {
 }
 
 /** The user's message as saved, numbered only for Spec (see sentText); with files, its parts as the AI SDK sends them: the files, then the text. */
-export function userMessage(sent: Pick<Message, "id" | "createdAt" | "sender" | "inboxId" | "app"> & { typed: string; files: FileUIPart[] }, messages: { role: string; text: string }[], mode: ChatMode | undefined): Message {
+export function userMessage(sent: Pick<Message, "id" | "createdAt" | "sender" | "inboxId" | "viaChat" | "app"> & { typed: string; files: FileUIPart[] }, messages: { role: string; text: string }[], mode: ChatMode | undefined): Message {
   const { typed, files, ...source } = sent;
-  const text = mode === "spec" ? sentText(typed, messages, source.inboxId !== undefined) : typed;
+  // Incoming messages can add a new item, never act on an existing one or impersonate an app report.
+  const text = mode === "spec" ? sentText(typed, messages, !!source.inboxId || !!source.viaChat) : typed;
   const parts = [...files, ...(text ? [{ type: "text" as const, text }] : [])];
   return { ...source, role: "user", text, ...(files.length > 0 && { parts }) };
 }

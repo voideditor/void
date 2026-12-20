@@ -129,16 +129,20 @@ export function interrupted(messages: Thread["messages"]): boolean {
 /** The chat as saved, as the AI SDK has a chat: a task's name typed with its first message, and a reply its agent ended (`finished`), in its metadata. */
 export function savedLog(messages: Thread["messages"]): UIMessage[] {
   return messages.map((m) => {
-    const metadata = { ...(m.title && { title: m.title }), ...(m.finished && { finished: true }), ...(m.sender && { sender: m.sender }), ...(m.inboxId && { inboxId: m.inboxId }), ...(m.app && { app: true }) };
+    const metadata = {
+      ...(m.title && { title: m.title }), ...(m.finished && { finished: true }), ...(m.app && { app: true }),
+      ...(m.sender && { sender: m.sender }), ...(m.inboxId && { inboxId: m.inboxId }), ...(m.viaChat && { viaChat: m.viaChat }),
+    };
     return { id: m.id, role: m.role, parts: m.parts ?? [{ type: "text", text: m.text }], ...(Object.keys(metadata).length > 0 && { metadata }) };
   });
 }
 
 /** A teammate is named in either view. On a shared task opened remotely, name the host too. */
 export function senderLabel(message: UIMessage, remote: boolean): string | undefined {
-  const { sender, inboxId, app } = fieldsOf(message.metadata);
-  if (app === true) return remote ? "Void" : undefined;
+  const { sender, inboxId, app, viaChat } = fieldsOf(message.metadata);
   const { name } = fieldsOf(sender);
+  if (viaChat === true) return typeof name === "string" ? name : undefined;
+  if (app === true) return remote ? "Void" : undefined;
   if (typeof name === "string" && (remote || inboxId)) return name;
   return inboxId ? "Teammate" : undefined;
 }

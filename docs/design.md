@@ -668,6 +668,31 @@ set between Previous and Next (icon buttons). The bar is on `--input` with `--ra
 the window's bottom. The buttons and the left and right arrow keys cycle through just that run of calls. Escape,
 Close or a click on the dimmed backdrop returns to the chat. Clicking the image leaves it open.
 
+### Messages between sessions — `.chat-message`
+
+In Chat, an agent’s `message_chat` gets its own full-width row from the first part of the call. It ends the run of calls
+before it and never folds into the next one. The receiving chat shows the same row, not a human bubble or an agent
+report. In Spec it keeps its item’s status mark.
+
+- The header is one line, `--control-lg` tall, with the icon and words in `--muted`. Use `ArrowUpRight` for
+  “Sent a message to” and `ArrowDownLeft` for “Received a message from”. A local chat’s name is an underlined
+  Link that opens the chat. Truncate long names before the Caret and show the full name on hover. A teammate’s
+  initials and name stay with their message, marked “via agent”. Keep unavailable chats as plain text.
+- Click the rest of the line to expand or collapse the message. Only requests awaiting approval start open.
+  Show the message along the same thin rule as an opened run of calls, in `--text-lg`, selectable and wrapped
+  exactly as sent. Below it, show See more past ten lines and Copy on the right for the full text. The chat name
+  appears only in the header. No Edit or Remove.
+- Show what happened even when folded: Sending, Waiting for you, Queued, Requested or Declined when applicable.
+  A failure has the usual tool warning and its reason below the row. Right-click the call for its input and output
+  or error. A queued message is dimmed and dashed. A teammate’s request keeps its decision
+  buttons, and a declined message its Declined label, outside the transcript.
+
+With **My AI can message teammates** on Ask, Void asks before sending, even with Full access. The Send message question shows
+the owner and destination, then the literal message on its own lines. Send confirms. Cancel or Skip sends nothing.
+Allow skips this question. The recipient’s **Teammates can message my AI** choice still applies. The user’s own chats
+need no approval, including on another computer. A shared transcript shows the received message and who sent
+it via their agent. The source chat’s ID and title stay private.
+
 ### Caret — `Caret`
 
 What folds has a caret (`ui/Caret.tsx`): a chevron 12 wide in `--muted` (every chevron's gray, a folder's icon's and a
@@ -1809,10 +1834,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   how each task, branch or review gets its worktree. “Void's version (fast)” uses copy-on-write to include
   ignored files such as node_modules. “Git's default (slow)” leaves them out. On Windows, Void copies file by file,
   so the speed labels switch places. The faster mode starts selected (`defaultWorktreeMode`).
-  **Team** starts with Teammate messages: new accounts start on Accept and can choose Ask (Andrew's, Dec 20: the
-  server's default; existing choices kept). One choice applies to the signed-in account across all
-  teams and devices. Under its name: “Should we wait for you to approve agent messages from teammates?” Each team's
-  Members are one list under its name, each other member's Remove member at its right (owners'); its last row Add a member,
+  **Team** starts with two adjacent Ask / Allow dropdowns. **My AI can message teammates** starts on Ask.
+  **Teammates can message my AI** covers both teammates and their AI agents. New accounts start on Allow for incoming
+  messages. Existing accounts keep their choice. Each setting applies across all teams and devices.
+  Each team's Members are one list under its name, each other member's Remove member at its right (owners'); its last row Add a member,
   at its left, and Delete team (an owner's, but the account's only team) or Leave team at its right (the user's call,
   Dec 20: "delete team/leave team should go in last row with add a team member but on rhs"). Its name, an owner's, a field at
   its row's right, typed in where it is (saved as it's left or on Enter, Escape putting it back); a member's, its words
@@ -2055,12 +2080,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the request is pending. Copy appears on hover once the request is resolved.
 - **Chat requests** wait near the end of their chat on the session’s computer, above any messages the owner queued.
   With Ask, each request has muted text, the sender’s initials and its own Copy, Accept and Decline controls.
+  A request sent via an agent starts open so the recipient can read it before deciding. Accept and Decline stay
+  visible if it’s folded. Once accepted, its row in the transcript starts folded like any other message between sessions.
   An orange dot marks the task on the board and in the sidebar, the chat tab and the request itself. Arrivals
   leave keyboard focus and drafts alone. The Chat requests shortcut near Settings (`MessagesSquare`, count at
   the right) cycles through chats with pending requests across teams. A notification opens its specific request.
   Accept starts a turn or steers the running agent. Decline leaves the text and initials visible to the team
   with a Declined label above any remaining requests. It clears that request’s dot and keeps the message out
-  of the agent’s history. Leaving the chat keeps the request pending. Setting Teammate messages to Accept skips review for new messages.
+  of the agent’s history. Leaving the chat keeps the request pending. Choosing Allow for **Teammates can message my AI** skips review for new messages.
 - **The team's work, to an agent**: signed in to a team, a chat's agent reads its shared tasks' chats with the user's own
   (`main/teamChats.ts`, `agent/history.ts`): the chats, by who, team, project, branch, status, kind, title, or since and
   until when (`list_chats`), visible messages (`search_chats`), and paged history (`read_chat`).

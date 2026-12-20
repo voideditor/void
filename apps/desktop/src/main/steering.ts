@@ -25,6 +25,7 @@ export interface TeammateMessage {
   text: string;
   inboxId: string;
   sender: NonNullable<Message["sender"]>;
+  viaChat?: true;
   valid: (thread: Thread) => boolean;
 }
 
@@ -33,14 +34,24 @@ function received(messages: Message[], id: string): boolean {
   return messages.some((m) => m.id === id || m.inboxId === id || (m.edit && received(m.edit.previous, id)));
 }
 
-/** Checked while saving. A Spec item receives its number immediately, even during a CLI turn. */
-export function acceptTeammate(thread: Thread, { text, inboxId, sender, valid }: TeammateMessage, reply?: Going): Message | "queued" | "duplicate" {
+export type Incoming = Message | "queued" | "saved";
+
+/** Check the route and deduplicate inbox retries in the same write as the message. */
+export function acceptTeammate(thread: Thread, { text, inboxId, sender, viaChat, valid }: TeammateMessage, reply?: Going): Incoming | "duplicate" {
   if (!text.trim() || !sender.id || !inboxId) throw new Error("Invalid teammate message.");
   if (thread.archivedAt || !valid(thread)) throw new Error("This chat is no longer available.");
   if (received(thread.messages, inboxId) || thread.steers?.some((s) => s.id === inboxId || s.inboxId === inboxId)) return "duplicate";
-  const source = { id: inboxId, inboxId, sender, createdAt: Date.now() };
+  return acceptIncoming(thread, { text, id: inboxId, inboxId, sender, ...(viaChat && { viaChat }) }, reply);
+}
+
+/** Local and remote messages use the same queue. Spec assigns its item number immediately, including during CLI turns. */
+export function acceptIncoming(thread: Thread, { text, ...by }: Pick<Steer, "text" | "id" | "inboxId" | "sender" | "viaChat">, reply?: Going): Incoming {
+  const source = { ...by, createdAt: Date.now() };
   thread.updatedAt = source.createdAt;
-  if (reply && !reply.over && thread.mode !== "spec") {
+  // Another chat cannot undo Stop. Its message waits in the transcript for the next turn.
+  const paused = source.viaChat && (thread.stopped || reply?.stopped);
+  // Let settlement drain any older user input. Saving a paused message mustn't suppress that follow-up.
+  if (reply && thread.mode !== "spec" && (paused ? !!thread.steers?.length : !reply.over)) {
     thread.steers = [...(thread.steers ?? []), { ...source, text }];
     return "queued";
   }
@@ -48,7 +59,7 @@ export function acceptTeammate(thread: Thread, { text, inboxId, sender, valid }:
   const sent = userMessage({ ...source, typed: text, files: [] }, thread.messages, thread.mode);
   thread.messages.push(sent);
   noteTeamSend(thread, sent);
-  return sent;
+  return paused ? "saved" : sent;
 }
 
 /**
@@ -72,7 +83,7 @@ export async function addSteer(threadId: string, steer: Steer): Promise<boolean>
 /** A steer taken back: it, unless it's been taken in (or sent) meanwhile. */
 export const takeBack = (threadId: string, id: string): Promise<Steer | null> =>
   store.update(threadId, (thread) => {
-    const steer = thread.steers?.find((s) => s.id === id && !s.inboxId && !s.app) ?? null;
+    const steer = thread.steers?.find((s) => s.id === id && !s.inboxId && !s.app && !s.viaChat) ?? null;
     if (steer) keep(thread, (thread.steers ?? []).filter((s) => s !== steer));
     return steer;
   });
@@ -112,6 +123,16 @@ export function unanswered(thread: Thread, from: number): boolean {
   const arrived = thread.messages.slice(from);
   const after = arrived.slice(arrived.map((m) => m.role).lastIndexOf("assistant") + 1);
   return after.some((m) => m.role === "user" && (thread.mode === "spec" ? forAgent(userCall(m.text)) : !m.app || fromApp(userCall(m.text))));
+}
+
+/** Stop leaves incoming chat messages for the next turn. A user steer or explicit follow-up still goes. */
+export function needsFollowUp(thread: Thread, reply: Going, from: number, steered: boolean): boolean {
+  if (reply.more) return true;
+  if (!reply.stopped) return steered || unanswered(thread, from);
+  if (!steered) return false;
+  const arrived = thread.messages.slice(from);
+  const after = arrived.slice(arrived.map((m) => m.role).lastIndexOf("assistant") + 1);
+  return !after.some((m) => m.viaChat) || after.some((m) => m.steered && !m.viaChat && !m.app);
 }
 
 function keep(thread: Thread, steers: Steer[]): void {

@@ -3,9 +3,10 @@ import clsx from "clsx";
 import { Check, CirclePause, CircleStop, CornerDownRight, Hourglass, Info, KeyRound, LoaderCircle, MessageCircleQuestion, Shapes, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import { callText } from "../shared/spec";
-import { logOf, senderLabel, shownState, specOf, type Followup, type Item, type Standing } from "../shared/specState";
+import { logOf, shownState, specOf, type Followup, type Item, type Standing } from "../shared/specState";
 import type { UserRequest, Thread } from "../shared/types";
 import { Asks, requestAsk, specAsks, waitingAsk } from "./Asks";
+import { IncomingMessage, messageAuthor } from "./ChatMessage";
 import { Markdown } from "./Markdown";
 import { MessageSender } from "./MessageText";
 import { Tip } from "./Tip";
@@ -56,7 +57,7 @@ export function SpecView({ thread, messages, replying, requests, waiting = false
   const live = last?.role === "assistant" ? last : null;
   const log = useMemo(() => logOf(thread, live), [thread, live]);
   const items = useMemo(() => specOf(log, replying), [log, replying]);
-  const senders = useMemo(() => new Map(log.filter((m) => m.role === "user").map((m) => [m.id, senderLabel(m, readOnly)])), [log, readOnly]);
+  const senders = useMemo(() => new Map(log.filter((m) => m.role === "user").map((m) => [m.id, messageAuthor(m, readOnly)])), [log, readOnly]);
   const standing = useMemo(() => ({ replying, working, interrupted: thread.stopped?.by === "quit" }), [replying, working, thread.stopped]);
   const calls = useMemo(() => new Map(log.flatMap((m) => m.parts.filter(isToolUIPart)).map((part) => [part.toolCallId, part])), [log]);
   // What the agent asks for under the item its call names (a secret); the rest (commands to allow, a chat's questions), after them all.
@@ -89,7 +90,7 @@ export function SpecView({ thread, messages, replying, requests, waiting = false
 
 interface SpecItemProps extends Pick<SpecViewProps, "onAnswer" | "onSend"> {
   item: Item;
-  senders: ReadonlyMap<string, string | undefined>;
+  senders: ReadonlyMap<string, ReturnType<typeof messageAuthor>>;
   /** How its chat stands: a reply going, its agents at work (shownState), those named as they show. */
   standing: Standing & { working: ReadonlyMap<string, string>; interrupted: boolean };
   /** What the agent's reply waits for about it (a secret). */
@@ -107,11 +108,17 @@ function SpecItem({ item, senders, standing, requests, calls, readOnly, onAnswer
   const followups = readOnly ? [...item.followups, ...item.awaiting] : item.followups;
   const state = shownState(item, standing, requests.length > 0);
   const shown = state === "paused" && standing.interrupted ? "interrupted" : state;
+  const author = senders.get(item.key);
+  const mark = <Mark shown={shown} agent={item.agent === null ? undefined : standing.working.get(item.agent)} />;
   return (
     // Its number and state as read from the chat, for checks: its number doesn't show, its state as its mark does (shownState:
     // one with an agent at work, in progress).
     <div className="spec-item" data-item={item.id ?? undefined} data-state={item.state}>
-      <UserBubble id={item.key} sender={senders.get(item.key)} title={null} text={item.text} files={item.files} row="message-row spec-message" before={<Mark shown={shown} agent={item.agent === null ? undefined : standing.working.get(item.agent)} />} />
+      {author?.viaChat ? (
+        <IncomingMessage viaChat={author.viaChat} sender={author.sender} text={item.text} mark={mark} />
+      ) : (
+        <UserBubble id={item.key} sender={author?.sender} title={null} text={item.text} files={item.files} row="message-row spec-message" before={mark} />
+      )}
       {followups.length > 0 && <Followups followups={followups} senders={senders} />}
       {asks.length > 0 && <Asks asks={asks} />}
     </div>
@@ -134,7 +141,7 @@ function Followups({ followups, senders }: { followups: Followup[]; senders: Spe
   return (
     <div className="spec-followups">
       {linesOf(followups).map(({ key, icon: Icon, body, theirs, message }) => {
-        const sender = message && senders.get(message);
+        const sender = message && senders.get(message)?.sender;
         return (
           <div key={key} className={clsx("spec-followup", theirs && "theirs")}>
             {sender ? <MessageSender name={sender} /> : <Icon size={13} />}

@@ -1,4 +1,4 @@
-import type { UIMessage } from "ai";
+import { getToolName, type UIMessage } from "ai";
 import { ArrowUp, Check, GitCommitHorizontal, GitMerge, GitPullRequestArrow, Hourglass, KeyRound, MessageCircleQuestion, UserRound, UsersRound, type LucideIcon } from "lucide-react";
 import { Checkbox, RadioGroup } from "radix-ui";
 import { useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type ReactNode, type SetStateAction } from "react";
@@ -13,7 +13,7 @@ import "./Asks.css";
 
 /** What an agent asked the user and waits on them for (docs/design.md, Asks), and what answers it; `about`, what it's about, where nothing around it says. */
 export type Ask = { key: string; about?: string | undefined } & (
-  | { kind: "questions"; questions: Question[]; answer: (answer: RequestAnswer) => void }
+  | { kind: "questions"; questions: Question[]; messageChat?: boolean; answer: (answer: RequestAnswer) => void }
   | { kind: "approval"; icon: LucideIcon; title: string; input?: string | undefined; always: boolean; answer: (answer: RequestAnswer) => void }
   | (Omit<EnvRequest, "kind"> & { kind: "secret"; answer: (answer: RequestAnswer) => void })
   | { kind: "text"; what: string; message?: string | undefined; send?: Reply | undefined }
@@ -187,7 +187,7 @@ function QuestionStep({ ask, index, count, answers, setAnswers, onNext, onDone }
     </>
   );
   return (
-    <Shell about={ask.about} title={question.question} count={count} onSubmit={go} buttons={buttons}>
+    <Shell about={ask.about} title={ask.messageChat ? <span className="chat-message-confirm">{question.question}</span> : question.question} count={count} onSubmit={go} buttons={buttons}>
       <Options question={question} answer={key} answers={answers} setAnswers={setAnswers} />
     </Shell>
   );
@@ -368,7 +368,7 @@ export function requestAsk(request: UserRequest, part: Part | undefined, onAnswe
   const { id: key } = request;
   switch (request.kind) {
     case "questions":
-      return { kind: "questions", key, about: request.reviewer, questions: request.questions, answer };
+      return { kind: "questions", key, about: request.reviewer, questions: request.questions, messageChat: !!part && getToolName(part) === "message_chat", answer };
     case "env":
       return { ...request, kind: "secret", key, about: request.reviewer, answer };
     case "approval": {

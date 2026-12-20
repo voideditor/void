@@ -3,7 +3,7 @@ import { getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
 import { Archive } from "lucide-react";
 import { Fragment, memo, startTransition, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { callText, userCall, weave } from "../shared/spec";
-import { logOf, questionResult, savedLog, senderLabel, specOf, textPrompt, toldText, waitingFor } from "../shared/specState";
+import { logOf, questionResult, savedLog, specOf, textPrompt, toldText, waitingFor } from "../shared/specState";
 import type { SettingsChange } from "../shared/chatSettings";
 import { isSpecTask } from "../shared/newChat";
 import type { Thread, UserRequest, WorkItem } from "../shared/types";
@@ -16,6 +16,7 @@ import { useDraft } from "./chatDraft";
 import { useChatScroll } from "./chatScroll";
 import { useChatEditing } from "./chatEditing";
 import { FileCards } from "./FileCards";
+import { IncomingMessage, messageAuthor, OutgoingMessage } from "./ChatMessage";
 import { ChatPickers } from "./ChatPickers";
 import { Composer } from "./Composer";
 import { GitHubWanted, TRY_AGAIN } from "./GitHubWanted";
@@ -228,8 +229,13 @@ interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "onRun" | "reque
 
 function ChatLog({ thread, messages, onRun, requests, plan, going, onGitHub, children }: ChatLogProps) {
   const shown = useMemo(() => withSent(messages, thread.messages, going), [messages, thread.messages, going]);
-  // Use the saved sender and attachments. The model can get a different copy, e.g. a text file expanded inline.
-  const incoming = useMemo(() => new Map(savedLog(thread.messages.filter((m) => m.inboxId || m.steered)).map((m) => [m.id, m])), [thread.messages]);
+  // A steering chunk carries the model’s copy, and can arrive while the local state still shows the queued steer.
+  // Keep the original words and attribution on screen throughout.
+  const incoming = useMemo(() => {
+    const queued = thread.steers?.filter((s) => s.viaChat).map((s) => ({ ...s, role: "user" as const })) ?? [];
+    const saved = thread.messages.filter((m) => m.inboxId || m.viaChat || m.steered);
+    return new Map(savedLog([...queued, ...saved]).map((m) => [m.id, m]));
+  }, [thread.messages, thread.steers]);
   return (
     <PendingRequests.Provider value={requests}>
       <MessageList spec={isSpecTask(thread)} messages={shown} incoming={incoming} onRun={onRun} planId={plan?.toolCallId ?? null} going={going} saved={thread.messages}>
@@ -342,13 +348,14 @@ function messageTitle(message: UIMessage, previous?: UIMessage): string | null {
 
 /** As typed: its number (what the agent goes by) not shown, files alone, with no words, no bubble. */
 function UserMessage({ message: m, spec, previous }: Pick<ItemProps, "message" | "spec" | "previous">) {
-  const sender = senderLabel(m, useContext(Remote));
-  const files = m.parts.filter((part) => part.type === "file");
+  const { sender, viaChat } = messageAuthor(m, useContext(Remote));
   const said = m.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
+  const text = spec ? said.replace(/^\[(?:text )?\d+\] ?/, "") : said;
+  if (viaChat) return <IncomingMessage viaChat={viaChat} sender={sender} text={text} />;
+  const files = m.parts.filter((part) => part.type === "file");
   const call = isRecord(m.metadata) && m.metadata.inboxId ? null : userCall(said);
   if (call?.name === "report") return <AgentReport text={call.text} />;
   if (call?.name === "terminal") return <TerminalRan text={call.text} />;
-  const text = spec ? said.replace(/^\[(?:text )?\d+\] ?/, "") : said;
   const title = messageTitle(m, spec ? undefined : previous);
   return (
     <>
@@ -368,6 +375,9 @@ function partShown(part: UIMessage["parts"][number], i: number, planId: string |
   if (!isToolUIPart(part)) {
     return part.type === "text" && part.text && <Markdown key={`text-${i}`} text={part.text} onRun={onRun} />;
   }
+  // A message splits the tools around it from its first frame, even while its input is still streaming.
+  const name = getToolName(part);
+  if (name === "message_chat") return <OutgoingMessage key={part.toolCallId} part={part} />;
   const told = toldText(part);
   if (told) return <Markdown key={`told-${i}`} text={told} onRun={onRun} />;
   // A text prompt appears on the waiting card, then above the reply in its bubble.
@@ -377,9 +387,10 @@ function partShown(part: UIMessage["parts"][number], i: number, planId: string |
   if (answers) return Object.entries(answers).map(([question, answer], n) =>
     typeof answer === "string" && <UserBubble key={`${part.toolCallId}-${n}`} title={question} text={answer} />,
   );
-  const { html } = inputOf(part);
-  // A visual the agent drew, once it's all there (while it's written, its call's line).
-  if (getToolName(part) === "show_widget" && typeof html === "string" && part.state !== "input-streaming" && part.state !== "output-error") return <Widget key={part.toolCallId} html={html} />;
+  if (name === "show_widget") {
+    const { html } = inputOf(part);
+    if (typeof html === "string" && !["input-streaming", "output-error"].includes(part.state)) return <Widget key={part.toolCallId} html={html} />;
+  }
   return isTodo(part) ? <TodoList key={part.toolCallId} part={part} /> : IN_GROUP;
 }
 

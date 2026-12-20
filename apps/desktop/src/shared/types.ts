@@ -150,7 +150,9 @@ export interface Message {
   inheritedFromFork?: true;
   /** The person who sent this message, captured at send time. Absent when signed out, automated or unknown. */
   sender?: { id: string; name: string };
-  /** A teammate's message, delivered by this inbox entry. Its text and sender stay together. */
+  /** Sent by another chat's agent (message_chat). Only local delivery keeps that chat's identity. */
+  viaChat?: true | { id: string; title: string };
+  /** A message delivered by this inbox entry. Its text and sender stay together. */
   inboxId?: string;
   /** Its text, without a reply's tool calls or the files sent with it. */
   text: string;
@@ -188,6 +190,7 @@ export interface Steer {
   id: string;
   /** Capture the sender when queued, even if another account is active when the agent takes it in. */
   sender?: NonNullable<Message["sender"]>;
+  viaChat?: NonNullable<Message["viaChat"]>;
   inboxId?: string;
   text: string;
   files?: FileUIPart[];

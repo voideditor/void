@@ -3,11 +3,11 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { PROVIDER_WANTED } from "../shared/settingsWords";
 import { forAgent, userCall } from "../shared/spec";
-import { logOf, open, savedLog, specOf } from "../shared/specState";
+import { open, savedLog, specOf } from "../shared/specState";
 import type { AiSettings, ChatMode, ConnectMethod, Effort, Message, ModelOption, Thread } from "../shared/types";
 import { settingsOf } from "../shared/chatSettings";
 import { BOT_NAMING, modelChoices, NAMING, systemPrompt, type ToolContext } from "./agent";
-import { apiChunks, historyOf, howItEnded, nativeTools, NO_NATIVE, type Produced } from "./agent/loop";
+import { apiChunks, historyOf, howItEnded, modelSpec, nativeTools, NO_NATIVE, type Produced } from "./agent/loop";
 import { promptContext } from "./agent/promptContext";
 import { gate } from "./agent/shipping";
 import { teamPrompt } from "./agent/team";
@@ -34,7 +34,7 @@ import { answerRequest, ask, requestApproval, requestLabel } from "./requests";
 import { fakeEncryptor, safeStorageEncryptor, Secrets } from "./secrets";
 import { shellEnv } from "./shellEnv";
 import { providerSignIn } from "./providerSignIn";
-import { inputsAfter, takeSteers, unanswered } from "./steering";
+import { inputsAfter, needsFollowUp, takeSteers } from "./steering";
 import { autoApprovedIn, defaultsOf, keepBefore, keepSettingsIn, save, saved } from "./chatSettings";
 import type { Store } from "./store";
 
@@ -115,9 +115,8 @@ async function settle(threadId: string, reply: Going, from: number): Promise<voi
   await afterPendingWrites();
   const steered = !reply.keepSteers && ((await takeSteers(threadId)).length > 0 || reply.undelivered);
   const thread = await app().store.thread(threadId).catch(() => null);
-  const asked = reply.more === true || (!reply.stopped && !!thread && unanswered(thread, from));
-  // A stop suppresses implicit retries above, but not an explicit request made after the turn ended.
-  const again = !!thread && !thread.archivedAt && (steered || asked) && !(await app().store.worktreeArchived(thread.worktreePath).catch(() => true));
+  const again = !!thread && !thread.archivedAt && !(await app().store.worktreeArchived(thread.worktreePath).catch(() => true))
+    && needsFollowUp(thread, reply, from, steered);
   // Only now is it over: what was sent as it replied asked for at once, so its chat never reads as idle between the two (a
   // board's row of its task would flash Ready and back).
   if (replies.get(threadId) === reply) replies.delete(threadId);
@@ -388,7 +387,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     specItems: async () => {
       if (thread.mode !== "spec") return [];
       const kept = await store.thread(id);
-      return kept ? specOf(logOf(kept, going(id)?.message ?? null), true) : [];
+      return kept ? modelSpec(kept, going(id)?.message ?? null) : [];
     },
     env: await projectKeys(thread, envVars, keysChanged),
     chatModels: modelChoices(listed.models),

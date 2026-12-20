@@ -172,11 +172,22 @@ begin
     (gen_random_uuid()::text, chat, 4, 'assistant', '[{"type":"tool-read","output":"private"}]', false);
   if exists (select from public.messages where chat_id = chat and seq >= 2 and parts <> '[]'::jsonb)
   then raise exception 'Generated content retained'; end if;
-  insert into public.messages(id, chat_id, seq, role, parts, sender_id)
+  -- Local chat-to-chat prompts have no inbox. Only the host can be the sender.
+  begin
+    insert into public.messages(id, chat_id, seq, role, sender_id, via_chat)
+      values (gen_random_uuid()::text, fork, 0, 'user', peer, true);
+    raise exception 'Local chat impersonated a teammate';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.messages set via_chat = true where id = reply;
+    raise exception 'Assistant marked as an incoming agent message';
+  exception when insufficient_privilege then null; end;
+  insert into public.messages(id, chat_id, seq, role, parts, sender_id, via_chat)
     values (gen_random_uuid()::text, fork, 0, 'user',
-      '[{"type":"text","text":"Prompt","voidMode":"chat","voidItem":1,"voidDisplay":"done","voidFinished":true,"extra":true}]', host)
+      '[{"type":"text","text":"Prompt","voidMode":"chat","voidItem":1,"voidDisplay":"done","voidFinished":true,"sourceTitle":"private"}]', host, true)
     returning parts into actual;
   if actual is distinct from '[{"type":"text","text":"Prompt","voidMode":"chat"}]'::jsonb
+    or not exists (select from public.messages where chat_id = fork and via_chat and sender_id = host and inbox_id is null)
   then raise exception 'Unexpected visible user prompt: %', actual; end if;
   reset role;
   if (select count(*) from void_plan_private.team_sends where org_id = team) <> 2
@@ -197,7 +208,7 @@ begin
   if admission.accepted <> 7 or admission.seats <> 2 then raise exception 'Expected to reach the free limit'; end if;
   replacement := jsonb_build_object(
     'chat_id', fork, 'id', edit, 'seq', 1, 'role', 'user', 'done', true, 'created_at', now(),
-    'parts', '[{"type":"text","text":"Edited"}]'::jsonb, 'sender_id', host, 'inbox_id', null, 'is_app', false);
+    'parts', '[{"type":"text","text":"Edited"}]'::jsonb, 'sender_id', host, 'inbox_id', null, 'is_app', false, 'via_chat', true);
   -- Even if supplied, the earlier message and another chat's reply are out of scope.
   displaced := array[original, old_reply, previous, reply];
   perform set_config('request.jwt.claim.sub', peer::text, true);
@@ -219,7 +230,8 @@ begin
     raise exception 'Forged inbox edit accepted';
   exception when insufficient_privilege then null; end;
   begin
-    perform public.replace_shared_turn(fork, replacement || jsonb_build_object('id', blocked), displaced);
+    -- A legacy client omitting the marker still reaches the reservation check.
+    perform public.replace_shared_turn(fork, (replacement - 'via_chat') || jsonb_build_object('id', blocked), displaced);
     raise exception 'Unreserved edit accepted while paused';
   exception when sqlstate 'PT402' then null; end;
   if (select array_agg(id order by seq) from public.messages where chat_id = fork)
@@ -236,7 +248,7 @@ begin
       is distinct from array[previous, edit, later]
     or not exists (select from public.messages where id = reply and chat_id = chat and seq = 1)
     or not exists (select from public.messages where id = edit and chat_id = fork and seq = 1
-      and role = 'user' and done and sender_id = host and parts = replacement -> 'parts')
+      and role = 'user' and done and sender_id = host and via_chat and parts = replacement -> 'parts')
   then raise exception 'Admitted edit replaced unrelated history or lost its payload'; end if;
   reset role;
   if (select count(*) from void_plan_private.team_sends where org_id = team) <> 10

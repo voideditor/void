@@ -107,7 +107,7 @@ export function sharedParts(m: Message, mode: ChatMode) {
   if (m.role === "user") {
     // The server verifies a teammate's exact text, including on the first row of a new conversation.
     if (m.inboxId) return [{ type: "text" as const, text: m.text }];
-    if (!m.sender && fromApp(userCall(m.text))) return [];
+    if (!m.sender && !m.viaChat && fromApp(userCall(m.text))) return [];
   }
   return trimmed(m.parts ?? [{ type: "text", text: m.text }], m.role, mode, m.finished);
 }

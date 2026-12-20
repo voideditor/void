@@ -10,7 +10,7 @@ import type { Editing } from "./UserBubble";
 
 /** A message the user typed, with words (not an agent's report, a command's output, or files sent alone): one to edit. */
 function typed(m: Message, spec: boolean): boolean {
-  if (m.role !== "user" || m.inboxId) return false;
+  if (m.role !== "user" || m.inboxId || m.viaChat) return false;
   if (!spec && !m.app) return m.text.trim() !== "";
   const call = userCall(m.text);
   return (call.name === "text" || call.name === "message") && call.text.trim() !== "";

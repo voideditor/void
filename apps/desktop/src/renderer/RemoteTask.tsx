@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { savedLog } from "../shared/specState";
 import type { OutgoingMessage, RemoteChat, RemoteTask, Thread } from "../shared/types";
 import { api, errorMessage, on } from "./api";
+import { IncomingMessage } from "./ChatMessage";
 import { agentTabValue, MainTabs, useSpecTranscripts } from "./ChatTabs";
 import { useChatScroll } from "./chatScroll";
 import { Composer } from "./Composer";
@@ -207,33 +208,33 @@ function Outbox({ task, chat, viewer }: RemoteProps) {
   };
   return [...entries, ...missing.map((a) => a.entry)].map((entry) => {
     const attempt = attempts.find((a) => a.entry.id === entry.id);
-    const pending = entry.status === "pending";
-    const canRevoke = pending && !!task.canMessage;
+    const canRevoke = entry.status === "pending" && !!task.canMessage;
     return (
       <div key={entry.id} className="outgoing-request" data-status={entry.status}>
-        {entry.status === "declined" ? <DeclinedMessage text={entry.text} senderName={entry.senderName} /> : (
-          <UserBubble
-            id={entry.id}
-            row={pending ? "message-row pending-request" : "message-row"}
-            hideCopy={canRevoke}
-            title={null}
-            text={entry.text}
-            sender={entry.senderName}
-            before={
-              <div className="message-edit-buttons outgoing-actions">
-                <span className="field-about" role="status">{statusText[entry.status]}</span>
-                {canRevoke && (
-                  <button type="button" className="button small" disabled={attempt?.busy} onClick={(e) => void revoke(entry, e.currentTarget)}>
-                    {attempt && !attempt.busy ? "Retry" : "Revoke"}
-                  </button>
-                )}
-              </div>
-            }
-          />
-        )}
+        <OutboxRow entry={entry}>
+          {canRevoke && (
+            <button type="button" className="button small" disabled={attempt?.busy} onClick={(e) => void revoke(entry, e.currentTarget)}>
+              {attempt && !attempt.busy ? "Retry" : "Revoke"}
+            </button>
+          )}
+        </OutboxRow>
       </div>
     );
   });
+}
+
+function OutboxRow({ entry, children }: { entry: OutgoingMessage; children: ReactNode }) {
+  const { id, text, senderName, viaChat, status } = entry;
+  if (status === "declined") return <DeclinedMessage text={text} senderName={senderName} viaChat={viaChat} />;
+  const row = status === "pending" ? "message-row pending-request" : "message-row";
+  const actions = (
+    <div className="message-edit-buttons outgoing-actions">
+      <span className="field-about" role="status">{statusText[status]}</span>
+      {children}
+    </div>
+  );
+  if (viaChat) return <div className={row}><IncomingMessage viaChat text={text} sender={senderName} hideCopy={!!children} />{actions}</div>;
+  return <UserBubble id={id} row={row} hideCopy={!!children} title={null} text={text} sender={senderName} before={actions} />;
 }
 
 /** Keep drafts and retry IDs across tab or page changes, scoped to this sender and chat, in this window only. */

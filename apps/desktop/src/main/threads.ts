@@ -6,6 +6,7 @@ import { itemIds } from "../shared/spec";
 import { ownsSession, isAside, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
 import { branchOf } from "./agent/agentTools";
 import { cutOff } from "./agent/agents";
+import { incomingSaved } from "./agent/incoming";
 import { plainChatHistory } from "./agent/plainChatHistory";
 import { aiSettings, defaultChatMode, nameTask, replyTo, specSent } from "./ai";
 import { messageKind, track } from "./analytics";
@@ -169,10 +170,7 @@ async function send({ threadId, text, files, id, sender, skipQuestions }: Awaite
 /** Called by the host's inbox only, never by the renderer. Check and append in a single serialized write. */
 export async function deliverTeammateMessage({ threadId, ...incoming }: TeammateMessage & { threadId: string }): Promise<void> {
   const result = await store.update(threadId, (thread) => acceptTeammate(thread, incoming, going(threadId)));
-  if (result === "duplicate") return;
-  if (result === "queued") going(threadId)?.onQueued?.();
-  else await specSent(threadId, result);
-  stateChanged();
+  if (result !== "duplicate") incomingSaved(threadId, result);
 }
 
 const change = (threadId: string, edit: (thread: Thread) => void) => stated(store.update(threadId, edit));

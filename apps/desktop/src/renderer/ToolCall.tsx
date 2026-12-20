@@ -286,7 +286,7 @@ function groupStatus(busy: boolean, waiting: boolean): [LucideIcon, string] {
 export const inputText = (part: Part) => JSON.stringify(part.input ?? {}, null, 2);
 
 /** Its right-click menu: its input to copy, and what came back, or its error. */
-function menuOf(part: Part): MenuEntry[] {
+export function menuOf(part: Part): MenuEntry[] {
   const copy = (label: string, text: string): MenuEntry => ({ label, run: () => void navigator.clipboard.writeText(text) });
   const input = copy("Copy input", inputText(part));
   if (part.state === "output-available") return [input, copy("Copy output", outputText(part.output))];
@@ -313,7 +313,7 @@ function ToolCall(row: CallRow) {
 }
 
 /** A failed call keeps its usual text and replaces its icon with a warning. */
-function CallIcon({ icon: Icon, failed, busy, waiting = false }: { icon: LucideIcon; failed: boolean; busy: boolean; waiting?: boolean }) {
+export function CallIcon({ icon: Icon, failed, busy, waiting = false }: { icon: LucideIcon; failed: boolean; busy: boolean; waiting?: boolean }) {
   if (failed) return <TriangleAlert size={13} className="tool-call-warning" role="img" aria-label="Tool failed" />;
   if (busy && !waiting) return <LoaderCircle size={13} className="spin" />;
   return <Icon size={13} className={clsx(waiting && "tool-waiting")} />;

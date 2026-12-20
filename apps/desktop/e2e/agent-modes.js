@@ -253,8 +253,13 @@ test("Chat and Spec expose their own prompts and tool schemas to API and CLI mod
     const schema = await asSchema(tool.inputSchema).jsonSchema;
     assert.doesNotMatch(JSON.stringify([tool.description, schema]), specOnly, name);
   }
-  for (const name of ["bash", "read_file", "todo_write", "show_widget", "ask_user_text", "ask_user_options", "ask_user_env_var"]) {
+  for (const name of ["bash", "read_file", "todo_write", "show_widget", "ask_user_text", "ask_user_options", "ask_user_env_var", "message_chat"]) {
     assert.ok(chatTools[name] && specTools[name], name);
+  }
+  for (const restricted of [{ background: { readOnly: true } }, { review: { commit: { sha: "0123456789" } } }, { requestTarget: { reviewer: "Code quality" } }]) {
+    const tools = createTools({ ...ctx, ...restricted }, {});
+    assert.ok(tools.read_chat);
+    assert.equal(tools.message_chat, undefined, "read access does not allow sending");
   }
   for (const [name, field] of Object.entries({
     start_agent: "items", start_background_agent: "items", message_agent: "items",

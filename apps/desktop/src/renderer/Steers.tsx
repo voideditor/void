@@ -10,6 +10,7 @@ import { orderedSteers } from "../shared/newChat";
 import { savedLog } from "../shared/specState";
 import type { Message, Steer, Thread } from "../shared/types";
 import { api } from "./api";
+import { IncomingMessage } from "./ChatMessage";
 import { FileCards } from "./FileCards";
 import { UserBubble } from "./UserBubble";
 import { updateState } from "./queries";
@@ -139,13 +140,14 @@ function SteerRow({ steer, saving, onTakeBack }: { steer: Steer; saving: boolean
       <X size={14} />
     </button>
   );
+  const message = steer.text ? (
+    <UserBubble title={null} text={steer.text} files={steer.files} sender={steer.inboxId ? steer.sender?.name : undefined} before={remove} />
+  ) : (
+    <div className="message-row"><FileCards className="message-files" files={steer.files ?? []} />{remove}</div>
+  );
   return (
     <div ref={setNodeRef} className={clsx("user-message steer", isDragging && "moving")} style={{ transform: CSS.Translate.toString(transform) }} {...listeners}>
-      {steer.text ? (
-        <UserBubble title={null} text={steer.text} files={steer.files} sender={steer.inboxId ? steer.sender?.name : undefined} before={remove} />
-      ) : (
-        <div className="message-row"><FileCards className="message-files" files={steer.files ?? []} />{remove}</div>
-      )}
+      {steer.viaChat ? <IncomingMessage viaChat={steer.viaChat} sender={steer.sender?.name} text={steer.text} /> : message}
     </div>
   );
 }

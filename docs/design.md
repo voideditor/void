@@ -1045,8 +1045,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Click a row to open a session. Double-click your session in the sidebar or its page title to rename it in place.
   Ten at a time, See more (in --muted, where a title starts) for ten more. An open list marks the active session
   with --selected and scrolls to show it. A collapsed list highlights the project row while a session is open.
-  A task opened from a board opens its project out here if it's closed (as its arrow would), so it's shown there, marked,
-  scrolled to (`openProjects.ts`). Which projects are open is kept as they're left. At the bottom, Settings. Plugins is in Settings.
+  Opening a session from a board or sending a message expands its project (`openProjects.ts`). Incoming replies leave
+  the list as the user left it. Which projects are open is kept across restarts. At the bottom, Settings. Plugins is in Settings.
 - **A pane**: its bar, then its content inset 16, or a list inset 6 so its words line up with the bar's title.
 - **Nothing in a pane**: `EmptyState`, in its middle.
 - **The board** (`Kanban`): a project's home in the main area, which its row in the sidebar opens, as Linear's is. Its

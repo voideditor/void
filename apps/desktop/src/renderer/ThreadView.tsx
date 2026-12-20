@@ -21,6 +21,7 @@ import { Composer } from "./Composer";
 import { GitHubWanted, TRY_AGAIN } from "./GitHubWanted";
 import { FileLinks } from "./fileLinks";
 import { ChatOf, Markdown } from "./Markdown";
+import { openProject } from "./openProjects";
 import { useStableCallbacks } from "./queries";
 import { Paused, useResume } from "./Resume";
 import { RightClickMenus } from "./RightClickMenu";
@@ -34,6 +35,15 @@ import { EditingContext, UserBubble } from "./UserBubble";
 import { Remote, Widget } from "./Widget";
 
 type Send = (text: string, files: FileUIPart[], messageId?: string) => Promise<void>;
+
+function useInlineReply(thread: Thread, send: Send) {
+  return useStableCallbacks({
+    reply: (said: string) => {
+      openProject(thread.projectId);
+      return send(said, []);
+    },
+  });
+}
 
 interface ThreadViewProps {
   thread: Thread;
@@ -79,7 +89,7 @@ export function ThreadView({ thread: saved, transcript, requests, pendingMessage
   const specScroll = useChatScroll(true, !spec);
   const active = isReplying(status, going);
   const replying = active || draft.sendingMessage;
-  const { reply } = useStableCallbacks({ reply: (said: string) => onSendSpec(said, []) });
+  const { reply } = useInlineReply(thread, onSendSpec);
   const plan = useMemo(() => latestPlan(messages), [messages]);
   const steers = useSteers(thread, messages, draft, draft.savingSteer);
   useErrorPopup(replyError, "Couldn’t finish the reply", () => retryReply(saved));
@@ -93,6 +103,7 @@ export function ThreadView({ thread: saved, transcript, requests, pendingMessage
       return void chatScroll.scrollToBottom();
     }
     const kind = replying || draft.composer.saving ? "steer" : "chat";
+    openProject(thread.projectId);
     void (spec ? specScroll : chatScroll).scrollToBottom("instant");
     await draft.submit(typed, specTask ? "spec" : kind, async (id, sent) => {
       if (specTask || kind === "steer") return onSendSpec(sent, draft.files, id);

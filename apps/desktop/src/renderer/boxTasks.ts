@@ -6,6 +6,7 @@ import { NEW_TAB } from "./ChatTabs";
 import { startMaking, startReply, taskBeingMade } from "./making";
 import type { NewTask } from "./NewChat";
 import { draftKey, draftOf, setDraft } from "./newChatDrafts";
+import { openProject } from "./openProjects";
 import { chatOriginQuery, queryClient, stateKey, updateState } from "./queries";
 import { botPage, taskRootOf, type Box, type Shell } from "./shell";
 import { closedSide, tabsOf } from "./sideTabs";
@@ -46,6 +47,7 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput) {
     return { ...all, [owner]: { open: boards.open || (all[owner] ?? closedSide).open, panes: boards.panes }, [NEW_TAB]: closedSide };
   });
   if (from.kind === "new") s.markBox(from.target, false);
+  openProject(chat.projectId);
   s.openThread(chat.id);
   // Asked to make it first, so its reply, asked for with its page, waits in the main process till it's saved.
   const making = api.createThread(made);
@@ -90,7 +92,10 @@ export async function makeTask(s: Shell, box: Box, target: Target, sent: { text:
     case "recurring": {
       const { state: next, threadId } = await api.addRecurring({ projectId: inProject(), text, ...task.schedule, ...made });
       queryClient.setQueryData(stateKey, next);
-      if (threadId) s.openThread(threadId);
+      if (threadId) {
+        openProject(target.projectId);
+        s.openThread(threadId);
+      }
     }
   }
 }

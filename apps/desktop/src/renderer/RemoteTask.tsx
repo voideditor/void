@@ -8,6 +8,7 @@ import { useChatScroll } from "./chatScroll";
 import { Composer } from "./Composer";
 import { DeclinedMessage } from "./DeclinedMessage";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
+import { openProject } from "./openProjects";
 import { remoteKey, remoteQuery } from "./remoteReads";
 import { queryClient, useDrawnWithChanges } from "./queries";
 import { EmptyState } from "./ui/EmptyState";
@@ -247,6 +248,7 @@ function RemoteComposer({ task, chat, viewer }: RemoteProps) {
       return;
     }
     const requestId = draft.retry?.text === text ? draft.retry.id : crypto.randomUUID();
+    openProject(task.projectId);
     update(() => ({ text: "", saving: true }));
     try {
       const id = await api.sendTeammateMessage(chat.id, text, requestId);

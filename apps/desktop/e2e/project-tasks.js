@@ -276,14 +276,29 @@ const launch = async () => {
   check((await projectMarked()) && (await page.locator(".page-title .bar-title").textContent()) === "Task 3",
     "collapsing the sessions keeps the current task open and highlights its project");
 
-  // ---- one shown from its board, past the ten, its project closed: its project opened out (as its arrow would), the list
-  // going as far as it, scrolled to it, marked
   await arrow().click();
   await page.locator(".project-tasks").waitFor();
   check(same(await listed().then((l) => l.length), 10), "opened again: ten, as at first");
   check(!(await projectMarked()) && same((await listed()).filter((l) => l.startsWith("*")), marked), "reopening the list highlights the session again");
   await arrow().click();
   await page.locator(".project-tasks").waitFor({ state: "detached" });
+
+  // ---- both projects closed: send from the empty project's board, close it again, then send in the same session
+  await empty.locator(".row-main").click();
+  for (const [i, text] of ["First message", "Follow-up"].entries()) {
+    const box = page.locator(i ? ".thread-composer textarea:visible" : ".kanban .new-chat textarea");
+    await box.fill(`${text} (quiet)`);
+    check((await toggle.getAttribute("aria-expanded")) === "false", `${text}: typing leaves the project closed`);
+    await box.press("Enter");
+    await page.locator(".messages:not([hidden]) .message-text", { hasText: text }).waitFor();
+    const open = (await toggle.getAttribute("aria-expanded")) === "true";
+    check(open && (await arrow().getAttribute("aria-expanded")) === "false" && (await empty.locator(".project-tasks > .row.selected:only-child").count()) === 1,
+      `${text}: sending opens only the session's project and selects its row`, await listed());
+    if (open) await toggle.click();
+  }
+
+  // ---- one shown from its board, past the ten, its project closed: its project opened out (as its arrow would), the list
+  // going as far as it, scrolled to it, marked
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();
   await page.locator('.kanban .task-row[data-title="Task 17"]').click();

@@ -167,9 +167,7 @@ export function viewOnBoard(row: Row, actions: BoardActions): MenuEntry {
 
 /** Clicking a row opens the session itself. */
 export function openRow(row: Row, actions: Pick<BoardActions, "openChat" | "openRemote">) {
-  // Its project opened out in the sidebar, so it's shown there too, marked (openProjects.ts).
-  const projectId = projectOf(row);
-  if (projectId) openProject(projectId);
+  openProject(projectOf(row));
   if (row.kind === "remote") actions.openRemote(row.task.id);
   else actions.openChat(row.attentionId ?? row.chat.id);
 }

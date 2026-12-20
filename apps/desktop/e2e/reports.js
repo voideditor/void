@@ -117,8 +117,13 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   check(reports()[0].createdAt >= slowDone, "the quick one's held till the slow one finished too, not sent as it finished", { quick: reports()[0].createdAt, slowDone });
   check(same(kinds(saved(M).messages), ["message", "reply", "report", "report", "reply"]), "both together, starting one turn of the Main agent's", kinds(saved(M).messages));
   check(saved(M).messages[4].text.includes("> [agent report] Slow one finished"), "which takes them in", saved(M).messages.map((m) => m.text.slice(0, 50)));
-  const folds = await page.locator(".messages:not([hidden]) .agent-report .tool-call-title").allTextContents();
-  check(same(folds, ["Agent 1 finished", "Agent 2 finished"]), "in its chat, a line each, its agent named as its tab is", folds);
+  const pair = page.locator(".messages:not([hidden]) .tool-group").last();
+  await pair.locator(".tool-group-head").click();
+  const folds = await pair.locator(".tool-call-title").allTextContents();
+  check(same(folds, ["Agent 1 finished", "Agent 2 finished"]), "both reports in one group, named as their tabs are", folds);
+  await pair.getByText("Agent 1 finished").click();
+  check((await pair.locator(".agent-report-body:visible").innerText()).includes("Chat: Agent 1"), "the first report opens to its agent's chat link");
+  await pair.locator(".tool-group-head").click();
 
   // ---- one that finishes while the Main agent works on (not waiting for it): its report once that turn ends, not into it
   let had = saved(M).messages.length;

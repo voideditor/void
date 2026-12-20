@@ -886,8 +886,7 @@ def create_worktree(
     dest = Path(path) if path is not None else main_wt.parent / f"{main_wt.name}.worktrees" / branch.replace("/", "-")
     dest = Path(os.path.realpath(dest))
     if sys.platform == "win32":
-        # realpath keeps Windows' \\?\ prefix when the path appears as it resolves (it only
-        # strips it if its retry fails the same way), and git's worktree add refuses one.
+        # Git cannot create a worktree at an extended-length Windows path.
         dest = Path(_short(str(dest)))
     if dest.exists() and any(dest.iterdir()):
         raise WorktreeError(f"{dest} already exists and is not empty")

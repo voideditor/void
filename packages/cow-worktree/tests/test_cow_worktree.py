@@ -576,9 +576,9 @@ class CowWorktreeTest(unittest.TestCase):
 
     @unittest.skipUnless(WINDOWS, "Windows")
     def test_a_destination_in_windows_extended_form(self):
-        # os.path.realpath can keep Windows' \\?\ prefix as it resolves a path that appears (it
-        # only strips it when its retry fails the same way), and git's worktree add refuses one.
-        wt = self.create("topic", "\\\\?\\" + str(self.tmp / "wts" / "topic"))
+        dest = self.tmp / "wts" / "topic"
+        wt = self.create("topic", "\\\\?\\" + str(dest))
+        self.assertEqual(wt, dest)
         self.assertMatchesCommit(wt, "main")
 
     @unittest.skipUnless(WINDOWS, "Windows")

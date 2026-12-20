@@ -1,21 +1,29 @@
 // Run after a desktop build with node e2e/agent-modes.js. No model or Electron window needed.
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
-const { mkdir, mkdtemp, rm, writeFile } = require("node:fs/promises");
+const { appendFile, mkdir, mkdtemp, readFile, rename, rm, stat, symlink, truncate, writeFile } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
 const { test } = require("node:test");
 const electron = require.resolve("electron");
-require.cache[electron] = { id: electron, filename: electron, loaded: true, exports: { app: { isPackaged: false } } };
+const safeStorage = {
+  isAsyncEncryptionAvailable: async () => true,
+  encryptStringAsync: async (key) => Buffer.from(key),
+  decryptStringAsync: async (bytes) => ({ result: bytes.toString(), shouldReEncrypt: false }),
+};
+require.cache[electron] = { id: electron, filename: electron, loaded: true, exports: { app: { isPackaged: false }, safeStorage } };
 
 const { createTools, systemPrompt } = require("../dist/main/agent");
 const { firstMessages } = require("../dist/main/agent/agentTools");
+const { releaseAttachments } = require("../dist/main/agent/attachments");
+const { linkFile } = require("../dist/main/attachmentLinks");
 const { historyOf } = require("../dist/main/agent/loop");
 const { plainChatHistory, sharedChatHistory } = require("../dist/main/agent/plainChatHistory");
 const { promptContext } = require("../dist/main/agent/promptContext");
 const { userMessage } = require("../dist/main/messages");
 const { answerRequest, ask, pendingRequests, questionsAtSend } = require("../dist/main/requests");
 const { Store } = require("../dist/main/store");
+const { LINKED_FILE, MAX_SNAPSHOT_BYTES } = require("../dist/shared/attachmentTypes");
 const { questionResult } = require("../dist/shared/specState");
 
 const ctx = {
@@ -167,6 +175,135 @@ test("the model sees Chat input as typed and only Spec items get numbers", () =>
   assert.deepEqual(history("chat", typed), typed);
   const terminal = "[terminal] Ran tests";
   assert.deepEqual(history("spec", ["Check this", terminal, "Fix it"]), ["[text 1] Check this", terminal, "[text 2] Fix it"]);
+});
+
+test("read_attachment keeps same-name files separate and only reads this chat", async (t) => {
+  const cwd = await mkdtemp(path.join(tmpdir(), "void-project-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const context = { ...ctx, threadId: "chat", cwd, signal: new AbortController().signal };
+  const file = (bytes, mediaType = "application/octet-stream") => ({
+    type: "file", filename: "data.bin", mediaType, url: `data:${mediaType};base64,${bytes.toString("base64")}`,
+  });
+  const small = Buffer.from([0, 255, 42]);
+  const large = Buffer.concat([Buffer.alloc(3072, 128), small]);
+  const original = path.join(cwd, "original data.bin");
+  const parts = [file(small), file(large), file(Buffer.from(original), LINKED_FILE)];
+  const store = {
+    async need(id) {
+      assert.equal(id, "chat");
+      return { messages: [{ id: "sent", role: "user", parts }] };
+    },
+  };
+  t.after(async () => {
+    const dir = await context.attachmentDir;
+    await releaseAttachments(context);
+    if (dir) await assert.rejects(stat(dir), { code: "ENOENT" });
+  });
+  const read = createTools(context, store).read_attachment.execute;
+  const [one, two, link] = await read({});
+  assert.notEqual(one.id, two.id);
+  await assert.rejects(read({ id: "elsewhere/0" }), /No such attachment/);
+  await assert.rejects(read({ id: link.id }), /attach the file again/);
+  const chunk = await read({ id: two.id, offset: 0 });
+  assert.equal(chunk.base64, large.subarray(0, 3072).toString("base64"));
+  assert.equal(chunk.next, 3072);
+  const tail = await read({ id: two.id, offset: chunk.next });
+  assert.equal(tail.base64, small.toString("base64"));
+  assert.equal(tail.next, null);
+  for (const offset of [1, 2, 3071, 3074, 3075, 4000]) {
+    const response = await read({ id: two.id, offset });
+    assert.equal(response.base64, large.subarray(offset, offset + 3072).toString("base64"));
+    assert.equal(response.size, large.length);
+  }
+  await assert.rejects(read({ id: two.id, format: "text" }), /Invalid UTF-8/);
+  assert.equal(context.attachmentDir, undefined);
+
+  const copies = await Promise.all([read({ id: one.id, format: "path" }), read({ id: two.id, format: "path" })]);
+  for (const copy of copies) assert.ok(path.relative(cwd, copy.path).startsWith(".." + path.sep));
+  assert.deepEqual(await Promise.all(copies.map((copy) => readFile(copy.path))), [small, large]);
+});
+
+test("oversized screenshots are sent by attachment ID", () => {
+  const image = { type: "file", filename: "screen.png", mediaType: "image/png", url: "data:image/png;base64," + Buffer.alloc(5 * 1024 * 1024 + 1).toString("base64") };
+  const thread = { mode: "chat", messages: [{ id: "screen", role: "user", text: "", parts: [image] }] };
+  assert.match(historyOf(thread)[0].parts[0].text, /read_attachment.*screen\/0/);
+});
+
+test("a long text attachment stays out of the prompt and is readable by ID", async () => {
+  const text = "row,42\n".repeat(10_000);
+  const part = { type: "file", filename: "table.csv", mediaType: "text/csv", url: "data:text/csv;base64," + Buffer.from(text).toString("base64") };
+  const thread = { mode: "chat", messages: [{ id: "sent", role: "user", text: "", parts: [part] }] };
+  const prompt = historyOf(thread)[0].parts[0].text;
+  assert.ok(prompt.includes("read_attachment") && prompt.includes("sent/0") && !prompt.includes("row,42"));
+  const tool = createTools({ ...ctx, cwd: null }, { need: async () => thread }).read_attachment;
+  const last = await tool.execute({ id: "sent/0", offset: text.length - 7, format: "text" });
+  assert.equal(last.text, "row,42\n");
+  assert.equal(last.size, text.length);
+  assert.equal(last.next, null);
+});
+
+test("read_attachment reads only the selected external file, with no command or approval", async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), "void-links-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const cwd = path.join(dir, "worktree");
+  await mkdir(cwd);
+  const file = path.join(dir, "Scene 1.blend");
+  const sibling = path.join(dir, "Private.blend");
+  const offset = MAX_SNAPSHOT_BYTES + 1;
+  for (const name of [file, sibling]) {
+    await writeFile(name, name === file ? "BLENDER" : "secret");
+    await truncate(name, offset);
+  }
+  const suffix = "x".repeat(3071) + "🌱";
+  await appendFile(file, suffix);
+  const part = { type: "file", mediaType: LINKED_FILE, filename: path.basename(file) };
+  const messages = [
+    { id: "user", role: "user", parts: [part] },
+    { id: "remote", role: "user", inboxId: "team", parts: [part] },
+    { id: "forwarded", role: "user", viaChat: true, parts: [part] },
+    { id: "system", role: "user", app: true, parts: [part] },
+    { id: "model", role: "assistant", parts: [part] },
+  ];
+  const store = { dir, need: async (id) => ({ messages: id === "chat" ? messages : [] }) };
+  await assert.rejects(linkFile(store, cwd), /regular file/);
+  const url = await linkFile(store, file);
+  part.url = url;
+  const context = { ...ctx, cwd, threadId: "chat", signal: new AbortController().signal, approve: () => assert.fail("requested approval") };
+  const reader = (changes) => createTools({ ...context, ...changes }, store).read_attachment;
+  const read = reader({}).execute;
+  const id = "user/0";
+  assert.deepEqual(await read({}), [{ id, linked: true, filename: part.filename }]);
+  await assert.rejects(reader({ threadId: "elsewhere" }).execute({ id }), /No such attachment/);
+  await assert.rejects(read({ id: sibling }), /No such attachment/);
+  assert.ok(!JSON.stringify(historyOf({ mode: "chat", messages: messages.slice(0, 1) })).includes(url));
+  for (const changes of [{}, { cwd: null }, { background: { readOnly: true, branch: null } }]) {
+    const tool = reader(changes);
+    const start = await tool.execute({ id });
+    assert.equal(start.path, undefined);
+    assert.equal(Buffer.from(start.base64, "base64").subarray(0, 7).toString(), "BLENDER");
+    assert.equal(start.next, 3072);
+    const first = await tool.execute({ id, offset, format: "text" });
+    assert.equal(first.next, offset + 3071);
+    const last = await tool.execute({ id, offset: first.next, format: "text" });
+    assert.equal(first.text + last.text, suffix);
+    assert.equal(last.next, null);
+    assert.equal(tool.inputSchema.safeParse({ id, format: "path" }).success, Object.keys(changes).length === 0);
+  }
+  assert.equal((await read({ id, format: "path" })).path, file);
+  await appendFile(file, "!");
+  assert.equal((await read({ id, offset: offset + Buffer.byteLength(suffix), format: "text" })).text, "!");
+  part.url = url.split(",")[0] + "," + Buffer.from(sibling).toString("base64");
+  await assert.rejects(read({ id }), /attach the file again/);
+  part.url = url;
+  await rename(file, path.join(dir, "moved.blend"));
+  await assert.rejects(read({ id }), /attach the file again/);
+  await writeFile(file, "replacement");
+  await assert.rejects(read({ id }), /attach the file again/);
+  if (process.platform !== "win32") {
+    await rename(file, path.join(dir, "replacement.blend"));
+    await symlink(sibling, file);
+    await assert.rejects(read({ id }), /attach the file again/);
+  }
 });
 
 test("forks keep inherited context locally without creating another shared send", () => {

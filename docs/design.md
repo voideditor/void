@@ -826,9 +826,9 @@ other, on one line's middle as Send's; the words 6 after it, its +'s room to the
 Clicked, a menu of what it adds (the user's call, Dec 20: "+ should open a menu with optionns, not just have file system
 picker immediatel open"): Add file or folder (⌘U; the system's picker, files and folders at once, `main/pickAttachments.ts`:
 Andrew's, Dec 20; off a Mac, Add file and Add folder apart, as their pickers are), and on a Mac Take a screenshot (the Mac's
-own, a part of the screen picked, `main/screenshot.ts`), attached as a dropped image is. A folder goes as where it is. What's
-picked is read as files dropped on the box are (text files, images and PDFs, shown above the words; any others turned away
-with the drop's "Only text files, images and PDFs can be attached."). Every input box that takes files has it (the
+own, a part of the screen picked, `main/screenshot.ts`), attached as a dropped image is. A folder contributes only its path.
+The picker accepts the same files as a drop, including binary files. Local files over 20 MiB are linked.
+Every input box that takes files has it (the
 user's call, Dec 19: "plus button should be on all chat bars ... not just the agent but also projectboard"): a chat's, and
 the board's task box, folded before its words as a chat's, stacked or opened out at its bottom left, before its choices, as
 Send is at its bottom right, its choices (opened out) after it, their first's icon 8 after it. A teammate's task's box takes none (what's sent there is words alone), so has none. The board's
@@ -1989,7 +1989,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **Adding attachments** (`AttachMenu`): a + at the left of the chat field (`Plus` 18, `--text`, on a `--control-lg`
   icon button) opens Add file or folder (`Paperclip` 14, ⌘U). Windows and Linux offer Add file (Ctrl+U) and Add folder
   (`Folder` 14) separately. In the board's expanded or multiline box, the + starts the controls row below the text.
-  The picker leaves the draft in place. Pasting a screenshot into the field or a message edit adds its image card.
+  The picker leaves the draft in place. Pasting files or a screenshot into the field or a message edit adds their cards.
   A folder picked or dropped has a `Folder` 16 icon and carries only its path. Its contents stay on disk.
 - **Attachments** (`FileCards`, `attachments.ts`): a file sent with a message, or to be, is a card (`.file-card`, 56 tall,
   `--radius-lg`, a `--border` line round it), the same in the input box (new task's and chat's), in an edit box and in the
@@ -2010,13 +2010,19 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   at once. Images stay in place when dragged. Right-click an attachment, a tool thumbnail or the open image for
   Copy image and Save image. This menu opens above the viewer. Copy image puts the full-size image on the clipboard,
   including transparency. Save image opens the system file picker and saves the original bytes in their original format.
-  Any other file opens in the Files tab beside the chat, read-only. Files dragged
+  A local file larger than 20 MiB is linked to its original on disk. Its card shows `FileSymlink` 16, the file name and
+  “Linked file”. Hover shows the full path. Clicking reveals it in its folder. Other files open read-only in the Files tab.
+  Files dragged
   over the window go to the box they're for, marked as they're over it (an input box's border in `--accent`, an edit box a
   line inside it in `--accent`): the one with the keyboard's focus; else a message being edited; else the one last typed in;
-  else the first on the page, of those shown. Dropped, they're attached: text files, images and PDFs (any other turned away,
-  the box saying so); a dropped folder isn't read. Text dragged is left alone, to drop into a field. A file's read as it's
-  dropped and its bytes go with the message, saved in the chat (data URLs): the chat keeps its own copy, whatever becomes of
-  the file after (where it came from kept only as words, for its card).
+  else the first on the page, of those shown. Files of any type can be attached. A dropped folder isn't read.
+  Text dragged is left alone, to drop into a field. For linked files, the chat saves the path and a signed identifier
+  for the selected file. In-place changes apply immediately. Moving or replacing the original requires attaching
+  it again. For smaller files and files with no local path, the chat keeps a snapshot of the bytes as a data URL.
+  Short text and supported media go directly to the model. For other files the agent gets a name and ID.
+  In any chat, including one without a folder, `read_attachment` reads the selected file by ID in chunks of UTF-8
+  text or base64. This requires no shell approval and grants no access to other files in the folder.
+  Agents with shell tools can also request a path for a command. Normal command approvals still apply.
 - **Steering a reply** (`Steers`, `main/steering.ts`). In Chat view, pressing Enter immediately clears the input and
   shows an ordinary message at the bottom of the transcript, below Thinking, questions, requests, the plan and
   background activity. Interruptions scroll with the conversation and use the usual spacing, with no queue animation.

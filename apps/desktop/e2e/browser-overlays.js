@@ -77,10 +77,11 @@ test("errors clear the live browser and an overlapping menu stays clickable", as
   const { page, native, before, snapshot, shots } = await preview(t);
   await page.evaluate(() => {
     const dataTransfer = new DataTransfer();
-    dataTransfer.items.add(new File([new Uint8Array([0])], "unsupported.bin"));
+    dataTransfer.items.add(new File([], "unreadable.bin"));
+    dataTransfer.files[0].arrayBuffer = async () => { throw new DOMException("File unavailable", "NotReadableError"); };
     window.dispatchEvent(new DragEvent("drop", { cancelable: true, dataTransfer }));
   });
-  const toast = page.locator(".error-popup", { hasText: "Only text files" });
+  const toast = page.locator(".error-popup", { hasText: "Couldn’t read one or more files." });
   await toast.waitFor();
   await toast.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
   const right = () => toast.evaluate((el) => el.getBoundingClientRect().right);

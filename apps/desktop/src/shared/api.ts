@@ -419,6 +419,8 @@ export interface Bridge {
   home: string;
   /** Where a file given to the page (dropped, say) is on disk; "" for one that isn't (made in the page, dragged from a page). */
   pathOf: (file: File) => string;
+  /** A signed data URL for a file on disk. Only the preload can supply the path to main. */
+  linkFile: (file: File) => Promise<string>;
   invoke: (method: string, args: unknown[], page: string) => Promise<unknown>;
   on: <E extends keyof Events>(event: E, listener: (...args: Events[E]) => void) => () => void;
 }

@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { FileUIPart, ToolSet, UIMessage, UIMessageChunk } from "ai";
+import { inlineImage } from "../../shared/attachmentTypes";
 import type { Message, ModelOption, Thread } from "../../shared/types";
 import { createTools, systemPrompt, type ToolContext } from "../agent";
 import { modelParts, type Produced, type Steered } from "../agent/loop";
@@ -122,7 +123,7 @@ function delivery(steers: Steered | undefined, spec: boolean, signal: AbortSigna
     const send = take;
     if (!send || !steers || signal.aborted || steers.undelivered) return;
     for (const message of await steers.take()) {
-      if (!(await send(promptOf(modelParts(message, spec))).catch(() => false))) {
+      if (!(await send(promptOf(modelParts(message, spec, inlineImage))).catch(() => false))) {
         // Leave the entire unacknowledged suffix together after the reply (weave), for one follow-up.
         steers.undelivered = true;
         return;
@@ -294,7 +295,7 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
 /** Only the local copies made by attachments.ts. Never ask an agent to fetch a URL or reopen a local file. */
 function imageOf(file: FileUIPart): PromptPart | null {
   const { mediaType, url } = file;
-  if (mediaType !== "image/png" && mediaType !== "image/jpeg" && mediaType !== "image/gif" && mediaType !== "image/webp") return null;
+  if (!inlineImage(mediaType)) return null;
   const prefix = `data:${mediaType};base64,`;
   if (!url.startsWith(prefix) || url.length === prefix.length) return null;
   return { type: "image", mimeType: mediaType, data: url.slice(prefix.length) };
@@ -328,7 +329,7 @@ function replyWords(part: UIMessage["parts"][number]): string[] {
 
 /** The transcript quoted when starting afresh stays text-only. Don't send every old screenshot again. */
 const wordsOf = (message: Message, spec: boolean) =>
-  modelParts(message, spec)
+  modelParts(message, spec, inlineImage)
     .flatMap((part) => {
       if (part.type === "file") return [NO_IMAGE];
       return part.type === "text" ? [part.text] : [];
@@ -343,7 +344,7 @@ function agentPrompt(thread: Thread, goingOn: boolean): AgentPrompt {
   // A resumed turn can also start a new CLI session, for example after migrating a numbered Chat.
   const now = thread.messages.at(-1)?.role === "assistant"
     ? [{ type: "text" as const, text: "Go on from where you stopped." }]
-    : thread.messages.slice(lastReply + 1).flatMap((m) => (m.role === "user" ? modelParts(m, spec) : []));
+    : thread.messages.slice(lastReply + 1).flatMap((m) => (m.role === "user" ? modelParts(m, spec, inlineImage) : []));
   const before = thread.messages.slice(0, lastReply + 1);
   if (goingOn || before.length === 0) return promptOf(now);
   const said = before.map((m) => (m.role === "user" ? `User: ${wordsOf(m, spec)}` : `You: ${(m.parts ?? []).flatMap(replyWords).join("\n") || m.text}`));

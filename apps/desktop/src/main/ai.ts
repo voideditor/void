@@ -7,6 +7,7 @@ import { open, savedLog, specOf } from "../shared/specState";
 import type { AiSettings, ChatMode, ConnectMethod, Effort, Message, ModelOption, Thread } from "../shared/types";
 import { settingsOf } from "../shared/chatSettings";
 import { BOT_NAMING, modelChoices, NAMING, systemPrompt, type ToolContext } from "./agent";
+import { releaseAttachments } from "./agent/attachments";
 import { apiChunks, historyOf, howItEnded, modelSpec, nativeTools, NO_NATIVE, type Produced } from "./agent/loop";
 import { promptContext } from "./agent/promptContext";
 import { gate } from "./agent/shipping";
@@ -461,16 +462,14 @@ async function run({ thread, option, ctx, entry, produce }: Turn, draft: ReplyDr
   const send = (chunk: UIMessageChunk | null) => emit("ai:chunk", thread.id, chunk);
   const began = Date.now();
   let steps = 0;
-  let release = () => {};
+  let plugins: Awaited<ReturnType<typeof pluginTools>> | undefined;
   let tokens: Produced["tokens"];
   try {
     // One slow to connect is left out of this reply.
-    const plugins = await pluginTools(approval(ctx, true), ctx.signal);
+    plugins = await pluginTools(approval(ctx, true), ctx.signal);
     ctx.plugins = plugins.tools;
-    release = plugins.release;
-    const produced = await produce();
-    const { chunks, resumed, usage, carry, idle } = produced;
-    tokens = produced.tokens;
+    const { chunks, resumed, usage, carry, idle, tokens: count } = await produce();
+    tokens = count;
     const { readUIMessageStream } = await import("ai");
     const [toPage, toMessage] = chunks.tee();
     const reading = (async () => {
@@ -500,7 +499,8 @@ async function run({ thread, option, ctx, entry, produce }: Turn, draft: ReplyDr
     failed.set(thread.id, retry);
     send({ type: "error", errorText: messageOf(err) });
   } finally {
-    release();
+    plugins?.release();
+    await releaseAttachments(ctx).catch((err: unknown) => console.error("Couldn’t remove temporary attachments", err));
     send(null);
     trackReply(option, { outcome: outcomeOf(thread.id, entry), steps, began, used: tokens?.() });
   }

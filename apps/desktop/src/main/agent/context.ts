@@ -51,6 +51,8 @@ export interface TeamPrompt {
 /** What every tool knows of the chat it's working for. */
 export interface ToolContext extends PromptContext {
   threadId: string;
+  /** Private copies requested by this reply for use in commands. Removed when the reply ends. */
+  attachmentDir?: Promise<string>;
   /** A hidden chat waits for permission in the visible chat that started it. */
   requestTarget: { threadId: string; reviewer?: string };
   model: ProviderModel;

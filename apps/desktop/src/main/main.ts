@@ -26,7 +26,7 @@ import { editorHandlers } from "./editors";
 import { createWorktree } from "./git";
 import { gitHubHandlers } from "./github";
 import { appWindow, emit, serve, type Handlers } from "./ipc";
-import { pickAttachments } from "./pickAttachments";
+import { pickAttachments, registerAttachmentLinks } from "./pickAttachments";
 import { previewHandlers } from "./previews";
 import { onVerdict, prReviewEnded, prReviewHandlers, startPrReviews } from "./prReviews";
 import { look as lookAtReviewAsks, watchAsks } from "./reviewAsks";
@@ -266,6 +266,7 @@ function createWindow(): BrowserWindow {
   // page is told: what's typed in is left, as a press anywhere else leaves it (will-move: as it's pressed, moved or not).
   win.on("will-move", () => emit("window:drag-pressed"));
   handleShortcuts(win.webContents, false);
+  registerAttachmentLinks(win);
   dictationWindow.watch(win);
   void win.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
   if (smokeTest) win.webContents.once("did-finish-load", () => void runSmokeTest(win));

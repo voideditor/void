@@ -129,6 +129,7 @@ const TOOLS: [string, Describe][] = [
   ["bash", (i) => (i.run_in_background ? step(SquareTerminal, "Run", "command", command(i)) : run("Run")(i))],
   ["Bash exec_command shell shell_command run_terminal_cmd run_terminal_command_v2", run("Run")],
   ["read_file Read read read_file_v2", read],
+  ["read_attachment", (i) => i.id ? step(FileText, "Read", "attachment") : step(FileText, "List", "attachments")],
   ["write_file Write write", write],
   ["edit_file Edit MultiEdit edit edit_file_v2 search_replace", edit],
   ["str_replace_based_edit_tool", (i) => (new Map([["view", read], ["create", write]]).get(str(i.command)) ?? edit)(i)],

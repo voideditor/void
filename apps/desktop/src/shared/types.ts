@@ -46,8 +46,11 @@ export type { DiffSide, MergeState, PendingComment, PullRequestComment, PullRequ
  */
 export type Attachment = FileUIPart & { from?: string };
 
-/** What the native attachment picker returns. A directory contributes its location alone. */
-export type PickedAttachment = { kind: "folder"; path: string } | { kind: "file"; path: string; bytes: Uint8Array; mediaType: string };
+/** Directories and large files contribute a location or a signed link, without sending contents over IPC. */
+export type PickedAttachment = { kind: "unreadable" }
+  | { kind: "folder"; path: string }
+  | { kind: "link"; path: string; url: string }
+  | { kind: "file"; path: string; bytes: Uint8Array; mediaType: string };
 
 /**
  * A project's skill as written (docs/design.md, Skills): how to do something in it (review its UI, say). Its name (made a

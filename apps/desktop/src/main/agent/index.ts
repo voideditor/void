@@ -6,6 +6,7 @@ import { commandShellName, userShell } from "../shellEnv";
 import { marksCommands } from "../shellMarks";
 import type { Store } from "../store";
 import { backgroundTools, childTools, leadTools, listTool, parentTools } from "./agentTools";
+import { attachmentTools } from "./attachments";
 import type { PromptContext, ToolContext } from "./context";
 import { editTools, fileTools, searchTools } from "./files";
 import { historyTools } from "./history";
@@ -45,12 +46,12 @@ function canMessage(ctx: PromptContext & { requestTarget?: ToolContext["requestT
 /**
  * Everything a reply can use (docs/design.md, Agents): a background agent's all but starting agents and talking to the user
  * (one that only reads, its reading and searching tools alone); a child's (an agent's, a background agent's), its tools to its
- * parent too. A chat without a folder has no files, commands or terminal. The tools go to the model in this order.
+ * parent too. A chat without a folder has only attached files, no commands or terminal. The tools go to the model in this order.
  */
 export function createTools(ctx: ToolContext, store: Store): ToolSet {
   const worktree = ctx.cwd === null ? null : { ...ctx, cwd: ctx.cwd };
   const family = { ...listTool(ctx, store), ...((ctx.parent !== null || ctx.branch) && childTools(ctx, store)) };
-  const history = { ...historyTools(ctx, store), ...memoryTools(ctx), ...skillTools(ctx) };
+  const history = { ...historyTools(ctx, store), ...attachmentTools(ctx, store), ...memoryTools(ctx), ...skillTools(ctx) };
   if (ctx.background?.readOnly) return { ...(worktree && { read_file: editTools(worktree).read_file, ...searchTools(worktree) }), ...webTools(ctx), ...history, ...family };
   const tools = {
     ...(worktree && { ...fileTools(worktree), ...shellTools(worktree), ...terminalTools(worktree) }),
@@ -84,6 +85,7 @@ export function systemPrompt(ctx: PromptContext): string {
   return [
     ...(ctx.background ? backgroundLines(ctx.background) : []),
     ...placeLines(ctx.cwd, ctx.worktreeLabel, background),
+    "Use read_attachment with an attachment ID to read any file attached to this chat, even a linked file outside the worktree. This needs no command or approval and gives no access to neighboring files.",
     ...(background ? [] : workLines(ctx)),
     ...(ctx.team ? teamLines(ctx.team, background) : []),
     ...(canMessage(ctx) ? [CHAT_MESSAGES] : []),
@@ -99,7 +101,7 @@ function placeLines(cwd: string | null, label: string, background: boolean): str
   if (cwd === null) {
     return [
       ...(background ? [] : ["You are an assistant in Void, a desktop app for chats with coding agents."]),
-      "This chat has no folder, so you can't read or change files or run commands.",
+      "This chat has no folder. You can read attachments, but can't access other local files or run commands.",
       "Your tools search and read the web, open browser tabs the user sees, start background agents, and read and search the user's other chats in this app (what was said and run in them).",
     ];
   }

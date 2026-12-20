@@ -1,15 +1,18 @@
 import type { FileUIPart } from "ai";
 import clsx from "clsx";
-import { ChevronLeft, ChevronRight, FileText, Folder, X } from "lucide-react";
-import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyEvent, type MouseEvent, type RefObject } from "react";
+import { ChevronLeft, ChevronRight, FileSymlink, FileText, Folder, X, type LucideIcon } from "lucide-react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { LINKED_FILE } from "../shared/attachmentTypes";
 import type { Attachment, PickedAttachment } from "../shared/types";
 import { api, errorMessage, platform } from "./api";
-import { OpenAttachment } from "./attachmentFiles";
+import { attachmentText, OpenAttachment, previewImage } from "./attachmentFiles";
 import { attachmentsOf, droppedFiles, FOLDER_TYPE, TURNED_AWAY } from "./attachments";
 import { imageMenu } from "./imageMenu";
 import { MenuOn, RightClickMenu } from "./RightClickMenu";
+import { Tip } from "./Tip";
 import { DialogClose } from "./ui/DialogClose";
+import { showError } from "./ui/ErrorPopups";
 import "./FileCards.css";
 
 /**
@@ -18,44 +21,64 @@ import "./FileCards.css";
  * window, taken by the box they're for.
  */
 
-const isImage = (file: FileUIPart) => file.mediaType.startsWith("image/");
-
 /** Where a file came from, where that isn't known: sent before it was kept, or dragged from a page (on no disk). */
 const UNKNOWN_FROM = "Local file";
+
+function FileLabel({ icon: Icon, name, from }: { icon: LucideIcon; name: string; from: string }) {
+  return (
+    <>
+      <Icon size={16} />
+      <span className="file-card-words">
+        <span className="file-card-name">{name}</span>
+        <span className="file-card-from"><bdi>{from}</bdi></span>
+      </span>
+    </>
+  );
+}
+
+/** Reveal the original without opening it or reading its contents. */
+function LinkedFile({ file, name }: { file: Attachment; name: string }) {
+  const path = attachmentText(file);
+  const action = platform === "darwin" ? "Show in Finder" : "Show in folder";
+  const reveal = () => {
+    if (path) void api.openInEditor("finder", path).catch((err: unknown) => showError("Couldn’t show linked file", err));
+  };
+  return (
+    <Tip label={`${action} · ${path ?? name}`}>
+      <button type="button" className="file-card-open" aria-label={`${action} · ${name}`} onClick={reveal}>
+        <FileLabel icon={FileSymlink} name={name} from="Linked file" />
+      </button>
+    </Tip>
+  );
+}
+
+function CardContent({ file, name }: { file: Attachment; name: string }) {
+  const open = useContext(OpenAttachment);
+  if (file.mediaType === LINKED_FILE) return <LinkedFile file={file} name={name} />;
+  if (previewImage(file.mediaType)) return (
+    <MenuOn entries={() => imageMenu(file)}>
+      <button type="button" className="file-card-open" aria-label={name} onClick={(e) => viewFrom([file], e.currentTarget)}>
+        <img src={file.url} alt="" draggable={false} />
+      </button>
+    </MenuOn>
+  );
+  const label = <FileLabel icon={file.mediaType === FOLDER_TYPE ? Folder : FileText} name={name} from={file.from || UNKNOWN_FROM} />;
+  if (!open) return <span className="file-card-open">{label}</span>;
+  return <button type="button" className="file-card-open" aria-label={name} onClick={() => open(file)}>{label}</button>;
+}
 
 /**
  * A file as a card, 56 tall: an image, itself alone, nothing about where it came from; any other file, its icon, its name and,
  * under it, where it came from (Attachment.from; where that isn't known, UNKNOWN_FROM).
- * Clicked, an image opens bigger over the window (ImageViewer); any other file, in the Files tab beside the chat. With
+ * Clicked, an image opens bigger over the window (ImageViewer), a link reveals the original and other files open in Files. With
  * `onRemove`, its × on its top-right corner, shown as it's pointed at.
  */
 export function FileCard({ file, onRemove }: { file: Attachment; onRemove?: (() => void) | undefined }) {
-  const open = useContext(OpenAttachment);
-  const name = file.filename ?? (isImage(file) ? "Image" : "File");
-  const onClick = isImage(file) ? (e: MouseEvent<HTMLElement>) => viewFrom([file], e.currentTarget) : open && (() => open(file));
-  const face = isImage(file) ? (
-    <img src={file.url} alt="" draggable={false} />
-  ) : (
-    <>
-      {file.mediaType === FOLDER_TYPE ? <Folder size={16} /> : <FileText size={16} />}
-      <span className="file-card-words">
-        <span className="file-card-name">{name}</span>
-        <span className="file-card-from">
-          <bdi>{file.from || UNKNOWN_FROM}</bdi>
-        </span>
-      </span>
-    </>
-  );
-  const card = onClick ? (
-    <button type="button" className="file-card-open" aria-label={name} onClick={onClick}>
-      {face}
-    </button>
-  ) : (
-    <span className="file-card-open">{face}</span>
-  );
+  const image = previewImage(file.mediaType);
+  const name = file.filename ?? (image ? "Image" : "File");
   return (
-    <span className={clsx("file-card", isImage(file) && "image")} data-name={name}>
-      {isImage(file) ? <MenuOn entries={() => imageMenu(file)}>{card}</MenuOn> : card}
+    <span className={clsx("file-card", image && "image")} data-name={name}>
+      <CardContent file={file} name={name} />
       {onRemove && (
         <button type="button" className="file-card-remove" aria-label="Remove" onClick={onRemove}>
           <X size={12} />
@@ -311,16 +334,16 @@ function paste(event: ClipboardEvent) {
   if (!data || event.defaultPrevented || !(field instanceof HTMLTextAreaElement) || field.readOnly) return;
   const target = [...targets].find((item) => item.element.contains(field));
   if (!target) return;
-  const images = Array.from(data.files).filter((file) => file.type.startsWith("image/"));
-  if (!images.length) {
+  const files = droppedFiles(data);
+  if (!files.length) {
     for (const item of data.items) {
-      const image = item.type.startsWith("image/") && item.getAsFile();
-      if (image) images.push(image);
+      const file = item.getAsFile();
+      if (file) files.push(file);
     }
   }
-  if (!images.length) return;
+  if (!files.length) return;
   event.preventDefault();
-  void addTo(target, images);
+  void addTo(target, files);
 }
 
 /**

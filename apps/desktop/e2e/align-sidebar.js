@@ -425,7 +425,7 @@ function newChat() {
       head: text(list.querySelector(".new-chat-agents-head")),
       items: [...list.querySelectorAll(".new-chat-agent")].map((b) => ({ box: box(b), icon: box(b.querySelector(".agent-icon")), label: text(b.querySelector(".label")) })),
       textLeft: textarea.getBoundingClientRect().left + parseFloat(getComputedStyle(textarea).paddingLeft),
-      // Its arrows' icon (the box's Expander), where its words would start.
+      add: box(document.querySelector(".new-chat .composer-add")),
       options: box(document.querySelector(".new-chat .composer-more svg")),
     }
   );
@@ -759,20 +759,22 @@ function checkTips(theme, name, list) {
   check(list.length > 0 && off.length === 0, `${theme}: ${name}'s tooltip: whole pixels, its words in its middle`, off);
 }
 
-/** The new chat page's other agents' chats: logos on their words' lowercase letters, in line with the input text and options icon. */
-function checkNewChat(theme, nc) {
+/** The attachment button precedes the compact input and moves below the text when expanded. */
+function checkNewChat(theme, nc, expanded) {
   const off = nc
     ? [
         ...offCenter(nc.items.map((i) => [`"${i.label.text}" logo`, i.icon, i.label])),
         ...offPixels(nc.items.flatMap((i) => [[`"${i.label.text}"`, i.box, "xyh"], [`"${i.label.text}" logo`, i.icon, "yh"]])),
         ...offBy([
           ["heading's left − logos'", nc.head.left, nc.items[0].icon.x],
-          ["logos' left − the input box's text's", nc.items[0].icon.x, nc.textLeft],
+          expanded
+            ? ["input text − logos' left", nc.textLeft, nc.items[0].icon.x]
+            : ["gap after the attachment button − 8px", nc.textLeft - nc.add.r, 8],
           ["logos' left − the arrows' icon's left", nc.items[0].icon.x, nc.options.x],
         ]),
       ]
     : ["no chats to go on with"];
-  check(off.length === 0, `${theme}: the new chat's other agents' chats line up with its input box's text, logos on their words`, off);
+  check(off.length === 0, `${theme} mode, Continue in Void and the ${expanded ? "expanded" : "compact"} new session box align`, off);
 }
 
 /** Both settings pages put Back and Close at opposite ends of the header. */
@@ -1030,7 +1032,13 @@ function checkSettings(theme, page, s) {
     await page.getByRole("option", { name: "task", exact: true }).click();
     await page.locator(".new-chat-agent").first().waitFor({ timeout: 15000 });
     await settled(".new-chat-agents, .new-chat .composer");
-    checkNewChat(theme, await page.evaluate(newChat));
+    checkNewChat(theme, await page.evaluate(newChat), false);
+    const expand = page.locator(".new-chat .composer-more");
+    await expand.click();
+    await page.locator(".new-chat .composer-box.opened").waitFor();
+    await settled(".new-chat-agents, .new-chat .composer");
+    checkNewChat(theme, await page.evaluate(newChat), true);
+    await expand.click();
     await show(T.plan);
 
     // ---- a confirmation: deleting a worktree, from its task's row on the Kanban, on whole pixels, its buttons' borders crisp

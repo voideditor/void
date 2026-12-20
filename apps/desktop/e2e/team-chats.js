@@ -258,20 +258,23 @@ const threads = () =>
   await loginOnBoard.click();
   await message.waitFor();
   check(same(await highlighted.allTextContents(), ["Login page"]), "the user's own remote session is highlighted in the expanded project");
+  const menu = page.locator('.menu[role="menu"]:visible');
   const checkMenu = async () => {
-    const menu = page.locator('.menu[role="menu"]:visible');
     await menu.waitFor();
     const entries = await menu.locator(".menu-item > .label").allTextContents();
-    check(same(entries, ["View in project board", "Open session", "Copy session title"]), "a remote session's sidebar menu", entries);
+    const shortcut = await menu.getByRole("menuitem", { name: "View on board" }).getAttribute("aria-keyshortcuts");
+    check(same(entries, ["View on board"]) && shortcut === "V", "a remote session's sidebar menu offers only View on board (V)", { entries, shortcut });
   };
   await login.click({ button: "right" });
   await checkMenu();
   await page.keyboard.press("v");
-  await loginOnBoard.waitFor();
+  await page.locator('.kanban .task-row[data-remote][data-title="Login page"][data-linked]').waitFor();
   await login.hover();
   await login.getByRole("button", { name: "More", exact: true }).click();
   await checkMenu();
-  await page.keyboard.press("o");
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "hidden" });
+  await login.locator(".row-main").click();
   await message.waitFor();
   await login.locator(".row-main").dblclick();
   check((await page.locator(".project-tasks .row-input").count()) === 0, "a session from another computer opens without renaming");

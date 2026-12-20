@@ -124,9 +124,9 @@ async function fixture() {
     await spinner.waitFor({ state: "visible", timeout: 4000 });
     const [status, menu, visible] = await Promise.all([spinner.boundingBox(), more.boundingBox(), more.isVisible()]);
     check(visible && status && menu && status.x + status.width <= menu.x, "the hovered row keeps the opening indicator visible beside its menu", { status, menu, visible });
-    check(await page.evaluate((title) => window.transcriptShown(title), sample.at(-1).title), "a cold read keeps the current transcript visible");
-    await sidebar(sample[0].title).click();
-    await page.waitForFunction((title) => window.transcriptShown(title), sample[0].title);
+    check(await page.evaluate((title) => window.transcriptShown(title), own.at(-1).title), "a cold read keeps the current transcript visible");
+    await sidebar(own[0].title).click();
+    await page.waitForFunction((title) => window.transcriptShown(title), own[0].title);
     await sidebar(oldest.title).click();
     await page.waitForFunction((title) => window.transcriptShown(title), oldest.title, { timeout: 5000 });
     check(await page.evaluate((title) => window.transcriptShown(title), oldest.title), "an older read cannot replace a later selection");
